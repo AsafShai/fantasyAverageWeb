@@ -67,9 +67,11 @@ const b2bRestFixture = {
       injury_status: 'Questionable',
       detail: 'Missed last B2B',
       b2b_pattern: [true, true, false],
+      b2b_team_indices: [1, 2, 3],
       b2b_sets: [
         {
           split: true,
+          b2b_index: 1,
           legs: [
             {
               date: '2026-10-20',
@@ -87,8 +89,8 @@ const b2bRestFixture = {
             },
           ],
         },
-        { split: true, legs: [] },
-        { split: false, legs: [] },
+        { split: true, b2b_index: 2, legs: [] },
+        { split: false, b2b_index: 3, legs: [] },
       ],
     },
   ],
@@ -224,7 +226,11 @@ describe('NbaTeams page', () => {
     expect(row).not.toBeNull();
     expect(within(row!).getByText('Questionable')).toBeInTheDocument();
     expect(within(row!).getByText('Healthy')).toBeInTheDocument();
-    expect(within(row!).getAllByRole('button', { name: /Rested one game in this back-to-back/i })).toHaveLength(2);
+    expect(within(row!).getByText('B2B #1')).toBeInTheDocument();
+    expect(within(row!).getByText('B2B #3')).toBeInTheDocument();
+    expect(
+      within(row!).getAllByRole('button', { name: /B2B #\d+: rested one game in this back-to-back/i }),
+    ).toHaveLength(2);
   });
 
   it('shows B2B leg details when a segment is clicked', async () => {
@@ -236,7 +242,7 @@ describe('NbaTeams page', () => {
         screen.getByLabelText('2 of 3 back-to-backs with a split night. Missed last B2B'),
       ).toBeInTheDocument(),
     );
-    const seg = screen.getAllByRole('button', { name: /Rested one game in this back-to-back/i })[0];
+    const seg = screen.getAllByRole('button', { name: /B2B #1: rested one game in this back-to-back/i })[0];
     await user.click(seg);
     const tip = await screen.findByRole('tooltip');
     expect(within(tip).getByText(/vs BOS/)).toBeInTheDocument();

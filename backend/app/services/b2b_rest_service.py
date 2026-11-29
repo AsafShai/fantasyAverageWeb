@@ -97,6 +97,8 @@ class PlayerB2bRestStats:
     detail: str = ""
     # Chronological per completed B2B the player joined: True = rested one game (15+ / DNP split).
     b2b_pattern: tuple[bool, ...] = ()
+    # Team B2B # for each pattern entry (same order as b2b_pattern / b2b_sets).
+    b2b_team_indices: tuple[int, ...] = ()
     b2b_sets: tuple[dict[str, Any], ...] = ()
 
 
@@ -217,16 +219,19 @@ def aggregate_team_b2b_rest(
         sat_once = 0
         participated = 0
         sat_by_pair: list[bool | None] = []
+        b2b_team_indices: list[int] = []
         b2b_sets: list[dict[str, Any]] = []
-        for pair in pairs:
+        for b2b_index, pair in enumerate(pairs, start=1):
             min1 = _leg_minutes(by_date, pair.leg1.game_date)
             min2 = _leg_minutes(by_date, pair.leg2.game_date)
             sat, y = classify_b2b_leg_minutes(min1, min2)
             if y:
                 participated += 1
                 sat_by_pair.append(sat)
+                b2b_team_indices.append(b2b_index)
                 b2b_sets.append({
                     "split": sat,
+                    "b2b_index": b2b_index,
                     "legs": [
                         _pair_leg_summary(pair.leg1, games_by_id, results_by_id, min1),
                         _pair_leg_summary(pair.leg2, games_by_id, results_by_id, min2),
@@ -248,6 +253,7 @@ def aggregate_team_b2b_rest(
                     ref.injury_status,
                     detail,
                     pattern,
+                    tuple(b2b_team_indices),
                     tuple(b2b_sets),
                 )
             )
@@ -296,17 +302,33 @@ def clear_cache() -> None:
     _cache.clear()
 
 
+def _cached_payload_has_team_b2b_index(payload: dict[str, Any]) -> bool:
+    for player in payload.get("players") or []:
+        for b2b_set in player.get("b2b_sets") or []:
+            if b2b_set.get("b2b_index") is None:
+                return False
+    return True
+
+
 async def get_team_b2b_rest(team_id: int) -> dict[str, Any]:
     if team_id not in TEAM_IDS:
         raise ValueError(f"Unknown NBA team {team_id}")
 
     cached = _cache.get(team_id)
-    if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
+    if (
+        cached
+        and time.monotonic() - cached[0] < CACHE_TTL_SECONDS
+        and _cached_payload_has_team_b2b_index(cached[1])
+    ):
         return cached[1]
 
     async with _lock:
         cached = _cache.get(team_id)
-        if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
+        if (
+            cached
+            and time.monotonic() - cached[0] < CACHE_TTL_SECONDS
+            and _cached_payload_has_team_b2b_index(cached[1])
+        ):
             return cached[1]
 
         season = current_season()
@@ -346,6 +368,7 @@ async def get_team_b2b_rest(team_id: int) -> dict[str, Any]:
                     "injury_status": p.injury_status,
                     "detail": p.detail,
                     "b2b_pattern": list(p.b2b_pattern),
+                    "b2b_team_indices": list(p.b2b_team_indices),
                     "b2b_sets": list(p.b2b_sets),
                 }
                 for p in players

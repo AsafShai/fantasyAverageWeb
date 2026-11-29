@@ -139,7 +139,7 @@ function DepthChartCard({ teamId }: { teamId: string }) {
               <tbody>
                 {positions.map((pos) => (
                   <tr key={pos.abbreviation}>
-                    <th scope="row" className="mr-pin mr-l mr-nba-pos">{pos.display_name}</th>
+                    <th scope="row" className="mr-pin mr-l mr-nba-pos">{pos.abbreviation}</th>
                     {Array.from({ length: DEPTH_MAX }, (_, i) => {
                       const player = pos.players[i]
                       return (

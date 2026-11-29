@@ -81,6 +81,19 @@
 }
 .mr-nba-depth .mr-nba-pos { font-weight: 700; }
 .mr-nba-depth-cell { display: inline-flex; align-items: center; gap: 6px; }
+/* Explicit row dividers — relying on the next row’s border-top skips a line under row 1. */
+.mr-nba-depth thead th {
+  border-bottom: 1px solid var(--mr-divider);
+}
+.mr-nba-depth tbody td,
+.mr-nba-depth tbody th {
+  border-top: none;
+  border-bottom: 1px solid var(--mr-divider);
+}
+.mr-nba-depth tbody tr:last-child td,
+.mr-nba-depth tbody tr:last-child th {
+  border-bottom: none;
+}
 .mr-nba-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .mr-nba-tile { background: var(--mr-sunken); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mr-nba-tile-label { display: inline-flex; align-items: flex-start; gap: 2px; font-size: 10px; font-weight: 700; color: var(--mr-muted); letter-spacing: 0.04em; text-transform: uppercase; line-height: 1.25; }

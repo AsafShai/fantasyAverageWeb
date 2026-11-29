@@ -54,6 +54,8 @@ class B2bLegSummary(BaseModel):
 
 class B2bSetSummary(BaseModel):
     split: bool
+    """1-based index of this set among the team's completed B2Bs this season."""
+    b2b_index: int
     legs: list[B2bLegSummary]
 
 
@@ -65,6 +67,7 @@ class TeamB2bRestPlayer(BaseModel):
     injury_status: str | None = None
     detail: str = ""
     b2b_pattern: list[bool] = []
+    b2b_team_indices: list[int] = []
     b2b_sets: list[B2bSetSummary] = []
 
 

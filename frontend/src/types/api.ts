@@ -372,6 +372,8 @@ export interface B2bLegSummary {
 
 export interface B2bSetSummary {
   split: boolean;
+  /** 1-based index among the team's completed B2Bs this season. */
+  b2b_index: number;
   legs: B2bLegSummary[];
 }
 
@@ -384,6 +386,8 @@ export interface TeamB2bRestPlayer {
   detail?: string;
   /** True = split night (rested one game); false = played both legs. Chronological. */
   b2b_pattern?: boolean[];
+  /** Team B2B # for each entry in b2b_pattern (not 1..n per player). */
+  b2b_team_indices?: number[];
   b2b_sets?: B2bSetSummary[];
 }
 

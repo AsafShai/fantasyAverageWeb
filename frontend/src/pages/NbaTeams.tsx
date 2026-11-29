@@ -30,7 +30,7 @@ function DepthChartTable({ positions, freeAgentIds }: { positions: DepthChartPos
   return (
     <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
       <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-        <thead className="bg-gray-50 dark:bg-gray-800">
+        <thead className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
           <tr>
             <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap w-36">Position</th>
             {DEPTH_LABELS.map((label) => (
@@ -40,9 +40,12 @@ function DepthChartTable({ positions, freeAgentIds }: { positions: DepthChartPos
             ))}
           </tr>
         </thead>
-        <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800">
+        <tbody className="bg-white dark:bg-gray-900">
           {positions.map((pos) => (
-            <tr key={pos.abbreviation} className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+            <tr
+              key={pos.abbreviation}
+              className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+            >
               <td className="px-4 py-2.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap w-36">
                 {pos.display_name}
               </td>
