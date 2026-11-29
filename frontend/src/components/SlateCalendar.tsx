@@ -1,5 +1,6 @@
 import InfoTip from './InfoTip'
 import TeamNightGrid from './TeamNightGrid'
+import { NbaTeamLogo } from './NbaTeamSelect'
 import TeamTraceButton from './TeamTraceButton'
 import { METRIC_GLOSSARY } from '../constants/metricGlossary'
 import type { ScheduleResponse } from '../types/api'
@@ -188,11 +189,17 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
             {selectedDay.matchups.map(matchup => (
               <span
                 key={`${matchup.away}-${matchup.home}`}
-                className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-1.5 py-1"
+                className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-1.5 py-1 dark:bg-gray-700"
               >
-                <TeamTraceButton abbreviation={matchup.away} traced={matchup.away === tracedTeam} onToggle={toggleTeam} />
+                <span className="inline-flex items-center gap-px">
+                  <NbaTeamLogo abbr={matchup.away} size={16} />
+                  <TeamTraceButton abbreviation={matchup.away} traced={matchup.away === tracedTeam} onToggle={toggleTeam} />
+                </span>
                 <span className="text-[10px] font-bold text-gray-400">@</span>
-                <TeamTraceButton abbreviation={matchup.home} traced={matchup.home === tracedTeam} onToggle={toggleTeam} />
+                <span className="ml-1.5 inline-flex items-center gap-px sm:ml-2">
+                  <NbaTeamLogo abbr={matchup.home} size={16} />
+                  <TeamTraceButton abbreviation={matchup.home} traced={matchup.home === tracedTeam} onToggle={toggleTeam} />
+                </span>
               </span>
             ))}
           </div>

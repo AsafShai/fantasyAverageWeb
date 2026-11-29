@@ -64,6 +64,8 @@ function MultiSelectDropdown({
       ? selected[0]
       : `${selected.length} selected`;
 
+  const isTeamPicker = Boolean(optionLogo);
+
   return (
     <div className="relative" ref={ref}>
       <button
@@ -73,13 +75,13 @@ function MultiSelectDropdown({
         onClick={() => !disabled && setOpen(o => !o)}
         className={`flex items-center gap-2 border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white dark:bg-gray-700 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
           selected.length > 0 ? 'border-blue-400 text-blue-700 dark:text-blue-300' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
-        }`}
+        }${isTeamPicker ? ' whitespace-nowrap' : ''}`}
       >
-        <span className={optionLogo ? 'inj-team-row min-w-0' : undefined}>
+        <span className={optionLogo ? 'inj-team-row' : undefined}>
           {selected.length === 1 && optionLogo ? (
             <>
               <InjuryTeamLogo src={optionLogo(selected[0])} />
-              <span className="truncate">{selected[0]}</span>
+              <span>{selected[0]}</span>
             </>
           ) : (
             <span>{label}</span>
@@ -99,7 +101,11 @@ function MultiSelectDropdown({
       </button>
 
       {open && !disabled && (
-        <div className="absolute z-20 mt-1 w-48 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-y-auto">
+        <div
+          className={`absolute z-20 mt-1 left-0 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-y-auto ${
+            isTeamPicker ? 'inj-team-filter-menu' : 'w-48'
+          }`}
+        >
           {options.length === 0 && emptyMessage ? (
             <p className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">{emptyMessage}</p>
           ) : null}
@@ -114,9 +120,9 @@ function MultiSelectDropdown({
                 onChange={() => toggle(opt)}
                 className="accent-blue-500"
               />
-              <span className={optionLogo ? 'inj-team-row min-w-0' : undefined}>
+              <span className={optionLogo ? 'inj-team-row' : undefined}>
                 {optionLogo ? <InjuryTeamLogo src={optionLogo(opt)} /> : null}
-                <span className="truncate">{opt}</span>
+                <span className={isTeamPicker ? 'whitespace-nowrap' : 'truncate'}>{opt}</span>
               </span>
             </label>
           ))}

@@ -231,7 +231,9 @@
 .mr-lg-dot { height: 0; border-radius: 0; border-top: 2px dotted var(--mr-faint); vertical-align: 3px; }
 .mr-nba-night { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--mr-divider); padding-top: 10px; }
 .mr-nba-mups { display: flex; flex-wrap: wrap; gap: 6px; }
-.mr-nba-mup { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--mr-border); border-radius: 8px; padding: 2px 4px; }
+.mr-nba-mup { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--mr-border); border-radius: 8px; padding: 2px 4px; }
+.mr-nba-mup .mr-nba-team-pick { gap: 2px; }
+.mr-nba-mup .mr-nba-mup-home { margin-left: 6px; }
 .mr-nba-trace {
   min-height: 30px; min-width: 40px; padding: 0 6px; border-radius: 6px; border: 1px solid transparent;
   background: none; font-size: 12px; font-weight: 800; letter-spacing: 0.02em; cursor: pointer; color: var(--mr-text);
@@ -254,6 +256,34 @@
 .mr-nba-abbr { font-weight: 700; }
 .mr-nba-key { white-space: nowrap; }
 .mr-nba-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+.mr-nba-team-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.mr-nba-now-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--mr-primary-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mr-primary) 45%, transparent);
+  vertical-align: -1px;
+}
+
+/* Same column tint as Who plays when (mr-nba-grid .mr-sel). */
+.mr-nba-density th.mr-nba-now-col {
+  background: color-mix(in srgb, var(--mr-primary-soft) 92%, var(--mr-surface));
+  color: var(--mr-primary);
+  font-weight: 700;
+}
+
+.mr-nba-density td.mr-nba-now-col {
+  background: var(--mr-primary-soft);
+}
+
 .mr-t td.mr-nba-heat-0 { color: var(--mr-faint); }
 .mr-t td.mr-nba-heat-2, .mr-nba-heat-2 { background: #EFF6FF; color: #1E40AF; }
 .mr-t td.mr-nba-heat-3, .mr-nba-heat-3 { background: #DBEAFE; color: #1E3A8A; font-weight: 700; }

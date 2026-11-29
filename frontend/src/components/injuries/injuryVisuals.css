@@ -17,3 +17,8 @@
   gap: 0.5rem;
   min-width: 0;
 }
+
+.inj-team-filter-menu {
+  width: max-content;
+  min-width: 100%;
+}
