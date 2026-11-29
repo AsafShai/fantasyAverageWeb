@@ -96,7 +96,10 @@ test.describe('phone NBA pages', () => {
     await expect(depth.getByRole('columnheader')).toHaveText(['POSITION', 'STARTER', '2ND', '3RD', '4TH', '5TH'])
     await expect(depth.getByText('Jarrett Allen')).toBeVisible()
     await expect(depth.getByText('Questionable')).toBeVisible()
-    await page.getByRole('button', { name: 'Questionable', exact: true }).click()
+    await page
+      .getByRole('group', { name: 'Hide injury status' })
+      .getByRole('button', { name: 'Questionable', exact: true })
+      .click()
     await expect(depth.getByText('Jarrett Allen')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'LAL schedule' })).toBeVisible()
     await expect(page.getByText('Games left')).toBeVisible()

@@ -56,7 +56,7 @@ function StatusFilterChip({
     <button
       type="button"
       aria-pressed={active}
-      aria-label={`${active ? 'Show' : 'Hide'} ${status}`}
+      title={`${active ? 'Show' : 'Hide'} ${status}`}
       className={`dc-filter-chip${active ? ' dc-filter-chip--on' : ''} ${className}`.trim()}
       onClick={onToggle}
     >

@@ -279,7 +279,7 @@ describe('NbaTeams page', () => {
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
     await waitFor(() => expect(screen.getByText('Hurt')).toBeInTheDocument());
-    await user.click(screen.getByRole('button', { name: /^hide out$/i }));
+    await user.click(screen.getByRole('button', { name: /^out$/i }));
     expect(screen.queryByText('Hurt')).not.toBeInTheDocument();
     expect(within(depthChartTable()).getByText('Healthy')).toBeInTheDocument();
   });
@@ -316,13 +316,13 @@ describe('NbaTeams page', () => {
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
     await waitFor(() => expect(screen.getByText('Hurt')).toBeInTheDocument());
-    await user.click(screen.getByRole('button', { name: /^hide out$/i }));
+    await user.click(screen.getByRole('button', { name: /^out$/i }));
     expect(screen.queryByText('Hurt')).not.toBeInTheDocument();
     await pickTeam(user, /celtics/i);
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 2, name: /celtics/i })).toBeInTheDocument(),
     );
-    const inj = screen.queryByRole('button', { name: /^hide out$/i });
+    const inj = screen.queryByRole('button', { name: /^out$/i });
     expect(inj).toHaveAttribute('aria-pressed', 'false');
   });
 
