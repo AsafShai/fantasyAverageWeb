@@ -9,21 +9,11 @@ import PlayerNameLink from '../components/PlayerNameLink';
 import type { DepthChartPosition } from '../types/api';
 import TeamB2bRestSection from '../components/TeamB2bRestSection';
 import TeamScheduleView from '../components/TeamScheduleView';
-import { DEPTH_EXCLUDE_STATUSES as EXCLUDE_STATUSES, DEPTH_LABELS, DEPTH_MAX as MAX_DEPTH, useNbaDepthChart } from '../hooks/useNbaDepthChart';
+import { DEPTH_LABELS, DEPTH_MAX as MAX_DEPTH, useNbaDepthChart } from '../hooks/useNbaDepthChart';
+import DepthChartExcludeFilters from '../components/nba/DepthChartExcludeFilters';
+import { DEPTH_CHART_INJURY_BADGE, depthChartInjuryClass } from '../components/nba/depthChartInjuryStyle';
 import { useMobileRedesign } from '../mobile/flag';
 import MobileNbaTeams from '../mobile/nba/MobileNbaTeams';
-
-const INJURY_STYLES: Record<string, string> = {
-  Out: 'bg-red-100 text-red-800',
-  'Day-To-Day': 'bg-orange-100 text-orange-800',
-  Questionable: 'bg-yellow-100 text-yellow-800',
-  Doubtful: 'bg-orange-100 text-orange-800',
-  Probable: 'bg-blue-100 text-blue-800',
-};
-
-function injuryStyle(status: string): string {
-  return INJURY_STYLES[status] ?? 'bg-gray-100 text-gray-700';
-}
 
 function FaMark() {
   return (
@@ -65,7 +55,7 @@ function DepthChartTable({ positions, freeAgentIds }: { positions: DepthChartPos
                         <PlayerNameLink name={player.display_name} playerId={player.id} />
                         {freeAgentIds.has(player.id) && <FaMark />}
                         {player.injury && (
-                          <span className={`inline-flex px-1.5 py-0.5 rounded-full text-xs font-semibold ${injuryStyle(player.injury.status)}`}>
+                          <span className={`${DEPTH_CHART_INJURY_BADGE} ${depthChartInjuryClass(player.injury.status)}`}>
                             {player.injury.status}
                           </span>
                         )}
@@ -84,33 +74,19 @@ function DepthChartTable({ positions, freeAgentIds }: { positions: DepthChartPos
   );
 }
 
-function FilterCheckbox({
-  id,
-  label,
-  checked,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label htmlFor={id} className="flex items-center gap-2 cursor-pointer select-none text-sm text-gray-700 dark:text-gray-300">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-      />
-      {label}
-    </label>
-  );
-}
-
 function DepthChartView({ teamId }: { teamId: string }) {
-  const { data, isLoading, error, freeAgentIds, excludedStatuses, toggleStatus, removeDuplicates, setRemoveDuplicates, positions: filteredPositions } = useNbaDepthChart(teamId);
+  const {
+    data,
+    isLoading,
+    error,
+    freeAgentIds,
+    excludedStatuses,
+    toggleStatus,
+    removeDuplicates,
+    setRemoveDuplicates,
+    clearFilters,
+    positions: filteredPositions,
+  } = useNbaDepthChart(teamId);
 
   if (isLoading) return <LoadingSpinner />;
   if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load depth chart')} />;
@@ -128,24 +104,15 @@ function DepthChartView({ teamId }: { teamId: string }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
-        <span className="text-sm text-gray-600 dark:text-gray-400 font-medium w-full sm:w-auto">Exclude:</span>
-        {EXCLUDE_STATUSES.map((status) => (
-          <FilterCheckbox
-            key={status}
-            id={`exclude-${status.toLowerCase()}`}
-            label={status}
-            checked={excludedStatuses.has(status)}
-            onChange={() => toggleStatus(status)}
-          />
-        ))}
-        <FilterCheckbox
-          id="remove-duplicates"
-          label="Duplicates"
-          checked={removeDuplicates}
-          onChange={setRemoveDuplicates}
-        />
-      </div>
+      <DepthChartExcludeFilters
+        variant="desktop"
+        positions={data.positions}
+        excludedStatuses={excludedStatuses}
+        toggleStatus={toggleStatus}
+        removeDuplicates={removeDuplicates}
+        setRemoveDuplicates={setRemoveDuplicates}
+        onClear={clearFilters}
+      />
 
       <DepthChartTable positions={filteredPositions} freeAgentIds={freeAgentIds} />
     </div>

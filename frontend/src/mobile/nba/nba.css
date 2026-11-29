@@ -38,7 +38,47 @@
 .mr-nba-logo { width: 40px; height: 40px; object-fit: contain; }
 .mr-nba-team-name { display: flex; flex-direction: column; min-width: 0; }
 .mr-nba-team-name b { font-family: var(--mr-font-num); font-size: 18px; }
-.mr-nba-exclude { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mr-nba-depth-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 12px;
+  min-width: 0;
+}
+.mr-nba-depth-filters .mr-fgroup-label {
+  font-size: 12px;
+}
+.mr-nba-depth-filter-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.mr-nba-depth-filter-clear {
+  border: none;
+  background: transparent;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mr-primary);
+  cursor: pointer;
+}
+.mr-nba-depth-filter-chips.mr-chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.mr-nba-depth-filter-chips .dc-filter-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.mr-nba-depth-dup-toggle {
+  width: 100%;
+  justify-content: space-between;
+  padding: 4px 2px 0;
+}
 .mr-nba-depth .mr-nba-pos { font-weight: 700; }
 .mr-nba-depth-cell { display: inline-flex; align-items: center; gap: 6px; }
 .mr-nba-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }

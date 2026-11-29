@@ -279,7 +279,7 @@ describe('NbaTeams page', () => {
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
     await waitFor(() => expect(screen.getByText('Hurt')).toBeInTheDocument());
-    await user.click(screen.getByRole('checkbox', { name: /^out$/i }));
+    await user.click(screen.getByRole('button', { name: /^out$/i }));
     expect(screen.queryByText('Hurt')).not.toBeInTheDocument();
     expect(within(depthChartTable()).getByText('Healthy')).toBeInTheDocument();
   });
@@ -289,7 +289,7 @@ describe('NbaTeams page', () => {
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
     await waitFor(() => expect(depthChartTable()).toBeInTheDocument());
-    await user.click(screen.getByRole('checkbox', { name: /duplicates/i }));
+    await user.click(screen.getByRole('switch', { name: /hide duplicates/i }));
     const table = depthChartTable();
     const rows = within(table).getAllByRole('row').slice(1);
     const pgRow = rows.find((r) => within(r).queryByText('Point Guard'));
@@ -316,14 +316,14 @@ describe('NbaTeams page', () => {
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
     await waitFor(() => expect(screen.getByText('Hurt')).toBeInTheDocument());
-    await user.click(screen.getByRole('checkbox', { name: /^out$/i }));
+    await user.click(screen.getByRole('button', { name: /^out$/i }));
     expect(screen.queryByText('Hurt')).not.toBeInTheDocument();
     await pickTeam(user, /celtics/i);
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 2, name: /celtics/i })).toBeInTheDocument(),
     );
-    const inj = screen.queryByRole('checkbox', { name: /^out$/i });
-    expect(inj).not.toBeChecked();
+    const inj = screen.queryByRole('button', { name: /^out$/i });
+    expect(inj).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('follows in-app navigation to another team via ?team= (global search)', async () => {

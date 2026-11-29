@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DepthChartPosition } from '../../types/api';
 import { applyDepthChartFilters } from '../depthChartFilters';
+import { countInjuryHiddenPlayers } from '../depthChartHiddenCount';
 
 function pos(
   abbreviation: string,
@@ -93,5 +94,19 @@ describe('applyDepthChartFilters', () => {
     ];
     const r = applyDepthChartFilters(onlyOk, new Set(['Out']), false);
     expect(r[0].players).toHaveLength(1);
+  });
+});
+
+describe('countInjuryHiddenPlayers', () => {
+  it('counts only players with excluded injury statuses', () => {
+    const positions: DepthChartPosition[] = [
+      pos('PG', [
+        { id: '1', display_name: 'Out', short_name: 'O', injury: { status: 'Out' } },
+        { id: '2', display_name: 'Fine', short_name: 'F' },
+      ]),
+    ];
+    expect(countInjuryHiddenPlayers(positions, new Set())).toBe(0);
+    expect(countInjuryHiddenPlayers(positions, new Set(['Out']))).toBe(1);
+    expect(countInjuryHiddenPlayers(positions, new Set(['Questionable']))).toBe(0);
   });
 });
