@@ -33,7 +33,23 @@ export function useNbaDepthChart(teamId: string) {
     })
   }
 
+  const clearFilters = () => {
+    setExcludedStatuses(new Set())
+    setRemoveDuplicates(false)
+  }
+
   const positions = data ? applyDepthChartFilters(data.positions, excludedStatuses, removeDuplicates) : []
 
-  return { data, isLoading, error, freeAgentIds, excludedStatuses, toggleStatus, removeDuplicates, setRemoveDuplicates, positions }
+  return {
+    data,
+    isLoading,
+    error,
+    freeAgentIds,
+    excludedStatuses,
+    toggleStatus,
+    removeDuplicates,
+    setRemoveDuplicates,
+    clearFilters,
+    positions,
+  }
 }

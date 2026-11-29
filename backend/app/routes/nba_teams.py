@@ -2,8 +2,17 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from app.models.nba_team_models import DepthChartPlayer, DepthChartPosition, InjuryInfo, NbaTeamInfo, TeamDepthChart, TeamGameResult
+from app.models.nba_team_models import (
+    DepthChartPlayer,
+    DepthChartPosition,
+    InjuryInfo,
+    NbaTeamInfo,
+    TeamB2bRestResponse,
+    TeamDepthChart,
+    TeamGameResult,
+)
 from app.services import injury_service
+from app.services.b2b_rest_service import get_team_b2b_rest
 from app.services.team_results_service import UnknownTeam, get_team_results
 from app.services.depth_chart_service import DepthChartFetchError, DepthChartService
 from app.utils.constants import PRO_TEAM_MAP, NBA_TEAM_NAMES
@@ -87,3 +96,12 @@ async def get_depth_chart(team_id: int):
         record=team_data.get("recordSummary", ""),
         positions=positions,
     )
+
+
+@router.get("/{team_id}/b2b-rest", response_model=TeamB2bRestResponse)
+async def get_b2b_rest(team_id: int):
+    """Depth-chart players who sat one leg of completed team B2B sets this season."""
+    try:
+        return await get_team_b2b_rest(team_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail=f"Team {team_id} not found")

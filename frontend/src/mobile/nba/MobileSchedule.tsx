@@ -3,7 +3,8 @@ import type { ScheduleResponse, ScheduleTeam } from '../../types/api'
 import { METRIC_GLOSSARY } from '../../constants/metricGlossary'
 import InfoTip from '../../components/InfoTip'
 import { useSlateCalendar, SLATE_PRESETS } from '../../hooks/useSlateCalendar'
-import { HIGH_VOLUME_GAMES, formatSlateDate, type SlateDay, type SlateTeamRow } from '../../utils/slateWindow'
+import { HIGH_VOLUME_GAMES, easternToday, formatSlateDate, scheduleGrainColumnKey, type SlateDay, type SlateTeamRow } from '../../utils/slateWindow'
+import { NbaTeamLogo } from '../../components/NbaTeamSelect'
 import { Card, Chip, ChipRow, Segmented } from '../ui'
 import './nba.css'
 
@@ -28,6 +29,8 @@ const BAR_AREA_PX = 110
  */
 export default function MobileSchedule({ data, grain, onGrain, columns, valueFor, heatLevel }: MobileScheduleProps) {
   const scheduleGap = data.published_games_min > 0 && data.published_games_min < 82
+  const currentColumn = scheduleGrainColumnKey(grain, easternToday())
+  const isNowColumn = (column: string) => column === currentColumn
   return (
     <div className="mr-root mr-nba" data-testid="mobile-schedule">
       <div className="mr-nba-head">
@@ -49,6 +52,7 @@ export default function MobileSchedule({ data, grain, onGrain, columns, valueFor
         <span className="mr-meta">
           Blue cells show relative {grain === 'months' ? 'month' : 'week'} density.{' '}
           <span className="mr-nba-key"><i className="mr-nba-heat-3" /> higher count</span>
+          <span className="mr-nba-key"><i className="mr-nba-now-key" /> current {grain === 'months' ? 'month' : 'week'}</span>
         </span>
         <Segmented
           label="Group by"
@@ -64,7 +68,7 @@ export default function MobileSchedule({ data, grain, onGrain, columns, valueFor
               <tr>
                 <th scope="col" className="mr-pin mr-l"><span className="mr-th-label">TEAM</span></th>
                 {columns.map((column) => (
-                  <th key={column} scope="col">
+                  <th key={column} scope="col" className={isNowColumn(column) ? 'mr-nba-now-col' : undefined} aria-current={isNowColumn(column) ? 'date' : undefined}>
                     <span className="mr-th-label">
                       {grain === 'months' ? column.slice(0, 3).toUpperCase() : formatSlateDate(column, { month: 'short', day: 'numeric' })}
                     </span>
@@ -81,7 +85,11 @@ export default function MobileSchedule({ data, grain, onGrain, columns, valueFor
                   <th scope="row" className="mr-pin mr-l mr-nba-abbr" title={team.team_name}>{team.abbreviation}</th>
                   {columns.map((column) => {
                     const value = valueFor(team, column)
-                    return <td key={column} className={`mr-nba-heat-${heatLevel(value)}`}>{value}</td>
+                    return (
+                      <td key={column} className={`mr-nba-heat-${heatLevel(value)}${isNowColumn(column) ? ' mr-nba-now-col' : ''}`}>
+                        {value}
+                      </td>
+                    )
                   })}
                   <td className="mr-nba-strong">{team.total_games}</td>
                   <td>{team.b2b_count}</td>
@@ -231,9 +239,15 @@ function SlateCards({ schedule }: { schedule: ScheduleResponse }) {
           <div className="mr-nba-mups">
             {selectedDay.matchups.map((m) => (
               <span key={`${m.away}-${m.home}`} className="mr-nba-mup">
-                <TraceChip abbreviation={m.away} traced={m.away === tracedTeam} onToggle={toggleTeam} />
+                <span className="mr-nba-team-pick">
+                  <NbaTeamLogo abbr={m.away} size={16} />
+                  <TraceChip abbreviation={m.away} traced={m.away === tracedTeam} onToggle={toggleTeam} />
+                </span>
                 <span className="mr-meta">@</span>
-                <TraceChip abbreviation={m.home} traced={m.home === tracedTeam} onToggle={toggleTeam} />
+                <span className="mr-nba-team-pick mr-nba-mup-home">
+                  <NbaTeamLogo abbr={m.home} size={16} />
+                  <TraceChip abbreviation={m.home} traced={m.home === tracedTeam} onToggle={toggleTeam} />
+                </span>
               </span>
             ))}
           </div>
@@ -335,7 +349,10 @@ function NightGrid({ days, rows, selectedDayIndex, tracedTeam, onSelectDay, onTo
             return (
               <tr key={row.abbreviation} className={`${traced ? 'mr-me' : ''} ${dimmed ? 'mr-nba-dimmed' : ''}`.trim() || undefined}>
                 <th scope="row" className="mr-pin mr-l">
-                  <TraceChip abbreviation={row.abbreviation} traced={traced} onToggle={onToggleTeam} />
+                  <span className="mr-nba-team-pick" title={row.teamName}>
+                    <NbaTeamLogo abbr={row.abbreviation} size={16} />
+                    <TraceChip abbreviation={row.abbreviation} traced={traced} onToggle={onToggleTeam} />
+                  </span>
                 </th>
                 <td className="mr-c mr-nba-strong">{row.games}</td>
                 <td className={`mr-c mr-nba-strong ${row.delta > 0 ? 'mr-nba-up' : row.delta < 0 ? 'mr-nba-down' : 'mr-nba-faint'}`}>

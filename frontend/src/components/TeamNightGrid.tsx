@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import InfoTip from './InfoTip'
+import { NbaTeamLogo } from './NbaTeamSelect'
 import TeamTraceButton from './TeamTraceButton'
 import { METRIC_GLOSSARY } from '../constants/metricGlossary'
 import { formatSlateDate, type SlateDay, type SlateTeamRow } from '../utils/slateWindow'
@@ -16,11 +17,11 @@ interface TeamNightGridProps {
 }
 
 const STICKY = {
-  team: 'sticky left-0 z-20 w-[54px] min-w-[54px] sm:w-[64px] sm:min-w-[64px]',
-  games: 'sticky left-[54px] sm:left-[64px] z-20 w-[28px] min-w-[28px] sm:w-[34px] sm:min-w-[34px]',
-  delta: 'sticky left-[82px] sm:left-[98px] z-20 w-[34px] min-w-[34px] sm:w-[40px] sm:min-w-[40px]',
-  b2b: 'hidden sm:table-cell sm:sticky sm:left-[138px] sm:z-20 sm:w-[40px] sm:min-w-[40px]',
-  next: 'hidden sm:table-cell sm:sticky sm:left-[178px] sm:z-20 sm:w-[62px] sm:min-w-[62px] sm:border-r-2 sm:border-gray-300',
+  team: 'sticky left-0 z-20 w-[62px] min-w-[62px] sm:w-[112px] sm:min-w-[112px]',
+  games: 'sticky left-[62px] sm:left-[112px] z-20 w-[28px] min-w-[28px] sm:w-[34px] sm:min-w-[34px]',
+  delta: 'sticky left-[90px] sm:left-[146px] z-20 w-[34px] min-w-[34px] sm:w-[40px] sm:min-w-[40px]',
+  b2b: 'hidden sm:table-cell sm:sticky sm:left-[186px] sm:z-20 sm:w-[40px] sm:min-w-[40px]',
+  next: 'hidden sm:table-cell sm:sticky sm:left-[226px] sm:z-20 sm:w-[62px] sm:min-w-[62px] sm:border-r-2 sm:border-gray-300',
 }
 
 function deltaLabel(delta: number): string {
@@ -126,7 +127,11 @@ export default function TeamNightGrid({
             return (
               <tr key={row.abbreviation} className={`border-b border-gray-100 last:border-0 ${dimmed ? 'opacity-60' : ''}`}>
                 <th scope="row" className={`${STICKY.team} ${rowTone} px-1 py-1 text-left font-normal`}>
-                  <TeamTraceButton abbreviation={row.abbreviation} traced={traced} onToggle={onToggleTeam} />
+                  <span className="inline-flex max-w-full items-center gap-0.5 sm:gap-1" title={row.teamName}>
+                    <NbaTeamLogo abbr={row.abbreviation} size={16} />
+                    <span className="hidden min-w-0 truncate text-[10px] font-semibold text-gray-800 sm:inline">{row.teamName}</span>
+                    <TeamTraceButton abbreviation={row.abbreviation} traced={traced} onToggle={onToggleTeam} />
+                  </span>
                 </th>
                 <td className={`${STICKY.games} ${rowTone} px-1 py-1 text-center font-bold tabular-nums text-gray-800`}>{row.games}</td>
                 <td className={`${STICKY.delta} ${rowTone} px-1 py-1 text-center font-bold tabular-nums ${deltaTone(row.delta)}`}>

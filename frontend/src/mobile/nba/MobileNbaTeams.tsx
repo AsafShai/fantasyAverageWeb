@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query'
 import type { SerializedError } from '@reduxjs/toolkit'
 import type { NbaTeamInfo, ScheduleTeam } from '../../types/api'
-import { DEPTH_EXCLUDE_STATUSES, DEPTH_LABELS, DEPTH_MAX, useNbaDepthChart } from '../../hooks/useNbaDepthChart'
+import { DEPTH_LABELS, DEPTH_MAX, useNbaDepthChart } from '../../hooks/useNbaDepthChart'
+import DepthChartExcludeFilters from '../../components/nba/DepthChartExcludeFilters'
 import { useGetScheduleQuery } from '../../store/api/fantasyApi'
 import { METRIC_GLOSSARY } from '../../constants/metricGlossary'
 import { boxScoreHref, easternToday, formatScheduleDate, monthKey, monthLabel, slateLevel, type ScheduleView } from '../../utils/teamSchedule'
@@ -14,7 +15,8 @@ import PlayerNameLink from '../../components/PlayerNameLink'
 import InfoTip from '../../components/InfoTip'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
-import { Card, Chip, ChipRow, FaMark, Segmented, SelectSheet, StatusPill, type SegmentedOption } from '../ui'
+import TeamB2bRestSection from '../../components/TeamB2bRestSection'
+import { Card, FaMark, Segmented, SelectSheet, StatusPill, type SegmentedOption } from '../ui'
 import './nba.css'
 
 interface MobileNbaTeamsProps {
@@ -65,6 +67,7 @@ export default function MobileNbaTeams({ teams, isLoading, error, selectedTeamId
           {selectedTeamId && (
             <>
               <DepthChartCard key={`depth-${selectedTeamId}`} teamId={selectedTeamId} />
+              <B2bRestCard key={`b2b-${selectedTeamId}`} teamId={selectedTeamId} />
               <TeamScheduleCard key={`schedule-${selectedTeamId}`} teamId={selectedTeamId} />
             </>
           )}
@@ -74,8 +77,28 @@ export default function MobileNbaTeams({ teams, isLoading, error, selectedTeamId
   )
 }
 
+function B2bRestCard({ teamId }: { teamId: string }) {
+  return (
+    <Card className="mr-nba-b2b-wrap" aria-labelledby="nba-b2b-rest-heading">
+      <h2 id="nba-b2b-rest-heading" className="mr-h2 mr-nba-anchor">B2B rest</h2>
+      <TeamB2bRestSection teamId={teamId} variant="mobile" />
+    </Card>
+  )
+}
+
 function DepthChartCard({ teamId }: { teamId: string }) {
-  const { data, isLoading, error, freeAgentIds, excludedStatuses, toggleStatus, removeDuplicates, setRemoveDuplicates, positions } = useNbaDepthChart(teamId)
+  const {
+    data,
+    isLoading,
+    error,
+    freeAgentIds,
+    excludedStatuses,
+    toggleStatus,
+    removeDuplicates,
+    setRemoveDuplicates,
+    clearFilters,
+    positions,
+  } = useNbaDepthChart(teamId)
   const anyFa = positions.some((pos) => pos.players.some((p) => freeAgentIds.has(p.id)))
 
   return (
@@ -94,19 +117,15 @@ function DepthChartCard({ teamId }: { teamId: string }) {
               <span className="mr-meta">{data.record}</span>
             </div>
           </div>
-          <div className="mr-nba-exclude">
-            <span className="mr-meta">Exclude:</span>
-            <ChipRow label="Exclude">
-              {DEPTH_EXCLUDE_STATUSES.map((status) => (
-                <Chip key={status} selected={excludedStatuses.has(status)} onClick={() => toggleStatus(status)}>
-                  {status}
-                </Chip>
-              ))}
-              <Chip selected={removeDuplicates} onClick={() => setRemoveDuplicates(!removeDuplicates)}>
-                Duplicates
-              </Chip>
-            </ChipRow>
-          </div>
+          <DepthChartExcludeFilters
+            variant="mobile"
+            positions={data.positions}
+            excludedStatuses={excludedStatuses}
+            toggleStatus={toggleStatus}
+            removeDuplicates={removeDuplicates}
+            setRemoveDuplicates={setRemoveDuplicates}
+            onClear={clearFilters}
+          />
           <div className="mr-tw">
             <table className="mr-t mr-nba-depth" aria-label="Depth chart">
               <thead>
@@ -120,7 +139,7 @@ function DepthChartCard({ teamId }: { teamId: string }) {
               <tbody>
                 {positions.map((pos) => (
                   <tr key={pos.abbreviation}>
-                    <th scope="row" className="mr-pin mr-l mr-nba-pos">{pos.display_name}</th>
+                    <th scope="row" className="mr-pin mr-l mr-nba-pos">{pos.abbreviation}</th>
                     {Array.from({ length: DEPTH_MAX }, (_, i) => {
                       const player = pos.players[i]
                       return (

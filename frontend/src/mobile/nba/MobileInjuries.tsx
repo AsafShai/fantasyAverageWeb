@@ -5,6 +5,9 @@ import {
   fmtTimestamp, formatNotification, notificationIcon, parseGameParts, sortInjuries, useDepthChartTeamId,
   type InjurySortDir, type InjurySortKey,
 } from '../../components/injuries/injuryFormat'
+import { useInjuryTeamLogo } from '../../components/injuries/injuryVisualHooks'
+import { InjuryTeamLogo } from '../../components/injuries/injuryVisuals'
+import '../../components/injuries/injuryVisuals.css'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { MultiSelectSheet } from '../today/MultiSelectSheet'
@@ -60,6 +63,7 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
   const [sortKey, setSortKey] = useState<InjurySortKey>('last_update')
   const [sortDir, setSortDir] = useState<InjurySortDir>('desc')
   const depthChartTeamId = useDepthChartTeamId()
+  const teamLogo = useInjuryTeamLogo()
   const sorted = useMemo(() => sortInjuries(filteredRecords, sortKey, sortDir), [filteredRecords, sortKey, sortDir])
   const hint = scopes?.find((s) => s.id === scope)?.hint
 
@@ -151,6 +155,7 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
                 title="Teams"
                 options={teamOptions}
                 selected={filters.teams}
+                optionLogo={teamLogo}
                 onChange={(teams) => onFilters({ ...filters, teams })}
               />
             )}
@@ -197,6 +202,7 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
                       <StatusPill status={r.status}>{r.status}</StatusPill>
                     </div>
                     <span className="mr-meta mr-nba-inj-team">
+                      <InjuryTeamLogo src={teamLogo(r.team)} />
                       {r.team}
                       {teamId && (
                         <Link to={`/nba-teams?team=${encodeURIComponent(teamId)}`} className="mr-nba-rtag" aria-label={`${r.team} roster`}>
