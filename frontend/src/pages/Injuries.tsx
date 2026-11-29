@@ -18,10 +18,7 @@ interface Filters {
   statuses: string[];
 }
 
-/** Letters and digits only, so "Philadelphia 76ers" and "Philadelphia76ers" match. */
-function teamKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
+import { injuryTeamKey } from '../components/injuries/injuryFormat';
 
 /** Widest first. The two narrower choices nest, so only one can be on. */
 type InjuryScope = 'all' | 'teams' | 'players'
@@ -115,9 +112,9 @@ export default function Injuries() {
     for (const player of rosterQuery.data?.players ?? []) {
       const abbr = player.pro_team?.trim();
       if (!abbr || abbr === 'FA') continue;
-      keys.add(teamKey(abbr));
+      keys.add(injuryTeamKey(abbr));
       const name = nameByAbbr.get(abbr);
-      if (name) keys.add(teamKey(name));
+      if (name) keys.add(injuryTeamKey(name));
     }
     return keys;
   }, [rosterQuery.data, nbaTeamsQuery.data]);
@@ -137,7 +134,7 @@ export default function Injuries() {
     }
     if (scope === 'teams') {
       if (!nbaTeamsFilterOn) return records;
-      return records.filter(r => myNbaTeamKeys.has(teamKey(r.team)));
+      return records.filter(r => myNbaTeamKeys.has(injuryTeamKey(r.team)));
     }
     return records;
   }, [records, scope, myTeamId, rosterFilterOn, rosterNames, nbaTeamsFilterOn, myNbaTeamKeys]);
@@ -166,7 +163,7 @@ export default function Injuries() {
         const matchesTeam = filters.teams.length === 0 || filters.teams.includes(r.team);
         const matchesStatus = filters.statuses.length === 0 || filters.statuses.includes(r.status);
         const matchesRoster = !rosterFilterOn || rosterNames.has(normalizePlayerName(r.player));
-        const matchesNbaTeam = !nbaTeamsFilterOn || myNbaTeamKeys.has(teamKey(r.team));
+        const matchesNbaTeam = !nbaTeamsFilterOn || myNbaTeamKeys.has(injuryTeamKey(r.team));
         return matchesSearch && matchesTeam && matchesStatus && matchesRoster && matchesNbaTeam;
       })
   }, [records, debouncedSearch, filters.teams, filters.statuses, rosterFilterOn, rosterNames, nbaTeamsFilterOn, myNbaTeamKeys]);

@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import type { InjuryRecord } from '../../types/injury';
 import { fmtTimestamp, parseGameParts, sortInjuries, useDepthChartTeamId, type InjurySortDir, type InjurySortKey } from './injuryFormat';
+import { useInjuryTeamLogo } from './injuryVisualHooks';
+import { InjuryTeamLogo } from './injuryVisuals';
+import './injuryVisuals.css';
 
 const STATUS_STYLES: Record<string, string> = {
   'Out': 'bg-red-100 text-red-800',
@@ -45,6 +48,7 @@ export default function InjuryTable({ records, totalCount }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('last_update');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const depthChartTeamId = useDepthChartTeamId();
+  const teamLogo = useInjuryTeamLogo();
 
   function handleSort(key: SortKey) {
     if (sortKey === key) {
@@ -90,7 +94,8 @@ export default function InjuryTable({ records, totalCount }: Props) {
               return (
                 <tr key={`${r.team}|${r.player}|${i}`} className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                   <td className="px-4 py-3 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1.5">
+                    <span className="inj-team-row">
+                      <InjuryTeamLogo src={teamLogo(r.team)} />
                       <span className="font-medium text-gray-800 dark:text-gray-100">{r.team}</span>
                       {teamId && <RosterLink team={r.team} teamId={teamId} />}
                     </span>
@@ -148,7 +153,8 @@ export default function InjuryTable({ records, totalCount }: Props) {
               <div className="flex items-start justify-between gap-2 min-w-0">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm truncate">{r.player}</p>
-                  <p className="mt-0.5 flex items-center gap-1.5 min-w-0 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="mt-0.5 inj-team-row min-w-0 text-xs text-gray-500 dark:text-gray-400">
+                    <InjuryTeamLogo src={teamLogo(r.team)} />
                     <span className="truncate">{r.team}</span>
                     {teamId && <RosterLink team={r.team} teamId={teamId} />}
                   </p>

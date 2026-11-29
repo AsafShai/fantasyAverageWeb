@@ -151,6 +151,19 @@ export function weekStart(date: string): string {
   return toLocalIso(value)
 }
 
+/** Column key for the season density table (months or weeks) at a given Eastern date. */
+export function scheduleGrainColumnKey(
+  grain: 'months' | 'weeks',
+  date: string = easternToday(),
+): string {
+  if (grain === 'months') {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'long' }).format(
+      new Date(`${date}T12:00:00`),
+    )
+  }
+  return weekStart(date)
+}
+
 export function matchupsByDate(schedule: ScheduleResponse): Map<string, SlateMatchup[]> {
   const byDate = new Map<string, SlateMatchup[]>()
   const seen = new Set<string>()

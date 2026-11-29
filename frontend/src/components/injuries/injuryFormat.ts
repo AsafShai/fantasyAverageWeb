@@ -1,6 +1,10 @@
 import { useMemo } from 'react'
 import { useGetNbaTeamsListQuery } from '../../store/api/fantasyApi'
 import type { InjuryRecord, StoredNotification } from '../../types/injury'
+/** Letters and digits only (injury PDF team strings vs NBA team names). */
+export function injuryTeamKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
 
 export function fmtTimestamp(ts: string): string {
   if (!ts) return ''
@@ -49,12 +53,12 @@ export function useDepthChartTeamId() {
   return useMemo(() => {
     // Match on letters and digits only, so a team name that lost a space while being
     // parsed from the PDF (once "Philadelphia76ers") still links.
-    const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
     const byName = new Map<string, string>()
     for (const team of nbaTeams ?? []) {
-      byName.set(key(team.team_name), team.team_id)
+      byName.set(injuryTeamKey(team.team_name), team.team_id)
+      byName.set(injuryTeamKey(team.abbreviation), team.team_id)
     }
-    return (name: string) => byName.get(key(name))
+    return (name: string) => byName.get(injuryTeamKey(name))
   }, [nbaTeams])
 }
 

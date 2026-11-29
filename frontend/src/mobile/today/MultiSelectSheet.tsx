@@ -1,5 +1,7 @@
 import { BottomSheet } from '../ui/BottomSheet'
 import { useSheetHistory } from '../ui/useSheetHistory'
+import { InjuryTeamLogo } from '../../components/injuries/injuryVisuals'
+import '../../components/injuries/injuryVisuals.css'
 
 interface MultiSelectSheetProps {
   /** Plural noun: "teams", "categories". */
@@ -11,13 +13,15 @@ interface MultiSelectSheetProps {
   onChange: (values: string[]) => void
   /** Unique per page; the sheet is a history entry so back closes it. */
   id: string
+  /** Optional logo URL per option (e.g. NBA teams on Injuries). */
+  optionLogo?: (value: string) => string | null
 }
 
 /**
  * Phone version of the Today page's multi-select filter: a select button
  * ("All teams" / one name / "3 teams") that opens a bottom-sheet checklist.
  */
-export function MultiSelectSheet({ label, title, options, selected, onChange, id }: MultiSelectSheetProps) {
+export function MultiSelectSheet({ label, title, options, selected, onChange, id, optionLogo }: MultiSelectSheetProps) {
   const sheet = useSheetHistory(id)
   const buttonLabel =
     selected.length === 0 ? `All ${label}` : selected.length === 1 ? selected[0] : `${selected.length} ${label}`
@@ -35,7 +39,16 @@ export function MultiSelectSheet({ label, title, options, selected, onChange, id
         aria-label={`Filter ${label}: ${buttonLabel}`}
         onClick={sheet.show}
       >
-        <span className="mr-select-label">{buttonLabel}</span>
+        <span className={`mr-select-label${optionLogo && selected.length === 1 ? ' inj-team-row' : ''}`.trim()}>
+          {optionLogo && selected.length === 1 ? (
+            <>
+              <InjuryTeamLogo src={optionLogo(selected[0])} />
+              <span>{selected[0]}</span>
+            </>
+          ) : (
+            buttonLabel
+          )}
+        </span>
         <span className="mr-caret" aria-hidden="true">▾</span>
       </button>
       <BottomSheet
@@ -59,7 +72,10 @@ export function MultiSelectSheet({ label, title, options, selected, onChange, id
           {options.map((o) => (
             <label key={o} className="mr-opt mr-today-check">
               <input type="checkbox" checked={selected.includes(o)} onChange={() => toggle(o)} />
-              <span>{o}</span>
+              <span className={optionLogo ? 'inj-team-row' : undefined}>
+                {optionLogo ? <InjuryTeamLogo src={optionLogo(o)} /> : null}
+                <span>{o}</span>
+              </span>
             </label>
           ))}
         </div>
