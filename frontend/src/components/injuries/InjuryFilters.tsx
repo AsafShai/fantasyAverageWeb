@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useInjuryTeamLogo } from './injuryVisualHooks';
+import { useInjuryTeamAbbr } from './injuryVisualHooks';
 import { InjuryTeamLogo } from './injuryVisuals';
 import './injuryVisuals.css';
 
@@ -80,7 +80,7 @@ function MultiSelectDropdown({
         <span className={optionLogo ? 'inj-team-row' : undefined}>
           {selected.length === 1 && optionLogo ? (
             <>
-              <InjuryTeamLogo src={optionLogo(selected[0])} />
+              <InjuryTeamLogo abbr={optionLogo(selected[0])} />
               <span>{selected[0]}</span>
             </>
           ) : (
@@ -121,7 +121,7 @@ function MultiSelectDropdown({
                 className="accent-blue-500"
               />
               <span className={optionLogo ? 'inj-team-row' : undefined}>
-                {optionLogo ? <InjuryTeamLogo src={optionLogo(opt)} /> : null}
+                {optionLogo ? <InjuryTeamLogo abbr={optionLogo(opt)} /> : null}
                 <span className={isTeamPicker ? 'whitespace-nowrap' : 'truncate'}>{opt}</span>
               </span>
             </label>
@@ -139,7 +139,7 @@ export default function InjuryFilters({
   teamsDisabled = false,
   teamsPlaceholder = 'All Teams',
 }: Props) {
-  const teamLogo = useInjuryTeamLogo();
+  const teamAbbr = useInjuryTeamAbbr();
   return (
     <div className="flex flex-wrap gap-3 items-center">
       <input
@@ -163,7 +163,7 @@ export default function InjuryFilters({
         placeholder={teamsPlaceholder}
         disabled={teamsDisabled}
         emptyMessage="No teams in this view"
-        optionLogo={teamLogo}
+        optionLogo={teamAbbr}
         onChange={selectedTeams => onChange({ ...filters, teams: selectedTeams })}
       />
     </div>

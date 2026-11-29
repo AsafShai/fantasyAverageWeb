@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 import { useGetNbaTeamsListQuery } from '../../store/api/fantasyApi'
-import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { injuryTeamKey } from './injuryFormat'
 
-export function useInjuryTeamLogo() {
+/** Maps injury feed team labels to NBA abbreviations for {@link NbaTeamLogo}. */
+export function useInjuryTeamAbbr() {
   const { data: nbaTeams } = useGetNbaTeamsListQuery()
   return useMemo(() => {
     const byKey = new Map<string, string>()
@@ -12,10 +12,10 @@ export function useInjuryTeamLogo() {
       byKey.set(injuryTeamKey(team.abbreviation), team.abbreviation)
     }
     return (teamLabel: string): string | null => {
-      const abbr =
+      return (
         byKey.get(injuryTeamKey(teamLabel))
         ?? (/^[A-Za-z]{2,4}$/.test(teamLabel.trim()) ? teamLabel.trim().toUpperCase() : null)
-      return abbr ? nbaTeamLogoUrl(abbr, 40) : null
+      )
     }
   }, [nbaTeams])
 }
