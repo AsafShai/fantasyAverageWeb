@@ -383,10 +383,6 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
   const tip = METRIC_GLOSSARY.b2bRestSatOnce
   const mobileShell = variant === 'mobile'
   const phoneWidth = usePhoneWidth()
-
-  useEffect(() => {
-    setHighlightedB2b(null)
-  }, [teamId])
   /** Stacked rows below md; desktop table at md+. Mobile NBA page always stacked. */
   const rowLayoutMobile = mobileShell || (variant === 'desktop' && phoneWidth)
 
