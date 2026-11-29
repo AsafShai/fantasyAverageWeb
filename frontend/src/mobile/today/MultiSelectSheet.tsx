@@ -42,7 +42,7 @@ export function MultiSelectSheet({ label, title, options, selected, onChange, id
         <span className={`mr-select-label${optionLogo && selected.length === 1 ? ' inj-team-row' : ''}`.trim()}>
           {optionLogo && selected.length === 1 ? (
             <>
-              <InjuryTeamLogo src={optionLogo(selected[0])} />
+              <InjuryTeamLogo abbr={optionLogo(selected[0])} />
               <span>{selected[0]}</span>
             </>
           ) : (
@@ -73,7 +73,7 @@ export function MultiSelectSheet({ label, title, options, selected, onChange, id
             <label key={o} className="mr-opt mr-today-check">
               <input type="checkbox" checked={selected.includes(o)} onChange={() => toggle(o)} />
               <span className={optionLogo ? 'inj-team-row' : undefined}>
-                {optionLogo ? <InjuryTeamLogo src={optionLogo(o)} /> : null}
+                {optionLogo ? <InjuryTeamLogo abbr={optionLogo(o)} /> : null}
                 <span>{o}</span>
               </span>
             </label>

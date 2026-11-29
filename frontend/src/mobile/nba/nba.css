@@ -66,13 +66,21 @@
   cursor: pointer;
 }
 .mr-nba-depth-filter-chips.mr-chips {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
   overflow: visible;
+  flex: none;
+  width: 100%;
 }
 .mr-nba-depth-filter-chips .dc-filter-chip {
   min-height: 34px;
-  padding: 0 12px;
-  font-size: 13px;
+  min-width: 0;
+  width: 100%;
+  padding: 0 4px;
+  font-size: clamp(10px, 2.85vw, 13px);
+  text-align: center;
+  white-space: nowrap;
 }
 .mr-nba-depth-dup-toggle {
   width: 100%;
