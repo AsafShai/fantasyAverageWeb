@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query'
 import type { SerializedError } from '@reduxjs/toolkit'
 import type { NbaTeamInfo, ScheduleTeam } from '../../types/api'
-import { DEPTH_EXCLUDE_STATUSES, DEPTH_LABELS, DEPTH_MAX, useNbaDepthChart } from '../../hooks/useNbaDepthChart'
+import { DEPTH_LABELS, DEPTH_MAX, useNbaDepthChart } from '../../hooks/useNbaDepthChart'
+import DepthChartExcludeFilters from '../../components/nba/DepthChartExcludeFilters'
 import { useGetScheduleQuery } from '../../store/api/fantasyApi'
 import { METRIC_GLOSSARY } from '../../constants/metricGlossary'
 import { boxScoreHref, easternToday, formatScheduleDate, monthKey, monthLabel, slateLevel, type ScheduleView } from '../../utils/teamSchedule'
@@ -15,7 +16,7 @@ import InfoTip from '../../components/InfoTip'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import TeamB2bRestSection from '../../components/TeamB2bRestSection'
-import { Card, Chip, ChipRow, FaMark, Segmented, SelectSheet, StatusPill, type SegmentedOption } from '../ui'
+import { Card, FaMark, Segmented, SelectSheet, StatusPill, type SegmentedOption } from '../ui'
 import './nba.css'
 
 interface MobileNbaTeamsProps {
@@ -86,7 +87,18 @@ function B2bRestCard({ teamId }: { teamId: string }) {
 }
 
 function DepthChartCard({ teamId }: { teamId: string }) {
-  const { data, isLoading, error, freeAgentIds, excludedStatuses, toggleStatus, removeDuplicates, setRemoveDuplicates, positions } = useNbaDepthChart(teamId)
+  const {
+    data,
+    isLoading,
+    error,
+    freeAgentIds,
+    excludedStatuses,
+    toggleStatus,
+    removeDuplicates,
+    setRemoveDuplicates,
+    clearFilters,
+    positions,
+  } = useNbaDepthChart(teamId)
   const anyFa = positions.some((pos) => pos.players.some((p) => freeAgentIds.has(p.id)))
 
   return (
@@ -105,19 +117,15 @@ function DepthChartCard({ teamId }: { teamId: string }) {
               <span className="mr-meta">{data.record}</span>
             </div>
           </div>
-          <div className="mr-nba-exclude">
-            <span className="mr-meta">Exclude:</span>
-            <ChipRow label="Exclude">
-              {DEPTH_EXCLUDE_STATUSES.map((status) => (
-                <Chip key={status} selected={excludedStatuses.has(status)} onClick={() => toggleStatus(status)}>
-                  {status}
-                </Chip>
-              ))}
-              <Chip selected={removeDuplicates} onClick={() => setRemoveDuplicates(!removeDuplicates)}>
-                Duplicates
-              </Chip>
-            </ChipRow>
-          </div>
+          <DepthChartExcludeFilters
+            variant="mobile"
+            positions={data.positions}
+            excludedStatuses={excludedStatuses}
+            toggleStatus={toggleStatus}
+            removeDuplicates={removeDuplicates}
+            setRemoveDuplicates={setRemoveDuplicates}
+            onClear={clearFilters}
+          />
           <div className="mr-tw">
             <table className="mr-t mr-nba-depth" aria-label="Depth chart">
               <thead>
