@@ -21,7 +21,9 @@ CACHE_TTL_SECONDS = 10 * 60
 # A leg counts as "played" only when the player logs at least this many minutes.
 B2B_PLAYED_MIN_MINUTES = 15
 _cache: dict[int, tuple[float, dict[str, Any]]] = {}
-_lock = asyncio.Lock()
+_cache_lock = asyncio.Lock()
+_team_build_locks: dict[int, asyncio.Lock] = {}
+_team_build_locks_guard = asyncio.Lock()
 
 _depth_charts = DepthChartService()
 
@@ -310,10 +312,7 @@ def _cached_payload_has_team_b2b_index(payload: dict[str, Any]) -> bool:
     return True
 
 
-async def get_team_b2b_rest(team_id: int) -> dict[str, Any]:
-    if team_id not in TEAM_IDS:
-        raise ValueError(f"Unknown NBA team {team_id}")
-
+def _cache_hit(team_id: int) -> dict[str, Any] | None:
     cached = _cache.get(team_id)
     if (
         cached
@@ -321,58 +320,80 @@ async def get_team_b2b_rest(team_id: int) -> dict[str, Any]:
         and _cached_payload_has_team_b2b_index(cached[1])
     ):
         return cached[1]
+    return None
 
-    async with _lock:
-        cached = _cache.get(team_id)
-        if (
-            cached
-            and time.monotonic() - cached[0] < CACHE_TTL_SECONDS
-            and _cached_payload_has_team_b2b_index(cached[1])
-        ):
-            return cached[1]
 
-        season = current_season()
-        today = eastern_today()
-        schedule = await get_schedule(season)
-        games = _team_schedule_games(schedule, team_id) or []
-        pairs = completed_b2b_pairs(games, today)
-        pair_dates = sorted({pair.leg1.game_date for pair in pairs} | {pair.leg2.game_date for pair in pairs})
+async def _team_build_lock(team_id: int) -> asyncio.Lock:
+    async with _team_build_locks_guard:
+        lock = _team_build_locks.get(team_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            _team_build_locks[team_id] = lock
+        return lock
 
-        depth_players = await _depth_chart_players(team_id)
 
-        minutes_by_player: dict[int, dict[date, float]] = {}
-        if pair_dates:
-            db = get_db_service()
-            rows = await db.fetch_team_player_b2b_minutes(team_id, season, pair_dates)
-            for row in rows:
-                pid = int(row["player_id"])
-                minutes_by_player.setdefault(pid, {})[row["game_date"]] = float(row["min"])
+async def _build_team_b2b_rest_payload(team_id: int) -> dict[str, Any]:
+    season = current_season()
+    today = eastern_today()
+    schedule = await get_schedule(season)
+    games = _team_schedule_games(schedule, team_id) or []
+    pairs = completed_b2b_pairs(games, today)
+    pair_dates = sorted({pair.leg1.game_date for pair in pairs} | {pair.leg2.game_date for pair in pairs})
 
-        games_by_id = {str(g.get("game_id", "")): g for g in games if g.get("game_id")}
-        results = await get_team_results(team_id)
-        results_by_id = {str(r["game_id"]): r for r in results}
-        players = aggregate_team_b2b_rest(
-            pairs, depth_players, minutes_by_player, games_by_id, results_by_id,
-        )
-        payload = {
-            "team_id": team_id,
-            "season": season,
-            "team_b2b_count": len(pairs),
-            "next_b2b_in_days": next_b2b_in_days(games, today),
-            "players": [
-                {
-                    "player_id": str(p.player_id),
-                    "player_name": p.player_name,
-                    "sat_once": p.sat_once,
-                    "participated": p.participated,
-                    "injury_status": p.injury_status,
-                    "detail": p.detail,
-                    "b2b_pattern": list(p.b2b_pattern),
-                    "b2b_team_indices": list(p.b2b_team_indices),
-                    "b2b_sets": list(p.b2b_sets),
-                }
-                for p in players
-            ],
-        }
-        _cache[team_id] = (time.monotonic(), payload)
+    depth_players = await _depth_chart_players(team_id)
+
+    minutes_by_player: dict[int, dict[date, float]] = {}
+    if pair_dates:
+        db = get_db_service()
+        rows = await db.fetch_team_player_b2b_minutes(team_id, season, pair_dates)
+        for row in rows:
+            pid = int(row["player_id"])
+            minutes_by_player.setdefault(pid, {})[row["game_date"]] = float(row["min"])
+
+    games_by_id = {str(g.get("game_id", "")): g for g in games if g.get("game_id")}
+    results = await get_team_results(team_id)
+    results_by_id = {str(r["game_id"]): r for r in results}
+    players = aggregate_team_b2b_rest(
+        pairs, depth_players, minutes_by_player, games_by_id, results_by_id,
+    )
+    return {
+        "team_id": team_id,
+        "season": season,
+        "team_b2b_count": len(pairs),
+        "next_b2b_in_days": next_b2b_in_days(games, today),
+        "players": [
+            {
+                "player_id": str(p.player_id),
+                "player_name": p.player_name,
+                "sat_once": p.sat_once,
+                "participated": p.participated,
+                "injury_status": p.injury_status,
+                "detail": p.detail,
+                "b2b_pattern": list(p.b2b_pattern),
+                "b2b_team_indices": list(p.b2b_team_indices),
+                "b2b_sets": list(p.b2b_sets),
+            }
+            for p in players
+        ],
+    }
+
+
+async def get_team_b2b_rest(team_id: int) -> dict[str, Any]:
+    if team_id not in TEAM_IDS:
+        raise ValueError(f"Unknown NBA team {team_id}")
+
+    hit = _cache_hit(team_id)
+    if hit is not None:
+        return hit
+
+    # Per-team lock: only one build per team; I/O stays outside the global cache lock so
+    # a slow or stuck request for one team does not block every other team.
+    team_lock = await _team_build_lock(team_id)
+    async with team_lock:
+        hit = _cache_hit(team_id)
+        if hit is not None:
+            return hit
+        payload = await _build_team_b2b_rest_payload(team_id)
+        async with _cache_lock:
+            _cache[team_id] = (time.monotonic(), payload)
         return payload
