@@ -93,6 +93,11 @@ async function openToday(page: Page, overrides: Record<string, unknown> = {}) {
   await expect(page.getByRole('heading', { name: 'Rank movers' })).toBeVisible()
 }
 
+async function expectTodayHome(page: Page) {
+  await expect(page).toHaveURL(/\/(\?.*)?$/)
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+}
+
 test('desktop: Today keeps the old layout with the flag on', async ({ page }) => {
   test.skip(isMobile(page), 'desktop only')
   await openToday(page)
@@ -129,13 +134,20 @@ test.describe('phone Today', () => {
 
   test('cards link to their full pages', async ({ page }) => {
     await openToday(page)
+    // Rankings first: default ?view=rankings is dropped from the URL after load; going to
+    // Standings first would leave that entry on the stack so one Back returns there, not Home.
+    await page.getByRole('link', { name: 'Rankings ›' }).click()
+    await expect(page).toHaveURL(/\/rankings(\?view=rankings)?$/)
+    await page.goBack()
+    await expectTodayHome(page)
     await page.getByRole('link', { name: 'Full standings' }).click()
     await expect(page).toHaveURL(/\/rankings\?view=standings$/)
     await page.goBack()
-    await page.getByRole('link', { name: 'Rankings ›' }).click()
-    await expect(page).toHaveURL(/\/rankings\?view=rankings$/)
-    await page.goBack()
-    await page.getByRole('button', { name: /Oriel's Otherworldly Team/ }).click()
+    await expectTodayHome(page)
+    await page
+      .getByRole('list', { name: 'Rank movers by team' })
+      .getByRole('button', { name: /Oriel's Otherworldly Team/ })
+      .click()
     await expect(page).toHaveURL(/\/team\/6$/)
   })
 

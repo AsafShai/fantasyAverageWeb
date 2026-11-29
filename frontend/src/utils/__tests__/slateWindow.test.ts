@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ScheduleGame, ScheduleResponse, ScheduleTeam } from '../../types/api'
-import { isBackToBackGameDay, nbaSlateToday, opponentsByTeamDate, teamPlaysOnDate, weekGameCount, weekOpponent, weekScheduleDays } from '../slateWindow'
+import { isBackToBackGameDay, nbaSlateToday, opponentsByTeamDate, scheduleGrainColumnKey, teamPlaysOnDate, weekGameCount, weekOpponent, weekScheduleDays, weekStart } from '../slateWindow'
 
 function game(partial: Pick<ScheduleGame, 'date' | 'opponent_abbreviation' | 'is_home'> & { game_id?: string }): ScheduleGame {
   return {
@@ -125,5 +125,12 @@ describe('nbaSlateToday', () => {
 
   it('shows the same day through the evening games', () => {
     expect(nbaSlateToday(new Date('2026-11-13T03:00:00Z'))).toBe('2026-11-12')
+  })
+})
+
+describe('scheduleGrainColumnKey', () => {
+  it('maps an Eastern date to a month or Monday week key', () => {
+    expect(scheduleGrainColumnKey('months', '2026-11-29')).toBe('November')
+    expect(scheduleGrainColumnKey('weeks', '2026-11-29')).toBe(weekStart('2026-11-29'))
   })
 })

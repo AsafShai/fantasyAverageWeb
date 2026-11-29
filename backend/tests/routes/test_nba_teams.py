@@ -109,6 +109,31 @@ def test_results_404_for_an_unknown_team(test_client):
     assert test_client.get("/api/nba-teams/99/results").status_code == 404
 
 
+@patch("app.routes.nba_teams.get_team_b2b_rest", new_callable=AsyncMock)
+def test_b2b_rest_success(mock_b2b, test_client):
+    mock_b2b.return_value = {
+        "team_id": 13,
+        "season": "2026-27",
+        "team_b2b_count": 5,
+        "players": [{
+            "player_id": "900",
+            "player_name": "Test Player",
+            "sat_once": 2,
+            "participated": 3,
+        }],
+    }
+    response = test_client.get("/api/nba-teams/13/b2b-rest")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["team_b2b_count"] == 5
+    assert body["players"][0]["sat_once"] == 2
+    mock_b2b.assert_awaited_once_with(13)
+
+
+def test_b2b_rest_404_for_unknown_team(test_client):
+    assert test_client.get("/api/nba-teams/99/b2b-rest").status_code == 404
+
+
 @patch("app.routes.nba_teams.get_team_results", new_callable=AsyncMock)
 def test_results_503_when_espn_is_down(mock_results, test_client):
     from model_stats_inference.espn.client import EspnUnavailableError

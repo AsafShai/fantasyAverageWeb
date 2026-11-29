@@ -53,9 +53,87 @@ function requestUrl(input: RequestInfo | URL): string {
   return (input as Request).url;
 }
 
+const b2bRestFixture = {
+  team_id: 13,
+  season: '2026-27',
+  team_b2b_count: 5,
+  next_b2b_in_days: 3,
+  players: [
+    {
+      player_id: '1',
+      player_name: 'Healthy',
+      sat_once: 2,
+      participated: 3,
+      injury_status: 'Questionable',
+      detail: 'Missed last B2B',
+      b2b_pattern: [true, true, false],
+      b2b_team_indices: [1, 2, 3],
+      b2b_sets: [
+        {
+          split: true,
+          b2b_index: 1,
+          legs: [
+            {
+              date: '2026-10-20',
+              opponent_abbreviation: 'BOS',
+              won: true,
+              player_played: true,
+              player_minutes: 22,
+            },
+            {
+              date: '2026-10-21',
+              opponent_abbreviation: 'POR',
+              won: false,
+              player_played: false,
+              player_minutes: null,
+            },
+          ],
+        },
+        { split: true, b2b_index: 2, legs: [] },
+        { split: false, b2b_index: 3, legs: [] },
+      ],
+    },
+  ],
+};
+
+function routeNbaFetch(url: string, depth = depthChart, teams = nbaTeams): Response | null {
+  if (url.includes('b2b-rest')) return jsonResponse(b2bRestFixture);
+  if (url.includes('depthchart')) return jsonResponse(depth);
+  if (url.includes('/nba-teams/') && url.includes('results')) return jsonResponse([]);
+  if (url.includes('/nba/schedule')) {
+    return jsonResponse({
+      season: '2026-27',
+      high_volume_threshold: 10,
+      calendar_days: [],
+      teams: [
+        {
+          team_id: 13,
+          abbreviation: 'LAL',
+          team_name: 'Lakers',
+          games: [],
+          monthly_games: {},
+          total_games: 0,
+          b2b_count: 0,
+          high_volume_games: 0,
+          avg_rest_days: null,
+        },
+      ],
+      published_games_min: 0,
+      published_games_max: 0,
+    });
+  }
+  if (url.includes('/nba-teams') && !url.match(/\/nba-teams\/\d+\//)) return jsonResponse(teams);
+  return null;
+}
+
 async function pickTeam(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
   await user.click(await screen.findByRole('button', { name: /^NBA team:/ }));
   await user.click(screen.getByRole('option', { name }));
+}
+
+function depthChartTable() {
+  const section = screen.getByRole('heading', { name: 'Depth chart' }).closest('section')!;
+  return within(section).getByRole('table');
 }
 
 describe('NbaTeams page', () => {
@@ -64,13 +142,8 @@ describe('NbaTeams page', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = requestUrl(input);
-        if (url.includes('/nba-teams/') && url.includes('depthchart')) {
-          return jsonResponse(depthChart);
-        }
-        if (url.includes('/nba-teams/')) {
-          return jsonResponse(nbaTeams);
-        }
-        return new Response('not found', { status: 404 });
+        const routed = routeNbaFetch(url);
+        return routed ?? new Response('not found', { status: 404 });
       }),
     );
   });
@@ -93,11 +166,9 @@ describe('NbaTeams page', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = requestUrl(input);
-        if (url.includes('depthchart')) return jsonResponse(depthChart);
-        if (url.includes('/nba-teams/')) {
-          return jsonResponse([...nbaTeams, { team_id: '20', abbreviation: 'PHL', team_name: '76ers' }]);
-        }
-        return new Response('not found', { status: 404 });
+        const extra = [...nbaTeams, { team_id: '20', abbreviation: 'PHL', team_name: '76ers' }];
+        const routed = routeNbaFetch(url, depthChart, extra);
+        return routed ?? new Response('not found', { status: 404 });
       }),
     );
     renderWithProviders(<NbaTeams />);
@@ -106,7 +177,6 @@ describe('NbaTeams page', () => {
     const list = screen.getByRole('listbox', { name: 'NBA teams' });
     const options = within(list).getAllByRole('option');
     expect(options.map(o => o.textContent)).toEqual(['76ersPHL', 'LakersLAL']);
-    // ESPN names the 76ers' logo "phi", not "phl".
     expect(options[0].querySelector('img')).toHaveAttribute('src', expect.stringContaining('/teamlogos/nba/500/phi.png'));
     expect(options[1].querySelector('img')).toHaveAttribute('src', expect.stringContaining('/teamlogos/nba/500/lal.png'));
     await user.keyboard('{ArrowDown}{Enter}');
@@ -114,7 +184,7 @@ describe('NbaTeams page', () => {
     expect(button).toHaveAccessibleName('NBA team: Lakers');
     expect(button).toHaveFocus();
     expect(button.querySelector('img')).toHaveAttribute('src', expect.stringContaining('lal.png'));
-    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument());
+    await waitFor(() => expect(depthChartTable()).toBeInTheDocument());
     await user.click(button);
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
@@ -124,9 +194,59 @@ describe('NbaTeams page', () => {
     const user = userEvent.setup();
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
-    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument());
-    expect(screen.getByText('Healthy')).toBeInTheDocument();
+    await waitFor(() => expect(depthChartTable()).toBeInTheDocument());
+    expect(within(depthChartTable()).getByText('Healthy')).toBeInTheDocument();
     expect(screen.getByText('Point Guard')).toBeInTheDocument();
+  });
+
+  it('shows B2B rest patterns for the selected team', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NbaTeams />);
+    await pickTeam(user, /lakers/i);
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('2 of 3 back-to-backs with a split night. Missed last B2B'),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText('5', { selector: '.b2b-rest-head-stat-value' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'B2B rest' })).toBeInTheDocument();
+  });
+
+  it('shows injury and detail beside a player in B2B rest', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NbaTeams />);
+    await pickTeam(user, /lakers/i);
+    await waitFor(() =>
+      expect(screen.getByLabelText('Players with back-to-back split patterns')).toBeInTheDocument(),
+    );
+    const list = screen.getByLabelText('Players with back-to-back split patterns');
+    const row = within(list)
+      .getByLabelText('2 of 3 back-to-backs with a split night. Missed last B2B')
+      .closest('li');
+    expect(row).not.toBeNull();
+    expect(within(row!).getByText('Questionable')).toBeInTheDocument();
+    expect(within(row!).getByText('Healthy')).toBeInTheDocument();
+    expect(within(row!).getByText('B2B #1')).toBeInTheDocument();
+    expect(within(row!).getByText('B2B #3')).toBeInTheDocument();
+    expect(
+      within(row!).getAllByRole('button', { name: /B2B #\d+: rested one game in this back-to-back/i }),
+    ).toHaveLength(2);
+  });
+
+  it('shows B2B leg details when a segment is clicked', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<NbaTeams />);
+    await pickTeam(user, /lakers/i);
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('2 of 3 back-to-backs with a split night. Missed last B2B'),
+      ).toBeInTheDocument(),
+    );
+    const seg = screen.getAllByRole('button', { name: /B2B #1: rested one game in this back-to-back/i })[0];
+    await user.click(seg);
+    const tip = await screen.findByRole('tooltip');
+    expect(within(tip).getByText(/vs BOS/)).toBeInTheDocument();
+    expect(within(tip).getByText(/vs POR/)).toBeInTheDocument();
   });
 
   it('marks a free agent and leaves a rostered player unmarked', async () => {
@@ -144,14 +264,13 @@ describe('NbaTeams page', () => {
             ],
           });
         }
-        if (url.includes('depthchart')) return jsonResponse(depthChart);
-        if (url.includes('/nba-teams/')) return jsonResponse(nbaTeams);
-        return new Response('not found', { status: 404 });
+        const routed = routeNbaFetch(url);
+        return routed ?? new Response('not found', { status: 404 });
       }),
     );
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
-    const table = await screen.findByRole('table');
+    const table = await waitFor(() => depthChartTable());
     const healthy = within(table).getByText('Healthy').closest('div')!;
     const hurt = within(table).getByText('Hurt').closest('div')!;
     const two = within(table).getByText('Two').closest('div')!;
@@ -166,18 +285,18 @@ describe('NbaTeams page', () => {
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
     await waitFor(() => expect(screen.getByText('Hurt')).toBeInTheDocument());
-    await user.click(screen.getByRole('checkbox', { name: /^out$/i }));
+    await user.click(screen.getByRole('button', { name: /^out$/i }));
     expect(screen.queryByText('Hurt')).not.toBeInTheDocument();
-    expect(screen.getByText('Healthy')).toBeInTheDocument();
+    expect(within(depthChartTable()).getByText('Healthy')).toBeInTheDocument();
   });
 
   it('remove duplicates keeps dup only in higher priority position', async () => {
     const user = userEvent.setup();
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
-    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument());
-    await user.click(screen.getByRole('checkbox', { name: /duplicates/i }));
-    const table = screen.getByRole('table');
+    await waitFor(() => expect(depthChartTable()).toBeInTheDocument());
+    await user.click(screen.getByRole('switch', { name: /hide duplicates/i }));
+    const table = depthChartTable();
     const rows = within(table).getAllByRole('row').slice(1);
     const pgRow = rows.find((r) => within(r).queryByText('Point Guard'));
     const sgRow = rows.find((r) => within(r).queryByText('Shooting Guard'));
@@ -195,26 +314,22 @@ describe('NbaTeams page', () => {
           const id = url.match(/nba-teams\/(\d+)/)?.[1];
           return jsonResponse({ ...depthChart, team_id: id ?? '13', team_name: id === '14' ? 'Celtics' : 'Lakers' });
         }
-        if (url.includes('/nba-teams/')) {
-          return jsonResponse([
-            ...nbaTeams,
-            { team_id: '14', abbreviation: 'BOS', team_name: 'Celtics' },
-          ]);
-        }
-        return new Response('not found', { status: 404 });
+        const teamsList = [...nbaTeams, { team_id: '14', abbreviation: 'BOS', team_name: 'Celtics' }];
+        const routed = routeNbaFetch(url, depthChart, teamsList);
+        return routed ?? new Response('not found', { status: 404 });
       }),
     );
     renderWithProviders(<NbaTeams />);
     await pickTeam(user, /lakers/i);
     await waitFor(() => expect(screen.getByText('Hurt')).toBeInTheDocument());
-    await user.click(screen.getByRole('checkbox', { name: /^out$/i }));
+    await user.click(screen.getByRole('button', { name: /^out$/i }));
     expect(screen.queryByText('Hurt')).not.toBeInTheDocument();
     await pickTeam(user, /celtics/i);
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 2, name: /celtics/i })).toBeInTheDocument(),
     );
-    const inj = screen.queryByRole('checkbox', { name: /^out$/i });
-    expect(inj).not.toBeChecked();
+    const inj = screen.queryByRole('button', { name: /^out$/i });
+    expect(inj).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('follows in-app navigation to another team via ?team= (global search)', async () => {
@@ -228,10 +343,9 @@ describe('NbaTeams page', () => {
           const id = url.match(/nba-teams\/(\d+)/)?.[1];
           return jsonResponse({ ...depthChart, team_id: id ?? '13', team_name: id === '14' ? 'Celtics' : 'Lakers' });
         }
-        if (url.includes('/nba-teams/')) {
-          return jsonResponse([...nbaTeams, { team_id: '14', abbreviation: 'BOS', team_name: 'Celtics' }]);
-        }
-        return new Response('not found', { status: 404 });
+        const teamsList = [...nbaTeams, { team_id: '14', abbreviation: 'BOS', team_name: 'Celtics' }];
+        const routed = routeNbaFetch(url, depthChart, teamsList);
+        return routed ?? new Response('not found', { status: 404 });
       }),
     );
     renderWithProviders(
@@ -242,11 +356,11 @@ describe('NbaTeams page', () => {
       { route: '/nba-teams?team=13' },
     );
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 2, name: /lakers/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^NBA team: Lakers/i })).toBeInTheDocument(),
     );
     await user.click(screen.getByText('go celtics'));
     await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 2, name: /celtics/i })).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: /^NBA team: Celtics/i })).toBeInTheDocument(),
     );
     expect(screen.getByRole('button', { name: /^NBA team:/ })).toHaveAccessibleName('NBA team: Celtics');
   });
