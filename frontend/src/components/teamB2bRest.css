@@ -1,8 +1,9 @@
 /* B2B rest panel — desktop + mobile (mr-nba-b2b-panel in nba.css) */
 
-.b2b-rest-shell {
-  overflow-x: clip;
-  overflow-y: visible;
+.b2b-rest-shell--desktop {
+  overflow: hidden;
+  max-width: 100%;
+  width: 100%;
 }
 
 .b2b-rest-shell--mobile {
@@ -19,16 +20,6 @@
   padding-bottom: 2px;
 }
 
-.b2b-rest-shell--desktop.b2b-rest-shell--compact {
-  width: 100%;
-  max-width: 28rem;
-}
-
-.b2b-rest-shell--desktop.b2b-rest-shell--fluid {
-  width: 100%;
-  max-width: none;
-}
-
 /* Stacked mobile-style rows inside the desktop card when viewport is narrow */
 .b2b-rest-shell--desktop.b2b-rest-shell--mobile .b2b-rest-list {
   padding: 4px 12px 12px;
@@ -41,9 +32,10 @@
 /* One shared column grid so every player's history bar lines up. */
 .b2b-rest-shell--desktop .b2b-rest-grid {
   display: grid;
-  grid-template-columns: max-content 2.75rem minmax(12rem, 1fr);
+  grid-template-columns: minmax(9rem, 16rem) 3rem minmax(0, 1fr);
   column-gap: 12px;
   width: 100%;
+  min-width: 0;
   padding: 0 16px 12px;
 }
 
@@ -80,9 +72,9 @@
 
 .b2b-rest-shell--desktop .b2b-rest-col--name,
 .b2b-rest-shell--desktop .b2b-rest-name {
-  flex: none;
-  min-width: max-content;
-  overflow: visible;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .b2b-rest-shell--desktop .b2b-rest-name {
@@ -93,7 +85,10 @@
 }
 
 .b2b-rest-shell--desktop .b2b-rest-player-link {
-  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -113,8 +108,129 @@
   justify-self: stretch;
 }
 
+.b2b-rest-shell--desktop .b2b-rest-track-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 4px 0 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184) transparent;
+}
+
+.b2b-rest-shell--desktop .b2b-rest-track {
+  /* Bar + B2B # label fit inside the tray; horizontal scroll lives on .b2b-rest-track-wrap. */
+  min-height: 3.375rem;
+  padding: 8px 10px 6px;
+  overflow: visible;
+}
+
+.b2b-rest-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin: 0 12px 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgb(191 219 254);
+  background: linear-gradient(180deg, rgb(239 246 255) 0%, rgb(219 234 254 / 0.45) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+.dark .b2b-rest-pager {
+  border-color: rgb(29 78 216 / 0.55);
+  background: linear-gradient(180deg, rgb(30 58 138 / 0.35) 0%, rgb(30 64 175 / 0.2) 100%);
+  box-shadow: none;
+}
+
+.b2b-rest-shell--desktop .b2b-rest-pager {
+  margin: 4px 16px 12px;
+}
+
+.b2b-rest-pager--mobile {
+  margin: 0 8px 10px;
+  padding: 10px 12px;
+}
+
+.b2b-rest-pager-copy {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.b2b-rest-pager-range {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: rgb(30 64 175);
+}
+.dark .b2b-rest-pager-range {
+  color: rgb(191 219 254);
+}
+
+.b2b-rest-pager-range-strong {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.b2b-rest-pager-nav {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.b2b-rest-pager-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.5rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(37 99 235);
+  background: rgb(255 255 255);
+  color: rgb(29 78 216);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(37 99 235 / 0.15);
+}
+.b2b-rest-pager-btn:hover:not(:disabled) {
+  background: rgb(239 246 255);
+  border-color: rgb(29 78 216);
+}
+.b2b-rest-pager-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.dark .b2b-rest-pager-btn {
+  border-color: rgb(96 165 250);
+  background: rgb(15 23 42);
+  color: rgb(191 219 254);
+}
+.dark .b2b-rest-pager-btn:hover:not(:disabled) {
+  background: rgb(30 58 138 / 0.5);
+}
+
+.b2b-rest-pager-btn-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.b2b-rest-pager-btn--mobile {
+  min-height: 2.5rem;
+  min-width: 2.75rem;
+  padding-inline: 0.5rem;
+}
+
 .b2b-rest-shell--desktop .b2b-rest-legend-foot {
   padding: 8px 16px 14px;
+  border-top: none;
 }
 
 .b2b-rest-shell--desktop .b2b-rest-head-title {
