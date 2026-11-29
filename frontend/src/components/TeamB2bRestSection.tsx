@@ -3,12 +3,13 @@ import PlayerNameLink from './PlayerNameLink'
 import ErrorMessage from './ErrorMessage'
 import InfoTip from './InfoTip'
 import { METRIC_GLOSSARY } from '../constants/metricGlossary'
-import type { B2bLegSummary, B2bSetSummary } from '../types/api'
+import type { B2bLegSummary, B2bSetSummary, TeamB2bRestPlayer } from '../types/api'
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
+  useId,
   useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
@@ -76,6 +77,57 @@ function b2bHeadSubtitle(nextB2bInDays: number | null | undefined): string {
   return `completed sets · ${formatNextB2bLine(nextB2bInDays)}`
 }
 
+/** Tiles use the team's B2B sequence #, not 1…n within the player's row. */
+function playerB2bSets(row: TeamB2bRestPlayer): B2bSetSummary[] {
+  if (row.b2b_sets?.length) {
+    return row.b2b_sets
+  }
+  const pattern = row.b2b_pattern ?? []
+  const teamIdx = row.b2b_team_indices ?? []
+  return pattern.map((split, i) => ({
+    split,
+    b2b_index: teamIdx[i] ?? i + 1,
+    legs: [],
+  }))
+}
+
+function B2bSetHighlightBar({
+  count,
+  value,
+  onChange,
+}: {
+  count: number
+  value: number | null
+  onChange: (next: number | null) => void
+}) {
+  const labelId = useId()
+  return (
+    <div className="b2b-rest-pick" role="toolbar" aria-label="Highlight a team B2B set across players">
+      <span className="b2b-rest-pick-label" id={labelId}>
+        Highlight set
+      </span>
+      <div className="b2b-rest-pick-chips" role="group" aria-labelledby={labelId}>
+        {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
+          <button
+            key={n}
+            type="button"
+            className={`b2b-rest-pick-chip${value === n ? ' b2b-rest-pick-chip--on' : ''}`}
+            aria-pressed={value === n}
+            onClick={() => onChange(value === n ? null : n)}
+          >
+            B2B #{n}
+          </button>
+        ))}
+      </div>
+      {value != null ? (
+        <button type="button" className="b2b-rest-pick-reset" onClick={() => onChange(null)}>
+          Reset
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 function B2bPatternLegend() {
   return (
     <span className="b2b-rest-legend">
@@ -139,12 +191,14 @@ function B2bHistoryTrack({
   participated,
   detail,
   mobile,
+  highlightedB2b,
 }: {
   sets: B2bSetSummary[]
   satOnce: number
   participated: number
   detail?: string
   mobile?: boolean
+  highlightedB2b: number | null
 }) {
   const aria = `${satOnce} of ${participated} back-to-backs with a split night. ${detail ?? ''}`.trim()
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
@@ -206,28 +260,44 @@ function B2bHistoryTrack({
             mobile ? sets.length > MOBILE_B2B_VISIBLE_MAX : sets.length > 12 ? true : undefined
           }
         >
-          {sets.map((set, index) => (
-            <button
-              key={index}
-              type="button"
-              ref={(el) => {
-                segRefs.current[index] = el
-              }}
-              className={`b2b-seg${set.split ? ' b2b-seg--split' : ' b2b-seg--played'}${activeIndex === index ? ' b2b-seg--active' : ''}`}
-              aria-label={set.split ? 'Rested one game in this back-to-back' : 'Played both games in this back-to-back'}
-              aria-expanded={activeIndex === index && set.legs.length > 0}
-              onMouseEnter={() => {
-                setHoverIndex(index)
-                if (set.legs.length > 0) placeTip(index)
-              }}
-              onMouseLeave={() => setHoverIndex(null)}
-              onClick={(e) => {
-                e.stopPropagation()
-                setPinnedIndex((prev) => (prev === index ? null : index))
-                if (set.legs.length > 0) placeTip(index)
-              }}
-            />
-          ))}
+          {sets.map((set, index) => {
+            const b2bNum = set.b2b_index
+            const role =
+              set.split
+                ? `B2B #${b2bNum}: rested one game in this back-to-back`
+                : `B2B #${b2bNum}: played both games in this back-to-back`
+            const spotlight = highlightedB2b != null && b2bNum === highlightedB2b
+            const dim = highlightedB2b != null && !spotlight
+            return (
+              <div
+                key={b2bNum}
+                className={`b2b-seg-cell${spotlight ? ' b2b-seg-cell--spotlight' : ''}${dim ? ' b2b-seg-cell--dim' : ''}`}
+              >
+                <button
+                  type="button"
+                  ref={(el) => {
+                    segRefs.current[index] = el
+                  }}
+                  className={`b2b-seg${set.split ? ' b2b-seg--split' : ' b2b-seg--played'}${activeIndex === index ? ' b2b-seg--active' : ''}${spotlight ? ' b2b-seg--spotlight' : ''}${dim ? ' b2b-seg--dim' : ''}`}
+                  aria-label={role}
+                  aria-expanded={activeIndex === index && set.legs.length > 0}
+                  onMouseEnter={() => {
+                    setHoverIndex(index)
+                    if (set.legs.length > 0) placeTip(index)
+                  }}
+                  onMouseLeave={() => setHoverIndex(null)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setPinnedIndex((prev) => (prev === index ? null : index))
+                    if (set.legs.length > 0) placeTip(index)
+                  }}
+                />
+                <span className="b2b-seg-num" aria-hidden>
+                  B2B #{b2bNum}
+                </span>
+              </div>
+            )
+          })}
         </div>
       </div>
       {activeIndex != null && sets[activeIndex]?.legs.length
@@ -249,6 +319,7 @@ function B2bRestRow({
   detail,
   sets,
   mobile,
+  highlightedB2b,
 }: {
   playerId: string
   playerName: string
@@ -258,6 +329,7 @@ function B2bRestRow({
   detail?: string
   sets: B2bSetSummary[]
   mobile: boolean
+  highlightedB2b: number | null
 }) {
   const track = (
     <B2bHistoryTrack
@@ -266,6 +338,7 @@ function B2bRestRow({
       participated={participated}
       detail={detail}
       mobile={mobile}
+      highlightedB2b={highlightedB2b}
     />
   )
 
@@ -306,6 +379,7 @@ function B2bRestRow({
 
 export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: TeamB2bRestSectionProps) {
   const { data, isLoading, error } = useGetNbaTeamB2bRestQuery(teamId, { skip: !teamId })
+  const [highlightedB2b, setHighlightedB2b] = useState<number | null>(null)
   const tip = METRIC_GLOSSARY.b2bRestSatOnce
   const mobileShell = variant === 'mobile'
   const phoneWidth = usePhoneWidth()
@@ -381,12 +455,9 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
                 participated={row.participated}
                 injuryStatus={row.injury_status}
                 detail={row.detail}
-                sets={
-                  row.b2b_sets?.length
-                    ? row.b2b_sets
-                    : (row.b2b_pattern ?? []).map((split) => ({ split, legs: [] }))
-                }
+                sets={playerB2bSets(row)}
                 mobile
+                highlightedB2b={highlightedB2b}
               />
             ))}
           </ul>
@@ -410,12 +481,9 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
                   participated={row.participated}
                   injuryStatus={row.injury_status}
                   detail={row.detail}
-                  sets={
-                    row.b2b_sets?.length
-                      ? row.b2b_sets
-                      : (row.b2b_pattern ?? []).map((split) => ({ split, legs: [] }))
-                  }
+                  sets={playerB2bSets(row)}
                   mobile={false}
+                  highlightedB2b={highlightedB2b}
                 />
               ))}
             </ul>
@@ -428,9 +496,18 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
     )
   }
 
+  const showPick = data.team_b2b_count > 0 && players.length > 0
+
   return (
     <div className={shellClass}>
       {header}
+      {showPick ? (
+        <B2bSetHighlightBar
+          count={data.team_b2b_count}
+          value={highlightedB2b}
+          onChange={setHighlightedB2b}
+        />
+      ) : null}
       <div className={rowLayoutMobile ? 'b2b-rest-mobile-body' : undefined}>{body}</div>
     </div>
   )

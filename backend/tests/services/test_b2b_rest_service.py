@@ -100,6 +100,7 @@ def test_aggregate_team_b2b_rest_only_lists_true_sit_patterns():
     assert result[0].participated == 1
     assert len(result[0].b2b_sets) == 1
     assert result[0].b2b_sets[0]["split"] is True
+    assert result[0].b2b_sets[0]["b2b_index"] == 1
     assert result[0].b2b_sets[0]["legs"][0]["player_played"] is True
     assert result[0].b2b_sets[0]["legs"][1]["player_played"] is False
 
@@ -112,3 +113,23 @@ def test_aggregate_team_b2b_rest_only_lists_true_sit_patterns():
     leg0 = rich[0].b2b_sets[0]["legs"][0]
     assert leg0["opponent_abbreviation"] == "GSW"
     assert leg0["won"] is True
+
+
+def test_b2b_team_index_matches_team_schedule_not_player_row_order():
+    pairs = [
+        B2bPair(ScheduleLeg("a", date(2026, 10, 22)), ScheduleLeg("b", date(2026, 10, 23))),
+        B2bPair(ScheduleLeg("c", date(2026, 10, 26)), ScheduleLeg("d", date(2026, 10, 27))),
+        B2bPair(ScheduleLeg("e", date(2026, 10, 30)), ScheduleLeg("f", date(2026, 10, 31))),
+    ]
+    depth = [DepthChartPlayerRef(7, "Sasser")]
+    minutes = {
+        7: {
+            date(2026, 10, 22): 20.0,  # team B2B #1 — split
+            date(2026, 10, 30): 18.0,  # team B2B #3 — played leg 1 only
+        },
+    }
+    result = aggregate_team_b2b_rest(pairs, depth, minutes, {}, {})
+    assert len(result) == 1
+    assert result[0].participated == 2
+    assert result[0].b2b_team_indices == (1, 3)
+    assert [s["b2b_index"] for s in result[0].b2b_sets] == [1, 3]
