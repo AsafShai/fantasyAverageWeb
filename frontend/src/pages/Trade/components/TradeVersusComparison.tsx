@@ -162,9 +162,7 @@ export const TradeVersusComparison = ({
   embedded = false,
   proLayout = false,
 }: TradeVersusComparisonProps) => {
-  // undefined = untouched: the first category row starts open, so the
-  // breakdown is visible and the table below it stays in one piece.
-  const [openKey, setOpenKey] = useState<string | null | undefined>(undefined);
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const isTeam = tradeMode === 'team';
   const getsA = isTeam ? playersB : playersA;
   const getsB = isTeam ? playersA : playersB;
@@ -197,9 +195,7 @@ export const TradeVersusComparison = ({
   };
 
   const rows = scoringColumns.filter(c => scoringCategoryForColumn(c));
-  const shownKey = openKey === undefined
-    ? rows[0]?.key ?? null
-    : openKey;
+  const shownKey = openKey;
   const zGapScale = maxZGap(rows.map(c => [categoryZ(c, true), categoryZ(c, false)]));
 
   const body = (

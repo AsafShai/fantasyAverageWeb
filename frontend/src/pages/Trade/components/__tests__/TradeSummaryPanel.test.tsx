@@ -74,7 +74,9 @@ describe('TradeSummaryPanel categories', () => {
   it('opens the players in a category when that stat is clicked', async () => {
     const user = userEvent.setup();
     renderPanel([player('a', {})], [player('b', {})]);
-    // The first category (FG%) starts open; a tap closes it, another opens a row.
+    expect(screen.getByRole('button', { name: /^FG%/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelectorAll('.tc-cat-break')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: /^FG%/ }));
     expect(screen.getByRole('button', { name: /^FG%/ })).toHaveAttribute('aria-expanded', 'true');
     expect(document.querySelectorAll('.tc-cat-break')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: /^FG%/ }));

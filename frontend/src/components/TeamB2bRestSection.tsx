@@ -26,22 +26,19 @@ const MOBILE_B2B_VISIBLE_MAX = 8
 const DESKTOP_B2B_VISIBLE_MAX = 8
 const B2B_PLAYERS_PAGE_SIZE = 5
 
-function useB2bPlayerPage(players: TeamB2bRestPlayer[], teamId: string) {
+function useB2bPlayerPage(players: TeamB2bRestPlayer[]) {
   const [page, setPage] = useState(0)
   const pageCount = Math.max(1, Math.ceil(players.length / B2B_PLAYERS_PAGE_SIZE))
   const current = Math.min(page, pageCount - 1)
   const start = current * B2B_PLAYERS_PAGE_SIZE
   const pagePlayers = players.slice(start, start + B2B_PLAYERS_PAGE_SIZE)
 
-  useEffect(() => {
-    setPage(0)
-  }, [teamId])
+  const goToPage = useCallback(
+    (next: number) => setPage(Math.max(0, Math.min(next, pageCount - 1))),
+    [pageCount],
+  )
 
-  useEffect(() => {
-    if (page > pageCount - 1) setPage(Math.max(0, pageCount - 1))
-  }, [page, pageCount])
-
-  return { pagePlayers, current, pageCount, setPage, start, total: players.length }
+  return { pagePlayers, current, pageCount, goToPage, start, total: players.length }
 }
 
 function B2bPlayersPager({
@@ -470,10 +467,10 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
     pagePlayers,
     current: playerPage,
     pageCount: playerPageCount,
-    setPage: setPlayerPage,
+    goToPage: goToPlayerPage,
     start: playerPageStart,
     total: playerTotal,
-  } = useB2bPlayerPage(players, teamId)
+  } = useB2bPlayerPage(players)
 
   if (isLoading) {
     const loadingShell = mobileShell
@@ -580,7 +577,7 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
           shown={pagePlayers.length}
           current={playerPage}
           pageCount={playerPageCount}
-          onPage={setPlayerPage}
+          onPage={goToPlayerPage}
           mobile={mobileShell || rowLayoutMobile}
         />
         <footer className="b2b-rest-legend-foot">
