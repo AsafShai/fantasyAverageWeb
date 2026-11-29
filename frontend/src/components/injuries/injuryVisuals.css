@@ -1,16 +1,3 @@
-.inj-visual {
-  flex: none;
-  object-fit: cover;
-  background: rgb(243 244 246);
-}
-.dark .inj-visual {
-  background: rgb(31 41 55);
-}
-
-.inj-visual--team {
-  object-fit: contain;
-}
-
 .inj-team-row {
   display: inline-flex;
   align-items: center;

@@ -1,20 +1,6 @@
-import type { SyntheticEvent } from 'react'
+import { NbaTeamLogo } from '../NbaTeamSelect'
 
-function hideImg(e: SyntheticEvent<HTMLImageElement>) {
-  e.currentTarget.style.visibility = 'hidden'
-}
-
-export function InjuryTeamLogo({ src, className = '' }: { src: string | null; className?: string }) {
-  if (!src) return null
-  return (
-    <img
-      src={src}
-      alt=""
-      width={22}
-      height={22}
-      loading="lazy"
-      className={`inj-visual inj-visual--team ${className}`.trim()}
-      onError={hideImg}
-    />
-  )
+export function InjuryTeamLogo({ abbr }: { abbr: string | null }) {
+  if (!abbr) return null
+  return <NbaTeamLogo abbr={abbr} size={22} />
 }
