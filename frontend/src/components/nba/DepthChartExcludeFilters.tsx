@@ -107,7 +107,7 @@ export default function DepthChartExcludeFilters({
     return (
       <div className="mr-nba-depth-filters">
         <FilterGroup label="Hide injury status">
-          <ChipRow label="Hide injury status from depth chart" wrap className="mr-nba-depth-filter-chips">
+          <ChipRow label="Hide injury status from depth chart" className="mr-nba-depth-filter-chips">
             {DEPTH_EXCLUDE_STATUSES.map((status) => (
               <StatusFilterChip
                 key={status}
