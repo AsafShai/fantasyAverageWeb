@@ -21,9 +21,89 @@ import { getErrorMessage } from '../utils/errorMessage'
 import { statusKey } from '../mobile/ui'
 import './teamB2bRest.css'
 
-const B2B_COMPACT_PANEL_MAX = 6
-/** Mobile/stacked rows: at most this many B2B tiles visible; swipe for the rest. */
+/** Stacked rows: at most this many B2B tiles visible without horizontal scroll. */
 const MOBILE_B2B_VISIBLE_MAX = 8
+const DESKTOP_B2B_VISIBLE_MAX = 8
+const B2B_PLAYERS_PAGE_SIZE = 5
+
+function useB2bPlayerPage(players: TeamB2bRestPlayer[], teamId: string) {
+  const [page, setPage] = useState(0)
+  const pageCount = Math.max(1, Math.ceil(players.length / B2B_PLAYERS_PAGE_SIZE))
+  const current = Math.min(page, pageCount - 1)
+  const start = current * B2B_PLAYERS_PAGE_SIZE
+  const pagePlayers = players.slice(start, start + B2B_PLAYERS_PAGE_SIZE)
+
+  useEffect(() => {
+    setPage(0)
+  }, [teamId])
+
+  useEffect(() => {
+    if (page > pageCount - 1) setPage(Math.max(0, pageCount - 1))
+  }, [page, pageCount])
+
+  return { pagePlayers, current, pageCount, setPage, start, total: players.length }
+}
+
+function B2bPlayersPager({
+  total,
+  start,
+  shown,
+  current,
+  pageCount,
+  onPage,
+  mobile,
+}: {
+  total: number
+  start: number
+  shown: number
+  current: number
+  pageCount: number
+  onPage: (page: number) => void
+  mobile: boolean
+}) {
+  if (pageCount <= 1) return null
+  const range =
+    shown === 1 ? `${start + 1}` : `${start + 1}–${start + shown}`
+  const pageBtn = mobile
+    ? 'b2b-rest-pager-btn b2b-rest-pager-btn--mobile'
+    : 'b2b-rest-pager-btn'
+  return (
+    <nav
+      className={mobile ? 'b2b-rest-pager b2b-rest-pager--mobile' : 'b2b-rest-pager'}
+      aria-label="B2B rest players pages"
+    >
+      <div className="b2b-rest-pager-copy">
+        <p className="b2b-rest-pager-range" aria-live="polite">
+          Showing <span className="b2b-rest-pager-range-strong">{range}</span> of{' '}
+          <span className="b2b-rest-pager-range-strong">{total}</span> players · Page{' '}
+          <span className="b2b-rest-pager-range-strong">{current + 1}</span> of {pageCount}
+        </p>
+      </div>
+      <div className="b2b-rest-pager-nav" role="group" aria-label="Change page">
+        <button
+          type="button"
+          className={pageBtn}
+          disabled={current === 0}
+          aria-label="Previous players page"
+          onClick={() => onPage(current - 1)}
+        >
+          <span aria-hidden>‹</span>
+          {!mobile ? <span className="b2b-rest-pager-btn-label">Prev</span> : null}
+        </button>
+        <button
+          type="button"
+          className={pageBtn}
+          disabled={current >= pageCount - 1}
+          aria-label="Next players page"
+          onClick={() => onPage(current + 1)}
+        >
+          {!mobile ? <span className="b2b-rest-pager-btn-label">Next</span> : null}
+          <span aria-hidden>›</span>
+        </button>
+      </div>
+    </nav>
+  )
+}
 
 function usePhoneWidth() {
   return useSyncExternalStore(
@@ -257,7 +337,7 @@ function B2bHistoryTrack({
           role="group"
           aria-label="Back-to-back set history"
           data-scroll={
-            mobile ? sets.length > MOBILE_B2B_VISIBLE_MAX : sets.length > 12 ? true : undefined
+            sets.length > (mobile ? MOBILE_B2B_VISIBLE_MAX : DESKTOP_B2B_VISIBLE_MAX) ? true : undefined
           }
         >
           {sets.map((set, index) => {
@@ -385,8 +465,15 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
   const phoneWidth = usePhoneWidth()
   /** Stacked rows below md; desktop table at md+. Mobile NBA page always stacked. */
   const rowLayoutMobile = mobileShell || (variant === 'desktop' && phoneWidth)
-
-  const compact = data?.team_b2b_count != null && data.team_b2b_count <= B2B_COMPACT_PANEL_MAX
+  const players = data?.players ?? []
+  const {
+    pagePlayers,
+    current: playerPage,
+    pageCount: playerPageCount,
+    setPage: setPlayerPage,
+    start: playerPageStart,
+    total: playerTotal,
+  } = useB2bPlayerPage(players, teamId)
 
   if (isLoading) {
     const loadingShell = mobileShell
@@ -402,13 +489,11 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
   if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load B2B rest')} />
   if (!data) return null
 
-  const players = data.players ?? []
   const shellClass = [
     mobileShell
       ? 'mr-nba-b2b-panel b2b-rest-shell b2b-rest-shell--mobile'
       : 'b2b-rest-shell b2b-rest-shell--desktop w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900/80 shadow-sm',
     rowLayoutMobile && !mobileShell ? 'b2b-rest-shell--mobile' : '',
-    !mobileShell && compact ? 'b2b-rest-shell--compact' : 'b2b-rest-shell--fluid',
   ]
     .filter(Boolean)
     .join(' ')
@@ -446,7 +531,7 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
       <>
         {rowLayoutMobile ? (
           <ul className="b2b-rest-list" aria-label="Players with back-to-back split patterns">
-            {players.map((row) => (
+            {pagePlayers.map((row) => (
               <B2bRestRow
                 key={row.player_id}
                 playerId={row.player_id}
@@ -472,7 +557,7 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
               </span>
             </div>
             <ul className="b2b-rest-list" aria-label="Players with back-to-back split patterns">
-              {players.map((row) => (
+              {pagePlayers.map((row) => (
                 <B2bRestRow
                   key={row.player_id}
                   playerId={row.player_id}
@@ -489,6 +574,15 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
             </ul>
           </div>
         )}
+        <B2bPlayersPager
+          total={playerTotal}
+          start={playerPageStart}
+          shown={pagePlayers.length}
+          current={playerPage}
+          pageCount={playerPageCount}
+          onPage={setPlayerPage}
+          mobile={mobileShell || rowLayoutMobile}
+        />
         <footer className="b2b-rest-legend-foot">
           <B2bPatternLegend />
         </footer>
