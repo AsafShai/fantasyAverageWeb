@@ -2,7 +2,7 @@ import json
 import logging
 import time
 from datetime import date, timedelta
-from typing import Optional
+from typing import Any, Optional
 import asyncpg
 import polars as pl
 from app.config import settings
@@ -1436,6 +1436,63 @@ class DBService:
                 return [dict(r) for r in rows]
         except Exception as e:
             logger.error(f"Failed to fetch night lines for {season}: {type(e).__name__}: {e}")
+            return []
+
+    async def fetch_team_player_game_dates(
+        self, team_id: int, season: str, dates: list[date], *, min_minutes: float = 15,
+    ) -> list[dict[str, Any]]:
+        """Played rows (min >= min_minutes) for one team on specific dates — B2B rest attribution."""
+        if not dates:
+            return []
+        pool = await self._get_pool()
+        if pool is None:
+            return []
+        try:
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT player_id, game_date, player_name
+                    FROM fs_player_games
+                    WHERE team_id = $1 AND season = $2 AND game_date = ANY($3::date[]) AND min >= $4
+                    """,
+                    team_id,
+                    season,
+                    dates,
+                    min_minutes,
+                )
+                return [dict(r) for r in rows]
+        except Exception as e:
+            logger.error(
+                f"Failed B2B rest rows for team {team_id}: {type(e).__name__}: {e}"
+            )
+            return []
+
+    async def fetch_team_player_b2b_minutes(
+        self, team_id: int, season: str, dates: list[date],
+    ) -> list[dict[str, Any]]:
+        """All box-score rows for one team on B2B dates (raw minutes, including DNPs)."""
+        if not dates:
+            return []
+        pool = await self._get_pool()
+        if pool is None:
+            return []
+        try:
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT player_id, game_date, player_name, min
+                    FROM fs_player_games
+                    WHERE team_id = $1 AND season = $2 AND game_date = ANY($3::date[])
+                    """,
+                    team_id,
+                    season,
+                    dates,
+                )
+                return [dict(r) for r in rows]
+        except Exception as e:
+            logger.error(
+                f"Failed B2B minutes for team {team_id}: {type(e).__name__}: {e}"
+            )
             return []
 
     async def get_latest_game_date(self, season: str) -> Optional[date]:

@@ -46,6 +46,11 @@ export const METRIC_GLOSSARY = {
     title: 'Back-to-backs',
     body: 'Games played with no rest day since the previous game. A back-to-back has rest days = 0.',
   },
+  b2bRestSatOnce: {
+    title: 'How to read this',
+    body: 'Only completed two-game back-to-backs. Players appear when they sat one game and played 15+ minutes in the other.',
+    formula: 'x/y = rest splits ÷ B2Bs with any minutes. Yellow = rested one game (15+); green = played both.',
+  },
   scheduleHighVolume: {
     title: 'High-volume games',
     body: 'Games on nights with at least 10 NBA games league-wide. This is a sparse slate-density flag, not a recommendation.',

@@ -14,6 +14,7 @@ import PlayerNameLink from '../../components/PlayerNameLink'
 import InfoTip from '../../components/InfoTip'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
+import TeamB2bRestSection from '../../components/TeamB2bRestSection'
 import { Card, Chip, ChipRow, FaMark, Segmented, SelectSheet, StatusPill, type SegmentedOption } from '../ui'
 import './nba.css'
 
@@ -65,12 +66,22 @@ export default function MobileNbaTeams({ teams, isLoading, error, selectedTeamId
           {selectedTeamId && (
             <>
               <DepthChartCard key={`depth-${selectedTeamId}`} teamId={selectedTeamId} />
+              <B2bRestCard key={`b2b-${selectedTeamId}`} teamId={selectedTeamId} />
               <TeamScheduleCard key={`schedule-${selectedTeamId}`} teamId={selectedTeamId} />
             </>
           )}
         </>
       )}
     </div>
+  )
+}
+
+function B2bRestCard({ teamId }: { teamId: string }) {
+  return (
+    <Card className="mr-nba-b2b-wrap" aria-labelledby="nba-b2b-rest-heading">
+      <h2 id="nba-b2b-rest-heading" className="mr-h2 mr-nba-anchor">B2B rest</h2>
+      <TeamB2bRestSection teamId={teamId} variant="mobile" />
+    </Card>
   )
 }
 

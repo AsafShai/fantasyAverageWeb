@@ -65,6 +65,45 @@
 .mr-nba-boxlink { display: inline-flex; align-items: center; gap: 3px; min-height: 40px; padding: 0 4px; font-weight: 700; color: var(--mr-primary); text-decoration: none; white-space: nowrap; }
 .mr-nba-boxlink:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
 .mr-nba-vs { font-size: 11px; font-weight: 700; color: var(--mr-faint); margin-right: 6px; }
+.mr-nba-b2b-wrap .mr-nba-b2b-panel {
+  max-width: none;
+  width: 100%;
+  margin: 0 -2px;
+}
+
+.mr-nba-b2b-panel .b2b-rest-head {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 0 12px;
+  background: transparent;
+  border-bottom: 1px solid var(--mr-border);
+  border-radius: 0;
+}
+.dark .mr-nba-b2b-panel .b2b-rest-head {
+  border-bottom-color: var(--mr-border);
+}
+
+.mr-nba-b2b-panel .b2b-rest-head-stat {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.mr-nba-b2b-panel .b2b-rest-list {
+  padding: 0;
+}
+
+.mr-nba-b2b-panel .b2b-rest-row--mobile {
+  padding: 14px 0;
+}
+
+.mr-nba-b2b-panel .b2b-rest-legend-foot {
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--mr-border);
+}
+
+.mr-nba-b2b-panel .b2b-rest-empty {
+  padding: 16px 4px 18px;
+}
 .mr-t td.mr-nba-b2b { color: var(--mr-down); font-weight: 700; }
 .mr-t td.mr-nba-slate-1 { background: #DBEAFE; color: #1E40AF; font-weight: 600; }
 .mr-t td.mr-nba-slate-2 { background: #BFDBFE; color: #1E3A8A; font-weight: 700; }
