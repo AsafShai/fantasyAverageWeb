@@ -7,6 +7,7 @@ import ErrorMessage from '../components/ErrorMessage';
 import { getErrorMessage } from '../utils/errorMessage';
 import PlayerNameLink from '../components/PlayerNameLink';
 import type { DepthChartPosition } from '../types/api';
+import TeamB2bRestSection from '../components/TeamB2bRestSection';
 import TeamScheduleView from '../components/TeamScheduleView';
 import { DEPTH_EXCLUDE_STATUSES as EXCLUDE_STATUSES, DEPTH_LABELS, DEPTH_MAX as MAX_DEPTH, useNbaDepthChart } from '../hooks/useNbaDepthChart';
 import { useMobileRedesign } from '../mobile/flag';
@@ -205,6 +206,12 @@ export default function NbaTeams() {
               <section aria-labelledby="nba-depth-chart-heading" className="scroll-mt-20">
                 <h2 id="nba-depth-chart-heading" className="mb-4 text-xl font-semibold text-gray-900">Depth chart</h2>
                 <DepthChartView key={`depth-${selectedTeamId}`} teamId={selectedTeamId} />
+              </section>
+              <section aria-labelledby="nba-b2b-rest-heading" className="scroll-mt-20 w-full">
+                <h2 id="nba-b2b-rest-heading" className="mb-4 text-xl font-semibold text-gray-900 dark:text-gray-100">
+                  B2B rest
+                </h2>
+                <TeamB2bRestSection key={`b2b-${selectedTeamId}`} teamId={selectedTeamId} />
               </section>
               <section aria-labelledby="nba-team-schedule-heading">
                 <TeamScheduleView key={`schedule-${selectedTeamId}`} teamId={selectedTeamId} />

@@ -362,6 +362,40 @@ export interface TeamGameResult {
   won: boolean;
 }
 
+export interface B2bLegSummary {
+  date: string;
+  opponent_abbreviation: string;
+  won: boolean | null;
+  player_played: boolean;
+  player_minutes: number | null;
+}
+
+export interface B2bSetSummary {
+  split: boolean;
+  legs: B2bLegSummary[];
+}
+
+export interface TeamB2bRestPlayer {
+  player_id: string;
+  player_name: string;
+  sat_once: number;
+  participated: number;
+  injury_status?: string | null;
+  detail?: string;
+  /** True = split night (rested one game); false = played both legs. Chronological. */
+  b2b_pattern?: boolean[];
+  b2b_sets?: B2bSetSummary[];
+}
+
+export interface TeamB2bRestResponse {
+  team_id: number;
+  season: string;
+  team_b2b_count: number;
+  /** Days until the next unfinished B2B's first leg; null if none left. */
+  next_b2b_in_days?: number | null;
+  players: TeamB2bRestPlayer[];
+}
+
 export interface ScheduleTeam {
   team_id: number;
   abbreviation: string;

@@ -105,10 +105,10 @@ def test_get_heatmap_with_date_range(mock_hm, test_client):
         data=[[1.0]],
         normalized_data=[[0.5]],
         ranks_data=[[1]],
-        date_range_start=date(2025, 11, 1),
-        date_range_end=date(2025, 11, 15),
+        date_range_start=date(2026, 11, 1),
+        date_range_end=date(2026, 11, 15),
     )
-    response = test_client.get("/api/analytics/heatmap?start_date=2025-11-01&end_date=2025-11-15")
+    response = test_client.get("/api/analytics/heatmap?start_date=2026-11-01&end_date=2026-11-15")
     assert response.status_code == 200
     mock_hm.assert_awaited_once()
 

@@ -1,0 +1,461 @@
+import { useGetNbaTeamB2bRestQuery } from '../store/api/fantasyApi'
+import PlayerNameLink from './PlayerNameLink'
+import ErrorMessage from './ErrorMessage'
+import InfoTip from './InfoTip'
+import { METRIC_GLOSSARY } from '../constants/metricGlossary'
+import type { B2bLegSummary, B2bSetSummary } from '../types/api'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react'
+import { MOBILE_QUERY } from '../mobile/flag'
+import { createPortal } from 'react-dom'
+import { getErrorMessage } from '../utils/errorMessage'
+import { statusKey } from '../mobile/ui'
+import './teamB2bRest.css'
+
+const B2B_COMPACT_PANEL_MAX = 6
+/** Mobile/stacked rows: at most this many B2B tiles visible; swipe for the rest. */
+const MOBILE_B2B_VISIBLE_MAX = 8
+
+function usePhoneWidth() {
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      const mq = window.matchMedia(MOBILE_QUERY)
+      mq.addEventListener('change', onStoreChange)
+      return () => mq.removeEventListener('change', onStoreChange)
+    },
+    () => window.matchMedia(MOBILE_QUERY).matches,
+    () => false,
+  )
+}
+
+const DESKTOP_INJURY_STYLES: Record<string, string> = {
+  Out: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
+  'Day-To-Day': 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
+  Questionable: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200',
+  Doubtful: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
+  Probable: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200',
+}
+
+function injuryBadge(status: string, mobile: boolean) {
+  const key = statusKey(status)
+  if (key === 'ACTIVE' || key === 'AVAILABLE') return null
+  const cls = DESKTOP_INJURY_STYLES[status] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+  const size = mobile ? 'text-[11px]' : 'text-[10px]'
+  return (
+    <span
+      className={`inline-flex shrink-0 px-1.5 py-0.5 rounded-full font-semibold whitespace-nowrap ${size} ${cls}${
+        mobile ? ' b2b-rest-mobile-injury' : ''
+      }`}
+    >
+      {status}
+    </span>
+  )
+}
+
+interface TeamB2bRestSectionProps {
+  teamId: string
+  variant?: 'desktop' | 'mobile'
+}
+
+function formatNextB2bLine(days: number | null | undefined): string {
+  if (days == null) return 'No B2B left'
+  if (days === 0) return 'Next B2B today'
+  if (days === 1) return 'Next B2B in 1 day'
+  return `Next B2B in ${days} days`
+}
+
+function b2bHeadSubtitle(nextB2bInDays: number | null | undefined): string {
+  return `completed sets · ${formatNextB2bLine(nextB2bInDays)}`
+}
+
+function B2bPatternLegend() {
+  return (
+    <span className="b2b-rest-legend">
+      <span className="b2b-rest-legend-item">
+        <span className="b2b-rest-legend-swatch b2b-rest-legend-swatch--split" aria-hidden />
+        Rested
+      </span>
+      <span className="b2b-rest-legend-item">
+        <span className="b2b-rest-legend-swatch b2b-rest-legend-swatch--played" aria-hidden />
+        Played both games
+      </span>
+    </span>
+  )
+}
+
+function formatB2bLegLine(leg: B2bLegSummary): string {
+  const d = new Date(`${leg.date}T12:00:00`)
+  const when = Number.isNaN(d.getTime())
+    ? leg.date
+    : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  const played = leg.player_played
+    ? `Played · ${
+        leg.player_minutes != null && leg.player_minutes >= 1
+          ? `${Math.round(leg.player_minutes)} min`
+          : '<1 min'
+      }`
+    : 'Did not play'
+  return `${when} vs ${leg.opponent_abbreviation} · ${played}`
+}
+
+function B2bSetTip({ legs, style }: { legs: B2bLegSummary[]; style: { top: number; left: number } }) {
+  return (
+    <div className="b2b-seg-tip" style={style} role="tooltip">
+      <ul className="b2b-seg-tip-list">
+        {legs.map((leg) => (
+          <li
+            key={`${leg.date}-${leg.opponent_abbreviation}`}
+            className={leg.player_played ? 'b2b-seg-tip-leg b2b-seg-tip-leg--played' : 'b2b-seg-tip-leg b2b-seg-tip-leg--sat'}
+          >
+            {formatB2bLegLine(leg)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function B2bFrac({ satOnce, participated }: { satOnce: number; participated: number }) {
+  return (
+    <span className="b2b-rest-frac" title="Split nights / B2Bs played">
+      {satOnce}
+      <span className="b2b-rest-frac-dim">/</span>
+      {participated}
+    </span>
+  )
+}
+
+function B2bHistoryTrack({
+  sets,
+  satOnce,
+  participated,
+  detail,
+  mobile,
+}: {
+  sets: B2bSetSummary[]
+  satOnce: number
+  participated: number
+  detail?: string
+  mobile?: boolean
+}) {
+  const aria = `${satOnce} of ${participated} back-to-backs with a split night. ${detail ?? ''}`.trim()
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+  const [pinnedIndex, setPinnedIndex] = useState<number | null>(null)
+  const [tipPos, setTipPos] = useState({ top: 0, left: 0 })
+  const segRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const activeIndex = pinnedIndex ?? hoverIndex
+  const trackStyle = { '--b2b-seg-count': String(sets.length) } as CSSProperties
+
+  const placeTip = useCallback((index: number) => {
+    const el = segRefs.current[index]
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    const width = 300
+    const left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8)
+    setTipPos({ top: rect.bottom + 8, left })
+  }, [])
+
+  useEffect(() => {
+    if (activeIndex == null) return
+    placeTip(activeIndex)
+    const onScroll = () => placeTip(activeIndex)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [activeIndex, placeTip])
+
+  useEffect(() => {
+    if (pinnedIndex == null) return
+    const close = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node
+      if (segRefs.current.some((el) => el?.contains(target))) return
+      setPinnedIndex(null)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('touchstart', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('touchstart', close)
+    }
+  }, [pinnedIndex])
+
+  const stopRowNav = (e: SyntheticEvent) => {
+    e.stopPropagation()
+  }
+
+  return (
+    <div className="b2b-rest-history" aria-label={aria} onClick={mobile ? stopRowNav : undefined}>
+      <div className="b2b-rest-track-wrap" onClick={mobile ? stopRowNav : undefined}>
+        <div
+          className="b2b-rest-track"
+          style={trackStyle}
+          role="group"
+          aria-label="Back-to-back set history"
+          data-scroll={
+            mobile ? sets.length > MOBILE_B2B_VISIBLE_MAX : sets.length > 12 ? true : undefined
+          }
+        >
+          {sets.map((set, index) => (
+            <button
+              key={index}
+              type="button"
+              ref={(el) => {
+                segRefs.current[index] = el
+              }}
+              className={`b2b-seg${set.split ? ' b2b-seg--split' : ' b2b-seg--played'}${activeIndex === index ? ' b2b-seg--active' : ''}`}
+              aria-label={set.split ? 'Rested one game in this back-to-back' : 'Played both games in this back-to-back'}
+              aria-expanded={activeIndex === index && set.legs.length > 0}
+              onMouseEnter={() => {
+                setHoverIndex(index)
+                if (set.legs.length > 0) placeTip(index)
+              }}
+              onMouseLeave={() => setHoverIndex(null)}
+              onClick={(e) => {
+                e.stopPropagation()
+                setPinnedIndex((prev) => (prev === index ? null : index))
+                if (set.legs.length > 0) placeTip(index)
+              }}
+            />
+          ))}
+        </div>
+      </div>
+      {activeIndex != null && sets[activeIndex]?.legs.length
+        ? createPortal(
+            <B2bSetTip legs={sets[activeIndex].legs} style={{ top: tipPos.top, left: tipPos.left }} />,
+            document.body,
+          )
+        : null}
+    </div>
+  )
+}
+
+function B2bRestRow({
+  playerId,
+  playerName,
+  satOnce,
+  participated,
+  injuryStatus,
+  detail,
+  sets,
+  mobile,
+}: {
+  playerId: string
+  playerName: string
+  satOnce: number
+  participated: number
+  injuryStatus?: string | null
+  detail?: string
+  sets: B2bSetSummary[]
+  mobile: boolean
+}) {
+  const track = (
+    <B2bHistoryTrack
+      sets={sets}
+      satOnce={satOnce}
+      participated={participated}
+      detail={detail}
+      mobile={mobile}
+    />
+  )
+
+  if (mobile) {
+    return (
+      <li className="b2b-rest-row b2b-rest-row--mobile">
+        <div className="b2b-rest-row-head">
+          <div className="b2b-rest-mobile-name">
+            <PlayerNameLink
+              name={playerName}
+              playerId={playerId}
+              className="b2b-rest-mobile-name-link text-blue-700 dark:text-blue-300 hover:underline"
+            />
+            {injuryStatus ? injuryBadge(injuryStatus, mobile) : null}
+          </div>
+          <B2bFrac satOnce={satOnce} participated={participated} />
+        </div>
+        {track}
+      </li>
+    )
+  }
+
+  return (
+    <li className="b2b-rest-row">
+      <div className="b2b-rest-name min-w-0">
+        <PlayerNameLink
+          name={playerName}
+          playerId={playerId}
+          className="b2b-rest-player-link text-blue-700 dark:text-blue-300 hover:underline font-medium"
+        />
+        {injuryStatus ? injuryBadge(injuryStatus, mobile) : null}
+      </div>
+      <B2bFrac satOnce={satOnce} participated={participated} />
+      {track}
+    </li>
+  )
+}
+
+export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: TeamB2bRestSectionProps) {
+  const { data, isLoading, error } = useGetNbaTeamB2bRestQuery(teamId, { skip: !teamId })
+  const tip = METRIC_GLOSSARY.b2bRestSatOnce
+  const mobileShell = variant === 'mobile'
+  const phoneWidth = usePhoneWidth()
+  /** Stacked rows below md; desktop table at md+. Mobile NBA page always stacked. */
+  const rowLayoutMobile = mobileShell || (variant === 'desktop' && phoneWidth)
+
+  const compact = data?.team_b2b_count != null && data.team_b2b_count <= B2B_COMPACT_PANEL_MAX
+
+  if (isLoading) {
+    const loadingShell = mobileShell
+      ? 'mr-nba-b2b-panel b2b-rest-shell b2b-rest-shell--mobile'
+      : 'b2b-rest-shell b2b-rest-shell--desktop w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900/80 shadow-sm'
+    return (
+      <div className={loadingShell} aria-busy="true">
+        <FilePlaceholderHeader mobile={mobileShell} />
+        <p className={mobileShell ? 'mr-meta b2b-rest-empty' : 'b2b-rest-empty'}>Loading…</p>
+      </div>
+    )
+  }
+  if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load B2B rest')} />
+  if (!data) return null
+
+  const players = data.players ?? []
+  const shellClass = [
+    mobileShell
+      ? 'mr-nba-b2b-panel b2b-rest-shell b2b-rest-shell--mobile'
+      : 'b2b-rest-shell b2b-rest-shell--desktop w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900/80 shadow-sm',
+    rowLayoutMobile && !mobileShell ? 'b2b-rest-shell--mobile' : '',
+    !mobileShell && compact ? 'b2b-rest-shell--compact' : 'b2b-rest-shell--fluid',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  const header = (
+    <header className="b2b-rest-head">
+      <div className="b2b-rest-head-copy">
+        <p className="b2b-rest-head-title">
+          Players rest on B2B
+          <InfoTip title={tip.title} body={tip.body} formula={tip.formula} />
+        </p>
+        <p className={mobileShell ? 'b2b-rest-head-sub mr-meta' : 'b2b-rest-head-sub'}>
+          {b2bHeadSubtitle(data.next_b2b_in_days)}
+        </p>
+      </div>
+      <TeamB2bStatChip count={data.team_b2b_count} />
+    </header>
+  )
+
+  let body: ReactNode
+  if (data.team_b2b_count === 0) {
+    body = (
+      <p className={mobileShell ? 'mr-nba-empty b2b-rest-empty' : 'b2b-rest-empty'}>
+        No finished back-to-backs for this team yet.
+      </p>
+    )
+  } else if (players.length === 0) {
+    body = (
+      <p className={mobileShell ? 'mr-nba-empty b2b-rest-empty' : 'b2b-rest-empty'}>
+        No split-night patterns yet — everyone played both legs or sat both.
+      </p>
+    )
+  } else {
+    body = (
+      <>
+        {rowLayoutMobile ? (
+          <ul className="b2b-rest-list" aria-label="Players with back-to-back split patterns">
+            {players.map((row) => (
+              <B2bRestRow
+                key={row.player_id}
+                playerId={row.player_id}
+                playerName={row.player_name}
+                satOnce={row.sat_once}
+                participated={row.participated}
+                injuryStatus={row.injury_status}
+                detail={row.detail}
+                sets={
+                  row.b2b_sets?.length
+                    ? row.b2b_sets
+                    : (row.b2b_pattern ?? []).map((split) => ({ split, legs: [] }))
+                }
+                mobile
+              />
+            ))}
+          </ul>
+        ) : (
+          <div className="b2b-rest-grid">
+            <div className="b2b-rest-cols" role="row">
+              <span className="b2b-rest-col b2b-rest-col--name">Player</span>
+              <span className="b2b-rest-col b2b-rest-col--sat">Sat</span>
+              <span className="b2b-rest-col b2b-rest-col--pattern">
+                B2B history
+                <InfoTip title={tip.title} body={tip.body} formula={tip.formula} />
+              </span>
+            </div>
+            <ul className="b2b-rest-list" aria-label="Players with back-to-back split patterns">
+              {players.map((row) => (
+                <B2bRestRow
+                  key={row.player_id}
+                  playerId={row.player_id}
+                  playerName={row.player_name}
+                  satOnce={row.sat_once}
+                  participated={row.participated}
+                  injuryStatus={row.injury_status}
+                  detail={row.detail}
+                  sets={
+                    row.b2b_sets?.length
+                      ? row.b2b_sets
+                      : (row.b2b_pattern ?? []).map((split) => ({ split, legs: [] }))
+                  }
+                  mobile={false}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+        <footer className="b2b-rest-legend-foot">
+          <B2bPatternLegend />
+        </footer>
+      </>
+    )
+  }
+
+  return (
+    <div className={shellClass}>
+      {header}
+      <div className={rowLayoutMobile ? 'b2b-rest-mobile-body' : undefined}>{body}</div>
+    </div>
+  )
+}
+
+function TeamB2bStatChip({ count }: { count: number }) {
+  return (
+    <div
+      className="b2b-rest-head-stat"
+      role="status"
+      aria-label={`${count} total B2B so far this season`}
+    >
+      <span className="b2b-rest-head-stat-value">{count}</span>
+      <span className="b2b-rest-head-stat-label">Total B2B so far</span>
+    </div>
+  )
+}
+
+function FilePlaceholderHeader({ mobile }: { mobile: boolean }) {
+  return (
+    <header className="b2b-rest-head b2b-rest-head--loading">
+      <div className="b2b-rest-head-copy">
+        <p className="b2b-rest-head-title">Players rest on B2B</p>
+        {!mobile ? <p className="b2b-rest-head-sub">completed sets</p> : null}
+      </div>
+    </header>
+  )
+}
