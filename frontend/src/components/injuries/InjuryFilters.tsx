@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { useInjuryTeamLogo } from './injuryVisualHooks';
+import { InjuryTeamLogo } from './injuryVisuals';
+import './injuryVisuals.css';
 
 interface Filters {
   search: string;
@@ -23,6 +26,7 @@ function MultiSelectDropdown({
   onChange,
   disabled = false,
   emptyMessage,
+  optionLogo,
 }: {
   options: string[];
   selected: string[];
@@ -30,6 +34,8 @@ function MultiSelectDropdown({
   onChange: (values: string[]) => void;
   disabled?: boolean;
   emptyMessage?: string;
+  /** When set, shows a logo beside each option (team filter). */
+  optionLogo?: (value: string) => string | null;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -69,7 +75,16 @@ function MultiSelectDropdown({
           selected.length > 0 ? 'border-blue-400 text-blue-700 dark:text-blue-300' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
         }`}
       >
-        <span>{label}</span>
+        <span className={optionLogo ? 'inj-team-row min-w-0' : undefined}>
+          {selected.length === 1 && optionLogo ? (
+            <>
+              <InjuryTeamLogo src={optionLogo(selected[0])} />
+              <span className="truncate">{selected[0]}</span>
+            </>
+          ) : (
+            <span>{label}</span>
+          )}
+        </span>
         {selected.length > 0 && (
           <span
             className="text-blue-400 hover:text-blue-600 ml-1"
@@ -99,7 +114,10 @@ function MultiSelectDropdown({
                 onChange={() => toggle(opt)}
                 className="accent-blue-500"
               />
-              {opt}
+              <span className={optionLogo ? 'inj-team-row min-w-0' : undefined}>
+                {optionLogo ? <InjuryTeamLogo src={optionLogo(opt)} /> : null}
+                <span className="truncate">{opt}</span>
+              </span>
             </label>
           ))}
         </div>
@@ -115,6 +133,7 @@ export default function InjuryFilters({
   teamsDisabled = false,
   teamsPlaceholder = 'All Teams',
 }: Props) {
+  const teamLogo = useInjuryTeamLogo();
   return (
     <div className="flex flex-wrap gap-3 items-center">
       <input
@@ -138,6 +157,7 @@ export default function InjuryFilters({
         placeholder={teamsPlaceholder}
         disabled={teamsDisabled}
         emptyMessage="No teams in this view"
+        optionLogo={teamLogo}
         onChange={selectedTeams => onChange({ ...filters, teams: selectedTeams })}
       />
     </div>

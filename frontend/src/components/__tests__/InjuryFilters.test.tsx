@@ -1,13 +1,18 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import InjuryFilters from '../injuries/InjuryFilters';
+import { renderWithProviders } from '../../test/helpers';
 
 describe('InjuryFilters', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('not found', { status: 404 })));
+  });
+
   it('search input calls onChange with updated search', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
+    renderWithProviders(
       <InjuryFilters
         filters={{ search: '', teams: [], statuses: [] }}
         onChange={onChange}
@@ -23,7 +28,7 @@ describe('InjuryFilters', () => {
   it('status multi-select toggles statuses', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
+    renderWithProviders(
       <InjuryFilters
         filters={{ search: '', teams: [], statuses: [] }}
         onChange={onChange}
@@ -43,7 +48,7 @@ describe('InjuryFilters', () => {
   it('team dropdown clear resets teams', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
-    render(
+    renderWithProviders(
       <InjuryFilters
         filters={{ search: '', teams: ['DAL'], statuses: [] }}
         onChange={onChange}
