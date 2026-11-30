@@ -258,7 +258,10 @@ def _clear_night_read_caches() -> None:
     own caches when it moves; was up to 1 h), the players list built on it
     (5 min) and the Today hub with its last-night block (5 min)."""
     # Deferred imports: these modules sit above this one in the import graph.
-    from app.services.player_service import clear_night_caches
+    from app.services.player_service import (
+        clear_night_caches,
+        refresh_calendar_rolling_players_in_background,
+    )
     from app.services.today_service import clear_today_hub_cache
 
     for clear in (clear_night_caches, clear_today_hub_cache):
@@ -266,6 +269,13 @@ def _clear_night_read_caches() -> None:
             clear()
         except Exception as e:      # a cache must never fail the run that records the night
             logger.warning(f"Clearing a read cache after the nightly failed: {type(e).__name__}: {e}")
+    try:
+        refresh_calendar_rolling_players_in_background()
+    except Exception as e:
+        logger.warning(
+            "Refreshing calendar rolling players caches after the nightly failed: "
+            f"{type(e).__name__}: {e}"
+        )
 
 
 class ModelNightlyService:

@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 
@@ -14,6 +14,7 @@ import app.services.player_service as player_service_module
 from app.services.player_service import (
     PlayerService,
     build_windowed_players_df,
+    cached_calendar_window_has_games,
     espn_season_string,
 )
 from app.models import PaginatedPlayers, Player, PlayerStats, StatTimePeriod
@@ -271,13 +272,11 @@ class TestBuildWindowedPlayersDf:
         assert bool(sat['has_data']) is False
 
     @pytest.mark.asyncio
-    async def test_known_player_zero_games_in_window_keeps_espn_value(
+    async def test_known_player_zero_games_in_window_zeroes_calendar_preset(
         self, sample_window_players_pd
     ):
-        """Player Y is on an ESPN roster (Pro Team != 'FA') but has no rows in
-        this window — this is indistinguishable from a DB ingest gap for just
-        this player, so the preset keeps ESPN's own split value instead of
-        forcing a zero (unlike custom ranges, which have no ESPN fallback)."""
+        """Rostered player with no fs_player_games rows in the calendar window
+        is zeroed on last_7 (ESPN's split is not calendar-aligned)."""
         agg_df = pl.DataFrame([{
             'player_id': 1, 'player_name': 'Player X', 'gp': 2,
             'pts': 40.0, 'reb': 10.0, 'ast': 8.0, 'stl': 2.0, 'blk': 1.0,
@@ -292,9 +291,26 @@ class TestBuildWindowedPlayersDf:
         )
 
         row = merged[merged['Name'] == 'Player Y'].iloc[0]
+        assert row['GP'] == 0
+        assert row['PTS'] == 0.0
+        assert bool(row['has_data']) is True
+
+    @pytest.mark.asyncio
+    async def test_fa_zero_games_in_calendar_window_keeps_espn_value(
+        self, sample_window_players_pd
+    ):
+        sample_window_players_pd.loc[
+            sample_window_players_pd['Name'] == 'Player Y', 'Pro Team'
+        ] = 'FA'
+        db = self._db_service(pl.DataFrame())
+
+        merged, _, _ = await _build_windowed(
+            StatTimePeriod.LAST_7, sample_window_players_pd, db
+        )
+
+        row = merged[merged['Name'] == 'Player Y'].iloc[0]
         assert row['GP'] == 65
         assert row['PTS'] == 180.0
-        assert bool(row['has_data']) is True
 
     @pytest.mark.asyncio
     async def test_known_player_out_all_season_is_zero_row_not_no_data(
@@ -317,15 +333,11 @@ class TestBuildWindowedPlayersDf:
             assert bool(row['has_data']) is True
 
     @pytest.mark.asyncio
-    async def test_known_player_preset_with_fully_empty_window_keeps_espn_value(
+    async def test_calendar_preset_fully_empty_window_keeps_espn_value(
         self, sample_window_players_pd
     ):
-        """Regression: if the DB has zero rows for the ENTIRE window (e.g. the
-        anchor-date resolution still lands somewhere with no games at all),
-        a preset period must not zero out a matched player's stats — the
-        empty window is a property of the window, not evidence this specific
-        player had no games. Custom ranges still zero (test above), since
-        they have no ESPN value to fall back to."""
+        """Empty aggregate (no league games in the window or failed DB read)
+        must not zero everyone — keep ESPN's split."""
         db = self._db_service(pl.DataFrame())
 
         original_pts = sample_window_players_pd.set_index('Name')['PTS'].to_dict()
@@ -398,6 +410,23 @@ class TestBuildWindowedPlayersDf:
         assert row['GP'] == 1
         assert row['PTS'] == 25.0
         assert bool(row['has_data']) is True
+
+
+class TestCachedCalendarWindowHasGames:
+    def test_uses_players_list_agg_cache(self):
+        cache = player_service_module._windowed_players_cache
+        cache.clear()
+        try:
+            assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
+            cache[StatTimePeriod.LAST_7] = {
+                'agg_ts': datetime.now(),
+                'agg_df': pl.DataFrame({'player_id': [1], 'gp': [1]}),
+            }
+            assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is True
+            cache[StatTimePeriod.LAST_7]['agg_df'] = pl.DataFrame()
+            assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
+        finally:
+            cache.clear()
 
 
 class TestGetSeasonAnchorDate:

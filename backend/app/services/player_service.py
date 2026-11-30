@@ -41,14 +41,16 @@ _DB_EXTRA_STAT_COLS = {
 # Custom ranges skip this gate entirely (see build_windowed_players_df) since
 # they have no ESPN split value to protect from being zeroed.
 
-# A known player with zero DB rows in a preset window is ambiguous the same
-# way: fs_player_games can't distinguish "really 0 games" from "our ingest
-# has a gap for this window" (e.g. a night that silently failed to fold in).
-# ESPN's own split value already sitting on the row is safe either way — it
-# agrees with us when we're right (real 0 games -> ESPN reads ~0 too) and
-# self-corrects when we're wrong (gap -> ESPN still has the real number).
-# So presets never force-zero that bucket; only custom ranges do, since they
-# have no ESPN split to fall back to.
+# Last 7/15/30 are calendar windows from fs_player_games. ESPN's matching
+# splits are not calendar-aligned (they can carry a lone old game while a
+# player is out), so rostered players with zero DB rows in the window are
+# zeroed instead of keeping ESPN. Season still keeps ESPN when the window
+# overlay is empty; free agents on L7/L15/L30 still keep ESPN when unmatched.
+CALENDAR_ROLLING_PRESETS = frozenset({
+    StatTimePeriod.LAST_7,
+    StatTimePeriod.LAST_15,
+    StatTimePeriod.LAST_30,
+})
 
 # Real calendar "today" is a dead anchor for last_7/15/30 once the season
 # ends (today lands in the offseason, a stretch with zero games league-wide,
@@ -154,6 +156,20 @@ async def compute_windowed_agg(
     return await db_service.aggregate_player_games(resolved_start, resolved_end, season)
 
 
+def cached_calendar_window_has_games(time_period: StatTimePeriod) -> bool:
+    """True when the players-list cache holds a non-empty window aggregate for
+    this preset. Profile stats use this to match merge_windowed_players_df
+    (zero only when the window has games) without re-querying the full league."""
+    if time_period not in CALENDAR_ROLLING_PRESETS:
+        return False
+    entry = _windowed_players_cache.get(time_period)
+    if entry is None:
+        return False
+    if datetime.now() - entry['agg_ts'] >= _WINDOWED_AGG_TTL:
+        return False
+    return not entry['agg_df'].is_empty()
+
+
 def merge_windowed_players_df(
     time_period: StatTimePeriod,
     espn_players_df: pl.DataFrame,
@@ -166,9 +182,11 @@ def merge_windowed_players_df(
     per ESPN (`Pro Team != 'FA'`), independent of whether they've played at
     all this season:
       - known, >=1 game in window -> DB-aggregated totals for the window.
-      - known, 0 rows in DB window -> ESPN's own split value for this period
-        is kept as-is (covers both a real 0-game stretch and a DB ingest gap
-        — ESPN's number is correct either way, see comment above).
+      - known, 0 rows in DB window on last_7/15/30 -> zeroed when the window
+        has at least one player with games (calendar window; do not use ESPN's
+        split). If the aggregate is wholly empty (DB error or no league games
+        in the window), ESPN split is kept.
+      - known, 0 rows on season -> ESPN split kept (see module comment).
       - unknown (ESPN free agent, no window rows) -> falls back to the ESPN
         split value already on the row.
 
@@ -212,22 +230,24 @@ def merge_windowed_players_df(
 
     has_data = np.ones(n, dtype=bool)
 
-    # Custom ranges and last night force-zero players with no games in the
-    # window — they have no ESPN split to fall back to. Other presets leave
-    # the ESPN value in place (see the comment above this function's docstring).
-    overwritten = windowed
+    zero_matched = np.zeros(n, dtype=bool)
     if window_only:
         zero_matched = ~windowed
+    elif time_period in CALENDAR_ROLLING_PRESETS and windowed.any():
+        on_roster = (merged['Pro Team'] != 'FA').to_numpy()
+        zero_matched = on_roster & ~windowed
+
+    overwritten = windowed
+    if zero_matched.any():
         overwritten = windowed | zero_matched
-        if zero_matched.any():
-            mask = pl.Series(zero_matched)
-            merged = merged.with_columns([
-                pl.when(mask).then(pl.lit(0 if espn_col == 'GP' else 0.0)).otherwise(pl.col(espn_col))
-                .cast(merged.schema[espn_col] if espn_col == 'GP' else pl.Float64).alias(espn_col)
-                for espn_col in stat_cols
-            ])
-        if time_period == StatTimePeriod.LAST_NIGHT:
-            has_data = np.where(zero_matched, False, has_data)
+        mask = pl.Series(zero_matched)
+        merged = merged.with_columns([
+            pl.when(mask).then(pl.lit(0 if espn_col == 'GP' else 0.0)).otherwise(pl.col(espn_col))
+            .cast(merged.schema[espn_col] if espn_col == 'GP' else pl.Float64).alias(espn_col)
+            for espn_col in stat_cols
+        ])
+    if time_period == StatTimePeriod.LAST_NIGHT:
+        has_data = np.where(zero_matched, False, has_data)
     merged = merged.with_columns(pl.Series('has_data', has_data, dtype=pl.Boolean))
 
     # Ratio categories other than FG%/FT% (which the aggregate computes itself)
@@ -293,6 +313,15 @@ def players_stale(time_period: StatTimePeriod) -> bool:
     """Past the TTL but still served (see _WINDOWED_PLAYERS_STALE)."""
     entry = _windowed_players_cache.get(time_period)
     return entry is not None and _WINDOWED_PLAYERS_TTL <= datetime.now() - entry['ts'] < _WINDOWED_PLAYERS_STALE
+
+
+def refresh_calendar_rolling_players_in_background() -> None:
+    """Rebuild L7/L15/L30 list caches after they were cleared (nightly or
+    restart). Profile stats use cached_calendar_window_has_games on those presets;
+    without this, rostered players fall back to ESPN's stale splits."""
+    svc = PlayerService()
+    for period in CALENDAR_ROLLING_PRESETS:
+        refresh_players_in_background(period, svc)
 
 
 def refresh_players_in_background(time_period: StatTimePeriod, service: "PlayerService") -> None:
