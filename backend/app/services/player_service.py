@@ -315,6 +315,15 @@ def players_stale(time_period: StatTimePeriod) -> bool:
     return entry is not None and _WINDOWED_PLAYERS_TTL <= datetime.now() - entry['ts'] < _WINDOWED_PLAYERS_STALE
 
 
+def refresh_calendar_rolling_players_in_background() -> None:
+    """Rebuild L7/L15/L30 list caches after they were cleared (nightly or
+    restart). Profile stats use cached_calendar_window_has_games on those presets;
+    without this, rostered players fall back to ESPN's stale splits."""
+    svc = PlayerService()
+    for period in CALENDAR_ROLLING_PRESETS:
+        refresh_players_in_background(period, svc)
+
+
 def refresh_players_in_background(time_period: StatTimePeriod, service: "PlayerService") -> None:
     """Rebuild a preset list past its TTL without making a visitor wait for
     ESPN and the DB: the stale list is served meanwhile (see _WINDOWED_PLAYERS_STALE).
