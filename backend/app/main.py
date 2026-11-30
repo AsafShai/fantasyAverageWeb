@@ -48,6 +48,7 @@ from app.services import nba_players_scheduler
 from app.services import adp_snapshot_scheduler
 from app.services import health_service
 from app.services.roster_stints.service import RosterStintsService
+from app.services.player_service import refresh_calendar_rolling_players_in_background
 from app.utils.timing_middleware import add_timing_middleware
 from app.utils.request_context import ContextFilter, DropDuplicateAsgiTraceback, HttpxTallyFilter, log_format
 from app.utils.http_cache import HttpCacheMiddleware
@@ -155,6 +156,14 @@ async def lifespan(app: FastAPI):
         background_tasks.spawn(get_league_activity_service().warm(), name="league-activity-warm")
     # After startup rather than at import, so the server is healthy sooner.
     background_tasks.spawn(LiveProjectionService().warm(), name="projection-model-warm")
+    try:
+        refresh_calendar_rolling_players_in_background()
+    except Exception as e:
+        logger.warning(
+            "Failed to start calendar rolling players cache refresh on startup: %s: %s",
+            type(e).__name__,
+            e,
+        )
     yield
     # Shutdown
     await background_tasks.cancel_all()
