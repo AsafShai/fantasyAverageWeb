@@ -168,8 +168,10 @@ def merge_windowed_players_df(
     per ESPN (`Pro Team != 'FA'`), independent of whether they've played at
     all this season:
       - known, >=1 game in window -> DB-aggregated totals for the window.
-      - known, 0 rows in DB window on last_7/15/30 -> zeroed (calendar window;
-        do not use ESPN's split).
+      - known, 0 rows in DB window on last_7/15/30 -> zeroed when the window
+        has at least one player with games (calendar window; do not use ESPN's
+        split). If the aggregate is wholly empty (DB error or no league games
+        in the window), ESPN split is kept.
       - known, 0 rows on season -> ESPN split kept (see module comment).
       - unknown (ESPN free agent, no window rows) -> falls back to the ESPN
         split value already on the row.
@@ -217,7 +219,7 @@ def merge_windowed_players_df(
     zero_matched = np.zeros(n, dtype=bool)
     if window_only:
         zero_matched = ~windowed
-    elif time_period in CALENDAR_ROLLING_PRESETS:
+    elif time_period in CALENDAR_ROLLING_PRESETS and windowed.any():
         on_roster = (merged['Pro Team'] != 'FA').to_numpy()
         zero_matched = on_roster & ~windowed
 

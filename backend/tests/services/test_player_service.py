@@ -332,19 +332,21 @@ class TestBuildWindowedPlayersDf:
             assert bool(row['has_data']) is True
 
     @pytest.mark.asyncio
-    async def test_calendar_preset_fully_empty_window_zeroes_rostered_players(
+    async def test_calendar_preset_fully_empty_window_keeps_espn_value(
         self, sample_window_players_pd
     ):
-        """No league games in the DB window -> rostered players read 0 on L30."""
+        """Empty aggregate (no league games in the window or failed DB read)
+        must not zero everyone — keep ESPN's split."""
         db = self._db_service(pl.DataFrame())
 
+        original_pts = sample_window_players_pd.set_index('Name')['PTS'].to_dict()
         merged, _, _ = await _build_windowed(
             StatTimePeriod.LAST_30, sample_window_players_pd, db
         )
 
-        for _, row in merged.iterrows():
-            assert row['PTS'] == 0.0
-            assert row['GP'] == 0
+        for name, pts in original_pts.items():
+            row = merged[merged['Name'] == name].iloc[0]
+            assert row['PTS'] == pts
             assert bool(row['has_data']) is True
 
     @pytest.mark.asyncio

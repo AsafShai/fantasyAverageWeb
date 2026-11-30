@@ -33,8 +33,8 @@ def event_loop():
 class MockDBService:
     """Mock DBService covering only the methods the dynamic time-range player
     stats feature needs; returns empty fs_player_games aggregates. Season
-    presets still use the mocked ESPN frame; last_7/15/30 zero rostered
-    players when the DB window is empty."""
+    presets still use the mocked ESPN frame; last_7/15/30 only zero rostered
+    players when the aggregate has at least one game in the window."""
 
     async def aggregate_player_games(self, start, end, season):
         import pandas as pd

@@ -26,6 +26,7 @@ from app.services.db_service import DBService
 from app.services.nba_player_catalog import get_player_bio, parse_espn_athlete_id
 from app.services.player_service import (
     CALENDAR_ROLLING_PRESETS,
+    compute_windowed_agg,
     espn_season_string,
     get_season_anchor_date,
 )
@@ -304,7 +305,11 @@ class NbaPlayerService:
         if time_period in CALENDAR_ROLLING_PRESETS:
             pro_team = await self._espn_pro_team(espn_id)
             if pro_team and pro_team != 'FA':
-                return _zeroed_window_response(espn_id, resolved_start, resolved_end)
+                agg_df, _, _ = await compute_windowed_agg(
+                    time_period, self.db_service, start, end
+                )
+                if not agg_df.is_empty():
+                    return _zeroed_window_response(espn_id, resolved_start, resolved_end)
 
         # Preset fallback: ESPN fantasy player pool split stats by name.
         split_id = StatTimePeriod.to_stat_split_id(time_period)
