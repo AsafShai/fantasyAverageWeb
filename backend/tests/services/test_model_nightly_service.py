@@ -707,6 +707,61 @@ async def test_stints_are_not_rebuilt_while_the_night_is_incomplete(service, mon
 
 
 @pytest.mark.asyncio
+async def test_players_cache_refresh_starts_when_a_night_lands(service, monkeypatch):
+    service._db.vector_feature_keys, _ = _real_stored_keys()
+    _ledger(service, {GAME_DATE - timedelta(days=o): {"status": "processed"} for o in range(1, 7)})
+    _allow_fetch(monkeypatch, _night(expected_games=0))
+    refreshed = []
+
+    def fake_refresh():
+        refreshed.append(1)
+
+    monkeypatch.setattr(
+        "app.services.player_service.refresh_calendar_rolling_players_in_background",
+        fake_refresh,
+    )
+    statuses = await service.run_catchup(through=GAME_DATE)
+    assert statuses[GAME_DATE.isoformat()] == "no_games"
+    assert refreshed == [1]
+
+
+@pytest.mark.asyncio
+async def test_players_cache_not_refreshed_when_every_night_was_already_processed(service, monkeypatch):
+    service._db.vector_feature_keys, _ = _real_stored_keys()
+    service._db.run = {"status": "processed"}
+    refreshed = []
+
+    def fake_refresh():
+        refreshed.append(1)
+
+    monkeypatch.setattr(
+        "app.services.player_service.refresh_calendar_rolling_players_in_background",
+        fake_refresh,
+    )
+    monkeypatch.setattr(ModelNightlyService, "sweep_corrections", _no_sweep)
+    await service.run_catchup(through=GAME_DATE)
+    assert refreshed == []
+
+
+def test_clear_night_read_caches_refreshes_calendar_rolling_players(monkeypatch):
+    called = []
+
+    def fake_refresh():
+        called.append(1)
+
+    monkeypatch.setattr(
+        "app.services.player_service.refresh_calendar_rolling_players_in_background",
+        fake_refresh,
+    )
+    cleared = []
+    monkeypatch.setattr("app.services.player_service.clear_night_caches", lambda: cleared.append(1))
+    monkeypatch.setattr("app.services.today_service.clear_today_hub_cache", lambda: None)
+    mns._clear_night_read_caches()
+    assert cleared == [1]
+    assert called == [1]
+
+
+@pytest.mark.asyncio
 async def test_stints_are_rebuilt_when_a_night_lands(service, monkeypatch):
     """Off nights too: transactions happen on days without games."""
     service._db.vector_feature_keys, _ = _real_stored_keys()
@@ -1349,21 +1404,22 @@ async def test_sweep_reads_a_null_stat_as_zero(sweep, monkeypatch):
 async def test_catchup_sweeps_on_the_final_attempt_only(service, monkeypatch):
     service._db.vector_feature_keys, _ = _real_stored_keys()
     service._db.run = {"status": "processed"}
-    swept, prewarmed = [], []
+    swept, prewarmed_inference = [], []
 
     async def fake_sweep(self, newest):
         swept.append(newest)
         return "2026-01-15: 1 changed; vectors: refreshed"
 
-    async def prewarm(self):
-        prewarmed.append(1)
+    async def prewarm_inference(self):
+        prewarmed_inference.append(1)
+
     monkeypatch.setattr(ModelNightlyService, "sweep_corrections", fake_sweep)
-    monkeypatch.setattr(ModelNightlyService, "_prewarm_inference_store", prewarm)
+    monkeypatch.setattr(ModelNightlyService, "_prewarm_inference_store", prewarm_inference)
     statuses = await service.run_catchup(through=GAME_DATE)
     assert swept == [] and "corrections" not in statuses
     statuses = await service.run_catchup(through=GAME_DATE, final=True)
     assert swept == [GAME_DATE] and statuses["corrections"].endswith("vectors: refreshed")
-    assert prewarmed == [1]
+    assert prewarmed_inference == [1]
 
 
 @pytest.mark.asyncio
