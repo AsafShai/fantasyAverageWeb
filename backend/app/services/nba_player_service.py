@@ -7,6 +7,8 @@ import re
 from datetime import date
 from typing import Optional
 
+import polars as pl
+
 from app.config import settings
 from app.models.nba_player_models import (
     GameLogFantasy,
@@ -22,7 +24,11 @@ from app.models.player import PlayerStats, StatTimePeriod
 from app.services.data_provider import DataProvider
 from app.services.db_service import DBService
 from app.services.nba_player_catalog import get_player_bio, parse_espn_athlete_id
-from app.services.player_service import espn_season_string, get_season_anchor_date
+from app.services.player_service import (
+    CALENDAR_ROLLING_PRESETS,
+    espn_season_string,
+    get_season_anchor_date,
+)
 from app.services.with_without_service import usage_pct
 from app.utils.name_matching import resolve_join_key
 
@@ -239,6 +245,19 @@ def _empty_response(player_id: int) -> NbaPlayerStatsResponse:
     )
 
 
+def _zeroed_window_response(
+    player_id: int, actual_start: date, actual_end: date
+) -> NbaPlayerStatsResponse:
+    return NbaPlayerStatsResponse(
+        player_id=player_id,
+        totals=_ZERO_STATS.model_copy(),
+        averages=_ZERO_STATS.model_copy(),
+        has_data=True,
+        actual_start=actual_start,
+        actual_end=actual_end,
+    )
+
+
 class NbaPlayerService:
     def __init__(self):
         self.data_provider = DataProvider()
@@ -282,6 +301,11 @@ class NbaPlayerService:
         if time_period in (StatTimePeriod.CUSTOM, StatTimePeriod.LAST_NIGHT):
             return _empty_response(espn_id)
 
+        if time_period in CALENDAR_ROLLING_PRESETS:
+            pro_team = await self._espn_pro_team(espn_id)
+            if pro_team and pro_team != 'FA':
+                return _zeroed_window_response(espn_id, resolved_start, resolved_end)
+
         # Preset fallback: ESPN fantasy player pool split stats by name.
         split_id = StatTimePeriod.to_stat_split_id(time_period)
         try:
@@ -307,6 +331,19 @@ class NbaPlayerService:
             actual_start=resolved_start,
             actual_end=resolved_end,
         )
+
+    async def _espn_pro_team(self, espn_id: int) -> Optional[str]:
+        try:
+            df = await self.data_provider.get_players_df(stat_split_type_id=0)
+        except Exception as exc:
+            logger.warning("Could not load ESPN roster for %s: %s", espn_id, exc)
+            return None
+        if df is None or df.is_empty() or 'player_id' not in df.columns:
+            return None
+        row = df.filter(pl.col('player_id') == espn_id)
+        if row.is_empty():
+            return None
+        return str(row['Pro Team'][0])
 
     async def get_game_log(self, player_id: str | int) -> PlayerGameLogResponse:
         espn_id = parse_espn_athlete_id(player_id)
