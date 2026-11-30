@@ -270,22 +270,24 @@ class TestBuildWindowedPlayersDf:
         assert sat['PTS'] == 0.0
         assert bool(sat['has_data']) is False
 
-    @pytest.mark.asyncio
-    async def test_known_player_zero_games_in_window_keeps_espn_value(
-        self, sample_window_players_pd
-    ):
-        """Player Y is on an ESPN roster (Pro Team != 'FA') but has no rows in
-        this window — this is indistinguishable from a DB ingest gap for just
-        this player, so the preset keeps ESPN's own split value instead of
-        forcing a zero (unlike custom ranges, which have no ESPN fallback)."""
-        agg_df = pl.DataFrame([{
-            'player_id': 1, 'player_name': 'Player X', 'gp': 2,
+    @staticmethod
+    def _agg_row(name, gp=2):
+        return {
+            'player_id': 1, 'player_name': name, 'gp': gp,
             'pts': 40.0, 'reb': 10.0, 'ast': 8.0, 'stl': 2.0, 'blk': 1.0,
             'fgm': 14.0, 'fga': 30.0, 'ftm': 6.0, 'fta': 8.0,
             'three_pm': 2.0, 'min': 60.0,
             'fg_pct': 14.0 / 30.0, 'ft_pct': 6.0 / 8.0,
-        }])
-        db = self._db_service(agg_df)
+        }
+
+    @pytest.mark.asyncio
+    async def test_known_player_zero_games_team_idle_keeps_espn_value(
+        self, sample_window_players_pd
+    ):
+        """Player Y (BOS) has no rows in the window and neither does anyone
+        else on BOS: the team was idle or its nights are missing from the DB,
+        so the preset keeps ESPN's own split value instead of forcing a zero."""
+        db = self._db_service(pl.DataFrame([self._agg_row('Player X')]))
 
         merged, _, _ = await _build_windowed(
             StatTimePeriod.LAST_7, sample_window_players_pd, db
@@ -295,6 +297,28 @@ class TestBuildWindowedPlayersDf:
         assert row['GP'] == 65
         assert row['PTS'] == 180.0
         assert bool(row['has_data']) is True
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('period', [StatTimePeriod.LAST_7, StatTimePeriod.LAST_15, StatTimePeriod.LAST_30])
+    async def test_known_player_zero_games_while_team_played_is_zeroed(
+        self, sample_window_players_pd, period
+    ):
+        """Regression: an injured player (Player Y, BOS) with no rows while a
+        BOS teammate has games in the window really sat. ESPN freezes such a
+        player's last 7/15/30 split at their last game (1 GP), so the preset
+        must zero them, not show that stale game."""
+        sample_window_players_pd.loc[sample_window_players_pd['Name'] == 'Player X', 'Pro Team'] = 'BOS'
+        db = self._db_service(pl.DataFrame([self._agg_row('Player X')]))
+
+        merged, _, _ = await _build_windowed(period, sample_window_players_pd, db)
+
+        row = merged[merged['Name'] == 'Player Y'].iloc[0]
+        assert row['GP'] == 0
+        assert row['PTS'] == 0.0
+        assert row['FG%'] == 0.0
+        assert bool(row['has_data']) is True
+        # A player on another team with no teammate in the window keeps ESPN's value.
+        assert merged[merged['Name'] == 'Player Z'].iloc[0]['PTS'] == 220.0
 
     @pytest.mark.asyncio
     async def test_known_player_out_all_season_is_zero_row_not_no_data(

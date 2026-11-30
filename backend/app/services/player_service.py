@@ -44,11 +44,14 @@ _DB_EXTRA_STAT_COLS = {
 # A known player with zero DB rows in a preset window is ambiguous the same
 # way: fs_player_games can't distinguish "really 0 games" from "our ingest
 # has a gap for this window" (e.g. a night that silently failed to fold in).
-# ESPN's own split value already sitting on the row is safe either way — it
-# agrees with us when we're right (real 0 games -> ESPN reads ~0 too) and
-# self-corrects when we're wrong (gap -> ESPN still has the real number).
-# So presets never force-zero that bucket; only custom ranges do, since they
-# have no ESPN split to fall back to.
+# ESPN's split is NOT a safe answer for "really 0 games": once a player stops
+# playing, ESPN freezes their last 7/15/30 at their last game (an injured player
+# out a month still reads 1 GP in all three). So the window itself decides:
+# if anyone on the player's NBA team (ESPN `Pro Team`) has games in it, the
+# team's nights were ingested and the player really sat -> zero. Only when
+# no teammate has a game (team idle, or its nights missing from the DB) does
+# the preset keep ESPN's split. Custom ranges and last night always zero,
+# since they have no ESPN split to fall back to.
 
 # Real calendar "today" is a dead anchor for last_7/15/30 once the season
 # ends (today lands in the offseason, a stretch with zero games league-wide,
@@ -166,9 +169,10 @@ def merge_windowed_players_df(
     per ESPN (`Pro Team != 'FA'`), independent of whether they've played at
     all this season:
       - known, >=1 game in window -> DB-aggregated totals for the window.
-      - known, 0 rows in DB window -> ESPN's own split value for this period
-        is kept as-is (covers both a real 0-game stretch and a DB ingest gap
-        — ESPN's number is correct either way, see comment above).
+      - known, 0 rows in DB window, their Pro Team has games in it -> zero
+        (they really sat; ESPN's split would show their last game, stale).
+      - known, 0 rows in DB window, no teammate has games in it -> ESPN's
+        own split value is kept (team idle, or a DB ingest gap).
       - unknown (ESPN free agent, no window rows) -> falls back to the ESPN
         split value already on the row.
 
@@ -213,21 +217,25 @@ def merge_windowed_players_df(
     has_data = np.ones(n, dtype=bool)
 
     # Custom ranges and last night force-zero players with no games in the
-    # window — they have no ESPN split to fall back to. Other presets leave
-    # the ESPN value in place (see the comment above this function's docstring).
-    overwritten = windowed
+    # window — they have no ESPN split to fall back to. Other presets zero a
+    # player only when their NBA team has games in the window, and otherwise
+    # keep the ESPN value (see the comment above this function's docstring).
     if window_only:
         zero_matched = ~windowed
-        overwritten = windowed | zero_matched
-        if zero_matched.any():
-            mask = pl.Series(zero_matched)
-            merged = merged.with_columns([
-                pl.when(mask).then(pl.lit(0 if espn_col == 'GP' else 0.0)).otherwise(pl.col(espn_col))
-                .cast(merged.schema[espn_col] if espn_col == 'GP' else pl.Float64).alias(espn_col)
-                for espn_col in stat_cols
-            ])
-        if time_period == StatTimePeriod.LAST_NIGHT:
-            has_data = np.where(zero_matched, False, has_data)
+    else:
+        pro_team = merged['Pro Team'].to_numpy()
+        teams_played = set(pro_team[windowed]) - {'FA'}
+        zero_matched = known & ~windowed & np.isin(pro_team, list(teams_played))
+    overwritten = windowed | zero_matched
+    if zero_matched.any():
+        mask = pl.Series(zero_matched)
+        merged = merged.with_columns([
+            pl.when(mask).then(pl.lit(0 if espn_col == 'GP' else 0.0)).otherwise(pl.col(espn_col))
+            .cast(merged.schema[espn_col] if espn_col == 'GP' else pl.Float64).alias(espn_col)
+            for espn_col in stat_cols
+        ])
+    if time_period == StatTimePeriod.LAST_NIGHT:
+        has_data = np.where(zero_matched, False, has_data)
     merged = merged.with_columns(pl.Series('has_data', has_data, dtype=pl.Boolean))
 
     # Ratio categories other than FG%/FT% (which the aggregate computes itself)
