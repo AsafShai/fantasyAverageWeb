@@ -156,6 +156,20 @@ async def compute_windowed_agg(
     return await db_service.aggregate_player_games(resolved_start, resolved_end, season)
 
 
+def cached_calendar_window_has_games(time_period: StatTimePeriod) -> bool:
+    """True when the players-list cache holds a non-empty window aggregate for
+    this preset. Profile stats use this to match merge_windowed_players_df
+    (zero only when the window has games) without re-querying the full league."""
+    if time_period not in CALENDAR_ROLLING_PRESETS:
+        return False
+    entry = _windowed_players_cache.get(time_period)
+    if entry is None:
+        return False
+    if datetime.now() - entry['agg_ts'] >= _WINDOWED_AGG_TTL:
+        return False
+    return not entry['agg_df'].is_empty()
+
+
 def merge_windowed_players_df(
     time_period: StatTimePeriod,
     espn_players_df: pl.DataFrame,

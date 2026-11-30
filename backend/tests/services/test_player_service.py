@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 
@@ -14,6 +14,7 @@ import app.services.player_service as player_service_module
 from app.services.player_service import (
     PlayerService,
     build_windowed_players_df,
+    cached_calendar_window_has_games,
     espn_season_string,
 )
 from app.models import PaginatedPlayers, Player, PlayerStats, StatTimePeriod
@@ -409,6 +410,23 @@ class TestBuildWindowedPlayersDf:
         assert row['GP'] == 1
         assert row['PTS'] == 25.0
         assert bool(row['has_data']) is True
+
+
+class TestCachedCalendarWindowHasGames:
+    def test_uses_players_list_agg_cache(self):
+        cache = player_service_module._windowed_players_cache
+        cache.clear()
+        try:
+            assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
+            cache[StatTimePeriod.LAST_7] = {
+                'agg_ts': datetime.now(),
+                'agg_df': pl.DataFrame({'player_id': [1], 'gp': [1]}),
+            }
+            assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is True
+            cache[StatTimePeriod.LAST_7]['agg_df'] = pl.DataFrame()
+            assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
+        finally:
+            cache.clear()
 
 
 class TestGetSeasonAnchorDate:
