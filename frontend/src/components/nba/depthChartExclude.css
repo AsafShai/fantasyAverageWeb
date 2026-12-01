@@ -74,14 +74,14 @@
   color: rgb(17 24 39);
 }
 .dc-filter-chip--on:hover {
-  border-color: rgb(209 213 219);
-  background: rgb(255 255 255);
-  color: rgb(55 65 81);
+  border-color: rgb(17 24 39);
+  background: rgb(17 24 39);
+  color: rgb(255 255 255);
 }
 .dark .dc-filter-chip--on:hover {
-  border-color: rgb(75 85 99);
-  background: rgb(31 41 55);
-  color: rgb(209 213 219);
+  border-color: rgb(243 244 246);
+  background: rgb(243 244 246);
+  color: rgb(17 24 39);
 }
 
 .dc-exclude-sep {
