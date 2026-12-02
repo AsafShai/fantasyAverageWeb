@@ -125,11 +125,11 @@ describe('player dossier payload', () => {
     // FT%: not a free throw all season, so nothing to chart.
     expect(card.trends.map((row) => row.cat)).toEqual(['FG%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS', 'MIN', 'USG'])
     const by = Object.fromEntries(card.trends.map((row) => [row.cat, row]))
-    // The first point closes on his fifth game; each one averages the five games ending there.
-    expect(by.PTS.values).toEqual([30, 40, 50])
-    expect(by.REB.values).toEqual([2, 3, 4])
-    expect(by.MIN.values).toEqual([32, 33, 34])
-    expect(by.USG.values).toEqual([22, 23, 24])
+    // A point a game: his first games average what he has played so far, then the five games ending there.
+    expect(by.PTS.values).toEqual([10, 15, 20, 25, 30, 40, 50])
+    expect(by.REB.values).toEqual([0, 0.5, 1, 1.5, 2, 3, 4])
+    expect(by.MIN.values).toEqual([30, 30.5, 31, 31.5, 32, 33, 34])
+    expect(by.USG.values).toEqual([20, 20.5, 21, 21.5, 22, 23, 24])
     // The big number stays the season average, not the last five.
     expect(by.PTS.recent).toBe('40.0')
     expect(by.PTS.level).toBe(40)
@@ -140,17 +140,30 @@ describe('player dossier payload', () => {
     expect(by.MIN.league).toBeCloseTo(30, 6)
     expect(by.USG.league).toBe(20)
     // A percentage: makes over attempts across the five games, never a mean of nightly rates.
-    expect(by['FG%'].values).toHaveLength(3)
-    by['FG%'].values.forEach((value) => expect(value).toBeCloseTo(42, 6))   // 42 of 100 in every run that holds the cold night
+    expect(by['FG%'].values).toHaveLength(7)
+    by['FG%'].values.slice(0, 4).forEach((value) => expect(value).toBeCloseTo(50, 6))
+    by['FG%'].values.slice(4).forEach((value) => expect(value).toBeCloseTo(42, 6))   // 42 of 100 in every run that holds the cold night
     expect(by['FG%'].recent).toBe('44.3%')                      // 62 of 140 on the season
     expect(by['FG%'].league).toBeCloseTo(50, 6)
     expect(by['FG%'].delta).toBeCloseTo(-5.71, 1)               // in points
     expect(by['FG%'].percent).toBe(true)
     expect([card.seasonGames, card.seasonRange]).toEqual([7, 'Oct 1 – Oct 13'])   // last season's game is not this season's
-    // Five games make one point, and one point is not a trend; six make two.
-    expect(buildPlayerDossier({ ...input(), games: run.slice(0, 5) }).trends).toEqual([])
+    // A game with nothing to measure holds the last value, so every stat has a point a game.
+    const gaps = run.map((g, i) => ({ ...g, ftm: i === 2 ? 3 : 0, fta: i === 2 ? 4 : 0, usg: i === 0 || i === 3 ? null : g.usg }))
+    const held = Object.fromEntries(buildPlayerDossier({ ...input(), games: gaps }).trends.map((row) => [row.cat, row]))
+    expect(held['FT%'].values).toHaveLength(7)
+    held['FT%'].values.forEach((value) => expect(value).toBeCloseTo(75, 6))   // 3 of 4 in every run that holds that night, and held around it
+    expect(held.USG.values[0]).toBe(21)                                      // his first night takes his first measured one
+    expect(held.USG.values.slice(1, 4)).toEqual([21, 21.5, 21.5])            // a night with no usage holds the last value
+    expect(held.USG.values[6]).toBeCloseTo(23.6, 6)                          // 21, 22, 24, 25 and 26: his last five measured
+    expect(held.USG.recent).toBe('23.6')                                     // the season average counts measured nights only
+    // One game is one point, and one point is not a trend; two make a line.
+    expect(buildPlayerDossier({ ...input(), games: run.slice(0, 1) }).trends).toEqual([])
+    expect(buildPlayerDossier({ ...input(), games: run.slice(0, 2) }).trends.find((row) => row.cat === 'PTS')?.values).toEqual([10, 15])
     const six = buildPlayerDossier({ ...input(), games: run.slice(0, 6) })
-    expect(six.trends.find((row) => row.cat === 'PTS')?.values).toEqual([30, 40])
+    expect(six.trends.find((row) => row.cat === 'PTS')?.values).toEqual([10, 15, 20, 25, 30, 40])
+    // The points line up with the games, so the band under them can too.
+    expect(six.owners).toHaveLength(6)
     expect(playerDossierContentKey(card)).not.toBe(playerDossierContentKey(six))
   })
 
@@ -174,6 +187,35 @@ describe('player dossier payload', () => {
     expect(legs[0].from).toBe(0)
     expect(legs[legs.length - 1].to).toBe(8)
     legs.slice(1).forEach((leg, index) => expect(leg.from).toBe(legs[index].to))
+  })
+
+  it('records the fantasy team that held him at every game', () => {
+    const held = (abbr: string | null, name: string | null) => (abbr ? { fantasy_team: abbr, fantasy_team_name: name, lineup_slot: 'PF', started: true } : null)
+    const log = [['2026-10-21', 'LA', 'DORELIT'], ['2026-10-28', 'HHT', 'Trust the process'], ['2026-11-02', null, null], ['2026-11-09', 'LA', 'DORELIT']]
+      .map(([day, abbr, name], i) => ({ ...game, game_id: `o${i}`, game_date: day as string, fantasy: held(abbr, name) }))
+    const card = buildPlayerDossier({ ...input(), games: log })
+    expect(card.owners).toEqual(['LA', 'HHT', null, 'LA'])
+    expect(card.ownerTeams).toEqual([{ abbr: 'LA', name: 'DORELIT' }, { abbr: 'HHT', name: 'Trust the process' }])   // in the order he reached them
+    expect(card.games.map((g) => g.owner)).toEqual(['LA', 'HHT', null, 'LA'])
+    // Where his team had him that night: its lineup, its bench or its injured list; nothing as a free agent.
+    const slots = log.map((g, i) => (g.fantasy ? { ...g, fantasy: { ...g.fantasy, started: i !== 1, lineup_slot: i === 3 ? 'IR' : i === 1 ? 'BE' : 'PF' } } : g))
+    expect(buildPlayerDossier({ ...input(), games: slots }).games.map((g) => g.lineup)).toEqual(['started', 'bench', null, 'ir'])
+    const moved = buildPlayerDossier({ ...input(), games: log.map((g, i) => (i === 3 ? { ...g, fantasy: held('MT', 'Machlins team') } : g)) })
+    expect(playerDossierContentKey(moved)).not.toBe(playerDossierContentKey(card))
+    expect(dossier().ownerTeams).toEqual([])                    // a log with no roster data: nothing to draw
+  })
+
+  it('keeps a suffix with the surname', () => {
+    const named = (display_name: string) => {
+      const card = buildPlayerDossier({ ...input(), bio: { ...bio, display_name } })
+      return [card.nameLead, card.nameTail]
+    }
+    expect(named('Kelly Oubre Jr.')).toEqual(['Kelly', 'Oubre Jr.'])
+    expect(named('Jaime Jaquez Jr.')).toEqual(['Jaime', 'Jaquez Jr.'])
+    expect(named('Robert Williams III')).toEqual(['Robert', 'Williams III'])
+    expect(named('Shai Gilgeous-Alexander')).toEqual(['Shai', 'Gilgeous-Alexander'])
+    expect(named('Karl-Anthony Towns')).toEqual(['Karl-Anthony', 'Towns'])
+    expect(named('Nene')).toEqual(['Nene', ''])
   })
 
   it('counts the games played in every window', () => {

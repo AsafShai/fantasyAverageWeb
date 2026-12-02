@@ -38,15 +38,17 @@ const dossier: PlayerDossier = {
     ],
   }],
   games: [
-    { date: '2026-11-01', z: 1.4, label: 'Nov 1', matchup: 'vs DEN' },
-    { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL' },
+    { date: '2026-11-01', z: 1.4, label: 'Nov 1', matchup: 'vs DEN', owner: 'LA', lineup: 'started' },
+    { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL', owner: 'MT', lineup: 'bench' },
   ],
   trends: [
-    { cat: 'PTS', values: [30, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, percent: false, z: 3.02 },
-    { cat: 'REB', values: [5, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, percent: false, z: -0.38 },
-    { cat: 'FG%', values: [40, 51.9], recent: '51.9%', level: 51.9, league: 46.8, delta: 5.1, percent: true, z: 1.21 },
-    { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, percent: false, z: null },
+    { cat: 'PTS', values: [20, 24, 26, 28, 30, 34, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, percent: false, z: 3.02 },
+    { cat: 'REB', values: [6, 6, 5, 5, 5, 4, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, percent: false, z: -0.38 },
+    { cat: 'FG%', values: [40, 44, 46, 48, 50, 51, 51.9], recent: '51.9%', level: 51.9, league: 46.8, delta: 5.1, percent: true, z: 1.21 },
+    { cat: 'USG', values: [31, 31, 31, 31, 31, 31, 31], recent: '31.0', level: 31, league: null, delta: null, percent: false, z: null },
   ],
+  owners: ['LA', 'LA', 'LA', 'LA', 'LA', 'MT', 'MT'],
+  ownerTeams: [{ abbr: 'LA', name: 'DORELIT' }, { abbr: 'MT', name: 'Machlins team' }],
   seasonGames: 19,
   seasonRange: 'Oct 22 – Nov 3',
   gamesRange: 'Nov 1 – Nov 3',
@@ -108,7 +110,7 @@ describe('PlayerDossierShareCard', () => {
     expect(within(chart).getByText('vs DEN')).toBeInTheDocument()
     expect(within(chart).getByText('NOV 3')).toBeInTheDocument()
     expect(within(chart).getByText('@LAL')).toBeInTheDocument()
-    expect(chart.querySelectorAll('rect')).toHaveLength(2)
+    expect(chart.querySelectorAll('rect:not(.pds-owners rect)')).toHaveLength(2)
     expect(screen.getByText('Last 2 games')).toBeInTheDocument()
     expect(screen.getByText(/Nov 1 – Nov 3/)).toBeInTheDocument()
   })
@@ -152,15 +154,15 @@ describe('PlayerDossierShareCard', () => {
     expect(within(usg).getByText('31.0').getAttribute('style')).toBeNull()   // minutes and usage have none
     expect(screen.queryByText('Season categories')).not.toBeInTheDocument()
     expect(axis(pts)).toEqual(['38'])                      // the low end (13) gives way to the league's label beside it
-    expect(axis(reb)).toEqual(['5', '3'])
+    expect(axis(reb)).toEqual(['6', '3'])
     // The baseline is the league's average, labelled on the axis and under the chart.
     expect(pts.querySelector('.pds-league-mark')?.textContent).toBe('13.6')
     expect(within(pts).getByText('League 13.6')).toBeInTheDocument()
     expect(within(pts).getByText('+20.4')).toHaveClass('pds-up')
     // Both his games are above it: the line runs over the baseline, the last dot is green.
-    const legs = (tile: HTMLElement) => [...tile.querySelectorAll('.pds-run polyline')]
+    const legs = (tile: HTMLElement) => [...tile.querySelectorAll('.pds-run polyline:not(.pds-warm)')]
     const line = legs(pts).flatMap((leg) => (leg.getAttribute('points') ?? '').split(' ').map((point) => Number(point.split(',')[1])))
-    expect(line).toHaveLength(2)
+    expect(line).toHaveLength(3)                               // games five to seven: the full five-game runs
     expect(Math.max(...line)).toBeLessThan(y(pts.querySelector('.pds-league')))
     expect(pts.querySelector('circle')?.getAttribute('fill')).toBe('#4ade80')
     // Below the league: red difference, red dot, and the baseline above his last game.
@@ -199,6 +201,93 @@ describe('PlayerDossierShareCard', () => {
   it('leaves the strip out when there is nothing to chart', () => {
     render(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, trends: [] }} />)
     expect(screen.queryByTestId('player-trends')).not.toBeInTheDocument()
+  })
+
+  it('draws who held him under every chart, a color a fantasy team', () => {
+    const { rerender } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const legend = screen.getByTestId('player-owners')
+    expect(within(legend).getByText('DORELIT')).toBeInTheDocument()
+    expect(within(legend).getByText('Machlins team')).toBeInTheDocument()
+    expect(within(legend).queryByText('Free agent')).not.toBeInTheDocument()
+    // Last games: a run a team, labelled with its abbreviation.
+    const chart = screen.getByTestId('player-form')
+    const runs = [...chart.querySelectorAll('.pds-owners rect')].map((rect) => rect.getAttribute('fill'))
+    expect(runs).toEqual(['#fbbf24', '#a78bfa'])
+    expect(within(chart).getByText('LA')).toBeInTheDocument()
+    expect(within(chart).getByText('MT')).toBeInTheDocument()
+    // Small charts: a point a game, so the band is a slot a game under the line, his first games included.
+    const [pts, , , usg] = [...screen.getByTestId('player-trends').children] as HTMLElement[]
+    const band = [...pts.querySelectorAll('.pds-owners rect')]
+    expect(band.map((rect) => rect.getAttribute('fill'))).toEqual(['#fbbf24', '#a78bfa'])
+    const firstPoint = Number(pts.querySelector('.pds-run polyline')?.getAttribute('points')?.split(',')[0])
+    expect(Math.abs(Number(band[0].getAttribute('x')) - firstPoint)).toBeLessThan(1)   // the band starts where the line does
+    expect(within(pts).getByText('LA')).toBeInTheDocument()                  // a run wide enough carries its team's name
+    expect(usg.querySelectorAll('.pds-owners rect')).toHaveLength(2)
+    // A faint dotted rule runs up each chart where he changed teams: once here, between games five and six.
+    const moves = [...pts.querySelectorAll('.pds-moves line')]
+    expect(moves).toHaveLength(1)
+    expect(moves[0].getAttribute('stroke-dasharray')).toBe('3 3')
+    expect(moves[0].getAttribute('stroke')).toBe('#9ca3af')
+    const points = [...pts.querySelectorAll('.pds-run polyline:not(.pds-warm)')].flatMap((leg) => (leg.getAttribute('points') ?? '').split(' ').map((point) => Number(point.split(',')[0])))
+    const xs = [...new Set(points)].sort((a, b) => a - b)                    // games five, six and seven
+    expect(Number(moves[0].getAttribute('x1'))).toBeGreaterThan(xs[0])
+    expect(Number(moves[0].getAttribute('x1'))).toBeLessThan(xs[1])
+    expect(chart.querySelectorAll('.pds-moves line')).toHaveLength(1)        // and once in the last games
+    // Picked up from free agency, or dropped to it, is marked like a trade: a rule at every change of hands.
+    const pickedUp = [null, null, null, 'LA', 'LA', null, 'MT']
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: pickedUp, games: [{ ...dossier.games[0], owner: null, lineup: null }, dossier.games[1]] }} />)
+    const tile = screen.getByTestId('player-trends').children[0]
+    expect([...tile.querySelectorAll('.pds-owners rect')].map((rect) => rect.getAttribute('fill'))).toEqual(['#4b5563', '#fbbf24', '#4b5563', '#a78bfa'])
+    expect(tile.querySelectorAll('.pds-moves line')).toHaveLength(3)          // FA to LA, LA to FA, FA to MT
+    expect(screen.getByTestId('player-form').querySelectorAll('.pds-moves line')).toHaveLength(1)
+    expect(within(screen.getByTestId('player-owners')).getByText('Free agent')).toBeInTheDocument()
+    // A stat whose points do not line up with the games gets no band; a never-rostered player, none at all.
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: ['LA', 'LA', 'MT'] }} />)
+    expect(screen.getByTestId('player-trends').querySelector('.pds-owners')).toBeNull()
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: dossier.owners.map(() => null), ownerTeams: [] }} />)
+    expect(screen.queryByTestId('player-owners')).not.toBeInTheDocument()
+    expect(document.querySelector('.pds-owners')).toBeNull()
+    expect(document.querySelector('.pds-moves')).toBeNull()
+  })
+
+  it('draws his first games in grey: fewer than five games stand behind those points', () => {
+    const { rerender } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const [pts] = [...screen.getByTestId('player-trends').children] as HTMLElement[]
+    const warm = pts.querySelector('.pds-warm')
+    expect(warm?.getAttribute('stroke')).toBe('#6b7280')
+    expect(warm?.getAttribute('points')?.split(' ')).toHaveLength(5)          // through the fifth game, where the color begins
+    // The green and red under the line start there too.
+    const fill = pts.querySelector('polygon')?.getAttribute('points')?.split(' ')[0]
+    expect(Number(fill?.split(',')[0])).toBeCloseTo(Number(warm?.getAttribute('points')?.split(' ')[4].split(',')[0]), 0)
+    expect(within(screen.getByTestId('player-trends-legend')).getByText('First 4 games')).toBeInTheDocument()
+    // Three games in: the whole line is still grey, and so is its dot.
+    const early = dossier.trends.map((trend) => ({ ...trend, values: trend.values.slice(0, 3) }))
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, trends: early, owners: dossier.owners.slice(0, 3) }} />)
+    const [first] = [...screen.getByTestId('player-trends').children] as HTMLElement[]
+    expect(first.querySelectorAll('.pds-run polyline:not(.pds-warm)')).toHaveLength(0)
+    expect(first.querySelector('.pds-warm')?.getAttribute('points')?.split(' ')).toHaveLength(3)
+    expect(first.querySelector('circle')?.getAttribute('fill')).toBe('#6b7280')
+    expect(first.querySelector('polygon')).toBeNull()
+  })
+
+  it('lights each of the last games he was on a fantasy team: in the lineup, or on the bench', () => {
+    const { rerender } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const chart = screen.getByTestId('player-form')
+    const lights = (kind: string) => chart.querySelectorAll(`.pds-light--${kind}`)
+    // One light a game and one more in the key beside the chart.
+    expect(lights('started')).toHaveLength(2)
+    expect(lights('bench')).toHaveLength(2)
+    expect(lights('ir')).toHaveLength(0)
+    expect(within(chart).getByText('Started')).toBeInTheDocument()
+    expect(within(chart).getByText('Bench')).toBeInTheDocument()
+    expect(within(chart).queryByText('IR')).not.toBeInTheDocument()
+    // A night as a free agent has no light; with none at all the row goes.
+    const free = dossier.games.map((game) => ({ ...game, owner: null, lineup: null }))
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, games: [free[0], dossier.games[1]] }} />)
+    expect(lights('started')).toHaveLength(0)
+    expect(lights('bench')).toHaveLength(2)
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, games: free }} />)
+    expect(chart.querySelector('.pds-lights')).toBeNull()
   })
 
   it('renders a loading poster', () => {
