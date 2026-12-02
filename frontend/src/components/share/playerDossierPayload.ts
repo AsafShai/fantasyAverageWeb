@@ -330,7 +330,8 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     periods.forEach((period) => { period.best = period.totalZ === bestZ })
   }
 
-  const tiles: DossierCatTile[] = categories.map((cat) => ({
+  // Turnovers stay out of the poster, as in the windows; the rank and z still count them.
+  const tiles: DossierCatTile[] = windowCats.map((cat) => ({
     cat,
     value: formatDossierStat(cat, periodAverage(averages, cat)),
     z: seasonSummary ? seasonSummary.zScores[cat] ?? null : null,

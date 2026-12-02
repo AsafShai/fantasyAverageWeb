@@ -29,8 +29,8 @@ const dossier: PlayerDossier = {
   ],
   tiles: [
     { cat: 'PTS', value: '32.1', z: 2.4, rank: 3 },
-    { cat: 'REB', value: '5.3', z: 0.2, rank: 120 },
-    { cat: 'TO', value: '2.4', z: -0.3, rank: 90 },
+    { cat: 'AST', value: '6.4', z: 0.2, rank: 120 },
+    { cat: 'REB', value: '4.1', z: -0.3, rank: 190 },
   ],
   windowCats: ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'],
   windows: [{
@@ -103,7 +103,7 @@ describe('PlayerDossierShareCard', () => {
   it('paints the strongest and the weakest season category', () => {
     const { container } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
     expect(container.querySelector('.pds-tile--best')?.textContent).toContain('PTS')
-    expect(container.querySelector('.pds-tile--worst')?.textContent).toContain('TO')
+    expect(container.querySelector('.pds-tile--worst')?.textContent).toContain('REB')
     expect(container.querySelectorAll('.pds-tile--best, .pds-tile--worst')).toHaveLength(2)
   })
 
