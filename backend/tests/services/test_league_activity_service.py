@@ -130,6 +130,7 @@ class TestParsing:
         lines = parse_game_logs([card], 2026)[7]
         assert [(g.period, g.game_id) for g in lines] == [(3, '11'), (4, '12')]
         assert lines[0].box['PTS'] == 21.0 and lines[0].box['FGA'] == 15.0
+        assert lines[0].box['MIN'] == 33.0
         assert lines[1].box == {}
 
     def test_schedule_locks_at_first_tip_and_fills_off_days(self):
@@ -598,3 +599,32 @@ class TestFetchRetry:
         with patch.object(las.asyncio, 'sleep', new=AsyncMock()), pytest.raises(httpx.ConnectError):
             await svc._get([('view', 'mTeam')])
         assert client.get.call_count == las.FETCH_RETRIES + 1
+
+
+class TestStintStats:
+    """The player page's per-stretch lines: minutes, usage and z per role."""
+
+    def builder(self, valuer=None):
+        txs = [tx('d', 'DRAFT', lock(1) - 1, [('DRAFT', 7, 0, 1)])]
+        logs = {7: [GameLine(period=p, game_id=f'g{p}', box={'PTS': 10.0 * p, 'MIN': 30.0}) for p in (1, 2, 3)]}
+        return las._Builder(txs, logs, schedule(5), date(2025, 10, 21), {}, False, 5, False, valuer)
+
+    def test_minutes_ride_in_the_totals_and_usage_is_a_per_game_mean(self):
+        slots = {(1, 1): 'PG', (1, 2): 'PG', (1, 3): 'BE'}
+        [line] = self.builder().stint_stats(7, slots, {1: 20.0, 2: 30.0, 3: 10.0})
+        assert line.totals['MIN'] == 90.0
+        assert line.usg == 20.0
+        assert line.started.usg == 25.0 and line.bench.usg == 10.0
+        assert line.z is None and line.started.z is None
+
+    def test_usage_is_none_without_any_game_matched(self):
+        [line] = self.builder().stint_stats(7, {(1, 1): 'PG'}, {})
+        assert line.usg is None and line.started.usg is None
+
+    def test_z_comes_from_the_pool_valuer(self):
+        pool = {i: [GameLine(period=p, game_id=f'g{p}', box={'PTS': float(i)}) for p in (1, 2, 3)] for i in range(1, 21)}
+        valuer = las.StintValuer(pool, ['PTS'], set(), 5)
+        [line] = self.builder(valuer).stint_stats(7, {(1, 1): 'PG', (1, 2): 'PG', (1, 3): 'BE'})
+        assert line.z is not None and line.z > 0
+        assert line.started.z is not None and line.bench.z > line.started.z
+        assert line.ir is None

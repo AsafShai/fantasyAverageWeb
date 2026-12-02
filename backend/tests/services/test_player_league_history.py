@@ -123,3 +123,28 @@ async def test_service_raises_when_espn_is_down_and_nothing_cached(fresh_cache):
     with patch.object(service, '_get', AsyncMock(side_effect=httpx.ConnectError('down'))):
         with pytest.raises(DataSourceError):
             await service.get_player_history(1)
+
+
+@pytest.mark.asyncio
+async def test_usage_is_keyed_by_scoring_period():
+    from datetime import date
+
+    service = LeagueActivityService(season_id=2026, league_id=1)
+    start = las.settings.season_start
+    played = {'min': 30, 'fga': 15, 'fta': 4, 'tov': 2, 't_fga': 85, 't_fta': 20, 't_tov': 12, 't_min': 240}
+    rows = [
+        {'game_date': start, **played},
+        {'game_date': date.fromordinal(start.toordinal() + 2), **played},
+        {'game_date': date.fromordinal(start.toordinal() + 3), 'min': 0},  # sat: no usage
+    ]
+    with patch('app.services.db_service.DBService.get_player_box_logs', AsyncMock(return_value=rows)):
+        usage = await service._safe_usage(7)
+    assert set(usage) == {1, 3}
+    assert usage[1] == 28.4
+
+
+@pytest.mark.asyncio
+async def test_usage_failure_leaves_lines_without_usage():
+    service = LeagueActivityService(season_id=2026, league_id=1)
+    with patch('app.services.db_service.DBService.get_player_box_logs', AsyncMock(side_effect=RuntimeError('db'))):
+        assert await service._safe_usage(7) == {}
