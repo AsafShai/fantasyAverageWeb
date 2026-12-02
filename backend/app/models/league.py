@@ -48,7 +48,7 @@ class HeatmapData(LiveAware):
     categories: List[str]
     data: List[List[float]]
     normalized_data: List[List[float]]
-    ranks_data: List[List[int]]
+    ranks_data: List[List[float]]
     data_date: Optional[date] = None
     date_range_start: Optional[date] = None
     date_range_end: Optional[date] = None
