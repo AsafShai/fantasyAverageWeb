@@ -81,6 +81,7 @@
 .pds-legend--owners span:first-child { color: var(--drc-paper); }
 .pds-legend .pds-key--owner { width: 22px; height: 8px; border: 0; }
 .pds-key { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--drc-paper); }
+.pds-legend .pds-key--warm { width: 18px; border-top: 2px solid #6b7280; }
 .pds-key--rise, .pds-key--fall { width: 18px; border-top: 3px solid var(--drc-up); border-radius: 2px; }
 .pds-key--fall { border-top-color: var(--drc-down-fill); margin-left: -4px; }
 .pds-key--up, .pds-key--down { width: 16px; height: 12px; border: 0; background: var(--drc-up); opacity: 0.55; }

@@ -186,6 +186,8 @@ function FormChart({ games, seasonZ, colorOf }: { games: DossierGamePoint[]; sea
  * over his own range (the baseline included), opened to whole numbers. */
 /** A ticker's colors for a leg of the line: green rising, red falling, grey when it holds. */
 const LEG_COLOR: Record<1 | -1 | 0, string> = { 1: UP, [-1]: DOWN, 0: '#9ca3af' }
+/** The line through his first games, before a full run of games stands behind a point. */
+const WARM_COLOR = '#6b7280'
 
 function MiniTrend({ trend, owners, colorOf }: { trend: DossierTrend; owners: (string | null)[] | null; colorOf: OwnerColor | null }) {
   const w = 230
@@ -196,21 +198,22 @@ function MiniTrend({ trend, owners, colorOf }: { trend: DossierTrend; owners: (s
   const lo = Math.floor(Math.min(...all))
   const hi = Math.max(Math.ceil(Math.max(...all)), lo + 1)
   const span = hi - lo
-  // With the ownership band the x axis is the whole season, a slot a game, and
-  // the line starts at the game that closes its first run: the band then shows
-  // every team that held him, the first games included. A stat that skipped
-  // games (no attempts, no usage) does not line up with them: no band, and the
-  // line takes the full width.
-  const band = owners && colorOf && owners.length === trend.values.length + TREND_GAMES - 1 ? owners : null
-  const lead = band ? TREND_GAMES - 1 : 0
-  const step = (w - axis - pad) / Math.max(trend.values.length + lead - 1, 1)
-  const x = (index: number) => axis + step * (index + lead)
+  // A point a game, so the ownership band under the line is a slot a game too. A stat
+  // that skipped games (no attempts, no usage) does not line up with them: no band.
+  const band = owners && colorOf && owners.length === trend.values.length ? owners : null
+  const step = (w - axis - pad) / Math.max(trend.values.length - 1, 1)
+  const x = (index: number) => axis + step * index
   const y = (value: number) => pad + ((hi - value) / span) * (h - pad * 2)
-  const points = trend.values.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')
+  const point = (value: number, index: number) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`
   const last = trend.values.length - 1
   const base = trend.league == null ? null : y(trend.league)
   const id = `pds-clip-${trend.cat.replace(/[^a-z0-9]/gi, '')}`
-  const legs = trendLegs(trend.values)
+  // His first games average fewer than TREND_GAMES games, so they jump around:
+  // that stretch is drawn in grey, with no green or red on the line or under it,
+  // and the legs are read from where the full run begins.
+  const warm = Math.min(TREND_GAMES - 1, last)
+  const settled = trend.values.slice(warm).map((value, index) => point(value, warm + index)).join(' ')
+  const legs = trendLegs(trend.values.slice(warm)).map((leg) => ({ ...leg, from: leg.from + warm, to: leg.to + warm }))
   const delta = trend.delta
   const moved = delta != null && Math.abs(delta) >= 0.05
   // The range's ends, unless one would sit on the league's label.
@@ -233,22 +236,29 @@ function MiniTrend({ trend, owners, colorOf }: { trend: DossierTrend; owners: (s
               <clipPath id={`${id}-up`}><rect x={0} y={0} width={w} height={base} /></clipPath>
               <clipPath id={`${id}-down`}><rect x={0} y={base} width={w} height={h - base} /></clipPath>
             </defs>
-            <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={UP} opacity={0.2} clipPath={`url(#${id}-up)`} />
-            <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={DOWN} opacity={0.26} clipPath={`url(#${id}-down)`} />
+            {warm < last && (
+              <>
+                <polygon points={`${x(warm)},${base.toFixed(1)} ${settled} ${x(last)},${base.toFixed(1)}`} fill={UP} opacity={0.2} clipPath={`url(#${id}-up)`} />
+                <polygon points={`${x(warm)},${base.toFixed(1)} ${settled} ${x(last)},${base.toFixed(1)}`} fill={DOWN} opacity={0.26} clipPath={`url(#${id}-down)`} />
+              </>
+            )}
             <line className="pds-league" x1={axis} x2={w} y1={base} y2={base} stroke="#f3f4f6" strokeWidth={1.5} />
             <text className="pds-league-mark" x={axis - 7} y={base + 5} textAnchor="end" fill="#f3f4f6" fontSize={14} fontWeight={700}>{trend.league.toFixed(1)}</text>
           </>
         )}
         <g className="pds-run" fill="none" strokeWidth={trend.values.length > 30 ? 2.2 : 3} strokeLinecap="round" strokeLinejoin="round">
+          {warm > 0 && (
+            <polyline className="pds-warm" points={trend.values.slice(0, warm + 1).map(point).join(' ')} stroke={WARM_COLOR} strokeWidth={2} />
+          )}
           {legs.map((leg) => (
             <polyline
               key={leg.from}
-              points={trend.values.slice(leg.from, leg.to + 1).map((value, index) => `${x(leg.from + index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')}
+              points={trend.values.slice(leg.from, leg.to + 1).map((value, index) => point(value, leg.from + index)).join(' ')}
               stroke={LEG_COLOR[leg.dir]}
             />
           ))}
         </g>
-        <circle cx={x(last)} cy={y(trend.values[last])} r={5} fill={LEG_COLOR[legs[legs.length - 1]?.dir ?? 0]} stroke="#1a2436" strokeWidth={2} />
+        <circle cx={x(last)} cy={y(trend.values[last])} r={5} fill={legs.length ? LEG_COLOR[legs[legs.length - 1].dir] : WARM_COLOR} stroke="#1a2436" strokeWidth={2} />
         {band && colorOf && (
           <g className="pds-owners">
             {ownerRuns(band).map(([from, to, owner]) => {
@@ -384,6 +394,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
             <span><i className="pds-key pds-key--up" />Above it</span>
             <span><i className="pds-key pds-key--down" />Below it</span>
             <span><i className="pds-key pds-key--rise" /><i className="pds-key pds-key--fall" />Line: rising, falling</span>
+            <span><i className="pds-key pds-key--warm" />First {TREND_GAMES - 1} games</span>
             <span data-testid="player-scale">
               Number color: season z
               <i className="pds-scale" style={{ background: `linear-gradient(90deg, ${[-Z_CAP, -Z_CAP / 2, 0, Z_CAP / 2, Z_CAP].map((z) => zScoreHeatColor(z)).join(', ')})` }} />

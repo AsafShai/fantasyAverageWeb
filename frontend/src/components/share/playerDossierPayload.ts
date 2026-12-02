@@ -68,8 +68,8 @@ export interface DossierGamePoint {
 export interface DossierTrend {
   /** "PTS", "FG%", "MIN", "USG". */
   cat: string
-  /** His average over the TREND_GAMES games ending at each game, from his
-   * TREND_GAMES-th on, in the stat's own units (a percentage runs 0-100). */
+  /** His average over the TREND_GAMES games ending at each game (fewer in his
+   * first games), in the stat's own units (a percentage runs 0-100). */
   values: number[]
   /** His season average, as text ("30.9", "53.6%"). */
   recent: string
@@ -325,17 +325,27 @@ export function trendLegs(values: number[]): TrendLeg[] {
 /** How many games each point of a trend averages. */
 export const TREND_GAMES = 5
 
-/** The sum of each run of TREND_GAMES values, oldest first: the first point
- * closes on the TREND_GAMES-th value, so a shorter list has none. */
-function movingSums(values: number[]): number[] {
-  const out: number[] = []
+/** For every value, the sum of the run of up to TREND_GAMES values ending
+ * there and how many it holds: his first games average what he has played so
+ * far (one game, then two...), so the line starts at his first game. */
+function movingRuns(values: number[]): { total: number; games: number }[] {
   let total = 0
-  values.forEach((value, index) => {
+  return values.map((value, index) => {
     total += value
     if (index >= TREND_GAMES) total -= values[index - TREND_GAMES]
-    if (index >= TREND_GAMES - 1) out.push(total)
+    return { total, games: Math.min(index + 1, TREND_GAMES) }
   })
-  return out
+}
+
+/** A point for every game: a game with nothing to measure (no attempt in the
+ * run, no usage recorded) holds the last value, and one before his first
+ * measured game takes that first value. The line then lines up with the
+ * games, and with the ownership band under it. Empty when nothing was measured. */
+function heldOver(values: (number | null)[]): number[] {
+  const first = values.find((value): value is number => value != null)
+  if (first == null) return []
+  let last = first
+  return values.map((value) => (last = value ?? last))
 }
 
 function trend(cat: string, values: number[], level: number, league: number | null, z: number | null, percent = false): DossierTrend | null {
@@ -355,7 +365,8 @@ function trend(cat: string, values: number[], level: number, league: number | nu
 
 /** Every league category, then his minutes and usage, as a moving average
  * over the season: each point is his average over the TREND_GAMES games
- * ending there, so the first point is his TREND_GAMES-th game. One game alone
+ * ending there, or over what he has played so far in his first games, so
+ * there is a point for every game. One game alone
  * is noise, and a season-long average stops moving by midseason; a short run
  * shows form. A percentage is makes over attempts across the run, never a
  * mean of nightly rates; a run with no attempt has no point. The big number
@@ -364,7 +375,7 @@ function trend(cat: string, values: number[], level: number, league: number | nu
 function buildTrends(played: PlayerGameLogGame[], cats: string[], pool: Player[], seasonZ: Record<string, number> | null): DossierTrend[] {
   if (played.length < 2) return []
   const leagueOf = (pick: (player: Player) => number) => (pool.length ? mean(pool.map(pick)) : null)
-  const moving = (values: number[]) => movingSums(values).map((total) => total / TREND_GAMES)
+  const moving = (values: number[]) => movingRuns(values).map((run) => run.total / run.games)
   const counted = (cat: string, values: number[], league: number | null, z: number | null) => (
     values.length ? trend(cat, moving(values), mean(values), league, z) : null
   )
@@ -376,11 +387,11 @@ function buildTrends(played: PlayerGameLogGame[], cats: string[], pool: Player[]
       const tried = played.map(shots[1])
       const attempts = tried.reduce((sum, value) => sum + value, 0)
       if (attempts <= 0) return null
-      const runs = movingSums(tried)
-      const values = movingSums(made).map((makes, index) => (runs[index] > 0 ? (makes / runs[index]) * 100 : null))
+      const runs = movingRuns(tried)
+      const values = movingRuns(made).map((makes, index) => (runs[index].total > 0 ? (makes.total / runs[index].total) * 100 : null))
       return trend(
         cat,
-        values.filter((value): value is number => value != null),
+        heldOver(values),
         (made.reduce((sum, value) => sum + value, 0) / attempts) * 100,
         league == null ? null : (Math.abs(league) <= 1.5 ? league * 100 : league),
         seasonZ?.[cat] ?? null,
@@ -391,7 +402,14 @@ function buildTrends(played: PlayerGameLogGame[], cats: string[], pool: Player[]
     return field ? counted(cat, played.map(field), league, seasonZ?.[cat] ?? null) : null
   })
   out.push(counted('MIN', played.map((game) => game.minutes), leagueOf((player) => player.stats.minutes / Math.max(player.stats.gp, 1)), null))
-  out.push(counted('USG', played.map((game) => game.usg).filter((v): v is number => typeof v === 'number' && Number.isFinite(v)), LEAGUE_USAGE, null))
+  // Usage is missing on some nights: the run is his last TREND_GAMES measured games.
+  const measured: number[] = []
+  const usage = played.map((game) => {
+    if (typeof game.usg !== 'number' || !Number.isFinite(game.usg)) return null
+    measured.push(game.usg)
+    return mean(measured.slice(-TREND_GAMES))
+  })
+  out.push(measured.length ? trend('USG', heldOver(usage), mean(measured), LEAGUE_USAGE, null) : null)
   return out.filter((row): row is DossierTrend => row != null)
 }
 
