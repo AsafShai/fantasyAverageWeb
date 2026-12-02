@@ -1,0 +1,203 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { zScoreHeatColor } from '../../../utils/colorUtils'
+import type { PlayerDossier } from '../playerDossierPayload'
+import { PlayerDossierLoadingCard, PlayerDossierShareCard } from '../PlayerDossierShareCard'
+
+const dossier: PlayerDossier = {
+  playerId: '3',
+  name: 'Shai Gilgeous-Alexander',
+  nameLead: 'Shai',
+  nameTail: 'Gilgeous-Alexander',
+  teamLine: 'Oklahoma City Thunder (OKC) · PG · #2',
+  jersey: '2',
+  photoUrl: null,
+  rosterLabel: 'Rostered by Brick City',
+  heroRank: '#4',
+  heroRankSub: 'of 412 · #2 PG',
+  heroPool: 'of 412',
+  positionRanks: ['#2 PG'],
+  heroZ: '+1.84',
+  heroZValue: 1.84,
+  heroGp: '40',
+  heroMpg: '34.6 MPG',
+  periods: [
+    { key: 'season', label: 'Season', rank: 4, poolSize: 412, totalZ: 1.84, gp: 40 },
+    { key: 'last_7', label: 'Last 7', rank: 2, poolSize: 400, totalZ: 2.41, gp: 3 },
+    { key: 'last_15', label: 'Last 15', rank: 3, poolSize: 400, totalZ: 2.12, gp: 7 },
+    { key: 'last_30', label: 'Last 30', rank: 6, poolSize: 410, totalZ: 1.55, gp: 14 },
+  ],
+  windowCats: ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'],
+  windows: [{
+    cat: 'PTS',
+    cells: [
+      { value: '32.1', z: 0.1 },
+      { value: '36.4', z: 2.4 },
+      { value: '34.2', z: 0 },
+      { value: '31.0', z: -2.2 },
+    ],
+  }],
+  games: [
+    { date: '2026-11-01', z: 1.4, label: 'Nov 1', matchup: 'vs DEN' },
+    { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL' },
+  ],
+  trends: [
+    { cat: 'PTS', values: [30, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, impact: false, note: null, z: 3.02 },
+    { cat: 'REB', values: [5, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, impact: false, note: null, z: -0.38 },
+    { cat: 'FG%', values: [-0.7, 2.5], recent: '51.9%', level: 0.9, league: 0, delta: 5.1, impact: true, note: 'League 46.8%', z: 1.21 },
+    { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, impact: false, note: null, z: null },
+  ],
+  seasonGames: 19,
+  seasonRange: 'Oct 22 – Nov 3',
+  gamesRange: 'Nov 1 – Nov 3',
+  asOf: 'Nov 3',
+}
+
+describe('PlayerDossierShareCard', () => {
+  it('shows every window: rank, z and games played up top, each stat average colored by its z', () => {
+    render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const windows = screen.getByTestId('player-windows')
+    expect(within(windows).getByText('#2')).toBeInTheDocument()
+    expect(within(windows).getByText('Z +2.41')).toBeInTheDocument()
+    expect(windows.querySelectorAll('.pds-win-head > div')).toHaveLength(4)
+    // No window is painted: the ranks read as plain numbers.
+    expect([...windows.querySelectorAll('.pds-win-head > div')].every((cell) => cell.className === '')).toBe(true)
+    expect(within(windows).getByText('PTS')).toBeInTheDocument()
+    expect(within(windows).getByText('36.4')).toHaveStyle({ color: zScoreHeatColor(2.4) })
+    expect(within(windows).getByText('31.0')).toHaveStyle({ color: zScoreHeatColor(-2.2) })
+    expect(within(windows).queryByText('TO')).not.toBeInTheDocument()
+    expect(screen.queryByText('Fantasy tenure')).not.toBeInTheDocument()
+    expect(screen.queryByText(/proj/)).not.toBeInTheDocument()
+  })
+
+  it('charts the last games on a z axis, the season as a dashed line labelled at its end', () => {
+    render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const chart = screen.getByTestId('player-form')
+    expect(within(chart).getByText('+1.4')).toBeInTheDocument()
+    expect(within(chart).getByText('−0.8')).toBeInTheDocument()
+    expect(chart.querySelector('line[stroke-dasharray]')).not.toBeNull()
+    const seasonLabel = within(chart).getByText('season +1.8')
+    const lastGame = within(chart).getByText('−0.8')
+    expect(seasonLabel.getAttribute('text-anchor')).toBe('start')
+    expect(Number(seasonLabel.getAttribute('x'))).toBeGreaterThan(Number(lastGame.getAttribute('x')))
+    // The y axis: a tick a whole z, from −2 to +3 at least, zero among them.
+    const ticks = [...chart.querySelectorAll('.pds-axis text')].map((node) => node.textContent)
+    expect(ticks).toEqual(['−2', '−1', '0', '+1', '+2', '+3'])
+  })
+
+  it('shows games played for every window, in a neutral color', () => {
+    render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const windows = screen.getByTestId('player-windows')
+    for (const gp of ['40 GP', '3 GP', '7 GP', '14 GP']) {
+      const cell = within(windows).getByText(gp)
+      expect(cell).toBeInTheDocument()
+      expect(cell.getAttribute('style')).toBeNull()
+    }
+  })
+
+  it('writes a dash for a window with no line', () => {
+    const periods = dossier.periods.map((period) => (period.key === 'last_7' ? { ...period, gp: null } : period))
+    render(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, periods }} />)
+    expect(within(screen.getByTestId('player-windows')).getByText('— GP')).toBeInTheDocument()
+  })
+
+  it('puts the day and the opponent under every game, and the range in the heading', () => {
+    render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const chart = screen.getByTestId('player-form')
+    expect(within(chart).getByText('NOV 1')).toBeInTheDocument()
+    expect(within(chart).getByText('vs DEN')).toBeInTheDocument()
+    expect(within(chart).getByText('NOV 3')).toBeInTheDocument()
+    expect(within(chart).getByText('@LAL')).toBeInTheDocument()
+    expect(chart.querySelectorAll('rect')).toHaveLength(2)
+    expect(screen.getByText('Last 2 games')).toBeInTheDocument()
+    expect(screen.getByText(/Nov 1 – Nov 3/)).toBeInTheDocument()
+  })
+
+  it('colors the season z by its sign and lists the position ranks', () => {
+    const { container, rerender } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    expect(container.querySelector('.pds-hero-z strong')).toHaveClass('pds-up')
+    expect(screen.getByText('#2 PG')).toBeInTheDocument()
+    expect(screen.getByText('Through Nov 3')).toBeInTheDocument()
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, heroZ: '−0.42', heroZValue: -0.42 }} />)
+    expect(container.querySelector('.pds-hero-z strong')).toHaveClass('pds-down')
+  })
+
+  it('puts his number in the photo\'s place when ESPN has none', () => {
+    const { container, rerender } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const photo = container.querySelector('.pds-shot img') as HTMLImageElement
+    expect(photo.src).toContain('/players/full/3.png')
+    fireEvent.error(photo)
+    expect(container.querySelector('.pds-shot img')).toBeNull()
+    expect(container.querySelector('.pds-shot-mark')?.textContent).toBe('2')
+    // The next player gets his own try at a photo.
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, playerId: '9', jersey: '' }} />)
+    expect(container.querySelector('.pds-shot-mark')).toBeNull()
+    const next = container.querySelector('.pds-shot img') as HTMLImageElement
+    expect(next.src).toContain('/players/full/9.png')
+    fireEvent.error(next)
+    expect(container.querySelector('.pds-shot-mark')?.textContent).toBe('SG')
+  })
+
+  it('charts every stat in its own units, against the league average for it', () => {
+    render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const tiles = [...screen.getByTestId('player-trends').children] as HTMLElement[]
+    expect(tiles.map((tile) => tile.querySelector('header b')?.textContent)).toEqual(['PTS', 'REB', 'FG%', 'USG'])
+    const [pts, reb, fg, usg] = tiles
+    const axis = (tile: HTMLElement) => [...tile.querySelectorAll('.pds-axis text')].map((node) => node.textContent)
+    const y = (node: Element | null, attr = 'y1') => Number(node?.getAttribute(attr))
+    // The big number and the y axis speak the same units: 34 points sits between 13 and 38.
+    // The big number takes the heat of his season z, as a cell of the windows table does.
+    expect(within(pts).getByText('34.0')).toHaveStyle({ color: zScoreHeatColor(3.02) })
+    expect(within(reb).getByText('4.0')).toHaveStyle({ color: zScoreHeatColor(-0.38) })
+    expect(within(usg).getByText('31.0').getAttribute('style')).toBeNull()   // minutes and usage have none
+    expect(screen.queryByText('Season categories')).not.toBeInTheDocument()
+    expect(axis(pts)).toEqual(['38'])                      // the low end (13) gives way to the league's label beside it
+    expect(axis(reb)).toEqual(['5', '3'])
+    // The baseline is the league's average, labelled on the axis and under the chart.
+    expect(pts.querySelector('.pds-league-mark')?.textContent).toBe('13.6')
+    expect(within(pts).getByText('League 13.6')).toBeInTheDocument()
+    expect(within(pts).getByText('+20.4')).toHaveClass('pds-up')
+    // Both his games are above it: the line runs over the baseline, the last dot is green.
+    const line = pts.querySelector('polyline')?.getAttribute('points')?.split(' ').map((point) => Number(point.split(',')[1])) ?? []
+    expect(line).toHaveLength(2)
+    expect(Math.max(...line)).toBeLessThan(y(pts.querySelector('.pds-league')))
+    expect(pts.querySelector('circle')?.getAttribute('fill')).toBe('#4ade80')
+    // Below the league: red difference, red dot, and the baseline above his last game.
+    expect(within(reb).getByText('−0.4')).toHaveClass('pds-down')
+    expect(reb.querySelector('circle')?.getAttribute('fill')).toBe('#ef4444')
+    expect(y(reb.querySelector('.pds-league'))).toBeLessThan(y(reb.querySelector('circle'), 'cy'))
+    // A shooting category: the big number stays his percentage; the chart is makes above a
+    // league-average shooter (baseline 0); every number on the tile is a percentage.
+    expect(within(fg).getByText('51.9%')).toHaveStyle({ color: zScoreHeatColor(1.21) })
+    expect(within(fg).getByText('League 46.8%')).toBeInTheDocument()
+    expect(within(fg).getByText('+5.1')).toHaveClass('pds-up')                   // percentage points over the league
+    expect(fg.querySelector('.pds-league-mark')?.textContent).toBe('0')
+    expect(axis(fg)).toEqual(['+3', '−1'])
+    expect(within(screen.getByTestId('player-trends-legend')).getByText(/makes above a league-average shooter/)).toBeInTheDocument()
+    // No league average: no baseline, no green or red, and a flat run still draws.
+    expect(usg.querySelector('.pds-league')).toBeNull()
+    expect(usg.querySelector('clipPath')).toBeNull()
+    expect(within(usg).getByText('No league average')).toBeInTheDocument()
+    expect(usg.querySelector('polyline')?.getAttribute('points')).not.toContain('NaN')
+    expect(axis(usg)).toEqual(['32', '31'])
+    // The legend names the baseline once.
+    expect(within(screen.getByTestId('player-trends-legend')).getByText('League average')).toBeInTheDocument()
+    // The number's color is a scale, and the legend draws it from low to high.
+    const scale = screen.getByTestId('player-scale')
+    expect(within(scale).getByText('−2.5 to +2.5')).toBeInTheDocument()
+    expect(scale.querySelector('.pds-scale')?.getAttribute('style')).toContain('linear-gradient')
+    // And the section says it is the whole season, not the last games.
+    expect(screen.getByText('Season, game by game')).toBeInTheDocument()
+    expect(screen.getByText(/Oct 22 – Nov 3 · 19 games/)).toBeInTheDocument()
+  })
+
+  it('leaves the strip out when there is nothing to chart', () => {
+    render(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, trends: [] }} />)
+    expect(screen.queryByTestId('player-trends')).not.toBeInTheDocument()
+  })
+
+  it('renders a loading poster', () => {
+    render(<PlayerDossierLoadingCard dark={false} />)
+    expect(screen.getByText('Loading player report')).toBeInTheDocument()
+  })
+})

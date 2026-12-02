@@ -20,6 +20,7 @@ import NextGameCard from './NextGameCard'
 import GameLogCard from './GameLogCard'
 import PastSeasonsCard from './PastSeasonsCard'
 import LeagueHistoryCard from './LeagueHistoryCard'
+import { PlayerShareButton } from '../../components/share/PlayerShareButton'
 import './profile.css'
 
 /*
@@ -147,6 +148,7 @@ export default function PlayerProfileMobile() {
               Trade Analyzer
             </button>
           )}
+          <PlayerShareButton playerId={playerId} playerName={bio.display_name} sheet />
         </div>
       </Card>
 
