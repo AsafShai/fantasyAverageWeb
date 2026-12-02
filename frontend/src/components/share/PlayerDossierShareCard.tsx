@@ -145,7 +145,7 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
 }
 
 /** One stat over his season, in its own units: the
- * line is the stat game by game, the solid baseline the league's average for
+ * line is his running average (it ends on the big number), the solid baseline the league's average for
  * it, green where he is above it and red where he is below. The axis runs
  * over his own range (the baseline included), opened to whole numbers. */
 function MiniTrend({ trend }: { trend: DossierTrend }) {
@@ -176,7 +176,7 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
           {ends.map((value) => (
             <g key={value}>
               <line x1={axis} x2={w} y1={y(value)} y2={y(value)} stroke="#374151" strokeWidth={1} />
-              <text x={axis - 7} y={y(value) + 5} textAnchor="end" fill="#9ca3af" fontSize={14} fontWeight={600}>{trend.impact ? tick(value) : value}</text>
+              <text x={axis - 7} y={y(value) + 5} textAnchor="end" fill="#9ca3af" fontSize={14} fontWeight={600}>{value}</text>
             </g>
           ))}
         </g>
@@ -189,14 +189,14 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
             <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={UP} opacity={0.3} clipPath={`url(#${id}-up)`} />
             <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={DOWN} opacity={0.38} clipPath={`url(#${id}-down)`} />
             <line className="pds-league" x1={axis} x2={w} y1={base} y2={base} stroke="#f3f4f6" strokeWidth={1.5} />
-            <text className="pds-league-mark" x={axis - 7} y={base + 5} textAnchor="end" fill="#f3f4f6" fontSize={14} fontWeight={700}>{trend.impact ? '0' : trend.league.toFixed(1)}</text>
+            <text className="pds-league-mark" x={axis - 7} y={base + 5} textAnchor="end" fill="#f3f4f6" fontSize={14} fontWeight={700}>{trend.league.toFixed(1)}</text>
           </>
         )}
         <polyline points={points} fill="none" stroke="#60a5fa" strokeWidth={trend.values.length > 30 ? 1.8 : 2.5} strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={x(last)} cy={y(trend.values[last])} r={4.5} fill={trend.league == null ? '#60a5fa' : trend.values[last] < trend.league ? DOWN : UP} />
       </svg>
       <footer>
-        <span>{trend.note ?? (trend.league == null ? 'No league average' : `League ${trend.league.toFixed(1)}`)}</span>
+        <span>{trend.league == null ? 'No league average' : `League ${trend.league.toFixed(1)}${trend.percent ? '%' : ''}`}</span>
         {moved && <em className={delta < 0 ? 'pds-down' : 'pds-up'}>{signedDossierZ(delta, 1)}</em>}
       </footer>
     </div>
@@ -297,8 +297,8 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
       {dossier.trends.length > 0 && (
         <>
           <Section
-            title="Season, game by game"
-            note={`${dossier.seasonRange} · ${dossier.seasonGames} games · the big number is his season average`}
+            title="Season average, game by game"
+            note={`${dossier.seasonRange} · ${dossier.seasonGames} games · each point: his average up to that game`}
           />
           <div className="pds-legend" data-testid="player-trends-legend">
             <span><i className="pds-key pds-key--league" />League average</span>
@@ -309,7 +309,6 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
               <i className="pds-scale" style={{ background: `linear-gradient(90deg, ${[-Z_CAP, -Z_CAP / 2, 0, Z_CAP / 2, Z_CAP].map((z) => zScoreHeatColor(z)).join(', ')})` }} />
               <em>{`${signedDossierZ(-Z_CAP, 1)} to ${signedDossierZ(Z_CAP, 1)}`}</em>
             </span>
-            {dossier.trends.some((trend) => trend.impact) && <b>FG% · FT% charts: makes above a league-average shooter on the same attempts</b>}
           </div>
           <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
             {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} />)}

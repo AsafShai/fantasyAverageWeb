@@ -62,28 +62,24 @@ export interface DossierGamePoint {
   matchup: string
 }
 
-/** One stat over every game he played this season, oldest first, in its own units. */
+/** One stat over the season as a running average, oldest game first. */
 export interface DossierTrend {
   /** "PTS", "FG%", "MIN", "USG". */
   cat: string
-  /** The stat in each game: points, rebounds; for a shooting category, the night's makes above the league's rate. */
+  /** His average through each game, in the stat's own units: points a game
+   * so far, makes over attempts so far (0-100). The last point is his season
+   * average. */
   values: number[]
-  /** His average over those games, as text ("33.7", "53.4%"). */
+  /** His season average, as text ("30.9", "53.6%"). */
   recent: string
   /** The same average as a number, in the units of `values`. */
   level: number
   /** The league's average for the stat, the chart's baseline. Null when unknown. */
   league: number | null
-  /** level minus league. */
+  /** level minus league (percentage points for a percentage). */
   delta: number | null
-  /** A shooting category, charted as makes above a league-average shooter on
-   * the same attempts: the percentage and the volume in one number. The
-   * chart's baseline is 0; `recent` stays his percentage ("53.6%"), `level`
-   * is the average of the charted values, `note` the league's rate and
-   * `delta` his percentage minus the league's, in points. */
-  impact: boolean
-  /** impact only: "League 47.4%". */
-  note: string | null
+  /** A percentage: values run 0-100 and read with a % sign. */
+  percent: boolean
   /** The stat's season z against the pool, for the color of the big number. Null for minutes and usage. */
   z: number | null
 }
@@ -113,7 +109,7 @@ export interface PlayerDossier {
   windowCats: string[]
   windows: DossierWindowRow[]
   games: DossierGamePoint[]
-  /** The league's categories, then his minutes and usage, game by game over the season. */
+  /** The league's categories, then his minutes and usage, as running averages over the season. */
   trends: DossierTrend[]
   /** How many games the trends cover, and their first to last day ("Oct 22 – Dec 1"). */
   seasonGames: number
@@ -270,60 +266,60 @@ function mean(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length
 }
 
-function trend(
-  cat: string, values: number[], level: number, league: number | null, z: number | null,
-  shooting: { rate: string; note: string; delta: number } | null = null,
-): DossierTrend | null {
-  if (values.length < 2 || !Number.isFinite(level)) return null
+/** His average through each game of `values`, oldest first. */
+function running(values: number[]): number[] {
+  let total = 0
+  return values.map((value, index) => (total += value) / (index + 1))
+}
+
+function trend(cat: string, values: number[], league: number | null, z: number | null, percent = false): DossierTrend | null {
+  if (values.length < 2) return null
+  const level = values[values.length - 1]
+  if (!Number.isFinite(level)) return null
   const known = league != null && Number.isFinite(league) ? league : null
   return {
     cat,
     values,
-    recent: shooting ? shooting.rate : level.toFixed(1),
+    recent: percent ? `${level.toFixed(1)}%` : level.toFixed(1),
     level,
     league: known,
-    delta: shooting ? shooting.delta : known == null ? null : level - known,
-    impact: shooting != null,
-    note: shooting?.note ?? null,
+    delta: known == null ? null : level - known,
+    percent,
     z: z != null && Number.isFinite(z) ? z : null,
   }
 }
 
-/** Every league category in its own units, game by game, then his minutes and
- * usage, over the season. The baseline of each is the league's average: the mean of the same
- * pool his z-scores are measured against. A shooting category is charted as
- * makes above the league's rate (see the shots branch), baseline 0. */
+/** Every league category, then his minutes and usage, as a running average
+ * over the season: each point is his average through that game, so the line
+ * settles as the season goes and ends on his season average. One game alone
+ * is noise; this is the same number the season line reports, as it grew.
+ * A percentage is makes over attempts so far, never a mean of nightly rates,
+ * and starts at his first game with an attempt. The baseline of each chart is
+ * the league's average: the mean of the pool his z-scores are measured against. */
 function buildTrends(played: PlayerGameLogGame[], cats: string[], pool: Player[], seasonZ: Record<string, number> | null): DossierTrend[] {
   if (played.length < 2) return []
   const leagueOf = (pick: (player: Player) => number) => (pool.length ? mean(pool.map(pick)) : null)
-  const sum = (pick: (game: PlayerGameLogGame) => number) => played.reduce((total, game) => total + pick(game), 0)
   const out: (DossierTrend | null)[] = cats.map((cat) => {
+    const league = leagueOf((player) => getRawValue(player, cat, 'per_game'))
     const shots = SHOT_FIELDS[cat]
     if (shots) {
-      // The way the rankings score a percentage: (his rate - the league's) x his
-      // attempts, which is his makes minus what a league-average shooter makes
-      // on the same shots. One 1-for-1 night is +0.5, not 100%.
       const [made, tried] = shots
-      const attempts = sum(tried)
-      const raw = leagueOf((player) => getRawValue(player, cat, 'per_game'))
-      if (attempts <= 0 || raw == null) return null
-      const rate = Math.abs(raw) <= 1.5 ? raw : raw / 100
-      const values = played.map((game) => made(game) - rate * tried(game))
-      return trend(cat, values, mean(values), 0, seasonZ?.[cat] ?? null, {
-        rate: `${((sum(made) / attempts) * 100).toFixed(1)}%`,
-        note: `League ${(rate * 100).toFixed(1)}%`,
-        delta: (sum(made) / attempts - rate) * 100,
-      })
+      let makes = 0
+      let attempts = 0
+      const values: number[] = []
+      for (const game of played) {
+        makes += made(game)
+        attempts += tried(game)
+        if (attempts > 0) values.push((makes / attempts) * 100)
+      }
+      return trend(cat, values, league == null ? null : (Math.abs(league) <= 1.5 ? league * 100 : league), seasonZ?.[cat] ?? null, true)
     }
     const field = GAME_FIELD[cat]
-    if (!field) return null
-    const values = played.map(field)
-    return trend(cat, values, mean(values), leagueOf((player) => getRawValue(player, cat, 'per_game')), seasonZ?.[cat] ?? null)
+    return field ? trend(cat, running(played.map(field)), league, seasonZ?.[cat] ?? null) : null
   })
-  const minutes = played.map((game) => game.minutes)
-  out.push(trend('MIN', minutes, mean(minutes), leagueOf((player) => player.stats.minutes / Math.max(player.stats.gp, 1)), null))
+  out.push(trend('MIN', running(played.map((game) => game.minutes)), leagueOf((player) => player.stats.minutes / Math.max(player.stats.gp, 1)), null))
   const usage = played.map((game) => game.usg).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
-  out.push(usage.length ? trend('USG', usage, mean(usage), LEAGUE_USAGE, null) : null)
+  out.push(trend('USG', running(usage), LEAGUE_USAGE, null))
   return out.filter((row): row is DossierTrend => row != null)
 }
 
