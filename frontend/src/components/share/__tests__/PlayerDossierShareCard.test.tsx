@@ -37,10 +37,10 @@ const dossier: PlayerDossier = {
     { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL' },
   ],
   trends: [
-    { cat: 'PTS', kind: 'league', values: [2.8, 3.4], recent: '34.0', level: 3.1, seasonLevel: 3.02, delta: 0.08 },
-    { cat: 'REB', kind: 'league', values: [0.4, -0.9], recent: '4.0', level: -0.6, seasonLevel: -0.38, delta: -0.22 },
-    { cat: 'MIN', kind: 'own', values: [34, 36], recent: '35.0', level: 35, seasonLevel: 34.6, delta: 0.4 },
-    { cat: 'USG', kind: 'own', values: [31, 31], recent: '31.0', level: 31, seasonLevel: null, delta: null },
+    { cat: 'PTS', values: [30, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, percent: false },
+    { cat: 'REB', values: [5, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, percent: false },
+    { cat: 'FG%', values: [40, 62.5], recent: '51.9%', level: 51.9, league: 46.8, delta: 5.1, percent: true },
+    { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, percent: false },
   ],
   gamesRange: 'Nov 1 – Nov 3',
   asOf: 'Nov 3',
@@ -133,41 +133,41 @@ describe('PlayerDossierShareCard', () => {
     expect(container.querySelector('.pds-shot-mark')?.textContent).toBe('SG')
   })
 
-  it('charts every category against the league on one scale, minutes and usage on their own', () => {
+  it('charts every stat in its own units, against the league average for it', () => {
     render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
     const tiles = [...screen.getByTestId('player-trends').children] as HTMLElement[]
-    expect(tiles.map((tile) => tile.querySelector('header b')?.textContent)).toEqual(['PTS', 'REB', 'MIN', 'USG'])
-    const [pts, reb, min, usg] = tiles
-    expect(within(pts).getByText('34.0')).toBeInTheDocument()
-    expect(within(pts).getByText('Z +3.10')).toHaveClass('pds-up')
-    expect(within(pts).getByText('+0.08 vs season')).toHaveClass('pds-up')
-    expect(within(reb).getByText('Z −0.60')).toHaveClass('pds-down')
-    expect(within(reb).getByText('−0.22 vs season')).toHaveClass('pds-down')
-    // One scale: the league-average line sits at the same height in every category tile.
-    const zero = (tile: HTMLElement) => tile.querySelector('svg > line:not([stroke-dasharray])')?.getAttribute('y1')
-    expect(zero(pts)).toBe(zero(reb))
-    expect(zero(pts)).not.toBeNull()
-    expect(pts.querySelector('line[stroke-dasharray]')).not.toBeNull()
-    // The last game's dot: green above the league's average, red below it.
-    expect(pts.querySelector('circle')?.getAttribute('fill')).toBe('#4ade80')
-    expect(reb.querySelector('circle')?.getAttribute('fill')).toBe('#ef4444')
-    // Minutes and usage: his own range, no league line, no red or green.
-    expect(min.querySelector('clipPath')).toBeNull()
-    expect(within(min).getByText('Season 34.6')).toBeInTheDocument()
-    expect(within(min).getByText('+0.4 vs season')).toBeInTheDocument()
-    expect(within(usg).getByText('His own range')).toBeInTheDocument()
-    expect(usg.querySelector('polyline')?.getAttribute('points')).not.toContain('NaN')   // a flat run still draws
-    expect(usg.querySelector('line[stroke-dasharray]')).toBeNull()
-    // Every small chart has a y axis: the shared z scale for the categories, his own range otherwise.
+    expect(tiles.map((tile) => tile.querySelector('header b')?.textContent)).toEqual(['PTS', 'REB', 'FG%', 'USG'])
+    const [pts, reb, fg, usg] = tiles
     const axis = (tile: HTMLElement) => [...tile.querySelectorAll('.pds-axis text')].map((node) => node.textContent)
-    expect(axis(pts)).toEqual(['+4', '0', '−1'])
-    expect(axis(reb)).toEqual(axis(pts))
-    expect(axis(min)).toEqual(['36', '34'])
+    const y = (node: Element | null, attr = 'y1') => Number(node?.getAttribute(attr))
+    // The big number and the y axis speak the same units: 34 points sits between 13 and 38.
+    expect(within(pts).getByText('34.0')).toBeInTheDocument()
+    expect(axis(pts)).toEqual(['38'])                      // the low end (13) gives way to the league's label beside it
+    expect(axis(reb)).toEqual(['5', '3'])
+    // The baseline is the league's average, labelled on the axis and under the chart.
+    expect(pts.querySelector('.pds-league-mark')?.textContent).toBe('13.6')
+    expect(within(pts).getByText('League 13.6')).toBeInTheDocument()
+    expect(within(pts).getByText('+20.4')).toHaveClass('pds-up')
+    // Both his games are above it: the line runs over the baseline, the last dot is green.
+    const line = pts.querySelector('polyline')?.getAttribute('points')?.split(' ').map((point) => Number(point.split(',')[1])) ?? []
+    expect(line).toHaveLength(2)
+    expect(Math.max(...line)).toBeLessThan(y(pts.querySelector('.pds-league')))
+    expect(pts.querySelector('circle')?.getAttribute('fill')).toBe('#4ade80')
+    // Below the league: red difference, red dot, and the baseline above his last game.
+    expect(within(reb).getByText('−0.4')).toHaveClass('pds-down')
+    expect(reb.querySelector('circle')?.getAttribute('fill')).toBe('#ef4444')
+    expect(y(reb.querySelector('.pds-league'))).toBeLessThan(y(reb.querySelector('circle'), 'cy'))
+    // A percentage reads with its sign.
+    expect(within(fg).getByText('51.9%')).toBeInTheDocument()
+    expect(within(fg).getByText('League 46.8%')).toBeInTheDocument()
+    // No league average: no baseline, no green or red, and a flat run still draws.
+    expect(usg.querySelector('.pds-league')).toBeNull()
+    expect(usg.querySelector('clipPath')).toBeNull()
+    expect(within(usg).getByText('No league average')).toBeInTheDocument()
+    expect(usg.querySelector('polyline')?.getAttribute('points')).not.toContain('NaN')
     expect(axis(usg)).toEqual(['32', '31'])
-    // And the legend names both baselines once.
-    const legend = screen.getByTestId('player-trends-legend')
-    expect(within(legend).getByText('League average (z 0)')).toBeInTheDocument()
-    expect(within(legend).getByText('His season')).toBeInTheDocument()
+    // The legend names the baseline once.
+    expect(within(screen.getByTestId('player-trends-legend')).getByText('League average')).toBeInTheDocument()
   })
 
   it('leaves the strip out when there is nothing to chart', () => {

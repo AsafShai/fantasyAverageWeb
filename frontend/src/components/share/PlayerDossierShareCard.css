@@ -84,15 +84,12 @@
 
 /* The same games, a stat a tile: the average over them up top, a line scaled
    to his own range, the season average dashed and as the difference below */
-.pds-legend { margin: 20px 44px 12px; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
-.pds-legend b { display: block; color: var(--drc-paper); font-weight: 700; }
-.pds-legend p { margin: 8px 0 0; display: flex; align-items: center; justify-content: space-between; }
+.pds-legend { margin: 20px 44px 12px; display: flex; align-items: center; gap: 24px; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
+.pds-legend b { color: var(--drc-paper); font-weight: 700; margin-right: auto; }
 .pds-legend span { display: inline-flex; align-items: center; gap: 8px; }
-.pds-key { display: inline-block; width: 26px; height: 0; border-top: 2px solid #9ca3af; }
-.pds-key--season { border-top: 2px dashed var(--drc-paper); }
-.pds-key--up, .pds-key--down, .pds-key--own { width: 16px; height: 12px; border: 0; background: var(--drc-up); opacity: 0.55; }
+.pds-key { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--drc-paper); }
+.pds-key--up, .pds-key--down { width: 16px; height: 12px; border: 0; background: var(--drc-up); opacity: 0.55; }
 .pds-key--down { background: var(--drc-down-fill); opacity: 0.6; }
-.pds-key--own { background: var(--drc-brand-hi); opacity: 0.6; }
 .pds-minis { margin: 0 44px; display: grid; gap: 10px; }
 .pds-mini { min-width: 0; background: var(--drc-panel); padding: 12px 14px 12px; display: flex; flex-direction: column; white-space: nowrap; }
 .pds-mini header, .pds-mini footer { display: flex; justify-content: space-between; align-items: baseline; }
@@ -100,7 +97,6 @@
 .pds-mini header strong { font-family: var(--drc-display); font-weight: 400; font-size: 34px; line-height: 1; }
 .pds-mini svg { display: block; width: 100%; height: auto; margin: 10px 0 8px; }
 .pds-mini footer { font-size: 17px; line-height: 20px; font-weight: 600; color: var(--drc-mute); }
-.pds-mini footer span.pds-up, .pds-mini footer span.pds-down { font-size: 19px; font-weight: 700; color: var(--pds-tone); }
-.pds-mini footer em { font-style: normal; font-weight: 700; color: var(--pds-tone); }
+.pds-mini footer em { font-style: normal; font-size: 19px; font-weight: 700; color: var(--pds-tone); }
 
 .pds-foot { margin-top: 28px; }

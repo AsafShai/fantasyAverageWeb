@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { DossierCatTile, DossierGamePoint, DossierPeriodHeader, DossierTrend, PlayerDossier } from './playerDossierPayload'
-import { ROLLING_GAMES, signedDossierZ } from './playerDossierPayload'
+import { signedDossierZ } from './playerDossierPayload'
 import './DailyRecapShareCard.css'
 import './PlayerDossierShareCard.css'
 
@@ -161,77 +161,63 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
   )
 }
 
-/** One stat over the same games as the chart above.
- * A league category is his z against the league: the solid line is the
- * league's average, green above it and red below, and every category shares
- * one scale, so the tiles compare at a glance. Minutes and usage have no
- * league pool here: they run on his own range, in blue. The dashed line is
- * the same measure over his season. */
-function MiniTrend({ trend, domain }: { trend: DossierTrend; domain: [number, number] | null }) {
+/** One stat over the same games as the chart above, in its own units: the
+ * line is the stat game by game, the solid baseline the league's average for
+ * it, green where he is above it and red where he is below. The axis runs
+ * over his own range (the baseline included), opened to whole numbers. */
+function MiniTrend({ trend }: { trend: DossierTrend }) {
   const w = 230
   const h = 96
   const pad = 9
-  const axis = 30
-  const league = trend.kind === 'league' && domain != null
-  const own = trend.seasonLevel == null ? trend.values : [...trend.values, trend.seasonLevel]
-  // His own range, opened to whole numbers so the axis reads cleanly.
-  const [lo, hi] = league ? domain : [Math.floor(Math.min(...own)), Math.max(Math.ceil(Math.max(...own)), Math.floor(Math.min(...own)) + 1)]
+  const axis = 34
+  const all = trend.league == null ? trend.values : [...trend.values, trend.league]
+  const lo = Math.floor(Math.min(...all))
+  const hi = Math.max(Math.ceil(Math.max(...all)), lo + 1)
   const span = hi - lo
   const step = (w - axis - pad) / Math.max(trend.values.length - 1, 1)
   const x = (index: number) => axis + step * index
-  const marks = league ? [...new Set([hi, 0, lo])] : [hi, lo]
-  const y = (value: number) => (span === 0 ? h / 2 : pad + ((hi - Math.min(hi, Math.max(lo, value))) / span) * (h - pad * 2))
+  const y = (value: number) => pad + ((hi - value) / span) * (h - pad * 2)
   const points = trend.values.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')
   const last = trend.values.length - 1
-  const base = league ? y(0) : h
-  const area = `${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`
+  const base = trend.league == null ? null : y(trend.league)
   const id = `pds-clip-${trend.cat.replace(/[^a-z0-9]/gi, '')}`
   const delta = trend.delta
   const moved = delta != null && Math.abs(delta) >= 0.05
+  // The range's ends, unless one would sit on the league's label.
+  const ends = [hi, lo].filter((value) => base == null || Math.abs(y(value) - base) > 13)
   return (
-    <div className={`pds-mini pds-mini--${trend.kind}`}>
+    <div className="pds-mini">
       <header><b>{trend.cat}</b><strong>{trend.recent}</strong></header>
       <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
         <g className="pds-axis">
-          {marks.map((value) => (
+          {ends.map((value) => (
             <g key={value}>
-              {!(league && value === 0) && <line x1={axis} x2={w} y1={y(value)} y2={y(value)} stroke="#374151" strokeWidth={1} />}
-              <text x={axis - 7} y={y(value) + 5} textAnchor="end" fill="#9ca3af" fontSize={14} fontWeight={600}>{league ? tick(value) : String(value)}</text>
+              <line x1={axis} x2={w} y1={y(value)} y2={y(value)} stroke="#374151" strokeWidth={1} />
+              <text x={axis - 7} y={y(value) + 5} textAnchor="end" fill="#9ca3af" fontSize={14} fontWeight={600}>{value}</text>
             </g>
           ))}
         </g>
-        {league ? (
+        {base != null && trend.league != null && (
           <>
             <defs>
               <clipPath id={`${id}-up`}><rect x={0} y={0} width={w} height={base} /></clipPath>
               <clipPath id={`${id}-down`}><rect x={0} y={base} width={w} height={h - base} /></clipPath>
             </defs>
-            <polygon points={area} fill={UP} opacity={0.3} clipPath={`url(#${id}-up)`} />
-            <polygon points={area} fill={DOWN} opacity={0.38} clipPath={`url(#${id}-down)`} />
-            <line x1={axis} x2={w} y1={base} y2={base} stroke="#6b7280" strokeWidth={1.5} />
+            <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={UP} opacity={0.3} clipPath={`url(#${id}-up)`} />
+            <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={DOWN} opacity={0.38} clipPath={`url(#${id}-down)`} />
+            <line className="pds-league" x1={axis} x2={w} y1={base} y2={base} stroke="#f3f4f6" strokeWidth={1.5} />
+            <text className="pds-league-mark" x={axis - 7} y={base + 5} textAnchor="end" fill="#f3f4f6" fontSize={14} fontWeight={700}>{trend.league.toFixed(1)}</text>
           </>
-        ) : <polygon points={area} fill="#60a5fa" opacity={0.16} />}
-        {trend.seasonLevel != null && (
-          <line x1={axis} x2={w} y1={y(trend.seasonLevel)} y2={y(trend.seasonLevel)} stroke="#f3f4f6" strokeWidth={1.5} strokeDasharray="5 4" opacity={0.75} />
         )}
-        <polyline points={points} fill="none" stroke={league ? '#f3f4f6' : '#60a5fa'} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={x(last)} cy={y(trend.values[last])} r={4.5} fill={league ? (trend.values[last] < 0 ? DOWN : UP) : '#f3f4f6'} />
+        <polyline points={points} fill="none" stroke="#60a5fa" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(last)} cy={y(trend.values[last])} r={4.5} fill={trend.league == null ? '#60a5fa' : trend.values[last] < trend.league ? DOWN : UP} />
       </svg>
       <footer>
-        {league
-          ? <span className={trend.level < 0 ? 'pds-down' : 'pds-up'}>{`Z ${signedDossierZ(trend.level)}`}</span>
-          : <span>{trend.seasonLevel == null ? 'His own range' : `Season ${trend.seasonLevel.toFixed(1)}`}</span>}
-        {moved && <em className={delta < 0 ? 'pds-down' : 'pds-up'}>{`${signedDossierZ(delta, league ? 2 : 1)} vs season`}</em>}
+        <span>{trend.league == null ? 'No league average' : `League ${trend.league.toFixed(1)}${trend.percent ? '%' : ''}`}</span>
+        {moved && <em className={delta < 0 ? 'pds-down' : 'pds-up'}>{signedDossierZ(delta, 1)}</em>}
       </footer>
     </div>
   )
-}
-
-/** One scale for every league category: at least −1 to +3, wider (in whole z) when he goes past it. */
-function leagueDomain(trends: DossierTrend[]): [number, number] | null {
-  const values = trends.filter((trend) => trend.kind === 'league').flatMap((trend) => [...trend.values, trend.seasonLevel ?? 0])
-  if (values.length === 0) return null
-  return [Math.max(-4, Math.floor(Math.min(-1, ...values))), Math.min(6, Math.ceil(Math.max(3, ...values)))]
 }
 
 function Section({ title, note }: { title: string; note: string }) {
@@ -247,7 +233,6 @@ function Section({ title, note }: { title: string; note: string }) {
 export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareCardProps) {
   const columns = dossier.tiles.length > 10 ? Math.ceil(dossier.tiles.length / 2) : dossier.tiles.length
   const surname = dossier.nameTail || dossier.nameLead
-  const domain = leagueDomain(dossier.trends)
   const gameCount = dossier.games.length
   return (
     <div className="share-card share-card--recap share-card--player">
@@ -330,17 +315,12 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
             <>
               <div className="pds-legend" data-testid="player-trends-legend">
                 <b>{`The same ${gameCount} games, stat by stat · the big number is his average over them`}</b>
-                <p>
-                  <span><i className="pds-key pds-key--league" />League average (z 0)</span>
-                  <span><i className="pds-key pds-key--season" />His season</span>
-                  <span><i className="pds-key pds-key--up" />Above the league</span>
-                  <span><i className="pds-key pds-key--down" />Below it</span>
-                  <span><i className="pds-key pds-key--own" />Minutes and usage: his own numbers</span>
-                  <span>Each point: {ROLLING_GAMES} games</span>
-                </p>
+                <span><i className="pds-key pds-key--league" />League average</span>
+                <span><i className="pds-key pds-key--up" />Above it</span>
+                <span><i className="pds-key pds-key--down" />Below it</span>
               </div>
               <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
-                {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} domain={domain} />)}
+                {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} />)}
               </div>
             </>
           )}
