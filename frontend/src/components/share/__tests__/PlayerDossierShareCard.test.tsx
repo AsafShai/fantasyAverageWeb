@@ -27,11 +27,6 @@ const dossier: PlayerDossier = {
     { key: 'last_15', label: 'Last 15', rank: 3, poolSize: 400, totalZ: 2.12, gp: 7, best: false },
     { key: 'last_30', label: 'Last 30', rank: 6, poolSize: 410, totalZ: 1.55, gp: 14, best: false },
   ],
-  tiles: [
-    { cat: 'PTS', value: '32.1', z: 2.4, rank: 3 },
-    { cat: 'AST', value: '6.4', z: 0.2, rank: 120 },
-    { cat: 'REB', value: '4.1', z: -0.3, rank: 190 },
-  ],
   windowCats: ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'],
   windows: [{
     cat: 'PTS',
@@ -47,10 +42,10 @@ const dossier: PlayerDossier = {
     { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL' },
   ],
   trends: [
-    { cat: 'PTS', values: [30, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, percent: false },
-    { cat: 'REB', values: [5, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, percent: false },
-    { cat: 'FG%', values: [40, 62.5], recent: '51.9%', level: 51.9, league: 46.8, delta: 5.1, percent: true },
-    { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, percent: false },
+    { cat: 'PTS', values: [30, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, percent: false, z: 3.02 },
+    { cat: 'REB', values: [5, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, percent: false, z: -0.38 },
+    { cat: 'FG%', values: [40, 62.5], recent: '51.9%', level: 51.9, league: 46.8, delta: 5.1, percent: true, z: 1.21 },
+    { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, percent: false, z: null },
   ],
   seasonGames: 19,
   seasonRange: 'Oct 22 – Nov 3',
@@ -116,12 +111,6 @@ describe('PlayerDossierShareCard', () => {
     expect(screen.getByText(/Nov 1 – Nov 3/)).toBeInTheDocument()
   })
 
-  it('marks every season category with its z tone and paints none solid', () => {
-    const { container } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
-    const tiles = [...container.querySelectorAll('.pds-tile')]
-    expect(tiles.map((tile) => tile.className)).toEqual(['pds-tile pds-up', 'pds-tile pds-up', 'pds-tile pds-down'])
-  })
-
   it('colors the season z by its sign and lists the position ranks', () => {
     const { container, rerender } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
     expect(container.querySelector('.pds-hero-z strong')).toHaveClass('pds-up')
@@ -155,7 +144,10 @@ describe('PlayerDossierShareCard', () => {
     const axis = (tile: HTMLElement) => [...tile.querySelectorAll('.pds-axis text')].map((node) => node.textContent)
     const y = (node: Element | null, attr = 'y1') => Number(node?.getAttribute(attr))
     // The big number and the y axis speak the same units: 34 points sits between 13 and 38.
-    expect(within(pts).getByText('34.0')).toBeInTheDocument()
+    expect(within(pts).getByText('34.0')).toHaveClass('pds-up')           // the big number takes the color of his season z
+    expect(within(reb).getByText('4.0')).toHaveClass('pds-down')
+    expect(within(usg).getByText('31.0').className).toBe('')              // minutes and usage have none
+    expect(screen.queryByText('Season categories')).not.toBeInTheDocument()
     expect(axis(pts)).toEqual(['38'])                      // the low end (13) gives way to the league's label beside it
     expect(axis(reb)).toEqual(['5', '3'])
     // The baseline is the league's average, labelled on the axis and under the chart.

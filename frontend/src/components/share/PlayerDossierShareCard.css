@@ -50,18 +50,6 @@
 .pds-section i { flex: 1; height: 2px; background: var(--drc-line); }
 .pds-section span { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
 
-/* Season categories: one row, a top rule in the color of the stat's z */
-.pds-tiles { padding: 0 44px; display: grid; gap: 10px; }
-.pds-tile { min-width: 0; background: var(--drc-panel); border-top: 6px solid var(--pds-fill, var(--drc-mute)); padding: 12px 14px 14px; display: flex; flex-direction: column; white-space: nowrap; }
-.pds-tile header { display: flex; justify-content: space-between; align-items: baseline; }
-.pds-tile header b { font-size: 19px; font-weight: 700; letter-spacing: 0.1em; color: var(--drc-mute); }
-.pds-tile header span { font-size: 19px; font-weight: 700; color: var(--drc-paper); }
-.pds-tile strong { margin-top: 8px; font-family: var(--drc-display); font-size: 38px; line-height: 1; font-weight: 400; }
-.pds-tile em { margin-top: 6px; font-style: normal; font-size: 23px; line-height: 1; font-weight: 700; color: var(--pds-tone, var(--drc-mute)); }
-.pds-zbar { position: relative; height: 8px; margin-top: 10px; background: var(--drc-strip); }
-.pds-zbar i { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--drc-mute); }
-.pds-zbar b { position: absolute; top: 0; bottom: 0; background: var(--pds-fill, var(--drc-mute)); }
-
 /* Windows: a period per column, its rank the headline */
 .pds-windows { margin: 0 44px; background: var(--drc-panel); }
 .pds-win-head, .pds-win-row { display: grid; grid-template-columns: 96px repeat(4, minmax(0, 1fr)); }
@@ -89,6 +77,7 @@
    to his own range, the season average dashed and as the difference below */
 .pds-legend { margin: -4px 44px 12px; display: flex; align-items: center; justify-content: flex-end; gap: 24px; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
 .pds-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.pds-legend span b { font-family: var(--drc-display); font-weight: 400; font-size: 19px; letter-spacing: 0; color: var(--pds-fill); }
 .pds-key { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--drc-paper); }
 .pds-key--up, .pds-key--down { width: 16px; height: 12px; border: 0; background: var(--drc-up); opacity: 0.55; }
 .pds-key--down { background: var(--drc-down-fill); opacity: 0.6; }
@@ -96,9 +85,9 @@
 .pds-mini { min-width: 0; background: var(--drc-panel); padding: 12px 14px 12px; display: flex; flex-direction: column; white-space: nowrap; }
 .pds-mini header, .pds-mini footer { display: flex; justify-content: space-between; align-items: baseline; }
 .pds-mini header b { font-size: 19px; font-weight: 700; letter-spacing: 0.1em; color: var(--drc-mute); }
-.pds-mini header strong { font-family: var(--drc-display); font-weight: 400; font-size: 34px; line-height: 1; }
+.pds-mini header strong { font-family: var(--drc-display); font-weight: 400; font-size: 34px; line-height: 1; color: var(--pds-fill, var(--drc-paper)); }
 .pds-mini svg { display: block; width: 100%; height: auto; margin: 10px 0 8px; }
 .pds-mini footer { font-size: 17px; line-height: 20px; font-weight: 600; color: var(--drc-mute); }
 .pds-mini footer em { font-style: normal; font-size: 19px; font-weight: 700; color: var(--pds-tone); }
 
-.pds-foot { margin-top: 28px; }
+.pds-foot { margin-top: 28px; justify-content: flex-end; }

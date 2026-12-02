@@ -44,13 +44,6 @@ export interface DossierPeriodHeader {
   best: boolean
 }
 
-export interface DossierCatTile {
-  cat: string
-  value: string
-  z: number | null
-  rank: number | null
-}
-
 export interface DossierWindowCell {
   value: string
   /** Category z-score for this window. Positive is good. */
@@ -87,6 +80,8 @@ export interface DossierTrend {
   delta: number | null
   /** A percentage: values run 0-100 and read with a % sign. */
   percent: boolean
+  /** The stat's season z against the pool, for the color of the big number. Null for minutes and usage. */
+  z: number | null
 }
 
 export interface PlayerDossier {
@@ -111,7 +106,6 @@ export interface PlayerDossier {
   heroGp: string
   heroMpg: string
   periods: DossierPeriodHeader[]
-  tiles: DossierCatTile[]
   windowCats: string[]
   windows: DossierWindowRow[]
   games: DossierGamePoint[]
@@ -171,19 +165,6 @@ function periodAverage(stats: PlayerStats | undefined, cat: string): number | nu
   if (!key) return null
   const value = stats[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-/** 1-based rank in one category. Higher is better unless the category is reversed. */
-export function categoryPlace(players: Player[], playerId: number, cat: string, reverse: boolean): number | null {
-  const pool = partitionByDataAvailability(players).available.filter((player) => player.stats.gp > 0 && player.player_id != null)
-  if (!pool.some((player) => player.player_id === playerId)) return null
-  const ranked = [...pool].sort((a, b) => {
-    const av = getRawValue(a, cat, 'per_game')
-    const bv = getRawValue(b, cat, 'per_game')
-    return reverse ? av - bv : bv - av
-  })
-  const index = ranked.findIndex((player) => player.player_id === playerId)
-  return index >= 0 ? index + 1 : null
 }
 
 function splitName(name: string): { lead: string; tail: string } {
@@ -285,7 +266,7 @@ function mean(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length
 }
 
-function trend(cat: string, values: number[], level: number, league: number | null, percent = false): DossierTrend | null {
+function trend(cat: string, values: number[], level: number, league: number | null, z: number | null, percent = false): DossierTrend | null {
   if (values.length < 2 || !Number.isFinite(level)) return null
   const known = league != null && Number.isFinite(league) ? league : null
   return {
@@ -296,6 +277,7 @@ function trend(cat: string, values: number[], level: number, league: number | nu
     league: known,
     delta: known == null ? null : level - known,
     percent,
+    z: z != null && Number.isFinite(z) ? z : null,
   }
 }
 
@@ -304,7 +286,7 @@ function trend(cat: string, values: number[], level: number, league: number | nu
  * pool his z-scores are measured against. A percentage's average is makes over
  * attempts across the games, never a mean of nightly rates; a night with no
  * attempts has no point. */
-function buildTrends(played: PlayerGameLogGame[], cats: string[], pool: Player[]): DossierTrend[] {
+function buildTrends(played: PlayerGameLogGame[], cats: string[], pool: Player[], seasonZ: Record<string, number> | null): DossierTrend[] {
   if (played.length < 2) return []
   const leagueOf = (pick: (player: Player) => number) => (pool.length ? mean(pool.map(pick)) : null)
   const sum = (pick: (game: PlayerGameLogGame) => number) => played.reduce((total, game) => total + pick(game), 0)
@@ -320,18 +302,19 @@ function buildTrends(played: PlayerGameLogGame[], cats: string[], pool: Player[]
         played.filter((game) => tried(game) > 0).map((game) => (made(game) / tried(game)) * 100),
         (sum(made) / attempts) * 100,
         league == null ? null : (Math.abs(league) <= 1.5 ? league * 100 : league),
+        seasonZ?.[cat] ?? null,
         true,
       )
     }
     const field = GAME_FIELD[cat]
     if (!field) return null
     const values = played.map(field)
-    return trend(cat, values, mean(values), leagueOf((player) => getRawValue(player, cat, 'per_game')))
+    return trend(cat, values, mean(values), leagueOf((player) => getRawValue(player, cat, 'per_game')), seasonZ?.[cat] ?? null)
   })
   const minutes = played.map((game) => game.minutes)
-  out.push(trend('MIN', minutes, mean(minutes), leagueOf((player) => player.stats.minutes / Math.max(player.stats.gp, 1))))
+  out.push(trend('MIN', minutes, mean(minutes), leagueOf((player) => player.stats.minutes / Math.max(player.stats.gp, 1)), null))
   const usage = played.map((game) => game.usg).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
-  out.push(usage.length ? trend('USG', usage, mean(usage), LEAGUE_USAGE) : null)
+  out.push(usage.length ? trend('USG', usage, mean(usage), LEAGUE_USAGE, null) : null)
   return out.filter((row): row is DossierTrend => row != null)
 }
 
@@ -433,14 +416,6 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     periods.forEach((period) => { period.best = period.totalZ === bestZ })
   }
 
-  // Turnovers stay out of the poster, as in the windows; the rank and z still count them.
-  const tiles: DossierCatTile[] = windowCats.map((cat) => ({
-    cat,
-    value: formatDossierStat(cat, periodAverage(averages, cat)),
-    z: seasonSummary ? seasonSummary.zScores[cat] ?? null : null,
-    rank: seasonPlayers.length ? categoryPlace(seasonPlayers, Number(input.playerId), cat, reverse.has(cat)) : null,
-  }))
-
   const windows: DossierWindowRow[] = windowCats.map((cat) => ({
     cat,
     cells: DOSSIER_PERIODS.map((key) => {
@@ -482,11 +457,10 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     rosterLabel: rosterLabel(input.fantasy),
     ...hero,
     periods,
-    tiles,
     windowCats,
     windows,
     games,
-    trends: buildTrends(seasonLog, windowCats, pool),
+    trends: buildTrends(seasonLog, windowCats, pool, seasonSummary?.zScores ?? null),
     seasonGames: seasonLog.length,
     seasonRange: dayRange(seasonLog.map((game) => shortGameDay(game.game_date))),
     gamesRange: dayRange(games.map((game) => game.label)),
@@ -502,6 +476,6 @@ export function playerDossierContentKey(dossier: PlayerDossier): string {
     dossier.periods.map((period) => `${period.rank ?? ''}:${period.totalZ ?? ''}:${period.gp ?? ''}`).join(','),
     dossier.windows.map((row) => row.cells.map((cell) => `${cell.value}:${cell.z ?? ''}`).join(',')).join('|'),
     dossier.games.map((game) => `${game.date}:${game.matchup}:${game.z.toFixed(2)}`).join(','),
-    dossier.trends.map((row) => `${row.cat}:${row.recent}:${row.league?.toFixed(2) ?? ''}:${row.values.map((value) => value.toFixed(1)).join(' ')}`).join(','),
+    dossier.trends.map((row) => `${row.cat}:${row.recent}:${row.z?.toFixed(2) ?? ''}:${row.league?.toFixed(2) ?? ''}:${row.values.map((value) => value.toFixed(1)).join(' ')}`).join(','),
   ].join('#')
 }

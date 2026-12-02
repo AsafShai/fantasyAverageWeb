@@ -80,12 +80,8 @@ describe('player dossier payload', () => {
     expect(windowCategories(CATS)).toEqual(['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'])
   })
 
-  it('puts rank and z on every window, longest first, and the season line on the tiles', () => {
+  it('puts rank and z on every window, longest first, with each stat average in the rows', () => {
     const card = dossier()
-    expect(card.tiles.map((tile) => tile.cat)).toEqual(['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'])
-    expect(card.tiles.find((tile) => tile.cat === 'PTS')?.value).toBe('30.0')
-    expect(card.tiles.find((tile) => tile.cat === 'PTS')?.z).toBeGreaterThan(0.5)
-    expect(Math.abs(card.tiles.find((tile) => tile.cat === 'FG%')?.z ?? 1)).toBeLessThan(0.05)
     expect(card.windows.map((row) => row.cat)).toEqual(['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'])
     const pts = card.windows.find((row) => row.cat === 'PTS')
     expect(pts?.cells.map((cell) => cell.value)).toEqual(['30.0', '25.0', '20.0', '40.0'])   // season, 30, 15, 7
@@ -130,6 +126,9 @@ describe('player dossier payload', () => {
     expect(by.PTS.recent).toBe('25.0')
     expect(by.PTS.league).toBeCloseTo(20, 6)                    // the pool scores 10 / 20 / 30 a game
     expect(by.PTS.delta).toBeCloseTo(5, 6)
+    expect(by.PTS.z).toBeGreaterThan(0.5)                      // his season z: 30 a game in a 10 / 20 / 30 pool
+    expect(Math.abs(by['FG%'].z ?? 1)).toBeLessThan(0.05)
+    expect([by.MIN.z, by.USG.z]).toEqual([null, null])
     expect(by.REB.league).toBeCloseTo(5, 6)
     expect(by.REB.values).toEqual([4, 6])
     // A percentage: the night's rate per game, makes over attempts for the average.
