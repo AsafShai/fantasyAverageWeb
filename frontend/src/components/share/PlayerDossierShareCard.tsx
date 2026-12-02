@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import type { DossierGamePoint, DossierPeriodHeader, DossierTrend, PlayerDossier } from './playerDossierPayload'
-import { signedDossierZ, TREND_GAMES } from './playerDossierPayload'
+import { signedDossierZ, TREND_GAMES, trendLegs } from './playerDossierPayload'
 import { zScoreHeatColor } from '../../utils/colorUtils'
 import './DailyRecapShareCard.css'
 import './PlayerDossierShareCard.css'
@@ -145,9 +145,13 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
 }
 
 /** One stat over his season, in its own units: the
- * line is his moving average over a short run of games, the solid baseline the league's average for
+ * line is his moving average over a short run of games, drawn like a ticker
+ * (green where it rises, red where it falls, by leg: see trendLegs), the solid baseline the league's average for
  * it, green where he is above it and red where he is below. The axis runs
  * over his own range (the baseline included), opened to whole numbers. */
+/** A ticker's colors for a leg of the line: green rising, red falling, grey when it holds. */
+const LEG_COLOR: Record<1 | -1 | 0, string> = { 1: UP, [-1]: DOWN, 0: '#9ca3af' }
+
 function MiniTrend({ trend }: { trend: DossierTrend }) {
   const w = 230
   const h = 96
@@ -164,6 +168,7 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
   const last = trend.values.length - 1
   const base = trend.league == null ? null : y(trend.league)
   const id = `pds-clip-${trend.cat.replace(/[^a-z0-9]/gi, '')}`
+  const legs = trendLegs(trend.values)
   const delta = trend.delta
   const moved = delta != null && Math.abs(delta) >= 0.05
   // The range's ends, unless one would sit on the league's label.
@@ -186,14 +191,22 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
               <clipPath id={`${id}-up`}><rect x={0} y={0} width={w} height={base} /></clipPath>
               <clipPath id={`${id}-down`}><rect x={0} y={base} width={w} height={h - base} /></clipPath>
             </defs>
-            <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={UP} opacity={0.3} clipPath={`url(#${id}-up)`} />
-            <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={DOWN} opacity={0.38} clipPath={`url(#${id}-down)`} />
+            <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={UP} opacity={0.2} clipPath={`url(#${id}-up)`} />
+            <polygon points={`${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`} fill={DOWN} opacity={0.26} clipPath={`url(#${id}-down)`} />
             <line className="pds-league" x1={axis} x2={w} y1={base} y2={base} stroke="#f3f4f6" strokeWidth={1.5} />
             <text className="pds-league-mark" x={axis - 7} y={base + 5} textAnchor="end" fill="#f3f4f6" fontSize={14} fontWeight={700}>{trend.league.toFixed(1)}</text>
           </>
         )}
-        <polyline points={points} fill="none" stroke="#60a5fa" strokeWidth={trend.values.length > 30 ? 1.8 : 2.5} strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={x(last)} cy={y(trend.values[last])} r={4.5} fill={trend.league == null ? '#60a5fa' : trend.values[last] < trend.league ? DOWN : UP} />
+        <g className="pds-run" fill="none" strokeWidth={trend.values.length > 30 ? 2.2 : 3} strokeLinecap="round" strokeLinejoin="round">
+          {legs.map((leg) => (
+            <polyline
+              key={leg.from}
+              points={trend.values.slice(leg.from, leg.to + 1).map((value, index) => `${x(leg.from + index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')}
+              stroke={LEG_COLOR[leg.dir]}
+            />
+          ))}
+        </g>
+        <circle cx={x(last)} cy={y(trend.values[last])} r={5} fill={LEG_COLOR[legs[legs.length - 1]?.dir ?? 0]} stroke="#1a2436" strokeWidth={2} />
       </svg>
       <footer>
         <span>{trend.league == null ? 'No league average' : `League ${trend.league.toFixed(1)}${trend.percent ? '%' : ''}`}</span>
@@ -304,6 +317,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
             <span><i className="pds-key pds-key--league" />League average</span>
             <span><i className="pds-key pds-key--up" />Above it</span>
             <span><i className="pds-key pds-key--down" />Below it</span>
+            <span><i className="pds-key pds-key--rise" /><i className="pds-key pds-key--fall" />Line: rising, falling</span>
             <span data-testid="player-scale">
               Number color: season z
               <i className="pds-scale" style={{ background: `linear-gradient(90deg, ${[-Z_CAP, -Z_CAP / 2, 0, Z_CAP / 2, Z_CAP].map((z) => zScoreHeatColor(z)).join(', ')})` }} />

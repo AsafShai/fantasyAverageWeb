@@ -265,6 +265,57 @@ function mean(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length
 }
 
+/** One leg of a trend line: a run of points that rises or falls as a whole. */
+export interface TrendLeg {
+  /** Index of the leg's first and last point; the next leg starts on `to`. */
+  from: number
+  to: number
+  /** 1 rising, -1 falling, 0 flat. */
+  dir: 1 | -1 | 0
+}
+
+/** A reversal smaller than this share of the line's range is a wobble, not a turn. */
+export const TREND_TURN = 0.15
+
+/** Splits a line into rising and falling legs the way a chartist's zigzag
+ * does: the line keeps its direction until it gives back TREND_TURN of its
+ * whole range from the leg's extreme, and the turn is then dated at that
+ * extreme. Coloring a line step by step flickers on every wobble; by leg, it
+ * changes color only where he really turned. */
+export function trendLegs(values: number[]): TrendLeg[] {
+  const last = values.length - 1
+  if (last < 1) return []
+  const turn = (Math.max(...values) - Math.min(...values)) * TREND_TURN
+  if (turn === 0) return [{ from: 0, to: last, dir: 0 }]
+  const legs: TrendLeg[] = []
+  let start = 0
+  let extreme = 0
+  let dir: 1 | -1 | 0 = 0
+  for (let i = 1; i <= last; i += 1) {
+    if (dir === 0) {
+      // Still looking for the first real move: away from the lowest or the highest point so far.
+      if (values[i] > values[extreme] && values[i] - Math.min(...values.slice(0, i)) >= turn) dir = 1
+      else if (values[i] < values[extreme] && Math.max(...values.slice(0, i)) - values[i] >= turn) dir = -1
+      if (dir !== 0) {
+        const origin = dir === 1 ? values.slice(0, i).lastIndexOf(Math.min(...values.slice(0, i))) : values.slice(0, i).lastIndexOf(Math.max(...values.slice(0, i)))
+        if (origin > 0) legs.push({ from: 0, to: origin, dir: dir === 1 ? -1 : 1 })
+        start = origin
+      }
+      extreme = i
+    } else if ((values[i] - values[extreme]) * dir >= 0) {
+      extreme = i
+    } else if ((values[extreme] - values[i]) * dir >= turn) {
+      legs.push({ from: start, to: extreme, dir })
+      start = extreme
+      extreme = i
+      dir = dir === 1 ? -1 : 1
+    }
+  }
+  if (dir === 0) dir = values[last] > values[0] ? 1 : values[last] < values[0] ? -1 : 0
+  legs.push({ from: start, to: last, dir })
+  return legs
+}
+
 /** How many games each point of a trend averages. */
 export const TREND_GAMES = 5
 
