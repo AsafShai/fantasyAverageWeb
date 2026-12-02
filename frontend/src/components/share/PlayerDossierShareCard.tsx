@@ -196,17 +196,21 @@ function MiniTrend({ trend, owners, colorOf }: { trend: DossierTrend; owners: (s
   const lo = Math.floor(Math.min(...all))
   const hi = Math.max(Math.ceil(Math.max(...all)), lo + 1)
   const span = hi - lo
-  const step = (w - axis - pad) / Math.max(trend.values.length - 1, 1)
-  const x = (index: number) => axis + step * index
+  // With the ownership band the x axis is the whole season, a slot a game, and
+  // the line starts at the game that closes its first run: the band then shows
+  // every team that held him, the first games included. A stat that skipped
+  // games (no attempts, no usage) does not line up with them: no band, and the
+  // line takes the full width.
+  const band = owners && colorOf && owners.length === trend.values.length + TREND_GAMES - 1 ? owners : null
+  const lead = band ? TREND_GAMES - 1 : 0
+  const step = (w - axis - pad) / Math.max(trend.values.length + lead - 1, 1)
+  const x = (index: number) => axis + step * (index + lead)
   const y = (value: number) => pad + ((hi - value) / span) * (h - pad * 2)
   const points = trend.values.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')
   const last = trend.values.length - 1
   const base = trend.league == null ? null : y(trend.league)
   const id = `pds-clip-${trend.cat.replace(/[^a-z0-9]/gi, '')}`
   const legs = trendLegs(trend.values)
-  // A point is the run ending at a game, so it belongs to whoever held him that night.
-  // A stat that skipped games (no attempts, no usage) does not line up with them: no band.
-  const band = owners && owners.length === trend.values.length + TREND_GAMES - 1 ? owners.slice(TREND_GAMES - 1) : null
   const delta = trend.delta
   const moved = delta != null && Math.abs(delta) >= 0.05
   // The range's ends, unless one would sit on the league's label.
@@ -214,7 +218,7 @@ function MiniTrend({ trend, owners, colorOf }: { trend: DossierTrend; owners: (s
   return (
     <div className="pds-mini">
       <header><b>{trend.cat}</b><strong style={trend.z == null ? undefined : { color: zScoreHeatColor(trend.z) }}>{trend.recent}</strong></header>
-      <svg viewBox={`0 0 ${w} ${h + (band ? 14 : 0)}`} aria-hidden="true">
+      <svg viewBox={`0 0 ${w} ${h + (band ? 28 : 0)}`} aria-hidden="true">
         <g className="pds-axis">
           {ends.map((value) => (
             <g key={value}>
@@ -248,9 +252,20 @@ function MiniTrend({ trend, owners, colorOf }: { trend: DossierTrend; owners: (s
         {band && colorOf && (
           <g className="pds-owners">
             {ownerRuns(band).map(([from, to, owner]) => {
-              const left = from === 0 ? axis : x(from) - step / 2
-              const right = to === last ? x(last) : x(to) + step / 2
-              return <rect key={from} x={left + 0.75} y={h + 4} width={Math.max(right - left - 1.5, 1)} height={7} fill={colorOf(owner)} />
+              // A game's slot runs half a step either side of it; the season's ends stop at the plot.
+              const left = Math.max(axis, axis + step * (from - 0.5))
+              const right = Math.min(axis + step * (band.length - 1), axis + step * (to + 0.5))
+              const width = Math.max(right - left - 1.5, 1)
+              return (
+                <g key={from}>
+                  <rect x={left + 0.75} y={h + 4} width={width} height={7} fill={colorOf(owner)} />
+                  {width >= 20 && (
+                    <text x={left + 0.75 + width / 2} y={h + 24} textAnchor="middle" fill={owner ? colorOf(owner) : '#9ca3af'} fontSize={11.5} fontWeight={700}>
+                      {owner ?? 'FA'}
+                    </text>
+                  )}
+                </g>
+              )
             })}
           </g>
         )}
@@ -377,7 +392,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
           </div>
           {colorOf && (
             <div className="pds-legend pds-legend--owners" data-testid="player-owners">
-              <span>Bar under each chart: his fantasy team that night</span>
+              <span>Bar under each chart: his fantasy team at every game</span>
               {dossier.ownerTeams.map((team) => (
                 <span key={team.abbr}><i className="pds-key pds-key--owner" style={{ background: colorOf(team.abbr) }} />{team.name}</span>
               ))}

@@ -215,9 +215,16 @@ describe('PlayerDossierShareCard', () => {
     expect(runs).toEqual(['#fbbf24', '#a78bfa'])
     expect(within(chart).getByText('LA')).toBeInTheDocument()
     expect(within(chart).getByText('MT')).toBeInTheDocument()
-    // Small charts: a point is the five games ending at a game, so the two points are games five and six.
+    // Small charts: the band is the whole season, his first games included, and the line starts where its
+    // first five-game run closes: at the fifth game of six, four slots in.
     const [pts, , , usg] = [...screen.getByTestId('player-trends').children] as HTMLElement[]
-    expect([...pts.querySelectorAll('.pds-owners rect')].map((rect) => rect.getAttribute('fill'))).toEqual(['#fbbf24', '#a78bfa'])
+    const band = [...pts.querySelectorAll('.pds-owners rect')]
+    expect(band.map((rect) => rect.getAttribute('fill'))).toEqual(['#fbbf24', '#a78bfa'])
+    const [held, moved] = band.map((rect) => Number(rect.getAttribute('width')))
+    expect(held).toBeGreaterThan(moved * 5)                    // five games against the last one's half slot
+    const firstPoint = Number(pts.querySelector('.pds-run polyline')?.getAttribute('points')?.split(',')[0])
+    expect(firstPoint).toBeGreaterThan(Number(band[0].getAttribute('x')) + held * 0.7)
+    expect(within(pts).getByText('LA')).toBeInTheDocument()   // a run wide enough carries its team's name
     expect(usg.querySelectorAll('.pds-owners rect')).toHaveLength(2)
     // A stat whose points do not line up with the games gets no band; a never-rostered player, none at all.
     rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: ['LA', 'MT'] }} />)
