@@ -133,10 +133,12 @@ describe('player dossier payload', () => {
     // A shooting category: makes above the league's rate on his attempts (the pool shoots 50% and 80%).
     expect(by['FG%'].values[0]).toBeCloseTo(4 - 0.5 * 16, 6)    // 4 of 16: four makes under an average shooter
     expect(by['FG%'].values[1]).toBeCloseTo(14 - 0.5 * 24, 6)   // 14 of 24: two over
-    expect(by['FG%'].recent).toBe('−1.0')
+    expect(by['FG%'].recent).toBe('45.0%')                      // the number stays his percentage: 18 of 40, not the mean of 25 and 58.3
+    expect(by['FG%'].level).toBeCloseTo(-1, 6)                  // the chart's average: a make a game under the league
     expect(by['FG%'].league).toBe(0)
     expect(by['FG%'].impact).toBe(true)
-    expect(by['FG%'].note).toBe('45.0% · league 50.0%')         // 18 of 40, not the mean of 25 and 58.3
+    expect(by['FG%'].note).toBe('League 50.0%')
+    expect(by['FG%'].delta).toBeCloseTo(-5, 6)                  // 45% against 50%, in points
     // A night with no free throws is a zero, not a hole: it is neither over nor under.
     expect(by['FT%'].values[0]).toBe(0)
     expect(by['FT%'].values[1]).toBeCloseTo(10 - 0.8 * 11, 6)

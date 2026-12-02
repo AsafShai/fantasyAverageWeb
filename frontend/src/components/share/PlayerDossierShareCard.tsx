@@ -197,7 +197,7 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
       </svg>
       <footer>
         <span>{trend.note ?? (trend.league == null ? 'No league average' : `League ${trend.league.toFixed(1)}`)}</span>
-        {moved && !trend.impact && <em className={delta < 0 ? 'pds-down' : 'pds-up'}>{signedDossierZ(delta, 1)}</em>}
+        {moved && <em className={delta < 0 ? 'pds-down' : 'pds-up'}>{signedDossierZ(delta, 1)}</em>}
       </footer>
     </div>
   )
@@ -301,7 +301,6 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
             note={`${dossier.seasonRange} · ${dossier.seasonGames} games · the big number is his season average`}
           />
           <div className="pds-legend" data-testid="player-trends-legend">
-            {dossier.trends.some((trend) => trend.impact) && <b>FG% · FT%: makes above a league-average shooter on his attempts</b>}
             <span><i className="pds-key pds-key--league" />League average</span>
             <span><i className="pds-key pds-key--up" />Above it</span>
             <span><i className="pds-key pds-key--down" />Below it</span>
@@ -310,6 +309,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
               <i className="pds-scale" style={{ background: `linear-gradient(90deg, ${[-Z_CAP, -Z_CAP / 2, 0, Z_CAP / 2, Z_CAP].map((z) => zScoreHeatColor(z)).join(', ')})` }} />
               <em>{`${signedDossierZ(-Z_CAP, 1)} to ${signedDossierZ(Z_CAP, 1)}`}</em>
             </span>
+            {dossier.trends.some((trend) => trend.impact) && <b>FG% · FT% charts: makes above a league-average shooter on the same attempts</b>}
           </div>
           <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
             {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} />)}

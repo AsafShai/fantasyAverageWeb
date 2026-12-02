@@ -77,10 +77,12 @@ export interface DossierTrend {
   /** level minus league. */
   delta: number | null
   /** A shooting category, charted as makes above a league-average shooter on
-   * the same attempts: the percentage and the volume in one number. Its
-   * baseline is 0, `recent` is signed, and `note` carries the percentages. */
+   * the same attempts: the percentage and the volume in one number. The
+   * chart's baseline is 0; `recent` stays his percentage ("53.6%"), `level`
+   * is the average of the charted values, `note` the league's rate and
+   * `delta` his percentage minus the league's, in points. */
   impact: boolean
-  /** impact only: "53.6% · league 47.4%". */
+  /** impact only: "League 47.4%". */
   note: string | null
   /** The stat's season z against the pool, for the color of the big number. Null for minutes and usage. */
   z: number | null
@@ -268,19 +270,21 @@ function mean(values: number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length
 }
 
-function trend(cat: string, values: number[], level: number, league: number | null, z: number | null, note: string | null = null): DossierTrend | null {
+function trend(
+  cat: string, values: number[], level: number, league: number | null, z: number | null,
+  shooting: { rate: string; note: string; delta: number } | null = null,
+): DossierTrend | null {
   if (values.length < 2 || !Number.isFinite(level)) return null
   const known = league != null && Number.isFinite(league) ? league : null
-  const impact = note != null
   return {
     cat,
     values,
-    recent: impact ? signedDossierZ(level, 1) : level.toFixed(1),
+    recent: shooting ? shooting.rate : level.toFixed(1),
     level,
     league: known,
-    delta: known == null ? null : level - known,
-    impact,
-    note,
+    delta: shooting ? shooting.delta : known == null ? null : level - known,
+    impact: shooting != null,
+    note: shooting?.note ?? null,
     z: z != null && Number.isFinite(z) ? z : null,
   }
 }
@@ -305,8 +309,11 @@ function buildTrends(played: PlayerGameLogGame[], cats: string[], pool: Player[]
       if (attempts <= 0 || raw == null) return null
       const rate = Math.abs(raw) <= 1.5 ? raw : raw / 100
       const values = played.map((game) => made(game) - rate * tried(game))
-      const note = `${((sum(made) / attempts) * 100).toFixed(1)}% · league ${(rate * 100).toFixed(1)}%`
-      return trend(cat, values, mean(values), 0, seasonZ?.[cat] ?? null, note)
+      return trend(cat, values, mean(values), 0, seasonZ?.[cat] ?? null, {
+        rate: `${((sum(made) / attempts) * 100).toFixed(1)}%`,
+        note: `League ${(rate * 100).toFixed(1)}%`,
+        delta: (sum(made) / attempts - rate) * 100,
+      })
     }
     const field = GAME_FIELD[cat]
     if (!field) return null
