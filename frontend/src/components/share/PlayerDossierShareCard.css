@@ -77,7 +77,6 @@
    to his own range, the season average dashed and as the difference below */
 .pds-legend { margin: -4px 44px 12px; display: flex; align-items: center; justify-content: flex-end; gap: 24px; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
 .pds-legend span { display: inline-flex; align-items: center; gap: 8px; }
-.pds-legend span b { font-family: var(--drc-display); font-weight: 400; font-size: 19px; letter-spacing: 0; color: var(--pds-fill); }
 .pds-key { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--drc-paper); }
 .pds-key--up, .pds-key--down { width: 16px; height: 12px; border: 0; background: var(--drc-up); opacity: 0.55; }
 .pds-key--down { background: var(--drc-down-fill); opacity: 0.6; }

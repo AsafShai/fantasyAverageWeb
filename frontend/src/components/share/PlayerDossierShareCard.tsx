@@ -304,7 +304,6 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
             <span><i className="pds-key pds-key--league" />League average</span>
             <span><i className="pds-key pds-key--up" />Above it</span>
             <span><i className="pds-key pds-key--down" />Below it</span>
-            <span><b className="pds-up">12.3</b><b className="pds-down">4.5</b>His season: better or worse than the league (z)</span>
           </div>
           <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
             {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} />)}
