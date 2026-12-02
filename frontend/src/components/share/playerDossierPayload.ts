@@ -60,6 +60,8 @@ export interface DossierGamePoint {
   label: string
   /** "@BOS" away, "vs BOS" at home. Empty when the opponent is unknown. */
   matchup: string
+  /** Abbreviation of the fantasy team that held him that night. Null: a free agent, or the night's rosters are unknown. */
+  owner: string | null
 }
 
 /** One stat over the season as a moving average, oldest first. */
@@ -113,6 +115,10 @@ export interface PlayerDossier {
   /** How many games the trends cover, and their first to last day ("Oct 22 – Dec 1"). */
   seasonGames: number
   seasonRange: string
+  /** The fantasy team that held him at each game of the season, oldest first (abbreviation, or null). */
+  owners: (string | null)[]
+  /** Every fantasy team that held him this season, in the order he reached them. */
+  ownerTeams: { abbr: string; name: string }[]
   /** First to last day of the charted games: "Nov 2 – Dec 1". Empty with no games. */
   gamesRange: string
   /** Day of his latest charted game: "Dec 1". Empty with no games. */
@@ -500,8 +506,14 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
       z: compositeZ(game, pool, windowCats, reverse),
       label: shortGameDay(game.game_date),
       matchup: gameMatchup(game),
+      owner: game.fantasy?.fantasy_team ?? null,
     }))
     : []
+  const ownerTeams: { abbr: string; name: string }[] = []
+  for (const game of seasonLog) {
+    const abbr = game.fantasy?.fantasy_team
+    if (abbr && !ownerTeams.some((team) => team.abbr === abbr)) ownerTeams.push({ abbr, name: game.fantasy?.fantasy_team_name ?? abbr })
+  }
 
   const name = input.bio?.display_name ?? 'Player'
   const { lead, tail } = splitName(name)
@@ -526,6 +538,8 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     trends: buildTrends(seasonLog, windowCats, pool, seasonSummary?.zScores ?? null),
     seasonGames: seasonLog.length,
     seasonRange: dayRange(seasonLog.map((game) => shortGameDay(game.game_date))),
+    owners: seasonLog.map((game) => game.fantasy?.fantasy_team ?? null),
+    ownerTeams,
     gamesRange: dayRange(games.map((game) => game.label)),
     asOf: games.length ? games[games.length - 1].label : '',
   }
@@ -539,6 +553,7 @@ export function playerDossierContentKey(dossier: PlayerDossier): string {
     dossier.periods.map((period) => `${period.rank ?? ''}:${period.totalZ ?? ''}:${period.gp ?? ''}`).join(','),
     dossier.windows.map((row) => row.cells.map((cell) => `${cell.value}:${cell.z ?? ''}`).join(',')).join('|'),
     dossier.games.map((game) => `${game.date}:${game.matchup}:${game.z.toFixed(2)}`).join(','),
+    dossier.owners.map((owner) => owner ?? '-').join(''),
     dossier.trends.map((row) => `${row.cat}:${row.recent}:${row.z?.toFixed(2) ?? ''}:${row.league?.toFixed(2) ?? ''}:${row.values.map((value) => value.toFixed(1)).join(' ')}`).join(','),
   ].join('#')
 }

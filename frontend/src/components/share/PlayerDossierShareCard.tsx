@@ -78,13 +78,32 @@ function tick(value: number): string {
   return value === 0 ? '0' : signedDossierZ(value, 0)
 }
 
-function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: number | null }) {
+/** A color a fantasy team, in the order he reached them. None is green, red or
+ * the line's blue: those already mean something on the poster. */
+const OWNER_COLORS = ['#fbbf24', '#a78bfa', '#22d3ee', '#f472b6', '#fb923c', '#2dd4bf', '#818cf8', '#e879f9', '#facc15', '#38bdf8']
+const FREE_AGENT = '#4b5563'
+
+type OwnerColor = (abbr: string | null) => string
+
+/** Runs of consecutive games held by the same team: [first index, last index, team]. */
+function ownerRuns(owners: (string | null)[]): [number, number, string | null][] {
+  const runs: [number, number, string | null][] = []
+  owners.forEach((owner, index) => {
+    const run = runs[runs.length - 1]
+    if (run && run[2] === owner) run[1] = index
+    else runs.push([index, index, owner])
+  })
+  return runs
+}
+
+function FormChart({ games, seasonZ, colorOf }: { games: DossierGamePoint[]; seasonZ: number | null; colorOf: OwnerColor | null }) {
   const gutter = 56
   const plotW = 1150
   const w = gutter + plotW + 106
   const top = 34
   const plotH = 236
-  const h = top + plotH + 86
+  const band = colorOf ? 40 : 0
+  const h = top + plotH + 86 + band
   const values = games.map((game) => game.z)
   const maxZ = Math.min(5, Math.max(3, Math.ceil(Math.max(...values, seasonZ ?? 0))))
   const minZ = Math.max(-4, Math.min(-2, Math.floor(Math.min(...values, seasonZ ?? 0))))
@@ -140,6 +159,22 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
           </g>
         )
       })}
+      {colorOf && (
+        <g className="pds-owners">
+          {ownerRuns(games.map((game) => game.owner)).map(([from, to, owner]) => {
+            const left = xOf(from) - slot / 2 + 3
+            const width = slot * (to - from + 1) - 6
+            return (
+              <g key={from}>
+                <rect x={left} y={top + plotH + 86} width={width} height={8} fill={colorOf(owner)} />
+                <text x={left + width / 2} y={top + plotH + 86 + 30} textAnchor="middle" fill={owner ? colorOf(owner) : '#9ca3af'} fontSize={17} fontWeight={700}>
+                  {owner ?? 'FA'}
+                </text>
+              </g>
+            )
+          })}
+        </g>
+      )}
     </svg>
   )
 }
@@ -152,7 +187,7 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
 /** A ticker's colors for a leg of the line: green rising, red falling, grey when it holds. */
 const LEG_COLOR: Record<1 | -1 | 0, string> = { 1: UP, [-1]: DOWN, 0: '#9ca3af' }
 
-function MiniTrend({ trend }: { trend: DossierTrend }) {
+function MiniTrend({ trend, owners, colorOf }: { trend: DossierTrend; owners: (string | null)[] | null; colorOf: OwnerColor | null }) {
   const w = 230
   const h = 96
   const pad = 9
@@ -169,6 +204,9 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
   const base = trend.league == null ? null : y(trend.league)
   const id = `pds-clip-${trend.cat.replace(/[^a-z0-9]/gi, '')}`
   const legs = trendLegs(trend.values)
+  // A point is the run ending at a game, so it belongs to whoever held him that night.
+  // A stat that skipped games (no attempts, no usage) does not line up with them: no band.
+  const band = owners && owners.length === trend.values.length + TREND_GAMES - 1 ? owners.slice(TREND_GAMES - 1) : null
   const delta = trend.delta
   const moved = delta != null && Math.abs(delta) >= 0.05
   // The range's ends, unless one would sit on the league's label.
@@ -176,7 +214,7 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
   return (
     <div className="pds-mini">
       <header><b>{trend.cat}</b><strong style={trend.z == null ? undefined : { color: zScoreHeatColor(trend.z) }}>{trend.recent}</strong></header>
-      <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <svg viewBox={`0 0 ${w} ${h + (band ? 14 : 0)}`} aria-hidden="true">
         <g className="pds-axis">
           {ends.map((value) => (
             <g key={value}>
@@ -207,6 +245,15 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
           ))}
         </g>
         <circle cx={x(last)} cy={y(trend.values[last])} r={5} fill={LEG_COLOR[legs[legs.length - 1]?.dir ?? 0]} stroke="#1a2436" strokeWidth={2} />
+        {band && colorOf && (
+          <g className="pds-owners">
+            {ownerRuns(band).map(([from, to, owner]) => {
+              const left = from === 0 ? axis : x(from) - step / 2
+              const right = to === last ? x(last) : x(to) + step / 2
+              return <rect key={from} x={left + 0.75} y={h + 4} width={Math.max(right - left - 1.5, 1)} height={7} fill={colorOf(owner)} />
+            })}
+          </g>
+        )}
       </svg>
       <footer>
         <span>{trend.league == null ? 'No league average' : `League ${trend.league.toFixed(1)}${trend.percent ? '%' : ''}`}</span>
@@ -228,6 +275,10 @@ function Section({ title, note }: { title: string; note: string }) {
 
 export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareCardProps) {
   const surname = dossier.nameTail || dossier.nameLead
+  // The ownership band shows only for a player a fantasy team has held this season.
+  const colorOf: OwnerColor | null = dossier.ownerTeams.length
+    ? (abbr) => (abbr ? OWNER_COLORS[dossier.ownerTeams.findIndex((team) => team.abbr === abbr) % OWNER_COLORS.length] ?? FREE_AGENT : FREE_AGENT)
+    : null
   const gameCount = dossier.games.length
   return (
     <div className="share-card share-card--recap share-card--player">
@@ -302,7 +353,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
             note={`${dossier.gamesRange} · game z vs the season pool`}
           />
           <div className="pds-chart" data-testid="player-form">
-            <FormChart games={dossier.games} seasonZ={dossier.periods.find((period) => period.key === 'season')?.totalZ ?? null} />
+            <FormChart games={dossier.games} seasonZ={dossier.periods.find((period) => period.key === 'season')?.totalZ ?? null} colorOf={colorOf} />
           </div>
         </>
       )}
@@ -324,8 +375,17 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
               <em>{`${signedDossierZ(-Z_CAP, 1)} to ${signedDossierZ(Z_CAP, 1)}`}</em>
             </span>
           </div>
+          {colorOf && (
+            <div className="pds-legend pds-legend--owners" data-testid="player-owners">
+              <span>Bar under each chart: his fantasy team that night</span>
+              {dossier.ownerTeams.map((team) => (
+                <span key={team.abbr}><i className="pds-key pds-key--owner" style={{ background: colorOf(team.abbr) }} />{team.name}</span>
+              ))}
+              {dossier.owners.includes(null) && <span><i className="pds-key pds-key--owner" style={{ background: FREE_AGENT }} />Free agent</span>}
+            </div>
+          )}
           <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
-            {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} />)}
+            {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} owners={dossier.owners} colorOf={colorOf} />)}
           </div>
         </>
       )}

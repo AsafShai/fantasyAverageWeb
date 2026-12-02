@@ -176,6 +176,19 @@ describe('player dossier payload', () => {
     legs.slice(1).forEach((leg, index) => expect(leg.from).toBe(legs[index].to))
   })
 
+  it('records the fantasy team that held him at every game', () => {
+    const held = (abbr: string | null, name: string | null) => (abbr ? { fantasy_team: abbr, fantasy_team_name: name, lineup_slot: 'PF', started: true } : null)
+    const log = [['2026-10-21', 'LA', 'DORELIT'], ['2026-10-28', 'HHT', 'Trust the process'], ['2026-11-02', null, null], ['2026-11-09', 'LA', 'DORELIT']]
+      .map(([day, abbr, name], i) => ({ ...game, game_id: `o${i}`, game_date: day as string, fantasy: held(abbr, name) }))
+    const card = buildPlayerDossier({ ...input(), games: log })
+    expect(card.owners).toEqual(['LA', 'HHT', null, 'LA'])
+    expect(card.ownerTeams).toEqual([{ abbr: 'LA', name: 'DORELIT' }, { abbr: 'HHT', name: 'Trust the process' }])   // in the order he reached them
+    expect(card.games.map((g) => g.owner)).toEqual(['LA', 'HHT', null, 'LA'])
+    const moved = buildPlayerDossier({ ...input(), games: log.map((g, i) => (i === 3 ? { ...g, fantasy: held('MT', 'Machlins team') } : g)) })
+    expect(playerDossierContentKey(moved)).not.toBe(playerDossierContentKey(card))
+    expect(dossier().ownerTeams).toEqual([])                    // a log with no roster data: nothing to draw
+  })
+
   it('counts the games played in every window', () => {
     const base = input()
     const periods = base.periods.map((period) => (

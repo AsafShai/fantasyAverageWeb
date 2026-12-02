@@ -77,6 +77,9 @@
 .pds-legend span { display: inline-flex; align-items: center; gap: 8px; }
 .pds-scale { display: inline-block; width: 96px; height: 12px; }
 .pds-legend em { font-style: normal; }
+.pds-legend--owners { margin-top: 0; flex-wrap: wrap; row-gap: 6px; }
+.pds-legend--owners span:first-child { color: var(--drc-paper); }
+.pds-legend .pds-key--owner { width: 22px; height: 8px; border: 0; }
 .pds-key { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--drc-paper); }
 .pds-key--rise, .pds-key--fall { width: 18px; border-top: 3px solid var(--drc-up); border-radius: 2px; }
 .pds-key--fall { border-top-color: var(--drc-down-fill); margin-left: -4px; }
