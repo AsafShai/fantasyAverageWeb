@@ -113,50 +113,45 @@ describe('player dossier payload', () => {
     expect([none.gamesRange, none.asOf]).toEqual(['', ''])
   })
 
-  it('charts every stat as his running average over the season, with the league average as the baseline', () => {
-    const older = { ...game, game_id: 'g0', game_date: '2026-11-10', pts: 10, reb: 4, minutes: 30, usg: 28, fgm: 4, fga: 16, ftm: 0, fta: 0 }
-    const sat = { ...game, game_id: 'gx', game_date: '2026-11-15', minutes: 0, usg: null }
+  it('charts every stat as a 5-game moving average over the season, with the league average as the baseline', () => {
     const lastYear = { ...game, game_id: 'gp', game_date: '2025-12-01', season: '2025', pts: 99, usg: 50 }
-    const many = Array.from({ length: 20 }, (_, i) => ({ ...game, game_id: `m${i}`, game_date: `2026-10-${String(i + 1).padStart(2, '0')}`, pts: 20 }))
-    const card = buildPlayerDossier({ ...input(), games: [lastYear, older, sat, { ...game, usg: 34 }] })
-    // FT%: his first game had no free throws, so its running rate has one point: not a trend.
+    const sat = { ...game, game_id: 'gx', game_date: '2026-10-04', minutes: 0, usg: null }
+    // Seven games this season: 10, 20, 30, 40, 50, 60 and 70 points, on 10 / 20 shooting but for a 2-of-20 fifth night.
+    const run = [10, 20, 30, 40, 50, 60, 70].map((pts, i) => ({
+      ...game, game_id: `r${i}`, game_date: `2026-10-${String(i * 2 + 1).padStart(2, '0')}`, pts, reb: i, minutes: 30 + i, usg: 20 + i,
+      fgm: i === 4 ? 2 : 10, fga: 20, ftm: 0, fta: 0,
+    }))
+    const card = buildPlayerDossier({ ...input(), games: [lastYear, ...run, sat] })
+    // FT%: not a free throw all season, so nothing to chart.
     expect(card.trends.map((row) => row.cat)).toEqual(['FG%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS', 'MIN', 'USG'])
     const by = Object.fromEntries(card.trends.map((row) => [row.cat, row]))
-    // Each point is his average through that game; the night he sat is left out.
-    expect(by.PTS.values).toEqual([10, 25])                     // 10, then (10 + 40) / 2
-    expect(by.PTS.recent).toBe('25.0')                          // the last point is the season average
-    expect(by.PTS.level).toBe(25)
+    // The first point closes on his fifth game; each one averages the five games ending there.
+    expect(by.PTS.values).toEqual([30, 40, 50])
+    expect(by.REB.values).toEqual([2, 3, 4])
+    expect(by.MIN.values).toEqual([32, 33, 34])
+    expect(by.USG.values).toEqual([22, 23, 24])
+    // The big number stays the season average, not the last five.
+    expect(by.PTS.recent).toBe('40.0')
+    expect(by.PTS.level).toBe(40)
     expect(by.PTS.league).toBeCloseTo(20, 6)                    // the pool scores 10 / 20 / 30 a game
-    expect(by.PTS.delta).toBeCloseTo(5, 6)
-    expect(by.PTS.z).toBeGreaterThan(0.5)                       // his season z: 30 a game in a 10 / 20 / 30 pool
+    expect(by.PTS.delta).toBeCloseTo(20, 6)
+    expect(by.PTS.z).toBeGreaterThan(0.5)
     expect([by.MIN.z, by.USG.z]).toEqual([null, null])
-    expect(by.REB.values).toEqual([4, 5])
-    expect(by.REB.league).toBeCloseTo(5, 6)
-    // A percentage: makes over attempts so far, never a mean of nightly rates.
-    expect(by['FG%'].values[0]).toBeCloseTo(25, 6)              // 4 of 16
-    expect(by['FG%'].values[1]).toBeCloseTo(45, 6)              // 18 of 40, not the mean of 25 and 58.3
-    expect(by['FG%'].recent).toBe('45.0%')
-    expect(by['FG%'].league).toBeCloseTo(50, 6)
-    expect(by['FG%'].delta).toBeCloseTo(-5, 6)                  // in points
-    expect(by['FG%'].percent).toBe(true)
-    expect(Math.abs(by['FG%'].z ?? 1)).toBeLessThan(0.05)
-    expect(by.MIN.values).toEqual([30, 33])
     expect(by.MIN.league).toBeCloseTo(30, 6)
-    expect(by.USG.values).toEqual([28, 31])
     expect(by.USG.league).toBe(20)
-    expect([card.seasonGames, card.seasonRange]).toEqual([2, 'Nov 10 – Nov 20'])   // last season's game is not this season's
-    // The whole season, not only the 15 games of the chart above; a steady 20 a game is a flat line.
-    const full = buildPlayerDossier({ ...input(), games: [...many, game] })
-    expect(full.games).toHaveLength(15)
-    const pts = full.trends.find((row) => row.cat === 'PTS')?.values ?? []
-    expect(pts).toHaveLength(21)
-    expect(pts.slice(0, 20).every((value) => value === 20)).toBe(true)
-    expect(pts[20]).toBeCloseTo((20 * 20 + 40) / 21, 6)         // one 40-point night barely moves it
-    expect(full.trends.find((row) => row.cat === 'FT%')?.values).toHaveLength(21)
-    expect([full.seasonGames, full.seasonRange]).toEqual([21, 'Oct 1 – Nov 20'])
-    const one = buildPlayerDossier({ ...input(), games: [game] })
-    expect(one.trends).toEqual([])                              // one game is not a trend
-    expect(playerDossierContentKey(card)).not.toBe(playerDossierContentKey(one))
+    // A percentage: makes over attempts across the five games, never a mean of nightly rates.
+    expect(by['FG%'].values).toHaveLength(3)
+    by['FG%'].values.forEach((value) => expect(value).toBeCloseTo(42, 6))   // 42 of 100 in every run that holds the cold night
+    expect(by['FG%'].recent).toBe('44.3%')                      // 62 of 140 on the season
+    expect(by['FG%'].league).toBeCloseTo(50, 6)
+    expect(by['FG%'].delta).toBeCloseTo(-5.71, 1)               // in points
+    expect(by['FG%'].percent).toBe(true)
+    expect([card.seasonGames, card.seasonRange]).toEqual([7, 'Oct 1 – Oct 13'])   // last season's game is not this season's
+    // Five games make one point, and one point is not a trend; six make two.
+    expect(buildPlayerDossier({ ...input(), games: run.slice(0, 5) }).trends).toEqual([])
+    const six = buildPlayerDossier({ ...input(), games: run.slice(0, 6) })
+    expect(six.trends.find((row) => row.cat === 'PTS')?.values).toEqual([30, 40])
+    expect(playerDossierContentKey(card)).not.toBe(playerDossierContentKey(six))
   })
 
   it('counts the games played in every window', () => {

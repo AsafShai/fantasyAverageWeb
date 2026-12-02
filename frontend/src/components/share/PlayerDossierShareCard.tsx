@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import type { DossierGamePoint, DossierPeriodHeader, DossierTrend, PlayerDossier } from './playerDossierPayload'
-import { signedDossierZ } from './playerDossierPayload'
+import { signedDossierZ, TREND_GAMES } from './playerDossierPayload'
 import { zScoreHeatColor } from '../../utils/colorUtils'
 import './DailyRecapShareCard.css'
 import './PlayerDossierShareCard.css'
@@ -145,7 +145,7 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
 }
 
 /** One stat over his season, in its own units: the
- * line is his running average (it ends on the big number), the solid baseline the league's average for
+ * line is his moving average over a short run of games, the solid baseline the league's average for
  * it, green where he is above it and red where he is below. The axis runs
  * over his own range (the baseline included), opened to whole numbers. */
 function MiniTrend({ trend }: { trend: DossierTrend }) {
@@ -297,8 +297,8 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
       {dossier.trends.length > 0 && (
         <>
           <Section
-            title="Season average, game by game"
-            note={`${dossier.seasonRange} · ${dossier.seasonGames} games · each point: his average up to that game`}
+            title={`Season, ${TREND_GAMES}-game average`}
+            note={`${dossier.seasonRange} · ${dossier.seasonGames} games · each point: his last ${TREND_GAMES} games · big number: season average`}
           />
           <div className="pds-legend" data-testid="player-trends-legend">
             <span><i className="pds-key pds-key--league" />League average</span>
