@@ -78,6 +78,8 @@
 .pds-scale { display: inline-block; width: 96px; height: 12px; }
 .pds-legend em { font-style: normal; }
 .pds-key { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--drc-paper); }
+.pds-key--rise, .pds-key--fall { width: 18px; border-top: 3px solid var(--drc-up); border-radius: 2px; }
+.pds-key--fall { border-top-color: var(--drc-down-fill); margin-left: -4px; }
 .pds-key--up, .pds-key--down { width: 16px; height: 12px; border: 0; background: var(--drc-up); opacity: 0.55; }
 .pds-key--down { background: var(--drc-down-fill); opacity: 0.6; }
 .pds-minis { margin: 0 44px; display: grid; gap: 10px; }

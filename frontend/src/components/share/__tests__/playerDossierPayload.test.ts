@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NbaPlayerBio, NbaPlayerStatsResponse, Player, PlayerGameLogGame } from '../../../types/api'
-import { buildPlayerDossier, playerDossierContentKey, shortGameDay, windowCategories, type BuildPlayerDossierInput } from '../playerDossierPayload'
+import { buildPlayerDossier, playerDossierContentKey, shortGameDay, trendLegs, windowCategories, type BuildPlayerDossierInput } from '../playerDossierPayload'
 import { playerShareMessage } from '../playerShareMessage'
 
 const CATS = ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'TO', 'PTS']
@@ -152,6 +152,28 @@ describe('player dossier payload', () => {
     const six = buildPlayerDossier({ ...input(), games: run.slice(0, 6) })
     expect(six.trends.find((row) => row.cat === 'PTS')?.values).toEqual([30, 40])
     expect(playerDossierContentKey(card)).not.toBe(playerDossierContentKey(six))
+  })
+
+  it('splits a trend line into rising and falling legs, ignoring wobbles', () => {
+    const dirs = (values: number[]) => trendLegs(values).map((leg) => [leg.from, leg.to, leg.dir])
+    // A climb with small dips is one green leg, not a flicker of green and red.
+    expect(dirs([10, 12, 11.5, 14, 13.6, 16, 15.5, 20])).toEqual([[0, 7, 1]])
+    // A real turn is dated at the peak, not where it was confirmed.
+    expect(dirs([10, 14, 18, 20, 19.5, 17, 13, 12])).toEqual([[0, 3, 1], [3, 7, -1]])
+    // Down, up, down: three legs, each starting where the last one ended.
+    expect(dirs([20, 15, 10, 12, 16, 21, 19, 14])).toEqual([[0, 2, -1], [2, 5, 1], [5, 7, -1]])
+    // It opens by wobbling, then falls: the first leg ends on the high it fell from.
+    expect(dirs([10, 10.5, 10.2, 6, 4])).toEqual([[0, 1, 1], [1, 4, -1]])
+    // A late dip too small to be a turn stays in the rising leg.
+    expect(dirs([10, 20, 30, 29])).toEqual([[0, 3, 1]])
+    expect(dirs([5, 5, 5])).toEqual([[0, 2, 0]])
+    expect(dirs([3, 4])).toEqual([[0, 1, 1]])
+    expect(dirs([7])).toEqual([])
+    // Every point belongs to a leg, end to end.
+    const legs = trendLegs([3, 9, 2, 8, 1, 7, 7, 6, 12])
+    expect(legs[0].from).toBe(0)
+    expect(legs[legs.length - 1].to).toBe(8)
+    legs.slice(1).forEach((leg, index) => expect(leg.from).toBe(legs[index].to))
   })
 
   it('counts the games played in every window', () => {

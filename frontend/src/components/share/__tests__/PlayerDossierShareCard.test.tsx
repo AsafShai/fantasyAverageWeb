@@ -158,7 +158,8 @@ describe('PlayerDossierShareCard', () => {
     expect(within(pts).getByText('League 13.6')).toBeInTheDocument()
     expect(within(pts).getByText('+20.4')).toHaveClass('pds-up')
     // Both his games are above it: the line runs over the baseline, the last dot is green.
-    const line = pts.querySelector('polyline')?.getAttribute('points')?.split(' ').map((point) => Number(point.split(',')[1])) ?? []
+    const legs = (tile: HTMLElement) => [...tile.querySelectorAll('.pds-run polyline')]
+    const line = legs(pts).flatMap((leg) => (leg.getAttribute('points') ?? '').split(' ').map((point) => Number(point.split(',')[1])))
     expect(line).toHaveLength(2)
     expect(Math.max(...line)).toBeLessThan(y(pts.querySelector('.pds-league')))
     expect(pts.querySelector('circle')?.getAttribute('fill')).toBe('#4ade80')
@@ -176,7 +177,13 @@ describe('PlayerDossierShareCard', () => {
     expect(usg.querySelector('.pds-league')).toBeNull()
     expect(usg.querySelector('clipPath')).toBeNull()
     expect(within(usg).getByText('No league average')).toBeInTheDocument()
-    expect(usg.querySelector('polyline')?.getAttribute('points')).not.toContain('NaN')
+    expect(legs(usg).map((leg) => leg.getAttribute('points')).join(' ')).not.toContain('NaN')
+    // The line is a ticker: a rising leg is green, a falling one red, a flat one grey, and the last dot follows the last leg.
+    expect(legs(pts).map((leg) => leg.getAttribute('stroke'))).toEqual(['#4ade80'])
+    expect(legs(reb).map((leg) => leg.getAttribute('stroke'))).toEqual(['#ef4444'])
+    expect(legs(usg).map((leg) => leg.getAttribute('stroke'))).toEqual(['#9ca3af'])
+    expect(usg.querySelector('circle')?.getAttribute('fill')).toBe('#9ca3af')
+    expect(within(screen.getByTestId('player-trends-legend')).getByText('Line: rising, falling')).toBeInTheDocument()
     expect(axis(usg)).toEqual(['32', '31'])
     // The legend names the baseline once.
     expect(within(screen.getByTestId('player-trends-legend')).getByText('League average')).toBeInTheDocument()
