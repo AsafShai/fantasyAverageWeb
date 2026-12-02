@@ -172,10 +172,14 @@ function periodAverage(stats: PlayerStats | undefined, cat: string): number | nu
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
+/** "Jr.", "III": a suffix belongs to the surname, it is not one. */
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i
+
 function splitName(name: string): { lead: string; tail: string } {
   const parts = name.trim().split(/\s+/)
   if (parts.length < 2) return { lead: name, tail: '' }
-  return { lead: parts.slice(0, -1).join(' '), tail: parts[parts.length - 1] }
+  const surname = parts.length > 2 && NAME_SUFFIX.test(parts[parts.length - 1]) ? 2 : 1
+  return { lead: parts.slice(0, -surname).join(' '), tail: parts.slice(-surname).join(' ') }
 }
 
 function rosterLabel(player: Player | null): string {

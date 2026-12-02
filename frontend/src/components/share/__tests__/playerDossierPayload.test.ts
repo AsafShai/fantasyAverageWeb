@@ -202,6 +202,19 @@ describe('player dossier payload', () => {
     expect(dossier().ownerTeams).toEqual([])                    // a log with no roster data: nothing to draw
   })
 
+  it('keeps a suffix with the surname', () => {
+    const named = (display_name: string) => {
+      const card = buildPlayerDossier({ ...input(), bio: { ...bio, display_name } })
+      return [card.nameLead, card.nameTail]
+    }
+    expect(named('Kelly Oubre Jr.')).toEqual(['Kelly', 'Oubre Jr.'])
+    expect(named('Jaime Jaquez Jr.')).toEqual(['Jaime', 'Jaquez Jr.'])
+    expect(named('Robert Williams III')).toEqual(['Robert', 'Williams III'])
+    expect(named('Shai Gilgeous-Alexander')).toEqual(['Shai', 'Gilgeous-Alexander'])
+    expect(named('Karl-Anthony Towns')).toEqual(['Karl-Anthony', 'Towns'])
+    expect(named('Nene')).toEqual(['Nene', ''])
+  })
+
   it('counts the games played in every window', () => {
     const base = input()
     const periods = base.periods.map((period) => (
