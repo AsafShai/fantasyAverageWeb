@@ -50,6 +50,18 @@
 .pds-section i { flex: 1; height: 2px; background: var(--drc-line); }
 .pds-section span { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
 
+/* Season categories: one row, a top rule in the color of the stat's z */
+.pds-tiles { padding: 0 44px; display: grid; gap: 10px; }
+.pds-tile { min-width: 0; background: var(--drc-panel); border-top: 6px solid var(--pds-fill, var(--drc-mute)); padding: 12px 14px 14px; display: flex; flex-direction: column; white-space: nowrap; }
+.pds-tile header { display: flex; justify-content: space-between; align-items: baseline; }
+.pds-tile header b { font-size: 19px; font-weight: 700; letter-spacing: 0.1em; color: var(--drc-mute); }
+.pds-tile header span { font-size: 19px; font-weight: 700; color: var(--drc-paper); }
+.pds-tile strong { margin-top: 8px; font-family: var(--drc-display); font-size: 38px; line-height: 1; font-weight: 400; }
+.pds-tile em { margin-top: 6px; font-style: normal; font-size: 23px; line-height: 1; font-weight: 700; color: var(--pds-tone, var(--drc-mute)); }
+.pds-zbar { position: relative; height: 8px; margin-top: 10px; background: var(--drc-strip); }
+.pds-zbar i { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--drc-mute); }
+.pds-zbar b { position: absolute; top: 0; bottom: 0; background: var(--pds-fill, var(--drc-mute)); }
+
 /* Windows: a period per column, its rank the headline */
 .pds-windows { margin: 0 44px; background: var(--drc-panel); }
 .pds-win-head, .pds-win-row { display: grid; grid-template-columns: 96px repeat(4, minmax(0, 1fr)); }
@@ -63,10 +75,8 @@
 .pds-win-head > .pds-win-best { background: var(--drc-up); color: var(--drc-ink); }
 .pds-win-best small, .pds-win-best em, .pds-win-head .pds-win-best p span { color: var(--drc-ink); }
 .pds-win-row { border-top: 2px solid var(--drc-ink); align-items: stretch; }
-.pds-win-row > b { align-self: center; padding-left: 20px; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: var(--drc-mute); }
-.pds-win-row span { border-left: 2px solid var(--drc-ink); padding: 8px 20px; display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
-.pds-win-row span b { font-family: var(--drc-display); font-weight: 400; font-size: 32px; line-height: 1.1; }
-.pds-win-row span i { font-style: normal; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; }
+.pds-win-row b { align-self: center; padding-left: 20px; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: var(--drc-mute); }
+.pds-win-row span { border-left: 2px solid var(--drc-ink); padding: 7px 20px; font-family: var(--drc-display); font-size: 30px; line-height: 1.1; white-space: nowrap; }
 
 /* Last games: a bar a game, its day and opponent under it */
 .pds-chart { margin: 0 44px; background: var(--drc-panel); padding: 14px 20px 10px; }
