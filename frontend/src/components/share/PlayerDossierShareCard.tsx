@@ -71,18 +71,9 @@ function ZBar({ z }: { z: number | null }) {
   )
 }
 
-/** The strongest and the weakest category, when the two are really apart. */
-function standouts(tiles: DossierCatTile[]): { best: string | null; worst: string | null } {
-  const scored = tiles.filter((tile) => tile.z != null) as (DossierCatTile & { z: number })[]
-  if (scored.length < 3) return { best: null, worst: null }
-  const best = scored.reduce((a, b) => (b.z > a.z ? b : a))
-  const worst = scored.reduce((a, b) => (b.z < a.z ? b : a))
-  return { best: best.z > 0 ? best.cat : null, worst: worst.z < 0 ? worst.cat : null }
-}
-
-function CategoryTile({ tile, mark }: { tile: DossierCatTile; mark: 'best' | 'worst' | null }) {
+function CategoryTile({ tile }: { tile: DossierCatTile }) {
   return (
-    <div className={`pds-tile ${toneClass(tile.z)}${mark ? ` pds-tile--${mark}` : ''}`}>
+    <div className={`pds-tile ${toneClass(tile.z)}`}>
       <header>
         <b>{tile.cat}</b>
         <span>{tile.rank == null ? '—' : `#${tile.rank}`}</span>
@@ -176,7 +167,6 @@ function Section({ title, note }: { title: string; note: string }) {
 }
 
 export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareCardProps) {
-  const marks = standouts(dossier.tiles)
   const columns = dossier.tiles.length > 10 ? Math.ceil(dossier.tiles.length / 2) : dossier.tiles.length
   const surname = dossier.nameTail || dossier.nameLead
   const gameCount = dossier.games.length
@@ -231,11 +221,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
           <Section title="Season categories" note="Per game · league rank · z vs the pool" />
           <div className="pds-tiles" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
             {dossier.tiles.map((tile) => (
-              <CategoryTile
-                key={tile.cat}
-                tile={tile}
-                mark={tile.cat === marks.best ? 'best' : tile.cat === marks.worst ? 'worst' : null}
-              />
+              <CategoryTile key={tile.cat} tile={tile} />
             ))}
           </div>
         </>

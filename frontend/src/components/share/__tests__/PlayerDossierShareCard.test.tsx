@@ -100,11 +100,10 @@ describe('PlayerDossierShareCard', () => {
     expect(screen.getByText(/Nov 1 – Nov 3/)).toBeInTheDocument()
   })
 
-  it('paints the strongest and the weakest season category', () => {
+  it('marks every season category with its z tone and paints none solid', () => {
     const { container } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
-    expect(container.querySelector('.pds-tile--best')?.textContent).toContain('PTS')
-    expect(container.querySelector('.pds-tile--worst')?.textContent).toContain('REB')
-    expect(container.querySelectorAll('.pds-tile--best, .pds-tile--worst')).toHaveLength(2)
+    const tiles = [...container.querySelectorAll('.pds-tile')]
+    expect(tiles.map((tile) => tile.className)).toEqual(['pds-tile pds-up', 'pds-tile pds-up', 'pds-tile pds-down'])
   })
 
   it('colors the season z by its sign and lists the position ranks', () => {
