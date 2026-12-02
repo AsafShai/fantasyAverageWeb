@@ -226,19 +226,20 @@ describe('PlayerDossierShareCard', () => {
     // A faint dotted rule runs up each chart where he changed teams: once here, between games five and six.
     const moves = [...pts.querySelectorAll('.pds-moves line')]
     expect(moves).toHaveLength(1)
-    expect(moves[0].getAttribute('stroke-dasharray')).toBe('2 3')
+    expect(moves[0].getAttribute('stroke-dasharray')).toBe('3 3')
+    expect(moves[0].getAttribute('stroke')).toBe('#9ca3af')
     const points = [...pts.querySelectorAll('.pds-run polyline:not(.pds-warm)')].flatMap((leg) => (leg.getAttribute('points') ?? '').split(' ').map((point) => Number(point.split(',')[0])))
     const xs = [...new Set(points)].sort((a, b) => a - b)                    // games five, six and seven
     expect(Number(moves[0].getAttribute('x1'))).toBeGreaterThan(xs[0])
     expect(Number(moves[0].getAttribute('x1'))).toBeLessThan(xs[1])
     expect(chart.querySelectorAll('.pds-moves line')).toHaveLength(1)        // and once in the last games
-    // Picked up from free agency, or dropped to it, is no trade: the band shows it, no rule is drawn.
+    // Picked up from free agency, or dropped to it, is marked like a trade: a rule at every change of hands.
     const pickedUp = [null, null, null, 'LA', 'LA', null, 'MT']
     rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: pickedUp, games: [{ ...dossier.games[0], owner: null }, dossier.games[1]] }} />)
     const tile = screen.getByTestId('player-trends').children[0]
     expect([...tile.querySelectorAll('.pds-owners rect')].map((rect) => rect.getAttribute('fill'))).toEqual(['#4b5563', '#fbbf24', '#4b5563', '#a78bfa'])
-    expect(tile.querySelectorAll('.pds-moves line')).toHaveLength(0)
-    expect(screen.getByTestId('player-form').querySelectorAll('.pds-moves line')).toHaveLength(0)
+    expect(tile.querySelectorAll('.pds-moves line')).toHaveLength(3)          // FA to LA, LA to FA, FA to MT
+    expect(screen.getByTestId('player-form').querySelectorAll('.pds-moves line')).toHaveLength(1)
     expect(within(screen.getByTestId('player-owners')).getByText('Free agent')).toBeInTheDocument()
     // A stat whose points do not line up with the games gets no band; a never-rostered player, none at all.
     rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: ['LA', 'LA', 'MT'] }} />)
