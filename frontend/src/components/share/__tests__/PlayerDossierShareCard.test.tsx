@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { zScoreHeatColor } from '../../../utils/colorUtils'
 import type { PlayerDossier } from '../playerDossierPayload'
 import { PlayerDossierLoadingCard, PlayerDossierShareCard } from '../PlayerDossierShareCard'
 
@@ -32,6 +33,15 @@ const dossier: PlayerDossier = {
     { cat: 'REB', value: '4.1', z: -0.3, rank: 190 },
   ],
   windowCats: ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'],
+  windows: [{
+    cat: 'PTS',
+    cells: [
+      { value: '32.1', z: 0.1 },
+      { value: '36.4', z: 2.4 },
+      { value: '34.2', z: 0 },
+      { value: '31.0', z: -2.2 },
+    ],
+  }],
   games: [
     { date: '2026-11-01', z: 1.4, label: 'Nov 1', matchup: 'vs DEN' },
     { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL' },
@@ -42,19 +52,23 @@ const dossier: PlayerDossier = {
     { cat: 'FG%', values: [40, 62.5], recent: '51.9%', level: 51.9, league: 46.8, delta: 5.1, percent: true },
     { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, percent: false },
   ],
+  seasonGames: 19,
+  seasonRange: 'Oct 22 – Nov 3',
   gamesRange: 'Nov 1 – Nov 3',
   asOf: 'Nov 3',
 }
 
 describe('PlayerDossierShareCard', () => {
-  it('keeps the windows to their header: rank, z and games played, no stat rows', () => {
+  it('shows every window: rank, z and games played up top, each stat average colored by its z', () => {
     render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
     const windows = screen.getByTestId('player-windows')
     expect(within(windows).getByText('#2')).toBeInTheDocument()
     expect(within(windows).getByText('Z +2.41')).toBeInTheDocument()
     expect(windows.querySelectorAll('.pds-win-head > div')).toHaveLength(4)
-    expect(windows.querySelector('.pds-win-row')).toBeNull()
-    expect(within(windows).queryByText('PTS')).not.toBeInTheDocument()
+    expect(within(windows).getByText('PTS')).toBeInTheDocument()
+    expect(within(windows).getByText('36.4')).toHaveStyle({ color: zScoreHeatColor(2.4) })
+    expect(within(windows).getByText('31.0')).toHaveStyle({ color: zScoreHeatColor(-2.2) })
+    expect(within(windows).queryByText('TO')).not.toBeInTheDocument()
     expect(screen.queryByText('Fantasy tenure')).not.toBeInTheDocument()
     expect(screen.queryByText(/proj/)).not.toBeInTheDocument()
   })
@@ -168,6 +182,9 @@ describe('PlayerDossierShareCard', () => {
     expect(axis(usg)).toEqual(['32', '31'])
     // The legend names the baseline once.
     expect(within(screen.getByTestId('player-trends-legend')).getByText('League average')).toBeInTheDocument()
+    // And the section says it is the whole season, not the last games.
+    expect(screen.getByText('Season, game by game')).toBeInTheDocument()
+    expect(screen.getByText(/Oct 22 – Nov 3 · 19 games/)).toBeInTheDocument()
   })
 
   it('leaves the strip out when there is nothing to chart', () => {

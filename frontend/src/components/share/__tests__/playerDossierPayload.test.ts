@@ -86,6 +86,10 @@ describe('player dossier payload', () => {
     expect(card.tiles.find((tile) => tile.cat === 'PTS')?.value).toBe('30.0')
     expect(card.tiles.find((tile) => tile.cat === 'PTS')?.z).toBeGreaterThan(0.5)
     expect(Math.abs(card.tiles.find((tile) => tile.cat === 'FG%')?.z ?? 1)).toBeLessThan(0.05)
+    expect(card.windows.map((row) => row.cat)).toEqual(['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'])
+    const pts = card.windows.find((row) => row.cat === 'PTS')
+    expect(pts?.cells.map((cell) => cell.value)).toEqual(['30.0', '25.0', '20.0', '40.0'])   // season, 30, 15, 7
+    expect(pts?.cells.every((cell) => (cell.z ?? 0) > 0.5)).toBe(true)
     expect(card.periods.map((period) => period.key)).toEqual(['season', 'last_30', 'last_15', 'last_7'])
     expect(card.periods.map((period) => period.rank)).toEqual([1, 1, 1, 1])
     expect(card.periods[0].totalZ).not.toBeNull()
@@ -116,7 +120,9 @@ describe('player dossier payload', () => {
   it('charts every stat game by game in its own units, with the league average as the baseline', () => {
     const older = { ...game, game_id: 'g0', game_date: '2026-11-10', pts: 10, reb: 4, minutes: 30, usg: 28, fgm: 4, fga: 16, ftm: 0, fta: 0 }
     const sat = { ...game, game_id: 'gx', game_date: '2026-11-15', minutes: 0, usg: null }
-    const card = buildPlayerDossier({ ...input(), games: [older, sat, { ...game, usg: 34 }] })
+    const lastYear = { ...game, game_id: 'gp', game_date: '2025-12-01', season: '2025', pts: 99, usg: 50 }
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...game, game_id: `m${i}`, game_date: `2026-10-${String(i + 1).padStart(2, '0')}`, pts: 20 }))
+    const card = buildPlayerDossier({ ...input(), games: [lastYear, older, sat, { ...game, usg: 34 }] })
     // FT%: one night with free throws out of two is a single point, not a trend.
     expect(card.trends.map((row) => row.cat)).toEqual(['FG%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS', 'MIN', 'USG'])
     const by = Object.fromEntries(card.trends.map((row) => [row.cat, row]))
@@ -136,6 +142,12 @@ describe('player dossier payload', () => {
     expect(by.MIN.league).toBeCloseTo(30, 6)
     expect(by.USG.values).toEqual([28, 34])
     expect(by.USG.league).toBe(20)
+    expect([card.seasonGames, card.seasonRange]).toEqual([2, 'Nov 10 – Nov 20'])   // last season's game is not this season's
+    // The whole season, not only the 15 games of the chart above.
+    const full = buildPlayerDossier({ ...input(), games: [...many, game] })
+    expect(full.games).toHaveLength(15)
+    expect(full.trends.find((row) => row.cat === 'PTS')?.values).toHaveLength(21)
+    expect([full.seasonGames, full.seasonRange]).toEqual([21, 'Oct 1 – Nov 20'])
     const one = buildPlayerDossier({ ...input(), games: [game] })
     expect(one.trends).toEqual([])                              // one game is not a trend
     expect(playerDossierContentKey(card)).not.toBe(playerDossierContentKey(one))

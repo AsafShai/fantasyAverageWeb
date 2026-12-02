@@ -51,6 +51,17 @@ export interface DossierCatTile {
   rank: number | null
 }
 
+export interface DossierWindowCell {
+  value: string
+  /** Category z-score for this window. Positive is good. */
+  z: number | null
+}
+
+export interface DossierWindowRow {
+  cat: string
+  cells: DossierWindowCell[]
+}
+
 export interface DossierGamePoint {
   date: string
   z: number
@@ -60,7 +71,7 @@ export interface DossierGamePoint {
   matchup: string
 }
 
-/** One stat over the charted games, oldest first, in its own units. */
+/** One stat over every game he played this season, oldest first, in its own units. */
 export interface DossierTrend {
   /** "PTS", "FG%", "MIN", "USG". */
   cat: string
@@ -102,9 +113,13 @@ export interface PlayerDossier {
   periods: DossierPeriodHeader[]
   tiles: DossierCatTile[]
   windowCats: string[]
+  windows: DossierWindowRow[]
   games: DossierGamePoint[]
-  /** The league's categories, then his minutes and usage, game by game over the same games. */
+  /** The league's categories, then his minutes and usage, game by game over the season. */
   trends: DossierTrend[]
+  /** How many games the trends cover, and their first to last day ("Oct 22 – Dec 1"). */
+  seasonGames: number
+  seasonRange: string
   /** First to last day of the charted games: "Nov 2 – Dec 1". Empty with no games. */
   gamesRange: string
   /** Day of his latest charted game: "Dec 1". Empty with no games. */
@@ -285,7 +300,7 @@ function trend(cat: string, values: number[], level: number, league: number | nu
 }
 
 /** Every league category in its own units, game by game, then his minutes and
- * usage. The baseline of each is the league's average: the mean of the same
+ * usage, over the season. The baseline of each is the league's average: the mean of the same
  * pool his z-scores are measured against. A percentage's average is makes over
  * attempts across the games, never a mean of nightly rates; a night with no
  * attempts has no point. */
@@ -328,6 +343,14 @@ export function shortGameDay(date: string): string {
   if (!match) return date
   const month = MONTHS[Number(match[2]) - 1]
   return month ? `${month} ${Number(match[3])}` : date
+}
+
+/** "Nov 2 – Dec 1" from a run of day labels; one day alone, nothing for none. */
+function dayRange(labels: string[]): string {
+  if (labels.length === 0) return ''
+  const first = labels[0]
+  const last = labels[labels.length - 1]
+  return first === last ? first : `${first} – ${last}`
 }
 
 function gameMatchup(game: PlayerGameLogGame): string {
@@ -418,8 +441,21 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     rank: seasonPlayers.length ? categoryPlace(seasonPlayers, Number(input.playerId), cat, reverse.has(cat)) : null,
   }))
 
+  const windows: DossierWindowRow[] = windowCats.map((cat) => ({
+    cat,
+    cells: DOSSIER_PERIODS.map((key) => {
+      const bundle = input.periods.find((period) => period.key === key)
+      const value = periodAverage(bundle?.stats?.averages, cat)
+      const z = summaries.get(key)?.zScores[cat] ?? null
+      return { value: formatDossierStat(cat, value), z: value == null ? null : z }
+    }),
+  }))
+
   const pool = seasonPlayers.length ? referencePool(seasonPlayers, windowCats, reverse) : []
   const played = input.games ? lastPlayed(input.games) : []
+  // The season of his latest game: the log can reach back into earlier ones.
+  const logSeason = played.length ? played[played.length - 1].season : ''
+  const seasonLog = input.games ? lastPlayed(input.games.filter((game) => game.season === logSeason), Infinity) : []
   const games = pool.length >= 2
     ? played.map((game) => ({
       date: game.game_date,
@@ -448,13 +484,12 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     periods,
     tiles,
     windowCats,
+    windows,
     games,
-    trends: games.length ? buildTrends(played, windowCats, pool) : [],
-    gamesRange: games.length === 0
-      ? ''
-      : games.length === 1 || games[0].label === games[games.length - 1].label
-        ? games[0].label
-        : `${games[0].label} – ${games[games.length - 1].label}`,
+    trends: buildTrends(seasonLog, windowCats, pool),
+    seasonGames: seasonLog.length,
+    seasonRange: dayRange(seasonLog.map((game) => shortGameDay(game.game_date))),
+    gamesRange: dayRange(games.map((game) => game.label)),
     asOf: games.length ? games[games.length - 1].label : '',
   }
 }
@@ -465,6 +500,7 @@ export function playerDossierContentKey(dossier: PlayerDossier): string {
     dossier.heroRank,
     dossier.heroZ,
     dossier.periods.map((period) => `${period.rank ?? ''}:${period.totalZ ?? ''}:${period.gp ?? ''}`).join(','),
+    dossier.windows.map((row) => row.cells.map((cell) => `${cell.value}:${cell.z ?? ''}`).join(',')).join('|'),
     dossier.games.map((game) => `${game.date}:${game.matchup}:${game.z.toFixed(2)}`).join(','),
     dossier.trends.map((row) => `${row.cat}:${row.recent}:${row.league?.toFixed(2) ?? ''}:${row.values.map((value) => value.toFixed(1)).join(' ')}`).join(','),
   ].join('#')

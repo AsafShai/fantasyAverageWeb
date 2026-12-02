@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { DossierCatTile, DossierGamePoint, DossierPeriodHeader, DossierTrend, PlayerDossier } from './playerDossierPayload'
 import { signedDossierZ } from './playerDossierPayload'
+import { zScoreHeatColor } from '../../utils/colorUtils'
 import './DailyRecapShareCard.css'
 import './PlayerDossierShareCard.css'
 
@@ -49,6 +50,14 @@ function nameSize(text: string): number {
   if (text.length > 20) return 76
   if (text.length > 15) return 96
   return 124
+}
+
+/** The window cell's wash: its z as a tint, so a row reads at a glance. */
+function heatWash(z: number | null): CSSProperties {
+  if (z == null) return {}
+  const strength = Math.min(Math.abs(z), Z_CAP) / Z_CAP
+  const rgb = z >= 0 ? '74, 222, 128' : '239, 68, 68'
+  return { color: zScoreHeatColor(z), background: `rgba(${rgb}, ${(0.04 + strength * 0.2).toFixed(3)})` }
 }
 
 function ZBar({ z }: { z: number | null }) {
@@ -161,7 +170,7 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
   )
 }
 
-/** One stat over the same games as the chart above, in its own units: the
+/** One stat over his season, in its own units: the
  * line is the stat game by game, the solid baseline the league's average for
  * it, green where he is above it and red where he is below. The axis runs
  * over his own range (the baseline included), opened to whole numbers. */
@@ -209,7 +218,7 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
             <text className="pds-league-mark" x={axis - 7} y={base + 5} textAnchor="end" fill="#f3f4f6" fontSize={14} fontWeight={700}>{trend.league.toFixed(1)}</text>
           </>
         )}
-        <polyline points={points} fill="none" stroke="#60a5fa" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        <polyline points={points} fill="none" stroke="#60a5fa" strokeWidth={trend.values.length > 30 ? 1.8 : 2.5} strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={x(last)} cy={y(trend.values[last])} r={4.5} fill={trend.league == null ? '#60a5fa' : trend.values[last] < trend.league ? DOWN : UP} />
       </svg>
       <footer>
@@ -293,11 +302,20 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
 
       {dossier.periods.length > 0 && (
         <>
-          <Section title="Windows" note="Rank, z and games played for the period" />
+          <Section title="Windows" note="Rank, z and games played for the period · color follows the stat's z" />
           <div className="pds-windows" data-testid="player-windows">
             <div className="pds-win-head">
+              <span />
               {dossier.periods.map((period) => <PeriodHead key={period.key} period={period} />)}
             </div>
+            {dossier.windows.map((row) => (
+              <div key={row.cat} className="pds-win-row">
+                <b>{row.cat}</b>
+                {row.cells.map((cell, index) => (
+                  <span key={index} style={heatWash(cell.z)}>{cell.value}</span>
+                ))}
+              </div>
+            ))}
           </div>
         </>
       )}
@@ -311,19 +329,23 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
           <div className="pds-chart" data-testid="player-form">
             <FormChart games={dossier.games} seasonZ={dossier.periods.find((period) => period.key === 'season')?.totalZ ?? null} />
           </div>
-          {dossier.trends.length > 0 && (
-            <>
-              <div className="pds-legend" data-testid="player-trends-legend">
-                <b>{`The same ${gameCount} games, stat by stat · the big number is his average over them`}</b>
-                <span><i className="pds-key pds-key--league" />League average</span>
-                <span><i className="pds-key pds-key--up" />Above it</span>
-                <span><i className="pds-key pds-key--down" />Below it</span>
-              </div>
-              <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
-                {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} />)}
-              </div>
-            </>
-          )}
+        </>
+      )}
+
+      {dossier.trends.length > 0 && (
+        <>
+          <Section
+            title="Season, game by game"
+            note={`${dossier.seasonRange} · ${dossier.seasonGames} games · the big number is his average over them`}
+          />
+          <div className="pds-legend" data-testid="player-trends-legend">
+            <span><i className="pds-key pds-key--league" />League average</span>
+            <span><i className="pds-key pds-key--up" />Above it</span>
+            <span><i className="pds-key pds-key--down" />Below it</span>
+          </div>
+          <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
+            {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} />)}
+          </div>
         </>
       )}
 
