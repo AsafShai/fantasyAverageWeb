@@ -61,6 +61,16 @@ class TestResponseBuilder:
         assert first_ranking.pts == 115.3, "Cell values should be the actual stat, not the category rank"
         assert first_ranking.category_ranks['FG%'] == 2, "category_ranks should carry the rank-in-category"
 
+    def test_build_rankings_response_keeps_tied_half_ranks(self, response_builder, sample_averages_df, sample_rankings_df):
+        """A tie in a category scores the averaged rank (e.g. 2.5). The cell must show
+        that same value, or the category cells stop adding up to TOTAL_POINTS."""
+        ranked = sample_rankings_df.with_columns(pl.Series('STL', [2.5, 2.5, 1.0]))
+        result = response_builder.build_rankings_response(sample_averages_df, sample_averages_df, ranked, ranked)
+
+        for rankings in (result.averages_rankings, result.totals_rankings):
+            stl = {r.team.team_id: r.category_ranks['STL'] for r in rankings}
+            assert stl == {1: 2.5, 2: 2.5, 3: 1.0}
+
     def test_build_rankings_response_custom_sorting(self, response_builder, sample_averages_df, sample_rankings_df):
         """Test build_rankings_response with custom sorting by PTS descending"""
         result = response_builder.build_rankings_response(sample_averages_df, sample_averages_df, sample_rankings_df, sample_rankings_df, sort_by='PTS', order='desc')

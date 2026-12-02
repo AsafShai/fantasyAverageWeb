@@ -27,7 +27,7 @@ class TeamDetail(LiveAware):
     shot_chart: ShotChartStats
     raw_averages: TeamAverageStats
     ranking_stats: RankingStats
-    category_ranks: Dict[str, int]
+    category_ranks: Dict[str, float]
     slot_usage: Dict[str, SlotUsage]
     data_date: Optional[date] = None
     actual_start: Optional[date] = None

@@ -240,7 +240,7 @@ class LeagueService:
         # One common dtype like pandas' .values (int GP next to float stats -> float)
         return averages_df.select(categories_with_gp).to_numpy().tolist()
 
-    def _extract_ranks_data(self, rankings_df, averages_df, categories: Optional[List[str]] = None) -> List[List[int]]:
+    def _extract_ranks_data(self, rankings_df, averages_df, categories: Optional[List[str]] = None) -> List[List[float]]:
         """Extract rank data for each team and category. categories defaults to RANKING_CATEGORIES."""
         from app.utils.constants import RANKING_CATEGORIES
         categories = categories or RANKING_CATEGORIES
@@ -248,7 +248,7 @@ class LeagueService:
         team_id_to_ranks = {}
         for row in rankings_df.iter_rows(named=True):
             team_id = int(row['team_id'])
-            ranks = [int(row[cat]) for cat in categories]
+            ranks = [float(row[cat]) for cat in categories]
             ranks.append(0)
             team_id_to_ranks[team_id] = ranks
 
