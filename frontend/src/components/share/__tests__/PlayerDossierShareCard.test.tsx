@@ -42,10 +42,10 @@ const dossier: PlayerDossier = {
     { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL' },
   ],
   trends: [
-    { cat: 'PTS', values: [30, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, impact: false, note: null, z: 3.02 },
-    { cat: 'REB', values: [5, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, impact: false, note: null, z: -0.38 },
-    { cat: 'FG%', values: [-0.7, 2.5], recent: '51.9%', level: 0.9, league: 0, delta: 5.1, impact: true, note: 'League 46.8%', z: 1.21 },
-    { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, impact: false, note: null, z: null },
+    { cat: 'PTS', values: [30, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, percent: false, z: 3.02 },
+    { cat: 'REB', values: [5, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, percent: false, z: -0.38 },
+    { cat: 'FG%', values: [40, 51.9], recent: '51.9%', level: 51.9, league: 46.8, delta: 5.1, percent: true, z: 1.21 },
+    { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, percent: false, z: null },
   ],
   seasonGames: 19,
   seasonRange: 'Oct 22 – Nov 3',
@@ -166,14 +166,12 @@ describe('PlayerDossierShareCard', () => {
     expect(within(reb).getByText('−0.4')).toHaveClass('pds-down')
     expect(reb.querySelector('circle')?.getAttribute('fill')).toBe('#ef4444')
     expect(y(reb.querySelector('.pds-league'))).toBeLessThan(y(reb.querySelector('circle'), 'cy'))
-    // A shooting category: the big number stays his percentage; the chart is makes above a
-    // league-average shooter (baseline 0); every number on the tile is a percentage.
+    // A percentage reads with its sign, on an axis of percentages around the league's rate.
     expect(within(fg).getByText('51.9%')).toHaveStyle({ color: zScoreHeatColor(1.21) })
     expect(within(fg).getByText('League 46.8%')).toBeInTheDocument()
     expect(within(fg).getByText('+5.1')).toHaveClass('pds-up')                   // percentage points over the league
-    expect(fg.querySelector('.pds-league-mark')?.textContent).toBe('0')
-    expect(axis(fg)).toEqual(['+3', '−1'])
-    expect(within(screen.getByTestId('player-trends-legend')).getByText(/makes above a league-average shooter/)).toBeInTheDocument()
+    expect(fg.querySelector('.pds-league-mark')?.textContent).toBe('46.8')
+    expect(axis(fg)).toEqual(['52', '40'])
     // No league average: no baseline, no green or red, and a flat run still draws.
     expect(usg.querySelector('.pds-league')).toBeNull()
     expect(usg.querySelector('clipPath')).toBeNull()
@@ -187,8 +185,8 @@ describe('PlayerDossierShareCard', () => {
     expect(within(scale).getByText('−2.5 to +2.5')).toBeInTheDocument()
     expect(scale.querySelector('.pds-scale')?.getAttribute('style')).toContain('linear-gradient')
     // And the section says it is the whole season, not the last games.
-    expect(screen.getByText('Season, game by game')).toBeInTheDocument()
-    expect(screen.getByText(/Oct 22 – Nov 3 · 19 games/)).toBeInTheDocument()
+    expect(screen.getByText('Season per night')).toBeInTheDocument()
+    expect(screen.getByText(/Oct 22 – Nov 3 · 19 games · 5-game moving average · big number: season average/)).toBeInTheDocument()
   })
 
   it('leaves the strip out when there is nothing to chart', () => {
