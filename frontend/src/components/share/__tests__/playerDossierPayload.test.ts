@@ -119,8 +119,7 @@ describe('player dossier payload', () => {
     const lastYear = { ...game, game_id: 'gp', game_date: '2025-12-01', season: '2025', pts: 99, usg: 50 }
     const many = Array.from({ length: 20 }, (_, i) => ({ ...game, game_id: `m${i}`, game_date: `2026-10-${String(i + 1).padStart(2, '0')}`, pts: 20 }))
     const card = buildPlayerDossier({ ...input(), games: [lastYear, older, sat, { ...game, usg: 34 }] })
-    // FT%: one night with free throws out of two is a single point, not a trend.
-    expect(card.trends.map((row) => row.cat)).toEqual(['FG%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS', 'MIN', 'USG'])
+    expect(card.trends.map((row) => row.cat)).toEqual(['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS', 'MIN', 'USG'])
     const by = Object.fromEntries(card.trends.map((row) => [row.cat, row]))
     expect(by.PTS.values).toEqual([10, 40])                     // the stat itself, oldest first; the night he sat left out
     expect(by.PTS.recent).toBe('25.0')
@@ -131,12 +130,17 @@ describe('player dossier payload', () => {
     expect([by.MIN.z, by.USG.z]).toEqual([null, null])
     expect(by.REB.league).toBeCloseTo(5, 6)
     expect(by.REB.values).toEqual([4, 6])
-    // A percentage: the night's rate per game, makes over attempts for the average.
-    expect(by['FG%'].values[0]).toBeCloseTo(25, 6)
-    expect(by['FG%'].values[1]).toBeCloseTo(58.33, 1)
-    expect(by['FG%'].recent).toBe('45.0%')                      // 18 of 40, not the mean of 25 and 58.3
-    expect(by['FG%'].league).toBeCloseTo(50, 6)
-    expect(by['FG%'].percent).toBe(true)
+    // A shooting category: makes above the league's rate on his attempts (the pool shoots 50% and 80%).
+    expect(by['FG%'].values[0]).toBeCloseTo(4 - 0.5 * 16, 6)    // 4 of 16: four makes under an average shooter
+    expect(by['FG%'].values[1]).toBeCloseTo(14 - 0.5 * 24, 6)   // 14 of 24: two over
+    expect(by['FG%'].recent).toBe('−1.0')
+    expect(by['FG%'].league).toBe(0)
+    expect(by['FG%'].impact).toBe(true)
+    expect(by['FG%'].note).toBe('45.0% · league 50.0%')         // 18 of 40, not the mean of 25 and 58.3
+    // A night with no free throws is a zero, not a hole: it is neither over nor under.
+    expect(by['FT%'].values[0]).toBe(0)
+    expect(by['FT%'].values[1]).toBeCloseTo(10 - 0.8 * 11, 6)
+    expect(by.PTS.impact).toBe(false)
     expect(by.MIN.values).toEqual([30, 36])
     expect(by.MIN.league).toBeCloseTo(30, 6)
     expect(by.USG.values).toEqual([28, 34])

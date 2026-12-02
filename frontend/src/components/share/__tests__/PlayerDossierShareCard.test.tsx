@@ -42,10 +42,10 @@ const dossier: PlayerDossier = {
     { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL' },
   ],
   trends: [
-    { cat: 'PTS', values: [30, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, percent: false, z: 3.02 },
-    { cat: 'REB', values: [5, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, percent: false, z: -0.38 },
-    { cat: 'FG%', values: [40, 62.5], recent: '51.9%', level: 51.9, league: 46.8, delta: 5.1, percent: true, z: 1.21 },
-    { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, percent: false, z: null },
+    { cat: 'PTS', values: [30, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, impact: false, note: null, z: 3.02 },
+    { cat: 'REB', values: [5, 3], recent: '4.0', level: 4, league: 4.4, delta: -0.4, impact: false, note: null, z: -0.38 },
+    { cat: 'FG%', values: [-0.7, 2.5], recent: '+0.9', level: 0.9, league: 0, delta: 0.9, impact: true, note: '51.9% · league 46.8%', z: 1.21 },
+    { cat: 'USG', values: [31, 31], recent: '31.0', level: 31, league: null, delta: null, impact: false, note: null, z: null },
   ],
   seasonGames: 19,
   seasonRange: 'Oct 22 – Nov 3',
@@ -166,9 +166,14 @@ describe('PlayerDossierShareCard', () => {
     expect(within(reb).getByText('−0.4')).toHaveClass('pds-down')
     expect(reb.querySelector('circle')?.getAttribute('fill')).toBe('#ef4444')
     expect(y(reb.querySelector('.pds-league'))).toBeLessThan(y(reb.querySelector('circle'), 'cy'))
-    // A percentage reads with its sign.
-    expect(within(fg).getByText('51.9%')).toBeInTheDocument()
-    expect(within(fg).getByText('League 46.8%')).toBeInTheDocument()
+    // A shooting category: makes above a league-average shooter, signed, baseline 0,
+    // the percentages underneath and no second difference beside them.
+    expect(within(fg).getByText('+0.9')).toBeInTheDocument()
+    expect(within(fg).getByText('51.9% · league 46.8%')).toBeInTheDocument()
+    expect(fg.querySelector('.pds-league-mark')?.textContent).toBe('0')
+    expect(axis(fg)).toEqual(['+3', '−1'])
+    expect(fg.querySelector('footer em')).toBeNull()
+    expect(within(screen.getByTestId('player-trends-legend')).getByText(/makes above a league-average shooter/)).toBeInTheDocument()
     // No league average: no baseline, no green or red, and a flat run still draws.
     expect(usg.querySelector('.pds-league')).toBeNull()
     expect(usg.querySelector('clipPath')).toBeNull()
