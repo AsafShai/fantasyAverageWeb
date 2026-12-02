@@ -185,8 +185,8 @@ describe('PlayerDossierShareCard', () => {
     expect(within(scale).getByText('−2.5 to +2.5')).toBeInTheDocument()
     expect(scale.querySelector('.pds-scale')?.getAttribute('style')).toContain('linear-gradient')
     // And the section says it is the whole season, not the last games.
-    expect(screen.getByText('Season, 5-game average')).toBeInTheDocument()
-    expect(screen.getByText(/Oct 22 – Nov 3 · 19 games · each point: his last 5 games · big number: season average/)).toBeInTheDocument()
+    expect(screen.getByText('Season per night')).toBeInTheDocument()
+    expect(screen.getByText(/Oct 22 – Nov 3 · 19 games · 5-game moving average · big number: season average/)).toBeInTheDocument()
   })
 
   it('leaves the strip out when there is nothing to chart', () => {
