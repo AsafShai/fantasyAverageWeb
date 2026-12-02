@@ -84,7 +84,7 @@
 .pds-mini { min-width: 0; background: var(--drc-panel); padding: 12px 14px 12px; display: flex; flex-direction: column; white-space: nowrap; }
 .pds-mini header, .pds-mini footer { display: flex; justify-content: space-between; align-items: baseline; }
 .pds-mini header b { font-size: 19px; font-weight: 700; letter-spacing: 0.1em; color: var(--drc-mute); }
-.pds-mini header strong { font-family: var(--drc-display); font-weight: 400; font-size: 34px; line-height: 1; color: var(--pds-fill, var(--drc-paper)); }
+.pds-mini header strong { font-family: var(--drc-display); font-weight: 400; font-size: 34px; line-height: 1; }
 .pds-mini svg { display: block; width: 100%; height: auto; margin: 10px 0 8px; }
 .pds-mini footer { font-size: 17px; line-height: 20px; font-weight: 600; color: var(--drc-mute); }
 .pds-mini footer em { font-style: normal; font-size: 19px; font-weight: 700; color: var(--pds-tone); }

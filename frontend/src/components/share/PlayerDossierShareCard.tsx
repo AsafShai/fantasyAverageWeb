@@ -170,7 +170,7 @@ function MiniTrend({ trend }: { trend: DossierTrend }) {
   const ends = [hi, lo].filter((value) => base == null || Math.abs(y(value) - base) > 13)
   return (
     <div className="pds-mini">
-      <header><b>{trend.cat}</b><strong className={toneClass(trend.z) || undefined}>{trend.recent}</strong></header>
+      <header><b>{trend.cat}</b><strong style={trend.z == null ? undefined : { color: zScoreHeatColor(trend.z) }}>{trend.recent}</strong></header>
       <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
         <g className="pds-axis">
           {ends.map((value) => (

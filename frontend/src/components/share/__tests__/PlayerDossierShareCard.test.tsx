@@ -144,9 +144,10 @@ describe('PlayerDossierShareCard', () => {
     const axis = (tile: HTMLElement) => [...tile.querySelectorAll('.pds-axis text')].map((node) => node.textContent)
     const y = (node: Element | null, attr = 'y1') => Number(node?.getAttribute(attr))
     // The big number and the y axis speak the same units: 34 points sits between 13 and 38.
-    expect(within(pts).getByText('34.0')).toHaveClass('pds-up')           // the big number takes the color of his season z
-    expect(within(reb).getByText('4.0')).toHaveClass('pds-down')
-    expect(within(usg).getByText('31.0').className).toBe('')              // minutes and usage have none
+    // The big number takes the heat of his season z, as a cell of the windows table does.
+    expect(within(pts).getByText('34.0')).toHaveStyle({ color: zScoreHeatColor(3.02) })
+    expect(within(reb).getByText('4.0')).toHaveStyle({ color: zScoreHeatColor(-0.38) })
+    expect(within(usg).getByText('31.0').getAttribute('style')).toBeNull()   // minutes and usage have none
     expect(screen.queryByText('Season categories')).not.toBeInTheDocument()
     expect(axis(pts)).toEqual(['38'])                      // the low end (13) gives way to the league's label beside it
     expect(axis(reb)).toEqual(['5', '3'])
