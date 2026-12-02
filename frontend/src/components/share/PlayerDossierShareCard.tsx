@@ -304,6 +304,11 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
             <span><i className="pds-key pds-key--league" />League average</span>
             <span><i className="pds-key pds-key--up" />Above it</span>
             <span><i className="pds-key pds-key--down" />Below it</span>
+            <span data-testid="player-scale">
+              Number color: season z
+              <i className="pds-scale" style={{ background: `linear-gradient(90deg, ${[-Z_CAP, -Z_CAP / 2, 0, Z_CAP / 2, Z_CAP].map((z) => zScoreHeatColor(z)).join(', ')})` }} />
+              <em>{`${signedDossierZ(-Z_CAP, 1)} to ${signedDossierZ(Z_CAP, 1)}`}</em>
+            </span>
           </div>
           <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
             {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} />)}

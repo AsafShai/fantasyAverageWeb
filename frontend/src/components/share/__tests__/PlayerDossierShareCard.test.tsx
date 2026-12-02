@@ -175,6 +175,10 @@ describe('PlayerDossierShareCard', () => {
     expect(axis(usg)).toEqual(['32', '31'])
     // The legend names the baseline once.
     expect(within(screen.getByTestId('player-trends-legend')).getByText('League average')).toBeInTheDocument()
+    // The number's color is a scale, and the legend draws it from low to high.
+    const scale = screen.getByTestId('player-scale')
+    expect(within(scale).getByText('−2.5 to +2.5')).toBeInTheDocument()
+    expect(scale.querySelector('.pds-scale')?.getAttribute('style')).toContain('linear-gradient')
     // And the section says it is the whole season, not the last games.
     expect(screen.getByText('Season, game by game')).toBeInTheDocument()
     expect(screen.getByText(/Oct 22 – Nov 3 · 19 games/)).toBeInTheDocument()
