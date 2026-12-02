@@ -336,7 +336,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
         <>
           <Section
             title="Season, game by game"
-            note={`${dossier.seasonRange} · ${dossier.seasonGames} games · the big number is his average over them`}
+            note={`${dossier.seasonRange} · ${dossier.seasonGames} games · the big number is his season average`}
           />
           <div className="pds-legend" data-testid="player-trends-legend">
             <span><i className="pds-key pds-key--league" />League average</span>
