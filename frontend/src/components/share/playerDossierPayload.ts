@@ -10,7 +10,8 @@ import {
 } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
 
-export const DOSSIER_PERIODS = ['season', 'last_7', 'last_15', 'last_30'] as const
+/** Longest window first: the season, then 30, 15 and 7 days. */
+export const DOSSIER_PERIODS = ['season', 'last_30', 'last_15', 'last_7'] as const
 export type DossierPeriodKey = (typeof DOSSIER_PERIODS)[number]
 
 const PERIOD_LABEL: Record<DossierPeriodKey, string> = {

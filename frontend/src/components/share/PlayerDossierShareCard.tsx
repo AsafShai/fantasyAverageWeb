@@ -15,7 +15,7 @@ interface PlayerDossierShareCardProps {
   fontCss?: string
 }
 
-/** ESPN's full PNG is a cutout: it sits on the poster's own gradient tile. */
+/** ESPN's full PNG is a cutout with a clear ground. */
 function headshot(id: string): string {
   return `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`
 }
@@ -24,16 +24,17 @@ function initials(dossier: PlayerDossier): string {
   return [dossier.nameLead, dossier.nameTail].map((part) => part.trim().charAt(0)).join('').toUpperCase()
 }
 
-/** The cutout on the gradient tile, his number (or initials) behind him. A
- * player with no ESPN photo keeps the tile and the mark: a broken image would
- * also fail the export, so it is taken out of the card. */
+/** The cutout on the poster's own ground. A player with no ESPN photo gets
+ * his number (or initials) in its place: a broken image would also fail the
+ * export, so it is taken out of the card. */
 function Headshot({ dossier }: { dossier: PlayerDossier }) {
   const [failedId, setFailedId] = useState<string | null>(null)
   const missing = failedId === dossier.playerId
   return (
-    <div className={`pds-shot${missing ? ' pds-shot--empty' : ''}`}>
-      <div className="pds-shot-mark" aria-hidden="true">{dossier.jersey || initials(dossier)}</div>
-      {!missing && <img src={headshot(dossier.playerId)} alt="" onError={() => setFailedId(dossier.playerId)} />}
+    <div className="pds-shot">
+      {missing
+        ? <div className="pds-shot-mark" aria-hidden="true">{dossier.jersey || initials(dossier)}</div>
+        : <img src={headshot(dossier.playerId)} alt="" onError={() => setFailedId(dossier.playerId)} />}
       {dossier.asOf && <div className="pds-asof">Through {dossier.asOf}</div>}
     </div>
   )

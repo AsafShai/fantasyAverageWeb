@@ -6,7 +6,7 @@
 .pds-up { --pds-tone: var(--drc-up); --pds-fill: var(--drc-up); }
 .pds-down { --pds-tone: var(--drc-down); --pds-fill: var(--drc-down-fill); }
 
-/* Masthead: the name as the headline, the cutout on the brand gradient */
+/* Masthead: the name as the headline, the cutout beside it */
 .pds-mast { padding: 32px 44px 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; align-items: end; }
 .pds-id { min-width: 0; display: flex; flex-direction: column; }
 .pds-kicker { font-size: 21px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
@@ -19,18 +19,12 @@
   font-family: var(--drc-display); font-weight: 400; font-size: 22px; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase;
   padding: 7px 12px; white-space: nowrap;
 }
-.pds-shot { position: relative; width: 300px; height: 232px; flex-shrink: 0; background: linear-gradient(135deg, var(--drc-brand-stops)); }
-.pds-shot { overflow: hidden; }
-.pds-shot-mark {
-  position: absolute; left: 0; right: 0; bottom: -18px; text-align: center;
-  font-family: var(--drc-display); font-size: 210px; line-height: 1; color: var(--drc-ink); opacity: 0.2; white-space: nowrap;
-}
-.pds-shot--empty .pds-shot-mark { bottom: 22px; font-size: 150px; color: #ffffff; opacity: 0.92; }
-.pds-shot img { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
-.pds-asof {
-  position: absolute; top: 0; right: 0; background: var(--drc-ink); color: var(--drc-paper);
-  font-size: 15px; line-height: 18px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; padding: 6px 10px; white-space: nowrap;
-}
+/* The cutout stands on the hazard rule, on the poster's own ground. */
+.pds-shot { position: relative; width: 340px; height: 248px; margin-bottom: -24px; flex-shrink: 0; }
+.pds-shot img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+/* No ESPN photo: his number (or initials) holds the place. */
+.pds-shot-mark { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-family: var(--drc-display); font-size: 170px; line-height: 1; color: var(--drc-strip); white-space: nowrap; }
+.pds-asof { position: absolute; top: 0; right: 0; font-size: 17px; line-height: 20px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
 
 /* Rank, z and games: one band, split on a diagonal like the recap's duel */
 .pds-hero {

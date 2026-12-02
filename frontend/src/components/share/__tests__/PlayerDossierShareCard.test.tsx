@@ -115,16 +115,19 @@ describe('PlayerDossierShareCard', () => {
     expect(container.querySelector('.pds-hero-z strong')).toHaveClass('pds-down')
   })
 
-  it('keeps the tile and his number when ESPN has no photo', () => {
+  it('puts his number in the photo\'s place when ESPN has none', () => {
     const { container, rerender } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
     const photo = container.querySelector('.pds-shot img') as HTMLImageElement
     expect(photo.src).toContain('/players/full/3.png')
     fireEvent.error(photo)
     expect(container.querySelector('.pds-shot img')).toBeNull()
-    expect(container.querySelector('.pds-shot--empty .pds-shot-mark')?.textContent).toBe('2')
+    expect(container.querySelector('.pds-shot-mark')?.textContent).toBe('2')
     // The next player gets his own try at a photo.
     rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, playerId: '9', jersey: '' }} />)
-    expect(container.querySelector('.pds-shot img')).not.toBeNull()
+    expect(container.querySelector('.pds-shot-mark')).toBeNull()
+    const next = container.querySelector('.pds-shot img') as HTMLImageElement
+    expect(next.src).toContain('/players/full/9.png')
+    fireEvent.error(next)
     expect(container.querySelector('.pds-shot-mark')?.textContent).toBe('SG')
   })
 

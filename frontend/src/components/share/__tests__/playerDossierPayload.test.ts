@@ -85,9 +85,10 @@ describe('player dossier payload', () => {
     expect(card.windows.map((row) => row.cat)).not.toContain('TO')
     expect(card.tiles.map((tile) => tile.cat)).toEqual(card.windows.map((row) => row.cat))
     const pts = card.windows.find((row) => row.cat === 'PTS')
-    expect(pts?.cells.map((cell) => cell.value)).toEqual(['30.0', '40.0', '20.0', '25.0'])
+    expect(pts?.cells.map((cell) => cell.value)).toEqual(['30.0', '25.0', '20.0', '40.0'])
     expect(pts?.cells.every((cell) => (cell.z ?? 0) > 0.5)).toBe(true)
     expect(card.windows.find((row) => row.cat === 'FG%')?.cells.every((cell) => Math.abs(cell.z ?? 1) < 0.05)).toBe(true)
+    expect(card.periods.map((period) => period.key)).toEqual(['season', 'last_30', 'last_15', 'last_7'])
     expect(card.periods.map((period) => period.rank)).toEqual([1, 1, 1, 1])
     expect(card.periods[0].totalZ).not.toBeNull()
     expect(card.teamLine).toBe('Oklahoma City Thunder (OKC) · PG/SG · #2')
@@ -122,7 +123,7 @@ describe('player dossier payload', () => {
           : period
     ))
     const card = buildPlayerDossier({ ...base, periods })
-    expect(card.periods.map((period) => period.gp)).toEqual([10, 3, 10, null])
+    expect(card.periods.map((period) => period.gp)).toEqual([10, null, 10, 3])
     expect(playerDossierContentKey(card)).not.toBe(playerDossierContentKey(dossier()))
   })
 
