@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import type { DossierCatTile, DossierGamePoint, DossierPeriodHeader, PlayerDossier } from './playerDossierPayload'
+import type { DossierGamePoint, DossierPeriodHeader, PlayerDossier } from './playerDossierPayload'
 import { signedDossierZ } from './playerDossierPayload'
 import { zScoreHeatColor } from '../../utils/colorUtils'
 import './DailyRecapShareCard.css'
@@ -58,32 +58,6 @@ function heatWash(z: number | null): CSSProperties {
   const strength = Math.min(Math.abs(z), Z_CAP) / Z_CAP
   const rgb = z >= 0 ? '74, 222, 128' : '239, 68, 68'
   return { color: zScoreHeatColor(z), background: `rgba(${rgb}, ${(0.04 + strength * 0.2).toFixed(3)})` }
-}
-
-function ZBar({ z }: { z: number | null }) {
-  if (z == null) return <div className="pds-zbar" />
-  const width = (Math.min(Math.abs(z), Z_CAP) / Z_CAP) * 50
-  const positive = z >= 0
-  return (
-    <div className="pds-zbar" aria-hidden="true">
-      <i />
-      <b style={{ width: `${width}%`, ...(positive ? { left: '50%' } : { right: '50%' }) }} />
-    </div>
-  )
-}
-
-function CategoryTile({ tile }: { tile: DossierCatTile }) {
-  return (
-    <div className={`pds-tile ${toneClass(tile.z)}`}>
-      <header>
-        <b>{tile.cat}</b>
-        <span>{tile.rank == null ? '—' : `#${tile.rank}`}</span>
-      </header>
-      <strong>{tile.value}</strong>
-      <em>{tile.z == null ? '—' : signedDossierZ(tile.z)}</em>
-      <ZBar z={tile.z} />
-    </div>
-  )
 }
 
 function PeriodHead({ period }: { period: DossierPeriodHeader }) {
@@ -168,7 +142,6 @@ function Section({ title, note }: { title: string; note: string }) {
 }
 
 export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareCardProps) {
-  const columns = dossier.tiles.length > 10 ? Math.ceil(dossier.tiles.length / 2) : dossier.tiles.length
   const surname = dossier.nameTail || dossier.nameLead
   const gameCount = dossier.games.length
   return (
@@ -217,20 +190,9 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
         </div>
       </section>
 
-      {dossier.tiles.length > 0 && (
-        <>
-          <Section title="Season categories" note="Per game · league rank · z vs the pool" />
-          <div className="pds-tiles" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-            {dossier.tiles.map((tile) => (
-              <CategoryTile key={tile.cat} tile={tile} />
-            ))}
-          </div>
-        </>
-      )}
-
       {dossier.windows.length > 0 && (
         <>
-          <Section title="Windows" note="Rank, z and games played for the period · color follows the stat's z" />
+          <Section title="Windows" note="Rank, z and games played for the period · each stat with its z" />
           <div className="pds-windows" data-testid="player-windows">
             <div className="pds-win-head">
               <span />
@@ -240,7 +202,10 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
               <div key={row.cat} className="pds-win-row">
                 <b>{row.cat}</b>
                 {row.cells.map((cell, index) => (
-                  <span key={index} style={heatWash(cell.z)}>{cell.value}</span>
+                  <span key={index} style={heatWash(cell.z)}>
+                    <b>{cell.value}</b>
+                    {cell.z != null && <i>{signedDossierZ(cell.z)}</i>}
+                  </span>
                 ))}
               </div>
             ))}

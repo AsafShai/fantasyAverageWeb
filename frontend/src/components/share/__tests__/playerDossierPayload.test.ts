@@ -83,7 +83,6 @@ describe('player dossier payload', () => {
   it('puts period rank and z on the windows header and averages only in the rows', () => {
     const card = dossier()
     expect(card.windows.map((row) => row.cat)).not.toContain('TO')
-    expect(card.tiles.map((tile) => tile.cat)).toEqual(card.windows.map((row) => row.cat))
     const pts = card.windows.find((row) => row.cat === 'PTS')
     expect(pts?.cells.map((cell) => cell.value)).toEqual(['30.0', '25.0', '20.0', '40.0'])
     expect(pts?.cells.every((cell) => (cell.z ?? 0) > 0.5)).toBe(true)

@@ -27,11 +27,6 @@ const dossier: PlayerDossier = {
     { key: 'last_15', label: 'Last 15', rank: 3, poolSize: 400, totalZ: 2.12, gp: 7, best: false },
     { key: 'last_30', label: 'Last 30', rank: 6, poolSize: 410, totalZ: 1.55, gp: 14, best: false },
   ],
-  tiles: [
-    { cat: 'PTS', value: '32.1', z: 2.4, rank: 3 },
-    { cat: 'AST', value: '6.4', z: 0.2, rank: 120 },
-    { cat: 'REB', value: '4.1', z: -0.3, rank: 190 },
-  ],
   windowCats: ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'],
   windows: [{
     cat: 'PTS',
@@ -55,8 +50,8 @@ describe('PlayerDossierShareCard', () => {
     render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
     const windows = screen.getByTestId('player-windows')
     expect(within(windows).getByText('#2')).toBeInTheDocument()
-    expect(within(windows).getByText('36.4')).toHaveStyle({ color: zScoreHeatColor(2.4) })
-    expect(within(windows).getByText('31.0')).toHaveStyle({ color: zScoreHeatColor(-2.2) })
+    expect(within(windows).getByText('36.4').closest('span')).toHaveStyle({ color: zScoreHeatColor(2.4) })
+    expect(within(windows).getByText('31.0').closest('span')).toHaveStyle({ color: zScoreHeatColor(-2.2) })
     expect(within(windows).queryByText('TO')).not.toBeInTheDocument()
     expect(screen.getByTestId('player-form')).toBeInTheDocument()
     expect(screen.getByText('+1.4')).toBeInTheDocument()
@@ -100,10 +95,13 @@ describe('PlayerDossierShareCard', () => {
     expect(screen.getByText(/Nov 1 – Nov 3/)).toBeInTheDocument()
   })
 
-  it('marks every season category with its z tone and paints none solid', () => {
-    const { container } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
-    const tiles = [...container.querySelectorAll('.pds-tile')]
-    expect(tiles.map((tile) => tile.className)).toEqual(['pds-tile pds-up', 'pds-tile pds-up', 'pds-tile pds-down'])
+  it('writes each stat\'s z beside its average, in the same color', () => {
+    render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const windows = screen.getByTestId('player-windows')
+    const cell = within(windows).getByText('36.4').closest('span') as HTMLElement
+    expect(within(cell).getByText('+2.40')).toBeInTheDocument()
+    expect(within(within(windows).getByText('31.0').closest('span') as HTMLElement).getByText('−2.20')).toBeInTheDocument()
+    expect(screen.queryByText('Season categories')).not.toBeInTheDocument()
   })
 
   it('colors the season z by its sign and lists the position ranks', () => {

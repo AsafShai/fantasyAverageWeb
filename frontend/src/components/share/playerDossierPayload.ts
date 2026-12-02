@@ -3,7 +3,6 @@ import {
   categoryZAgainstPool,
   computePlayerRankings,
   getPlayerRankSummary,
-  getRawValue,
   partitionByDataAvailability,
   type PlayerRankSummary,
   type RankingCategory,
@@ -42,13 +41,6 @@ export interface DossierPeriodHeader {
   gp: number | null
   /** Best overall z among the four windows. */
   best: boolean
-}
-
-export interface DossierCatTile {
-  cat: string
-  value: string
-  z: number | null
-  rank: number | null
 }
 
 export interface DossierWindowCell {
@@ -93,7 +85,6 @@ export interface PlayerDossier {
   heroGp: string
   heroMpg: string
   periods: DossierPeriodHeader[]
-  tiles: DossierCatTile[]
   windowCats: string[]
   windows: DossierWindowRow[]
   games: DossierGamePoint[]
@@ -148,19 +139,6 @@ function periodAverage(stats: PlayerStats | undefined, cat: string): number | nu
   if (!key) return null
   const value = stats[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-/** 1-based rank in one category. Higher is better unless the category is reversed. */
-export function categoryPlace(players: Player[], playerId: number, cat: string, reverse: boolean): number | null {
-  const pool = partitionByDataAvailability(players).available.filter((player) => player.stats.gp > 0 && player.player_id != null)
-  if (!pool.some((player) => player.player_id === playerId)) return null
-  const ranked = [...pool].sort((a, b) => {
-    const av = getRawValue(a, cat, 'per_game')
-    const bv = getRawValue(b, cat, 'per_game')
-    return reverse ? av - bv : bv - av
-  })
-  const index = ranked.findIndex((player) => player.player_id === playerId)
-  return index >= 0 ? index + 1 : null
 }
 
 function splitName(name: string): { lead: string; tail: string } {
@@ -331,14 +309,6 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     periods.forEach((period) => { period.best = period.totalZ === bestZ })
   }
 
-  // Turnovers stay out of the poster, as in the windows; the rank and z still count them.
-  const tiles: DossierCatTile[] = windowCats.map((cat) => ({
-    cat,
-    value: formatDossierStat(cat, periodAverage(averages, cat)),
-    z: seasonSummary ? seasonSummary.zScores[cat] ?? null : null,
-    rank: seasonPlayers.length ? categoryPlace(seasonPlayers, Number(input.playerId), cat, reverse.has(cat)) : null,
-  }))
-
   const windows: DossierWindowRow[] = windowCats.map((cat) => ({
     cat,
     cells: DOSSIER_PERIODS.map((key) => {
@@ -376,7 +346,6 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     rosterLabel: rosterLabel(input.fantasy),
     ...hero,
     periods,
-    tiles,
     windowCats,
     windows,
     games,
