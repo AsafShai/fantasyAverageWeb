@@ -22,6 +22,7 @@ import { useMobileRedesign } from '../mobile/flag'
 import { useMyTeam } from '../context/MyTeamContext'
 import { tradeLinkForPlayer } from '../mobile/player/tradePreset'
 import PlayerProfileMobile from '../mobile/profile/PlayerProfileMobile'
+import { PlayerShareButton } from '../components/share/PlayerShareButton'
 
 const STAT_ROWS: { key: PlayerStatKey; label: string; isPct?: boolean }[] = [
   { key: 'minutes', label: 'MIN' },
@@ -129,8 +130,8 @@ const PlayerProfileDesktop = () => {
           <p className="text-gray-700 dark:text-gray-300 text-lg mb-2">
             {bio.team} ({bio.team_abbr}) · {bio.position}
           </p>
-          {fantasyEntry && (
-            <p className="mb-3 flex flex-wrap items-center gap-2">
+          <p className="mb-3 flex flex-wrap items-center gap-2">
+            {fantasyEntry && (<>
               {fantasyEntry.status === 'ONTEAM' && fantasyEntry.fantasy_team_name ? (
                 <Link
                   to={`/team/${fantasyEntry.team_id}`}
@@ -154,8 +155,9 @@ const PlayerProfileDesktop = () => {
               >
                 Trade Analyzer
               </button>
-            </p>
-          )}
+            </>)}
+            <PlayerShareButton playerId={playerId} playerName={bio.display_name} />
+          </p>
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-sm">
             <div>
               <dt className="text-gray-500 dark:text-gray-400">Conference</dt>

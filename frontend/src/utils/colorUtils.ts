@@ -36,6 +36,12 @@ export const getHeatmapColor = (normalizedValue: number, isDark = false): string
   }
 }
 
+/** A category z-score as a heatmap color: dark red at −2.5, white at 0, bold green at +2.5. */
+export function zScoreHeatColor(z: number, cap = 2.5): string {
+  const clamped = Math.max(-cap, Math.min(cap, z))
+  return getHeatmapColor((clamped + cap) / (2 * cap), false)
+}
+
 export const getTextColor = (normalizedValue: number, isDark = false): string => {
   if (isDark) {
     if (normalizedValue < 0.3 || normalizedValue > 0.7) return 'white';

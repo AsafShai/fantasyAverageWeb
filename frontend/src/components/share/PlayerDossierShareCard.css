@@ -1,0 +1,141 @@
+/* Player report poster. Tokens and type come from DailyRecapShareCard.css
+   (share-card--recap). These rules only add the player sections. */
+.share-card--player { width: 1400px; }
+
+.pds-mast {
+  padding: 28px 44px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+}
+.pds-kicker {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--drc-mute);
+}
+.pds-title {
+  margin-top: 8px;
+  font-family: var(--drc-display);
+  font-size: 72px;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+.pds-title span { color: var(--drc-brand-hi); }
+.pds-meta { margin-top: 10px; font-size: 22px; font-weight: 700; }
+.pds-meta b { margin-left: 16px; color: var(--drc-brand-hi); font-weight: 700; }
+.pds-shot {
+  width: 148px;
+  height: 174px;
+  flex-shrink: 0;
+  background: transparent;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.pds-rule { height: 10px; background: var(--drc-brand); }
+
+.pds-hero {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr 0.7fr;
+  background: linear-gradient(105deg, #2563eb 0%, #6d28d9 42%, #1a2436 42%);
+}
+.pds-hero div { padding: 22px 36px; color: #fff; }
+.pds-hero .pds-hero-ink { color: var(--drc-paper); }
+.pds-hero small {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.pds-hero strong {
+  display: block;
+  font-family: var(--drc-display);
+  font-size: 92px;
+  line-height: 0.95;
+  font-weight: 400;
+}
+.pds-hero .pds-z { color: var(--drc-up); }
+.pds-hero em { display: block; margin-top: 4px; font-style: normal; font-size: 17px; font-weight: 700; }
+
+.pds-section {
+  padding: 22px 44px 12px;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+.pds-section h2 {
+  margin: 0;
+  font-family: var(--drc-display);
+  font-size: 36px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+.pds-section i { flex: 1; height: 2px; background: var(--drc-line); }
+.pds-section span { font-size: 15px; font-weight: 700; color: var(--drc-mute); }
+
+.pds-tiles {
+  padding: 0 44px 8px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.pds-tile { background: var(--drc-panel); padding: 12px 16px; }
+.pds-tile header, .pds-tile p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+}
+.pds-tile header b { font-size: 15px; letter-spacing: 0.08em; color: var(--drc-mute); }
+.pds-tile header span { font-size: 16px; font-weight: 800; color: var(--drc-brand-hi); }
+.pds-tile p { margin-top: 2px; }
+.pds-tile p strong { font-family: var(--drc-display); font-size: 40px; line-height: 1; font-weight: 400; }
+.pds-up { color: var(--drc-up); }
+.pds-down { color: var(--drc-down); }
+.pds-zbar { position: relative; height: 8px; margin-top: 8px; background: var(--drc-strip); }
+.pds-zbar i { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--drc-line); }
+.pds-zbar b { position: absolute; top: 0; bottom: 0; }
+
+.pds-windows { margin: 0 44px 8px; background: var(--drc-panel); }
+.pds-win-head, .pds-win-row {
+  display: grid;
+  grid-template-columns: 72px repeat(4, 1fr);
+}
+.pds-win-head { background: var(--drc-strip); }
+.pds-win-head div { padding: 12px 16px; border-left: 1px solid var(--drc-line); }
+.pds-win-head small {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--drc-mute);
+}
+.pds-win-head strong {
+  display: block;
+  font-family: var(--drc-display);
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 400;
+}
+.pds-win-head em { font-style: normal; font-size: 16px; font-weight: 800; color: var(--drc-brand-hi); }
+.pds-win-row { padding: 8px 16px; border-top: 1px solid var(--drc-line); align-items: center; }
+.pds-win-row b { font-weight: 800; color: var(--drc-mute); }
+.pds-win-row span { font-family: var(--drc-display); font-size: 28px; }
+
+.pds-chart { margin: 0 44px 8px; background: var(--drc-panel); padding: 12px 16px 8px; }
+.pds-chart svg { width: 100%; height: auto; display: block; }
+.pds-chart text { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+
+.pds-foot {
+  padding: 12px 44px 18px;
+  border-top: 1px solid var(--drc-line);
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--drc-mute);
+}
