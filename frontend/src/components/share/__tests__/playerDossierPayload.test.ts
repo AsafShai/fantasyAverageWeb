@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NbaPlayerBio, NbaPlayerStatsResponse, Player, PlayerGameLogGame } from '../../../types/api'
-import { buildPlayerDossier, playerDossierContentKey, windowCategories } from '../playerDossierPayload'
+import { buildPlayerDossier, playerDossierContentKey, shortGameDay, windowCategories, type BuildPlayerDossierInput } from '../playerDossierPayload'
 import { playerShareMessage } from '../playerShareMessage'
 
 const CATS = ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'TO', 'PTS']
@@ -55,9 +55,9 @@ const game: PlayerGameLogGame = {
   fg3m: 2, fg3a: 5, fgm: 14, fga: 24, ftm: 10, fta: 11, plus_minus: 12,
 }
 
-function dossier() {
+function input(): BuildPlayerDossierInput {
   const players = [guy(1, 10), guy(2, 20), guy(3, 30)]
-  return buildPlayerDossier({
+  return {
     playerId: '3',
     bio,
     fantasy: players[2],
@@ -68,7 +68,11 @@ function dossier() {
       { key: 'last_30', stats: line(25), players, categories: null, reverseCategories: null },
     ],
     games: [game],
-  })
+  }
+}
+
+function dossier() {
+  return buildPlayerDossier(input())
 }
 
 describe('player dossier payload', () => {
@@ -95,6 +99,39 @@ describe('player dossier payload', () => {
     const card = dossier()
     expect(card.games).toHaveLength(1)
     expect(card.games[0].z).toBeGreaterThan(0)
+  })
+
+  it('dates every game and names its opponent', () => {
+    const away = { ...game, game_id: 'g0', game_date: '2026-11-02T00:00:00', opponent: 'BOS', is_home: false }
+    const sat = { ...game, game_id: 'gx', game_date: '2026-11-25', minutes: 0 }
+    const card = buildPlayerDossier({ ...input(), games: [game, sat, away] })
+    expect(card.games.map((g) => [g.label, g.matchup])).toEqual([['Nov 2', '@BOS'], ['Nov 20', 'vs DEN']])
+    expect(card.gamesRange).toBe('Nov 2 – Nov 20')
+    expect(card.asOf).toBe('Nov 20')
+    expect(shortGameDay('2026-01-09')).toBe('Jan 9')
+    expect(shortGameDay('soon')).toBe('soon')
+    const none = buildPlayerDossier({ ...input(), games: null })
+    expect([none.gamesRange, none.asOf]).toEqual(['', ''])
+  })
+
+  it('counts the games played in every window', () => {
+    const base = input()
+    const periods = base.periods.map((period) => (
+      period.key === 'last_7' ? { ...period, stats: { ...line(40), averages: { ...line(40).averages, gp: 3 } } }
+        : period.key === 'last_30' ? { ...period, stats: null }
+          : period
+    ))
+    const card = buildPlayerDossier({ ...base, periods })
+    expect(card.periods.map((period) => period.gp)).toEqual([10, 3, 10, null])
+    expect(playerDossierContentKey(card)).not.toBe(playerDossierContentKey(dossier()))
+  })
+
+  it('splits the hero rank into its pool and position ranks', () => {
+    const card = dossier()
+    expect(card.heroPool).toBe('of 3')
+    expect(card.positionRanks.length).toBeGreaterThan(0)
+    expect(card.positionRanks.every((rank) => /^#\d+ [A-Z]+$/.test(rank))).toBe(true)
+    expect(card.heroZValue).toBeGreaterThan(0)
   })
 
   it('keeps a stable content key and a short share message', () => {

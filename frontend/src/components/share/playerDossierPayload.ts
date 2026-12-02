@@ -37,6 +37,8 @@ export interface DossierPeriodHeader {
   rank: number | null
   poolSize: number | null
   totalZ: number | null
+  /** Games he played in the window. Null when the window has no line. */
+  gp: number | null
   /** Best overall z among the four windows. */
   best: boolean
 }
@@ -62,6 +64,10 @@ export interface DossierWindowRow {
 export interface DossierGamePoint {
   date: string
   z: number
+  /** The game's day, short: "Nov 28". */
+  label: string
+  /** "@BOS" away, "vs BOS" at home. Empty when the opponent is unknown. */
+  matchup: string
 }
 
 export interface PlayerDossier {
@@ -70,11 +76,19 @@ export interface PlayerDossier {
   nameLead: string
   nameTail: string
   teamLine: string
+  /** Jersey number without the hash. Empty when unknown. */
+  jersey: string
   photoUrl: string | null
   rosterLabel: string
   heroRank: string
   heroRankSub: string
+  /** "of 412", or "Outside 412" when he is not ranked. Empty with no pool. */
+  heroPool: string
+  /** His rank at each position he plays: "#2 PG". */
+  positionRanks: string[]
   heroZ: string
+  /** The season z as a number, for its color. Null when he has none. */
+  heroZValue: number | null
   heroGp: string
   heroMpg: string
   periods: DossierPeriodHeader[]
@@ -82,6 +96,10 @@ export interface PlayerDossier {
   windowCats: string[]
   windows: DossierWindowRow[]
   games: DossierGamePoint[]
+  /** First to last day of the charted games: "Nov 2 – Dec 1". Empty with no games. */
+  gamesRange: string
+  /** Day of his latest charted game: "Dec 1". Empty with no games. */
+  asOf: string
 }
 
 export interface PeriodBundle {
@@ -222,25 +240,49 @@ function lastPlayed(games: PlayerGameLogGame[], count = 15): PlayerGameLogGame[]
     .slice(-count)
 }
 
-function heroCopy(summary: PlayerRankSummary | null, averages: PlayerStats | undefined): Pick<PlayerDossier, 'heroRank' | 'heroRankSub' | 'heroZ' | 'heroGp' | 'heroMpg'> {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "2026-11-28" (or a full ISO stamp) as "Nov 28", read as written: no time zone shifts the day. */
+export function shortGameDay(date: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date)
+  if (!match) return date
+  const month = MONTHS[Number(match[2]) - 1]
+  return month ? `${month} ${Number(match[3])}` : date
+}
+
+function gameMatchup(game: PlayerGameLogGame): string {
+  if (!game.opponent) return ''
+  return game.is_home ? `vs ${game.opponent}` : `@${game.opponent}`
+}
+
+type HeroCopy = Pick<PlayerDossier, 'heroRank' | 'heroRankSub' | 'heroPool' | 'positionRanks' | 'heroZ' | 'heroZValue' | 'heroGp' | 'heroMpg'>
+
+function heroCopy(summary: PlayerRankSummary | null, averages: PlayerStats | undefined): HeroCopy {
   const gp = averages?.gp ?? 0
   const mpg = averages && gp > 0 ? averages.minutes : null
   if (!summary) {
     return {
       heroRank: '—',
       heroRankSub: 'No rank this season',
+      heroPool: 'No rank this season',
+      positionRanks: [],
       heroZ: '—',
+      heroZValue: null,
       heroGp: gp > 0 ? String(gp) : '—',
       heroMpg: mpg == null ? '—' : `${mpg.toFixed(1)} MPG`,
     }
   }
-  const positions = summary.positionRanks.map(({ position, rank }) => `#${rank} ${position}`).join(' · ')
+  const positionRanks = summary.positionRanks.map(({ position, rank }) => `#${rank} ${position}`)
+  const positions = positionRanks.join(' · ')
   return {
     heroRank: summary.rank == null ? '—' : `#${summary.rank}`,
     heroRankSub: summary.rank == null
       ? `Outside ${summary.poolSize}${positions ? ` · ${positions}` : ''}`
       : `of ${summary.poolSize}${positions ? ` · ${positions}` : ''}`,
+    heroPool: summary.rank == null ? `Outside ${summary.poolSize}` : `of ${summary.poolSize}`,
+    positionRanks,
     heroZ: signedDossierZ(summary.totalZ),
+    heroZValue: summary.totalZ,
     heroGp: gp > 0 ? String(Math.round(gp)) : '—',
     heroMpg: mpg == null ? '—' : `${mpg.toFixed(1)} MPG`,
   }
@@ -269,12 +311,14 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
 
   const periods: DossierPeriodHeader[] = DOSSIER_PERIODS.map((key) => {
     const summary = summaries.get(key) ?? null
+    const gp = input.periods.find((period) => period.key === key)?.stats?.averages?.gp
     return {
       key,
       label: PERIOD_LABEL[key],
       rank: summary?.rank ?? null,
       poolSize: summary?.poolSize ?? null,
       totalZ: summary?.totalZ ?? null,
+      gp: typeof gp === 'number' && Number.isFinite(gp) ? Math.round(gp) : null,
       best: false,
     }
   })
@@ -308,6 +352,8 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     ? lastPlayed(input.games).map((game) => ({
       date: game.game_date,
       z: compositeZ(game, pool, windowCats, reverse),
+      label: shortGameDay(game.game_date),
+      matchup: gameMatchup(game),
     }))
     : []
 
@@ -323,6 +369,7 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     nameLead: lead,
     nameTail: tail,
     teamLine: input.bio ? `${input.bio.team} (${input.bio.team_abbr})${position ? ` · ${position}` : ''}${input.bio.jersey_number ? ` · #${input.bio.jersey_number}` : ''}` : '',
+    jersey: input.bio?.jersey_number ?? '',
     photoUrl: input.bio?.photo_url ?? null,
     rosterLabel: rosterLabel(input.fantasy),
     ...hero,
@@ -331,6 +378,12 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     windowCats,
     windows,
     games,
+    gamesRange: games.length === 0
+      ? ''
+      : games.length === 1 || games[0].label === games[games.length - 1].label
+        ? games[0].label
+        : `${games[0].label} – ${games[games.length - 1].label}`,
+    asOf: games.length ? games[games.length - 1].label : '',
   }
 }
 
@@ -339,8 +392,8 @@ export function playerDossierContentKey(dossier: PlayerDossier): string {
     dossier.name,
     dossier.heroRank,
     dossier.heroZ,
-    dossier.periods.map((period) => `${period.rank ?? ''}:${period.totalZ ?? ''}`).join(','),
+    dossier.periods.map((period) => `${period.rank ?? ''}:${period.totalZ ?? ''}:${period.gp ?? ''}`).join(','),
     dossier.windows.map((row) => row.cells.map((cell) => `${cell.value}:${cell.z ?? ''}`).join(',')).join('|'),
-    dossier.games.map((game) => game.z.toFixed(2)).join(','),
+    dossier.games.map((game) => `${game.date}:${game.matchup}:${game.z.toFixed(2)}`).join(','),
   ].join('#')
 }
