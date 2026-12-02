@@ -115,6 +115,36 @@ describe('player dossier payload', () => {
     expect([none.gamesRange, none.asOf]).toEqual(['', ''])
   })
 
+  it('charts every category against the league, and minutes and usage, over the same games', () => {
+    const older = { ...game, game_id: 'g0', game_date: '2026-11-10', pts: 10, reb: 4, minutes: 30, usg: 28 }
+    const lastYear = { ...game, game_id: 'gp', game_date: '2025-12-01', season: '2025', pts: 0, usg: 10 }
+    const sat = { ...game, game_id: 'gx', game_date: '2026-11-15', minutes: 0, usg: null }
+    const card = buildPlayerDossier({ ...input(), games: [lastYear, older, sat, { ...game, usg: 34 }] })
+    expect(card.trends.map((row) => [row.cat, row.kind])).toEqual([
+      ['FG%', 'league'], ['FT%', 'league'], ['3PM', 'league'], ['REB', 'league'], ['AST', 'league'],
+      ['STL', 'league'], ['BLK', 'league'], ['PTS', 'league'], ['MIN', 'own'], ['USG', 'own'],
+    ])
+    const by = Object.fromEntries(card.trends.map((row) => [row.cat, row]))
+    // Three charted games, oldest first; the night he sat is left out.
+    expect(by.PTS.values).toHaveLength(3)
+    expect(by.PTS.recent).toBe('16.7')                          // (0 + 10 + 40) / 3, plain
+    // Each point is his run ending there, scored against the season pool (10 / 20 / 30 a game).
+    expect(by.PTS.values[0]).toBeLessThan(0)                    // 0 points: under the league
+    expect(by.PTS.values[1]).toBeLessThan(0)                    // 10: last season's game does not roll into this one
+    expect(by.PTS.values[2]).toBeGreaterThan(by.PTS.values[1])  // (10 + 40) / 2 = 25
+    expect(by.PTS.values[2]).toBeGreaterThan(0)
+    expect(by.PTS.seasonLevel).toBeGreaterThan(0)               // 30 a game on the season
+    expect(by.PTS.delta).toBeCloseTo(by.PTS.level - (by.PTS.seasonLevel ?? 0), 6)
+    expect(by['FG%'].recent).toBe('58.3%')                      // makes over attempts across the run
+    expect(by.MIN.values).toEqual([36, 30, 36])
+    expect(by.MIN.seasonLevel).toBe(34)
+    expect(by.USG.values).toEqual([10, 28, 34])
+    expect(by.USG.seasonLevel).toBe(31)                         // this season's games only
+    const one = buildPlayerDossier({ ...input(), games: [game] })
+    expect(one.trends).toEqual([])                              // one game is not a trend
+    expect(playerDossierContentKey(card)).not.toBe(playerDossierContentKey(one))
+  })
+
   it('counts the games played in every window', () => {
     const base = input()
     const periods = base.periods.map((period) => (

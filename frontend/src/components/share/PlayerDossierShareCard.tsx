@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import type { DossierCatTile, DossierGamePoint, DossierPeriodHeader, PlayerDossier } from './playerDossierPayload'
+import type { DossierCatTile, DossierGamePoint, DossierPeriodHeader, DossierTrend, PlayerDossier } from './playerDossierPayload'
 import { signedDossierZ } from './playerDossierPayload'
 import { zScoreHeatColor } from '../../utils/colorUtils'
 import './DailyRecapShareCard.css'
@@ -157,6 +157,68 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
   )
 }
 
+/** One stat over the same games as the chart above.
+ * A league category is his z against the league: the solid line is the
+ * league's average, green above it and red below, and every category shares
+ * one scale, so the tiles compare at a glance. Minutes and usage have no
+ * league pool here: they run on his own range, in blue. The dashed line is
+ * the same measure over his season. */
+function MiniTrend({ trend, domain }: { trend: DossierTrend; domain: [number, number] | null }) {
+  const w = 230
+  const h = 88
+  const pad = 6
+  const league = trend.kind === 'league' && domain != null
+  const own = trend.seasonLevel == null ? trend.values : [...trend.values, trend.seasonLevel]
+  const [lo, hi] = league ? domain : [Math.min(...own), Math.max(...own)]
+  const span = hi - lo
+  const step = (w - pad * 2) / Math.max(trend.values.length - 1, 1)
+  const x = (index: number) => pad + step * index
+  const y = (value: number) => (span === 0 ? h / 2 : pad + ((hi - Math.min(hi, Math.max(lo, value))) / span) * (h - pad * 2))
+  const points = trend.values.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')
+  const last = trend.values.length - 1
+  const base = league ? y(0) : h
+  const area = `${x(0)},${base.toFixed(1)} ${points} ${x(last)},${base.toFixed(1)}`
+  const id = `pds-clip-${trend.cat.replace(/[^a-z0-9]/gi, '')}`
+  const delta = trend.delta
+  const moved = delta != null && Math.abs(delta) >= 0.05
+  return (
+    <div className={`pds-mini pds-mini--${trend.kind}`}>
+      <header><b>{trend.cat}</b><strong>{trend.recent}</strong></header>
+      <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+        {league ? (
+          <>
+            <defs>
+              <clipPath id={`${id}-up`}><rect x={0} y={0} width={w} height={base} /></clipPath>
+              <clipPath id={`${id}-down`}><rect x={0} y={base} width={w} height={h - base} /></clipPath>
+            </defs>
+            <polygon points={area} fill={UP} opacity={0.3} clipPath={`url(#${id}-up)`} />
+            <polygon points={area} fill={DOWN} opacity={0.38} clipPath={`url(#${id}-down)`} />
+            <line x1={0} x2={w} y1={base} y2={base} stroke="#6b7280" strokeWidth={1.5} />
+          </>
+        ) : <polygon points={area} fill="#60a5fa" opacity={0.16} />}
+        {trend.seasonLevel != null && (
+          <line x1={0} x2={w} y1={y(trend.seasonLevel)} y2={y(trend.seasonLevel)} stroke="#f3f4f6" strokeWidth={1.5} strokeDasharray="5 4" opacity={0.75} />
+        )}
+        <polyline points={points} fill="none" stroke={league ? '#f3f4f6' : '#60a5fa'} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(last)} cy={y(trend.values[last])} r={4.5} fill={league ? (trend.values[last] < 0 ? DOWN : UP) : '#f3f4f6'} />
+      </svg>
+      <footer>
+        {league
+          ? <span className={trend.level < 0 ? 'pds-down' : 'pds-up'}>{`Z ${signedDossierZ(trend.level)}`}</span>
+          : <span>{trend.seasonLevel == null ? 'His own range' : `Season ${trend.seasonLevel.toFixed(1)}`}</span>}
+        {moved && <em className={delta < 0 ? 'pds-down' : 'pds-up'}>{`${signedDossierZ(delta, league ? 2 : 1)} vs season`}</em>}
+      </footer>
+    </div>
+  )
+}
+
+/** One scale for every league category: at least −1.5 to +2.5, wider when he goes past it. */
+function leagueDomain(trends: DossierTrend[]): [number, number] | null {
+  const values = trends.filter((trend) => trend.kind === 'league').flatMap((trend) => [...trend.values, trend.seasonLevel ?? 0])
+  if (values.length === 0) return null
+  return [Math.max(-4, Math.min(-1.5, ...values)), Math.min(6, Math.max(2.5, ...values))]
+}
+
 function Section({ title, note }: { title: string; note: string }) {
   return (
     <div className="pds-section">
@@ -170,6 +232,7 @@ function Section({ title, note }: { title: string; note: string }) {
 export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareCardProps) {
   const columns = dossier.tiles.length > 10 ? Math.ceil(dossier.tiles.length / 2) : dossier.tiles.length
   const surname = dossier.nameTail || dossier.nameLead
+  const domain = leagueDomain(dossier.trends)
   const gameCount = dossier.games.length
   return (
     <div className="share-card share-card--recap share-card--player">
@@ -257,6 +320,14 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
           <div className="pds-chart" data-testid="player-form">
             <FormChart games={dossier.games} seasonZ={dossier.periods.find((period) => period.key === 'season')?.totalZ ?? null} />
           </div>
+          {dossier.trends.length > 0 && (
+            <>
+              <div className="pds-minis-note">Same games, stat by stat · 5-game z against the league · solid line: league average · dashed: his season</div>
+              <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
+                {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} domain={domain} />)}
+              </div>
+            </>
+          )}
         </>
       )}
 

@@ -46,6 +46,12 @@ const dossier: PlayerDossier = {
     { date: '2026-11-01', z: 1.4, label: 'Nov 1', matchup: 'vs DEN' },
     { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL' },
   ],
+  trends: [
+    { cat: 'PTS', kind: 'league', values: [2.8, 3.4], recent: '34.0', level: 3.1, seasonLevel: 3.02, delta: 0.08 },
+    { cat: 'REB', kind: 'league', values: [0.4, -0.9], recent: '4.0', level: -0.6, seasonLevel: -0.38, delta: -0.22 },
+    { cat: 'MIN', kind: 'own', values: [34, 36], recent: '35.0', level: 35, seasonLevel: 34.6, delta: 0.4 },
+    { cat: 'USG', kind: 'own', values: [31, 31], recent: '31.0', level: 31, seasonLevel: null, delta: null },
+  ],
   gamesRange: 'Nov 1 – Nov 3',
   asOf: 'Nov 3',
 }
@@ -129,6 +135,38 @@ describe('PlayerDossierShareCard', () => {
     expect(next.src).toContain('/players/full/9.png')
     fireEvent.error(next)
     expect(container.querySelector('.pds-shot-mark')?.textContent).toBe('SG')
+  })
+
+  it('charts every category against the league on one scale, minutes and usage on their own', () => {
+    render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const tiles = [...screen.getByTestId('player-trends').children] as HTMLElement[]
+    expect(tiles.map((tile) => tile.querySelector('header b')?.textContent)).toEqual(['PTS', 'REB', 'MIN', 'USG'])
+    const [pts, reb, min, usg] = tiles
+    expect(within(pts).getByText('34.0')).toBeInTheDocument()
+    expect(within(pts).getByText('Z +3.10')).toHaveClass('pds-up')
+    expect(within(pts).getByText('+0.08 vs season')).toHaveClass('pds-up')
+    expect(within(reb).getByText('Z −0.60')).toHaveClass('pds-down')
+    expect(within(reb).getByText('−0.22 vs season')).toHaveClass('pds-down')
+    // One scale: the league-average line sits at the same height in every category tile.
+    const zero = (tile: HTMLElement) => tile.querySelector('line:not([stroke-dasharray])')?.getAttribute('y1')
+    expect(zero(pts)).toBe(zero(reb))
+    expect(zero(pts)).not.toBeNull()
+    expect(pts.querySelector('line[stroke-dasharray]')).not.toBeNull()
+    // The last game's dot: green above the league's average, red below it.
+    expect(pts.querySelector('circle')?.getAttribute('fill')).toBe('#4ade80')
+    expect(reb.querySelector('circle')?.getAttribute('fill')).toBe('#ef4444')
+    // Minutes and usage: his own range, no league line, no red or green.
+    expect(min.querySelector('line:not([stroke-dasharray])')).toBeNull()
+    expect(within(min).getByText('Season 34.6')).toBeInTheDocument()
+    expect(within(min).getByText('+0.4 vs season')).toBeInTheDocument()
+    expect(within(usg).getByText('His own range')).toBeInTheDocument()
+    expect(usg.querySelector('polyline')?.getAttribute('points')).not.toContain('NaN')   // a flat run still draws
+    expect(usg.querySelector('line')).toBeNull()
+  })
+
+  it('leaves the strip out when there is nothing to chart', () => {
+    render(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, trends: [] }} />)
+    expect(screen.queryByTestId('player-trends')).not.toBeInTheDocument()
   })
 
   it('renders a loading poster', () => {

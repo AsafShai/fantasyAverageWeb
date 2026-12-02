@@ -71,6 +71,25 @@ export interface DossierGamePoint {
   matchup: string
 }
 
+/** One stat over the charted games, oldest first. */
+export interface DossierTrend {
+  /** "PTS", "MIN", "USG". */
+  cat: string
+  /** 'league': a scoring category, charted as its z against the league pool
+   * (0 = the league's average). 'own': minutes and usage, charted as they are. */
+  kind: 'league' | 'own'
+  /** league: his z over the ROLLING_GAMES games ending at each game. own: the game's number. */
+  values: number[]
+  /** His plain average over the charted games, as text ("33.7", "53.4%"). */
+  recent: string
+  /** league: his z over the charted games. own: the plain average. */
+  level: number
+  /** The same measure over the season. Null when unknown. */
+  seasonLevel: number | null
+  /** level minus seasonLevel. */
+  delta: number | null
+}
+
 export interface PlayerDossier {
   playerId: string
   name: string
@@ -97,6 +116,8 @@ export interface PlayerDossier {
   windowCats: string[]
   windows: DossierWindowRow[]
   games: DossierGamePoint[]
+  /** The league's categories against the league, then his minutes and usage, over the same games. */
+  trends: DossierTrend[]
   /** First to last day of the charted games: "Nov 2 – Dec 1". Empty with no games. */
   gamesRange: string
   /** Day of his latest charted game: "Dec 1". Empty with no games. */
@@ -188,9 +209,22 @@ function referencePool(players: Player[], categories: string[], reverse: Set<str
   ).map((row) => row.player)
 }
 
-function gameAsPlayer(game: PlayerGameLogGame): Player {
-  const fg = game.fga > 0 ? game.fgm / game.fga : 0
-  const ft = game.fta > 0 ? game.ftm / game.fta : 0
+/** A run of games as one player line (totals, gp = the games), so it scores
+ * against the pool the way a season line does. */
+function gamesAsPlayer(games: PlayerGameLogGame[]): Player {
+  const sum = (pick: (game: PlayerGameLogGame) => number) => games.reduce((total, game) => total + pick(game), 0)
+  const fgm = sum((g) => g.fgm)
+  const fga = sum((g) => g.fga)
+  const ftm = sum((g) => g.ftm)
+  const fta = sum((g) => g.fta)
+  const fg = fga > 0 ? fgm / fga : 0
+  const ft = fta > 0 ? ftm / fta : 0
+  const pts = sum((g) => g.pts)
+  const reb = sum((g) => g.reb)
+  const ast = sum((g) => g.ast)
+  const stl = sum((g) => g.stl)
+  const blk = sum((g) => g.blk)
+  const threes = sum((g) => g.fg3m)
   return {
     player_name: '',
     pro_team: '',
@@ -198,33 +232,19 @@ function gameAsPlayer(game: PlayerGameLogGame): Player {
     team_id: 0,
     status: 'FREEAGENT',
     stats: {
-      pts: game.pts,
-      reb: game.reb,
-      ast: game.ast,
-      stl: game.stl,
-      blk: game.blk,
-      fgm: game.fgm,
-      fga: game.fga,
-      ftm: game.ftm,
-      fta: game.fta,
+      pts, reb, ast, stl, blk, fgm, fga, ftm, fta,
       fg_percentage: fg,
       ft_percentage: ft,
-      three_pm: game.fg3m,
-      minutes: game.minutes,
-      gp: 1,
-      stats: {
-        'FG%': fg,
-        'FT%': ft,
-        '3PM': game.fg3m,
-        REB: game.reb,
-        AST: game.ast,
-        STL: game.stl,
-        BLK: game.blk,
-        TO: game.tov,
-        PTS: game.pts,
-      },
+      three_pm: threes,
+      minutes: sum((g) => g.minutes),
+      gp: games.length,
+      stats: { 'FG%': fg, 'FT%': ft, '3PM': threes, REB: reb, AST: ast, STL: stl, BLK: blk, TO: sum((g) => g.tov), PTS: pts },
     },
   }
+}
+
+function gameAsPlayer(game: PlayerGameLogGame): Player {
+  return gamesAsPlayer([game])
 }
 
 function compositeZ(game: PlayerGameLogGame, pool: Player[], categories: string[], reverse: Set<string>): number {
@@ -239,6 +259,59 @@ function lastPlayed(games: PlayerGameLogGame[], count = 15): PlayerGameLogGame[]
     .filter((game) => game.minutes > 0)
     .sort((a, b) => a.game_date.localeCompare(b.game_date))
     .slice(-count)
+}
+
+/** One night is noise, so a category is charted over a run of games. */
+export const ROLLING_GAMES = 5
+
+function mean(values: number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length
+}
+
+function ownTrend(cat: string, values: number[], seasonLevel: number | null): DossierTrend | null {
+  if (values.length < 2) return null
+  const level = mean(values)
+  return { cat, kind: 'own', values, recent: level.toFixed(1), level, seasonLevel, delta: seasonLevel == null ? null : level - seasonLevel }
+}
+
+/** Every league category as its z against the pool, then his minutes and usage.
+ * A category's point is his line over the ROLLING_GAMES games ending there
+ * (earlier games of the season fill the first points), scored like a season
+ * line; its level is the same over all the charted games. */
+function buildTrends(
+  played: PlayerGameLogGame[], seasonGames: PlayerGameLogGame[], cats: string[], reverse: Set<string>,
+  pool: Player[], seasonZ: Record<string, number> | null, averages: PlayerStats | undefined,
+): DossierTrend[] {
+  if (played.length < 2 || pool.length < 2) return []
+  const ordered = [...seasonGames].sort((a, b) => a.game_date.localeCompare(b.game_date))
+  const score = (games: PlayerGameLogGame[]) => categoryZAgainstPool(gamesAsPlayer(games), pool, 'per_game', cats, reverse)
+  const rolling = played.map((game) => {
+    const at = ordered.findIndex((row) => row.game_id === game.game_id)
+    return score(at >= 0 ? ordered.slice(Math.max(0, at - ROLLING_GAMES + 1), at + 1) : [game])
+  })
+  const overall = score(played)
+  const line = gamesAsPlayer(played).stats
+  const out: (DossierTrend | null)[] = cats.map((cat) => {
+    const level = overall[cat]
+    if (!Number.isFinite(level)) return null
+    const raw = line.stats?.[cat]
+    const season = seasonZ?.[cat]
+    const seasonLevel = typeof season === 'number' && Number.isFinite(season) ? season : null
+    return {
+      cat,
+      kind: 'league',
+      values: rolling.map((z) => z[cat]).filter((value) => Number.isFinite(value)),
+      recent: formatDossierStat(cat, raw == null ? null : cat.includes('%') ? raw : raw / played.length),
+      level,
+      seasonLevel,
+      delta: seasonLevel == null ? null : level - seasonLevel,
+    }
+  })
+  out.push(ownTrend('MIN', played.map((game) => game.minutes), averages && averages.gp > 0 ? averages.minutes : null))
+  const usage = (games: PlayerGameLogGame[]) => games.map((game) => game.usg).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+  const seasonUsage = usage(seasonGames)
+  out.push(ownTrend('USG', usage(played), seasonUsage.length ? mean(seasonUsage) : null))
+  return out.filter((row): row is DossierTrend => row != null)
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -350,8 +423,11 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
   }))
 
   const pool = seasonPlayers.length ? referencePool(seasonPlayers, windowCats, reverse) : []
-  const games = pool.length >= 2 && input.games
-    ? lastPlayed(input.games).map((game) => ({
+  const played = input.games ? lastPlayed(input.games) : []
+  const logSeason = played.length ? played[played.length - 1].season : ''
+  const seasonGames = (input.games ?? []).filter((game) => game.minutes > 0 && game.season === logSeason)
+  const games = pool.length >= 2
+    ? played.map((game) => ({
       date: game.game_date,
       z: compositeZ(game, pool, windowCats, reverse),
       label: shortGameDay(game.game_date),
@@ -380,6 +456,7 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     windowCats,
     windows,
     games,
+    trends: games.length ? buildTrends(played, seasonGames, windowCats, reverse, pool, seasonSummary?.zScores ?? null, averages) : [],
     gamesRange: games.length === 0
       ? ''
       : games.length === 1 || games[0].label === games[games.length - 1].label
@@ -397,5 +474,6 @@ export function playerDossierContentKey(dossier: PlayerDossier): string {
     dossier.periods.map((period) => `${period.rank ?? ''}:${period.totalZ ?? ''}:${period.gp ?? ''}`).join(','),
     dossier.windows.map((row) => row.cells.map((cell) => `${cell.value}:${cell.z ?? ''}`).join(',')).join('|'),
     dossier.games.map((game) => `${game.date}:${game.matchup}:${game.z.toFixed(2)}`).join(','),
+    dossier.trends.map((row) => `${row.cat}:${row.recent}:${row.seasonLevel?.toFixed(2) ?? ''}:${row.values.map((value) => value.toFixed(2)).join(' ')}`).join(','),
   ].join('#')
 }
