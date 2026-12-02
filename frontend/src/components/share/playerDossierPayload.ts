@@ -62,6 +62,9 @@ export interface DossierGamePoint {
   matchup: string
   /** Abbreviation of the fantasy team that held him that night. Null: a free agent, or the night's rosters are unknown. */
   owner: string | null
+  /** Where his fantasy team had him that night: in its lineup, on its bench or
+   * on its injured list. Null when no team held him or the lineup is unknown. */
+  lineup: 'started' | 'bench' | 'ir' | null
 }
 
 /** One stat over the season as a moving average, oldest first. */
@@ -435,6 +438,14 @@ function dayRange(labels: string[]): string {
   return first === last ? first : `${first} – ${last}`
 }
 
+function gameLineup(game: PlayerGameLogGame): 'started' | 'bench' | 'ir' | null {
+  const fantasy = game.fantasy
+  if (!fantasy?.fantasy_team) return null
+  if (fantasy.lineup_slot === 'IR') return 'ir'
+  if (fantasy.started == null) return null
+  return fantasy.started ? 'started' : 'bench'
+}
+
 function gameMatchup(game: PlayerGameLogGame): string {
   if (!game.opponent) return ''
   return game.is_home ? `vs ${game.opponent}` : `@${game.opponent}`
@@ -529,6 +540,7 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
       label: shortGameDay(game.game_date),
       matchup: gameMatchup(game),
       owner: game.fantasy?.fantasy_team ?? null,
+      lineup: gameLineup(game),
     }))
     : []
   const ownerTeams: { abbr: string; name: string }[] = []
@@ -574,7 +586,7 @@ export function playerDossierContentKey(dossier: PlayerDossier): string {
     dossier.heroZ,
     dossier.periods.map((period) => `${period.rank ?? ''}:${period.totalZ ?? ''}:${period.gp ?? ''}`).join(','),
     dossier.windows.map((row) => row.cells.map((cell) => `${cell.value}:${cell.z ?? ''}`).join(',')).join('|'),
-    dossier.games.map((game) => `${game.date}:${game.matchup}:${game.z.toFixed(2)}`).join(','),
+    dossier.games.map((game) => `${game.date}:${game.matchup}:${game.z.toFixed(2)}:${game.lineup ?? ''}`).join(','),
     dossier.owners.map((owner) => owner ?? '-').join(''),
     dossier.trends.map((row) => `${row.cat}:${row.recent}:${row.z?.toFixed(2) ?? ''}:${row.league?.toFixed(2) ?? ''}:${row.values.map((value) => value.toFixed(1)).join(' ')}`).join(','),
   ].join('#')

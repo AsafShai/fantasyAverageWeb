@@ -197,6 +197,9 @@ describe('player dossier payload', () => {
     expect(card.owners).toEqual(['LA', 'HHT', null, 'LA'])
     expect(card.ownerTeams).toEqual([{ abbr: 'LA', name: 'DORELIT' }, { abbr: 'HHT', name: 'Trust the process' }])   // in the order he reached them
     expect(card.games.map((g) => g.owner)).toEqual(['LA', 'HHT', null, 'LA'])
+    // Where his team had him that night: its lineup, its bench or its injured list; nothing as a free agent.
+    const slots = log.map((g, i) => (g.fantasy ? { ...g, fantasy: { ...g.fantasy, started: i !== 1, lineup_slot: i === 3 ? 'IR' : i === 1 ? 'BE' : 'PF' } } : g))
+    expect(buildPlayerDossier({ ...input(), games: slots }).games.map((g) => g.lineup)).toEqual(['started', 'bench', null, 'ir'])
     const moved = buildPlayerDossier({ ...input(), games: log.map((g, i) => (i === 3 ? { ...g, fantasy: held('MT', 'Machlins team') } : g)) })
     expect(playerDossierContentKey(moved)).not.toBe(playerDossierContentKey(card))
     expect(dossier().ownerTeams).toEqual([])                    // a log with no roster data: nothing to draw

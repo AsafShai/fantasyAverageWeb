@@ -104,13 +104,30 @@ function moveGames(owners: (string | null)[]): number[] {
   return owners.flatMap((owner, index) => (index > 0 && owner !== owners[index - 1] ? [index] : []))
 }
 
+const LINEUP_LABEL = { started: 'Started', bench: 'Bench', ir: 'IR' } as const
+
+/** The recap's lineup light, drawn: a lit green dot for a night in his fantasy
+ * team's lineup, a hollow ring for the bench, amber for the injured list. */
+function LineupLight({ lineup, cx, cy }: { lineup: 'started' | 'bench' | 'ir'; cx: number; cy: number }) {
+  if (lineup === 'bench') return <circle className="pds-light pds-light--bench" cx={cx} cy={cy} r={5} fill="none" stroke="#9ca3af" strokeWidth={2} />
+  const color = lineup === 'started' ? '#34d399' : '#fbbf24'
+  return (
+    <g className={`pds-light pds-light--${lineup}`}>
+      {lineup === 'started' && <circle cx={cx} cy={cy} r={9.5} fill={color} opacity={0.28} />}
+      <circle cx={cx} cy={cy} r={5.5} fill={color} />
+    </g>
+  )
+}
+
 function FormChart({ games, seasonZ, colorOf }: { games: DossierGamePoint[]; seasonZ: number | null; colorOf: OwnerColor | null }) {
   const gutter = 56
   const plotW = 1150
   const w = gutter + plotW + 106
   const top = 34
   const plotH = 236
-  const band = colorOf ? 40 : 0
+  // Under the dates: a row of lineup lights, then the ownership band and its names.
+  const lights = colorOf && games.some((game) => game.lineup) ? 24 : 0
+  const band = colorOf ? 40 + lights : 0
   const h = top + plotH + 86 + band
   const values = games.map((game) => game.z)
   const maxZ = Math.min(5, Math.max(3, Math.ceil(Math.max(...values, seasonZ ?? 0))))
@@ -138,7 +155,7 @@ function FormChart({ games, seasonZ, colorOf }: { games: DossierGamePoint[]; sea
       {colorOf && (
         <g className="pds-moves">
           {moveGames(games.map((game) => game.owner)).map((from) => (
-            <line key={from} x1={xOf(from) - slot / 2} x2={xOf(from) - slot / 2} y1={top - 10} y2={top + plotH + 84} stroke={MOVE_COLOR} strokeWidth={2} strokeDasharray="5 5" />
+            <line key={from} x1={xOf(from) - slot / 2} x2={xOf(from) - slot / 2} y1={top - 10} y2={top + plotH + 84 + lights} stroke={MOVE_COLOR} strokeWidth={2} strokeDasharray="5 5" />
           ))}
         </g>
       )}
@@ -174,6 +191,17 @@ function FormChart({ games, seasonZ, colorOf }: { games: DossierGamePoint[]; sea
           </g>
         )
       })}
+      {lights > 0 && (
+        <g className="pds-lights">
+          {games.map((game, index) => (game.lineup ? <LineupLight key={index} lineup={game.lineup} cx={xOf(index)} cy={top + plotH + 90} /> : null))}
+          {(['started', 'bench', 'ir'] as const).filter((lineup) => games.some((game) => game.lineup === lineup)).map((lineup, index) => (
+            <g key={lineup}>
+              <LineupLight lineup={lineup} cx={gutter + plotW + 18} cy={top + plotH + 46 + index * 22} />
+              <text x={gutter + plotW + 30} y={top + plotH + 51 + index * 22} fill="#9ca3af" fontSize={15} fontWeight={700}>{LINEUP_LABEL[lineup]}</text>
+            </g>
+          ))}
+        </g>
+      )}
       {colorOf && (
         <g className="pds-owners">
           {ownerRuns(games.map((game) => game.owner)).map(([from, to, owner]) => {
@@ -181,8 +209,8 @@ function FormChart({ games, seasonZ, colorOf }: { games: DossierGamePoint[]; sea
             const width = slot * (to - from + 1) - 6
             return (
               <g key={from}>
-                <rect x={left} y={top + plotH + 86} width={width} height={8} fill={colorOf(owner)} />
-                <text x={left + width / 2} y={top + plotH + 86 + 30} textAnchor="middle" fill={owner ? colorOf(owner) : '#9ca3af'} fontSize={17} fontWeight={700}>
+                <rect x={left} y={top + plotH + 86 + lights} width={width} height={8} fill={colorOf(owner)} />
+                <text x={left + width / 2} y={top + plotH + 86 + lights + 30} textAnchor="middle" fill={owner ? colorOf(owner) : '#9ca3af'} fontSize={17} fontWeight={700}>
                   {owner ?? 'FA'}
                 </text>
               </g>

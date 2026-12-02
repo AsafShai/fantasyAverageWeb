@@ -38,8 +38,8 @@ const dossier: PlayerDossier = {
     ],
   }],
   games: [
-    { date: '2026-11-01', z: 1.4, label: 'Nov 1', matchup: 'vs DEN', owner: 'LA' },
-    { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL', owner: 'MT' },
+    { date: '2026-11-01', z: 1.4, label: 'Nov 1', matchup: 'vs DEN', owner: 'LA', lineup: 'started' },
+    { date: '2026-11-03', z: -0.8, label: 'Nov 3', matchup: '@LAL', owner: 'MT', lineup: 'bench' },
   ],
   trends: [
     { cat: 'PTS', values: [20, 24, 26, 28, 30, 34, 38], recent: '34.0', level: 34, league: 13.6, delta: 20.4, percent: false, z: 3.02 },
@@ -235,7 +235,7 @@ describe('PlayerDossierShareCard', () => {
     expect(chart.querySelectorAll('.pds-moves line')).toHaveLength(1)        // and once in the last games
     // Picked up from free agency, or dropped to it, is marked like a trade: a rule at every change of hands.
     const pickedUp = [null, null, null, 'LA', 'LA', null, 'MT']
-    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: pickedUp, games: [{ ...dossier.games[0], owner: null }, dossier.games[1]] }} />)
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: pickedUp, games: [{ ...dossier.games[0], owner: null, lineup: null }, dossier.games[1]] }} />)
     const tile = screen.getByTestId('player-trends').children[0]
     expect([...tile.querySelectorAll('.pds-owners rect')].map((rect) => rect.getAttribute('fill'))).toEqual(['#4b5563', '#fbbf24', '#4b5563', '#a78bfa'])
     expect(tile.querySelectorAll('.pds-moves line')).toHaveLength(3)          // FA to LA, LA to FA, FA to MT
@@ -268,6 +268,26 @@ describe('PlayerDossierShareCard', () => {
     expect(first.querySelector('.pds-warm')?.getAttribute('points')?.split(' ')).toHaveLength(3)
     expect(first.querySelector('circle')?.getAttribute('fill')).toBe('#6b7280')
     expect(first.querySelector('polygon')).toBeNull()
+  })
+
+  it('lights each of the last games he was on a fantasy team: in the lineup, or on the bench', () => {
+    const { rerender } = render(<PlayerDossierShareCard dark={false} dossier={dossier} />)
+    const chart = screen.getByTestId('player-form')
+    const lights = (kind: string) => chart.querySelectorAll(`.pds-light--${kind}`)
+    // One light a game and one more in the key beside the chart.
+    expect(lights('started')).toHaveLength(2)
+    expect(lights('bench')).toHaveLength(2)
+    expect(lights('ir')).toHaveLength(0)
+    expect(within(chart).getByText('Started')).toBeInTheDocument()
+    expect(within(chart).getByText('Bench')).toBeInTheDocument()
+    expect(within(chart).queryByText('IR')).not.toBeInTheDocument()
+    // A night as a free agent has no light; with none at all the row goes.
+    const free = dossier.games.map((game) => ({ ...game, owner: null, lineup: null }))
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, games: [free[0], dossier.games[1]] }} />)
+    expect(lights('started')).toHaveLength(0)
+    expect(lights('bench')).toHaveLength(2)
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, games: free }} />)
+    expect(chart.querySelector('.pds-lights')).toBeNull()
   })
 
   it('renders a loading poster', () => {
