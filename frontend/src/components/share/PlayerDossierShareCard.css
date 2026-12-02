@@ -60,8 +60,6 @@
 .pds-win-head p { margin: 6px 0 0; display: flex; justify-content: space-between; align-items: baseline; font-size: 21px; line-height: 24px; font-weight: 700; }
 .pds-win-head em { font-style: normal; color: var(--drc-brand-hi); }
 .pds-win-head p span { color: var(--drc-mute); letter-spacing: 0.06em; }
-.pds-win-head > .pds-win-best { background: var(--drc-up); color: var(--drc-ink); }
-.pds-win-best small, .pds-win-best em, .pds-win-head .pds-win-best p span { color: var(--drc-ink); }
 
 .pds-win-row { border-top: 2px solid var(--drc-ink); align-items: stretch; }
 .pds-win-row b { align-self: center; padding-left: 20px; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: var(--drc-mute); }

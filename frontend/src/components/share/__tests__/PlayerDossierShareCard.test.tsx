@@ -22,10 +22,10 @@ const dossier: PlayerDossier = {
   heroGp: '40',
   heroMpg: '34.6 MPG',
   periods: [
-    { key: 'season', label: 'Season', rank: 4, poolSize: 412, totalZ: 1.84, gp: 40, best: false },
-    { key: 'last_7', label: 'Last 7', rank: 2, poolSize: 400, totalZ: 2.41, gp: 3, best: true },
-    { key: 'last_15', label: 'Last 15', rank: 3, poolSize: 400, totalZ: 2.12, gp: 7, best: false },
-    { key: 'last_30', label: 'Last 30', rank: 6, poolSize: 410, totalZ: 1.55, gp: 14, best: false },
+    { key: 'season', label: 'Season', rank: 4, poolSize: 412, totalZ: 1.84, gp: 40 },
+    { key: 'last_7', label: 'Last 7', rank: 2, poolSize: 400, totalZ: 2.41, gp: 3 },
+    { key: 'last_15', label: 'Last 15', rank: 3, poolSize: 400, totalZ: 2.12, gp: 7 },
+    { key: 'last_30', label: 'Last 30', rank: 6, poolSize: 410, totalZ: 1.55, gp: 14 },
   ],
   windowCats: ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'],
   windows: [{
@@ -60,6 +60,8 @@ describe('PlayerDossierShareCard', () => {
     expect(within(windows).getByText('#2')).toBeInTheDocument()
     expect(within(windows).getByText('Z +2.41')).toBeInTheDocument()
     expect(windows.querySelectorAll('.pds-win-head > div')).toHaveLength(4)
+    // No window is painted: the ranks read as plain numbers.
+    expect([...windows.querySelectorAll('.pds-win-head > div')].every((cell) => cell.className === '')).toBe(true)
     expect(within(windows).getByText('PTS')).toBeInTheDocument()
     expect(within(windows).getByText('36.4')).toHaveStyle({ color: zScoreHeatColor(2.4) })
     expect(within(windows).getByText('31.0')).toHaveStyle({ color: zScoreHeatColor(-2.2) })

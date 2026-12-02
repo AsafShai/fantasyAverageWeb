@@ -40,8 +40,6 @@ export interface DossierPeriodHeader {
   totalZ: number | null
   /** Games he played in the window. Null when the window has no line. */
   gp: number | null
-  /** Best overall z among the four windows. */
-  best: boolean
 }
 
 export interface DossierWindowCell {
@@ -405,16 +403,8 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
       poolSize: summary?.poolSize ?? null,
       totalZ: summary?.totalZ ?? null,
       gp: typeof gp === 'number' && Number.isFinite(gp) ? Math.round(gp) : null,
-      best: false,
     }
   })
-  const bestZ = periods.reduce<number | null>((best, period) => {
-    if (period.totalZ == null) return best
-    return best == null || period.totalZ > best ? period.totalZ : best
-  }, null)
-  if (bestZ != null && periods.filter((period) => period.totalZ === bestZ).length === 1) {
-    periods.forEach((period) => { period.best = period.totalZ === bestZ })
-  }
 
   const windows: DossierWindowRow[] = windowCats.map((cat) => ({
     cat,

@@ -62,7 +62,7 @@ function heatWash(z: number | null): CSSProperties {
 
 function PeriodHead({ period }: { period: DossierPeriodHeader }) {
   return (
-    <div className={period.best ? 'pds-win-best' : undefined}>
+    <div>
       <small>{period.label.toUpperCase()}</small>
       <strong>{period.rank == null ? '—' : `#${period.rank}`}</strong>
       <p>
