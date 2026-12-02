@@ -1,0 +1,98 @@
+/* Player report poster: the Daily Recap's look on one player. Tokens, type and
+   the hazard rule come from DailyRecapShareCard.css (share-card--recap); these
+   rules only add the player sections. Numbers never wrap or ellipsize. */
+.share-card--player { width: 1400px; }
+
+.pds-up { --pds-tone: var(--drc-up); --pds-fill: var(--drc-up); }
+.pds-down { --pds-tone: var(--drc-down); --pds-fill: var(--drc-down-fill); }
+
+/* Masthead: the name as the headline, the cutout beside it */
+.pds-mast { padding: 32px 44px 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; align-items: end; }
+.pds-id { min-width: 0; display: flex; flex-direction: column; }
+.pds-kicker { font-size: 21px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
+.pds-first { margin-top: 18px; font-family: var(--drc-display); font-size: 46px; line-height: 1; text-transform: uppercase; }
+.pds-title { margin-top: 4px; font-family: var(--drc-display); line-height: 1; text-transform: uppercase; white-space: nowrap; color: var(--drc-brand-hi); }
+.pds-kicker + .pds-title { margin-top: 18px; }
+.pds-meta { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; font-size: 24px; font-weight: 700; }
+.pds-meta b {
+  background: linear-gradient(120deg, var(--drc-brand-stops)); color: #ffffff;
+  font-family: var(--drc-display); font-weight: 400; font-size: 22px; line-height: 1; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 7px 12px; white-space: nowrap;
+}
+/* The cutout stands on the hazard rule, on the poster's own ground. */
+.pds-shot { position: relative; width: 340px; height: 248px; margin-bottom: -24px; flex-shrink: 0; }
+.pds-shot img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+/* No ESPN photo: his number (or initials) holds the place. */
+.pds-shot-mark { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-family: var(--drc-display); font-size: 170px; line-height: 1; color: var(--drc-strip); white-space: nowrap; }
+.pds-asof { position: absolute; top: 0; right: 0; font-size: 17px; line-height: 20px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
+
+/* Rank, z and games: one band, split on a diagonal like the recap's duel */
+.pds-hero {
+  display: grid; grid-template-columns: 38% minmax(0, 1fr) 330px;
+  background: linear-gradient(100deg, #2563eb 0%, #1d4ed8 24%, #6d28d9 40%, var(--drc-panel) 40%, var(--drc-panel) 100%);
+  color: #ffffff;
+}
+.pds-hero > div { padding: 24px 28px 22px 44px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pds-hero > .pds-hero-z { padding-left: 72px; padding-right: 20px; }
+.pds-hero > .pds-hero-gp { padding-left: 36px; padding-right: 44px; border-left: 2px solid var(--drc-line); }
+.pds-hero small { font-size: 19px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.pds-hero-z small, .pds-hero-gp small { color: var(--drc-mute); }
+.pds-figure { display: flex; align-items: flex-end; gap: 14px; }
+.pds-figure strong { font-family: var(--drc-display); font-weight: 400; font-size: 132px; line-height: 1; white-space: nowrap; }
+.pds-figure strong.pds-up, .pds-figure strong.pds-down { color: var(--pds-fill); }
+.pds-units { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; font-size: 21px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+.pds-hero-z .pds-units, .pds-hero-gp .pds-units { color: var(--drc-mute); }
+.pds-units p { margin: 0; display: flex; gap: 8px; }
+.pds-units i { font-style: normal; font-size: 19px; line-height: 1; letter-spacing: 0.06em; padding: 5px 9px; background: var(--drc-ink); color: #ffffff; }
+
+.pds-section { padding: 26px 44px 14px; display: flex; align-items: center; gap: 16px; }
+.pds-section h2 { margin: 0; font-family: var(--drc-display); font-size: 40px; line-height: 1; font-weight: 400; text-transform: uppercase; white-space: nowrap; }
+.pds-section i { flex: 1; height: 2px; background: var(--drc-line); }
+.pds-section span { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
+
+/* Windows: a period per column, its rank the headline */
+.pds-windows { margin: 0 44px; background: var(--drc-panel); }
+.pds-win-head, .pds-win-row { display: grid; grid-template-columns: 96px repeat(4, minmax(0, 1fr)); }
+.pds-win-head { background: var(--drc-strip); }
+.pds-win-head > div { padding: 14px 20px 12px; border-left: 2px solid var(--drc-ink); white-space: nowrap; }
+.pds-win-head small { display: block; font-size: 17px; line-height: 20px; font-weight: 700; letter-spacing: 0.14em; color: var(--drc-mute); }
+.pds-win-head strong { display: block; margin-top: 2px; font-family: var(--drc-display); font-size: 52px; line-height: 1; font-weight: 400; }
+.pds-win-head p { margin: 6px 0 0; display: flex; justify-content: space-between; align-items: baseline; font-size: 21px; line-height: 24px; font-weight: 700; }
+.pds-win-head em { font-style: normal; color: var(--drc-brand-hi); }
+.pds-win-head p span { color: var(--drc-mute); letter-spacing: 0.06em; }
+
+.pds-win-row { border-top: 2px solid var(--drc-ink); align-items: stretch; }
+.pds-win-row b { align-self: center; padding-left: 20px; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: var(--drc-mute); }
+.pds-win-row span { border-left: 2px solid var(--drc-ink); padding: 7px 20px; font-family: var(--drc-display); font-size: 30px; line-height: 1.1; white-space: nowrap; }
+
+/* Last games: a bar a game, its day and opponent under it */
+.pds-chart { margin: 0 44px; background: var(--drc-panel); padding: 14px 20px 10px; }
+.pds-chart svg { width: 100%; height: auto; display: block; }
+.pds-chart text { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+.pds-chart .pds-day { letter-spacing: 0.04em; }
+
+/* The same games, a stat a tile: the average over them up top, a line scaled
+   to his own range, the season average dashed and as the difference below */
+.pds-legend { margin: -4px 44px 12px; display: flex; align-items: center; justify-content: flex-end; gap: 24px; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
+.pds-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.pds-scale { display: inline-block; width: 96px; height: 12px; }
+.pds-legend em { font-style: normal; }
+.pds-legend--owners { margin-top: 0; flex-wrap: wrap; row-gap: 6px; }
+.pds-legend--owners span:first-child { color: var(--drc-paper); }
+.pds-legend .pds-key--owner { width: 22px; height: 8px; border: 0; }
+.pds-key { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--drc-paper); }
+.pds-legend .pds-key--warm { width: 18px; border-top: 2px solid #6b7280; }
+.pds-key--rise, .pds-key--fall { width: 18px; border-top: 3px solid var(--drc-up); border-radius: 2px; }
+.pds-key--fall { border-top-color: var(--drc-down-fill); margin-left: -4px; }
+.pds-key--up, .pds-key--down { width: 16px; height: 12px; border: 0; background: var(--drc-up); opacity: 0.55; }
+.pds-key--down { background: var(--drc-down-fill); opacity: 0.6; }
+.pds-minis { margin: 0 44px; display: grid; gap: 10px; }
+.pds-mini { min-width: 0; background: var(--drc-panel); padding: 12px 14px 12px; display: flex; flex-direction: column; white-space: nowrap; }
+.pds-mini header, .pds-mini footer { display: flex; justify-content: space-between; align-items: baseline; }
+.pds-mini header b { font-size: 19px; font-weight: 700; letter-spacing: 0.1em; color: var(--drc-mute); }
+.pds-mini header strong { font-family: var(--drc-display); font-weight: 400; font-size: 34px; line-height: 1; }
+.pds-mini svg { display: block; width: 100%; height: auto; margin: 10px 0 8px; }
+.pds-mini footer { font-size: 17px; line-height: 20px; font-weight: 600; color: var(--drc-mute); }
+.pds-mini footer em { font-style: normal; font-size: 19px; font-weight: 700; color: var(--pds-tone); }
+
+.pds-foot { margin-top: 28px; justify-content: flex-end; }

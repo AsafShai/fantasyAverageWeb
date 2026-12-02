@@ -185,6 +185,12 @@ class StintRoleLine(BaseModel):
     """Games in one role (started, bench, IR) during a stretch, raw totals."""
     gp: int = 0
     totals: dict[str, float] = {}
+    # Mean of his per-game USG% over these games (never from summed totals).
+    # None when no game's team box was found.
+    usg: Optional[float] = None
+    # Per-game z-score of this line against the league over the stretch's
+    # dates, scored like Player Rankings. None when the pool is not loaded.
+    z: Optional[float] = None
 
 
 class PlayerStintStats(BaseModel):
@@ -201,6 +207,8 @@ class PlayerStintStats(BaseModel):
     ir: Optional[StintRoleLine] = None
     # Played games whose lineup slot could not be loaded. Counted in the stretch, not in a role.
     unsplit_games: int = 0
+    usg: Optional[float] = None  # as on StintRoleLine
+    z: Optional[float] = None  # as on StintRoleLine
 
 
 class PlayerLeagueHistory(BaseModel):

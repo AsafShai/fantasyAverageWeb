@@ -67,7 +67,7 @@ ESPN_LEAGUE_URL = ESPN_SEASON_URL + '/segments/0/leagues/{league}'
 
 # Raw box-score stats kept per game: every countable category a roto league
 # might score, plus the makes/attempts the percentage categories are built from.
-BOX_STAT_IDS = (0, 1, 2, 3, 4, 5, 6, 11, 13, 14, 15, 16, 17, 18)
+BOX_STAT_IDS = (0, 1, 2, 3, 4, 5, 6, 11, 13, 14, 15, 16, 17, 18, 40)
 MINUTES_STAT_ID = '40'
 # What the player page shows for each fantasy-team stretch. Percentages are
 # rebuilt from the makes and attempts in the totals, not stored here.
@@ -233,6 +233,10 @@ def parse_schedule(api_data: dict, first_period: int, last_period: int) -> Sched
 
 def _ms(tx: dict) -> int:
     return tx.get('processDate') or tx.get('proposedDate') or 0
+
+
+def _mean(values: list[float]) -> Optional[float]:
+    return round(sum(values) / len(values), 1) if values else None
 
 
 def _role(slot: Optional[str]) -> Optional[str]:
@@ -403,17 +407,26 @@ class _Builder:
             value=self._value(s, played, totals) if valued else None,
         )
 
-    def stint_stats(self, player_id: int, slots: dict[tuple[int, int], Optional[str]]) -> list[PlayerStintStats]:
+    def stint_stats(
+        self,
+        player_id: int,
+        slots: dict[tuple[int, int], Optional[str]],
+        usage: Optional[dict[int, float]] = None,
+    ) -> list[PlayerStintStats]:
         """One line per stretch, newest first. ``slots`` maps (team, scoring period)
         to the locked lineup slot. A missing key, or None, is a game that stays
-        in the stretch total and is counted as unsplit."""
+        in the stretch total and is counted as unsplit. ``usage`` maps a scoring
+        period to his USG% that night; each line averages the games it has."""
+        usage = usage or {}
         lines = []
         owned = [s for s in self.stints if s.pid == player_id]
         for s in reversed(owned):
             roles: dict[str, StintRoleLine] = {
                 'started': StintRoleLine(), 'bench': StintRoleLine(), 'ir': StintRoleLine(),
             }
+            role_usg: dict[str, list[float]] = {r: [] for r in roles}
             totals: dict[str, float] = defaultdict(float)
+            usg_all: list[float] = []
             played = unsplit = 0
             for g in self.logs.get(player_id, []):
                 if not g.box or not self._owns_game(s, g):
@@ -421,6 +434,9 @@ class _Builder:
                 played += 1
                 for k, v in g.box.items():
                     totals[k] += v
+                night_usg = usage.get(g.period)
+                if night_usg is not None:
+                    usg_all.append(night_usg)
                 slot = slots.get((s.team, g.period))
                 role = _role(slot) if (s.team, g.period) in slots and slot else None
                 if role is None:
@@ -430,9 +446,13 @@ class _Builder:
                 line.gp += 1
                 for k, v in g.box.items():
                     line.totals[k] = line.totals.get(k, 0.0) + v
+                if night_usg is not None:
+                    role_usg[role].append(night_usg)
             start = s.first_period
             end = max(s.last_period, start - 1)
-            for line in roles.values():
+            for role, line in roles.items():
+                line.usg = _mean(role_usg[role])
+                line.z = self._line_z(s, line.gp, line.totals)
                 line.totals = {k: round(v, 1) for k, v in line.totals.items()}
             lines.append(PlayerStintStats(
                 team_id=s.team,
@@ -445,8 +465,17 @@ class _Builder:
                 bench=roles['bench'],
                 ir=roles['ir'] if roles['ir'].gp else None,
                 unsplit_games=unsplit,
+                usg=_mean(usg_all),
+                z=self._line_z(s, played, totals),
             ))
         return lines
+
+    def _line_z(self, s: _Stint, played: int, totals: dict[str, float]) -> Optional[float]:
+        """Per-game z of a line against the pool over this stretch's dates."""
+        if self.valuer is None or played <= 0:
+            return None
+        value = self.valuer.value(s.first_period, s.last_period, played, totals)
+        return value.z if value else None
 
     # -- trades -------------------------------------------------------------
     def trades(self) -> list[Trade]:
@@ -693,6 +722,10 @@ class _ActivityCache:
         self.lock = asyncio.Lock()
         # A background refresh was spawned and has not taken the lock yet.
         self.refreshing = False
+        # The pool valuer for the player page's z-scores, kept until the
+        # cards, stats or latest period move.
+        self.valuer: Optional[StintValuer] = None
+        self.valuer_key: Optional[tuple] = None
 
     def clear(self) -> None:
         self.__init__()
@@ -1003,6 +1036,7 @@ class LeagueActivityService:
             parse_schedule(_cache.schedule, first, latest),
             settings.season_start, names, season_over, latest,
             roster_lock == 'INDIVIDUAL_GAME',
+            self._pool_valuer(league, latest),
         )
         pairs = list(dict.fromkeys(
             (s.team, g.period)
@@ -1011,6 +1045,46 @@ class LeagueActivityService:
         ))
         live_from = latest + 1 if season_over else latest
         return builder, pairs, live_from
+
+    @staticmethod
+    def _pool_valuer(league: dict, latest: int) -> Optional[StintValuer]:
+        """The league pool the activity feed values stints against, or None
+        while its per-game lines have not been loaded."""
+        pool = {i: _cache.stats[i] for i in _cache.pool_ids if i in _cache.stats}
+        if not pool:
+            return None
+        key = (_cache.cards_version, _cache.stats_version, latest, len(pool))
+        if _cache.valuer_key != key:
+            transformer = DataTransformer()
+            _cache.valuer = StintValuer(
+                pool, transformer.resolve_ranking_categories(league),
+                transformer.resolve_reverse_categories(league), latest,
+            )
+            _cache.valuer_key = key
+        return _cache.valuer
+
+    async def _safe_usage(self, player_id: int) -> dict[int, float]:
+        try:
+            return await self._usage_by_period(player_id)
+        except Exception as exc:
+            logger.warning(f"Player history usage for {player_id}: {type(exc).__name__}: {exc}")
+            return {}
+
+    async def _usage_by_period(self, player_id: int) -> dict[int, float]:
+        """His USG% per scoring period, from the box-score database. Empty when
+        it is unreachable; the lines then show no usage."""
+        from app.services.db_service import DBService
+        from app.services.nba_player_service import game_usage
+        from app.services.player_service import espn_season_string
+
+        rows = await DBService().get_player_box_logs(player_id, espn_season_string(self.season_id))
+        out: dict[int, float] = {}
+        for row in rows:
+            usg = game_usage(row)
+            if usg is None or row.get('game_date') is None:
+                continue
+            out[(row['game_date'] - settings.season_start).days + 1] = usg
+        return out
 
     async def _lineup_slots(
         self, player_id: int, pairs: list[tuple[int, int]], live_from: int,
@@ -1068,8 +1142,11 @@ class LeagueActivityService:
         if prepared is not None:
             builder, pairs, live_from = prepared
             try:
-                slots = await self._lineup_slots(player_id, pairs, live_from)
-                stats = builder.stint_stats(player_id, slots)
+                slots, usage = await asyncio.gather(
+                    self._lineup_slots(player_id, pairs, live_from),
+                    self._safe_usage(player_id),
+                )
+                stats = builder.stint_stats(player_id, slots, usage)
             except Exception as exc:
                 logger.warning(f"Player history slots for {player_id}: {type(exc).__name__}: {exc}")
                 ready = False

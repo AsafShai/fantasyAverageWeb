@@ -156,6 +156,10 @@ export interface PlayerHistoryStint {
 export interface StintRoleLine {
   gp: number
   totals: Record<string, number>
+  /** Mean of his per-game USG% over these games. */
+  usg?: number | null
+  /** Per-game z against the league over the stretch's dates, as Player Rankings scores it. */
+  z?: number | null
 }
 
 export interface PlayerStintStats {
@@ -169,6 +173,8 @@ export interface PlayerStintStats {
   bench: StintRoleLine
   ir?: StintRoleLine | null
   unsplit_games: number
+  usg?: number | null
+  z?: number | null
 }
 
 export interface PlayerLeagueHistory {

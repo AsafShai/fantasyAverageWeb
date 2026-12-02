@@ -50,7 +50,7 @@ class RankingStats(BaseModel):
     gp: int
     total_points: float
     rank: Optional[int] = None
-    category_ranks: Optional[Dict[str, int]] = None
+    category_ranks: Optional[Dict[str, float]] = None
     # See AverageStats.stats
     stats: Optional[Dict[str, float]] = None
 

@@ -148,6 +148,65 @@ describe('fantasy team stat lines', () => {
     expect(rows[4]).toContain('ZZ')
   })
 
+  it('shows minutes, usage and Z, and sorts by them', async () => {
+    const user = userEvent.setup()
+    const rated: PlayerLeagueHistory = {
+      ...history,
+      stint_stats: [
+        {
+          ...history.stint_stats![0],
+          totals: { PTS: 20, FGM: 8, FGA: 16, MIN: 61 },
+          usg: 24.3,
+          z: -0.71,
+          started: { gp: 1, totals: { PTS: 16, FGM: 6, FGA: 10, MIN: 33 }, usg: 27.5, z: 0.12 },
+          bench: { gp: 1, totals: { PTS: 4, FGM: 2, FGA: 6, MIN: 28 }, usg: 21.1, z: -1.5 },
+        },
+        {
+          team_id: 1,
+          start: '2026-10-20',
+          end: '2026-10-27',
+          current: false,
+          games_played: 1,
+          totals: { PTS: 10, FGM: 4, FGA: 8, MIN: 20 },
+          started: { gp: 1, totals: { PTS: 10, FGM: 4, FGA: 8, MIN: 20 } },
+          bench: { gp: 0, totals: {} },
+          unsplit_games: 0,
+          usg: 18.0,
+          z: 1.25,
+        },
+      ],
+    }
+    renderWithProviders(<LeagueHistoryView history={rated} />)
+    const table = screen.getByTestId('stint-table')
+    const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent)
+    expect(heads).toEqual(['Team', 'GP', 'MIN', 'USG%', 'PTS', 'FG%', 'Z'])
+
+    expect(within(table).getByText('30.5')).toBeTruthy()
+    expect(within(table).getByText('24.3')).toBeTruthy()
+    expect(within(table).getByText('-0.71')).toBeTruthy()
+    expect(within(table).getByText('+1.25')).toBeTruthy()
+
+    await user.click(within(table).getByRole('button', { name: /MT/ }))
+    expect(within(table).getByText('27.5')).toBeTruthy()
+    expect(within(table).getByText('-1.50')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Totals' }))
+    expect(within(table).getByText('61')).toBeTruthy()
+    // Usage and Z are rates: unchanged in totals.
+    expect(within(table).getByText('24.3')).toBeTruthy()
+
+    const names = () => [...table.querySelectorAll('tbody th')].map((th) => th.textContent ?? '')
+    await user.click(within(table).getByRole('button', { name: 'Z' }))
+    expect(names()[0]).toContain('LA')
+  })
+
+  it('leaves minutes, usage and Z blank on lines without them', () => {
+    renderWithProviders(<LeagueHistoryView history={history} />)
+    const row = screen.getByTestId('stint-table').querySelector('tbody tr')!
+    const cells = [...row.querySelectorAll('td')].map((td) => td.textContent)
+    expect(cells).toEqual(['2', '–', '–', '10.0', '0.500', '–'])
+  })
+
   it('keeps the moves when the stat lines could not be loaded', () => {
     renderWithProviders(<LeagueHistoryView history={{ ...history, stint_stats: [], stint_stats_ready: false }} />)
     expect(screen.getByText('Stat lines could not be loaded.')).toBeTruthy()

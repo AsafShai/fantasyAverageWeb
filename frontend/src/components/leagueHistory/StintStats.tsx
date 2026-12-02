@@ -29,14 +29,46 @@ function unsplitLabel(n: number): string {
   return `${n} ${n === 1 ? 'game' : 'games'} not split`
 }
 
-function cell(line: StatLine, cat: string, mode: StatMode): string {
-  return formatCategory(categoryValue(line, cat, mode), cat, mode)
+/** A stat line plus the two rates that are not rebuilt from totals. */
+type Line = StatLine & { usg?: number | null; z?: number | null }
+
+const MIN = 'MIN'
+const USG = 'USG%'
+const Z = 'Z'
+
+/** Minutes and usage lead the categories; Z closes the row like the rankings total. */
+function columns(cats: string[]): string[] {
+  return [MIN, USG, ...cats.filter((c) => c !== MIN), Z]
+}
+
+/** Null means no data for this line. Usage and Z are per-game rates in both modes. */
+function columnValue(line: Line, col: string, mode: StatMode): number | null {
+  if (col === USG) return line.usg ?? null
+  if (col === Z) return line.z ?? null
+  // Lines cached before minutes were kept have no MIN at all: blank, not zero.
+  if (col === MIN && !(MIN in line.totals)) return null
+  return categoryValue(line, col, mode)
+}
+
+function cell(line: Line, col: string, mode: StatMode): string {
+  const value = columnValue(line, col, mode)
+  if (value === null) return '–'
+  if (col === USG) return value.toFixed(1)
+  if (col === Z) return value > 0 ? `+${value.toFixed(2)}` : value.toFixed(2)
+  return formatCategory(value, col, mode)
+}
+
+function zTone(z: number | null): string | null {
+  if (z === null) return null
+  if (z >= 0.5) return 'text-green-600 dark:text-green-400'
+  if (z <= -0.5) return 'text-red-500 dark:text-red-400'
+  return null
 }
 
 function StatCells({
   line, cats, mode, summary, bg, rule,
 }: {
-  line: StatLine
+  line: Line
   cats: string[]
   mode: StatMode
   summary?: boolean
@@ -48,13 +80,18 @@ function StatCells({
       {cats.map((cat) => {
         const value = cell(line, cat, mode)
         const empty = value === '–'
+        const tone = cat === Z ? zTone(columnValue(line, cat, mode)) : null
         return (
           <td
             key={cat}
             className={`border-t px-1.5 py-2 text-right tabular-nums whitespace-nowrap md:px-2.5 ${rule} ${bg} ${
+              cat === Z ? 'border-l border-l-gray-200 dark:border-l-gray-700 font-semibold' : ''
+            } ${
               empty
                 ? 'text-gray-300 dark:text-gray-600'
-                : summary
+                : tone
+                  ? tone
+                  : summary
                   ? 'font-medium text-gray-900 dark:text-gray-100'
                   : 'text-gray-600 dark:text-gray-300'
             }`}
@@ -81,8 +118,8 @@ type SortDir = 'asc' | 'desc'
 type SortKey = string
 type Sort = { key: SortKey; dir: SortDir }
 
-function teamLine(stint: PlayerStintStats): StatLine {
-  return { gp: stint.games_played, totals: stint.totals }
+function teamLine(stint: PlayerStintStats): Line {
+  return { gp: stint.games_played, totals: stint.totals, usg: stint.usg, z: stint.z }
 }
 
 function teamLabel(stint: PlayerStintStats, teams: Map<number, ActivityTeam>): string {
@@ -94,7 +131,7 @@ function teamLabel(stint: PlayerStintStats, teams: Map<number, ActivityTeam>): s
 function sortValue(stint: PlayerStintStats, key: SortKey, mode: StatMode, teams: Map<number, ActivityTeam>): number | string | null {
   if (key === 'team') return teamLabel(stint, teams)
   if (key === 'gp') return stint.games_played
-  return categoryValue(teamLine(stint), key, mode)
+  return columnValue(teamLine(stint), key, mode)
 }
 
 function compareStints(
@@ -109,6 +146,12 @@ function compareStints(
   return sort.dir === 'asc' ? cmp : -cmp
 }
 
+const COLUMN_HINT: Record<string, string> = {
+  [MIN]: 'Minutes',
+  [USG]: 'Usage rate: average of his per-game USG%',
+  [Z]: 'Per-game z-score against the league over the same dates, scored like Player Rankings',
+}
+
 function SortHead({
   label, column, sort, onSort, align, className,
 }: {
@@ -121,7 +164,7 @@ function SortHead({
 }) {
   const active = sort?.key === column
   return (
-    <th scope="col" aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={className}>
+    <th scope="col" title={COLUMN_HINT[column]} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={className}>
       <button
         type="button"
         onClick={() => onSort(column)}
@@ -167,7 +210,15 @@ function TeamTable({
             <SortHead label="Team" column="team" sort={sort} onSort={onSort} align="left" className={`px-2 py-2 text-left ${headBg} ${STICKY}`} />
             <SortHead label="GP" column="gp" sort={sort} onSort={onSort} align="right" className={`px-1.5 py-2 text-right md:px-2.5 ${headBg}`} />
             {cats.map((cat) => (
-              <SortHead key={cat} label={cat} column={cat} sort={sort} onSort={onSort} align="right" className={`px-1.5 py-2 text-right md:px-2.5 ${headBg}`} />
+              <SortHead
+                key={cat}
+                label={cat}
+                column={cat}
+                sort={sort}
+                onSort={onSort}
+                align="right"
+                className={`px-1.5 py-2 text-right md:px-2.5 ${headBg} ${cat === Z ? 'border-l border-gray-200 dark:border-gray-700' : ''}`}
+              />
             ))}
           </tr>
         </thead>
@@ -178,7 +229,7 @@ function TeamTable({
             const team = teams.get(stint.team_id)
             const abbrev = team?.abbrev ?? `Team ${stint.team_id}`
             const color = colors.get(stint.team_id)
-            const all: StatLine = { gp: stint.games_played, totals: stint.totals }
+            const all = teamLine(stint)
             const details = [
               { label: 'Started', line: stint.started },
               { label: 'Bench', line: stint.bench },
@@ -254,7 +305,7 @@ export default function StintStats({ history }: { history: PlayerLeagueHistory }
   if (ready && stints.length === 0) return null
 
   const teams = new Map(history.teams.map((t) => [t.team_id, t]))
-  const cats = history.categories ?? []
+  const cats = columns(history.categories ?? [])
   const colors = teamColors(history.stints)
 
   return (

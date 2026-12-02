@@ -118,7 +118,7 @@ class ResponseBuilder:
             shot_chart=shot_chart,
             raw_averages=raw_averages,
             ranking_stats=ranking_stats,
-            category_ranks={col: int(rank_data[col]) for col in categories if col in rank_data},
+            category_ranks={col: float(rank_data[col]) for col in categories if col in rank_data},
             slot_usage=slot_usage,
             data_date=data_date,
             actual_start=actual_start,
@@ -151,7 +151,7 @@ class ResponseBuilder:
         )
     
     def build_heatmap_response(self, teams: List[Dict], categories: List[List[float]],
-                             normalized_data: List[List[float]], ranks_data: List[List[int]],
+                             normalized_data: List[List[float]], ranks_data: List[List[float]],
                              data_date=None, date_range_start=None, date_range_end=None,
                              actual_start_date=None, actual_end_date=None,
                              category_labels: Optional[List[str]] = None) -> HeatmapData:
@@ -312,7 +312,7 @@ class ResponseBuilder:
             gp=int(ranked_row['GP']),
             total_points=float(ranked_row['TOTAL_POINTS']),
             rank=int(ranked_row['RANK']),
-            category_ranks={col: int(ranked_row[col]) for col in categories if col in ranked_row},
+            category_ranks={col: float(ranked_row[col]) for col in categories if col in ranked_row},
             stats={col: float(raw_row[col]) for col in categories if col in raw_row},
         )
     
