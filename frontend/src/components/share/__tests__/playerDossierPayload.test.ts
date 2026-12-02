@@ -80,14 +80,12 @@ describe('player dossier payload', () => {
     expect(windowCategories(CATS)).toEqual(['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'])
   })
 
-  it('puts period rank and z on the windows header and averages only in the rows', () => {
+  it('puts rank and z on every window, longest first, and the season line on the tiles', () => {
     const card = dossier()
-    expect(card.windows.map((row) => row.cat)).not.toContain('TO')
-    expect(card.tiles.map((tile) => tile.cat)).toEqual(card.windows.map((row) => row.cat))
-    const pts = card.windows.find((row) => row.cat === 'PTS')
-    expect(pts?.cells.map((cell) => cell.value)).toEqual(['30.0', '25.0', '20.0', '40.0'])
-    expect(pts?.cells.every((cell) => (cell.z ?? 0) > 0.5)).toBe(true)
-    expect(card.windows.find((row) => row.cat === 'FG%')?.cells.every((cell) => Math.abs(cell.z ?? 1) < 0.05)).toBe(true)
+    expect(card.tiles.map((tile) => tile.cat)).toEqual(['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'])
+    expect(card.tiles.find((tile) => tile.cat === 'PTS')?.value).toBe('30.0')
+    expect(card.tiles.find((tile) => tile.cat === 'PTS')?.z).toBeGreaterThan(0.5)
+    expect(Math.abs(card.tiles.find((tile) => tile.cat === 'FG%')?.z ?? 1)).toBeLessThan(0.05)
     expect(card.periods.map((period) => period.key)).toEqual(['season', 'last_30', 'last_15', 'last_7'])
     expect(card.periods.map((period) => period.rank)).toEqual([1, 1, 1, 1])
     expect(card.periods[0].totalZ).not.toBeNull()

@@ -64,9 +64,10 @@
 
 /* Windows: a period per column, its rank the headline */
 .pds-windows { margin: 0 44px; background: var(--drc-panel); }
-.pds-win-head, .pds-win-row { display: grid; grid-template-columns: 96px repeat(4, minmax(0, 1fr)); }
+.pds-win-head { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pds-win-head { background: var(--drc-strip); }
 .pds-win-head > div { padding: 14px 20px 12px; border-left: 2px solid var(--drc-ink); white-space: nowrap; }
+.pds-win-head > div:first-child { border-left: 0; }
 .pds-win-head small { display: block; font-size: 17px; line-height: 20px; font-weight: 700; letter-spacing: 0.14em; color: var(--drc-mute); }
 .pds-win-head strong { display: block; margin-top: 2px; font-family: var(--drc-display); font-size: 52px; line-height: 1; font-weight: 400; }
 .pds-win-head p { margin: 6px 0 0; display: flex; justify-content: space-between; align-items: baseline; font-size: 21px; line-height: 24px; font-weight: 700; }
@@ -74,9 +75,6 @@
 .pds-win-head p span { color: var(--drc-mute); letter-spacing: 0.06em; }
 .pds-win-head > .pds-win-best { background: var(--drc-up); color: var(--drc-ink); }
 .pds-win-best small, .pds-win-best em, .pds-win-head .pds-win-best p span { color: var(--drc-ink); }
-.pds-win-row { border-top: 2px solid var(--drc-ink); align-items: stretch; }
-.pds-win-row b { align-self: center; padding-left: 20px; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: var(--drc-mute); }
-.pds-win-row span { border-left: 2px solid var(--drc-ink); padding: 7px 20px; font-family: var(--drc-display); font-size: 30px; line-height: 1.1; white-space: nowrap; }
 
 /* Last games: a bar a game, its day and opponent under it */
 .pds-chart { margin: 0 44px; background: var(--drc-panel); padding: 14px 20px 10px; }
@@ -86,7 +84,15 @@
 
 /* The same games, a stat a tile: the average over them up top, a line scaled
    to his own range, the season average dashed and as the difference below */
-.pds-minis-note { margin: 16px 44px 10px; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
+.pds-legend { margin: 20px 44px 12px; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
+.pds-legend b { display: block; color: var(--drc-paper); font-weight: 700; }
+.pds-legend p { margin: 8px 0 0; display: flex; align-items: center; justify-content: space-between; }
+.pds-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.pds-key { display: inline-block; width: 26px; height: 0; border-top: 2px solid #9ca3af; }
+.pds-key--season { border-top: 2px dashed var(--drc-paper); }
+.pds-key--up, .pds-key--down, .pds-key--own { width: 16px; height: 12px; border: 0; background: var(--drc-up); opacity: 0.55; }
+.pds-key--down { background: var(--drc-down-fill); opacity: 0.6; }
+.pds-key--own { background: var(--drc-brand-hi); opacity: 0.6; }
 .pds-minis { margin: 0 44px; display: grid; gap: 10px; }
 .pds-mini { min-width: 0; background: var(--drc-panel); padding: 12px 14px 12px; display: flex; flex-direction: column; white-space: nowrap; }
 .pds-mini header, .pds-mini footer { display: flex; justify-content: space-between; align-items: baseline; }

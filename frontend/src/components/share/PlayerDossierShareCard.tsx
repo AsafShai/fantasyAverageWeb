@@ -1,7 +1,6 @@
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import type { DossierCatTile, DossierGamePoint, DossierPeriodHeader, DossierTrend, PlayerDossier } from './playerDossierPayload'
-import { signedDossierZ } from './playerDossierPayload'
-import { zScoreHeatColor } from '../../utils/colorUtils'
+import { ROLLING_GAMES, signedDossierZ } from './playerDossierPayload'
 import './DailyRecapShareCard.css'
 import './PlayerDossierShareCard.css'
 
@@ -52,14 +51,6 @@ function nameSize(text: string): number {
   return 124
 }
 
-/** The window cell's wash: its z as a tint, so a row reads at a glance. */
-function heatWash(z: number | null): CSSProperties {
-  if (z == null) return {}
-  const strength = Math.min(Math.abs(z), Z_CAP) / Z_CAP
-  const rgb = z >= 0 ? '74, 222, 128' : '239, 68, 68'
-  return { color: zScoreHeatColor(z), background: `rgba(${rgb}, ${(0.04 + strength * 0.2).toFixed(3)})` }
-}
-
 function ZBar({ z }: { z: number | null }) {
   if (z == null) return <div className="pds-zbar" />
   const width = (Math.min(Math.abs(z), Z_CAP) / Z_CAP) * 50
@@ -99,16 +90,21 @@ function PeriodHead({ period }: { period: DossierPeriodHeader }) {
   )
 }
 
+/** "+2", "0", "−1": an axis tick. */
+function tick(value: number): string {
+  return value === 0 ? '0' : signedDossierZ(value, 0)
+}
+
 function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: number | null }) {
-  const gutter = 118
-  const plotW = 1194
-  const w = gutter + plotW
+  const gutter = 56
+  const plotW = 1150
+  const w = gutter + plotW + 106
   const top = 34
   const plotH = 236
   const h = top + plotH + 86
   const values = games.map((game) => game.z)
-  const maxZ = Math.min(5, Math.max(2.5, Math.ceil(Math.max(...values, seasonZ ?? 0) * 2) / 2))
-  const minZ = Math.max(-4, Math.min(-1.5, Math.floor(Math.min(...values, seasonZ ?? 0) * 2) / 2))
+  const maxZ = Math.min(5, Math.max(3, Math.ceil(Math.max(...values, seasonZ ?? 0))))
+  const minZ = Math.max(-4, Math.min(-2, Math.floor(Math.min(...values, seasonZ ?? 0))))
   const slot = plotW / Math.max(games.length, 8)
   const barW = Math.min(slot * 0.62, 58)
   // A short run sits in the middle of the plot, not against its left edge.
@@ -117,14 +113,22 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
   const yOf = (z: number) => top + ((maxZ - Math.min(maxZ, Math.max(minZ, z))) / (maxZ - minZ)) * plotH
   const zeroY = yOf(0)
   const seasonY = seasonZ == null ? null : yOf(seasonZ)
+  const ticks = Array.from({ length: maxZ - minZ + 1 }, (_, index) => minZ + index)
   const count = games.length
   return (
     <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Last ${count} games, per-game z-score, with the season z as a dashed baseline`}>
-      <line x1={gutter} y1={zeroY} x2={w} y2={zeroY} stroke="#4b5563" strokeWidth={2} />
+      <g className="pds-axis">
+        {ticks.map((value) => (
+          <g key={value}>
+            <line x1={gutter} x2={gutter + plotW} y1={yOf(value)} y2={yOf(value)} stroke={value === 0 ? '#6b7280' : '#374151'} strokeWidth={value === 0 ? 2 : 1} />
+            <text x={gutter - 12} y={yOf(value) + 6} textAnchor="end" fill="#9ca3af" fontSize={17} fontWeight={600}>{tick(value)}</text>
+          </g>
+        ))}
+      </g>
       {seasonY != null && seasonZ != null && (
         <>
-          <line x1={gutter} y1={seasonY} x2={w} y2={seasonY} stroke="#60a5fa" strokeWidth={2} strokeDasharray="10 8" />
-          <text x={gutter - 12} y={seasonY + 6} textAnchor="end" fill="#60a5fa" fontSize={18} fontWeight={700}>
+          <line x1={gutter} y1={seasonY} x2={gutter + plotW} y2={seasonY} stroke="#60a5fa" strokeWidth={2} strokeDasharray="10 8" />
+          <text x={gutter + plotW + 10} y={seasonY + 6} textAnchor="start" fill="#60a5fa" fontSize={18} fontWeight={700}>
             {`season ${signedDossierZ(seasonZ, 1)}`}
           </text>
         </>
@@ -165,14 +169,17 @@ function FormChart({ games, seasonZ }: { games: DossierGamePoint[]; seasonZ: num
  * the same measure over his season. */
 function MiniTrend({ trend, domain }: { trend: DossierTrend; domain: [number, number] | null }) {
   const w = 230
-  const h = 88
-  const pad = 6
+  const h = 96
+  const pad = 9
+  const axis = 30
   const league = trend.kind === 'league' && domain != null
   const own = trend.seasonLevel == null ? trend.values : [...trend.values, trend.seasonLevel]
-  const [lo, hi] = league ? domain : [Math.min(...own), Math.max(...own)]
+  // His own range, opened to whole numbers so the axis reads cleanly.
+  const [lo, hi] = league ? domain : [Math.floor(Math.min(...own)), Math.max(Math.ceil(Math.max(...own)), Math.floor(Math.min(...own)) + 1)]
   const span = hi - lo
-  const step = (w - pad * 2) / Math.max(trend.values.length - 1, 1)
-  const x = (index: number) => pad + step * index
+  const step = (w - axis - pad) / Math.max(trend.values.length - 1, 1)
+  const x = (index: number) => axis + step * index
+  const marks = league ? [...new Set([hi, 0, lo])] : [hi, lo]
   const y = (value: number) => (span === 0 ? h / 2 : pad + ((hi - Math.min(hi, Math.max(lo, value))) / span) * (h - pad * 2))
   const points = trend.values.map((value, index) => `${x(index).toFixed(1)},${y(value).toFixed(1)}`).join(' ')
   const last = trend.values.length - 1
@@ -185,6 +192,14 @@ function MiniTrend({ trend, domain }: { trend: DossierTrend; domain: [number, nu
     <div className={`pds-mini pds-mini--${trend.kind}`}>
       <header><b>{trend.cat}</b><strong>{trend.recent}</strong></header>
       <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+        <g className="pds-axis">
+          {marks.map((value) => (
+            <g key={value}>
+              {!(league && value === 0) && <line x1={axis} x2={w} y1={y(value)} y2={y(value)} stroke="#374151" strokeWidth={1} />}
+              <text x={axis - 7} y={y(value) + 5} textAnchor="end" fill="#9ca3af" fontSize={14} fontWeight={600}>{league ? tick(value) : String(value)}</text>
+            </g>
+          ))}
+        </g>
         {league ? (
           <>
             <defs>
@@ -193,11 +208,11 @@ function MiniTrend({ trend, domain }: { trend: DossierTrend; domain: [number, nu
             </defs>
             <polygon points={area} fill={UP} opacity={0.3} clipPath={`url(#${id}-up)`} />
             <polygon points={area} fill={DOWN} opacity={0.38} clipPath={`url(#${id}-down)`} />
-            <line x1={0} x2={w} y1={base} y2={base} stroke="#6b7280" strokeWidth={1.5} />
+            <line x1={axis} x2={w} y1={base} y2={base} stroke="#6b7280" strokeWidth={1.5} />
           </>
         ) : <polygon points={area} fill="#60a5fa" opacity={0.16} />}
         {trend.seasonLevel != null && (
-          <line x1={0} x2={w} y1={y(trend.seasonLevel)} y2={y(trend.seasonLevel)} stroke="#f3f4f6" strokeWidth={1.5} strokeDasharray="5 4" opacity={0.75} />
+          <line x1={axis} x2={w} y1={y(trend.seasonLevel)} y2={y(trend.seasonLevel)} stroke="#f3f4f6" strokeWidth={1.5} strokeDasharray="5 4" opacity={0.75} />
         )}
         <polyline points={points} fill="none" stroke={league ? '#f3f4f6' : '#60a5fa'} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={x(last)} cy={y(trend.values[last])} r={4.5} fill={league ? (trend.values[last] < 0 ? DOWN : UP) : '#f3f4f6'} />
@@ -212,11 +227,11 @@ function MiniTrend({ trend, domain }: { trend: DossierTrend; domain: [number, nu
   )
 }
 
-/** One scale for every league category: at least −1.5 to +2.5, wider when he goes past it. */
+/** One scale for every league category: at least −1 to +3, wider (in whole z) when he goes past it. */
 function leagueDomain(trends: DossierTrend[]): [number, number] | null {
   const values = trends.filter((trend) => trend.kind === 'league').flatMap((trend) => [...trend.values, trend.seasonLevel ?? 0])
   if (values.length === 0) return null
-  return [Math.max(-4, Math.min(-1.5, ...values)), Math.min(6, Math.max(2.5, ...values))]
+  return [Math.max(-4, Math.floor(Math.min(-1, ...values))), Math.min(6, Math.ceil(Math.max(3, ...values)))]
 }
 
 function Section({ title, note }: { title: string; note: string }) {
@@ -291,22 +306,13 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
         </>
       )}
 
-      {dossier.windows.length > 0 && (
+      {dossier.periods.length > 0 && (
         <>
-          <Section title="Windows" note="Rank, z and games played for the period · color follows the stat's z" />
+          <Section title="Windows" note="Rank, z and games played for the period" />
           <div className="pds-windows" data-testid="player-windows">
             <div className="pds-win-head">
-              <span />
               {dossier.periods.map((period) => <PeriodHead key={period.key} period={period} />)}
             </div>
-            {dossier.windows.map((row) => (
-              <div key={row.cat} className="pds-win-row">
-                <b>{row.cat}</b>
-                {row.cells.map((cell, index) => (
-                  <span key={index} style={heatWash(cell.z)}>{cell.value}</span>
-                ))}
-              </div>
-            ))}
           </div>
         </>
       )}
@@ -322,7 +328,17 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
           </div>
           {dossier.trends.length > 0 && (
             <>
-              <div className="pds-minis-note">Same games, stat by stat · 5-game z against the league · solid line: league average · dashed: his season</div>
+              <div className="pds-legend" data-testid="player-trends-legend">
+                <b>{`The same ${gameCount} games, stat by stat · the big number is his average over them`}</b>
+                <p>
+                  <span><i className="pds-key pds-key--league" />League average (z 0)</span>
+                  <span><i className="pds-key pds-key--season" />His season</span>
+                  <span><i className="pds-key pds-key--up" />Above the league</span>
+                  <span><i className="pds-key pds-key--down" />Below it</span>
+                  <span><i className="pds-key pds-key--own" />Minutes and usage: his own numbers</span>
+                  <span>Each point: {ROLLING_GAMES} games</span>
+                </p>
+              </div>
               <div className="pds-minis" data-testid="player-trends" style={{ gridTemplateColumns: `repeat(${dossier.trends.length > 6 ? Math.ceil(dossier.trends.length / 2) : dossier.trends.length}, minmax(0, 1fr))` }}>
                 {dossier.trends.map((trend) => <MiniTrend key={trend.cat} trend={trend} domain={domain} />)}
               </div>
