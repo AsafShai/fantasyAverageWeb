@@ -82,6 +82,8 @@ function tick(value: number): string {
  * the line's blue: those already mean something on the poster. */
 const OWNER_COLORS = ['#fbbf24', '#a78bfa', '#22d3ee', '#f472b6', '#fb923c', '#2dd4bf', '#818cf8', '#e879f9', '#facc15', '#38bdf8']
 const FREE_AGENT = '#4b5563'
+/** The faint vertical rule where he changed fantasy teams. */
+const MOVE_COLOR = '#6b7280'
 
 type OwnerColor = (abbr: string | null) => string
 
@@ -94,6 +96,12 @@ function ownerRuns(owners: (string | null)[]): [number, number, string | null][]
     else runs.push([index, index, owner])
   })
   return runs
+}
+
+/** The games at which he went from one fantasy team straight to another. Picked
+ * up from free agency or dropped to it is not marked: the band already shows it. */
+function tradeGames(owners: (string | null)[]): number[] {
+  return owners.flatMap((owner, index) => (index > 0 && owner && owners[index - 1] && owner !== owners[index - 1] ? [index] : []))
 }
 
 function FormChart({ games, seasonZ, colorOf }: { games: DossierGamePoint[]; seasonZ: number | null; colorOf: OwnerColor | null }) {
@@ -127,6 +135,13 @@ function FormChart({ games, seasonZ, colorOf }: { games: DossierGamePoint[]; sea
           </g>
         ))}
       </g>
+      {colorOf && (
+        <g className="pds-moves">
+          {tradeGames(games.map((game) => game.owner)).map((from) => (
+            <line key={from} x1={xOf(from) - slot / 2} x2={xOf(from) - slot / 2} y1={top - 10} y2={top + plotH + 84} stroke={MOVE_COLOR} strokeWidth={1.5} strokeDasharray="3 5" />
+          ))}
+        </g>
+      )}
       {seasonY != null && seasonZ != null && (
         <>
           <line x1={gutter} y1={seasonY} x2={gutter + plotW} y2={seasonY} stroke="#60a5fa" strokeWidth={2} strokeDasharray="10 8" />
@@ -230,6 +245,13 @@ function MiniTrend({ trend, owners, colorOf }: { trend: DossierTrend; owners: (s
             </g>
           ))}
         </g>
+        {band && (
+          <g className="pds-moves">
+            {tradeGames(band).map((from) => (
+              <line key={from} x1={axis + step * (from - 0.5)} x2={axis + step * (from - 0.5)} y1={pad - 4} y2={h + 2} stroke={MOVE_COLOR} strokeWidth={1} strokeDasharray="2 3" />
+            ))}
+          </g>
+        )}
         {base != null && trend.league != null && (
           <>
             <defs>
@@ -403,7 +425,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
           </div>
           {colorOf && (
             <div className="pds-legend pds-legend--owners" data-testid="player-owners">
-              <span>Bar under each chart: his fantasy team at every game</span>
+              <span>Bar under each chart: his fantasy team at every game · dotted line: traded between teams</span>
               {dossier.ownerTeams.map((team) => (
                 <span key={team.abbr}><i className="pds-key pds-key--owner" style={{ background: colorOf(team.abbr) }} />{team.name}</span>
               ))}

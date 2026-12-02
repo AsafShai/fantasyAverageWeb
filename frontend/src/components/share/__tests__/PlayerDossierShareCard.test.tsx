@@ -223,12 +223,30 @@ describe('PlayerDossierShareCard', () => {
     expect(Math.abs(Number(band[0].getAttribute('x')) - firstPoint)).toBeLessThan(1)   // the band starts where the line does
     expect(within(pts).getByText('LA')).toBeInTheDocument()                  // a run wide enough carries its team's name
     expect(usg.querySelectorAll('.pds-owners rect')).toHaveLength(2)
+    // A faint dotted rule runs up each chart where he changed teams: once here, between games five and six.
+    const moves = [...pts.querySelectorAll('.pds-moves line')]
+    expect(moves).toHaveLength(1)
+    expect(moves[0].getAttribute('stroke-dasharray')).toBe('2 3')
+    const points = [...pts.querySelectorAll('.pds-run polyline:not(.pds-warm)')].flatMap((leg) => (leg.getAttribute('points') ?? '').split(' ').map((point) => Number(point.split(',')[0])))
+    const xs = [...new Set(points)].sort((a, b) => a - b)                    // games five, six and seven
+    expect(Number(moves[0].getAttribute('x1'))).toBeGreaterThan(xs[0])
+    expect(Number(moves[0].getAttribute('x1'))).toBeLessThan(xs[1])
+    expect(chart.querySelectorAll('.pds-moves line')).toHaveLength(1)        // and once in the last games
+    // Picked up from free agency, or dropped to it, is no trade: the band shows it, no rule is drawn.
+    const pickedUp = [null, null, null, 'LA', 'LA', null, 'MT']
+    rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: pickedUp, games: [{ ...dossier.games[0], owner: null }, dossier.games[1]] }} />)
+    const tile = screen.getByTestId('player-trends').children[0]
+    expect([...tile.querySelectorAll('.pds-owners rect')].map((rect) => rect.getAttribute('fill'))).toEqual(['#4b5563', '#fbbf24', '#4b5563', '#a78bfa'])
+    expect(tile.querySelectorAll('.pds-moves line')).toHaveLength(0)
+    expect(screen.getByTestId('player-form').querySelectorAll('.pds-moves line')).toHaveLength(0)
+    expect(within(screen.getByTestId('player-owners')).getByText('Free agent')).toBeInTheDocument()
     // A stat whose points do not line up with the games gets no band; a never-rostered player, none at all.
     rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: ['LA', 'LA', 'MT'] }} />)
     expect(screen.getByTestId('player-trends').querySelector('.pds-owners')).toBeNull()
     rerender(<PlayerDossierShareCard dark={false} dossier={{ ...dossier, owners: dossier.owners.map(() => null), ownerTeams: [] }} />)
     expect(screen.queryByTestId('player-owners')).not.toBeInTheDocument()
     expect(document.querySelector('.pds-owners')).toBeNull()
+    expect(document.querySelector('.pds-moves')).toBeNull()
   })
 
   it('draws his first games in grey: fewer than five games stand behind those points', () => {
