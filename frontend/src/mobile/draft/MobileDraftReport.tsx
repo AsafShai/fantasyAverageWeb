@@ -30,6 +30,9 @@ interface Props {
   gridByRoundTeam: Map<string, ScoredPick>
   /** Empty when the steals/busts flag is off (the sections are hidden then). */
   teamDiffs: TeamDiff[]
+  /** Limit the team comparison to each team's first N picks; null = all. */
+  teamDiffTopN?: number | null
+  onTeamDiffTopNChange?: (n: number | null) => void
   steals: ScoredPick[]
   busts: ScoredPick[]
   /** All Picks rows, already filtered by team and sorted. */
@@ -133,7 +136,15 @@ export default function MobileDraftReport(props: Props) {
         </p>
       </Card>
 
-      {teamDiffs.length > 0 && <TeamDraftValue teamDiffs={teamDiffs} isMyTeam={isMyTeam} />}
+      {teamDiffs.length > 0 && (
+        <TeamDraftValue
+          teamDiffs={teamDiffs}
+          isMyTeam={isMyTeam}
+          rounds={rounds}
+          topN={props.teamDiffTopN ?? null}
+          onTopNChange={props.onTeamDiffTopNChange}
+        />
+      )}
 
       {steals.length > 0 && (
         <Card title="📈 Biggest Risers">
@@ -151,7 +162,25 @@ export default function MobileDraftReport(props: Props) {
   )
 }
 
-function TeamDraftValue({ teamDiffs, isMyTeam }: { teamDiffs: TeamDiff[]; isMyTeam: (id: number | null | undefined) => boolean }) {
+const ALL_PICKS = 'all'
+
+function TeamDraftValue({
+  teamDiffs,
+  isMyTeam,
+  rounds,
+  topN,
+  onTopNChange,
+}: {
+  teamDiffs: TeamDiff[]
+  isMyTeam: (id: number | null | undefined) => boolean
+  rounds: number[]
+  topN: number | null
+  onTopNChange?: (n: number | null) => void
+}) {
+  const topOptions = useMemo(
+    () => [{ value: ALL_PICKS, label: 'All picks' }, ...rounds.map((r) => ({ value: String(r), label: `Top ${r}` }))],
+    [rounds],
+  )
   const [open, setOpen] = useState<Set<number>>(new Set())
   const toggle = (id: number) =>
     setOpen((prev) => {
@@ -197,6 +226,15 @@ function TeamDraftValue({ teamDiffs, isMyTeam }: { teamDiffs: TeamDiff[]; isMyTe
 
   return (
     <Card title="Team Draft Value — diff vs slot">
+      {onTopNChange && (
+        <SelectSheet
+          id="draft-team-topn"
+          label="Top picks"
+          options={topOptions}
+          value={topN === null ? ALL_PICKS : String(topN)}
+          onChange={(v) => onTopNChange(v === ALL_PICKS ? null : Number(v))}
+        />
+      )}
       <DataTable
         caption="Team draft value"
         columns={columns}
@@ -228,7 +266,7 @@ function TeamDraftValue({ teamDiffs, isMyTeam }: { teamDiffs: TeamDiff[]; isMyTe
         }
       />
       <p className="mr-meta">
-        Sum / avg of (pick − value rank) over ranked picks. Positive = team's picks returned above draft slot. Tap a row
+        Sum / avg of (pick − value rank) over ranked picks{topN ? ` within each team's first ${topN} picks` : ''}. Positive = team's picks returned above draft slot. Tap a row
         with ▸ to show its unranked picks.
       </p>
     </Card>

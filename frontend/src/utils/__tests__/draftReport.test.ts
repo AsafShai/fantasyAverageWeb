@@ -257,6 +257,18 @@ describe('buildTeamDiffRanking', () => {
     expect(team.total).toBe(2)
     expect(team.unranked.map(u => u.player_name)).toEqual(['Ghost'])
   })
+
+  it('limits each team to its first N picks when topN is set', () => {
+    const pk = (pick: number, round: number, team_id: number, diff: number) => ({
+      pick, round, team_id, team_name: `T${team_id}`, player_name: `P${pick}`, gp: 70, mpg: 30, totalZ: 1,
+      valueRank: pick - diff, diff, badge: 'Fair' as const,
+    })
+    const scoredPicks = [pk(1, 1, 1, 4), pk(2, 1, 2, -2), pk(4, 2, 1, -20), pk(3, 2, 2, 10)]
+    const all = buildTeamDiffRanking(scoredPicks)
+    expect(all.map(t => t.team_id)).toEqual([2, 1])
+    const top1 = buildTeamDiffRanking(scoredPicks, 1)
+    expect(top1.map(t => [t.team_id, t.totalDiff, t.total])).toEqual([[1, 4, 1], [2, -2, 1]])
+  })
 })
 
 describe('topSteals', () => {
