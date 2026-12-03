@@ -76,12 +76,12 @@ export default function MobileDraftReport(props: Props) {
       </div>
       <Segmented label="Value calc" options={CALC_OPTIONS} value={calcMode} onChange={onCalcModeChange} size="sm" />
       <p className="mr-meta mr-dr-note">
-        Every pick vs realized season value (8-cat z-score rank). Diff = pick number − value rank: positive means the
+        Every pick vs the same season rank as Player Rankings. Diff = pick number − value rank: positive means the
         player returned more than draft slot price.
       </p>
       <p className="mr-meta mr-dr-note">
-        Value calc: season stats · all 8 categories weighted equally · min {REPORT_MIN_GP} GP to rank (1–{REPORT_MIN_GP - 1}{' '}
-        GP = Low GP; 0 GP = DNP).
+        Same categories, weights, and per-game or totals mode as that page, and players under {REPORT_MIN_GP} GP stay in
+        the rank pool. They show as Low GP and are left out of team draft value. 0 GP stays DNP.
       </p>
 
       <Card title={showHeat ? 'Draft Board — value heat' : 'Draft Board'}>
