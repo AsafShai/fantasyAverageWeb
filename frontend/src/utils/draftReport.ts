@@ -301,7 +301,17 @@ export function buildTeamGrades(scoredPicks: ScoredPick[]): TeamGrade[] {
 // Signed diff (pick − value rank) averaged per team: positive = the team's
 // picks returned above their draft slot. INJ/DNP picks carry a noisy fallback
 // diff, so only judged picks (real valueRank) count. Sorted best surplus first.
-export function buildTeamDiffRanking(scoredPicks: ScoredPick[]): TeamDiff[] {
+// `topN` limits each team to its first N picks (by draft order); null = all.
+export function buildTeamDiffRanking(scoredPicks: ScoredPick[], topN: number | null = null): TeamDiff[] {
+  if (topN !== null && topN > 0) {
+    const sorted = [...scoredPicks].sort((a, b) => a.pick - b.pick)
+    const seen = new Map<number, number>()
+    scoredPicks = sorted.filter(p => {
+      const c = (seen.get(p.team_id) ?? 0) + 1
+      seen.set(p.team_id, c)
+      return c <= topN
+    })
+  }
   const byTeam = new Map<number, { team_name: string; diffs: number[]; total: number; unranked: UnrankedPick[] }>()
   for (const p of scoredPicks) {
     if (!byTeam.has(p.team_id)) byTeam.set(p.team_id, { team_name: p.team_name, diffs: [], total: 0, unranked: [] })
