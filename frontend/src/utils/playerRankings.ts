@@ -55,6 +55,19 @@ export interface RankingsConfig {
   weights: Record<RankingCategory, number>
 }
 
+/** Saved weights plus weight 1 for any league category the save does not mention. */
+export function effectiveRankingWeights(
+  categories: readonly RankingCategory[],
+  saved: Record<RankingCategory, number>,
+): Record<RankingCategory, number> {
+  if (categories.every(cat => cat in saved)) return saved
+  const merged = { ...saved }
+  for (const cat of categories) {
+    if (!(cat in merged)) merged[cat] = 1
+  }
+  return merged
+}
+
 /** True when a player's positions satisfy the single `position` and any-of `positions` filters. */
 export function matchesPositionFilter(playerPositions: string[], position: string | null, positions?: string[]): boolean {
   if (position !== null && !playerPositions.includes(position)) return false

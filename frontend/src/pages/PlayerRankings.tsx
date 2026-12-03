@@ -29,6 +29,7 @@ import {
 } from '../mobile/pages/playerRankings/filters'
 import {
   computePlayerRankings,
+  effectiveRankingWeights,
   getRawValue,
   partitionByDataAvailability,
   DEFAULT_CATEGORIES,
@@ -142,14 +143,10 @@ export default function PlayerRankings() {
   // A persisted weights object from a previous session (or the default 8)
   // may be missing an entry for a category this league scores (e.g. TO) —
   // default any missing category to weight 1 rather than treating it as punted.
-  const effectiveWeights = useMemo(() => {
-    const merged = { ...weights }
-    let changed = false
-    for (const cat of categories) {
-      if (!(cat in merged)) { merged[cat] = 1; changed = true }
-    }
-    return changed ? merged : weights
-  }, [weights, categories])
+  const effectiveWeights = useMemo(
+    () => effectiveRankingWeights(categories, weights),
+    [weights, categories],
+  )
   const [displayLimit, setDisplayLimit] = useState<number | null>(null)
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
