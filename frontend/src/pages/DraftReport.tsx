@@ -5,13 +5,19 @@ import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import { FF_DRAFT_STEALS_BUSTS } from '../config/featureFlags'
+import { orderCategories } from '../utils/statOrder'
+import {
+  DEFAULT_CATEGORIES,
+  effectiveRankingWeights,
+  type RankingCategory,
+} from '../utils/playerRankings'
 import {
   buildScoredPicks,
   buildTeamDiffRanking,
   topSteals,
   topBusts,
-  REPORT_MIN_GP,
   HEAT_MIN_SEASON_MONTHS,
+  REPORT_MIN_GP,
   heatColor,
   isHeatReady,
   valueTag,
@@ -41,8 +47,14 @@ const BADGE_STYLES: Record<DraftBadge, string> = {
 //   A: 'bg-green-600', B: 'bg-teal-600', C: 'bg-amber-600', D: 'bg-orange-600', F: 'bg-red-600',
 // }
 
+const RANKING_WEIGHT_DEFAULT = Object.fromEntries(DEFAULT_CATEGORIES.map(c => [c, 1])) as Record<RankingCategory, number>
+
 export default function DraftReport() {
-  const [calcMode, setCalcMode] = usePersistedState<'totals' | 'per_game'>('draftReport.calcMode', 'per_game')
+  // Shared with Player Rankings so a pick's value rank is that page's #.
+  const [calcMode, setCalcMode] = usePersistedState<'totals' | 'per_game'>('playerRankings.calcMode', 'per_game')
+  const [minGp] = usePersistedState('playerRankings.minGp', 0)
+  const [minMin] = usePersistedState('playerRankings.minMin', 0)
+  const [weights] = usePersistedState<Record<RankingCategory, number>>('playerRankings.weights', { ...RANKING_WEIGHT_DEFAULT })
   const { data: draftReport, isLoading: draftLoading, error: draftError } = useGetDraftReportQuery()
   // Same pool Player Rankings uses (season, full ESPN universe) — keeps the
   // draft report's value calc consistent with the rest of the app instead of
@@ -54,10 +66,29 @@ export default function DraftReport() {
   const [sortCol, setSortCol] = useState<SortCol>('pick')
   const [sortAsc, setSortAsc] = useState(true)
 
+  const categories = useMemo(
+    () => orderCategories(playersData?.categories?.length ? playersData.categories : DEFAULT_CATEGORIES),
+    [playersData?.categories],
+  )
+  const reverseCategories = useMemo(
+    () => new Set(playersData?.reverse_categories ?? []),
+    [playersData?.reverse_categories],
+  )
+  const rankingWeights = useMemo(
+    () => effectiveRankingWeights(categories, weights),
+    [categories, weights],
+  )
+
   const scoredPicks = useMemo(() => {
     if (!draftReport || !playersData) return []
-    return buildScoredPicks(draftReport.picks, playersData.players, calcMode)
-  }, [draftReport, playersData, calcMode])
+    return buildScoredPicks(draftReport.picks, playersData.players, calcMode, {
+      categories,
+      reverseCategories,
+      weights: rankingWeights,
+      minGp,
+      minMin,
+    })
+  }, [draftReport, playersData, calcMode, categories, reverseCategories, rankingWeights, minGp, minMin])
 
   // const teamGrades = useMemo(() => buildTeamGrades(scoredPicks), [scoredPicks])
   const teamDiffs = useMemo(() => buildTeamDiffRanking(scoredPicks), [scoredPicks])
@@ -173,10 +204,10 @@ export default function DraftReport() {
           </div>
         </div>
         <p className="text-xs text-gray-400 dark:text-gray-500 -mt-4">
-          Every pick vs realized season value (8-cat z-score rank). Diff = pick number − value rank: positive means the player returned more than draft slot price.
+          Every pick vs the same season rank as Player Rankings. Diff = pick number − value rank: positive means the player returned more than draft slot price.
         </p>
         <p className="text-[11px] text-gray-400 dark:text-gray-500 -mt-4">
-          Value calc: season stats · all 8 categories weighted equally · min {REPORT_MIN_GP} GP to rank (1–{REPORT_MIN_GP - 1} GP = Low GP; 0 GP = DNP).
+          Same categories, weights, and per-game or totals mode as that page, and players under {REPORT_MIN_GP} GP stay in the rank pool. They show as Low GP and are left out of team draft value. 0 GP stays DNP.
         </p>
 
         <section>

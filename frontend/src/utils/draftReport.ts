@@ -4,6 +4,7 @@ import {
   computePlayerRankings,
   scoreAgainstPool,
   partitionByDataAvailability,
+  effectiveRankingWeights,
   DEFAULT_CATEGORIES,
   type RankingCategory,
 } from './playerRankings'
@@ -77,6 +78,16 @@ export interface SeasonValueEntry {
   gp: number
 }
 
+/** Same inputs the Player Rankings page uses for the # column. */
+export interface PlayerRankingsRankOptions {
+  categories?: RankingCategory[]
+  reverseCategories?: Set<RankingCategory>
+  /** Saved Player Rankings weights. Missing categories are filled in at weight 1. */
+  weights?: Record<RankingCategory, number>
+  minGp?: number
+  minMin?: number
+}
+
 function computeSeasonValueMaps(allPlayers: Player[], calcMode: 'totals' | 'per_game', minGpForRank: number = 0) {
   const { available } = partitionByDataAvailability(allPlayers)
   const poolMinGp = Math.max(minGpForRank, 1)
@@ -92,7 +103,7 @@ function computeSeasonValueMaps(allPlayers: Player[], calcMode: 'totals' | 'per_
   return { rankByName, playerByName, referencePool, calcMode, available }
 }
 
-/** Season 8-cat value rank keyed by normalized player name (same pool as Draft Report). */
+/** FA Report season rank. Fixed 8 categories, equal weights — not the Player Rankings pool. */
 export function buildSeasonValueRankByName(
   allPlayers: Player[],
   calcMode: 'totals' | 'per_game',
@@ -112,19 +123,62 @@ export function buildSeasonValueRankByName(
   return out
 }
 
+/**
+ * Season value ranks numbered the same way as the # column on Player Rankings:
+ * `computePlayerRankings` order, using this league's categories, reverse
+ * categories, weights, and minimums. Players past that page's top-300 cut are
+ * numbered after it, so they still have a value without moving anyone the
+ * rankings page lists.
+ */
+function rankingsValueByName(
+  allPlayers: Player[],
+  calcMode: 'totals' | 'per_game',
+  options: PlayerRankingsRankOptions = {},
+) {
+  const categories = options.categories?.length ? options.categories : DEFAULT_CATEGORIES
+  const reverseCategories = options.reverseCategories ?? new Set<RankingCategory>()
+  const weights = effectiveRankingWeights(
+    categories,
+    options.weights ?? (Object.fromEntries(categories.map(c => [c, 1])) as Record<RankingCategory, number>),
+  )
+  const minGp = options.minGp ?? 0
+  const minMin = options.minMin ?? 0
+  const { available } = partitionByDataAvailability(allPlayers)
+  const ranked = computePlayerRankings(
+    available,
+    { calcMode, minGp, minMin, position: null, positions: [], weights },
+    categories,
+    reverseCategories,
+  )
+  const rankByName = new Map(ranked.map((r, i) => [r.player.player_name, { rank: i + 1, totalZ: r.totalZ }]))
+  const referencePool = ranked.map(r => r.player)
+  if (referencePool.length > 0) {
+    const outside = available.filter(p =>
+      p.stats.gp >= minGp &&
+      (p.stats.gp > 0 ? p.stats.minutes / p.stats.gp : 0) >= minMin &&
+      !rankByName.has(p.player_name)
+    )
+    const extra = outside
+      .map(p => ({
+        player: p,
+        totalZ: scoreAgainstPool(p, referencePool, calcMode, weights, categories, reverseCategories),
+      }))
+      .sort((a, b) => b.totalZ - a.totalZ)
+    extra.forEach((r, i) => {
+      rankByName.set(r.player.player_name, { rank: ranked.length + i + 1, totalZ: r.totalZ })
+    })
+  }
+  const playerByName = new Map(available.map(p => [p.player_name, p]))
+  return { rankByName, playerByName }
+}
+
 export function buildScoredPicks(
   picks: DraftPick[],
   allPlayers: Player[],
   calcMode: 'totals' | 'per_game',
-  minGpForRank: number = REPORT_MIN_GP,
+  options: PlayerRankingsRankOptions = {},
 ): ScoredPick[] {
-  const poolMinGp = Math.max(minGpForRank, 1)
-  const { rankByName, playerByName, referencePool, calcMode: mode, available } = computeSeasonValueMaps(
-    allPlayers,
-    calcMode,
-    minGpForRank,
-  )
-  const fallbackRank = available.length + 40
+  const { rankByName, playerByName } = rankingsValueByName(allPlayers, calcMode, options)
 
   const dnpPick = (pick: DraftPick, gp: number | null): ScoredPick => ({
     ...pick,
@@ -148,12 +202,12 @@ export function buildScoredPicks(
 
   return picks.map(pick => {
     const player = playerByName.get(pick.player_name)
-    if (!player || player.stats.gp <= 0) {
-      return dnpPick(pick, player?.stats.gp ?? null)
-    }
-    if (player.stats.gp < poolMinGp) {
-      return lowGpPick(pick, player.stats.gp)
-    }
+    if (!player) return dnpPick(pick, null)
+    // Under 10 GP still sits in the rank pool above, so everyone else's number
+    // matches Player Rankings. The pick itself stays Low GP / DNP and is left
+    // out of team draft value.
+    if (player.stats.gp <= 0) return dnpPick(pick, player.stats.gp)
+    if (player.stats.gp < REPORT_MIN_GP) return lowGpPick(pick, player.stats.gp)
 
     const rankedEntry = rankByName.get(pick.player_name)
     if (rankedEntry) {
@@ -169,16 +223,8 @@ export function buildScoredPicks(
       }
     }
 
-    const totalZ = scoreAgainstPool(player, referencePool, mode, WEIGHTS)
-    return {
-      ...pick,
-      gp: player.stats.gp,
-      mpg: player.stats.gp > 0 ? player.stats.minutes / player.stats.gp : 0,
-      totalZ,
-      valueRank: null,
-      diff: pick.pick - fallbackRank,
-      badge: 'INJ' as const,
-    }
+    if (player.stats.gp <= 0) return dnpPick(pick, player.stats.gp)
+    return lowGpPick(pick, player.stats.gp)
   })
 }
 
