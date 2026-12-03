@@ -91,7 +91,8 @@ export default function DraftReport() {
   }, [draftReport, playersData, calcMode, categories, reverseCategories, rankingWeights, minGp, minMin])
 
   // const teamGrades = useMemo(() => buildTeamGrades(scoredPicks), [scoredPicks])
-  const teamDiffs = useMemo(() => buildTeamDiffRanking(scoredPicks), [scoredPicks])
+  const [teamDiffTopN, setTeamDiffTopN] = usePersistedState<number | null>('draftReport.teamDiffTopN', null)
+  const teamDiffs = useMemo(() => buildTeamDiffRanking(scoredPicks, teamDiffTopN), [scoredPicks, teamDiffTopN])
   const [diffColWidths, setDiffColWidths] = useState<number[]>([48, 190, 100, 90, 110])
   const [expandedTeams, setExpandedTeams] = useState<Set<number>>(new Set())
   const toggleTeam = (id: number) => setExpandedTeams(prev => {
@@ -172,6 +173,8 @@ export default function DraftReport() {
         rounds={rounds}
         gridByRoundTeam={gridByRoundTeam}
         teamDiffs={FF_DRAFT_STEALS_BUSTS ? teamDiffs : []}
+        teamDiffTopN={teamDiffTopN}
+        onTeamDiffTopNChange={setTeamDiffTopN}
         steals={FF_DRAFT_STEALS_BUSTS ? steals : []}
         busts={FF_DRAFT_STEALS_BUSTS ? busts : []}
         picks={sortedPicks}
@@ -250,7 +253,21 @@ export default function DraftReport() {
 
         {FF_DRAFT_STEALS_BUSTS && teamDiffs.length > 0 && (
           <section>
-            <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2">Team Draft Value — diff vs slot</h2>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400">Team Draft Value — diff vs slot</h2>
+              <label className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                Top picks
+                <select
+                  aria-label="Top picks per team"
+                  value={teamDiffTopN ?? ''}
+                  onChange={e => setTeamDiffTopN(e.target.value === '' ? null : Number(e.target.value))}
+                  className="border border-gray-300 dark:border-gray-600 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200"
+                >
+                  <option value="">All</option>
+                  {rounds.map(r => <option key={r} value={r}>Top {r}</option>)}
+                </select>
+              </label>
+            </div>
             <div className="bg-white dark:bg-gray-800 rounded-xl shadow overflow-auto max-h-[70vh]">
               <table className="text-sm" style={{ tableLayout: 'fixed', width: 'max-content', minWidth: '100%' }}>
                 <colgroup>
@@ -321,7 +338,7 @@ export default function DraftReport() {
                 </tbody>
               </table>
             </div>
-            <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">Sum / avg of (pick − value rank) over ranked picks. Positive = team's picks returned above draft slot. Rows with ▸ expand to show unranked picks. Drag column edges to resize.</p>
+            <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">Sum / avg of (pick − value rank) over ranked picks{teamDiffTopN ? ` within each team's first ${teamDiffTopN} picks` : ''}. Positive = team's picks returned above draft slot. Rows with ▸ expand to show unranked picks. Drag column edges to resize.</p>
           </section>
         )}
 
