@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildScoredPicks, buildTeamDiffRanking, buildTeamGrades, topSteals, topBusts } from '../draftReport'
+import { computePlayerRankings, DEFAULT_CATEGORIES, type RankingCategory } from '../playerRankings'
 import type { Player, DraftPick } from '../../types/api'
 
 function makePlayer(overrides: {
@@ -56,25 +57,62 @@ describe('buildScoredPicks', () => {
     expect(scored.badge).toBe('Steal')
   })
 
-  it('marks a sub-min-GP player as Low GP (not value-ranked)', () => {
+  it('shows under 10 GP as Low GP but keeps them in everyone else’s season rank', () => {
+    const hurt = makePlayer({ name: 'Hurt Guy', pts: 80, gp: 5 })
+    const star = makePlayer({ name: 'Star', pts: 40, gp: 70 })
+    const pool = [hurt, star, ...fillerPool(30)]
+    const weights = Object.fromEntries(DEFAULT_CATEGORIES.map(c => [c, 1])) as Record<RankingCategory, number>
+    const ranked = computePlayerRankings(pool, {
+      calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights,
+    })
+    const scored = buildScoredPicks([
+      makePick({ pick: 10, player_name: 'Hurt Guy', team_id: 1, team_name: 'Team A' }),
+      makePick({ pick: 11, player_name: 'Star', team_id: 1, team_name: 'Team A' }),
+    ], pool, 'per_game')
+    const hurtPick = scored.find(p => p.player_name === 'Hurt Guy')!
+    const starPick = scored.find(p => p.player_name === 'Star')!
+
+    expect(hurtPick.badge).toBe('Low GP')
+    expect(hurtPick.valueRank).toBeNull()
+    expect(hurtPick.diff).toBeNull()
+    expect(starPick.valueRank).toBe(ranked.findIndex(r => r.player.player_name === 'Star') + 1)
+    expect(starPick.valueRank).toBeGreaterThan(1)
+
+    const [team] = buildTeamDiffRanking(scored)
+    expect(team.n).toBe(1)
+    expect(team.unranked.map(u => u.player_name)).toEqual(['Hurt Guy'])
+  })
+
+  it('leaves a player under the rankings minimum unranked', () => {
     const hurt = makePlayer({ name: 'Hurt Guy', pts: 30, gp: 5 })
     const picks = [makePick({ pick: 10, player_name: 'Hurt Guy' })]
-    const [scored] = buildScoredPicks(picks, [hurt, ...fillerPool(30)], 'per_game')
+    const [scored] = buildScoredPicks(picks, [hurt, ...fillerPool(30)], 'per_game', { minGp: 10 })
 
     expect(scored.badge).toBe('Low GP')
     expect(scored.valueRank).toBeNull()
     expect(scored.gp).toBe(5)
   })
 
-  it('marks a zero-GP player as DNP', () => {
+  it('shows a zero-GP player as DNP even when the rank pool includes them', () => {
     const dnp = makePlayer({ name: 'Zero GP', gp: 0, minutes: 0 })
+    const pool = [dnp, ...fillerPool(30)]
     const picks = [makePick({ pick: 10, player_name: 'Zero GP' })]
-    const [scored] = buildScoredPicks(picks, [dnp, ...fillerPool(30)], 'per_game')
+    const [scored] = buildScoredPicks(picks, pool, 'per_game')
 
     expect(scored.badge).toBe('DNP')
     expect(scored.valueRank).toBeNull()
     expect(scored.diff).toBeNull()
     expect(scored.gp).toBe(0)
+  })
+
+  it('marks a zero-GP player as DNP when the rankings minimum excludes them', () => {
+    const dnp = makePlayer({ name: 'Zero GP', gp: 0, minutes: 0 })
+    const picks = [makePick({ pick: 10, player_name: 'Zero GP' })]
+    const [scored] = buildScoredPicks(picks, [dnp, ...fillerPool(30)], 'per_game', { minGp: 1 })
+
+    expect(scored.badge).toBe('DNP')
+    expect(scored.valueRank).toBeNull()
+    expect(scored.diff).toBeNull()
   })
 
   it('marks a player entirely absent from the pool as DNP', () => {
@@ -103,6 +141,56 @@ describe('buildScoredPicks', () => {
     expect(scored.badge).not.toBe('INJ')
     expect(scored.valueRank).not.toBeNull()
     expect(scored.gp).toBe(20)
+  })
+
+  it('numbers players past the top 300 after the Player Rankings list', () => {
+    const scrub = makePlayer({ name: 'Scrub', pts: 1, gp: 70 })
+    const pool = [scrub, ...fillerPool(350)]
+    const weights = Object.fromEntries(DEFAULT_CATEGORIES.map(c => [c, 1])) as Record<RankingCategory, number>
+    const ranked = computePlayerRankings(pool, {
+      calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights,
+    })
+    const [scored] = buildScoredPicks([makePick({ pick: 300, player_name: 'Scrub' })], pool, 'per_game')
+
+    expect(ranked.find(r => r.player.player_name === 'Scrub')).toBeUndefined()
+    expect(scored.valueRank).toBeGreaterThan(ranked.length)
+    expect(scored.badge).not.toBe('INJ')
+  })
+
+  it('copies the Player Rankings number for everyone that page lists', () => {
+    const star = makePlayer({ name: 'Star', pts: 40, gp: 70 })
+    const pool = [star, ...fillerPool(350)]
+    const weights = Object.fromEntries(DEFAULT_CATEGORIES.map(c => [c, 1])) as Record<RankingCategory, number>
+    const ranked = computePlayerRankings(pool, {
+      calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights,
+    })
+    const picks = ranked.slice(0, 5).map((r, i) => makePick({ pick: i + 1, player_name: r.player.player_name }))
+    const scored = buildScoredPicks(picks, pool, 'per_game')
+
+    scored.forEach((pick, i) => {
+      expect(pick.valueRank).toBe(ranked.findIndex(r => r.player.player_name === pick.player_name) + 1)
+      expect(pick.valueRank).toBe(i + 1)
+    })
+  })
+
+  it('follows a reverse category the same way Player Rankings does', () => {
+    const careful = makePlayer({ name: 'Careful', pts: 20, gp: 70 })
+    const careless = makePlayer({ name: 'Careless', pts: 20, gp: 70 })
+    careful.stats.stats = { TO: 1 }
+    careless.stats.stats = { TO: 5 }
+    const categories = [...DEFAULT_CATEGORIES, 'TO']
+    const pool = [careful, careless]
+    const picks = [
+      makePick({ pick: 1, player_name: 'Careful' }),
+      makePick({ pick: 2, player_name: 'Careless' }),
+    ]
+    const scored = buildScoredPicks(picks, pool, 'per_game', {
+      categories,
+      reverseCategories: new Set(['TO']),
+    })
+
+    expect(scored.find(p => p.player_name === 'Careful')!.valueRank).toBe(1)
+    expect(scored.find(p => p.player_name === 'Careless')!.valueRank).toBe(2)
   })
 })
 

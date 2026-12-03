@@ -130,7 +130,7 @@ const PlayerProfileDesktop = () => {
           <p className="text-gray-700 dark:text-gray-300 text-lg mb-2">
             {bio.team} ({bio.team_abbr}) · {bio.position}
           </p>
-          <p className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
             {fantasyEntry && (<>
               {fantasyEntry.status === 'ONTEAM' && fantasyEntry.fantasy_team_name ? (
                 <Link
@@ -157,7 +157,7 @@ const PlayerProfileDesktop = () => {
               </button>
             </>)}
             <PlayerShareButton playerId={playerId} playerName={bio.display_name} />
-          </p>
+          </div>
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-sm">
             <div>
               <dt className="text-gray-500 dark:text-gray-400">Conference</dt>
