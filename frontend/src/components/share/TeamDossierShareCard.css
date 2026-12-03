@@ -1,0 +1,86 @@
+/* Team report. The player poster supplies the masthead, hero, windows and
+   sparkline tiles. These rules only add the roster, the slots and the
+   five-across chart grid. */
+.share-card--team .pds-minis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.share-card--team .tds-name-line { margin-top: 14px; color: var(--drc-paper); white-space: nowrap; }
+.share-card--team .tds-name-line span { color: var(--drc-brand-hi); }
+
+/* Shorter than the player hero, and each figure stays inside its column. */
+.share-card--team .pds-hero {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.8fr);
+}
+.share-card--team .pds-hero > div { padding: 14px 20px 12px 36px; }
+.share-card--team .pds-hero > .pds-hero-z { padding-left: 28px; }
+.share-card--team .pds-hero > .pds-hero-gp { padding-left: 20px; padding-right: 28px; }
+.share-card--team .pds-hero small { font-size: 15px; }
+.share-card--team .pds-figure { gap: 8px; min-width: 0; }
+.share-card--team .pds-figure strong { font-size: 72px; }
+.share-card--team .pds-units { padding-bottom: 8px; font-size: 16px; letter-spacing: 0.06em; }
+.share-card--team .tds-places { margin-top: 14px; }
+
+.tds-moves {
+  margin: 14px 44px 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--drc-panel);
+}
+.tds-moves div {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--drc-ink);
+}
+.tds-moves div:first-child { border-left: 0; }
+.tds-moves b { font-family: var(--drc-display); font-size: 40px; line-height: 1; font-weight: 400; }
+.tds-moves span { font-size: 16px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--drc-mute); }
+
+.tds-roster {
+  margin: 0 44px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  background: var(--drc-ink);
+}
+.tds-player {
+  display: grid;
+  grid-template-columns: 58px 72px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  min-height: 64px;
+  padding: 4px 10px;
+  background: var(--drc-panel);
+}
+.tds-rank { display: flex; flex-direction: column; gap: 2px; font-family: var(--drc-display); font-size: 28px; line-height: 1; font-weight: 400; }
+.tds-rank i { font-style: normal; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 16px; font-weight: 700; color: var(--drc-brand-hi); }
+.tds-shot { width: 72px; height: 58px; object-fit: contain; object-position: center bottom; background: transparent; }
+.tds-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 22px; font-weight: 700; line-height: 1.05; }
+.tds-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tds-pos { display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; letter-spacing: 0.04em; color: var(--drc-mute); }
+.tds-logo { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
+.tds-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.tds-dot--draft { background: #6fbf8b; }
+.tds-dot--trade { background: #d4b46a; }
+.tds-dot--pickup { background: #8ebfd4; }
+
+.tds-slots { margin: 0 44px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.tds-slot { background: var(--drc-panel); padding: 14px 16px; }
+.tds-slot header { display: flex; justify-content: space-between; align-items: baseline; font-size: 22px; font-weight: 800; }
+.tds-slot header span { color: var(--drc-paper); font-size: 26px; font-weight: 800; }
+.tds-track { margin-top: 10px; height: 10px; background: var(--drc-strip); }
+.tds-track b { display: block; height: 100%; background: var(--drc-brand-hi); }
+.tds-slot p { margin: 8px 0 0; font-size: 22px; font-weight: 800; color: var(--drc-paper); }
+
+.tds-places { margin: 0 44px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+.tds-place {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 14px 8px 12px; border-radius: 14px;
+}
+.tds-place b { font-size: 18px; font-weight: 800; letter-spacing: 0.04em; }
+.tds-place strong { font-family: var(--drc-display); font-size: 44px; line-height: 1; font-weight: 400; }
+.tds-place--top { background: #2563eb; color: #ffffff; }
+.tds-place--high { background: #2b4a8f; color: #dce6ff; }
+.tds-place--mid { background: #1e2b45; color: #c7d4f3; }
+.tds-place--low { background: #4a2716; color: #fdba8c; }
