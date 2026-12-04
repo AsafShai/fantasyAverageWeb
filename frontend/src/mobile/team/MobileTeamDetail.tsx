@@ -1,5 +1,4 @@
 import DataDateBadge from '../../components/DataDateBadge'
-import { ShareCardButton } from '../../components/share/ShareCardButton'
 import { TeamScoreboard } from '../../components/team/TeamScoreboard'
 import { averagesNote, liveSectionNote, startersNote, tonightGp, tonightPoints } from '../../utils/live'
 import { LiveBadgeMobile } from '../ui/LiveBadgeMobile'
@@ -39,7 +38,7 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
         teamCount={p.teamCount}
         categories={t.category_ranks}
         espnUrl={t.espn_url}
-        share={<ShareCardButton title={`${t.team.team_name} Report`} renderCard={p.shareCard} />}
+        share={p.share}
         badge={t.data_date
           ? <DataDateBadge dataDate={t.data_date} />
           : <LiveBadgeMobile live={t.live} espnUpdatedAt={p.espnUpdatedAt} note={averagesNote(t.live, 'averages', true)} />}

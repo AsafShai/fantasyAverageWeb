@@ -115,7 +115,8 @@ async function expectMenuLayout(page: Page) {
   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
   if (isMobile(page)) {
     expect(viewport.height - (box.y + box.height)).toBeLessThan(24)
-    expect(box.height, 'sheet leaves most of the page visible').toBeLessThan(viewport.height * 0.45)
+    // Most of the page stays in view, with room for the Copy message row a shared message adds.
+    expect(box.height, 'sheet leaves most of the page visible').toBeLessThan(viewport.height * 0.5)
     for (const button of await dialog.getByRole('button').all()) {
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     }
@@ -126,10 +127,11 @@ async function expectMenuLayout(page: Page) {
   await expectNoHorizontalScroll(page)
 }
 
-// 400px card + 12px margin each side, exported at 2x.
-const CARD_PNG_WIDTH = (400 + 24) * 2
-// The roto table card is wider: 8 categories plus Tot and GP.
+// Cards export with a 12px margin each side, at 2x.
+// The roto table card is wider than the old 400px card: 8 categories plus Tot and GP.
 const WIDE_CARD_PNG_WIDTH = (500 + 24) * 2
+// The team report is a poster, like the Daily Recap and the player report: 1400px wide.
+const POSTER_PNG_WIDTH = (1400 + 24) * 2
 
 test.beforeEach(async ({ page }) => setup(page))
 
@@ -184,7 +186,7 @@ test('Team Detail: shares the team report card', async ({ page }) => {
   ])
   expect(download.suggestedFilename()).toBe('fantasy-one-report-2026-10-19.png')
   const { width, height } = await pngSize(download)
-  expect(width).toBe(CARD_PNG_WIDTH)
+  expect(width).toBe(POSTER_PNG_WIDTH)
   expect(height).toBeGreaterThan(400)
 })
 

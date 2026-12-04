@@ -29,7 +29,7 @@ export interface MobileTeamDetailProps {
   team: TeamDetail
   teamCount: number
   espnUpdatedAt?: string | null
-  shareCard: (options: { dark: boolean }) => ReactNode
+  share: ReactNode
   perGameCategories: string[]
   categoryNames: Record<string, string>
 
