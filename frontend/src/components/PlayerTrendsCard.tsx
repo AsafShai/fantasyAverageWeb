@@ -4,7 +4,7 @@ import { useState } from 'react'
 import TrendGameLogChart from './TrendGameLogChart'
 import type { CustomDateRange, CountingCategory, TimePeriod } from '../types/api'
 import { LOW_SAMPLE_GP } from '../utils/trendBaseline'
-import { summarize, fmtValue, fmtDelta, type CardMode } from '../utils/playerTrendsSummary'
+import { summarize, fmtValue, fmtDelta, fmtMadeAtt, type CardMode } from '../utils/playerTrendsSummary'
 import { isCountingCategory, isGoodChange } from '../utils/categoryTrends'
 import { usePlayerTrends } from '../hooks/usePlayerTrends'
 
@@ -103,6 +103,7 @@ export default function PlayerTrendsCard({ playerId, categories, reverseCategori
                   ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 font-bold'
                   : 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 font-bold'
               const label = MODE_LABEL[key] ?? key
+              const madeAtt = fmtMadeAtt(s.windowShooting)
               return (
                 <button
                   key={key}
@@ -127,6 +128,11 @@ export default function PlayerTrendsCard({ playerId, categories, reverseCategori
                     </svg>
                   </span>
                   <span className="block text-base font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{fmtValue(s.windowValue, key)}</span>
+                  {madeAtt && (
+                    <span className="block text-[10px] text-gray-500 dark:text-gray-400 tabular-nums" title={`Per game, last ${windowDays} days`}>
+                      {madeAtt}
+                    </span>
+                  )}
                   <span className={`inline-block mt-0.5 rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${deltaClass}`}>
                     {fmtDelta(s.delta, key)}
                   </span>

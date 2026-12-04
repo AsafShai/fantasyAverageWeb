@@ -51,6 +51,7 @@
 .mr-pp-tl-row { display: inline-flex; align-items: center; gap: 4px; justify-content: space-between; }
 .mr-pp-tv { font-family: var(--mr-font-num); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mr-pp-tv.mr-pp-sm { font-size: 14px; }
+.mr-pp-ma { display: block; font-family: var(--mr-font-num); font-size: 10px; font-variant-numeric: tabular-nums; color: var(--mr-text-2); }
 .mr-pp-tile .mr-meta { font-weight: 400; font-family: var(--mr-font); }
 
 /* time frame */

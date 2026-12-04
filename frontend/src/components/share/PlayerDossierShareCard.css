@@ -63,6 +63,8 @@
 
 .pds-win-row { border-top: 2px solid var(--drc-ink); align-items: stretch; }
 .pds-win-row b { align-self: center; padding-left: 20px; font-size: 20px; font-weight: 700; letter-spacing: 0.08em; color: var(--drc-mute); }
+.pds-win-row .pds-win-split { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pds-win-row .pds-win-detail { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-size: 25px; font-weight: 600; letter-spacing: 0.02em; color: var(--drc-mute); }
 .pds-win-row span { border-left: 2px solid var(--drc-ink); padding: 7px 20px; font-family: var(--drc-display); font-size: 30px; line-height: 1.1; white-space: nowrap; }
 
 /* Last games: a bar a game, its day and opponent under it */

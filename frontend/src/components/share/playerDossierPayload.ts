@@ -46,6 +46,8 @@ export interface DossierWindowCell {
   value: string
   /** Category z-score for this window. Positive is good. */
   z: number | null
+  /** FG% and FT%: per-game makes/attempts for the window, e.g. "8.0/16.0". */
+  detail?: string | null
 }
 
 export interface DossierWindowRow {
@@ -173,6 +175,20 @@ function periodAverage(stats: PlayerStats | undefined, cat: string): number | nu
   if (!key) return null
   const value = stats[key]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** Per-game makes and attempts behind a percentage cell. */
+const MADE_ATT_FIELD: Record<string, [keyof PlayerStats, keyof PlayerStats]> = {
+  'FG%': ['fgm', 'fga'],
+  'FT%': ['ftm', 'fta'],
+}
+
+export function madeAttDetail(stats: PlayerStats | undefined, cat: string): string | null {
+  const fields = MADE_ATT_FIELD[cat]
+  if (!fields || !stats || stats.gp <= 0) return null
+  const [made, att] = fields.map((key) => stats[key])
+  if (typeof made !== 'number' || typeof att !== 'number' || !Number.isFinite(made) || !Number.isFinite(att)) return null
+  return `${made.toFixed(1)}/${att.toFixed(1)}`
 }
 
 /** "Jr.", "III": a suffix belongs to the surname, it is not one. */
@@ -524,7 +540,11 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
       const bundle = input.periods.find((period) => period.key === key)
       const value = periodAverage(bundle?.stats?.averages, cat)
       const z = summaries.get(key)?.zScores[cat] ?? null
-      return { value: formatDossierStat(cat, value), z: value == null ? null : z }
+      return {
+        value: formatDossierStat(cat, value),
+        z: value == null ? null : z,
+        detail: value == null ? null : madeAttDetail(bundle?.stats?.averages, cat),
+      }
     }),
   }))
 
@@ -585,7 +605,7 @@ export function playerDossierContentKey(dossier: PlayerDossier): string {
     dossier.heroRank,
     dossier.heroZ,
     dossier.periods.map((period) => `${period.rank ?? ''}:${period.totalZ ?? ''}:${period.gp ?? ''}`).join(','),
-    dossier.windows.map((row) => row.cells.map((cell) => `${cell.value}:${cell.z ?? ''}`).join(',')).join('|'),
+    dossier.windows.map((row) => row.cells.map((cell) => `${cell.value}:${cell.z ?? ''}:${cell.detail ?? ''}`).join(',')).join('|'),
     dossier.games.map((game) => `${game.date}:${game.matchup}:${game.z.toFixed(2)}:${game.lineup ?? ''}`).join(','),
     dossier.owners.map((owner) => owner ?? '-').join(''),
     dossier.trends.map((row) => `${row.cat}:${row.recent}:${row.z?.toFixed(2) ?? ''}:${row.league?.toFixed(2) ?? ''}:${row.values.map((value) => value.toFixed(1)).join(' ')}`).join(','),
