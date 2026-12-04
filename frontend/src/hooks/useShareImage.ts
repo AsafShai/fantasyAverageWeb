@@ -109,6 +109,7 @@ let candidates: string[] | null = null;
 let bare: { doc: Document; view: Window; svg: Element } | null = null;
 const tagDefaults = new Map<string, { own: CSSStyleDeclaration; values: Map<string, string> }>();
 let followsColor: Set<string> | null = null;
+let hidden: string[] | null = null;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const PROBE_COLOR = 'rgb(1, 2, 3)';
 
@@ -173,6 +174,24 @@ function colorFollowers(props: string[]): Set<string> {
   return followsColor;
 }
 
+/** Properties whose default hides behind another property: a border's width
+ * computes to 0 while its style is `none`, whatever the width really is. An
+ * element with `border-style: solid; border-width: 0` (every element under
+ * Tailwind's reset) then reads the same width as a bare one, and with the
+ * style copied but the width left out it would be drawn 3px wide. Any property
+ * that moves when the line styles are switched on is always copied. */
+function styleFollowers(props: string[]): string[] {
+  const { doc, view } = bareDocument();
+  const el = doc.createElement('div');
+  doc.body.appendChild(el);
+  const style = view.getComputedStyle(el);
+  const before = props.map(prop => style.getPropertyValue(prop));
+  el.style.cssText = 'border-style:solid;outline-style:solid;column-rule-style:solid';
+  const moved = props.filter((prop, index) => style.getPropertyValue(prop) !== before[index]);
+  el.remove();
+  return moved;
+}
+
 /** Grows STYLE_PROPS to cover this card: every property that, on any element
  * of it, differs from what that element would have with no style at all.
  *
@@ -185,6 +204,10 @@ export function collectStyleProps(root: HTMLElement): string[] {
   candidates ??= Array.from(getComputedStyle(document.documentElement));
   try {
     const follows = colorFollowers(candidates);
+    if (!hidden) {
+      hidden = styleFollowers(candidates);
+      for (const prop of hidden) if (!listed.has(prop)) { listed.add(prop); STYLE_PROPS.push(prop); }
+    }
     let open = candidates.filter(prop => !listed.has(prop));
     const check = (style: CSSStyleDeclaration, entry: ReturnType<typeof defaultsOf>) => {
       const color = style.getPropertyValue('color');
