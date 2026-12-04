@@ -187,6 +187,9 @@ describe('pickSurprises', () => {
     const { boom, bust } = pickSurprises(good, bad, { good: 2.1, bad: 2.2 })
     expect(boom.total).toBe(6)
     expect(boom.shown.map(row => row.name)).toEqual(['Boom 0', 'Boom 1', 'Boom 2', 'Boom 3', 'Boom 4'])
+    // The sixth is past the bar too: kept by name and score for the short list, the one under the bar is not.
+    expect(boom.more.map(row => [row.name, row.score])).toEqual([['Boom 5', 2.1]])
+    expect(bust.more).toEqual([])
     expect(bust.total).toBe(2)
     expect(bust.shown.map(row => row.score)).toEqual([-4, -2.2])
     expect(boom.shown[0].lineup).toBe('started')

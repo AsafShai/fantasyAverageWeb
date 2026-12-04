@@ -194,6 +194,11 @@
 .drc-brow .drc-score { gap: 4px; }
 .drc-brow .drc-score span { background: var(--drc-tone); color: var(--drc-ink); font-size: 40px; padding: 7px 12px; }
 .drc-boom .drc-empty { padding: 20px; }
+/* Past the fifth row: the rest by name and score, in one short run of text. */
+.drc-more { margin: 0; padding: 12px 20px 14px; border-top: 1px solid var(--drc-line); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 21px; line-height: 26px; font-weight: 600; }
+.drc-more b { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--drc-mute); }
+.drc-more span { white-space: nowrap; }
+.drc-more i { font-style: normal; font-weight: 700; color: var(--drc-tone); }
 /* The shorter side of the pair runs out in pinstripes, not in a hole. */
 .drc-fill { flex: 1; border-top: 1px solid var(--drc-line); background: repeating-linear-gradient(115deg, var(--drc-panel) 0, var(--drc-panel) 18px, var(--drc-tone) 18px, var(--drc-tone) 21px); }
 

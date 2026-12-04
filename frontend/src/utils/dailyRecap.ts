@@ -72,8 +72,17 @@ export interface RecapSurprise {
   score: number
 }
 
+/** A player past the bar who did not make the poster's rows: named in the short list under them. */
+export interface RecapSurpriseMore {
+  id: number
+  name: string
+  score: number
+}
+
 export interface RecapSurpriseSide {
   shown: RecapSurprise[]
+  /** Everyone past the bar after the rows shown, in the same order. */
+  more: RecapSurpriseMore[]
   /** How many cleared the default bar, before the poster cap. */
   total: number
   threshold: number
@@ -291,7 +300,12 @@ function asSurprise(row: SurpriseRow): RecapSurprise {
   }
 }
 
-/** Everyone past the bars. Rows arrive best-first and worst-first. */
+function asMore(row: SurpriseRow): RecapSurpriseMore {
+  return { id: row.player_id, name: row.player_name, score: row.score }
+}
+
+/** Everyone past the bars. Rows arrive best-first and worst-first. The first
+ * RECAP_SURPRISE_ROWS get a full row; the rest are kept by name and score. */
 export function pickSurprises(
   good: SurpriseRow[],
   bad: SurpriseRow[],
@@ -300,8 +314,8 @@ export function pickSurprises(
   const booms = good.filter(row => row.score >= thresholds.good)
   const busts = bad.filter(row => row.score <= -thresholds.bad)
   return {
-    boom: { shown: booms.slice(0, RECAP_SURPRISE_ROWS).map(asSurprise), total: booms.length, threshold: thresholds.good },
-    bust: { shown: busts.slice(0, RECAP_SURPRISE_ROWS).map(asSurprise), total: busts.length, threshold: thresholds.bad },
+    boom: { shown: booms.slice(0, RECAP_SURPRISE_ROWS).map(asSurprise), more: booms.slice(RECAP_SURPRISE_ROWS).map(asMore), total: booms.length, threshold: thresholds.good },
+    bust: { shown: busts.slice(0, RECAP_SURPRISE_ROWS).map(asSurprise), more: busts.slice(RECAP_SURPRISE_ROWS).map(asMore), total: busts.length, threshold: thresholds.bad },
   }
 }
 

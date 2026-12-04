@@ -124,6 +124,8 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     recap.benched?.id ?? '',
     recap.boom.shown.map(row => row.id).join(','),
     recap.bust.shown.map(row => row.id).join(','),
+    recap.boom.more.map(row => row.id).join(','),
+    recap.bust.more.map(row => row.id).join(','),
   ].join('|')
   const text = waiting ? undefined : dailyRecapMessage(label.headline, recap.best, `${window.location.origin}/`)
 

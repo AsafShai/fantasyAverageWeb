@@ -38,6 +38,7 @@ const recap: DailyRecap = {
       id: 5, name: 'Boom Guy', opponent: 'PHI', home: true, fantasyTeam: 'ABC', fantasyTeamName: 'Beta Squad',
       lineup: 'started', stats: [{ label: 'FG', value: '14-22' }, { label: 'PTS', value: '38' }], score: 3.4,
     }],
+    more: [{ id: 51, name: 'Sixth Man', score: 2.3 }, { id: 52, name: 'Seventh Man', score: 2.1 }],
     total: 6,
     threshold: 2,
   },
@@ -46,6 +47,7 @@ const recap: DailyRecap = {
       id: 6, name: 'Bust Guy', opponent: 'DEN', home: false, fantasyTeam: 'XYZ', fantasyTeamName: 'Sliding',
       lineup: 'bench', stats: [{ label: 'PTS', value: '2' }], score: -2.8,
     }],
+    more: [],
     total: 1,
     threshold: 2,
   },
@@ -139,6 +141,12 @@ describe('DailyRecapShareCard', () => {
     expect(boom.querySelector('.drc-band-cap')).toHaveTextContent('top 1 of')
     expect(bust.querySelector('.drc-band-count')).toHaveTextContent('1')
     expect(bust.querySelector('.drc-band-cap')).toBeNull()
+    // Past the rows shown: the rest by name and score, commas between, under the list.
+    const more = boom.querySelector('.drc-more') as HTMLElement
+    expect(more).toHaveTextContent('Also')
+    expect([...more.querySelectorAll('span')].map(node => node.textContent)).toEqual(['Sixth Man +2.3,', 'Seventh Man +2.1'])
+    expect(boom.querySelector('.drc-brow + .drc-more')).not.toBeNull()
+    expect(bust.querySelector('.drc-more')).toBeNull()
     expect(document.body).not.toHaveTextContent('score ≥')
     expect(document.body).not.toHaveTextContent('score ≤')
     expect(boom.querySelector('.drc-score')).toHaveTextContent('Surprise+3.4')
@@ -166,8 +174,8 @@ describe('DailyRecapShareCard', () => {
     const empty: DailyRecap = {
       best: null, worst: null, rise: null, fall: null,
       lines: [], freeAgents: [], started: null, benched: null,
-      boom: { shown: [], total: 0, threshold: 2 },
-      bust: { shown: [], total: 0, threshold: 2 },
+      boom: { shown: [], more: [], total: 0, threshold: 2 },
+      bust: { shown: [], more: [], total: 0, threshold: 2 },
     }
     render(
       <DailyRecapShareCard dark={false} subtitle="Nov 19, 2026" recap={empty} />,

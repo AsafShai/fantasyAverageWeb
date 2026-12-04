@@ -291,6 +291,14 @@ function SurprisePanel({ dir, side }: { dir: 'up' | 'down'; side: RecapSurpriseS
           <Strip variant="drc-strip--line" stats={row.stats} />
         </div>
       ))}
+      {side.more.length > 0 && (
+        <p className="drc-more" data-testid={`recap-more-${dir}`}>
+          <b>Also</b>
+          {side.more.map((row, index) => (
+            <span key={row.id}>{row.name} <i>{signedPoints(row.score)}</i>{index < side.more.length - 1 ? ',' : ''}</span>
+          ))}
+        </p>
+      )}
       <div className="drc-fill" aria-hidden="true" />
     </div>
   )
