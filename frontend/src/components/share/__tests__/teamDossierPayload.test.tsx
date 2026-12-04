@@ -180,7 +180,7 @@ describe('team value trends', () => {
   ]
 
   it('weights every night by its games and counts only NBA nights', () => {
-    const [pts] = valueTrendsFor(3, ['PTS'], totals)
+    const [pts] = valueTrendsFor(3, ['PTS'], totals, 5)
     // Nights: 11/1 (2 games, 40), 11/3 (0), 11/4 (10 games, 100), 11/5 (1, 30), 11/6 (2, 20), 11/7 (3, 60).
     expect(pts.days).toEqual(['2026-11-01', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'])
     // First nights pool what there is: 40/2, 40/2, 140/12, 170/13.
@@ -195,11 +195,17 @@ describe('team value trends', () => {
   })
 
   it('pools makes over attempts for a percentage', () => {
-    const [fg] = valueTrendsFor(3, ['FG%'], totals)
+    const [fg] = valueTrendsFor(3, ['FG%'], totals, 5)
     // Through 11/7 without 11/1: (40 + 5 + 5 + 10) / (100 + 5 + 15 + 20).
     expect(fg.values.at(-1)).toBeCloseTo((60 / 140) * 100)
     expect(fg.league).toBeCloseTo(((70 + 18) / (160 + 42)) * 100)
     expect(fg.percent).toBe(true)
+  })
+
+  it('pools ten nights by default', () => {
+    const [pts] = valueTrendsFor(3, ['PTS'], totals)
+    // Only six nights so far: all of them, 250 points in 18 games.
+    expect(pts.values.at(-1)).toBeCloseTo(250 / 18)
   })
 
   it('has no value line without the daily totals', () => {

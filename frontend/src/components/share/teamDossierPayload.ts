@@ -86,7 +86,7 @@ export interface TeamSpark {
 }
 
 /** Nights behind one point of the value line. */
-export const VALUE_NIGHTS = 5
+export const VALUE_NIGHTS = 10
 
 /** The team's own production in a category, night by night: per game over
  * the last VALUE_NIGHTS nights it played, every night weighted by its games
@@ -375,7 +375,7 @@ function readPair(point: TeamTimeSeriesPoint, cat: string): [number, number] | n
  * night weighs as many games as the team played in it, and a night it sat out
  * weighs nothing.
  */
-export function valueTrendsFor(teamId: number, categories: string[], totals: TeamTimeSeriesPoint[] | null | undefined): TeamValueTrend[] {
+export function valueTrendsFor(teamId: number, categories: string[], totals: TeamTimeSeriesPoint[] | null | undefined, window = VALUE_NIGHTS): TeamValueTrend[] {
   if (!totals?.length) return []
   const day = (point: TeamTimeSeriesPoint) => point.date.slice(0, 10)
   const ours = new Map(totals.filter((point) => point.team_id === teamId).map((point) => [day(point), point]))
@@ -417,7 +417,7 @@ export function valueTrendsFor(teamId: number, categories: string[], totals: Tea
     const values: number[] = []
     const days: string[] = []
     nights.forEach((_, index) => {
-      const run = nights.slice(Math.max(0, index - VALUE_NIGHTS + 1), index + 1)
+      const run = nights.slice(Math.max(0, index - window + 1), index + 1)
       const bottom = run.reduce((sum, row) => sum + row.bottom, 0)
       if (bottom <= 0) return
       values.push((run.reduce((sum, row) => sum + row.top, 0) / bottom) * scale)
