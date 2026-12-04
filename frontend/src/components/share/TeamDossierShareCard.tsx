@@ -47,8 +47,6 @@ const UP = '#4ade80'
 const DOWN = '#ef4444'
 const LEG_COLOR = { 1: UP, [-1]: DOWN, 0: '#9ca3af' } as const
 /** How far back the chart's change looks: two weeks of standings days. */
-/** The stat line stays neutral: only its ground says above or below the league. */
-const STAT_LINE = '#e5e7eb'
 const CHANGE_DAYS = 14
 
 /** Roto points on the analytics heatmap: a full score is bold green, none is dark red. */
@@ -184,6 +182,7 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
   const point = (value: number, index: number) => `${xs[index].toFixed(1)},${y(value).toFixed(1)}`
   const base = trend.league == null ? null : y(trend.league)
   const settled = settledValues.map((value, index) => point(value, warm + index)).join(' ')
+  const legs = trendLegs(settledValues).map((leg) => ({ ...leg, from: leg.from + warm, to: leg.to + warm }))
   const ends = [rawHi, rawLo].filter((value) => base == null || Math.abs(y(value) - base) > 16)
   const current = values[last]
   const id = `tds-val-${trend.cat.replace(/[^a-z0-9]/gi, '')}`
@@ -234,9 +233,16 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
         )}
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
           {warm > 0 && <polyline points={values.slice(0, warm + 1).map(point).join(' ')} stroke={WARM_COLOR} strokeWidth={1.5} />}
-          {warm < last && <polyline points={settled} stroke={STAT_LINE} strokeWidth={2} />}
+          {legs.map((leg) => (
+            <polyline
+              key={leg.from}
+              points={values.slice(leg.from, leg.to + 1).map((value, index) => point(value, leg.from + index)).join(' ')}
+              stroke={LEG_COLOR[leg.dir]}
+              strokeWidth={2.4}
+            />
+          ))}
         </g>
-        <circle cx={xs[last]} cy={y(current)} r={4} fill={STAT_LINE} stroke="#1a2436" strokeWidth={2} />
+        <circle cx={xs[last]} cy={y(current)} r={5} fill={legs.length ? LEG_COLOR[legs[legs.length - 1].dir] : WARM_COLOR} stroke="#1a2436" strokeWidth={2} />
 
         <rect x={axis} y={stripTop - 4} width={w - axis} height={stripH + 8} fill="#0f172a" opacity={0.55} />
         <text x={axis} y={144} fill="#9ca3af" fontSize={15} fontWeight={600} letterSpacing={1.2}>
@@ -414,21 +420,11 @@ export function TeamDossierShareCard({ dossier, fontCss }: { dark: boolean; doss
                 : `${range} · roto points by day · rank has 1st at the top · change: last ${CHANGE_DAYS} days`}
             />
             <div className="pds-legend" data-testid="team-charts-legend">
-              {paired.length > 0 ? (
-                <>
-                  <span><i className="pds-key tds-key--stat" />Stat trend</span>
-                  <span><i className="pds-key pds-key--up" />Above league average</span>
-                  <span><i className="pds-key pds-key--down" />Below it</span>
-                  <span><i className="pds-key pds-key--rise" /><i className="pds-key pds-key--fall" />Roto points: rising, falling</span>
-                </>
-              ) : (
-                <>
-                  <span><i className="pds-key pds-key--league" />League middle</span>
-                  <span><i className="pds-key pds-key--up" />Above it</span>
-                  <span><i className="pds-key pds-key--down" />Below it</span>
-                  <span><i className="pds-key pds-key--rise" /><i className="pds-key pds-key--fall" />Line: rising, falling</span>
-                </>
-              )}
+              <span><i className="pds-key pds-key--league" />{paired.length ? 'League average' : 'League middle'}</span>
+              <span><i className="pds-key pds-key--up" />Above it</span>
+              <span><i className="pds-key pds-key--down" />Below it</span>
+              <span><i className="pds-key pds-key--rise" /><i className="pds-key pds-key--fall" />Line: rising, falling</span>
+              {paired.length > 0 && <span><i className="pds-key pds-key--warm" />First {VALUE_NIGHTS - 1} nights</span>}
             </div>
             {paired.length > 0 && (
               <div className="pds-minis tds-cats" data-testid="team-values">
