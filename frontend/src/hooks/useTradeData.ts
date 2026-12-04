@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { useGetTeamsListQuery, useGetTeamDetailQuery, useGetAllPlayersQuery } from '../store/api/fantasyApi';
+import {
+  useGetTeamsListQuery,
+  useGetTeamDetailQuery,
+  useGetAllPlayersQuery,
+  useGetLeagueSummaryQuery,
+  useGetRankingsQuery,
+} from '../store/api/fantasyApi';
 import type { Team, TeamDetail, Player, TimePeriod, CustomDateRange } from '../types/api';
 import type { TradeMode } from './useTradeState';
 import { DEFAULT_CATEGORIES } from '../utils/playerRankings';
@@ -9,6 +15,7 @@ import {
   type PlayerValueLookup,
   type TradeRankingContext,
 } from '../pages/Trade/utils/playerValues';
+import { categoryRanksByTeam, periodRankWindow } from '../pages/Trade/utils/periodTeamRanks';
 
 interface UseTradeDataReturn {
   teams: Team[];
@@ -22,6 +29,10 @@ interface UseTradeDataReturn {
   teamBData: TeamDetail | undefined;
   isFetchingTeamB: boolean;
   teamBError: unknown;
+
+  /** Each team's category ranks over the selected time period. */
+  teamARanks: Record<string, number> | undefined;
+  teamBRanks: Record<string, number> | undefined;
 
   freeAgents: Player[];
   isFetchingFreeAgents: boolean;
@@ -70,8 +81,28 @@ export const useTradeData = (
     error: allPlayersError
   } = useGetAllPlayersQuery({ page: 1, limit: 1200, time_period: timePeriod, ...customParams });
 
+  // Team category ranks over the same period as the player stats.
+  const { data: summary } = useGetLeagueSummaryQuery();
+  const rankWindow = periodRankWindow(timePeriod, customRange, summary?.season_start, summary?.data_date);
+  const needsSummary = timePeriod !== 'season' && timePeriod !== 'custom' && !summary;
+  const { currentData: periodRankings } = useGetRankingsQuery(rankWindow ?? {}, {
+    skip: !rankWindow || needsSummary || (!teamA && !teamB),
+  });
+  const periodRanks = useMemo(
+    () => (timePeriod === 'season' ? null : categoryRanksByTeam(periodRankings)),
+    [timePeriod, periodRankings],
+  );
+
   const teamAData = useMemo(() => withoutNoDataPlayers(teamADataRaw), [teamADataRaw]);
   const teamBData = useMemo(() => withoutNoDataPlayers(teamBDataRaw), [teamBDataRaw]);
+
+  // Team detail's ranks are season-to-date. For any other period use the
+  // team's ranks over that window; with none yet (still loading, or the team
+  // has no games in it) leave them out rather than show season ones.
+  const ranksFor = (team: TeamDetail | undefined) =>
+    periodRanks ? (team ? periodRanks.get(team.team.team_id) : undefined) : team?.category_ranks;
+  const teamARanks = ranksFor(teamAData);
+  const teamBRanks = ranksFor(teamBData);
 
   const freeAgents = useMemo(() => {
     if (tradeMode !== 'freeAgent' || !allPlayersData?.players) return [];
@@ -109,6 +140,8 @@ export const useTradeData = (
     teamBData,
     isFetchingTeamB,
     teamBError,
+    teamARanks,
+    teamBRanks,
     freeAgents,
     isFetchingFreeAgents: isFetchingAllPlayers,
     freeAgentsError: allPlayersError,

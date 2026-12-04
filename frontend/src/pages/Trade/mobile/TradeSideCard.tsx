@@ -113,13 +113,15 @@ interface TeamSideProps {
   viewMode: ViewMode;
   playerValue?: PlayerValueLookup;
   categoryRanks?: Record<string, number>;
+  /** The time period the ranks cover, e.g. "Last 7 days". */
+  periodLabel?: string;
 }
 
 /** One trade side with a fantasy team: team picker, rankings, player picker, cards. */
 export function TeamSideCard(props: TeamSideProps) {
   const {
     title, sideId, teams, selectedTeam, onTeamChange, players, selectedPlayers, onPlayerSelect, onPlayerRemove,
-    isLoadingTeams, isLoadingPlayers, teamsError, playersError, viewMode, playerValue, categoryRanks,
+    isLoadingTeams, isLoadingPlayers, teamsError, playersError, viewMode, playerValue, categoryRanks, periodLabel,
   } = props;
   const { myTeamId, isMyTeam } = useMyTeam();
   const teamOptions = useMemo(
@@ -149,7 +151,7 @@ export function TeamSideCard(props: TeamSideProps) {
 
       {selectedTeam && categoryRanks && (
         <div className="mr-trade-sub">
-          <h3 className="mr-trade-h3">Team Category Rankings</h3>
+          <h3 className="mr-trade-h3">Team Category Rankings{periodLabel ? ` · ${periodLabel}` : ''}</h3>
           <RankingsBar categoryRanks={categoryRanks} />
         </div>
       )}

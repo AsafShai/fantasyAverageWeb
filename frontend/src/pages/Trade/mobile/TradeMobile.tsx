@@ -133,6 +133,7 @@ export function TradeMobile(props: TradeMobileProps) {
           viewMode={viewMode}
           playerValue={playerValue}
           categoryRanks={props.teamARanks}
+          periodLabel={props.periodLabel}
         />
       ) : isTeam ? (
         <TeamSideCard
@@ -152,6 +153,7 @@ export function TradeMobile(props: TradeMobileProps) {
           viewMode={viewMode}
           playerValue={playerValue}
           categoryRanks={props.teamBRanks}
+          periodLabel={props.periodLabel}
         />
       ) : (
         <FreeAgentSideCard
