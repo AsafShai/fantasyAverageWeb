@@ -232,13 +232,15 @@ export function TeamDossierShareCard({ dossier, fontCss }: { dark: boolean; doss
                   {player.rank == null ? '—' : `#${player.rank}`}
                   <i>{player.z == null ? '' : signedDossierZ(player.z)}</i>
                 </span>
-                {player.playerId != null
-                  ? <img className="tds-shot" src={headshot(player.playerId)} alt="" />
-                  : <span className="tds-shot" />}
+                <span className="tds-shot-box">
+                  {player.playerId != null
+                    ? <img className="tds-shot" src={headshot(player.playerId)} alt="" />
+                    : <span className="tds-shot" />}
+                  {player.ir && <IrMark />}
+                </span>
                 <span>
                   <span className="tds-name">
-                    <span className="tds-name-text">{player.name}</span>
-                    {player.ir && <IrMark />}
+                    <span className={`tds-name-text${player.name.length > 16 ? ' tds-name-text--long' : ''}`}>{player.name}</span>
                     <OriginDot origin={player.origin} />
                   </span>
                   <span className="tds-pos">
