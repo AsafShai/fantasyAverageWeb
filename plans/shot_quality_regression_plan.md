@@ -122,6 +122,16 @@ makes at the same attempts. REB, AST, STL and BLK stay unchanged, and so do atte
 Pool means and SDs are recomputed on the regressed pool, so it's still the site's
 z, not a new scale.
 
+**Knock-on effects left out, on purpose.** Assists only count on makes, so
+teammates' projected makes would move a passer's assists. Fewer misses would
+also mean fewer rebounds to grab. Measured on the Hawks (PBP Stats, Dec 4),
+regressing every Hawk with a prior gives +0.82 assisted makes a game for the
+whole team. Split by each passer's share of team assists, that's +0.15 AST/g
+for Dyson Daniels (5.8 → ~6.0) and +0.10 for Jalen Johnson, roughly a
+twentieth of a z-score at a typical ~2 AST/g pool spread. Modelling it would need
+who-passed-to-whom data that we don't have. Revisit in phase 2, when the
+PBP Stats per-shooter assisted share is in Neon, if you want it.
+
 ---
 
 ## 4. How? Backend
@@ -232,6 +242,6 @@ the staging database.
 6. **PBP Stats**: it's a free, one-person site with no API key or published limits, and it builds its numbers from NBA play-by-play (see NBA.com terms in section 1). OK to depend on it nightly? Do you want to contact its owner first, and how should the site credit it?
 7. **Default view**: should the player page and rankings open on *To date* (as now) or *Rest of season*?
 8. **Player Rankings**: should the regressed view be a separate switch (my suggestion) or a time-frame option next to the existing ones?
-9. **PTS**: should the regressed view also re-project PTS from the projected makes (the mockup does: NAW 20.3 → 21.9)?
+9. **PTS / AST**: should the regressed view also re-project PTS from the projected makes (the mockup does: NAW 20.3 → 21.9)? And do you want the small assist knock-on for passers (section 3), or leave AST as is (my suggestion)?
 10. **Priors**: last 2 seasons pooled (matches the current board), or more seasons with recent ones weighted higher?
 11. **Mobile**: should phase 1 cover the mobile redesign too, or desktop first?
