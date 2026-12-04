@@ -2,7 +2,6 @@
 // the classes of the private DeltaPill / StatusBadge / Caret in pages/Trends.tsx;
 // a real build would move those into a shared file and import them here.
 import type { ReactNode } from 'react'
-import type { Call } from './sampleData'
 import { signed } from './format'
 
 export function DeltaPill({ value, unit = '', decimals = 1 }: { value: number; unit?: string; decimals?: number }) {
@@ -16,38 +15,6 @@ export function DeltaPill({ value, unit = '', decimals = 1 }: { value: number; u
       }`}
     >
       {up ? '▲' : '▼'} {signed(value, decimals)}{unit}
-    </span>
-  )
-}
-
-const CALL_STYLE: Record<Call, { label: string; cls: string; title: string }> = {
-  buy: {
-    label: 'Buy low',
-    cls: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-800',
-    title: 'Below his level by more than luck explains, on shots no harder than before. The projection rises.',
-  },
-  sell: {
-    label: 'Sell high',
-    cls: 'bg-red-100 text-red-800 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-800',
-    title: 'Above his level by more than luck explains, on shots no easier than before. The projection falls.',
-  },
-  noise: {
-    label: 'Noise',
-    cls: 'bg-gray-100 text-gray-600 border-gray-200 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700',
-    title: 'Inside ±1.5σ of his level: the gap is what luck alone produces on this many attempts.',
-  },
-  diet: {
-    label: 'Shot diet',
-    cls: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-800',
-    title: 'The gap comes from what he shoots (more threes, fewer rim attempts), not how well. Expect it to last.',
-  },
-}
-
-export function CallBadge({ call }: { call: Call }) {
-  const s = CALL_STYLE[call]
-  return (
-    <span title={s.title} className={`inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${s.cls}`}>
-      {s.label}
     </span>
   )
 }

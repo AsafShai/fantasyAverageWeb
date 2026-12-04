@@ -73,12 +73,12 @@ with your Player Rankings weights.
 | 4 | Before/after-date split (#4) | Low | Yes (Neon) | S | Fine | **Don't build it separately.** The custom time frame and With/Without already cover most of it. If wanted, add a "since date" field to the card later. |
 | 5 | Tracking context (#5) | Low–Med | **No.** The stats.nba.com API is blocked from the cloud. | — | — | **Drop** unless the Render probe surprises us. |
 
-Why 1 before 3: the card *explains* a call. The projection *changes the
+Why 1 before 3: the card *explains* a number. The projection *changes the
 number you act on* (z-scores, rankings, trades), and it needs no new data.
 
 What shot quality adds (phase 2) is confidence, not a different
 number: when expected eFG holds steady and the drop is all shot-making (NAW: xeFG
-56.1 → 56.3, shot-making +0.3 → −7.0), a "buy" is safer. When xeFG drops because
+56.1 → 56.3, shot-making +0.3 → −7.0), the projected rebound is more believable. When xeFG drops because
 the shot diet changed, part of the drop is real. Fantasy scores FG%, not eFG%:
 more threes raise eFG and *lower* FG%, so the FG% projection uses
 FG%-unit expectations (2P%/3P% on this season's shot mix) and never raw
@@ -101,10 +101,10 @@ directly, so a player who moved to more threes isn't "due" for his old FG%.
 √(p(1−p)/FGA), where the mix-adjusted prior is last seasons' 2P%/3P% on this
 season's shot mix. Same for 3P% and FT%.
 
-**Call** (mockup labels): *Buy low* / *Sell high* when |σ| ≥ 1.5 and the ROS z
-moves the right way. *Noise* otherwise. *Diet* (phase 2) when xeFG moved enough
-to explain most of the gap. The 1.5 threshold is provisional, like
-`DRIFT_THRESHOLD` today.
+**No buy/sell labels** (your call, Dec 4). The UI shows the numbers only: season
+%, his level, the projection, the luck test and the z change. "Hide gaps luck
+explains" filters out |σ| < 1.5. The 1.5 is provisional, like `DRIFT_THRESHOLD`
+today.
 
 **K values are rules of thumb until validated** (handoff placeholders: 3P% 750,
 2P% 600, FT% 300, shot-making 1000). Backtest before shipping, as a one-off
@@ -118,7 +118,7 @@ script (`backend/scripts/backtest_shooting_k.py`), not a job:
 
 **Into the z-scores (the "regressed view").** Swap in, per player: FG% → ROS FG%,
 FT% → ROS FT%, 3PM/g → proj 3P% × 3PA/g, PTS/g → recomputed from the projected
-makes at the same attempts. Attempts, REB, AST, STL, BLK and TO stay unchanged.
+makes at the same attempts. REB, AST, STL and BLK stay unchanged, and so do attempts, minutes and games.
 Pool means and SDs are recomputed on the regressed pool, so it's still the site's
 z, not a new scale.
 
@@ -134,15 +134,15 @@ Projections are computed on request in `trend_service` (Polars) from the same
 on staging.
 
 New module `app/services/shooting_projection.py`: pure functions (shrink, mix-adjusted
-prior, σ, call) plus unit tests with the NAW numbers from the analysis.
+prior, σ) plus unit tests with the NAW numbers from the analysis.
 
 Endpoints (additive, current fields unchanged):
 
 | Endpoint | Returns | Used by |
 |---|---|---|
-| `GET /api/trends/regression?mode=season` (extended) | Adds `proj_pct`, `prior_mix_pct`, `sigma`, `call` per stat row | Board |
+| `GET /api/trends/regression?mode=season` (extended) | Adds `proj_pct`, `prior_mix_pct`, `sigma` per stat row | Board |
 | `GET /api/players/shooting-projections` (new) | `{espn_player_id: {fg_pct, fg2_pct, fg3_pct, ft_pct, fg3a_share}}` for every player with attempts this season; ~500 rows; cached 6 h | Regressed view in Player Rankings, Fantasy Value card, board z columns |
-| `GET /api/players/{id}/shooting-outlook` (new) | One player: per stat makes/att, season %, prior, mix-adjusted prior, proj, σ, call; phase 2 adds diet fields | Shooting Outlook card |
+| `GET /api/players/{id}/shooting-outlook` (new) | One player: per stat makes/att, season %, prior, mix-adjusted prior, proj, σ; phase 2 adds diet fields | Shooting Outlook card |
 
 The frontend keeps computing z-scores (it already does). The backend only
 supplies percentages.
@@ -200,12 +200,12 @@ the staging database.
 
 - **Player page → Stats tab.** Fantasy Value card gets a *To date / Rest of
   season* switch (the other view shown as a marker, plus a Δ column). New **Shooting
-  Outlook** card under it: verdict, 3 tiles (FG%, 3P%, FT% with range), and the
+  Outlook** card under it: a one-line summary, 3 tiles (FG%, 3P%, FT% with range), and the
   luck test. Phase 2 adds the shot quality ledger, the FG% drop split (diet vs
   accuracy) and zones.
 - **Trends → Shooting · Season**, upgraded in place: ROS projection, luck test,
-  shot-making (phase 2), *your z now → ROS*, call, owner. Ranked by z move under
-  your Player Rankings weights (or equal weights). Filters: call, hide noise.
+  shot-making (phase 2), *your z now → ROS*, owner. Ranked by z move under
+  your Player Rankings weights (or equal weights). Filter: hide gaps luck explains.
 - **Player Rankings**: a *Rest of season shooting* switch that applies the
   regressed view. It isn't in the mockups; open question 8.
 - **Mobile redesign**: the cards stack as they are, and the board becomes a list

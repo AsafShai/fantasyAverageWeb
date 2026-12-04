@@ -4,7 +4,7 @@
 import { FoldTitle } from '../../components/FoldTitle'
 import InfoTip from '../../components/InfoTip'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
-import { CallBadge, DeltaPill } from './bits'
+import { DeltaPill } from './bits'
 import { signed } from './format'
 import { NAW_QUALITY, NAW_ROS_LINE, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF } from './sampleData'
 
@@ -35,10 +35,7 @@ function RangeTrack({ t }: { t: Tile }) {
 function OutlookTile({ t }: { t: Tile }) {
   return (
     <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t.stat}</span>
-        <CallBadge call={t.tone} />
-      </div>
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t.stat}</span>
       <div className="mt-1 flex items-baseline gap-2 tabular-nums">
         <span className="text-lg font-semibold text-gray-500 dark:text-gray-400">{t.season.toFixed(1)}%</span>
         <span className="text-gray-400">→</span>
@@ -108,11 +105,8 @@ export default function ShootingOutlookCard() {
       </div>
 
       {open && (<>
-        <div className="mb-5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <CallBadge call="buy" />
-            <span className="font-semibold text-gray-900 dark:text-gray-100">Same shots, fewer makes. His FG% should come back.</span>
-          </div>
+        <div className="mb-5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-4 py-3">
+          <div className="font-semibold text-gray-900 dark:text-gray-100">Same shots, fewer makes.</div>
           <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">
             Shot quality is flat (expected eFG {q.xefg[0]}% → {q.xefg[1]}%), but shot-making fell from {signed(q.shotMaking[0], 1)} to {signed(q.shotMaking[1], 1)},
             {' '}{Math.abs(q.shotMakingSigma).toFixed(1)}σ past what luck explains. Projected FG% impact: about

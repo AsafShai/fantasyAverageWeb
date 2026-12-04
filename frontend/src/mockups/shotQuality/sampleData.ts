@@ -14,8 +14,6 @@
 
 export const SAMPLE_AS_OF = 'Dec 4, 2026'
 
-export type Call = 'buy' | 'sell' | 'noise' | 'diet'
-
 /** One shooting stat of one player on the regression board. */
 export interface BoardRow {
   stat: 'FG%' | 'FT%' | '3P%'
@@ -36,7 +34,6 @@ export interface BoardRow {
   cat: 'FG%' | 'FT%' | '3PM'
   zNow: number
   zRos: number
-  call: Call
 }
 
 export interface BoardPlayer {
@@ -54,37 +51,37 @@ export const BOARD: BoardPlayer[] = [
     id: 1, name: 'Nickeil Alexander-Walker', team: 'ATL', owner: 'DORELIT',
     rows: [
       { stat: 'FG%', made: 141, att: 355, seasonPct: 39.7, baselinePct: 45.2, projPct: 43.2, sigma: -2.1, attPerGame: 16.9,
-        shotMaking: -7.0, xefgChange: 0.2, cat: 'FG%', zNow: -1.64, zRos: -0.91, call: 'buy' },
+        shotMaking: -7.0, xefgChange: 0.2, cat: 'FG%', zNow: -1.64, zRos: -0.91 },
       { stat: '3P%', made: 68, att: 205, seasonPct: 33.2, baselinePct: 38.5, projPct: 37.4, sigma: -1.6, attPerGame: 9.8,
-        cat: '3PM', zNow: 1.64, zRos: 2.06, call: 'buy' },
+        cat: '3PM', zNow: 1.64, zRos: 2.06 },
     ],
   },
   {
     id: 2, name: 'Corey Kispert', team: 'ATL', owner: 'Trust the process', myTeam: true,
     rows: [
       { stat: 'FG%', made: 45, att: 85, seasonPct: 52.9, baselinePct: 42.5, projPct: 43.2, sigma: 1.9, attPerGame: 6.1,
-        shotMaking: 12.3, xefgChange: -1.1, cat: 'FG%', zNow: 0.41, zRos: -0.33, call: 'sell' },
+        shotMaking: 12.3, xefgChange: -1.1, cat: 'FG%', zNow: 0.41, zRos: -0.33 },
     ],
   },
   {
     id: 3, name: 'Jalen Johnson', team: 'ATL', owner: "Khachapuri's Team",
     rows: [
       { stat: 'FG%', made: 139, att: 293, seasonPct: 47.4, baselinePct: 49.3, projPct: 49.3, sigma: -0.6, attPerGame: 16.3,
-        shotMaking: -6.3, xefgChange: 2.8, cat: 'FG%', zNow: -0.01, zRos: 0.36, call: 'noise' },
+        shotMaking: -6.3, xefgChange: 2.8, cat: 'FG%', zNow: -0.01, zRos: 0.36 },
     ],
   },
   {
     id: 4, name: 'CJ McCollum', team: 'ATL', owner: 'FA', injured: true,
     rows: [
       { stat: 'FG%', made: 74, att: 172, seasonPct: 43.0, baselinePct: 45.7, projPct: 45.4, sigma: -0.7, attPerGame: 12.3,
-        shotMaking: -1.9, xefgChange: -0.5, cat: 'FG%', zNow: -0.69, zRos: -0.33, call: 'noise' },
+        shotMaking: -1.9, xefgChange: -0.5, cat: 'FG%', zNow: -0.69, zRos: -0.33 },
     ],
   },
   {
     id: 5, name: 'Onyeka Okongwu', team: 'ATL', owner: 'Dor’s Injured Team',
     rows: [
       { stat: 'FT%', made: 33, att: 47, seasonPct: 70.2, baselinePct: 75.7, projPct: 75.0, sigma: -0.9, attPerGame: 2.2,
-        cat: 'FT%', zNow: -0.42, zRos: -0.20, call: 'noise' },
+        cat: 'FT%', zNow: -0.42, zRos: -0.20 },
     ],
   },
 ]
@@ -102,9 +99,9 @@ export const NAW = {
 
 /** Season to date vs rest-of-season projection, one tile per shooting stat. */
 export const NAW_TILES = [
-  { stat: 'FG%', made: 141, att: 355, season: 39.7, proj: 43.2, low: 41.9, high: 44.5, sigma: -2.1, note: 'Below his level beyond luck', tone: 'buy' as Call },
-  { stat: 'FT%', made: 77, att: 86, season: 89.5, proj: 90.0, low: 88.6, high: 91.4, sigma: -0.2, note: 'On his level', tone: 'noise' as Call },
-  { stat: '3P%', made: 68, att: 205, season: 33.2, proj: 37.4, low: 36.2, high: 38.5, sigma: -1.6, note: 'Cold, near the luck band', tone: 'buy' as Call },
+  { stat: 'FG%', made: 141, att: 355, season: 39.7, proj: 43.2, low: 41.9, high: 44.5, sigma: -2.1, note: 'Below his level beyond luck' },
+  { stat: 'FT%', made: 77, att: 86, season: 89.5, proj: 90.0, low: 88.6, high: 91.4, sigma: -0.2, note: 'On his level' },
+  { stat: '3P%', made: 68, att: 205, season: 33.2, proj: 37.4, low: 36.2, high: 38.5, sigma: -1.6, note: 'Cold, near the luck band' },
 ]
 
 /** Per-game counting impact of the projection (3PM and PTS follow the makes). */
