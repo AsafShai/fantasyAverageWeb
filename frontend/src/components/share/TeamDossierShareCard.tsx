@@ -148,17 +148,6 @@ function fmtValue(value: number, percent: boolean): string {
   return percent ? `${value.toFixed(1)}%` : value.toFixed(1)
 }
 
-/** The last nights against the team's own season, in a word: a percentage
- * moves the tag at 1.5 points, a counting stat at 5% of its season average. */
-function formOf(current: number, season: number | null, percent: boolean): { label: string; tone: 'up' | 'down' | 'flat' } | null {
-  if (season == null) return null
-  const gap = current - season
-  const limit = percent ? 1.5 : Math.abs(season) * 0.05
-  if (gap > limit) return { label: '▲ Hot', tone: 'up' }
-  if (gap < -limit) return { label: '▼ Cold', tone: 'down' }
-  return { label: 'Steady', tone: 'flat' }
-}
-
 /** A category, twice over one time axis. On top, what the team produces: its
  * per-game value over the last VALUE_NIGHTS nights (weighted by games), drawn
  * like the player poster against the league's average. Under it, quietly, where
@@ -196,9 +185,7 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
   const legs = trendLegs(settledValues).map((leg) => ({ ...leg, from: leg.from + warm, to: leg.to + warm }))
   const ends = [rawHi, rawLo].filter((value) => base == null || Math.abs(y(value) - base) > 16)
   const current = values[last]
-  const delta = trend.league == null ? null : current - trend.league
   const id = `tds-val-${trend.cat.replace(/[^a-z0-9]/gi, '')}`
-  const form = formOf(current, trend.season, trend.percent)
 
   // The standing strip: 1 to teamCount in every tile, so strips compare.
   const points = chart.values
@@ -214,11 +201,13 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
   return (
     <div className="pds-mini tds-cat">
       <header>
-        <b>{trend.cat}{form && <i className={`tds-form tds-form--${form.tone}`}>{form.label}</i>}</b>
-        <strong style={{ color: heat }}>{fmtValue(current, trend.percent)}</strong>
+        <b>{trend.cat}</b>
+        <strong style={{ color: heat }}>{formatPoints(now)}</strong>
       </header>
       <svg viewBox={`0 0 ${w} 200`} aria-label={`${trend.cat}: per-game value and roto points through the season`}>
-        <text x={axis} y={12} fill="#9ca3af" fontSize={15} fontWeight={600} letterSpacing={1.2}>STAT TREND</text>
+        <text x={axis} y={12} fill="#9ca3af" fontSize={15} fontWeight={600} letterSpacing={1.2}>
+          STAT TREND <tspan fill="#f3f4f6" fontWeight={700}>{fmtValue(current, trend.percent)}</tspan>
+        </text>
         {ends.map((value) => (
           <g key={value}>
             <line x1={axis} x2={w} y1={y(value)} y2={y(value)} stroke="#374151" strokeWidth={1} />
@@ -255,7 +244,7 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
         <circle cx={xs[last]} cy={y(current)} r={5} fill={legs.length ? LEG_COLOR[legs[legs.length - 1].dir] : WARM_COLOR} stroke="#1a2436" strokeWidth={2} />
 
         <text x={axis} y={144} fill="#9ca3af" fontSize={15} fontWeight={600} letterSpacing={1.2}>
-          ROTO PTS <tspan fill="#f3f4f6" fontWeight={700}>{formatPoints(now)}</tspan>
+          ROTO PTS
         </text>
         {Math.abs(change) >= 0.05 && (
           <text x={w} y={144} textAnchor="end" fill={change > 0 ? UP : DOWN} fontSize={17} fontWeight={700}>{`${change > 0 ? '+' : '−'}${formatPoints(Math.abs(change))}`}</text>
@@ -272,7 +261,6 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
           {trend.season != null && <>Season <b>{fmtValue(trend.season, trend.percent)}</b> · </>}
           {trend.league == null ? 'No league average' : `League ${fmtValue(trend.league, trend.percent)}`}
         </span>
-        {delta != null && Math.abs(delta) >= 0.05 && <em className={delta < 0 ? 'pds-down' : 'pds-up'}>{signedDossierZ(delta, 1)}</em>}
       </footer>
     </div>
   )
@@ -429,7 +417,6 @@ export function TeamDossierShareCard({ dossier, fontCss }: { dark: boolean; doss
               <span><i className="pds-key pds-key--rise" /><i className="pds-key pds-key--fall" />Line: rising, falling</span>
               {paired.length > 0 && <span><i className="pds-key pds-key--warm" />First {VALUE_NIGHTS - 1} nights</span>}
               {paired.length > 0 && <span><i className="pds-key tds-key--strip" />Lower strip: roto points</span>}
-              {paired.length > 0 && <span>Hot / Cold: last {VALUE_NIGHTS} nights vs the season</span>}
             </div>
             {paired.length > 0 && (
               <div className="pds-minis tds-cats" data-testid="team-values">
