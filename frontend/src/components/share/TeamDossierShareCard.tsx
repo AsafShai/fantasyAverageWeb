@@ -198,6 +198,7 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
   const change = now - back
   const guide = pLast > CHANGE_DAYS ? xDay(pLast - CHANGE_DAYS) : null
   const heat = pointsHeatColor(now, teamCount)
+  const stripLegs = trendLegs(points)
   return (
     <div className="pds-mini tds-cat">
       <header>
@@ -253,8 +254,16 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
         <text x={axis - 6} y={stripTop + stripH + 4} textAnchor="end" fill="#9ca3af" fontSize={15} fontWeight={600}>1</text>
         <line x1={axis} x2={w} y1={mid} y2={mid} stroke="#4b5563" strokeWidth={1} strokeDasharray="3 4" />
         {pLast > 0 && <polygon points={`${xDay(0).toFixed(1)},${mid.toFixed(1)} ${strip} ${xDay(pLast).toFixed(1)},${mid.toFixed(1)}`} fill="#9ca3af" opacity={0.12} />}
-        <polyline points={strip} fill="none" stroke="#cbd5e1" strokeWidth={2} strokeLinejoin="round" />
-        <circle cx={xDay(pLast)} cy={sy(now)} r={4} fill={heat} stroke="#1a2436" strokeWidth={1.5} />
+        <g fill="none" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+          {stripLegs.map((leg) => (
+            <polyline
+              key={leg.from}
+              points={points.slice(leg.from, leg.to + 1).map((value, index) => `${xDay(leg.from + index).toFixed(1)},${sy(value).toFixed(1)}`).join(' ')}
+              stroke={LEG_COLOR[leg.dir]}
+            />
+          ))}
+        </g>
+        <circle cx={xDay(pLast)} cy={sy(now)} r={4.5} fill={stripLegs.length ? LEG_COLOR[stripLegs[stripLegs.length - 1].dir] : '#9ca3af'} stroke="#1a2436" strokeWidth={1.5} />
       </svg>
       <footer>
         <span>
@@ -416,7 +425,7 @@ export function TeamDossierShareCard({ dossier, fontCss }: { dark: boolean; doss
               <span><i className="pds-key pds-key--down" />Below it</span>
               <span><i className="pds-key pds-key--rise" /><i className="pds-key pds-key--fall" />Line: rising, falling</span>
               {paired.length > 0 && <span><i className="pds-key pds-key--warm" />First {VALUE_NIGHTS - 1} nights</span>}
-              {paired.length > 0 && <span><i className="pds-key tds-key--strip" />Lower strip: roto points</span>}
+              {paired.length > 0 && <span>Lower strip: roto points</span>}
             </div>
             {paired.length > 0 && (
               <div className="pds-minis tds-cats" data-testid="team-values">
