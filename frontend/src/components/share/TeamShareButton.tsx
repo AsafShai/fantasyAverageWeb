@@ -31,6 +31,7 @@ function TeamDossierLoader({ teamId, teamCount, dark, onReady }: ShareCardOption
   const season = useGetTeamDetailQuery({ teamId, time_period: 'season' }, { skip })
   const players = useGetAllPlayersQuery({ page: 1, limit: 1200, time_period: 'season' }, { skip })
   const series = useGetRankingsOverTimeQuery({ source: 'rankings_avg' }, { skip })
+  const totals = useGetRankingsOverTimeQuery({ source: 'snapshot' }, { skip })
   const activity = useGetLeagueActivityQuery(undefined, { skip })
   const draft = useGetDraftReportQuery(undefined, { skip })
 
@@ -48,6 +49,7 @@ function TeamDossierLoader({ teamId, teamCount, dark, onReady }: ShareCardOption
   const coreWaiting = !fontsSettled || waiting(season)
   const extraWaiting = (!players.isError && waiting(players))
     || (!series.isError && waiting(series))
+    || (!totals.isError && waiting(totals))
     || (!activity.isError && waiting(activity))
     || (!draft.isError && waiting(draft))
   const pending = coreWaiting || extraWaiting
@@ -55,6 +57,7 @@ function TeamDossierLoader({ teamId, teamCount, dark, onReady }: ShareCardOption
   const seasonData = season.data
   const playersData = players.data
   const seriesData = series.data
+  const totalsData = totals.data
   const activityData = activity.data
   const draftData = draft.data
 
@@ -66,10 +69,11 @@ function TeamDossierLoader({ teamId, teamCount, dark, onReady }: ShareCardOption
       periods: [{ key: 'season', detail: seasonData ?? null }],
       players: playersData?.players ?? null,
       series: seriesData?.data ?? null,
+      totals: totalsData?.data ?? null,
       moves: activityData?.moves ?? null,
       draftPicks: draftData?.picks ?? null,
     })
-  }, [pending, teamId, teamCount, seasonData, playersData, seriesData, activityData, draftData])
+  }, [pending, teamId, teamCount, seasonData, playersData, seriesData, totalsData, activityData, draftData])
 
   const key = dossier ? teamDossierContentKey(dossier) : 'loading'
   const text = dossier ? teamShareMessage(dossier, teamShareUrl(teamId)) : undefined

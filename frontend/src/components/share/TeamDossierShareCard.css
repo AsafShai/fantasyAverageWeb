@@ -92,3 +92,17 @@
 .tds-ir-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 15px; font-weight: 800; letter-spacing: 0.06em; color: #f87171; }
 .tds-name-text--long { font-size: 19px; letter-spacing: -0.01em; }
 .tds-name-text--longer { font-size: 16px; letter-spacing: -0.01em; }
+
+/* Category tiles: the value chart over the standing strip, four across. */
+.share-card--team .pds-minis.tds-cats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 10px; }
+.share-card--team .pds-minis.tds-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tds-cat header b { font-size: 20px; }
+.tds-cat header strong { font-size: 40px; }
+.tds-cat footer em { font-size: 18px; }
+.pds-legend .tds-key--strip { width: 18px; border-top: 2px solid #cbd5e1; }
+.share-card--team .pds-legend { flex-wrap: wrap; row-gap: 6px; }
+.tds-form { margin-left: 10px; padding: 2px 8px 1px; font-style: normal; font-size: 16px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; }
+.tds-form--up { color: #0b1120; background: var(--drc-up); }
+.tds-form--down { color: #ffffff; background: var(--drc-down-fill); }
+.tds-form--flat { color: var(--drc-mute); border: 1.5px solid var(--drc-line); }
+.tds-cat footer b { font-weight: 700; color: var(--drc-paper); }

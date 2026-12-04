@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Player, TeamDetail, TeamTimeSeriesPoint } from '../../../types/api'
 import { TeamDossierShareCard } from '../TeamDossierShareCard'
-import { activityCounts, buildTeamDossier, bumpRanks, categoryValue, rosterOrigin, seriesThrough, teamShareMessage } from '../teamDossierPayload'
+import { activityCounts, buildTeamDossier, bumpRanks, categoryValue, rosterOrigin, seriesThrough, teamShareMessage, valueTrendsFor } from '../teamDossierPayload'
 
 function player(id: number, name: string, pts: number): Player {
   const gp = 10
@@ -159,6 +159,53 @@ describe('team dossier roster', () => {
     // The roster line labels itself; the legend keeps only how players joined.
     expect(screen.getByTestId('team-roster-legend')).not.toHaveTextContent('IR')
     expect(screen.getByTestId('team-roster')).toHaveTextContent('IR')
+  })
+})
+
+describe('team value trends', () => {
+  // Season totals so far on each day: [day, team, games, PTS, FGM, FGA].
+  const day = (date: string, team: number, gp: number, pts: number, fgm: number, fga: number): TeamTimeSeriesPoint => ({
+    date, team_id: team, team_name: `T${team}`, gp, values: { PTS: pts, FGM: fgm, FGA: fga },
+  })
+  const totals: TeamTimeSeriesPoint[] = [
+    day('2026-11-01', 3, 2, 40, 10, 20), day('2026-11-01', 4, 1, 10, 4, 10),
+    // Nobody played on the 2nd: not a night.
+    day('2026-11-02', 3, 2, 40, 10, 20), day('2026-11-02', 4, 1, 10, 4, 10),
+    // Only the other team played on the 3rd: a night, with no weight for team 3.
+    day('2026-11-03', 3, 2, 40, 10, 20), day('2026-11-03', 4, 3, 50, 12, 30),
+    day('2026-11-04', 3, 12, 140, 50, 120), day('2026-11-04', 4, 3, 50, 12, 30),
+    day('2026-11-05', 3, 13, 170, 55, 125), day('2026-11-05', 4, 4, 60, 14, 34),
+    day('2026-11-06', 3, 15, 190, 60, 140), day('2026-11-06', 4, 5, 70, 16, 38),
+    day('2026-11-07', 3, 18, 250, 70, 160), day('2026-11-07', 4, 6, 80, 18, 42),
+  ]
+
+  it('weights every night by its games and counts only NBA nights', () => {
+    const [pts] = valueTrendsFor(3, ['PTS'], totals)
+    // Nights: 11/1 (2 games, 40), 11/3 (0), 11/4 (10 games, 100), 11/5 (1, 30), 11/6 (2, 20), 11/7 (3, 60).
+    expect(pts.days).toEqual(['2026-11-01', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'])
+    // First nights pool what there is: 40/2, 40/2, 140/12, 170/13.
+    expect(pts.values.slice(0, 4)).toEqual([20, 20, 140 / 12, 170 / 13])
+    // Five nights through 11/6: 190 points in 15 games, not the mean of the nightly averages.
+    expect(pts.values[4]).toBeCloseTo(190 / 15)
+    // 11/7 drops 11/1: (0 + 100 + 30 + 20 + 60) / (0 + 10 + 1 + 2 + 3).
+    expect(pts.values[5]).toBeCloseTo(210 / 16)
+    expect(pts.season).toBeCloseTo(250 / 18)
+    expect(pts.league).toBeCloseTo((250 + 80) / (18 + 6))
+    expect(pts.percent).toBe(false)
+  })
+
+  it('pools makes over attempts for a percentage', () => {
+    const [fg] = valueTrendsFor(3, ['FG%'], totals)
+    // Through 11/7 without 11/1: (40 + 5 + 5 + 10) / (100 + 5 + 15 + 20).
+    expect(fg.values.at(-1)).toBeCloseTo((60 / 140) * 100)
+    expect(fg.league).toBeCloseTo(((70 + 18) / (160 + 42)) * 100)
+    expect(fg.percent).toBe(true)
+  })
+
+  it('has no value line without the daily totals', () => {
+    expect(valueTrendsFor(3, ['PTS'], null)).toEqual([])
+    expect(valueTrendsFor(99, ['PTS'], totals)).toEqual([])
+    expect(dossier().valueTrends).toEqual([])
   })
 })
 
