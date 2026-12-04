@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toBlob } from 'html-to-image';
-import { canCopyImage, canShareFile, renderNodeToPng, shareFileName, useShareImage } from '../useShareImage';
+import { canCopyImage, canShareFile, countLines, pinSingleLines,
+  renderNodeToPng, shareFileName, useShareImage } from '../useShareImage';
 
 vi.mock('html-to-image', () => ({ toBlob: vi.fn() }));
 const toBlobMock = vi.mocked(toBlob);
@@ -57,6 +58,87 @@ describe('renderNodeToPng', () => {
     toBlobMock.mockClear();
     await renderNodeToPng(document.createElement('div'));   // nothing to decode: one pass
     expect(toBlobMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('countLines', () => {
+  const box = (top: number, height: number) => ({ top, bottom: top + height });
+
+  it('counts plain lines', () => {
+    expect(countLines([])).toBe(0);
+    expect(countLines([box(0, 17)])).toBe(1);
+    expect(countLines([box(0, 17), box(20, 17), box(40, 17)])).toBe(3);
+  });
+
+  it('keeps a big emoji beside small text on one line', () => {
+    // "Amihai's Awesome Team" at 14px with a trophy drawn taller around the same middle.
+    expect(countLines([box(2, 17), box(-1, 23)])).toBe(1);
+  });
+
+  it('tells two tight lines apart though their boxes overlap', () => {
+    // A 44px display face at line-height 1.05: boxes 56px tall, lines 46px apart,
+    // and the trophy on the second line reaching up into the first.
+    expect(countLines([box(-5, 56), box(41, 56), box(38, 60)])).toBe(2);
+  });
+});
+
+describe('pinSingleLines', () => {
+  function card(html: string): HTMLElement {
+    const root = document.createElement('div');
+    root.innerHTML = html;
+    document.body.appendChild(root);
+    return root;
+  }
+  const marked = (root: HTMLElement) => [...root.querySelectorAll('[data-share-one-line]')].map(el => el.id);
+  // jsdom lays nothing out: the line count of each element is given by id.
+  const lines = (counts: Record<string, number>) => (el: Element) => counts[el.id] ?? 0;
+
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  it('marks the text that sits on one line and leaves wrapped text alone', () => {
+    const root = card(`
+      <div id="name">Amihai's Awesome Team 🏆</div>
+      <p id="note">A note long enough to run over two lines of the card</p>
+      <div id="group"><span id="label">GETS</span></div>
+      <div id="hidden">not laid out</div>`);
+    pinSingleLines(root, lines({ name: 1, note: 2, label: 1, hidden: 0 }));
+    expect(marked(root)).toEqual(['name', 'label']);
+    // The rule that does the work is added once, whatever stylesheet the card uses.
+    const rule = document.getElementById('share-one-line-style')?.textContent ?? '';
+    expect(rule).toContain('white-space:nowrap');
+    pinSingleLines(root, lines({ name: 1, label: 1 }));
+    expect(document.querySelectorAll('#share-one-line-style')).toHaveLength(1);
+  });
+
+  it('keeps the ellipsis of text the page already cut, and skips SVG and style text', () => {
+    const root = card(`
+      <div id="cut">A very long player name that the row truncates</div>
+      <svg><text id="tick">+2</text></svg>
+      <style id="css">.x{color:red}</style>
+      <div id="fits">Chat GPT</div>`);
+    const cut = root.querySelector('#cut') as HTMLElement;
+    Object.defineProperty(cut, 'scrollWidth', { value: 300 });
+    Object.defineProperty(cut, 'clientWidth', { value: 120 });
+    pinSingleLines(root, () => 1);
+    expect(marked(root)).toEqual(['fits']);
+  });
+
+  it('re-reads the card on every export: a name that now wraps loses its mark', () => {
+    const root = card('<div id="name">Short</div>');
+    pinSingleLines(root, lines({ name: 1 }));
+    expect(marked(root)).toEqual(['name']);
+    pinSingleLines(root, lines({ name: 2 }));
+    expect(marked(root)).toEqual([]);
+  });
+
+  it('runs before the image is taken', async () => {
+    const root = card('<div id="name">Amihai\'s Awesome Team 🏆</div>');
+    const name = root.querySelector('#name') as HTMLElement;
+    const range = { selectNodeContents: vi.fn(), getClientRects: () => [{ top: 0, bottom: 17, width: 198, height: 17 }] };
+    vi.spyOn(document, 'createRange').mockReturnValue(range as unknown as Range);
+    await renderNodeToPng(root);
+    expect(name.hasAttribute('data-share-one-line')).toBe(true);
+    vi.restoreAllMocks();
   });
 });
 
