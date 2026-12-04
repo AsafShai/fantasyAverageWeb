@@ -4,7 +4,7 @@ import { normalizePlayerName } from '../../utils/playerName'
 import { getHeatmapColor } from '../../utils/colorUtils'
 import { buildPerGameValueRanksByPlayerId } from '../../utils/playerRankings'
 import { rankValue, TOTAL_METRIC } from '../../pages/standingsRaceMetrics'
-import { formatAsOf, formatPoints, rotoPlace } from './shareCardFormat'
+import { formatAsOf, formatPercent, formatPoints, rotoPlace } from './shareCardFormat'
 import { windowCategories } from './playerDossierPayload'
 import { SLOT_CAPS, SLOT_NAMES, type SlotName } from '../../utils/slotProjection'
 
@@ -36,6 +36,8 @@ export interface TeamRosterRow {
   /** Season z-score from the same ranking as `rank`. */
   z: number | null
   origin: RosterOrigin | null
+  /** On the fantasy team's injured reserve slot. */
+  ir: boolean
 }
 
 export interface TeamSlotRow {
@@ -77,6 +79,8 @@ export interface TeamSpark {
   values: number[]
   firstDate: string | null
   lastDate: string | null
+  /** The league's middle on this chart (an average team), drawn as the baseline. */
+  middle: number
 }
 
 export interface TeamDossier {
@@ -85,6 +89,8 @@ export interface TeamDossier {
   nameLead: string
   nameTail: string
   asOf: string
+  /** "Dec 3": the last day of the standings series, when there is one. */
+  through: string | null
   liveLabel: string | null
   heroRank: string
   heroOf: string
@@ -100,7 +106,7 @@ export interface TeamDossier {
   roster: TeamRosterRow[]
   slots: TeamSlotRow[]
   categories: string[]
-  current: { cat: string; points: number | null; tone: StandingTone }[]
+  current: { cat: string; points: number | null; tone: StandingTone; value: string | null }[]
   periods: TeamWindowHeader[]
   windows: { cat: string; cells: TeamPlace[] }[]
   charts: TeamSpark[]
@@ -232,6 +238,7 @@ function rosterRows(
         rank: summary?.rank ?? null,
         z: summary?.totalZ ?? null,
         origin: rosterOrigin(player.player_id ?? null, player.player_name, teamId, moves, picks),
+        ir: player.lineup_slot === 'IR',
       }
     })
     .sort((a, b) => {
@@ -259,11 +266,13 @@ function dayLabel(iso: string): string {
   return `${month}/${day}`
 }
 
-function chartsFor(teamId: number, categories: string[], series: TeamTimeSeriesPoint[] | null): TeamSpark[] {
-  const empty = (label: string, rankChart = false): TeamSpark => ({
-    label, rankChart, values: [], firstDate: null, lastDate: null,
+function chartsFor(teamId: number, categories: string[], series: TeamTimeSeriesPoint[] | null, teamCount: number): TeamSpark[] {
+  const mid = (teamCount + 1) / 2
+  const totalMid = mid * categories.length
+  const empty = (label: string, middle: number, rankChart = false): TeamSpark => ({
+    label, rankChart, values: [], firstDate: null, lastDate: null, middle,
   })
-  if (!series?.length) return [...categories.map((cat) => empty(cat)), empty('Total'), empty('Rank', true)]
+  if (!series?.length) return [...categories.map((cat) => empty(cat, mid)), empty('Total', totalMid), empty('Rank', mid, true)]
 
   const byDate = new Map<string, TeamTimeSeriesPoint[]>()
   for (const point of series) {
@@ -283,6 +292,7 @@ function chartsFor(teamId: number, categories: string[], series: TeamTimeSeriesP
     values: valuesOf((point) => rankValue(point, cat)),
     firstDate: days[0] ? dayLabel(days[0]) : null,
     lastDate: days.length ? dayLabel(days[days.length - 1]) : null,
+    middle: mid,
   }))
   const total = {
     label: 'Total',
@@ -290,6 +300,7 @@ function chartsFor(teamId: number, categories: string[], series: TeamTimeSeriesP
     values: valuesOf((point) => rankValue(point, TOTAL_METRIC)),
     firstDate: categoryCharts[0]?.firstDate ?? null,
     lastDate: categoryCharts[0]?.lastDate ?? null,
+    middle: totalMid,
   }
   const rank = {
     label: 'Rank',
@@ -302,8 +313,24 @@ function chartsFor(teamId: number, categories: string[], series: TeamTimeSeriesP
     }).filter((value) => Number.isFinite(value)),
     firstDate: total.firstDate,
     lastDate: total.lastDate,
+    middle: mid,
   }
   return [...categoryCharts, total, rank]
+}
+
+/** "Dec 3": the last day the standings series has this team on. */
+export function seriesThrough(teamId: number, series: TeamTimeSeriesPoint[] | null): string | null {
+  const last = (series ?? []).filter((point) => point.team_id === teamId).map((point) => point.date.slice(0, 10)).sort().at(-1)
+  if (!last) return null
+  const date = new Date(`${last}T00:00:00`)
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+/** The team's per-game average for a category: "45.3%" or "16.5". */
+export function categoryValue(detail: TeamDetail | null, cat: string): string | null {
+  const value = detail?.ranking_stats.stats?.[cat] ?? detail?.raw_averages.stats?.[cat]
+  if (value == null || !Number.isFinite(value)) return null
+  return cat.endsWith('%') ? `${formatPercent(value)}%` : value.toFixed(1)
 }
 
 export function buildTeamDossier(input: BuildTeamDossierInput): TeamDossier {
@@ -338,6 +365,7 @@ export function buildTeamDossier(input: BuildTeamDossierInput): TeamDossier {
     nameLead: lead,
     nameTail: tail,
     asOf: formatAsOf(season?.data_date),
+    through: seriesThrough(input.teamId, input.series),
     liveLabel: season?.live?.active ? 'Live' : null,
     heroRank: season?.ranking_stats.rank != null ? `#${season.ranking_stats.rank}` : '—',
     heroOf: `of ${teamCount}`,
@@ -353,7 +381,7 @@ export function buildTeamDossier(input: BuildTeamDossierInput): TeamDossier {
     current: categories.map((cat) => {
       const points = season?.category_ranks[cat]
       const value = points != null && Number.isFinite(points) ? points : null
-      return { cat, points: value, tone: standingTone(value ?? 0, teamCount) }
+      return { cat, points: value, tone: standingTone(value ?? 0, teamCount), value: categoryValue(season, cat) }
     }),
     periods,
     windows: categories.map((cat) => ({
@@ -363,7 +391,7 @@ export function buildTeamDossier(input: BuildTeamDossierInput): TeamDossier {
         return placeOf(detail?.category_ranks[cat], teamCount)
       }),
     })),
-    charts: chartsFor(input.teamId, categories, input.series),
+    charts: chartsFor(input.teamId, categories, input.series, teamCount),
     teamCount,
   }
 }

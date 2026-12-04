@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Player, TeamDetail, TeamTimeSeriesPoint } from '../../../types/api'
 import { TeamDossierShareCard } from '../TeamDossierShareCard'
-import { activityCounts, buildTeamDossier, bumpRanks, rosterOrigin, teamShareMessage } from '../teamDossierPayload'
+import { activityCounts, buildTeamDossier, bumpRanks, categoryValue, rosterOrigin, seriesThrough, teamShareMessage } from '../teamDossierPayload'
 
 function player(id: number, name: string, pts: number): Player {
   const gp = 10
@@ -135,9 +135,45 @@ describe('team dossier payload', () => {
     expect(total?.values).toEqual([70, 80])
     expect(rank?.values).toEqual([1, 2])
     expect(rank?.rankChart).toBe(true)
+    // The baseline is an average team: the middle place, and that times the categories for the total.
+    expect(pts?.middle).toBe(6.5)
+    expect(total?.middle).toBe(6.5 * card.categories.length)
+    expect(rank?.middle).toBe(6.5)
     expect(teamShareMessage(card, 'https://example.test/team/3')).toBe(
       'Brick City Ballers #3 · 70 roto points\nhttps://example.test/team/3',
     )
+  })
+})
+
+describe('team dossier roster', () => {
+  it('marks a player in the IR slot', () => {
+    const roster = [player(1, 'Star', 30), { ...player(2, 'Hurt', 10), lineup_slot: 'IR' }]
+    const card = buildTeamDossier({
+      teamId: 3, teamCount: 12, periods: [{ key: 'season', detail: detail(3, 70, 10, roster) }],
+      players: roster, series: null,
+    })
+    expect(card.roster.find((row) => row.name === 'Hurt')?.ir).toBe(true)
+    expect(card.roster.find((row) => row.name === 'Star')?.ir).toBe(false)
+    render(<TeamDossierShareCard dark={false} dossier={card} />)
+    expect(screen.getByTestId('team-roster').querySelectorAll('[aria-label="On IR"]')).toHaveLength(1)
+    expect(screen.getByTestId('team-roster-legend')).toHaveTextContent('Injured reserve')
+  })
+})
+
+describe('team dossier labels', () => {
+  it('dates the poster by the last standings day the team is in', () => {
+    expect(seriesThrough(3, series)).toBe('Dec 1')
+    expect(seriesThrough(99, series)).toBeNull()
+    expect(seriesThrough(3, null)).toBeNull()
+  })
+
+  it('formats a category average, a percentage with one decimal', () => {
+    const team = detail(3, 70, 10)
+    team.ranking_stats.stats = { 'FG%': 0.4529, PTS: 16.507 }
+    expect(categoryValue(team, 'FG%')).toBe('45.3%')
+    expect(categoryValue(team, 'PTS')).toBe('16.5')
+    expect(categoryValue(team, 'REB')).toBeNull()
+    expect(categoryValue(null, 'PTS')).toBeNull()
   })
 })
 
