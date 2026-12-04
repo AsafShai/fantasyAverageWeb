@@ -403,7 +403,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
 
       {dossier.periods.length > 0 && (
         <>
-          <Section title="Windows" note="Rank, z and games played for the period · color follows the stat's z" />
+          <Section title="Windows" note="Rank, z and games played for the period · color follows the stat's z · FG/FT made/att per game" />
           <div className="pds-windows" data-testid="player-windows">
             <div className="pds-win-head">
               <span />
@@ -413,7 +413,10 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
               <div key={row.cat} className="pds-win-row">
                 <b>{row.cat}</b>
                 {row.cells.map((cell, index) => (
-                  <span key={index} style={heatWash(cell.z)}>{cell.value}</span>
+                  <span key={index} className={cell.detail ? 'pds-win-split' : undefined} style={heatWash(cell.z)}>
+                    {cell.value}
+                    {cell.detail && <small className="pds-win-detail">{cell.detail}</small>}
+                  </span>
                 ))}
               </div>
             ))}

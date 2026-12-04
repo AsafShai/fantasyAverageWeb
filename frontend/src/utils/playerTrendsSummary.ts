@@ -22,6 +22,8 @@ export interface TrendSummary {
   windowStart: string
   seasonGames: number
   windowGames: number
+  /** Shooting stats only: per-game makes and attempts over the window. */
+  windowShooting?: { made: number; att: number } | null
 }
 
 export function summarize(log: GameLogResponse, mode: CardMode): TrendSummary {
@@ -70,7 +72,16 @@ export function summarize(log: GameLogResponse, mode: CardMode): TrendSummary {
     windowStart: log.window_start,
     seasonGames: log.season_gp,
     windowGames: windowGames.length,
+    windowShooting: windowGames.length
+      ? { made: madeSum / windowGames.length, att: attSum / windowGames.length }
+      : null,
   }
+}
+
+/** Per-game makes/attempts, e.g. "5.2/10.4". */
+export function fmtMadeAtt(shooting: { made: number; att: number } | null | undefined): string | null {
+  if (!shooting) return null
+  return `${shooting.made.toFixed(1)}/${shooting.att.toFixed(1)}`
 }
 
 export function fmtValue(value: number | null, mode: CardMode): string {
