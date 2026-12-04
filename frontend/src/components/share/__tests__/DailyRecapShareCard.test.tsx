@@ -36,7 +36,7 @@ const recap: DailyRecap = {
   boom: {
     shown: [{
       id: 5, name: 'Boom Guy', opponent: 'PHI', home: true, fantasyTeam: 'ABC', fantasyTeamName: 'Beta Squad',
-      lineup: 'started', stats: [{ label: 'FG', value: '14-22' }, { label: 'PTS', value: '38' }], score: 3.4,
+      lineup: 'started', stats: [{ label: 'MIN', value: '36' }, { label: 'FG', value: '14-22', mark: { sign: 'good', level: 2 } }, { label: 'AST', value: '1', mark: { sign: 'bad', level: 1 } }, { label: 'PTS', value: '38', mark: { sign: 'good', level: 3 } }], score: 3.4,
     }],
     more: [{ id: 51, name: 'Sixth Man', score: 2.3 }, { id: 52, name: 'Seventh Man', score: 2.1 }],
     total: 6,
@@ -141,9 +141,16 @@ describe('DailyRecapShareCard', () => {
     expect(boom.querySelector('.drc-band-cap')).toHaveTextContent('top 1 of')
     expect(bust.querySelector('.drc-band-count')).toHaveTextContent('1')
     expect(bust.querySelector('.drc-band-cap')).toBeNull()
+    // The stats that drove the surprise wear a chip, deeper by step; the others stay plain.
+    const chip = (text: string) => [...boom.querySelectorAll('.drc-mark')].find(node => node.textContent === text)
+    expect(chip('38')).toHaveClass('drc-mark--good', 'drc-mark--3')
+    expect(chip('14-22')).toHaveClass('drc-mark--good', 'drc-mark--2', 'drc-mark--wide')
+    expect(chip('1')).toHaveClass('drc-mark--bad', 'drc-mark--1')
+    expect(chip('36')).toBeUndefined()
+    expect(bust.querySelector('.drc-mark')).toBeNull()
     // Past the rows shown: the rest by name and score, commas between, under the list.
     const more = boom.querySelector('.drc-more') as HTMLElement
-    expect(more).toHaveTextContent('Also')
+    expect(more).not.toHaveTextContent('Also')
     expect([...more.querySelectorAll('span')].map(node => node.textContent)).toEqual(['Sixth Man +2.3,', 'Seventh Man +2.1'])
     expect(boom.querySelector('.drc-brow + .drc-more')).not.toBeNull()
     expect(bust.querySelector('.drc-more')).toBeNull()

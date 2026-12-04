@@ -84,7 +84,9 @@ function Strip({ stats, variant, signed = false }: { stats: RecapStat[]; variant
       {stats.map(stat => (
         <div key={stat.label}>
           <b>{stat.label}</b>
-          <span className={signed ? toneClass(signedValue(stat.value)) : undefined}>{stat.value}</span>
+          {stat.mark
+            ? <span><mark className={`drc-mark drc-mark--${stat.mark.sign} drc-mark--${stat.mark.level}${stat.value.length > 4 ? ' drc-mark--wide' : ''}`}>{stat.value}</mark></span>
+            : <span className={signed ? toneClass(signedValue(stat.value)) : undefined}>{stat.value}</span>}
         </div>
       ))}
     </div>
@@ -293,7 +295,6 @@ function SurprisePanel({ dir, side }: { dir: 'up' | 'down'; side: RecapSurpriseS
       ))}
       {side.more.length > 0 && (
         <p className="drc-more" data-testid={`recap-more-${dir}`}>
-          <b>Also</b>
           {side.more.map((row, index) => (
             <span key={row.id}>{row.name} <i>{signedPoints(row.score)}</i>{index < side.more.length - 1 ? ',' : ''}</span>
           ))}

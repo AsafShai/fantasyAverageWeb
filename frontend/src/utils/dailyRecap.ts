@@ -1,4 +1,6 @@
 import type { RankingStats, SurpriseRow, TeamRankChange } from '../types/api'
+import { markLevel } from '../components/boomOrBust/marks'
+import { driverColumns } from '../components/share/boomOrBustMessage'
 import type { SlatePlayerValue } from '../types/boxScore'
 import { formatAsOf, formatPoints } from '../components/share/shareCardFormat'
 import { orderCategories } from './statOrder'
@@ -14,6 +16,9 @@ export const RECAP_SURPRISE_BAR = { good: 2, bad: 2 }
 export interface RecapStat {
   label: string
   value: string
+  /** A stat that drove the surprise, marked as the Boom or Bust page marks
+   * it: 'good' above his norm, 'bad' below, deeper by level (1 to 3). */
+  mark?: { sign: 'good' | 'bad'; level: 1 | 2 | 3 }
 }
 
 export interface RecapCategory {
@@ -265,17 +270,25 @@ function shot(made: number, attempts: number): string {
   return `${num(made)}-${num(attempts)}`
 }
 
+/** The line with the stats that drove the surprise marked, on the same
+ * columns and at the same steps as the Boom or Bust page. Minutes are never
+ * marked: they are the setting, not a result. */
 function surpriseStats(row: SurpriseRow): RecapStat[] {
+  const drivers = driverColumns(row)
+  const stat = (label: string, value: string, column: string): RecapStat => {
+    const driver = drivers.get(column)
+    return driver ? { label, value, mark: { sign: driver.sign, level: markLevel(driver.sign, driver.z) } } : { label, value }
+  }
   return [
     { label: 'MIN', value: num(row.minutes) },
-    { label: 'FG', value: shot(row.fgm, row.fga) },
-    { label: 'FT', value: shot(row.ftm, row.fta) },
-    { label: '3PM', value: num(row.fg3m) },
-    { label: 'REB', value: num(row.reb) },
-    { label: 'AST', value: num(row.ast) },
-    { label: 'STL', value: num(row.stl) },
-    { label: 'BLK', value: num(row.blk) },
-    { label: 'PTS', value: num(row.pts) },
+    stat('FG', shot(row.fgm, row.fga), 'fg'),
+    stat('FT', shot(row.ftm, row.fta), 'ft'),
+    stat('3PM', num(row.fg3m), 'fg3m'),
+    stat('REB', num(row.reb), 'reb'),
+    stat('AST', num(row.ast), 'ast'),
+    stat('STL', num(row.stl), 'stl'),
+    stat('BLK', num(row.blk), 'blk'),
+    stat('PTS', num(row.pts), 'pts'),
   ]
 }
 

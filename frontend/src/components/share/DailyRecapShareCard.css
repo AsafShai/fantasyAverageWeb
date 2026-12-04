@@ -88,6 +88,18 @@
 .drc-strip--line { text-align: center; font-size: 26px; font-weight: 600; line-height: 30px; }
 .drc-strip--solo { font-weight: 700; }
 .drc-strip--hero { padding: 10px 0; background: var(--drc-strip); font-size: 27px; font-weight: 700; line-height: 34px; }
+/* A stat that drove the surprise, in three steps as on the Boom or Bust page.
+   One shape for all three, so the row stays calm: only the depth of the color
+   grows, from a faint wash to a solid chip. Green above his norm, red below,
+   whichever panel the row is in. */
+.drc-mark { display: inline-block; min-width: 46px; padding: 0 6px; font: inherit; font-weight: 700; color: var(--drc-up); background: rgba(74, 222, 128, 0.13); }
+.drc-mark--2 { color: #86efac; background: rgba(74, 222, 128, 0.34); }
+.drc-mark--3 { color: var(--drc-ink); background: var(--drc-up); }
+.drc-mark--bad { color: var(--drc-down); background: rgba(239, 68, 68, 0.16); }
+.drc-mark--bad.drc-mark--2 { color: #fecaca; background: rgba(239, 68, 68, 0.42); }
+.drc-mark--bad.drc-mark--3 { color: #ffffff; background: var(--drc-down-fill); }
+/* "11-11" is as wide as its column: a tighter chip keeps it off its neighbor. */
+.drc-mark--wide { min-width: 0; padding: 0 3px; font-size: 23px; letter-spacing: -0.01em; }
 .drc-up { color: var(--drc-up); }
 .drc-down { color: var(--drc-down); }
 
@@ -196,7 +208,6 @@
 .drc-boom .drc-empty { padding: 20px; }
 /* Past the fifth row: the rest by name and score, in one short run of text. */
 .drc-more { margin: 0; padding: 12px 20px 14px; border-top: 1px solid var(--drc-line); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 21px; line-height: 26px; font-weight: 600; }
-.drc-more b { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--drc-mute); }
 .drc-more span { white-space: nowrap; }
 .drc-more i { font-style: normal; font-weight: 700; color: var(--drc-tone); }
 /* The shorter side of the pair runs out in pinstripes, not in a hole. */

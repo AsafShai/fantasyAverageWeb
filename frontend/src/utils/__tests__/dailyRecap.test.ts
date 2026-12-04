@@ -209,6 +209,26 @@ describe('pickSurprises', () => {
       { label: 'PTS', value: '20' },
     ])
   })
+
+  it('marks the stats that drove the surprise, as the Boom or Bust page does', () => {
+    const row = surprise('Driver', 3)
+    // The page's own reasons: points far over his norm, shooting clearly over, steals under, minutes never marked.
+    row.reasons = [
+      { stat: 'PTS', value: 20, avg: 9, z: 2.6 },
+      { stat: 'FG_PCT', value: 0.5, avg: 0.4, z: 1.1 },
+      { stat: 'REB', value: 5, avg: 3, z: 1.7 },
+      { stat: 'STL', value: 0, avg: 1.5, z: -1.4 },
+      { stat: 'AST', value: 4, avg: 5, z: -0.8 },
+      { stat: 'MIN', value: 30, avg: 20, z: 2.9 },
+    ]
+    const marks = Object.fromEntries(pickSurprises([row], [], RECAP_SURPRISE_BAR).boom.shown[0].stats.map(stat => [stat.label, stat.mark]))
+    expect(marks.PTS).toEqual({ sign: 'good', level: 3 })       // 2.25 and over: extreme
+    expect(marks.REB).toEqual({ sign: 'good', level: 2 })       // 1.5 and over: strong
+    expect(marks.FG).toEqual({ sign: 'good', level: 1 })
+    expect(marks.STL).toEqual({ sign: 'bad', level: 3 })        // the bad side is compressed: 1.3 is already extreme
+    expect(marks.AST).toEqual({ sign: 'bad', level: 1 })        // a weak stat is marked red even in a boom row
+    expect([marks.MIN, marks.FT, marks['3PM'], marks.BLK]).toEqual([undefined, undefined, undefined, undefined])
+  })
 })
 
 describe('recapNightLabel', () => {
