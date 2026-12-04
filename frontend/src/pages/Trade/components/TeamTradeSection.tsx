@@ -28,6 +28,7 @@ interface TeamTradeSectionProps {
   categoryRanks?: Record<string, number>;
   /** The time period the ranks cover, e.g. "Last 7 days". */
   periodLabel?: string;
+  pendingKeys?: ReadonlySet<string>;
 }
 
 export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
@@ -47,6 +48,7 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
   playerValue,
   categoryRanks,
   periodLabel,
+  pendingKeys,
 }) => {
   const { myTeamId, isMyTeam } = useMyTeam();
 
@@ -112,6 +114,7 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
               selectedPlayers={selectedPlayers}
               onPlayerSelect={onPlayerSelect}
               viewMode={viewMode}
+              pendingKeys={pendingKeys}
             />
           )}
         </div>

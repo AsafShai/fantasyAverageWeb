@@ -12,6 +12,7 @@ import { useMyTeam } from '../../../context/MyTeamContext';
 import { rankTone, signedZ } from '../../../components/activity/stintValue';
 import type { PlayerValue, PlayerValueLookup } from '../utils/playerValues';
 import { displayStats, formatMobileStat, STAT_FIELDS, type ViewMode } from './format';
+import { isTradePending } from '../utils/pendingIncoming';
 
 function useDarkMode() {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
@@ -89,10 +90,11 @@ export function TradePlayerCard({ player, viewMode, value, onRemove }: {
   );
 }
 
-function pickLabel(player: Player, viewMode: ViewMode) {
+function pickLabel(player: Player, viewMode: ViewMode, pendingKeys?: ReadonlySet<string>) {
   const s = displayStats(player.stats, viewMode);
   const f = (v: number) => (viewMode === 'averages' ? v.toFixed(1) : String(Math.round(v)));
-  return `${player.player_name} (${player.positions.join('/')}) · ${f(s.pts)} PTS, ${f(s.reb)} REB, ${f(s.ast)} AST`;
+  const name = isTradePending(player, pendingKeys) ? `${player.player_name} (trade pending)` : player.player_name;
+  return `${name} (${player.positions.join('/')}) · ${f(s.pts)} PTS, ${f(s.reb)} REB, ${f(s.ast)} AST`;
 }
 
 interface TeamSideProps {
@@ -115,13 +117,14 @@ interface TeamSideProps {
   categoryRanks?: Record<string, number>;
   /** The time period the ranks cover, e.g. "Last 7 days". */
   periodLabel?: string;
+  pendingKeys?: ReadonlySet<string>;
 }
 
 /** One trade side with a fantasy team: team picker, rankings, player picker, cards. */
 export function TeamSideCard(props: TeamSideProps) {
   const {
     title, sideId, teams, selectedTeam, onTeamChange, players, selectedPlayers, onPlayerSelect, onPlayerRemove,
-    isLoadingTeams, isLoadingPlayers, teamsError, playersError, viewMode, playerValue, categoryRanks, periodLabel,
+    isLoadingTeams, isLoadingPlayers, teamsError, playersError, viewMode, playerValue, categoryRanks, periodLabel, pendingKeys,
   } = props;
   const { myTeamId, isMyTeam } = useMyTeam();
   const teamOptions = useMemo(
@@ -129,7 +132,7 @@ export function TeamSideCard(props: TeamSideProps) {
     [teams, myTeamId, isMyTeam],
   );
   const available = players.filter((p) => !selectedPlayers.some((s) => s.player_name === p.player_name));
-  const playerOptions = available.map((p) => ({ value: p.player_name, label: pickLabel(p, viewMode) }));
+  const playerOptions = available.map((p) => ({ value: p.player_name, label: pickLabel(p, viewMode, pendingKeys) }));
 
   return (
     <Card title={title} action={selectedTeam ? <span className="mr-meta">{players.length} players available</span> : undefined}>

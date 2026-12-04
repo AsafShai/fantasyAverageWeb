@@ -5,6 +5,7 @@ import {
   useGetAllPlayersQuery,
   useGetLeagueSummaryQuery,
   useGetRankingsQuery,
+  useGetLeagueActivityQuery,
 } from '../store/api/fantasyApi';
 import type { Team, TeamDetail, Player, TimePeriod, CustomDateRange } from '../types/api';
 import type { TradeMode } from './useTradeState';
@@ -16,6 +17,7 @@ import {
   type TradeRankingContext,
 } from '../pages/Trade/utils/playerValues';
 import { categoryRanksByTeam, periodRankWindow } from '../pages/Trade/utils/periodTeamRanks';
+import { pendingIncomingByTeam } from '../pages/Trade/utils/pendingIncoming';
 
 interface UseTradeDataReturn {
   teams: Team[];
@@ -43,6 +45,9 @@ interface UseTradeDataReturn {
 
   /** Reference pool and categories for bundle per-category Z scores. */
   tradeRanking: TradeRankingContext;
+
+  /** Players each team is about to receive in a pending trade, keyed by team id. */
+  pendingIncoming: Map<number, Player[]>;
 }
 
 function withoutNoDataPlayers(team: TeamDetail | undefined): TeamDetail | undefined {
@@ -92,6 +97,7 @@ export const useTradeData = (
     () => (timePeriod === 'season' ? null : categoryRanksByTeam(periodRankings)),
     [timePeriod, periodRankings],
   );
+  const { data: activity } = useGetLeagueActivityQuery();
 
   const teamAData = useMemo(() => withoutNoDataPlayers(teamADataRaw), [teamADataRaw]);
   const teamBData = useMemo(() => withoutNoDataPlayers(teamBDataRaw), [teamBDataRaw]);
@@ -124,6 +130,11 @@ export const useTradeData = (
     [tradeRankingBundle.values],
   );
 
+  const pendingIncoming = useMemo(
+    () => pendingIncomingByTeam(activity?.pending_trades, allPlayersData?.players ?? []),
+    [activity?.pending_trades, allPlayersData?.players],
+  );
+
   const tradeRanking: TradeRankingContext = useMemo(() => ({
     referencePool: tradeRankingBundle.referencePool,
     categories: tradeRankingBundle.categories,
@@ -147,5 +158,6 @@ export const useTradeData = (
     freeAgentsError: allPlayersError,
     playerValue,
     tradeRanking,
+    pendingIncoming,
   };
 };

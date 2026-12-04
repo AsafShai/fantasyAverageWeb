@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import DataDateBadge from '../../components/DataDateBadge'
 import { TeamScoreboard } from '../../components/team/TeamScoreboard'
 import { averagesNote, liveSectionNote, startersNote, tonightGp, tonightPoints } from '../../utils/live'
@@ -7,12 +8,15 @@ import MobileRoster from './MobileRoster'
 import MobileRosterCoverage from './MobileRosterCoverage'
 import type { MobileTeamDetailProps, TeamTab } from './types'
 import { ManagerHintsTeamSection } from '../../components/hints/ManagerHintsCard'
+import TeamTrades from '../../components/team/TeamTrades'
+import { useTeamTrades } from '../../components/team/useTeamTrades'
 import './team.css'
 
 const TAB_OPTIONS: { value: TeamTab; label: string }[] = [
   { value: 'stats', label: 'Team Statistics' },
   { value: 'roster', label: 'Roster' },
   { value: 'slots', label: 'Slots & coverage' },
+  { value: 'trades', label: 'Trades' },
 ]
 
 const pct3 = (v: number) => (v * 100).toFixed(2) + '%'
@@ -26,6 +30,13 @@ const pct3 = (v: number) => (v * 100).toFixed(2) + '%'
 export default function MobileTeamDetail(p: MobileTeamDetailProps) {
   const t = p.team
   const pointsTonight = tonightPoints(t.live, t.tonight)
+  const { hasTrades, isLoading, isError } = useTeamTrades(t.team.team_id)
+  const showTrades = hasTrades && !isError
+  const tabs = showTrades ? TAB_OPTIONS : TAB_OPTIONS.filter(tab => tab.value !== 'trades')
+
+  useEffect(() => {
+    if (!isLoading && !showTrades && p.tab === 'trades') p.onTab('stats')
+  }, [isLoading, showTrades, p.tab, p.onTab])
 
   return (
     <div className="mr-root mr-page mr-tm-page" data-testid="mobile-team-page">
@@ -51,7 +62,7 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
 
       <ManagerHintsTeamSection teamId={t.team.team_id} layout="desktop" teamDetail={t} />
 
-      <Segmented label="Team page section" options={TAB_OPTIONS} value={p.tab} onChange={p.onTab} />
+      <Segmented label="Team page section" options={tabs} value={showTrades || p.tab !== 'trades' ? p.tab : 'stats'} onChange={p.onTab} />
 
       {p.tab === 'stats' && (
         <>
@@ -115,6 +126,8 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
       )}
 
       {p.tab === 'roster' && <MobileRoster {...p} />}
+
+      {p.tab === 'trades' && showTrades && <TeamTrades teamId={t.team.team_id} />}
 
       {p.tab === 'slots' && (
         <>
