@@ -250,7 +250,7 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
           ROTO PTS
         </text>
         {Math.abs(change) >= 0.05 && (
-          <text x={w} y={144} textAnchor="end" fill={change > 0 ? UP : DOWN} fontSize={17} fontWeight={700}>{`${change > 0 ? '+' : '−'}${formatPoints(Math.abs(change))}`}</text>
+          <text x={w} y={144} textAnchor="end" fill={change > 0 ? UP : DOWN} fontSize={17} fontWeight={700}>{`${change > 0 ? '+' : '−'}${formatPoints(Math.abs(change))}`}<tspan fill="#9ca3af" fontSize={14} fontWeight={600}>{` in ${CHANGE_DAYS} days`}</tspan></text>
         )}
         {Array.from({ length: teamCount }, (_, index) => index + 1).filter((value) => !stripTicks.includes(value)).map((value) => (
           <line key={value} x1={axis} x2={w} y1={sy(value)} y2={sy(value)} stroke="#1f2937" strokeWidth={1} />
