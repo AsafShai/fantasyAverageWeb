@@ -127,8 +127,8 @@ teammates' projected makes would move a passer's assists. Fewer misses would
 also mean fewer rebounds to grab. Measured on the Hawks (PBP Stats, Dec 4),
 regressing every Hawk with a prior gives +0.82 assisted makes a game for the
 whole team. Split by each passer's share of team assists, that's +0.15 AST/g
-for Dyson Daniels (5.8 → ~6.0) and +0.10 for Jalen Johnson, roughly a
-twentieth of a z-score at a typical ~2 AST/g pool spread. Modelling it would need
+for Dyson Daniels (5.8 → ~6.0) and +0.10 for Jalen Johnson, under a tenth
+of a z-score at a typical ~2 AST/g pool spread. Modelling it would need
 who-passed-to-whom data that we don't have. Revisit in phase 2, when the
 PBP Stats per-shooter assisted share is in Neon, if you want it.
 
