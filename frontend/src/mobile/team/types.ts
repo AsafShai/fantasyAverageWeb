@@ -10,8 +10,8 @@ import type {
 import type { PlayerTableMode, ScheduleHorizon } from '../../components/PlayerWeekColumns'
 import type { WeekScheduleDay } from '../../utils/slateWindow'
 
-export type TeamTab = 'stats' | 'roster' | 'slots'
-export const TEAM_TABS: readonly TeamTab[] = ['stats', 'roster', 'slots']
+export type TeamTab = 'stats' | 'roster' | 'slots' | 'trades'
+export const TEAM_TABS: readonly TeamTab[] = ['stats', 'roster', 'slots', 'trades']
 
 export interface StatColumn {
   key: string

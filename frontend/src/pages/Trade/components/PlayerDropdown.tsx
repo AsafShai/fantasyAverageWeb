@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import type { Player } from '../../../types/api';
 import { formatStatValue } from '../utils/tradeCalculations';
+import { isTradePending } from '../utils/pendingIncoming';
 
 interface PlayerDropdownProps {
   players: Player[];
   selectedPlayers: Player[];
   onPlayerSelect: (player: Player) => void;
   viewMode: 'totals' | 'averages';
+  /** Players this team is about to receive. Their names carry "(trade pending)". */
+  pendingKeys?: ReadonlySet<string>;
 }
 
 export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
@@ -14,6 +17,7 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
   selectedPlayers,
   onPlayerSelect,
   viewMode,
+  pendingKeys,
 }) => {
   const [selectedPlayerId, setSelectedPlayerId] = useState('');
 
@@ -44,7 +48,8 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
         }
       : player.stats;
 
-    return `${player.player_name} (${player.positions.join('/')}) - ${formatStatValue(displayStats.pts, false, viewMode)} PTS, ${formatStatValue(displayStats.reb, false, viewMode)} REB, ${formatStatValue(displayStats.ast, false, viewMode)} AST`;
+    const name = isTradePending(player, pendingKeys) ? `${player.player_name} (trade pending)` : player.player_name;
+    return `${name} (${player.positions.join('/')}) - ${formatStatValue(displayStats.pts, false, viewMode)} PTS, ${formatStatValue(displayStats.reb, false, viewMode)} REB, ${formatStatValue(displayStats.ast, false, viewMode)} AST`;
   };
 
   if (availablePlayers.length === 0) {
