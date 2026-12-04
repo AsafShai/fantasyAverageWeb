@@ -21,6 +21,21 @@ class Settings(BaseSettings):
     season_end: Optional[date] = Field(default=None, alias="SEASON_END")
     cors_origins: str = Field(default="http://localhost:5173", alias="CORS_ORIGINS")
     database_url: Optional[str] = Field(default=None, alias="DATABASE_URL")
+    # Master switch for everything that runs on a timer or warms up in the
+    # background at startup (injury poll, estimator, model nightly, NBA players
+    # refresh, ADP snapshots, league activity warm-up). Off, none of them start
+    # whatever their own flags say; on (the default) the per-job flags decide.
+    # Staging turns it off so it never runs jobs against its database.
+    jobs_enabled: bool = Field(default=True, alias="JOBS_ENABLED")
+    # Every database session opens with default_transaction_read_only=on, so
+    # Postgres itself rejects INSERT/UPDATE/DELETE/DDL from any code path; the
+    # write methods log the error and carry on. Needs the direct (unpooled)
+    # connection string: Neon's pooler refuses the startup parameter.
+    db_read_only: bool = Field(default=False, alias="DB_READ_ONLY")
+    # Comma-separated hostnames DATABASE_URL may point at; any other host gets
+    # no connection at all. Empty (the default) skips the check. Staging lists
+    # only its own Neon endpoint so a pasted production URL can't be used.
+    db_allowed_hosts: str = Field(default="", alias="DB_ALLOWED_HOSTS")
     injury_scheduler_enabled: bool = Field(default=True, alias="INJURY_SCHEDULER_ENABLED")
     model_nightly_enabled: bool = Field(default=False, alias="MODEL_NIGHTLY_ENABLED")
     nba_players_refresh_enabled: bool = Field(default=False, alias="NBA_PLAYERS_REFRESH_ENABLED")
@@ -71,6 +86,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.cors_origins.split(",")]
+
+    @property
+    def db_allowed_hosts_list(self) -> List[str]:
+        return [h.strip().lower() for h in self.db_allowed_hosts.split(",") if h.strip()]
 
 
 settings = Settings()
