@@ -246,3 +246,20 @@ describe('useShareImage', () => {
     expect(() => result.current.download()).toThrow('not ready');
   });
 });
+
+describe('collectStyleProps', () => {
+  it('hands the renderer one list that only grows', async () => {
+    const { collectStyleProps } = await import('../useShareImage')
+    const card = document.createElement('div')
+    card.innerHTML = '<p style="display: flex">text</p>'
+    document.body.appendChild(card)
+    const first = collectStyleProps(card)
+    const before = [...first]
+    expect(first).toContain('display')
+    // The same array every time: html-to-image keeps the first one it is given.
+    const second = collectStyleProps(document.createElement('div'))
+    expect(second).toBe(first)
+    expect(second).toEqual(expect.arrayContaining(before))
+    card.remove()
+  })
+})

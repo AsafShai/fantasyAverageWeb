@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   useGetBoxSlateValuesQuery,
+  useGetLeagueActivityQuery,
   useGetRankChangesQuery,
   useGetRankingsQuery,
   useGetSurprisesForDateQuery,
@@ -56,6 +57,8 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
   const moves = useGetRankChangesQuery({ mode: 'averages', settled: true }, { skip: hubWaiting || offNight })
   const surprises = useGetSurprisesForDateQuery(night ?? '', { skip: !night || hubWaiting || offNight })
   const slate = useGetBoxSlateValuesQuery(night ?? '', { skip: !night || hubWaiting || offNight })
+  // Who was picked up when, for the best pickup of the night. If it fails the poster goes out without that block.
+  const activity = useGetLeagueActivityQuery(undefined, { skip: hubWaiting || offNight })
 
   const players = useMemo(
     () => (slate.data?.categories != null ? slatePlayerValues(slate.data) : []),
@@ -77,7 +80,9 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     good: surprises.data?.good ?? [],
     bad: surprises.data?.bad ?? [],
     thresholds: RECAP_SURPRISE_BAR,
-  }), [offNight, rankings.data, moves.data, players, surprises.data])
+    activity: activity.data ?? null,
+    night,
+  }), [offNight, rankings.data, moves.data, players, surprises.data, activity.data, night])
 
   // The poster's typefaces ride inside the card (see recapFonts.ts). Loaded
   // here so they cost nothing until someone opens Share; if the chunk fails
@@ -99,6 +104,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     || pending(moves, !hubWaiting)
     || pending(surprises, !!night && !hubWaiting)
     || pending(slate, !!night && !hubWaiting)
+    || pending(activity, !hubWaiting && !offNight)
   const label = recapNightLabel(
     offNight ? null : rankings.data?.actual_start_date,
     offNight ? null : rankings.data?.actual_end_date,
@@ -122,6 +128,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     recap.freeAgents.map(player => player.id).join(','),
     recap.started?.id ?? '',
     recap.benched?.id ?? '',
+    recap.pickup?.id ?? '',
     recap.boom.shown.map(row => row.id).join(','),
     recap.bust.shown.map(row => row.id).join(','),
     recap.boom.more.map(row => row.id).join(','),

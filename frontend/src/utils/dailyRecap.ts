@@ -1,6 +1,7 @@
 import type { RankingStats, SurpriseRow, TeamRankChange } from '../types/api'
 import { markLevel } from '../components/boomOrBust/marks'
 import { driverColumns } from '../components/share/boomOrBustMessage'
+import type { ActivityMove, ActivityTeam } from '../types/activity'
 import type { SlatePlayerValue } from '../types/boxScore'
 import { formatAsOf, formatPoints } from '../components/share/shareCardFormat'
 import { orderCategories } from './statOrder'
@@ -63,6 +64,16 @@ export interface RecapPlayer {
   z: number
 }
 
+/** A player a fantasy team picked up from free agency (or off waivers) on the
+ * day of the game or the day before, started that night, and who came out
+ * above zero. */
+export interface RecapPickup extends RecapPlayer {
+  /** The day he was picked up, in the league's US date: "Dec 1". */
+  addedOn: string
+  /** Picked up on the day of the game itself, not the day before. */
+  sameDay: boolean
+}
+
 export interface RecapSurprise {
   id: number
   name: string
@@ -102,6 +113,8 @@ export interface DailyRecap {
   freeAgents: RecapPlayer[]
   started: RecapPlayer | null
   benched: RecapPlayer | null
+  /** The best pickup of the night, when someone picked up in time started and helped. */
+  pickup: RecapPickup | null
   boom: RecapSurpriseSide
   bust: RecapSurpriseSide
 }
@@ -332,6 +345,60 @@ export function pickSurprises(
   }
 }
 
+/** The US (Eastern) date of a moment: the league's day, the one a night is named by. */
+function leagueDay(at: string): string | null {
+  const when = new Date(at)
+  if (Number.isNaN(when.getTime())) return null
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(when)
+}
+
+function dayBefore(night: string): string {
+  const day = new Date(`${night}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - 1)
+  return day.toISOString().slice(0, 10)
+}
+
+function shortDay(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+/** The best pickup of the night. A player qualifies when
+ *  1. a fantasy team added him from free agency or off waivers on the day of
+ *     the game or the day before (a trade is not a pickup),
+ *  2. he played that night while on that team (started or not: the lineup
+ *     light on the block says which),
+ *  3. his night Z is above zero.
+ * The highest Z among them wins; null when nobody qualifies. */
+export function pickPickup(
+  players: SlatePlayerValue[], moves: ActivityMove[], teams: ActivityTeam[], night: string | null,
+): { pickup: RecapPickup | null } {
+  if (!night) return { pickup: null }
+  const days = new Set([night, dayBefore(night)])
+  const abbrev = new Map(teams.map(team => [team.team_id, team.abbrev]))
+  // The latest add of each player inside the two days: "player id" -> who and when.
+  const added = new Map<string, { team: string | undefined; day: string; at: string }>()
+  for (const move of moves) {
+    if (move.kind !== 'add' && move.kind !== 'waiver') continue
+    const day = leagueDay(move.at)
+    if (!day || !days.has(day)) continue
+    for (const player of move.added) {
+      const id = String(player.player_id)
+      const seen = added.get(id)
+      if (!seen || move.at > seen.at) added.set(id, { team: abbrev.get(move.team_id), day, at: move.at })
+    }
+  }
+  const best = players
+    .filter(player => {
+      const add = added.get(String(player.player_id))
+      return add != null && add.team != null && add.team === player.fantasy_team
+        && played(player) && player.z > 0
+    })
+    .sort((a, b) => b.z - a.z || a.name.localeCompare(b.name))[0]
+  if (!best) return { pickup: null }
+  const add = added.get(String(best.player_id))!
+  return { pickup: { ...asPlayer(best), addedOn: shortDay(add.day), sameDay: add.day === night } }
+}
+
 /** A night the nightly job sealed because the scoreboard had no games. */
 export function isOffNight(status: string | null | undefined): boolean {
   return status === 'no_games'
@@ -345,12 +412,17 @@ export function buildDailyRecap(input: {
   good: SurpriseRow[]
   bad: SurpriseRow[]
   thresholds: { good: number; bad: number }
+  /** The league's adds and teams, and the night they are read against. Left
+   * out (or not loaded yet), the poster simply has no pickup block. */
+  activity?: { moves: ActivityMove[]; teams: ActivityTeam[] } | null
+  night?: string | null
 }): DailyRecap {
   return {
     ...pickNightTeams(input.rankings, input.categories),
     ...pickMoves(input.moves, input.categories),
     ...pickLines(input.players),
     ...pickStartBench(input.players),
+    ...pickPickup(input.players, input.activity?.moves ?? [], input.activity?.teams ?? [], input.night ?? null),
     ...pickSurprises(input.good, input.bad, input.thresholds),
   }
 }

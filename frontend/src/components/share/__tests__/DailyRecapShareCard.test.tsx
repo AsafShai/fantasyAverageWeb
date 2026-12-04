@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DailyRecap } from '../../../utils/dailyRecap'
 import { DailyRecapLoadingCard, DailyRecapShareCard } from '../DailyRecapShareCard'
@@ -33,6 +33,7 @@ const recap: DailyRecap = {
     id: '4', name: 'Sat Star', nbaTeam: 'NYK', opponent: 'MIA', home: false,
     fantasyTeam: 'XYZ', fantasyTeamName: 'Sliding', lineup: 'bench', stats: line, z: 3.1,
   },
+  pickup: null,
   boom: {
     shown: [{
       id: 5, name: 'Boom Guy', opponent: 'PHI', home: true, fantasyTeam: 'ABC', fantasyTeamName: 'Beta Squad',
@@ -180,7 +181,7 @@ describe('DailyRecapShareCard', () => {
   it('leaves every section empty when the night had no games', () => {
     const empty: DailyRecap = {
       best: null, worst: null, rise: null, fall: null,
-      lines: [], freeAgents: [], started: null, benched: null,
+      lines: [], freeAgents: [], started: null, benched: null, pickup: null,
       boom: { shown: [], more: [], total: 0, threshold: 2 },
       bust: { shown: [], more: [], total: 0, threshold: 2 },
     }
@@ -206,5 +207,35 @@ describe('DailyRecapShareCard', () => {
     expect(screen.getByText('Loading last night')).toBeInTheDocument()
     rerender(<DailyRecapLoadingCard dark={false} />)
     expect(container.querySelector('style')).toBeNull()
+  })
+
+  it('adds the best pickup as a third block in the starter and bench row, only on a night there is one', () => {
+    const { rerender } = render(<DailyRecapShareCard dark={false} subtitle="Dec 2, 2026" recap={recap} />)
+    const row = screen.getByTestId('recap-solos')
+    // No pickup that night: the two blocks, as before.
+    expect(row).not.toHaveClass('drc-trio')
+    expect(row.querySelectorAll('.drc-solo')).toHaveLength(2)
+    expect(screen.getByText('Worst starter performance')).toBeInTheDocument()
+    expect(screen.queryByText('Best pickup')).not.toBeInTheDocument()
+
+    const pickup = { ...recap.benched!, id: '77', name: 'Waiver Wonder', lineup: 'started' as const, z: 1.8, addedOn: 'Dec 1', sameDay: false }
+    rerender(<DailyRecapShareCard dark={false} subtitle="Dec 2, 2026" recap={{ ...recap, pickup }} />)
+    expect(row).toHaveClass('drc-trio')
+    const blocks = [...row.querySelectorAll('.drc-solo')] as HTMLElement[]
+    expect(blocks).toHaveLength(3)
+    const block = blocks[2]
+    expect(block).toHaveClass('drc-solo--pick')
+    expect(within(block).getByText('Best pickup')).toBeInTheDocument()
+    expect(within(block).getByText('Waiver Wonder')).toBeInTheDocument()
+    expect(within(block).getByText('Added Dec 1')).toBeInTheDocument()
+    expect(block.querySelector('.drc-score span')).toHaveTextContent('+1.80')
+    // Started or not: the lineup light, as on the lines of the night.
+    expect(block.querySelector('.drc-pill')).toHaveClass('drc-pill--start')
+    expect(block.querySelector('.drc-pill')).toHaveTextContent('Started')
+    rerender(<DailyRecapShareCard dark={false} subtitle="Dec 2, 2026" recap={{ ...recap, pickup: { ...pickup, lineup: 'bench' } }} />)
+    expect(screen.getByTestId('recap-solos').querySelector('.drc-solo--pick .drc-pill')).toHaveTextContent('Bench')
+    // The titles shorten to fit a third of the poster.
+    expect(screen.getByText('Worst starter')).toBeInTheDocument()
+    expect(screen.getByText('Best bench')).toBeInTheDocument()
   })
 })
