@@ -84,6 +84,32 @@ async def derive_season_start():
     return derived_start
 
 
+def start_background_jobs() -> None:
+    """The scheduled jobs and the startup warm-ups that write; each keeps its
+    own flag, and JOBS_ENABLED=false skips this whole function."""
+    if settings.injury_scheduler_enabled:
+        background_tasks.spawn(injury_service.start_scheduler(), name="injury-scheduler")
+    else:
+        logger.info("Injury scheduler disabled via INJURY_SCHEDULER_ENABLED=false")
+    background_tasks.spawn(estimator_scheduler.start_scheduler(), name="estimator-scheduler")
+    if settings.model_nightly_enabled:
+        background_tasks.spawn(model_nightly_scheduler.start_scheduler(), name="model-nightly-scheduler")
+        # First deploy, or a new season: build stints now rather than tomorrow morning.
+        background_tasks.spawn(RosterStintsService().rebuild_if_empty(), name="roster-stints-initial")
+    else:
+        logger.info("Model nightly scheduler disabled via MODEL_NIGHTLY_ENABLED=false")
+    if settings.nba_players_refresh_enabled:
+        background_tasks.spawn(nba_players_scheduler.start_scheduler(), name="nba-players-scheduler")
+    else:
+        logger.info("NBA players refresh scheduler disabled via NBA_PLAYERS_REFRESH_ENABLED=false")
+    if settings.adp_scheduler_enabled:
+        background_tasks.spawn(adp_snapshot_scheduler.start_scheduler(), name="adp-snapshot-scheduler")
+    else:
+        logger.info("ADP snapshot scheduler disabled via ADP_SCHEDULER_ENABLED=false")
+    if settings.league_activity_warm:
+        background_tasks.spawn(get_league_activity_service().warm(), name="league-activity-warm")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Manage application lifespan for proper resource cleanup"""
@@ -94,6 +120,8 @@ async def lifespan(app: FastAPI):
     )
     logger.info(
         "Flags: "
+        f"JOBS_ENABLED={settings.jobs_enabled}, DB_READ_ONLY={settings.db_read_only}, "
+        f"DB_ALLOWED_HOSTS={settings.db_allowed_hosts or '(any)'}, "
         f"INJURY_SCHEDULER_ENABLED={settings.injury_scheduler_enabled}, "
         f"MODEL_NIGHTLY_ENABLED={settings.model_nightly_enabled}, "
         f"MODEL_FEATURE_HEAL_AUTO={settings.model_feature_heal_auto}, "
@@ -133,27 +161,13 @@ async def lifespan(app: FastAPI):
             logger.info("NBA player catalog warm: %d players", catalog_count)
     except Exception as e:
         logger.warning("Failed to warm NBA player catalog: %s: %s", type(e).__name__, e)
-    if settings.injury_scheduler_enabled:
-        background_tasks.spawn(injury_service.start_scheduler(), name="injury-scheduler")
+    if settings.jobs_enabled:
+        start_background_jobs()
     else:
-        logger.info("Injury scheduler disabled via INJURY_SCHEDULER_ENABLED=false")
-    background_tasks.spawn(estimator_scheduler.start_scheduler(), name="estimator-scheduler")
-    if settings.model_nightly_enabled:
-        background_tasks.spawn(model_nightly_scheduler.start_scheduler(), name="model-nightly-scheduler")
-        # First deploy, or a new season: build stints now rather than tomorrow morning.
-        background_tasks.spawn(RosterStintsService().rebuild_if_empty(), name="roster-stints-initial")
-    else:
-        logger.info("Model nightly scheduler disabled via MODEL_NIGHTLY_ENABLED=false")
-    if settings.nba_players_refresh_enabled:
-        background_tasks.spawn(nba_players_scheduler.start_scheduler(), name="nba-players-scheduler")
-    else:
-        logger.info("NBA players refresh scheduler disabled via NBA_PLAYERS_REFRESH_ENABLED=false")
-    if settings.adp_scheduler_enabled:
-        background_tasks.spawn(adp_snapshot_scheduler.start_scheduler(), name="adp-snapshot-scheduler")
-    else:
-        logger.info("ADP snapshot scheduler disabled via ADP_SCHEDULER_ENABLED=false")
-    if settings.league_activity_warm:
-        background_tasks.spawn(get_league_activity_service().warm(), name="league-activity-warm")
+        logger.info(
+            "Background jobs disabled via JOBS_ENABLED=false: no injury poll, estimator, "
+            "model nightly, NBA players refresh, ADP snapshots or league activity warm-up"
+        )
     # After startup rather than at import, so the server is healthy sooner.
     background_tasks.spawn(LiveProjectionService().warm(), name="projection-model-warm")
     try:
