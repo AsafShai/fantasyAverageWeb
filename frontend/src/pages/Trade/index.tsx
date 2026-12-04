@@ -59,6 +59,8 @@ export const Trade: React.FC = () => {
     teamBData,
     isFetchingTeamB,
     teamBError,
+    teamARanks,
+    teamBRanks,
     freeAgents,
     isFetchingFreeAgents,
     freeAgentsError,
@@ -140,8 +142,8 @@ export const Trade: React.FC = () => {
         onTeamBChange={handleTeamBChange}
         teamAPlayers={teamAData?.players || []}
         teamBPlayers={teamBData?.players || []}
-        teamARanks={teamAData?.category_ranks}
-        teamBRanks={teamBData?.category_ranks}
+        teamARanks={teamARanks}
+        teamBRanks={teamBRanks}
         isFetchingTeamA={isFetchingTeamA}
         isFetchingTeamB={isFetchingTeamB}
         teamAError={teamAError}
@@ -204,7 +206,8 @@ export const Trade: React.FC = () => {
           playersError={teamAError}
           viewMode={viewMode}
           playerValue={playerValue}
-          categoryRanks={teamAData?.category_ranks}
+          categoryRanks={teamARanks}
+          periodLabel={periodLabel}
         />
 
         {/* Team B Section or Free Agent Section */}
@@ -224,7 +227,8 @@ export const Trade: React.FC = () => {
             playersError={teamBError}
             viewMode={viewMode}
             playerValue={playerValue}
-            categoryRanks={teamBData?.category_ranks}
+            categoryRanks={teamBRanks}
+            periodLabel={periodLabel}
           />
         ) : (
           <FreeAgentSection

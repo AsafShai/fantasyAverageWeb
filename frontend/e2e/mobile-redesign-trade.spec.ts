@@ -19,6 +19,21 @@ test('desktop: Trade Analyzer keeps both columns', async ({ page }) => {
   await expect(page.getByRole('radiogroup', { name: 'Side' })).toHaveCount(0)
 })
 
+test('desktop: team category ranks follow the time period', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop only')
+  await mockTradeApi(page)
+  await page.goto('/trade')
+  await page.getByRole('combobox').first().selectOption({ label: 'Trust the process' })
+  const heading = page.getByRole('heading', { name: /^Team Category Rankings/ })
+  const ranks = page.locator('table').first()
+  await expect(heading).toHaveText('Team Category Rankings · Season')
+  await expect(ranks.locator('tbody td').nth(2)).toHaveText('12')
+
+  await page.getByRole('button', { name: /Last 7 Days/ }).click()
+  await expect(heading).toHaveText('Team Category Rankings · Last 7 days')
+  await expect(ranks.locator('tbody td').nth(2)).toHaveText('3')
+})
+
 test.describe('phone Trade Analyzer', () => {
   test.skip(({ page }) => !isMobile(page), 'phone only')
 
@@ -36,6 +51,11 @@ test.describe('phone Trade Analyzer', () => {
     await pick(page, /^Select Team: Choose a team/, 'Trust the process')
     await expect(page.getByRole('list', { name: 'Team Category Rankings' })).toContainText('3PM12')
     await expect(page.getByText('3 players available')).toBeVisible()
+    // Team ranks follow the period, like the players' stats.
+    await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: '🔥 Last 7 Days' }).click()
+    await expect(page.getByRole('list', { name: 'Team Category Rankings' })).toContainText('3PM3')
+    await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: '📅 Full Season' }).click()
+    await expect(page.getByRole('list', { name: 'Team Category Rankings' })).toContainText('3PM12')
     await pick(page, /^Add Players:/, /^Josh Giddey/)
     await expect(page.getByText('Selected Players (1)')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Josh Giddey' })).toBeVisible()

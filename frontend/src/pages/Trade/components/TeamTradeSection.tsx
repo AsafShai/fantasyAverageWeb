@@ -26,6 +26,8 @@ interface TeamTradeSectionProps {
   viewMode: 'totals' | 'averages';
   playerValue?: PlayerValueLookup;
   categoryRanks?: Record<string, number>;
+  /** The time period the ranks cover, e.g. "Last 7 days". */
+  periodLabel?: string;
 }
 
 export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
@@ -44,6 +46,7 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
   viewMode,
   playerValue,
   categoryRanks,
+  periodLabel,
 }) => {
   const { myTeamId, isMyTeam } = useMyTeam();
 
@@ -87,7 +90,7 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
       {selectedTeam && categoryRanks && (
         <div>
           <h3 className="text-xs font-medium text-gray-700 mb-1">
-            Team Category Rankings
+            Team Category Rankings{periodLabel ? ` · ${periodLabel}` : ''}
           </h3>
           <TeamRankingsBar categoryRanks={categoryRanks} />
         </div>
