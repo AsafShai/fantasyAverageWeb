@@ -7,9 +7,14 @@
  *   bad:  0.7 clear, 1.0 strong, 1.3 extreme (solid) */
 const STEPS = { good: [1.5, 2.25], bad: [1.0, 1.3] } as const;
 
-export function markClass(sign: 'good' | 'bad', z: number): string {
+/** How hard to mark a stat: 1 clear, 2 strong, 3 extreme. */
+export function markLevel(sign: 'good' | 'bad', z: number): 1 | 2 | 3 {
   const [strong, extreme] = STEPS[sign];
-  const level = Math.abs(z) >= extreme ? 3 : Math.abs(z) >= strong ? 2 : 1;
+  return Math.abs(z) >= extreme ? 3 : Math.abs(z) >= strong ? 2 : 1;
+}
+
+export function markClass(sign: 'good' | 'bad', z: number): string {
+  const level = markLevel(sign, z);
   const base = 'inline-block rounded-md px-1.5 py-0.5 font-bold tabular-nums';
   const tone = sign === 'good'
     ? ['text-emerald-700 bg-emerald-50 ring-1 ring-emerald-400/40 dark:text-emerald-300 dark:bg-emerald-900/30',

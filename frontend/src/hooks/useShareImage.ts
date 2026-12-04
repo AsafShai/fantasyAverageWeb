@@ -28,10 +28,200 @@ function isWebKit(): boolean {
   return /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua);
 }
 
+const ONE_LINE = 'data-share-one-line';
+const ONE_LINE_STYLE_ID = 'share-one-line-style';
+
+/** How many lines a run of text boxes makes. Boxes are compared by their
+ * vertical middles, not their edges: with a tight line-height a glyph's box is
+ * taller than its line, so two lines overlap edge to edge ("AMIHAI'S AWESOME /
+ * TEAM 🏆" at line-height 1.05), while a big emoji beside small text on one
+ * line shares its middle. A box whose middle is more than half a box below the
+ * line's opens the next line. */
+export function countLines(boxes: { top: number; bottom: number }[]): number {
+  let lines = 0;
+  let middle = -Infinity;
+  let height = 0;
+  for (const box of [...boxes].sort((a, b) => (a.top + a.bottom) - (b.top + b.bottom))) {
+    const boxMiddle = (box.top + box.bottom) / 2;
+    const boxHeight = box.bottom - box.top;
+    if (lines === 0 || boxMiddle - middle > Math.min(boxHeight, height) / 2) {
+      lines += 1;
+      middle = boxMiddle;
+      height = boxHeight;
+    }
+  }
+  return lines;
+}
+
+/** How many lines of text an element's content sits on. 0 when it is not
+ * laid out (hidden, or no layout engine as in tests). */
+function measureLines(el: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  if (typeof range.getClientRects !== 'function') return 0;
+  return countLines([...range.getClientRects()].filter(r => r.width > 0 && r.height > 0));
+}
+
+/** Keeps every one-line text on one line in the exported image.
+ *
+ * html-to-image copies each element's computed style, so the image freezes
+ * every box at the width and height it had on screen. The image is then
+ * rasterized on its own, where a glyph can come out a little wider than the
+ * page measured it: an emoji above all ("Amihai's Awesome Team 🏆"), or a
+ * system font resolved differently. A box that was sized to its text has no
+ * room to spare, so the last word wrapped to a second line the frozen height
+ * had no place for and it landed on whatever was below.
+ *
+ * Marking the text that sits on one line `nowrap` makes that wrap impossible:
+ * the worst case is a pixel or two past the box's edge. Text the page had
+ * already cut with an ellipsis is left alone; text that fit never grows one.
+ * Runs on every export, for every share card, and re-reads the card each time. */
+export function pinSingleLines(root: HTMLElement, linesOf: (el: Element) => number = measureLines): void {
+  if (!document.getElementById(ONE_LINE_STYLE_ID)) {
+    const style = document.createElement('style');
+    style.id = ONE_LINE_STYLE_ID;
+    style.textContent = `[${ONE_LINE}]{white-space:nowrap!important;text-overflow:clip!important}`;
+    document.head.appendChild(style);
+  }
+  root.querySelectorAll(`[${ONE_LINE}]`).forEach(el => el.removeAttribute(ONE_LINE));
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const seen = new Set<Element>();
+  const pinned: Element[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement;
+    if (!el || seen.has(el) || !node.textContent?.trim()) continue;
+    seen.add(el);
+    // SVG text never wraps, and a <style> or <script> holds no text to lay out.
+    if (!(el instanceof HTMLElement) || el.tagName === 'STYLE' || el.tagName === 'SCRIPT') continue;
+    if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) continue;   // cut on screen: keep its ellipsis
+    if (linesOf(el) === 1) pinned.push(el);
+  }
+  // Marked after measuring, so one element's mark never changes another's line count.
+  pinned.forEach(el => el.setAttribute(ONE_LINE, ''));
+}
+
+// The style properties the export copies onto every element. html-to-image
+// keeps the first list it is handed for the whole session, so this one array
+// is handed over each time and only ever grows: a longer list is always safe.
+const STYLE_PROPS: string[] = [];
+const listed = new Set<string>();
+let candidates: string[] | null = null;
+let bare: { doc: Document; view: Window; svg: Element } | null = null;
+const tagDefaults = new Map<string, { own: CSSStyleDeclaration; values: Map<string, string> }>();
+let followsColor: Set<string> | null = null;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const PROBE_COLOR = 'rgb(1, 2, 3)';
+
+/** An empty standards-mode document with no stylesheet: what an element looks
+ * like there is what its copy looks like in the image with no style copied. */
+function bareDocument() {
+  if (bare?.doc.defaultView) return bare;
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText = 'position:fixed;left:-9999px;top:0;width:0;height:0;border:0;visibility:hidden';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  const view = frame.contentWindow;
+  if (!doc || !view) throw new Error('no frame document');
+  doc.open();
+  doc.write('<!doctype html><html><body></body></html>');
+  doc.close();
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  doc.body.appendChild(svg);
+  bare = { doc, view, svg };
+  tagDefaults.clear();
+  return bare;
+}
+
+function defaultsOf(namespace: string | null, tag: string) {
+  const key = `${namespace} ${tag}`;
+  let entry = tagDefaults.get(key);
+  if (!entry) {
+    const { doc, view, svg } = bareDocument();
+    const el = doc.createElementNS(namespace, tag);
+    (namespace === SVG_NS && tag !== 'svg' ? svg : doc.body).appendChild(el);
+    entry = { own: view.getComputedStyle(el), values: new Map() };
+    tagDefaults.set(key, entry);
+  }
+  return entry;
+}
+
+function defaultValue(entry: { own: CSSStyleDeclaration; values: Map<string, string> }, prop: string): string {
+  let value = entry.values.get(prop);
+  if (value === undefined) {
+    value = entry.own.getPropertyValue(prop);
+    entry.values.set(prop, value);
+  }
+  return value;
+}
+
+/** Properties that default to the element's own text colour (border, outline,
+ * text decoration…). A border set to black on white text reads the same as an
+ * unset one in a bare document, where the text is black too; left out of the
+ * copy it would turn white. These are compared against the element's colour. */
+function colorFollowers(props: string[]): Set<string> {
+  if (followsColor) return followsColor;
+  const { doc, view } = bareDocument();
+  const el = doc.createElement('div');
+  doc.body.appendChild(el);
+  const style = view.getComputedStyle(el);
+  const before = props.map(prop => style.getPropertyValue(prop));
+  el.style.color = PROBE_COLOR;
+  followsColor = new Set(props.filter((prop, index) => prop !== 'color' && style.getPropertyValue(prop) !== before[index]));
+  el.remove();
+  return followsColor;
+}
+
+/** Grows STYLE_PROPS to cover this card: every property that, on any element
+ * of it, differs from what that element would have with no style at all.
+ *
+ * html-to-image writes every computed property on every element, about 500
+ * each. On the Daily Recap that is a 14 MB image source and most of the wait.
+ * A property that sits at its default on every element draws the same when
+ * it is left out, so only the others are copied. If the defaults cannot be
+ * read, everything is copied as before. */
+export function collectStyleProps(root: HTMLElement): string[] {
+  candidates ??= Array.from(getComputedStyle(document.documentElement));
+  try {
+    const follows = colorFollowers(candidates);
+    let open = candidates.filter(prop => !listed.has(prop));
+    const check = (style: CSSStyleDeclaration, entry: ReturnType<typeof defaultsOf>) => {
+      const color = style.getPropertyValue('color');
+      const bareColor = defaultValue(entry, 'color');
+      let found = false;
+      for (const prop of open) {
+        const value = style.getPropertyValue(prop);
+        const same = follows.has(prop) && defaultValue(entry, prop) === bareColor
+          ? value === color
+          : value === defaultValue(entry, prop);
+        if (!same) { listed.add(prop); STYLE_PROPS.push(prop); found = true; }
+      }
+      if (found) open = open.filter(prop => !listed.has(prop));
+    };
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (open.length === 0) break;
+      check(getComputedStyle(el), defaultsOf(el.namespaceURI, el.localName));
+      for (const pseudo of ['::before', '::after']) {
+        const style = getComputedStyle(el, pseudo);
+        const content = style.getPropertyValue('content');
+        if (content && content !== 'none') check(style, defaultsOf('http://www.w3.org/1999/xhtml', 'span'));
+      }
+    }
+  } catch {
+    for (const prop of candidates) if (!listed.has(prop)) { listed.add(prop); STYLE_PROPS.push(prop); }
+  }
+  return STYLE_PROPS;
+}
+
 export async function renderNodeToPng(node: HTMLElement): Promise<Blob> {
+  pinSingleLines(node);
   htmlToImage ??= import('html-to-image');
   const { toBlob } = await htmlToImage;
-  const options = { pixelRatio: PIXEL_RATIO, cacheBust: false, skipFonts: true, includeQueryParams: true };
+  const options = {
+    pixelRatio: PIXEL_RATIO, cacheBust: false, skipFonts: true, includeQueryParams: true,
+    includeStyleProperties: collectStyleProps(node),
+  };
   if (isWebKit() && node.querySelector('img')) await toBlob(node, options);
   const blob = await toBlob(node, options);
   if (!blob) throw new Error('Could not create the image');

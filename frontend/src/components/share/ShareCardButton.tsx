@@ -83,11 +83,13 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, vari
   // the new render to start.
   const [renderedFor, setRenderedFor] = useState<string | undefined>(undefined)
   useEffect(() => {
-    if (!open) return
+    // Nothing to draw while the data loads: rendering the placeholder would
+    // only hold the phone busy when the real card arrives.
+    if (!open || pending) return
     let current = true
     void render().then(() => { if (current) setRenderedFor(contentKey) })
     return () => { current = false }
-  }, [open, dark, highlight, render, contentKey])
+  }, [open, pending, dark, highlight, render, contentKey])
 
   const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
   useEffect(() => () => {

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DailyRecap } from '../../../utils/dailyRecap'
 import { DailyRecapLoadingCard, DailyRecapShareCard } from '../DailyRecapShareCard'
@@ -33,11 +33,13 @@ const recap: DailyRecap = {
     id: '4', name: 'Sat Star', nbaTeam: 'NYK', opponent: 'MIA', home: false,
     fantasyTeam: 'XYZ', fantasyTeamName: 'Sliding', lineup: 'bench', stats: line, z: 3.1,
   },
+  pickup: null,
   boom: {
     shown: [{
       id: 5, name: 'Boom Guy', opponent: 'PHI', home: true, fantasyTeam: 'ABC', fantasyTeamName: 'Beta Squad',
-      lineup: 'started', stats: [{ label: 'FG', value: '14-22' }, { label: 'PTS', value: '38' }], score: 3.4,
+      lineup: 'started', stats: [{ label: 'MIN', value: '36' }, { label: 'FG', value: '14-22', mark: { sign: 'good', level: 2 } }, { label: 'AST', value: '1', mark: { sign: 'bad', level: 1 } }, { label: 'PTS', value: '38', mark: { sign: 'good', level: 3 } }], score: 3.4,
     }],
+    more: [{ id: 51, name: 'Sixth Man', score: 2.3 }, { id: 52, name: 'Seventh Man', score: 2.1 }],
     total: 6,
     threshold: 2,
   },
@@ -46,6 +48,7 @@ const recap: DailyRecap = {
       id: 6, name: 'Bust Guy', opponent: 'DEN', home: false, fantasyTeam: 'XYZ', fantasyTeamName: 'Sliding',
       lineup: 'bench', stats: [{ label: 'PTS', value: '2' }], score: -2.8,
     }],
+    more: [],
     total: 1,
     threshold: 2,
   },
@@ -139,6 +142,19 @@ describe('DailyRecapShareCard', () => {
     expect(boom.querySelector('.drc-band-cap')).toHaveTextContent('top 1 of')
     expect(bust.querySelector('.drc-band-count')).toHaveTextContent('1')
     expect(bust.querySelector('.drc-band-cap')).toBeNull()
+    // The stats that drove the surprise wear a chip, deeper by step; the others stay plain.
+    const chip = (text: string) => [...boom.querySelectorAll('.drc-mark')].find(node => node.textContent === text)
+    expect(chip('38')).toHaveClass('drc-mark--good', 'drc-mark--3')
+    expect(chip('14-22')).toHaveClass('drc-mark--good', 'drc-mark--2', 'drc-mark--wide')
+    expect(chip('1')).toHaveClass('drc-mark--bad', 'drc-mark--1')
+    expect(chip('36')).toBeUndefined()
+    expect(bust.querySelector('.drc-mark')).toBeNull()
+    // Past the rows shown: the rest by name and score, commas between, under the list.
+    const more = boom.querySelector('.drc-more') as HTMLElement
+    expect(more).not.toHaveTextContent('Also')
+    expect([...more.querySelectorAll('span')].map(node => node.textContent)).toEqual(['Sixth Man +2.3,', 'Seventh Man +2.1'])
+    expect(boom.querySelector('.drc-brow + .drc-more')).not.toBeNull()
+    expect(bust.querySelector('.drc-more')).toBeNull()
     expect(document.body).not.toHaveTextContent('score ≥')
     expect(document.body).not.toHaveTextContent('score ≤')
     expect(boom.querySelector('.drc-score')).toHaveTextContent('Surprise+3.4')
@@ -165,9 +181,9 @@ describe('DailyRecapShareCard', () => {
   it('leaves every section empty when the night had no games', () => {
     const empty: DailyRecap = {
       best: null, worst: null, rise: null, fall: null,
-      lines: [], freeAgents: [], started: null, benched: null,
-      boom: { shown: [], total: 0, threshold: 2 },
-      bust: { shown: [], total: 0, threshold: 2 },
+      lines: [], freeAgents: [], started: null, benched: null, pickup: null,
+      boom: { shown: [], more: [], total: 0, threshold: 2 },
+      bust: { shown: [], more: [], total: 0, threshold: 2 },
     }
     render(
       <DailyRecapShareCard dark={false} subtitle="Nov 19, 2026" recap={empty} />,
@@ -191,5 +207,35 @@ describe('DailyRecapShareCard', () => {
     expect(screen.getByText('Loading last night')).toBeInTheDocument()
     rerender(<DailyRecapLoadingCard dark={false} />)
     expect(container.querySelector('style')).toBeNull()
+  })
+
+  it('adds the best pickup as a third block in the starter and bench row, only on a night there is one', () => {
+    const { rerender } = render(<DailyRecapShareCard dark={false} subtitle="Dec 2, 2026" recap={recap} />)
+    const row = screen.getByTestId('recap-solos')
+    // No pickup that night: the two blocks, as before.
+    expect(row).not.toHaveClass('drc-trio')
+    expect(row.querySelectorAll('.drc-solo')).toHaveLength(2)
+    expect(screen.getByText('Worst starter performance')).toBeInTheDocument()
+    expect(screen.queryByText('Best pickup')).not.toBeInTheDocument()
+
+    const pickup = { ...recap.benched!, id: '77', name: 'Waiver Wonder', lineup: 'started' as const, z: 1.8, addedOn: 'Dec 1', sameDay: false }
+    rerender(<DailyRecapShareCard dark={false} subtitle="Dec 2, 2026" recap={{ ...recap, pickup }} />)
+    expect(row).toHaveClass('drc-trio')
+    const blocks = [...row.querySelectorAll('.drc-solo')] as HTMLElement[]
+    expect(blocks).toHaveLength(3)
+    const block = blocks[2]
+    expect(block).toHaveClass('drc-solo--pick')
+    expect(within(block).getByText('Best pickup')).toBeInTheDocument()
+    expect(within(block).getByText('Waiver Wonder')).toBeInTheDocument()
+    expect(within(block).getByText('Added Dec 1')).toBeInTheDocument()
+    expect(block.querySelector('.drc-score span')).toHaveTextContent('+1.80')
+    // Started or not: the lineup light, as on the lines of the night.
+    expect(block.querySelector('.drc-pill')).toHaveClass('drc-pill--start')
+    expect(block.querySelector('.drc-pill')).toHaveTextContent('Started')
+    rerender(<DailyRecapShareCard dark={false} subtitle="Dec 2, 2026" recap={{ ...recap, pickup: { ...pickup, lineup: 'bench' } }} />)
+    expect(screen.getByTestId('recap-solos').querySelector('.drc-solo--pick .drc-pill')).toHaveTextContent('Bench')
+    // The titles shorten to fit a third of the poster.
+    expect(screen.getByText('Worst starter')).toBeInTheDocument()
+    expect(screen.getByText('Best bench')).toBeInTheDocument()
   })
 })

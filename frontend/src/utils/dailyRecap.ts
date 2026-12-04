@@ -1,4 +1,7 @@
 import type { RankingStats, SurpriseRow, TeamRankChange } from '../types/api'
+import { markLevel } from '../components/boomOrBust/marks'
+import { driverColumns } from '../components/share/boomOrBustMessage'
+import type { ActivityMove, ActivityTeam } from '../types/activity'
 import type { SlatePlayerValue } from '../types/boxScore'
 import { formatAsOf, formatPoints } from '../components/share/shareCardFormat'
 import { orderCategories } from './statOrder'
@@ -14,6 +17,9 @@ export const RECAP_SURPRISE_BAR = { good: 2, bad: 2 }
 export interface RecapStat {
   label: string
   value: string
+  /** A stat that drove the surprise, marked as the Boom or Bust page marks
+   * it: 'good' above his norm, 'bad' below, deeper by level (1 to 3). */
+  mark?: { sign: 'good' | 'bad'; level: 1 | 2 | 3 }
 }
 
 export interface RecapCategory {
@@ -58,6 +64,16 @@ export interface RecapPlayer {
   z: number
 }
 
+/** A player a fantasy team picked up from free agency (or off waivers) on the
+ * day of the game or the day before, started that night, and who came out
+ * above zero. */
+export interface RecapPickup extends RecapPlayer {
+  /** The day he was picked up, in the league's US date: "Dec 1". */
+  addedOn: string
+  /** Picked up on the day of the game itself, not the day before. */
+  sameDay: boolean
+}
+
 export interface RecapSurprise {
   id: number
   name: string
@@ -72,8 +88,17 @@ export interface RecapSurprise {
   score: number
 }
 
+/** A player past the bar who did not make the poster's rows: named in the short list under them. */
+export interface RecapSurpriseMore {
+  id: number
+  name: string
+  score: number
+}
+
 export interface RecapSurpriseSide {
   shown: RecapSurprise[]
+  /** Everyone past the bar after the rows shown, in the same order. */
+  more: RecapSurpriseMore[]
   /** How many cleared the default bar, before the poster cap. */
   total: number
   threshold: number
@@ -88,6 +113,8 @@ export interface DailyRecap {
   freeAgents: RecapPlayer[]
   started: RecapPlayer | null
   benched: RecapPlayer | null
+  /** The best pickup of the night, when someone picked up in time started and helped. */
+  pickup: RecapPickup | null
   boom: RecapSurpriseSide
   bust: RecapSurpriseSide
 }
@@ -256,17 +283,25 @@ function shot(made: number, attempts: number): string {
   return `${num(made)}-${num(attempts)}`
 }
 
+/** The line with the stats that drove the surprise marked, on the same
+ * columns and at the same steps as the Boom or Bust page. Minutes are never
+ * marked: they are the setting, not a result. */
 function surpriseStats(row: SurpriseRow): RecapStat[] {
+  const drivers = driverColumns(row)
+  const stat = (label: string, value: string, column: string): RecapStat => {
+    const driver = drivers.get(column)
+    return driver ? { label, value, mark: { sign: driver.sign, level: markLevel(driver.sign, driver.z) } } : { label, value }
+  }
   return [
     { label: 'MIN', value: num(row.minutes) },
-    { label: 'FG', value: shot(row.fgm, row.fga) },
-    { label: 'FT', value: shot(row.ftm, row.fta) },
-    { label: '3PM', value: num(row.fg3m) },
-    { label: 'REB', value: num(row.reb) },
-    { label: 'AST', value: num(row.ast) },
-    { label: 'STL', value: num(row.stl) },
-    { label: 'BLK', value: num(row.blk) },
-    { label: 'PTS', value: num(row.pts) },
+    stat('FG', shot(row.fgm, row.fga), 'fg'),
+    stat('FT', shot(row.ftm, row.fta), 'ft'),
+    stat('3PM', num(row.fg3m), 'fg3m'),
+    stat('REB', num(row.reb), 'reb'),
+    stat('AST', num(row.ast), 'ast'),
+    stat('STL', num(row.stl), 'stl'),
+    stat('BLK', num(row.blk), 'blk'),
+    stat('PTS', num(row.pts), 'pts'),
   ]
 }
 
@@ -291,7 +326,12 @@ function asSurprise(row: SurpriseRow): RecapSurprise {
   }
 }
 
-/** Everyone past the bars. Rows arrive best-first and worst-first. */
+function asMore(row: SurpriseRow): RecapSurpriseMore {
+  return { id: row.player_id, name: row.player_name, score: row.score }
+}
+
+/** Everyone past the bars. Rows arrive best-first and worst-first. The first
+ * RECAP_SURPRISE_ROWS get a full row; the rest are kept by name and score. */
 export function pickSurprises(
   good: SurpriseRow[],
   bad: SurpriseRow[],
@@ -300,9 +340,63 @@ export function pickSurprises(
   const booms = good.filter(row => row.score >= thresholds.good)
   const busts = bad.filter(row => row.score <= -thresholds.bad)
   return {
-    boom: { shown: booms.slice(0, RECAP_SURPRISE_ROWS).map(asSurprise), total: booms.length, threshold: thresholds.good },
-    bust: { shown: busts.slice(0, RECAP_SURPRISE_ROWS).map(asSurprise), total: busts.length, threshold: thresholds.bad },
+    boom: { shown: booms.slice(0, RECAP_SURPRISE_ROWS).map(asSurprise), more: booms.slice(RECAP_SURPRISE_ROWS).map(asMore), total: booms.length, threshold: thresholds.good },
+    bust: { shown: busts.slice(0, RECAP_SURPRISE_ROWS).map(asSurprise), more: busts.slice(RECAP_SURPRISE_ROWS).map(asMore), total: busts.length, threshold: thresholds.bad },
   }
+}
+
+/** The US (Eastern) date of a moment: the league's day, the one a night is named by. */
+function leagueDay(at: string): string | null {
+  const when = new Date(at)
+  if (Number.isNaN(when.getTime())) return null
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(when)
+}
+
+function dayBefore(night: string): string {
+  const day = new Date(`${night}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - 1)
+  return day.toISOString().slice(0, 10)
+}
+
+function shortDay(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+/** The best pickup of the night. A player qualifies when
+ *  1. a fantasy team added him from free agency or off waivers on the day of
+ *     the game or the day before (a trade is not a pickup),
+ *  2. he played that night while on that team (started or not: the lineup
+ *     light on the block says which),
+ *  3. his night Z is above zero.
+ * The highest Z among them wins; null when nobody qualifies. */
+export function pickPickup(
+  players: SlatePlayerValue[], moves: ActivityMove[], teams: ActivityTeam[], night: string | null,
+): { pickup: RecapPickup | null } {
+  if (!night) return { pickup: null }
+  const days = new Set([night, dayBefore(night)])
+  const abbrev = new Map(teams.map(team => [team.team_id, team.abbrev]))
+  // The latest add of each player inside the two days: "player id" -> who and when.
+  const added = new Map<string, { team: string | undefined; day: string; at: string }>()
+  for (const move of moves) {
+    if (move.kind !== 'add' && move.kind !== 'waiver') continue
+    const day = leagueDay(move.at)
+    if (!day || !days.has(day)) continue
+    for (const player of move.added) {
+      const id = String(player.player_id)
+      const seen = added.get(id)
+      if (!seen || move.at > seen.at) added.set(id, { team: abbrev.get(move.team_id), day, at: move.at })
+    }
+  }
+  const best = players
+    .filter(player => {
+      const add = added.get(String(player.player_id))
+      return add != null && add.team != null && add.team === player.fantasy_team
+        && played(player) && player.z > 0
+    })
+    .sort((a, b) => b.z - a.z || a.name.localeCompare(b.name))[0]
+  if (!best) return { pickup: null }
+  const add = added.get(String(best.player_id))!
+  return { pickup: { ...asPlayer(best), addedOn: shortDay(add.day), sameDay: add.day === night } }
 }
 
 /** A night the nightly job sealed because the scoreboard had no games. */
@@ -318,12 +412,17 @@ export function buildDailyRecap(input: {
   good: SurpriseRow[]
   bad: SurpriseRow[]
   thresholds: { good: number; bad: number }
+  /** The league's adds and teams, and the night they are read against. Left
+   * out (or not loaded yet), the poster simply has no pickup block. */
+  activity?: { moves: ActivityMove[]; teams: ActivityTeam[] } | null
+  night?: string | null
 }): DailyRecap {
   return {
     ...pickNightTeams(input.rankings, input.categories),
     ...pickMoves(input.moves, input.categories),
     ...pickLines(input.players),
     ...pickStartBench(input.players),
+    ...pickPickup(input.players, input.activity?.moves ?? [], input.activity?.teams ?? [], input.night ?? null),
     ...pickSurprises(input.good, input.bad, input.thresholds),
   }
 }
