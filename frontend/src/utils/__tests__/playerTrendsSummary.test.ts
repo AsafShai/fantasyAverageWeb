@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameLogEntry, GameLogResponse } from '../../types/api'
-import { fmtDelta, fmtValue, seasonAttempts, summarize, trendWindowFor } from '../playerTrendsSummary'
+import { fmtDelta, fmtMadeAtt, fmtValue, seasonAttempts, summarize, trendWindowFor } from '../playerTrendsSummary'
 
 function game(overrides: Partial<GameLogEntry>): GameLogEntry {
   return {
@@ -75,6 +75,16 @@ describe('summarize', () => {
     expect(s.windowGames).toBe(3)
     expect(s.seasonValue).toBe(35)
     expect(s.delta).toBeCloseTo(15)
+    // per-game makes/attempts over all 3 window games: 5/3 and 10/3
+    expect(s.windowShooting?.made).toBeCloseTo(5 / 3)
+    expect(s.windowShooting?.att).toBeCloseTo(10 / 3)
+    expect(fmtMadeAtt(s.windowShooting)).toBe('1.7/3.3')
+  })
+
+  it('has no made/attempts line for non-shooting stats', () => {
+    const l = log({ games: [game({ game_date: '2026-01-11' })] })
+    expect(summarize(l, 'minutes').windowShooting).toBeUndefined()
+    expect(fmtMadeAtt(undefined)).toBeNull()
   })
 
   it('returns null window value when no games fall in the window', () => {

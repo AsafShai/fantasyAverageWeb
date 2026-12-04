@@ -811,3 +811,61 @@ class TestDbWakeLog:
         monkeypatch.setattr(svc, "_pool", None)
         await svc._get_pool()
         assert create.await_args.kwargs["setup"] is self.module._log_db_wake
+
+
+class TestPoolGuards:
+    """DB_READ_ONLY and DB_ALLOWED_HOSTS shape the one pool every query goes
+    through; unset (production) the pool is created exactly as before."""
+
+    @pytest.fixture
+    def create_pool(self, monkeypatch):
+        from app.services import db_service as mod
+        created = AsyncMock(return_value=object())
+        monkeypatch.setattr(mod.asyncpg, "create_pool", created)
+        monkeypatch.setattr(mod, "_refused_host", None)
+        monkeypatch.setattr(mod.settings, "database_url",
+                            "postgresql://u:p@ep-staging-123.c-2.eu-central-1.aws.neon.tech/db?sslmode=require")
+        monkeypatch.setattr(mod.settings, "db_read_only", False)
+        monkeypatch.setattr(mod.settings, "db_allowed_hosts", "")
+        return created
+
+    @pytest.mark.asyncio
+    async def test_defaults_create_the_pool_unchanged(self, db_service, create_pool):
+        assert await db_service._get_pool() is not None
+        kwargs = create_pool.await_args.kwargs
+        assert "server_settings" not in kwargs
+        assert set(kwargs) == {"min_size", "max_size", "init", "setup"}
+
+    @pytest.mark.asyncio
+    async def test_read_only_sessions_default_to_read_only_transactions(self, db_service, create_pool, monkeypatch):
+        from app.services import db_service as mod
+        monkeypatch.setattr(mod.settings, "db_read_only", True)
+        assert await db_service._get_pool() is not None
+        assert create_pool.await_args.kwargs["server_settings"] == {"default_transaction_read_only": "on"}
+
+    @pytest.mark.asyncio
+    async def test_host_not_on_the_allowlist_gets_no_pool(self, db_service, create_pool, monkeypatch, caplog):
+        import logging
+        from app.services import db_service as mod
+        monkeypatch.setattr(mod.settings, "db_allowed_hosts", "ep-other-999.c-2.eu-central-1.aws.neon.tech")
+        with caplog.at_level(logging.ERROR, logger=mod.__name__):
+            assert await db_service._get_pool() is None
+            assert await db_service._get_pool() is None
+        create_pool.assert_not_awaited()
+        assert len([r for r in caplog.records if "DB_ALLOWED_HOSTS" in r.getMessage()]) == 1
+
+    @pytest.mark.asyncio
+    async def test_host_on_the_allowlist_connects(self, db_service, create_pool, monkeypatch):
+        from app.services import db_service as mod
+        monkeypatch.setattr(mod.settings, "db_allowed_hosts",
+                            " EP-STAGING-123.c-2.eu-central-1.aws.neon.tech , other.example ")
+        assert await db_service._get_pool() is not None
+        create_pool.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_pooler_host_is_a_different_host(self, db_service, create_pool, monkeypatch):
+        from app.services import db_service as mod
+        monkeypatch.setattr(mod.settings, "database_url",
+                            "postgresql://u:p@ep-staging-123-pooler.c-2.eu-central-1.aws.neon.tech/db")
+        monkeypatch.setattr(mod.settings, "db_allowed_hosts", "ep-staging-123.c-2.eu-central-1.aws.neon.tech")
+        assert await db_service._get_pool() is None

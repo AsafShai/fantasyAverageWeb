@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import pypdfium2 as pdfium
 
+from app.config import settings
 from app.models.injury_models import InjuryRecord, InjuryNotification
 from app.services.db_service import get_db_service
 from app.utils.pdf_words import extract_words
@@ -618,7 +619,7 @@ async def _try_update_injury_data(attempt_note: str = "") -> bool:
                 if from_mirror:
                     _queue_delete(row['team'], row['player'])
                 else:
-                    if not await db_service.delete_injury_status(row['team'], row['player']):
+                    if not settings.db_read_only and not await db_service.delete_injury_status(row['team'], row['player']):
                         _pending_db_writes[key] = (row['team'], row['player'])
                     if _table_rows is not None:
                         _table_rows.pop(key, None)
@@ -653,10 +654,17 @@ async def update_injury_data() -> None:
 async def flush_pending_db_writes() -> int:
     """Write the queued report changes to player_injury_status. A write that
     fails is queued again unless a newer change for that player arrived in the
-    meantime. Returns the number of writes attempted."""
+    meantime. Returns the number of writes attempted.
+
+    With DB_READ_ONLY the changes stay in memory only (injury_store and the
+    _table_rows mirror already hold them) and the queue is dropped."""
     global _last_db_flush
     _last_db_flush = time.monotonic()
     if not _pending_db_writes:
+        return 0
+    if settings.db_read_only:
+        logger.info(f"Injury DB flush skipped (DB_READ_ONLY): {len(_pending_db_writes)} change(s) kept in memory only")
+        _pending_db_writes.clear()
         return 0
     batch = dict(_pending_db_writes)
     _pending_db_writes.clear()
@@ -749,8 +757,9 @@ async def initialize() -> None:
     """
     logger.info("Initializing injury service")
     db_service = get_db_service()
-    for old_team, new_team in LEGACY_TEAM_NAMES.items():
-        await db_service.rename_injury_team(old_team, new_team)
+    if not settings.db_read_only:
+        for old_team, new_team in LEGACY_TEAM_NAMES.items():
+            await db_service.rename_injury_team(old_team, new_team)
 
     url = get_current_pdf_url()
     logger.info(f"Fetching injury PDF: {url}")

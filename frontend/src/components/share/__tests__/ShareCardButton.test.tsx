@@ -62,6 +62,7 @@ describe('ShareCardMenu', () => {
 
     await userEvent.click(toggle);
     expect(screen.getByTestId('card')).toHaveTextContent('light|mine');
+    // Once on opening, once more for the toggle.
     await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(2));
     expect(localStorage.getItem('fw:share.highlightMyTeam')).toBe('true');
   });
@@ -174,22 +175,22 @@ describe('ShareCardMenu with a message', () => {
       <ShareCardMenu title="Daily Recap" renderCard={renderCard} contentKey="loading" pending />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Share' }));
-    // The placeholder is rendered to a PNG like any card, and must go nowhere.
-    await waitFor(() => expect(toBlob).toHaveBeenCalled());
+    // The placeholder is never drawn to a PNG: there is nothing to share yet.
     expect(await screen.findByText('Loading the data…')).toBeInTheDocument();
+    expect(toBlob).not.toHaveBeenCalled();
     expect(screen.queryByAltText('Daily Recap preview')).toBeNull();
     expect(screen.getByRole('button', { name: 'Copy image' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Download PNG' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Copy message' })).toBeNull();
 
-    // The data lands: the image in hand is still the placeholder until the
-    // new render finishes, so the actions stay off across that gap.
+    // The data lands: there is no image until the render finishes, so the
+    // actions stay off across that gap.
     let finish: (blob: Blob) => void = () => undefined;
     vi.mocked(toBlob).mockImplementationOnce(() => new Promise<Blob>(resolve => { finish = resolve; }));
     rerender(<ShareCardMenu title="Daily Recap" renderCard={renderCard} contentKey="nov-18" shareText="Best night" />);
     expect(screen.getByRole('button', { name: 'Download PNG' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Send on WhatsApp' })).toBeDisabled();
-    await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(1));
     expect(screen.getByRole('button', { name: 'Download PNG' })).toBeDisabled();
     await act(async () => { finish(new Blob(['real'], { type: 'image/png' })); });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download PNG' })).toBeEnabled());

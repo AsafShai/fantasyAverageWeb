@@ -51,6 +51,7 @@ const ICONS = {
   tag: <><path d="M3 12V4h8l10 10-8 8L3 12z" /><circle cx="7.5" cy="8.5" r="1.5" /></>,
   down: <><circle cx="12" cy="12" r="9" /><path d="M12 7v10M8 13l4 4 4-4" /></>,
   bench: <path d="M3 10h18M3 14h18M5 14v6M19 14v6M6 10V5M18 10V5" />,
+  pickup: <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v9M7.5 12h9" /></>,
   boom: <path d="M12 2l2.2 5.6L20 5l-2.6 5.8L23 13l-5.6 1.6L19 21l-5.4-3.2L12 23l-1.6-5.2L5 21l1.6-6.4L1 13l5.6-2.2L4 5l5.8 2.6L12 2z" />,
   bust: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M13 3l-3 6 4 3-3 5 2 4" /></>,
 } satisfies Record<string, ReactNode>
@@ -84,7 +85,9 @@ function Strip({ stats, variant, signed = false }: { stats: RecapStat[]; variant
       {stats.map(stat => (
         <div key={stat.label}>
           <b>{stat.label}</b>
-          <span className={signed ? toneClass(signedValue(stat.value)) : undefined}>{stat.value}</span>
+          {stat.mark
+            ? <span><mark className={`drc-mark drc-mark--${stat.mark.sign} drc-mark--${stat.mark.level}${stat.value.length > 4 ? ' drc-mark--wide' : ''}`}>{stat.value}</mark></span>
+            : <span className={signed ? toneClass(signedValue(stat.value)) : undefined}>{stat.value}</span>}
         </div>
       ))}
     </div>
@@ -239,22 +242,33 @@ function LinesPanel({ title, icon, players, empty, paper = false, markLineup = f
   )
 }
 
-function SoloCard({ dir, title, icon, player, empty }: {
-  dir: 'up' | 'down'
+/** One player under a colored head: the worst starter (red), the best bench
+ * (green) and, on a night there is one, the best pickup (the brand's blue to
+ * purple). `tag` sits at the end of the head: when he was picked up. `light`
+ * adds the lineup light under his name, where the title does not already say
+ * whether he started. */
+function SoloCard({ dir, title, icon, player, empty, tag, light = false }: {
+  dir: 'up' | 'down' | 'pick'
   title: string
   icon: IconName
   player: RecapPlayer | null
   empty: string
+  tag?: string
+  light?: boolean
 }) {
   return (
     <div className={`drc-solo drc-solo--${dir}`}>
-      <div className="drc-solo-head"><Kicker icon={icon}>{title}</Kicker></div>
+      <div className="drc-solo-head"><Kicker icon={icon}>{title}</Kicker>{tag && <span className="drc-solo-tag">{tag}</span>}</div>
       <div className="drc-solo-body">
         {player ? (
           <>
             <div className="drc-solo-top">
               <img className="drc-solo-face" src={headshot(player.id)} alt="" />
-              <Who display name={player.name} meta={playerMeta(player)} lineup={null} />
+              <div className="drc-who">
+                <div className="drc-name drc-name--display">{player.name}</div>
+                <div className="drc-meta">{playerMeta(player)}</div>
+                {light && <LineupPill lineup={player.lineup} />}
+              </div>
               <Score label="Night Z" value={player.z} text={signedNight(player.z)} />
             </div>
             <Strip variant="drc-strip--line drc-strip--solo" stats={player.stats} />
@@ -291,6 +305,13 @@ function SurprisePanel({ dir, side }: { dir: 'up' | 'down'; side: RecapSurpriseS
           <Strip variant="drc-strip--line" stats={row.stats} />
         </div>
       ))}
+      {side.more.length > 0 && (
+        <p className="drc-more" data-testid={`recap-more-${dir}`}>
+          {side.more.map((row, index) => (
+            <span key={row.id}>{row.name} <i>{signedPoints(row.score)}</i>{index < side.more.length - 1 ? ',' : ''}</span>
+          ))}
+        </p>
+      )}
       <div className="drc-fill" aria-hidden="true" />
     </div>
   )
@@ -330,9 +351,16 @@ export const DailyRecapShareCard = ({ subtitle, note, teamsLeftOut, recap, fontC
         <LinesPanel title="Lines of the night" icon="flame" players={recap.lines} empty="No lines yet" markLineup />
         <LinesPanel title="FA of the night" icon="tag" players={recap.freeAgents} empty="No free agents" paper />
       </section>
-      <section className="drc-pair">
-        <SoloCard dir="down" title="Worst starter performance" icon="down" player={recap.started} empty="No starter with a line" />
-        <SoloCard dir="up" title="Best bench performance" icon="bench" player={recap.benched} empty="No bench player with a line" />
+      {/* A night with a pickup that qualifies has three blocks in this row; any other night, the two. */}
+      <section className={recap.pickup ? 'drc-pair drc-trio' : 'drc-pair'} data-testid="recap-solos">
+        <SoloCard dir="down" title={recap.pickup ? 'Worst starter' : 'Worst starter performance'} icon="down" player={recap.started} empty="No starter with a line" />
+        <SoloCard dir="up" title={recap.pickup ? 'Best bench' : 'Best bench performance'} icon="bench" player={recap.benched} empty="No bench player with a line" />
+        {recap.pickup && (
+          <SoloCard
+            dir="pick" title="Best pickup" icon="pickup" player={recap.pickup} empty="" light
+            tag={`Added ${recap.pickup.addedOn}`}
+          />
+        )}
       </section>
       <section className="drc-pair">
         <SurprisePanel dir="up" side={recap.boom} />

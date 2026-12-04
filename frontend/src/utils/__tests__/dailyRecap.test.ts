@@ -8,6 +8,7 @@ import {
   pickLines,
   pickMoves,
   pickNightTeams,
+  pickPickup,
   pickStartBench,
   pickSurprises,
   recapNightNote,
@@ -187,6 +188,9 @@ describe('pickSurprises', () => {
     const { boom, bust } = pickSurprises(good, bad, { good: 2.1, bad: 2.2 })
     expect(boom.total).toBe(6)
     expect(boom.shown.map(row => row.name)).toEqual(['Boom 0', 'Boom 1', 'Boom 2', 'Boom 3', 'Boom 4'])
+    // The sixth is past the bar too: kept by name and score for the short list, the one under the bar is not.
+    expect(boom.more.map(row => [row.name, row.score])).toEqual([['Boom 5', 2.1]])
+    expect(bust.more).toEqual([])
     expect(bust.total).toBe(2)
     expect(bust.shown.map(row => row.score)).toEqual([-4, -2.2])
     expect(boom.shown[0].lineup).toBe('started')
@@ -205,6 +209,26 @@ describe('pickSurprises', () => {
       { label: 'BLK', value: '0' },
       { label: 'PTS', value: '20' },
     ])
+  })
+
+  it('marks the stats that drove the surprise, as the Boom or Bust page does', () => {
+    const row = surprise('Driver', 3)
+    // The page's own reasons: points far over his norm, shooting clearly over, steals under, minutes never marked.
+    row.reasons = [
+      { stat: 'PTS', value: 20, avg: 9, z: 2.6 },
+      { stat: 'FG_PCT', value: 0.5, avg: 0.4, z: 1.1 },
+      { stat: 'REB', value: 5, avg: 3, z: 1.7 },
+      { stat: 'STL', value: 0, avg: 1.5, z: -1.4 },
+      { stat: 'AST', value: 4, avg: 5, z: -0.8 },
+      { stat: 'MIN', value: 30, avg: 20, z: 2.9 },
+    ]
+    const marks = Object.fromEntries(pickSurprises([row], [], RECAP_SURPRISE_BAR).boom.shown[0].stats.map(stat => [stat.label, stat.mark]))
+    expect(marks.PTS).toEqual({ sign: 'good', level: 3 })       // 2.25 and over: extreme
+    expect(marks.REB).toEqual({ sign: 'good', level: 2 })       // 1.5 and over: strong
+    expect(marks.FG).toEqual({ sign: 'good', level: 1 })
+    expect(marks.STL).toEqual({ sign: 'bad', level: 3 })        // the bad side is compressed: 1.3 is already extreme
+    expect(marks.AST).toEqual({ sign: 'bad', level: 1 })        // a weak stat is marked red even in a boom row
+    expect([marks.MIN, marks.FT, marks['3PM'], marks.BLK]).toEqual([undefined, undefined, undefined, undefined])
   })
 })
 
@@ -228,6 +252,54 @@ describe('recapNightNote', () => {
   it('says nothing it does not know', () => {
     expect(recapNightNote(undefined, 11, undefined)).toEqual({ note: null, teamsLeftOut: false })
     expect(recapNightNote(0, 0, 12)).toEqual({ note: null, teamsLeftOut: false })
+  })
+})
+
+describe('pickPickup', () => {
+  const teams = [{ team_id: 1, name: 'Alpha', abbrev: 'ABC' }, { team_id: 2, name: 'Beta', abbrev: 'XYZ' }]
+  const NIGHT = '2026-12-02'
+  // 20:00 UTC is 3 pm in New York, the same league day.
+  const add = (id: number | string, day: string, over: Partial<{ team: number; kind: 'add' | 'waiver' | 'trade' | 'drop'; time: string }> = {}) => ({
+    id: `m-${id}-${day}-${over.team ?? 1}`, kind: over.kind ?? 'add' as const, at: `${day}T${over.time ?? '20:00:00'}.000Z`,
+    team_id: over.team ?? 1, other_team_id: null, trade_id: null,
+    added: [{ player_id: id as number, name: String(id) }], dropped: [],
+  })
+  const on = (name: string, z: number, over: Partial<SlatePlayerValue> = {}) => player({ name, z, player_id: name, ...over })
+  const pick = (players: SlatePlayerValue[], moves: ReturnType<typeof add>[], night: string | null = NIGHT) => pickPickup(players, moves, teams, night).pickup
+
+  it('takes the best night among players picked up the day of the game or the day before', () => {
+    const best = pick(
+      [on('Day before', 1.2), on('Same day', 2.4), on('Not picked up', 5)],
+      [add('Day before', '2026-12-01'), add('Same day', '2026-12-02')],
+    )
+    expect(best).toMatchObject({ name: 'Same day', z: 2.4, addedOn: 'Dec 2', sameDay: true, lineup: 'started' })
+    expect(pick([on('Day before', 1.2)], [add('Day before', '2026-12-01')])).toMatchObject({ addedOn: 'Dec 1', sameDay: false })
+  })
+
+  it('needs every condition', () => {
+    const moves = [add('P', '2026-12-01')]
+    expect(pick([on('P', 0.4)], moves)?.name).toBe('P')
+    expect(pick([on('P', 0.4)], [add('P', '2026-11-30')])).toBeNull()                       // picked up two days before
+    expect(pick([on('P', 0.4)], [add('P', '2026-12-03')])).toBeNull()                       // picked up after the night
+    expect(pick([on('P', 0)], moves)).toBeNull()                                           // Z must be above zero
+    expect(pick([on('P', -0.3)], moves)).toBeNull()
+    expect(pick([on('P', 0.4, { started: false, lineup_slot: 'BN' })], moves)).toMatchObject({ name: 'P', lineup: 'bench' })   // the bench counts: the block's light says so
+    expect(pick([on('P', 0.4, { stats: { MIN: 0 } })], moves)).toBeNull()                   // did not play
+    expect(pick([on('P', 0.4)], [add('P', '2026-12-01', { kind: 'trade' })])).toBeNull()    // a trade is not a pickup
+    expect(pick([on('P', 0.4)], [add('P', '2026-12-01', { team: 2 })])).toBeNull()          // picked up by another team than he played for
+    expect(pick([on('P', 0.4, { fantasy_team: null, started: null })], moves)).toBeNull()   // a free agent that night
+    expect(pick([on('P', 0.4)], moves, null)).toBeNull()                                    // no night to read against
+    expect(pick([on('P', 0.4)], [add('P', '2026-12-01', { kind: 'waiver' })])?.name).toBe('P')   // a waiver claim counts
+  })
+
+  it('reads the day in the league\'s US date and uses the latest add', () => {
+    // 03:30 UTC on Dec 3 is still the night of Dec 2 in New York; 03:30 UTC on Dec 1 is Nov 30 there.
+    expect(pick([on('Late', 1)], [add('Late', '2026-12-03', { time: '03:30:00' })])).toMatchObject({ addedOn: 'Dec 2', sameDay: true })
+    expect(pick([on('Early', 1)], [add('Early', '2026-12-01', { time: '03:30:00' })])).toBeNull()
+    // Dropped by one team and picked up by the one he played for: the later add decides.
+    const moved = [add('Moved', '2026-12-01', { team: 2 }), add('Moved', '2026-12-02', { team: 1 })]
+    expect(pick([on('Moved', 1)], moved)).toMatchObject({ name: 'Moved', sameDay: true })
+    expect(pick([on('Moved', 1)], [...moved].reverse())).toMatchObject({ name: 'Moved', sameDay: true })
   })
 })
 
@@ -273,6 +345,7 @@ describe('buildDailyRecap', () => {
     expect(recap.started).toBeNull()
     expect(recap.benched).toBeNull()
     expect(recap.boom.shown).toEqual([])
+    expect(recap.pickup).toBeNull()
     expect(recap.bust.shown).toEqual([])
   })
 })

@@ -3,6 +3,7 @@ import logging
 import time
 from datetime import date, timedelta
 from typing import Any, Optional
+from urllib.parse import urlsplit
 import asyncpg
 import polars as pl
 from app.config import settings
@@ -169,6 +170,31 @@ async def _log_db_wake(conn: asyncpg.Connection) -> None:
     _last_db_use = now
 
 
+_refused_host: Optional[str] = None
+
+
+def _database_host_allowed(url: str) -> bool:
+    """False when DB_ALLOWED_HOSTS is set and DATABASE_URL's host is not on
+    it (logged once per host). Unset, every host is allowed."""
+    global _refused_host
+    allowed = settings.db_allowed_hosts_list
+    if not allowed:
+        return True
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        host = ""
+    if host in allowed:
+        return True
+    if host != _refused_host:
+        _refused_host = host
+        logger.error(
+            f"DATABASE_URL host {host or '(unparseable)'!r} is not in DB_ALLOWED_HOSTS; "
+            f"not connecting to the database"
+        )
+    return False
+
+
 class DBService:
     _instance = None
     # None until probed once. Lets this code run against a database where
@@ -187,6 +213,13 @@ class DBService:
         if not settings.database_url:
             return None
         if self._pool is None:
+            if not _database_host_allowed(settings.database_url):
+                return None
+            options: dict[str, Any] = {}
+            if settings.db_read_only:
+                # A startup parameter, not a SET: asyncpg's RESET ALL on every
+                # release returns to it, and asyncpg never sends READ WRITE.
+                options["server_settings"] = {"default_transaction_read_only": "on"}
             try:
                 self._pool = await asyncpg.create_pool(
                     settings.database_url,
@@ -194,10 +227,17 @@ class DBService:
                     max_size=5,
                     init=_init_connection,
                     setup=_log_db_wake,
+                    **options,
                 )
             except Exception as e:
-                logger.error(f"Failed to create DB connection pool: {type(e).__name__}: {e}")
+                hint = (
+                    " (DB_READ_ONLY needs the direct connection string, not the -pooler host)"
+                    if settings.db_read_only else ""
+                )
+                logger.error(f"Failed to create DB connection pool: {type(e).__name__}: {e}{hint}")
                 return None
+            if settings.db_read_only:
+                logger.info("DB pool opened read-only (DB_READ_ONLY=true): writes are rejected by Postgres")
         return self._pool
 
     async def _supports_dynamic_categories(self, conn) -> bool:

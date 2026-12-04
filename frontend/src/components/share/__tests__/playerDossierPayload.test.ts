@@ -83,6 +83,10 @@ describe('player dossier payload', () => {
   it('puts rank and z on every window, longest first, with each stat average in the rows', () => {
     const card = dossier()
     expect(card.windows.map((row) => row.cat)).toEqual(['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'])
+    const fg = card.windows.find((row) => row.cat === 'FG%')
+    expect(fg?.cells.every((cell) => cell.detail === '8.0/16.0')).toBe(true)
+    expect(card.windows.find((row) => row.cat === 'FT%')?.cells[0].detail).toBe('4.0/5.0')
+    expect(card.windows.find((row) => row.cat === 'PTS')?.cells[0].detail ?? null).toBeNull()
     const pts = card.windows.find((row) => row.cat === 'PTS')
     expect(pts?.cells.map((cell) => cell.value)).toEqual(['30.0', '25.0', '20.0', '40.0'])   // season, 30, 15, 7
     expect(pts?.cells.every((cell) => (cell.z ?? 0) > 0.5)).toBe(true)

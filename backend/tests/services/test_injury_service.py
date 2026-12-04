@@ -566,3 +566,36 @@ class TestNewTeamsFromMirror:
         assert "Gone" not in tags and {"Still", "Other"} <= tags
         removed = [n for n in broadcast.await_args.args[0] if n.type == "removed"]
         assert [(n.team, n.player) for n in removed] == [("BOS", "Gone")]
+
+
+class TestReadOnlyDatabase:
+    """DB_READ_ONLY (staging): the injury feed works from memory and never
+    sends a write; production (flag off) is covered by the tests above."""
+
+    @pytest.mark.asyncio
+    async def test_flush_drops_the_queue_without_writing(self, monkeypatch):
+        from unittest.mock import AsyncMock, MagicMock
+
+        db = MagicMock(upsert_injury_status=AsyncMock(), delete_injury_status=AsyncMock())
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        monkeypatch.setattr(inj.settings, "db_read_only", True)
+        monkeypatch.setattr(inj, "_pending_db_writes", {"LAL|A": _rec(player="A"), "LAL|B": ("LAL", "B")})
+
+        assert await inj.flush_pending_db_writes() == 0
+
+        assert inj._pending_db_writes == {}
+        db.upsert_injury_status.assert_not_awaited()
+        db.delete_injury_status.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_startup_skips_the_legacy_team_rename(self, monkeypatch):
+        from unittest.mock import AsyncMock, MagicMock
+
+        db = MagicMock(rename_injury_team=AsyncMock())
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        monkeypatch.setattr(inj, "fetch_pdf_bytes", AsyncMock(return_value=None))
+        monkeypatch.setattr(inj.settings, "db_read_only", True)
+
+        await inj.initialize()
+
+        db.rename_injury_team.assert_not_awaited()

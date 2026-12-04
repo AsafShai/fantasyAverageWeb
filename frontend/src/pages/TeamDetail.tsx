@@ -20,9 +20,7 @@ import SlotUsageTable from '../components/SlotUsageTable'
 import PlayerNameLink from '../components/PlayerNameLink'
 import RosterCoverage from '../components/RosterCoverage'
 import { nameCellWrapClass, wrapFriendlyName } from '../utils/wrapName'
-import { ShareCardButton } from '../components/share/ShareCardButton'
-import { TeamShareCard } from '../components/share/TeamShareCard'
-import { formatAsOf } from '../components/share/shareCardFormat'
+import { TeamShareButton } from '../components/share/TeamShareButton'
 import { orderCategories } from '../utils/statOrder'
 import { StatsScheduleToggle, ScheduleHorizonToggle, WeekDayHeading, WeekOpponent, type PlayerTableMode, type ScheduleHorizon } from '../components/PlayerWeekColumns'
 import { RosterDayContent, RosterDayOnlyPlayedToggle, RosterDayStepper, SlotPill } from '../components/RosterDayView'
@@ -444,28 +442,6 @@ const TeamDetail = () => {
         ? `${getTimePeriodLabel()} · ${showAverages ? 'Per game' : 'Totals'}`
         : `Next ${scheduleHorizon} days`
 
-  const shareCardRender = ({ dark }: { dark: boolean }) => {
-    const points = team_detail.category_ranks
-    const teamCount = leagueSummary?.total_teams ?? Math.max(...Object.values(points), 1)
-    return (
-      <TeamShareCard
-        dark={dark}
-        teamName={team_detail.team.team_name}
-        rank={team_detail.ranking_stats.rank ?? 0}
-        totalPoints={team_detail.ranking_stats.total_points}
-        teamCount={teamCount}
-        categories={orderCategories(Object.keys(points)).map(category => ({
-          category,
-          points: points[category],
-          value: team_detail.ranking_stats.stats?.[category] ?? team_detail.raw_averages.stats?.[category],
-        }))}
-        gp={team_detail.raw_averages.gp}
-        asOf={formatAsOf(team_detail.data_date)}
-        live={team_detail.live}
-      />
-    )
-  }
-
   const slotsLive = liveSectionNote(team_detail.live, 'slots')
   const gpTonight = tonightGp(team_detail.live, team_detail.tonight)
   const pointsTonight = tonightPoints(team_detail.live, team_detail.tonight)
@@ -485,7 +461,7 @@ const TeamDetail = () => {
         team={team_detail}
         teamCount={teamCount}
         espnUpdatedAt={leagueSummary?.espn_updated_at}
-        shareCard={shareCardRender}
+        share={<TeamShareButton teamId={team_detail.team.team_id} teamName={team_detail.team.team_name} teamCount={teamCount} sheet />}
         perGameCategories={perGameCategories}
         categoryNames={CATEGORY_DISPLAY_NAMES}
         tab={mobileTab}
@@ -567,7 +543,7 @@ const TeamDetail = () => {
         teamCount={teamCount}
         categories={team_detail.category_ranks}
         espnUrl={team_detail.espn_url}
-        share={<ShareCardButton title={`${team_detail.team.team_name} Report`} renderCard={shareCardRender} />}
+        share={<TeamShareButton teamId={team_detail.team.team_id} teamName={team_detail.team.team_name} teamCount={teamCount} />}
         badge={team_detail.data_date
           ? <DataDateBadge dataDate={team_detail.data_date} />
           : <LiveBadge live={team_detail.live} espnUpdatedAt={leagueSummary?.espn_updated_at} align="left" />}

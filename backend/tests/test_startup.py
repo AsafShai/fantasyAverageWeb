@@ -124,3 +124,45 @@ def test_app_import_does_not_load_pdfminer():
         cwd=Path(__file__).parents[1], capture_output=True, text=True, check=True,
     ).stdout.strip().splitlines()[-1]
     assert out == "[]"
+
+
+@pytest.mark.asyncio
+async def test_jobs_disabled_starts_no_scheduled_job():
+    """JOBS_ENABLED=false (staging) overrides every per-job flag."""
+    import asyncio
+    from app.utils import background_tasks
+
+    started = []
+
+    def fake_scheduler(name):
+        async def run():
+            started.append(name)
+            await asyncio.Event().wait()
+        return run
+
+    with patch.object(main, "derive_season_start", AsyncMock(return_value=None)), \
+         patch.object(main.schedule_service, "get_season_end_date", AsyncMock(return_value=None)), \
+         patch.object(main.injury_service, "initialize", AsyncMock()), \
+         patch.object(main.injury_service, "start_scheduler", fake_scheduler("injury")), \
+         patch.object(main.estimator_scheduler, "start_scheduler", fake_scheduler("estimator")), \
+         patch.object(main.model_nightly_scheduler, "start_scheduler", fake_scheduler("nightly")), \
+         patch.object(main.nba_players_scheduler, "start_scheduler", fake_scheduler("players")), \
+         patch.object(main.adp_snapshot_scheduler, "start_scheduler", fake_scheduler("adp")), \
+         patch.object(main.LiveProjectionService, "warm", lambda self: fake_scheduler("model-warm")()), \
+         patch.object(main.RosterStintsService, "rebuild_if_empty", lambda self: fake_scheduler("roster-stints")()), \
+         patch.object(main.settings, "jobs_enabled", False), \
+         patch.object(main.settings, "injury_scheduler_enabled", True), \
+         patch.object(main.settings, "model_nightly_enabled", True), \
+         patch.object(main.settings, "nba_players_refresh_enabled", True), \
+         patch.object(main.settings, "adp_scheduler_enabled", True), \
+         patch.object(main.settings, "league_activity_warm", True), \
+         patch.object(main.DataProvider, "close", AsyncMock()), \
+         patch.object(main.NBAStatsService, "close", AsyncMock()):
+        async with main.lifespan(main.app):
+            await asyncio.sleep(0)
+            names = {t.get_name() for t in background_tasks._tasks}
+            assert not names & {"injury-scheduler", "estimator-scheduler", "model-nightly-scheduler",
+                                "nba-players-scheduler", "adp-snapshot-scheduler",
+                                "roster-stints-initial", "league-activity-warm"}
+
+    assert started == ["model-warm"]

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import TrendGameLogChart from '../../components/TrendGameLogChart'
 import type { CountingCategory, CustomDateRange, TimePeriod } from '../../types/api'
 import { LOW_SAMPLE_GP } from '../../utils/trendBaseline'
-import { summarize, fmtValue, fmtDelta, type CardMode } from '../../utils/playerTrendsSummary'
+import { summarize, fmtValue, fmtDelta, fmtMadeAtt, type CardMode } from '../../utils/playerTrendsSummary'
 import { isCountingCategory, isGoodChange } from '../../utils/categoryTrends'
 import { usePlayerTrends } from '../../hooks/usePlayerTrends'
 import { Card } from '../ui'
@@ -65,6 +65,7 @@ export default function TrendsCard({ playerId, categories, reverseCategories, ti
             const good = s.delta !== null && (isCountingCategory(key) ? isGoodChange(s.delta, key, reverse) : s.delta >= 0)
             const deltaCls = !moved ? '' : good ? 'mr-pp-d-good' : 'mr-pp-d-bad'
             const label = MODE_LABEL[key] ?? key
+            const madeAtt = fmtMadeAtt(s.windowShooting)
             return (
               <button
                 key={key}
@@ -79,6 +80,7 @@ export default function TrendsCard({ playerId, categories, reverseCategories, ti
                   <span className="mr-pp-arrow" aria-hidden="true">▶</span>
                 </span>
                 <span className="mr-pp-tv">{fmtValue(s.windowValue, key)}</span>
+                {madeAtt && <span className="mr-pp-ma">{madeAtt}</span>}
                 <span className={`mr-pp-d ${deltaCls}`}>{fmtDelta(s.delta, key)}</span>
               </button>
             )

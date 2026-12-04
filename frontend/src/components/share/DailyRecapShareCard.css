@@ -88,6 +88,18 @@
 .drc-strip--line { text-align: center; font-size: 26px; font-weight: 600; line-height: 30px; }
 .drc-strip--solo { font-weight: 700; }
 .drc-strip--hero { padding: 10px 0; background: var(--drc-strip); font-size: 27px; font-weight: 700; line-height: 34px; }
+/* A stat that drove the surprise, in three steps as on the Boom or Bust page.
+   One shape for all three, so the row stays calm: only the depth of the color
+   grows, from a faint wash to a solid chip. Green above his norm, red below,
+   whichever panel the row is in. */
+.drc-mark { display: inline-block; min-width: 46px; padding: 0 6px; font: inherit; font-weight: 700; color: var(--drc-up); background: rgba(74, 222, 128, 0.13); }
+.drc-mark--2 { color: #86efac; background: rgba(74, 222, 128, 0.34); }
+.drc-mark--3 { color: var(--drc-ink); background: var(--drc-up); }
+.drc-mark--bad { color: var(--drc-down); background: rgba(239, 68, 68, 0.16); }
+.drc-mark--bad.drc-mark--2 { color: #fecaca; background: rgba(239, 68, 68, 0.42); }
+.drc-mark--bad.drc-mark--3 { color: #ffffff; background: var(--drc-down-fill); }
+/* "11-11" is as wide as its column: a tighter chip keeps it off its neighbor. */
+.drc-mark--wide { min-width: 0; padding: 0 3px; font-size: 23px; letter-spacing: -0.01em; }
 .drc-up { color: var(--drc-up); }
 .drc-down { color: var(--drc-down); }
 
@@ -179,6 +191,21 @@
 .drc-solo .drc-meta { font-size: 18px; line-height: 22px; font-weight: 600; }
 .drc-solo .drc-score span { font-size: 56px; }
 
+/* A night with a best pickup: three blocks in the row, each drawn a size down
+   so nine stats still sit on one line in a third of the poster. */
+.drc-trio { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.drc-solo--pick .drc-solo-head { background: linear-gradient(100deg, var(--drc-brand-stops)); color: #ffffff; }
+.drc-solo-tag { margin-left: auto; font-size: 15px; line-height: 1; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; opacity: 0.85; }
+.drc-trio .drc-solo-head { padding: 0 16px; }
+.drc-trio .drc-solo-body { padding: 14px 16px 12px; gap: 10px; }
+.drc-trio .drc-solo-top { grid-template-columns: 72px minmax(0, 1fr) auto; column-gap: 12px; }
+.drc-trio .drc-solo-face { width: 72px; height: 72px; }
+.drc-trio .drc-name { font-size: 28px; line-height: 1.05; }
+.drc-trio .drc-meta { font-size: 16px; line-height: 19px; }
+.drc-trio .drc-score span { font-size: 44px; }
+.drc-trio .drc-strip--line { font-size: 21px; line-height: 26px; }
+.drc-trio .drc-strip b { font-size: 12px; letter-spacing: 0.03em; }
+
 /* Boom and bust */
 .drc-boom { background: var(--drc-panel); display: flex; flex-direction: column; --drc-tone: var(--drc-up); }
 .drc-boom--down { --drc-tone: var(--drc-down-fill); }
@@ -194,6 +221,10 @@
 .drc-brow .drc-score { gap: 4px; }
 .drc-brow .drc-score span { background: var(--drc-tone); color: var(--drc-ink); font-size: 40px; padding: 7px 12px; }
 .drc-boom .drc-empty { padding: 20px; }
+/* Past the fifth row: the rest by name and score, in one short run of text. */
+.drc-more { margin: 0; padding: 12px 20px 14px; border-top: 1px solid var(--drc-line); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 21px; line-height: 26px; font-weight: 600; }
+.drc-more span { white-space: nowrap; }
+.drc-more i { font-style: normal; font-weight: 700; color: var(--drc-tone); }
 /* The shorter side of the pair runs out in pinstripes, not in a hole. */
 .drc-fill { flex: 1; border-top: 1px solid var(--drc-line); background: repeating-linear-gradient(115deg, var(--drc-panel) 0, var(--drc-panel) 18px, var(--drc-tone) 18px, var(--drc-tone) 21px); }
 
