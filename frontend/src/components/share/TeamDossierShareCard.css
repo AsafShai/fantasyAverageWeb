@@ -97,6 +97,7 @@
 .share-card--team .pds-minis.tds-cats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 10px; }
 .share-card--team .pds-minis.tds-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tds-cat header { align-items: flex-start; }
+.tds-cat svg { margin-top: -6px; }
 .tds-cat header b { font-size: 24px; line-height: 1; color: var(--drc-paper); }
 .tds-cat header strong { font-size: 40px; }
 .tds-cat footer em { font-size: 18px; }
