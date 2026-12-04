@@ -6,6 +6,7 @@ import LoadingSpinner from './components/LoadingSpinner'
 import ErrorBoundary from './components/ErrorBoundary'
 import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST } from './config/featureFlags'
 import { FF_LEAGUE_ACTIVITY, FF_WITH_WITHOUT } from './config/featureFlags'
+import { FF_SHOT_QUALITY_MOCKUPS } from './config/featureFlags'
 import { MyTeamProvider } from './context/MyTeamContext'
 
 const Today = lazy(() => import('./pages/Today'))
@@ -43,6 +44,7 @@ const MockDraftPage = lazy(() => import('./pages/draft/MockDraftPage'))
 const MoversPage = lazy(() => import('./pages/draft/MoversPage'))
 const LeagueActivity = lazy(() => import('./pages/LeagueActivity'))
 const Settings = lazy(() => import('./pages/Settings'))
+const ShotQualityMockups = lazy(() => import('./mockups/shotQuality/ShotQualityMockups'))
 
 /** The Scatter Map's old address: links to it keep working, team filters included. */
 function ShootingMapRedirect() {
@@ -91,6 +93,7 @@ function App() {
               <Route path="shooting-map" element={<ShootingMapRedirect />} />
               {FF_LEAGUE_ACTIVITY && <Route path="activity" element={<LeagueActivity />} />}
               {FF_WITH_WITHOUT && <Route path="with-without" element={<WithWithout />} />}
+              {FF_SHOT_QUALITY_MOCKUPS && <Route path="mockups/shot-quality" element={<ShotQualityMockups />} />}
               <Route path="settings" element={<Settings />} />
               <Route path="minigames" element={<Minigames />} />
               <Route path="minigames/hangman" element={<HangmanGame />} />
