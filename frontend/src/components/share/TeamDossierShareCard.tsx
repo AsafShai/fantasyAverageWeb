@@ -160,7 +160,7 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
   const h = 96
   const pad = 6
   const stripTop = 152
-  const stripH = 46
+  const stripH = 88
   // One x axis for both: the standings days; a night sits on its own day.
   const days = chart.days.length ? chart.days : trend.days
   const lastDay = Math.max(days.length - 1, 1)
@@ -191,20 +191,21 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
   const points = chart.values
   const pLast = points.length - 1
   const sy = (value: number) => stripTop + ((teamCount - value) / Math.max(teamCount - 1, 1)) * stripH
-  const mid = sy(chart.middle)
   const now = points[pLast]
   const back = points[Math.max(0, pLast - CHANGE_DAYS)]
   const change = now - back
   const guide = pLast > CHANGE_DAYS ? xDay(pLast - CHANGE_DAYS) : null
   const heat = pointsHeatColor(now, teamCount)
   const stripLegs = trendLegs(points)
+  // Labelled lines at the ends and the thirds; a faint line for every point between.
+  const stripTicks = [...new Set([0, 1, 2, 3].map((step) => Math.round(1 + ((teamCount - 1) * step) / 3)))]
   return (
     <div className="pds-mini tds-cat">
       <header>
         <b>{trend.cat}</b>
         <strong style={{ color: heat }}>{formatPoints(now)}</strong>
       </header>
-      <svg viewBox={`0 0 ${w} 200`} aria-label={`${trend.cat}: per-game value and roto points through the season`}>
+      <svg viewBox={`0 0 ${w} ${stripTop + stripH + 8}`} aria-label={`${trend.cat}: per-game value and roto points through the season`}>
         <text x={axis} y={12} fill="#9ca3af" fontSize={15} fontWeight={600} letterSpacing={1.2}>
           STAT TREND <tspan fill="#f3f4f6" fontWeight={700}>{fmtValue(current, trend.percent)}</tspan>
         </text>
@@ -244,16 +245,22 @@ function CategoryTile({ trend, chart, teamCount }: { trend: TeamValueTrend; char
         </g>
         <circle cx={xs[last]} cy={y(current)} r={5} fill={legs.length ? LEG_COLOR[legs[legs.length - 1].dir] : WARM_COLOR} stroke="#1a2436" strokeWidth={2} />
 
-        <rect x={axis} y={stripTop - 4} width={w - axis} height={stripH + 8} fill="#0f172a" opacity={0.55} />
+        <rect x={axis} y={stripTop - 5} width={w - axis} height={stripH + 10} fill="#0f172a" opacity={0.55} />
         <text x={axis} y={144} fill="#9ca3af" fontSize={15} fontWeight={600} letterSpacing={1.2}>
           ROTO PTS
         </text>
         {Math.abs(change) >= 0.05 && (
           <text x={w} y={144} textAnchor="end" fill={change > 0 ? UP : DOWN} fontSize={17} fontWeight={700}>{`${change > 0 ? '+' : '−'}${formatPoints(Math.abs(change))}`}</text>
         )}
-        <text x={axis - 6} y={stripTop + 6} textAnchor="end" fill="#9ca3af" fontSize={15} fontWeight={600}>{teamCount}</text>
-        <text x={axis - 6} y={stripTop + stripH + 4} textAnchor="end" fill="#9ca3af" fontSize={15} fontWeight={600}>1</text>
-        <line x1={axis} x2={w} y1={mid} y2={mid} stroke="#4b5563" strokeWidth={1} strokeDasharray="3 4" />
+        {Array.from({ length: teamCount }, (_, index) => index + 1).filter((value) => !stripTicks.includes(value)).map((value) => (
+          <line key={value} x1={axis} x2={w} y1={sy(value)} y2={sy(value)} stroke="#1f2937" strokeWidth={1} />
+        ))}
+        {stripTicks.map((value) => (
+          <g key={value}>
+            <line x1={axis} x2={w} y1={sy(value)} y2={sy(value)} stroke="#374151" strokeWidth={1} />
+            <text x={axis - 6} y={sy(value) + 5} textAnchor="end" fill="#9ca3af" fontSize={15} fontWeight={600}>{value}</text>
+          </g>
+        ))}
         <g fill="none" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
           {stripLegs.map((leg) => (
             <polyline
