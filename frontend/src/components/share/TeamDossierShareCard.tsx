@@ -238,7 +238,7 @@ export function TeamDossierShareCard({ dossier, fontCss }: { dark: boolean; doss
                 </span>
                 <span>
                   <span className="tds-name">
-                    <span className={`tds-name-text${player.name.length > 16 ? ' tds-name-text--long' : ''}`}>{player.name}</span>
+                    <span className={`tds-name-text${player.name.length > 20 ? ' tds-name-text--longer' : player.name.length > 16 ? ' tds-name-text--long' : ''}`}>{player.name}</span>
                     <OriginDot origin={player.origin} />
                   </span>
                   <span className="tds-pos">
