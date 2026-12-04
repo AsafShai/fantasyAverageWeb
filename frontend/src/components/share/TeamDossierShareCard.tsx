@@ -219,7 +219,6 @@ export function TeamDossierShareCard({ dossier, fontCss }: { dark: boolean; doss
             <span><i className="tds-dot tds-dot--draft" />Drafted</span>
             <span><i className="tds-dot tds-dot--trade" />Traded for</span>
             <span><i className="tds-dot tds-dot--pickup" />Free agent pickup</span>
-            {dossier.roster.some((player) => player.ir) && <span><IrMark />Injured reserve</span>}
           </div>
           <div
             className="tds-roster"
@@ -236,7 +235,6 @@ export function TeamDossierShareCard({ dossier, fontCss }: { dark: boolean; doss
                   {player.playerId != null
                     ? <img className="tds-shot" src={headshot(player.playerId)} alt="" />
                     : <span className="tds-shot" />}
-                  {player.ir && <IrMark />}
                 </span>
                 <span>
                   <span className="tds-name">
@@ -246,6 +244,7 @@ export function TeamDossierShareCard({ dossier, fontCss }: { dark: boolean; doss
                   <span className="tds-pos">
                     {player.nba ? <img className="tds-logo" src={nbaTeamLogoUrl(player.nba, 64)} alt="" /> : null}
                     {player.positions}
+                    {player.ir && <span className="tds-ir-tag"><IrMark />IR</span>}
                   </span>
                 </span>
               </div>

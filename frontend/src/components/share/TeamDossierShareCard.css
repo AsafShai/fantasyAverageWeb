@@ -87,7 +87,7 @@
 .tds-asof { padding-top: 4px; font-size: 17px; line-height: 20px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
 .share-card--team .pds-legend .tds-dot { width: 12px; height: 12px; }
 .tds-ir { width: 14px; height: 14px; flex-shrink: 0; }
-/* On the roster the cross sits on the photo's corner, so the name keeps its room. */
-.tds-shot-box { position: relative; display: block; width: 72px; height: 58px; }
-.tds-shot-box .tds-ir { position: absolute; right: 2px; bottom: 3px; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.6)); }
+.tds-shot-box { display: block; width: 72px; height: 58px; }
+/* On the roster the cross sits on the positions line, so the name keeps its room. */
+.tds-ir-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 15px; font-weight: 800; letter-spacing: 0.06em; color: #f87171; }
 .tds-name-text--long { font-size: 19px; letter-spacing: -0.01em; }

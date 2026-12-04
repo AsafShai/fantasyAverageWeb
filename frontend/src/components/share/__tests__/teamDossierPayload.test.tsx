@@ -156,7 +156,9 @@ describe('team dossier roster', () => {
     expect(card.roster.find((row) => row.name === 'Star')?.ir).toBe(false)
     render(<TeamDossierShareCard dark={false} dossier={card} />)
     expect(screen.getByTestId('team-roster').querySelectorAll('[aria-label="On IR"]')).toHaveLength(1)
-    expect(screen.getByTestId('team-roster-legend')).toHaveTextContent('Injured reserve')
+    // The roster line labels itself; the legend keeps only how players joined.
+    expect(screen.getByTestId('team-roster-legend')).not.toHaveTextContent('IR')
+    expect(screen.getByTestId('team-roster')).toHaveTextContent('IR')
   })
 })
 
