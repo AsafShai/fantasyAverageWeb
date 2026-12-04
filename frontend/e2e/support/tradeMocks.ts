@@ -52,11 +52,21 @@ export const FREE_AGENTS = [
 
 const RANKS: Record<number, number[]> = { 1: [5, 2, 12, 9, 9, 2, 5, 7], 2: [8, 6, 3, 11, 4, 1, 10, 6], 3: [1, 12, 7, 2, 10, 8, 3, 9] }
 
+// Over a date window (Last 7 days, custom, ...) the teams rank differently.
+export const PERIOD_RANKS: Record<number, number[]> = { 1: [11, 7, 3, 4, 1, 10, 12, 2], 2: [2, 9, 8, 6, 12, 5, 1, 4], 3: [6, 3, 10, 12, 7, 11, 9, 1] }
+
+const ranksOf = (ranks: number[]) => Object.fromEntries(CATS.map((c, i) => [c, ranks[i]]))
+
+function periodRankings() {
+  const rows = TRADE_TEAMS.map((team) => ({ team, category_ranks: ranksOf(PERIOD_RANKS[team.team_id]) }))
+  return { averages_rankings: rows, totals_rankings: rows, categories: CATS }
+}
+
 function teamDetail(id: number) {
   const team = TRADE_TEAMS.find((t) => t.team_id === id)!
   return {
     team, espn_url: 'https://fantasy.espn.com', players: TRADE_ROSTERS[id],
-    category_ranks: Object.fromEntries(CATS.map((c, i) => [c, RANKS[id][i]])),
+    category_ranks: ranksOf(RANKS[id]),
     data_date: '2026-11-06',
   }
 }
@@ -69,6 +79,9 @@ export async function mockTradeApi(page: Page) {
     if (path === '/teams') return route.fulfill({ json: TRADE_TEAMS })
     const m = path.match(/^\/teams\/(\d+)$/)
     if (m && TRADE_ROSTERS[Number(m[1])]) return route.fulfill({ json: teamDetail(Number(m[1])) })
+    if (path === '/rankings' && new URL(route.request().url()).searchParams.has('start_date')) {
+      return route.fulfill({ json: periodRankings() })
+    }
     if (path === '/players') return route.fulfill({ json: { players: all, total_count: all.length, page: 1, limit: 1200, has_more: false } })
     return route.fallback()
   })

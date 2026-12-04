@@ -33,6 +33,8 @@ export interface TradeMobileProps {
   onTeamBChange: (team: Team | null) => void;
   teamAPlayers: Player[];
   teamBPlayers: Player[];
+  teamAPendingKeys?: ReadonlySet<string>;
+  teamBPendingKeys?: ReadonlySet<string>;
   teamARanks?: Record<string, number>;
   teamBRanks?: Record<string, number>;
   isFetchingTeamA: boolean;
@@ -123,6 +125,7 @@ export function TradeMobile(props: TradeMobileProps) {
           selectedTeam={props.teamA}
           onTeamChange={props.onTeamAChange}
           players={props.teamAPlayers}
+          pendingKeys={props.teamAPendingKeys}
           selectedPlayers={props.selectedA}
           onPlayerSelect={props.onPlayerASelect}
           onPlayerRemove={props.onPlayerARemove}
@@ -133,6 +136,7 @@ export function TradeMobile(props: TradeMobileProps) {
           viewMode={viewMode}
           playerValue={playerValue}
           categoryRanks={props.teamARanks}
+          periodLabel={props.periodLabel}
         />
       ) : isTeam ? (
         <TeamSideCard
@@ -142,6 +146,7 @@ export function TradeMobile(props: TradeMobileProps) {
           selectedTeam={props.teamB}
           onTeamChange={props.onTeamBChange}
           players={props.teamBPlayers}
+          pendingKeys={props.teamBPendingKeys}
           selectedPlayers={props.selectedB}
           onPlayerSelect={props.onPlayerBSelect}
           onPlayerRemove={props.onPlayerBRemove}
@@ -152,6 +157,7 @@ export function TradeMobile(props: TradeMobileProps) {
           viewMode={viewMode}
           playerValue={playerValue}
           categoryRanks={props.teamBRanks}
+          periodLabel={props.periodLabel}
         />
       ) : (
         <FreeAgentSideCard

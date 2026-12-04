@@ -9,6 +9,7 @@ import { FreeAgentSection } from './components/FreeAgentSection';
 import { TradeSummaryPanel } from './components/TradeSummaryPanel';
 import { useTradeState, type TradePreset } from '../../hooks/useTradeState';
 import { samePlayer } from './utils/tradeShare';
+import { rosterWithPending } from './utils/pendingIncoming';
 import { useTradeData } from '../../hooks/useTradeData';
 import TimePeriodSelector from '../../components/TimePeriodSelector';
 import { formatShort } from '../../utils/dateRange';
@@ -59,12 +60,24 @@ export const Trade: React.FC = () => {
     teamBData,
     isFetchingTeamB,
     teamBError,
+    teamARanks,
+    teamBRanks,
     freeAgents,
     isFetchingFreeAgents,
     freeAgentsError,
     playerValue,
     tradeRanking,
+    pendingIncoming,
   } = useTradeData(teamA, teamB, tradeMode, timePeriod, customRange);
+
+  const sideA = useMemo(
+    () => rosterWithPending(teamAData?.players, teamA ? pendingIncoming.get(teamA.team_id) ?? [] : []),
+    [teamAData?.players, teamA, pendingIncoming],
+  );
+  const sideB = useMemo(
+    () => rosterWithPending(teamBData?.players, teamB ? pendingIncoming.get(teamB.team_id) ?? [] : []),
+    [teamBData?.players, teamB, pendingIncoming],
+  );
 
   const { myTeamId } = useMyTeam();
   const mobile = useMobileRedesign();
@@ -80,18 +93,18 @@ export const Trade: React.FC = () => {
   // selected player with no data for the active custom range simply drops out
   // here rather than lingering with stale stats.
   const currentSelectedPlayersA = useMemo(() => {
-    if (!teamAData?.players || selectedPlayersA.length === 0) return [];
+    if (sideA.players.length === 0 || selectedPlayersA.length === 0) return [];
     return selectedPlayersA
-      .map(selected => teamAData.players!.find(p => samePlayer(p, selected)))
+      .map(selected => sideA.players.find(p => samePlayer(p, selected)))
       .filter((p): p is NonNullable<typeof p> => p !== undefined);
-  }, [selectedPlayersA, teamAData]);
+  }, [selectedPlayersA, sideA.players]);
 
   const currentSelectedPlayersB = useMemo(() => {
-    if (!teamBData?.players || selectedPlayersB.length === 0) return [];
+    if (sideB.players.length === 0 || selectedPlayersB.length === 0) return [];
     return selectedPlayersB
-      .map(selected => teamBData.players!.find(p => samePlayer(p, selected)))
+      .map(selected => sideB.players.find(p => samePlayer(p, selected)))
       .filter((p): p is NonNullable<typeof p> => p !== undefined);
-  }, [selectedPlayersB, teamBData]);
+  }, [selectedPlayersB, sideB.players]);
 
   const currentSelectedFreeAgents = useMemo(() => {
     if (!freeAgents.length || selectedFreeAgents.length === 0) return [];
@@ -102,8 +115,8 @@ export const Trade: React.FC = () => {
 
   useEffect(() => {
     if (timePeriod !== 'custom' || !customRange) return
-    const excludedA = teamA && teamAData?.players ? selectedPlayersA.filter(p => !teamAData.players!.some(tp => tp.player_name === p.player_name)) : []
-    const excludedB = teamB && teamBData?.players ? selectedPlayersB.filter(p => !teamBData.players!.some(tp => tp.player_name === p.player_name)) : []
+    const excludedA = teamA && sideA.players.length > 0 ? selectedPlayersA.filter(p => !sideA.players.some(tp => tp.player_name === p.player_name)) : []
+    const excludedB = teamB && sideB.players.length > 0 ? selectedPlayersB.filter(p => !sideB.players.some(tp => tp.player_name === p.player_name)) : []
     const excludedFA = selectedFreeAgents.filter(p => !freeAgents.some(fp => fp.player_name === p.player_name))
     const allExcluded = [...excludedA, ...excludedB, ...excludedFA]
     if (allExcluded.length > 0) {
@@ -138,10 +151,12 @@ export const Trade: React.FC = () => {
         teamB={teamB}
         onTeamAChange={handleTeamAChange}
         onTeamBChange={handleTeamBChange}
-        teamAPlayers={teamAData?.players || []}
-        teamBPlayers={teamBData?.players || []}
-        teamARanks={teamAData?.category_ranks}
-        teamBRanks={teamBData?.category_ranks}
+        teamAPlayers={sideA.players}
+        teamBPlayers={sideB.players}
+        teamAPendingKeys={sideA.pendingKeys}
+        teamBPendingKeys={sideB.pendingKeys}
+        teamARanks={teamARanks}
+        teamBRanks={teamBRanks}
         isFetchingTeamA={isFetchingTeamA}
         isFetchingTeamB={isFetchingTeamB}
         teamAError={teamAError}
@@ -194,7 +209,8 @@ export const Trade: React.FC = () => {
           teams={teams}
           selectedTeam={teamA}
           onTeamChange={handleTeamAChange}
-          players={teamAData?.players || []}
+          players={sideA.players}
+          pendingKeys={sideA.pendingKeys}
           selectedPlayers={currentSelectedPlayersA}
           onPlayerSelect={handlePlayerASelect}
           onPlayerRemove={handlePlayerARemove}
@@ -204,7 +220,8 @@ export const Trade: React.FC = () => {
           playersError={teamAError}
           viewMode={viewMode}
           playerValue={playerValue}
-          categoryRanks={teamAData?.category_ranks}
+          categoryRanks={teamARanks}
+          periodLabel={periodLabel}
         />
 
         {/* Team B Section or Free Agent Section */}
@@ -214,7 +231,8 @@ export const Trade: React.FC = () => {
             teams={teams}
             selectedTeam={teamB}
             onTeamChange={handleTeamBChange}
-            players={teamBData?.players || []}
+            players={sideB.players}
+            pendingKeys={sideB.pendingKeys}
             selectedPlayers={currentSelectedPlayersB}
             onPlayerSelect={handlePlayerBSelect}
             onPlayerRemove={handlePlayerBRemove}
@@ -224,7 +242,8 @@ export const Trade: React.FC = () => {
             playersError={teamBError}
             viewMode={viewMode}
             playerValue={playerValue}
-            categoryRanks={teamBData?.category_ranks}
+            categoryRanks={teamBRanks}
+            periodLabel={periodLabel}
           />
         ) : (
           <FreeAgentSection

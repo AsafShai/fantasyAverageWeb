@@ -34,6 +34,7 @@ import MobileTeamDetail from '../mobile/team/MobileTeamDetail'
 import { TEAM_TABS, type TeamTab } from '../mobile/team/types'
 import { ManagerHintsTeamSection } from '../components/hints/ManagerHintsCard'
 import { TeamScoreboard } from '../components/team/TeamScoreboard'
+import TeamTrades from '../components/team/TeamTrades'
 import '../mobile/team/team.css'
 
 // FG%/FT% are shown in the Shot Chart Stats block instead (fixed shooting
@@ -606,6 +607,7 @@ const TeamDetail = () => {
             onActiveDate={setActiveCoverageDate}
           />
         </section>
+        <TeamTrades teamId={teamIdNumber} />
       </div>
 
       <section className="mr-tm-panel mr-tm-roster" aria-label="Roster">
