@@ -85,7 +85,7 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
   const empty = p.hasCalculated && p.rows.length === 0
 
   const shown = (key: string) => !p.hiddenColumns.has(key)
-  const columns: Column<RankedRow>[] = [
+  const allColumns: Column<RankedRow>[] = [
     { key: 'rank', header: '#', sortable: true, firstDir: 'asc', className: 'mr-pr-pin-rank', cell: (r) => <span className="mr-meta">{r.rank}</span> },
     ...(p.showGain ? [{
       key: 'gain',
@@ -156,7 +156,8 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
         return <span className={cls}>{z.toFixed(2)}</span>
       },
     })),
-  ].filter(column => column.key === 'rank' || column.key === 'player' || shown(column.key))
+  ]
+  const columns = allColumns.filter(column => column.key === 'rank' || column.key === 'player' || shown(column.key))
 
   return (
     <div className="mr-page mr-pr">
