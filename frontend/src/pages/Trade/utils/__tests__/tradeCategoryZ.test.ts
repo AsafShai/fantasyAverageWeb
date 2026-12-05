@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Player } from '../../../../types/api';
 import { DEFAULT_CATEGORIES } from '../../../../utils/playerRankings';
-import { buildTradeRankingContext } from '../playerValues';
+import { buildTradeRankingContext, tradePoolFor } from '../playerValues';
 import { tradeShareRows } from '../tradeShare';
 import { categoryTone, tradeSideCategoryZs } from '../tradeCategoryZ';
 import { rowWinner } from '../../../../components/share/shareCardFormat';
@@ -56,7 +56,7 @@ describe('tradeSideCategoryZs', () => {
     const pctRole = 62 / 120;
     expect(pctStar).toBeGreaterThan(pctRole);
     expect(zStar!['FG%']).toBeLessThan(zRole!['FG%']);
-    const rows = tradeShareRows(star, role, 'averages', { referencePool, categories: DEFAULT_CATEGORIES, reverseCategories: new Set() });
+    const rows = tradeShareRows(star, role, 'averages', { referencePool, periodPool: referencePool, categories: DEFAULT_CATEGORIES, reverseCategories: new Set() });
     const fg = rows.find(r => r.category === 'FG%')!;
     expect(rowWinner(fg)).toBe(1);
   });
@@ -68,5 +68,18 @@ describe('categoryTone', () => {
     expect(categoryTone(0.35, 0.22)).toBe('win');
     expect(categoryTone(0.22, 0.35)).toBe('lose');
     expect(categoryTone(null, 0.5)).toBe('tie');
+  });
+});
+
+describe('trade pools', () => {
+  it('scores averages against the season pool and totals against the period', () => {
+    const season = [player('S1', { fgm: 40, fga: 100, gp: 10 }), player('S2', { fgm: 60, fga: 100, gp: 10 })];
+    const week = [player('W1', { fgm: 12, fga: 30, gp: 3 }), player('W2', { fgm: 18, fga: 30, gp: 3 })];
+    const ranking = buildTradeRankingContext(week, DEFAULT_CATEGORIES, new Set(), season);
+    expect(tradePoolFor(ranking, 'averages')).toEqual(season);
+    // A week's totals are only comparable to other weeks' totals.
+    expect(tradePoolFor(ranking, 'totals')).toEqual(week);
+    const alone = buildTradeRankingContext(week, DEFAULT_CATEGORIES, new Set());
+    expect(tradePoolFor(alone, 'averages')).toEqual(week);
   });
 });

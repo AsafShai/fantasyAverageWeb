@@ -18,7 +18,7 @@ import {
 } from '../utils/tradeCategoryZ';
 import { categoryZAgainstPool, type RankingCategory } from '../../../utils/playerRankings';
 import type { TradeRankingContext } from '../utils/playerValues';
-import { averageZ } from '../utils/playerValues';
+import { averageZ, tradePoolFor } from '../utils/playerValues';
 import {
   type DisplayColumn,
   scoringCategoryForColumn,
@@ -99,7 +99,7 @@ function playerCategoryLine(
   if (tradeRanking?.referencePool.length) {
     z = categoryZAgainstPool(
       player,
-      tradeRanking.referencePool,
+      tradePoolFor(tradeRanking, viewMode),
       viewModeToCalcMode(viewMode),
       [category],
       tradeRanking.reverseCategories,
@@ -178,10 +178,10 @@ export const TradeVersusComparison = ({
   const avgZB = proLayout ? averageZ(getsB, playerValue) : null;
 
   const catZsA = tradeRanking?.referencePool.length
-    ? tradeSideCategoryZs(getsA, tradeRanking.referencePool, tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
+    ? tradeSideCategoryZs(getsA, tradePoolFor(tradeRanking, viewMode), tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
     : null;
   const catZsB = tradeRanking?.referencePool.length
-    ? tradeSideCategoryZs(getsB, tradeRanking.referencePool, tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
+    ? tradeSideCategoryZs(getsB, tradePoolFor(tradeRanking, viewMode), tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
     : null;
 
   const nameA = teamA?.team_name ?? (tradeMode === 'freeAgent' ? 'Your team' : 'Team A');

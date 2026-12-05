@@ -106,8 +106,7 @@ export default function PlayerRankings() {
     return map
   }, [teams, latestMoves])
   // Per-game z-scores are measured against the season's pool in every period.
-  const { data: seasonData } = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' }, { skip: period === 'season' })
-  const seasonPlayers = period === 'season' ? undefined : seasonData?.players
+  const seasonPlayers = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' }).data?.players
   const allPlayers = useMemo(() => playersData?.players ?? [], [playersData])
   const { available: players, excluded: excludedPlayers } = useMemo(
     () => partitionByDataAvailability(allPlayers),
@@ -223,7 +222,13 @@ export default function PlayerRankings() {
   useEffect(() => {
     if (players.length > 0 && hasCalculated) recompute()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weights, calcMode, seasonPlayers])
+  }, [weights, calcMode])
+
+  // The season list can land after the period's: rank again against its pool.
+  useEffect(() => {
+    if (period !== 'season' && players.length > 0) recompute()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seasonPlayers])
 
   const sortedPlayers = useMemo(() => {
     if (!rankedPlayers.length) return []

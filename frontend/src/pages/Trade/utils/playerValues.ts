@@ -23,13 +23,21 @@ const keyOf = (player: Pick<Player, 'player_id' | 'player_name'>) =>
   player.player_id != null ? `id:${player.player_id}` : `name:${player.player_name}`;
 
 export interface TradeRankingContext {
+  /** The season's pool: what per-game z-scores are measured against in every period. */
   referencePool: Player[];
+  /** The period's own pool: totals depend on how many games the period holds, so they keep it. */
+  periodPool: Player[];
   categories: RankingCategory[];
   reverseCategories: Set<RankingCategory>;
 }
 
 function rankingPool(players: Player[]) {
   return players.filter(p => p.has_data !== false && p.stats.gp > 0);
+}
+
+/** The pool a trade view scores against: the season's for averages, the period's own for totals. */
+export function tradePoolFor(ranking: TradeRankingContext, viewMode: 'totals' | 'averages'): Player[] {
+  return viewMode === 'totals' ? ranking.periodPool : ranking.referencePool;
 }
 
 /** Reference pool and per-player values for Trade Analyzer (Player Rankings baseline). */
@@ -45,10 +53,11 @@ export function buildTradeRankingContext(
   const ranked = computePlayerRankings(pool, config, categories, reverseCategories, seasonPlayers);
   // The season's pool whatever the period, so a z means the same in every window.
   const referencePool = rankingReferencePool(pool, config, categories, reverseCategories, seasonPlayers);
+  const periodPool = rankingReferencePool(pool, config, categories, reverseCategories);
   const values = ranked.length === 0
     ? new Map<string, PlayerValue>()
     : computePlayerValuesFromRanked(pool, ranked, referencePool, weights, categories, reverseCategories);
-  return { referencePool, categories, reverseCategories, values };
+  return { referencePool, periodPool, categories, reverseCategories, values };
 }
 
 function computePlayerValuesFromRanked(

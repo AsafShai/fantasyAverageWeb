@@ -49,7 +49,7 @@ class StintValuer:
             np.add.at(sums, (np.array(rows), np.array(periods)), np.array(boxes))
         self.cum = np.concatenate([np.zeros((len(pool_logs), 1, len(keys) + 1)), np.cumsum(sums, axis=1)], axis=1)
         self._ref: dict[tuple[int, int], Optional[tuple]] = {}
-        self.last_period = n_periods - 1
+        self._last_index = n_periods - 1  # last period slot held in cum
         self._season_ref: Optional[tuple] = None
 
     def _per_game(self, totals: np.ndarray, gp: np.ndarray, pct_means: Optional[np.ndarray] = None):
@@ -80,9 +80,11 @@ class StintValuer:
 
     def _season(self):
         """The season pool's mean pct, mean and spread per category: what every
-        stint is measured against, so a z means the same over any dates."""
+        stint is measured against, so a z means the same over any dates. The pool
+        keeps this module's rule that a player must have played MIN_GP_SHARE of
+        the most games anyone played."""
         if self._season_ref is None:
-            totals, gp = self._played(0, self.last_period)
+            totals, gp = self._played(0, self._last_index)
             ref = ()
             if len(gp):
                 vals, _ = self._per_game(totals, gp)

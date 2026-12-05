@@ -139,6 +139,7 @@ export const useTradeData = (
 
   const tradeRanking: TradeRankingContext = useMemo(() => ({
     referencePool: tradeRankingBundle.referencePool,
+    periodPool: tradeRankingBundle.periodPool,
     categories: tradeRankingBundle.categories,
     reverseCategories: tradeRankingBundle.reverseCategories,
   }), [tradeRankingBundle]);

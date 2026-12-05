@@ -375,4 +375,27 @@ describe('season reference pool', () => {
     expect(summary?.zScores.PTS).toBeCloseTo(inSeason!.zScores.PTS)
     expect(summary?.rank).toBe(2)
   })
+
+  it('keeps the season view identical when the season list is its own reference', () => {
+    // Rows with no games are part of the season list; the pool must not change with them.
+    const withIdle = [...season, totals('idle', 0, 0)]
+    for (const target of season) {
+      expect(getPlayerRankSummary(withIdle, target.player_id!, CATEGORIES, new Set(), withIdle))
+        .toEqual(getPlayerRankSummary(withIdle, target.player_id!, CATEGORIES))
+    }
+  })
+
+  it('falls back to the period itself without a usable season list', () => {
+    const own = computePlayerRankings(week, config, CATEGORIES)
+    expect(computePlayerRankings(week, config, CATEGORIES, new Set(), null)).toEqual(own)
+    expect(computePlayerRankings(week, config, CATEGORIES, new Set(), [season[0]])).toEqual(own)
+  })
+
+  it('keeps a pool per set of weights for the same season list', () => {
+    const punt = { ...config, weights: { ...weights, PTS: 0 } }
+    const even = computePlayerRankings(week, config, CATEGORIES, new Set(), season)
+    const punted = computePlayerRankings(week, punt, CATEGORIES, new Set(), season)
+    expect(punted[0].totalZ).not.toBeCloseTo(even[0].totalZ)
+    expect(computePlayerRankings(week, config, CATEGORIES, new Set(), season)).toEqual(even)
+  })
 })

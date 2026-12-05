@@ -158,7 +158,8 @@ function seasonPool(seasonPlayers: Player[], config: RankingsConfig, categories:
   if (!byKey) seasonPoolCache.set(seasonPlayers, byKey = new Map())
   let pool = byKey.get(key)
   if (!pool) {
-    const season = seasonPlayers.filter(p => p.has_data !== false && p.stats.gp > 0 && passesFilters(p, config))
+    // The same players the season view ranks, so its pool is this one exactly.
+    const season = seasonPlayers.filter(p => p.has_data !== false && passesFilters(p, config))
     byKey.set(key, pool = topPool(season, config, categories, reverseCategories))
   }
   return pool
@@ -278,16 +279,13 @@ export function buildPerGameValueRanksByPlayerId(
   players: Player[],
   categories: RankingCategory[] = DEFAULT_CATEGORIES,
   reverseCategories: Set<RankingCategory> = EMPTY_REVERSE,
+  seasonPlayers?: Player[] | null,
 ): Map<number, { rank: number; totalZ: number }> {
   const { available } = partitionByDataAvailability(players)
   const weights = Object.fromEntries(categories.map((c) => [c, 1])) as Record<RankingCategory, number>
-  const ranked = computePlayerRankings(
-    available,
-    { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights },
-    categories,
-    reverseCategories,
-  )
-  const referencePool = ranked.map((r) => r.player)
+  const config: RankingsConfig = { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }
+  const ranked = computePlayerRankings(available, config, categories, reverseCategories, seasonPlayers)
+  const referencePool = rankingReferencePool(available, config, categories, reverseCategories, seasonPlayers)
   const zByName = new Map(ranked.map((r) => [r.player.player_name, r.totalZ]))
   const fullyRanked = available
     .filter((p) => p.stats.gp > 0)
