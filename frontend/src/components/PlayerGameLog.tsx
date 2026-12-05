@@ -110,8 +110,12 @@ export default function PlayerGameLog({ playerId }: { playerId: string }) {
     [data],
   )
   // Every game's Z is measured against the season's pool, like the rankings.
-  const { data: season } = useGetAllPlayersQuery({ page: 1, limit: 1200 })
-  const zs = useMemo(() => zByGame(data, season?.players), [data, season])
+  // The Z waits for that list rather than show a night-only number first.
+  const { data: season, isLoading: seasonWaiting } = useGetAllPlayersQuery({ page: 1, limit: 1200 })
+  const zs = useMemo(
+    () => (seasonWaiting ? new Map<string, number>() : zByGame(data, season?.players)),
+    [data, season, seasonWaiting],
+  )
   const avgZ = averageZ(shown, zs)
   const [sort, setSort] = useState<GameLogSort>(GAME_LOG_SORT_DEFAULT)
   const ordered = useMemo(() => sortGameLog(shown, zs, sort), [shown, zs, sort])

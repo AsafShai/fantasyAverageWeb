@@ -20,9 +20,8 @@ function buildRankMap(
   window: RankWindowKey,
   categories: RankingCategory[],
   reverseCategories: Set<RankingCategory>,
-  seasonPlayers?: Player[],
 ): { map: Map<number, PlayerRankRef>; poolSize: number } {
-  const byId = buildPerGameValueRanksByPlayerId(allPlayers, categories, reverseCategories, seasonPlayers)
+  const byId = buildPerGameValueRanksByPlayerId(allPlayers, categories, reverseCategories)
   const map = new Map<number, PlayerRankRef>()
   for (const [id, entry] of byId) {
     map.set(id, { rank: entry.rank, window })
@@ -37,8 +36,7 @@ export function buildRankLookups(
 ): RankLookups {
   const { categories, reverse } = categoriesFromPool(meta)
   const season = buildRankMap(seasonPool, 'season', categories, reverse)
-  // Ranked on z against the season's pool, like the Player Rankings page.
-  const last15 = buildRankMap(last15Pool, 'last_15', categories, reverse, seasonPool)
+  const last15 = buildRankMap(last15Pool, 'last_15', categories, reverse)
 
   return {
     season: season.map,

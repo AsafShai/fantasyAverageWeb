@@ -103,8 +103,8 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
   const rankSummary = useMemo(() => {
     if (!rankList) return null
     const categories = orderCategories(apiCategories?.length ? apiCategories : DEFAULT_CATEGORIES)
-    return getPlayerRankSummary(rankList.players, Number(playerId), categories, new Set(rankList.reverse_categories ?? []), all?.players)
-  }, [rankList, all, apiCategories, playerId])
+    return getPlayerRankSummary(rankList.players, Number(playerId), categories, new Set(rankList.reverse_categories ?? []))
+  }, [rankList, apiCategories, playerId])
   const heading = isCustom
     ? timePeriodLabel('custom', customRange).toUpperCase()
     : HEADINGS[period] ?? 'SEASON'

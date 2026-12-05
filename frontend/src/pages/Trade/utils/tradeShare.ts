@@ -13,7 +13,7 @@ import {
   formatMadeAttempted,
   tradeSideCategoryZs,
 } from './tradeCategoryZ';
-import { tradePoolFor, type TradeRankingContext } from './playerValues';
+import type { TradeRankingContext } from './playerValues';
 
 // Scoring categories on the share card, mapped to the aggregate fields.
 export const SHARE_CATEGORIES = [
@@ -50,10 +50,10 @@ export function tradeShareRows(
   const extraB = aggregateExtras(second, extras);
 
   const zFirst = tradeRanking?.referencePool.length
-    ? tradeSideCategoryZs(first, tradePoolFor(tradeRanking, viewMode), tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
+    ? tradeSideCategoryZs(first, tradeRanking.referencePool, tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
     : null;
   const zSecond = tradeRanking?.referencePool.length
-    ? tradeSideCategoryZs(second, tradePoolFor(tradeRanking, viewMode), tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
+    ? tradeSideCategoryZs(second, tradeRanking.referencePool, tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
     : null;
 
   const zPair = (cat: string): [number | null, number | null] | undefined => {

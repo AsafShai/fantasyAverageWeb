@@ -7,7 +7,7 @@ import {
   aggregateExtraTotals,
   extraCountingCategories,
 } from '../utils/tradeCalculations';
-import { averageZ, tradePoolFor, type PlayerValueLookup, type TradeRankingContext } from '../utils/playerValues';
+import { averageZ, type PlayerValueLookup, type TradeRankingContext } from '../utils/playerValues';
 import { tradeSideCategoryZs } from '../utils/tradeCategoryZ';
 import type { ViewMode } from './format';
 
@@ -62,7 +62,7 @@ export function buildTradeComparison({ teamA, teamB, playersA, playersB, viewMod
     extras: aggExtras(players, extraCategories),
     z: averageZ(players, playerValue),
     categoryZs: tradeRanking?.referencePool.length
-      ? tradeSideCategoryZs(players, tradePoolFor(tradeRanking, viewMode), tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
+      ? tradeSideCategoryZs(players, tradeRanking.referencePool, tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
       : null,
   });
   const rows = [build('A', labelA, getsA), build('B', labelB, getsB)];

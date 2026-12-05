@@ -170,8 +170,15 @@ export default function BoxScores() {
   const values = slateValues.data?.date === date ? slateValues.data : undefined
   const fantasyPlayers = values?.fantasy_players
   // Z comes from the Player Rankings page's own code, against the season's pool.
-  const seasonPlayers = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' }).data?.players
-  const ranked = useMemo(() => (values?.categories != null ? slatePlayerValues(values, seasonPlayers) : []), [values, seasonPlayers])
+  // The Z waits for that list rather than show a night-only number first and
+  // then change it; if the list fails, the night's own players stand in.
+  const seasonList = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' })
+  const seasonPlayers = seasonList.data?.players
+  const seasonWaiting = seasonList.isLoading
+  const ranked = useMemo(
+    () => (values?.categories != null && !seasonWaiting ? slatePlayerValues(values, seasonPlayers) : []),
+    [values, seasonPlayers, seasonWaiting],
+  )
   const valueMap = useMemo(() => {
     const map = new Map<string, SlatePlayerValue>()
     for (const player of ranked) map.set(player.player_id, player)

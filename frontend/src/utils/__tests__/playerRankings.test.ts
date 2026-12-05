@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computePlayerRankings, getPlayerRankSummary, partitionByDataAvailability, rankingReferencePool, scoreAgainstPool, DEFAULT_CATEGORIES as CATEGORIES } from '../playerRankings'
+import { seasonReferencePool, computePlayerRankings, getPlayerRankSummary, partitionByDataAvailability, scoreAgainstPool, DEFAULT_CATEGORIES as CATEGORIES } from '../playerRankings'
 import type { Player } from '../../types/api'
 import type { RankingsConfig } from '../playerRankings'
 
@@ -336,66 +336,20 @@ describe('getPlayerRankSummary', () => {
   })
 })
 
-describe('season reference pool', () => {
-  const weights = Object.fromEntries(CATEGORIES.map(cat => [cat, 1]))
-  const config: RankingsConfig = { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }
-  // Totals over the games played, as the API sends them.
-  const totals = (name: string, perGame: number, gp: number): Player => {
-    const p = makePlayer({ name, gp, pts: perGame * gp, reb: 5 * gp, ast: 5 * gp, stl: gp, blk: 0.5 * gp, three_pm: 2 * gp, minutes: 30 * gp })
-    p.player_id = name.length * 1000 + perGame
-    p.stats.fga = 17 * gp
-    p.stats.fta = 5 * gp
-    return p
-  }
-  const season = [totals('a', 10, 20), totals('b', 20, 20), totals('c', 30, 20)]
-  // A hot week: everybody scored 10 more a game.
-  const week = [totals('a', 20, 3), totals('b', 30, 3), totals('c', 40, 3)]
-
-  it('scores a period against the season, not against the period itself', () => {
-    const own = computePlayerRankings(week, config, CATEGORIES)
-    const againstSeason = computePlayerRankings(week, config, CATEGORIES, new Set(), season)
-    // Against itself the week averages out to zero; against the season it is all above average.
-    expect(own.reduce((sum, r) => sum + r.zScores.PTS, 0)).toBeCloseTo(0)
-    expect(againstSeason.map(r => r.player.player_name)).toEqual(['c', 'b', 'a'])
-    const spread = Math.sqrt(200 / 3)
-    expect(againstSeason.map(r => r.zScores.PTS)).toEqual([20, 10, 0].map(over => expect.closeTo(over / spread, 6)))
-    expect(rankingReferencePool(week, config, CATEGORIES, new Set(), season)).toEqual(season)
+describe('seasonReferencePool', () => {
+  it('is the season view\'s own pool, worked out once per list', () => {
+    const season = [makePlayer({ name: 'a', pts: 10 }), makePlayer({ name: 'b', pts: 20 }), makePlayer({ name: 'c', pts: 30 })]
+    const weights = Object.fromEntries(CATEGORIES.map(cat => [cat, 1]))
+    const ranked = computePlayerRankings(season, { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }, CATEGORIES)
+    const pool = seasonReferencePool(season, CATEGORIES)
+    expect(pool).toEqual(ranked.map(r => r.player))
+    expect(seasonReferencePool(season, CATEGORIES)).toBe(pool)
+    // A line from that pool scores what the season view gives it.
+    expect(scoreAgainstPool(season[2], pool, 'per_game', weights, CATEGORIES)).toBeCloseTo(ranked[0].totalZ)
   })
 
-  it('leaves the season view and totals as they were', () => {
-    expect(computePlayerRankings(season, config, CATEGORIES, new Set(), season)).toEqual(computePlayerRankings(season, config, CATEGORIES))
-    const byTotals = { ...config, calcMode: 'totals' as const }
-    expect(computePlayerRankings(week, byTotals, CATEGORIES, new Set(), season)).toEqual(computePlayerRankings(week, byTotals, CATEGORIES))
-  })
-
-  it('gives a player the same z for the same line in any period', () => {
-    const summary = getPlayerRankSummary(week, week[1].player_id!, CATEGORIES, new Set(), season)
-    const inSeason = getPlayerRankSummary([...season.slice(0, 2), totals('c', 30, 20)], season[2].player_id!, CATEGORIES)
-    // 30 a game: b's week and c's season.
-    expect(summary?.zScores.PTS).toBeCloseTo(inSeason!.zScores.PTS)
-    expect(summary?.rank).toBe(2)
-  })
-
-  it('keeps the season view identical when the season list is its own reference', () => {
-    // Rows with no games are part of the season list; the pool must not change with them.
-    const withIdle = [...season, totals('idle', 0, 0)]
-    for (const target of season) {
-      expect(getPlayerRankSummary(withIdle, target.player_id!, CATEGORIES, new Set(), withIdle))
-        .toEqual(getPlayerRankSummary(withIdle, target.player_id!, CATEGORIES))
-    }
-  })
-
-  it('falls back to the period itself without a usable season list', () => {
-    const own = computePlayerRankings(week, config, CATEGORIES)
-    expect(computePlayerRankings(week, config, CATEGORIES, new Set(), null)).toEqual(own)
-    expect(computePlayerRankings(week, config, CATEGORIES, new Set(), [season[0]])).toEqual(own)
-  })
-
-  it('keeps a pool per set of weights for the same season list', () => {
-    const punt = { ...config, weights: { ...weights, PTS: 0 } }
-    const even = computePlayerRankings(week, config, CATEGORIES, new Set(), season)
-    const punted = computePlayerRankings(week, punt, CATEGORIES, new Set(), season)
-    expect(punted[0].totalZ).not.toBeCloseTo(even[0].totalZ)
-    expect(computePlayerRankings(week, config, CATEGORIES, new Set(), season)).toEqual(even)
+  it('leaves out players with no data', () => {
+    const idle = { ...makePlayer({ name: 'idle', pts: 99 }), has_data: false }
+    expect(seasonReferencePool([makePlayer({ name: 'a' }), idle], CATEGORIES).map(p => p.player_name)).toEqual(['a'])
   })
 })

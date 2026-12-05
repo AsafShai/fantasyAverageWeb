@@ -1,12 +1,10 @@
 import type { NbaPlayerBio, NbaPlayerStatsResponse, Player, PlayerGameLogGame, PlayerStats } from '../../types/api'
 import {
   categoryZAgainstPool,
-  computePlayerRankings,
   getPlayerRankSummary,
   getRawValue,
-  partitionByDataAvailability,
+  seasonReferencePool,
   type PlayerRankSummary,
-  type RankingCategory,
 } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
 
@@ -208,16 +206,10 @@ function rosterLabel(player: Player | null): string {
   return 'Free agent'
 }
 
+/** The season's pool every game is measured against: the one box scores and the game log use. */
 function referencePool(players: Player[], categories: string[], reverse: Set<string>): Player[] {
-  const available = partitionByDataAvailability(players).available.filter((player) => player.stats.gp > 0)
-  if (available.length < 2) return []
-  const weights = Object.fromEntries(categories.map((cat) => [cat, 1])) as Record<RankingCategory, number>
-  return computePlayerRankings(
-    available,
-    { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights },
-    categories,
-    reverse,
-  ).map((row) => row.player)
+  const pool = seasonReferencePool(players, categories, reverse)
+  return pool.length < 2 ? [] : pool
 }
 
 /** A run of games as one player line (totals, gp = the games), so it scores
@@ -516,7 +508,7 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
   const summaries = new Map(DOSSIER_PERIODS.map((key) => {
     const bundle = input.periods.find((period) => period.key === key)
     const summary = bundle?.players?.length
-      ? getPlayerRankSummary(bundle.players, Number(input.playerId), categories, reverse, seasonPlayers)
+      ? getPlayerRankSummary(bundle.players, Number(input.playerId), categories, reverse)
       : null
     return [key, summary] as const
   }))
