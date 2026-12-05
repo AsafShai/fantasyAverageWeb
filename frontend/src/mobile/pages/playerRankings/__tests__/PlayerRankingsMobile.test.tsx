@@ -29,6 +29,7 @@ const urlOf = (input: RequestInfo | URL) => (typeof input === 'string' ? input :
 
 describe('Player Rankings · phone redesign', () => {
   beforeEach(() => {
+    localStorage.clear()
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = urlOf(input)
       if (url.includes('/players/')) {
@@ -48,15 +49,41 @@ describe('Player Rankings · phone redesign', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows the table with name pinned first, Z, raw, _z and the text columns last', async () => {
+  it('shows the table in the desktop column order, with fantasy team and position after the name', async () => {
     renderWithProviders(<PlayerRankings />, { route: '/player-rankings' })
     await waitFor(() => expect(screen.getByText('Alpha Guard')).toBeInTheDocument())
     const headers = within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent)
-    expect(headers.slice(0, 4)).toEqual(['PLAYER', '#', 'Z ▼', 'MPG'])
+    expect(headers.slice(0, 4)).toEqual(['#', 'Z ▼', 'PLAYER', 'FANTASY'])
+    expect(headers.slice(2, 6)).toEqual(['PLAYER', 'FANTASY', 'TEAM', 'POS'])
     expect(headers).toContain('PTS_z')
-    expect(headers.slice(-3)).toEqual(['FANTASY', 'TEAM', 'POS'])
     expect(screen.getByRole('link', { name: 'Alpha Guard' })).toHaveAttribute('href', '/player-rankings?player=11')
     expect(screen.getByText(/3 players loaded/)).toBeInTheDocument()
+  })
+
+  it('hides a listed column and keeps the rank and the player name', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<PlayerRankings />, { route: '/player-rankings' })
+    await waitFor(() => expect(screen.getByText('Alpha Guard')).toBeInTheDocument())
+
+    await user.click(screen.getByText('Columns'))
+    const zChip = within(screen.getByRole('group', { name: 'Rankings' })).getByRole('button', { name: 'Z' })
+    expect(zChip).toHaveAttribute('aria-pressed', 'true')
+    expect(within(screen.getByRole('group', { name: 'Rankings' })).queryByRole('button', { name: '#' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Player' })).queryByRole('button', { name: /player/i })).not.toBeInTheDocument()
+
+    await user.click(zChip)
+    await waitFor(() => {
+      const headers = within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent)
+      expect(headers[0]).toBe('#')
+      expect(headers).toContain('PLAYER')
+      expect(headers).not.toContain('Z ▼')
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Show all columns' }))
+    await waitFor(() => {
+      const headers = within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent)
+      expect(headers).toContain('Z ▼')
+    })
   })
 
   it('has every filter in the Filters sheet; active ones show as removable chips', async () => {
@@ -117,6 +144,20 @@ describe('Player Rankings · phone redesign', () => {
     await waitFor(() => expect(screen.getByText('Beta Wing')).toBeInTheDocument())
   })
 
+  it('turns off a punt that was already saved at weight 0', async () => {
+    localStorage.setItem('fw:playerRankings.weights', JSON.stringify({
+      'FG%': 1, 'FT%': 0, '3PM': 1, REB: 1, AST: 1, STL: 1, BLK: 1, PTS: 1,
+    }))
+    const user = userEvent.setup()
+    renderWithProviders(<PlayerRankings />, { route: '/player-rankings' })
+    await waitFor(() => expect(screen.getByText('Alpha Guard')).toBeInTheDocument())
+
+    const ftRow = screen.getByRole('slider', { name: 'FT% weight' }).parentElement!
+    await user.click(within(ftRow).getByRole('button', { name: 'PUNT' }))
+    await waitFor(() => expect(within(ftRow).getByRole('button', { name: 'punt' })).toHaveAttribute('aria-pressed', 'false'))
+    expect(within(ftRow).getByRole('slider', { name: 'FT% weight' })).toHaveValue('1')
+  })
+
   it('punting a category greys its columns and Display mode switches MPG to MIN', async () => {
     const user = userEvent.setup()
     renderWithProviders(<PlayerRankings />, { route: '/player-rankings' })
@@ -129,7 +170,7 @@ describe('Player Rankings · phone redesign', () => {
 
     const display = screen.getByRole('radiogroup', { name: 'Display mode' })
     await user.click(within(display).getByRole('radio', { name: 'Totals' }))
-    expect(screen.getByRole('button', { name: 'MIN' })).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByRole('button', { name: 'MIN' })).toBeInTheDocument()
   })
 
   it('offers Last night and Custom among the period chips', async () => {
