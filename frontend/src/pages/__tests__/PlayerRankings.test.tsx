@@ -83,11 +83,12 @@ describe('PlayerRankings page', () => {
     renderWithProviders(<PlayerRankings />);
     await waitFor(() => expect(screen.getByText('Alpha Guard')).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: 'MPG' }));
-    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    const table = screen.getByRole('table');
+    await user.click(within(table).getByRole('button', { name: 'MPG' }));
+    const rows = within(table).getAllByRole('row').slice(1);
     expect(rows[0]).toHaveTextContent('Alpha Guard');
-    await user.click(screen.getByRole('button', { name: /MPG/ }));
-    const ascRows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    await user.click(within(table).getByRole('button', { name: /MPG/ }));
+    const ascRows = within(table).getAllByRole('row').slice(1);
     expect(ascRows[0]).toHaveTextContent('Beta Wing');
   });
 
