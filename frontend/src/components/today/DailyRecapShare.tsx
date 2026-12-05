@@ -62,12 +62,13 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
   const activity = useGetLeagueActivityQuery(undefined, { skip: hubWaiting || offNight })
 
   // The season's players: every night Z on the poster is measured against
-  // their pool. If the list fails, the night's own players stand in.
+  // their pool. If the list fails the poster goes out without the night's lines.
   const season = useGetAllPlayersQuery({ page: 1, limit: 1200 }, { skip: hubWaiting || offNight })
+  const seasonPlayers = season.data?.players
 
   const players = useMemo(
-    () => (slate.data?.categories != null ? slatePlayerValues(slate.data, season.data?.players) : []),
-    [slate.data, season.data],
+    () => (slate.data?.categories != null && seasonPlayers ? slatePlayerValues(slate.data, seasonPlayers) : []),
+    [slate.data, seasonPlayers],
   )
   const recap = useMemo(() => buildDailyRecap(offNight ? {
     rankings: [],

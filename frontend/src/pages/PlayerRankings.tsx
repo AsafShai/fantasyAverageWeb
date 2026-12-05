@@ -408,6 +408,11 @@ export default function PlayerRankings() {
                     : `${formatShort(playersData.actual_start)} – ${formatShort(playersData.actual_end)}`}
                 </p>
               )}
+              {period === 'last_night' && (
+                <p className="pr-range" data-testid="last-night-note">
+                  Z here compares that night's players with each other. Box Scores measures the same game against the season.
+                </p>
+              )}
             </div>
           </div>
 

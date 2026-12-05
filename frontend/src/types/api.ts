@@ -696,20 +696,8 @@ export interface PlayerGameLogGame {
   plus_minus: number;
   /** Missing when that night's roster could not be read. */
   fantasy?: GameLogFantasy | null;
-}
-
-/** One minutes-played line on a night, in the shape the box-score Z is scored from. */
-export interface GameLogNightLine {
-  player_id: string;
-  game_id: string;
-  name: string;
-  position: string;
-  stats: Record<string, number>;
-}
-
-export interface GameLogNight {
-  date: string;
-  players: GameLogNightLine[];
+  /** This game's numbers keyed by category code, as a box-score line carries them. Missing from an older server. */
+  stats?: Record<string, number> | null;
 }
 
 export interface PlayerGameLogResponse {
@@ -718,8 +706,6 @@ export interface PlayerGameLogResponse {
   games: PlayerGameLogGame[];
   categories?: string[];
   reverse_categories?: string[];
-  /** Every minutes-played line on the nights in `games`. */
-  nights?: GameLogNight[];
 }
 
 export interface DepthChartPosition {

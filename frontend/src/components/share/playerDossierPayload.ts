@@ -1,10 +1,12 @@
 import type { NbaPlayerBio, NbaPlayerStatsResponse, Player, PlayerGameLogGame, PlayerStats } from '../../types/api'
 import {
   categoryZAgainstPool,
+  computePlayerRankings,
   getPlayerRankSummary,
   getRawValue,
-  seasonReferencePool,
+  partitionByDataAvailability,
   type PlayerRankSummary,
+  type RankingCategory,
 } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
 
@@ -206,10 +208,16 @@ function rosterLabel(player: Player | null): string {
   return 'Free agent'
 }
 
-/** The season's pool every game is measured against: the one box scores and the game log use. */
 function referencePool(players: Player[], categories: string[], reverse: Set<string>): Player[] {
-  const pool = seasonReferencePool(players, categories, reverse)
-  return pool.length < 2 ? [] : pool
+  const available = partitionByDataAvailability(players).available.filter((player) => player.stats.gp > 0)
+  if (available.length < 2) return []
+  const weights = Object.fromEntries(categories.map((cat) => [cat, 1])) as Record<RankingCategory, number>
+  return computePlayerRankings(
+    available,
+    { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights },
+    categories,
+    reverse,
+  ).map((row) => row.player)
 }
 
 /** A run of games as one player line (totals, gp = the games), so it scores
