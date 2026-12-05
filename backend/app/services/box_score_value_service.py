@@ -2,10 +2,13 @@
 the fantasy team that owned each player that night.
 
 The Z itself is computed in the browser by the Player Rankings page's own code
-(frontend/src/utils/playerRankings.ts, computePlayerRankings), so the two pages
-can never disagree. This sends what it needs: every non-DNP line's numbers keyed
-by category code, the way the players list carries a period's stats, and the
-league's categories and reverse categories.
+(frontend/src/utils/playerRankings.ts). A night's line is measured against the
+season's pool (seasonReferencePool), so the box score, the game log and the
+Daily Recap give a game the same Z; Player Rankings scores a window, "Last
+night" included, against that window's own players. This sends what the
+browser needs: every non-DNP line's numbers keyed by category code, the way the
+players list carries a period's stats, and the league's categories and reverse
+categories.
 """
 
 from __future__ import annotations

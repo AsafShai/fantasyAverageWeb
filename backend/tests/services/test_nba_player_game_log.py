@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.services.nba_player_service import apply_fantasy, game_from_row, night_line, nights_from_rows
+from app.services.nba_player_service import apply_fantasy, game_from_row
 from app.services.with_without_service import usage_pct
 
 
@@ -82,3 +82,12 @@ def test_missing_scores_stay_empty():
     assert game.opp_pts is None
     assert game.opponent == ""
     assert game.is_home is True
+
+
+def test_a_game_carries_its_numbers_by_category_code():
+    stats = game_from_row(_row(oreb=2.0, dreb=4.0, pf=3.0)).stats
+    assert stats["PTS"] == 28.0 and stats["3PM"] == 4.0 and stats["TO"] == 3.0 and stats["MIN"] == 32.0
+    assert stats["FG%"] == pytest.approx(10 / 18)
+    assert stats["FT%"] == 1.0
+    # No attempts is 0, as in the players list.
+    assert game_from_row(_row(fta=0.0, ftm=0.0)).stats["FT%"] == 0.0
