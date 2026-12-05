@@ -47,7 +47,6 @@ from app.services import model_nightly_scheduler
 from app.services import nba_players_scheduler
 from app.services import adp_snapshot_scheduler
 from app.services import health_service
-from app.services import shot_source_probe
 from app.services.roster_stints.service import RosterStintsService
 from app.services.player_service import refresh_calendar_rolling_players_in_background
 from app.utils.timing_middleware import add_timing_middleware
@@ -291,10 +290,7 @@ async def root(request: Request):
 
 @app.get("/health")
 @limiter.limit("60/minute")
-async def health_check(request: Request, verbose: int = 0, probe: str = ""):
-    # Temporary: can Render reach the shot-quality sources? (plans/shot_quality_regression_plan.md)
-    if probe == "shot_sources":
-        return await shot_source_probe.probe()
+async def health_check(request: Request, verbose: int = 0):
     return await health_service.collect(verbose=bool(verbose))
 
 load_dotenv()

@@ -31,7 +31,7 @@ export default function ShotQualityMockups() {
       <div className="max-w-screen-2xl mx-auto">
         <div className="mb-8 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
           <span className="font-bold">Mockup, sample data.</span> Nothing on this page is wired to the API. Shooting numbers are real
-          PBP Stats rows for the Hawks as of {SAMPLE_AS_OF}, run through the proposed method; owners and the size of every z-score are
+          Hawks totals and ESPN play-by-play shots as of {SAMPLE_AS_OF}, run through the proposed method; owners and the size of every z-score are
           placeholders. Plan: <code className="text-xs">plans/shot_quality_regression_plan.md</code>.
         </div>
 

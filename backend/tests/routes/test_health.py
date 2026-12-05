@@ -1,10 +1,9 @@
 from unittest.mock import AsyncMock, patch
 
-import httpx
 import pytest
 
 from app.main import limiter
-from app.services import health_service, shot_source_probe
+from app.services import health_service
 from app.utils import timing_middleware
 
 
@@ -102,67 +101,3 @@ def test_health_verbose_reports_the_nightly_schedulers_next_attempt(test_client)
     with patch.object(model_nightly_scheduler, "_next_trigger", when):
         body = test_client.get("/health?verbose=1").json()
     assert body["schedulers"]["nightly_next"] == when.isoformat()
-
-
-# --- Temporary shot-quality source probe (plans/shot_quality_regression_plan.md) ---
-
-
-def _probe_response(url: str) -> httpx.Response:
-    request = httpx.Request("GET", url)
-    if "pbpstats" in url:
-        return httpx.Response(200, json={"multi_row_table_data": [{"Name": "N. Alexander-Walker", "ShotQualityAvg": 0.561}]},
-                              headers={"server": "nginx"}, request=request)
-    if "shotqualityleaders" in url:
-        return httpx.Response(200, json={"shots": [{"PLAYER_ID": 1629638, "AVGSHOTQUALITY": 0.55}]}, request=request)
-    return httpx.Response(403, text="Access Denied", headers={"server": "AkamaiGHost"}, request=request)
-
-
-@pytest.fixture
-def _fresh_probe_cache():
-    shot_source_probe._cache.update(at=0.0, result=None)
-    yield
-    shot_source_probe._cache.update(at=0.0, result=None)
-
-
-def test_nba_season_string():
-    assert shot_source_probe.nba_season_string(2027) == "2026-27"
-    assert shot_source_probe.nba_season_string(2030) == "2029-30"
-
-
-def test_shot_sources_probe_reports_each_source(test_client, _fresh_probe_cache):
-    get = AsyncMock(side_effect=lambda url, **kw: _probe_response(url))
-    with patch.object(shot_source_probe.httpx.AsyncClient, "get", get):
-        body = test_client.get("/health?probe=shot_sources").json()
-    assert body["cached"] is False
-    assert set(body["sources"]) == {"pbpstats", "nba_ptshots", "nba_shotquality"}
-    pbp = body["sources"]["pbpstats"]
-    assert pbp["ok"] is True and pbp["rows"] == 1 and pbp["has_shot_quality"] is True
-    assert body["sources"]["nba_shotquality"]["has_xfg"] is True
-    blocked = body["sources"]["nba_ptshots"]
-    assert blocked["ok"] is False and blocked["status_code"] == 403 and blocked["server"] == "AkamaiGHost"
-    assert get.await_count == 3
-
-
-def test_shot_sources_probe_reports_timeouts_without_raising(test_client, _fresh_probe_cache):
-    get = AsyncMock(side_effect=httpx.ReadTimeout("timed out"))
-    with patch.object(shot_source_probe.httpx.AsyncClient, "get", get):
-        response = test_client.get("/health?probe=shot_sources")
-    assert response.status_code == 200
-    for source in response.json()["sources"].values():
-        assert source["ok"] is False
-        assert source["error"].startswith("ReadTimeout")
-
-
-def test_shot_sources_probe_is_cached(test_client, _fresh_probe_cache):
-    get = AsyncMock(side_effect=lambda url, **kw: _probe_response(url))
-    with patch.object(shot_source_probe.httpx.AsyncClient, "get", get):
-        test_client.get("/health?probe=shot_sources")
-        second = test_client.get("/health?probe=shot_sources").json()
-    assert second["cached"] is True
-    assert get.await_count == 3
-
-
-def test_unknown_probe_falls_back_to_plain_health(test_client):
-    body = test_client.get("/health?probe=nope").json()
-    assert body["status"] == "healthy"
-    assert "sources" not in body

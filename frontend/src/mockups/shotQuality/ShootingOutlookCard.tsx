@@ -5,8 +5,9 @@ import { FoldTitle } from '../../components/FoldTitle'
 import InfoTip from '../../components/InfoTip'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { DeltaPill } from './bits'
+import ShotChart from './ShotChart'
 import { signed } from './format'
-import { NAW_QUALITY, NAW_ROS_LINE, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF } from './sampleData'
+import { NAW, NAW_QUALITY, NAW_ROS_LINE, NAW_THREES, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF } from './sampleData'
 
 type Tile = (typeof NAW_TILES)[number]
 
@@ -49,10 +50,15 @@ function OutlookTile({ t }: { t: Tile }) {
   )
 }
 
-function LedgerRow({ label, last, now, tip, strong }: { label: string; last: string; now: string; tip?: string; strong?: boolean }) {
+const pct = ([m, a]: readonly [number, number]) => `${((m / a) * 100).toFixed(1)}%`
+
+function LedgerRow({ label, last, now, tip, strong, sub }: { label: string; last: string; now: string; tip?: string; strong?: boolean; sub?: string }) {
   return (
     <div className={`grid grid-cols-[minmax(0,1fr)_4.5rem_1rem_4.5rem] items-center gap-1 py-1.5 border-b border-gray-100 dark:border-gray-800 text-sm ${strong ? 'font-semibold' : ''}`}>
-      <span className="text-gray-700 dark:text-gray-200 inline-flex items-center gap-1">{label}{tip && <InfoTip title={label} body={tip} />}</span>
+      <span className="text-gray-700 dark:text-gray-200">
+        <span className="inline-flex items-center gap-1">{label}{tip && <InfoTip title={label} body={tip} />}</span>
+        {sub && <span className="block text-[11px] font-normal text-gray-500 dark:text-gray-400 tabular-nums">{sub}</span>}
+      </span>
       <span className="text-right tabular-nums text-gray-500 dark:text-gray-400">{last}</span>
       <span className="text-center text-gray-300 dark:text-gray-600">→</span>
       <span className="text-right tabular-nums text-gray-900 dark:text-gray-100">{now}</span>
@@ -132,7 +138,7 @@ export default function ShootingOutlookCard() {
               <span className="text-right">{q.thisSeason}</span>
             </div>
             <LedgerRow label="Expected eFG%" last={`${q.xefg[0]}%`} now={`${q.xefg[1]}%`}
-              tip="PBP Stats: what an average shooter makes on his mix of shots, by location and context (shot type, transition, putbacks). Does not see defenders." />
+              tip="What a league-average shooter makes on his shots: the league's make rate for the same zone and distance over the last two seasons, from ESPN play-by-play. It does not see defenders or whether the shot came off the dribble." />
             <LedgerRow label="Actual eFG%" last={`${q.efg[0]}%`} now={`${q.efg[1]}%`} />
             <LedgerRow label="Shot-making" last={signed(q.shotMaking[0], 1)} now={signed(q.shotMaking[1], 1)} strong
               tip="Actual eFG% minus expected eFG%. Settles slowly, so most of a gap this size is expected to fade." />
@@ -152,10 +158,31 @@ export default function ShootingOutlookCard() {
               Diet = this season's zone mix at last season's zone accuracy ({q.dietOnlyFg}%). In FG% terms more threes cost a little;
               in eFG terms they help. Fantasy scores FG%, so this split is the one that counts.
             </p>
+
+            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mt-5 mb-1 inline-flex items-center gap-1">
+              Threes by type
+              <InfoTip title="Threes by type" body="From ESPN's play text: threes described as pull-up, step-back or fade count as off the dribble, the rest as catch-and-shoot. It is not NBA tracking. Checked against NBA tracking for this player in both seasons: within 0.1 attempts a game and about 1 point of 3P%." />
+            </h3>
+            <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_1rem_4.5rem] gap-1 text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              <span />
+              <span className="text-right">{q.lastSeason}</span>
+              <span />
+              <span className="text-right">{q.thisSeason}</span>
+            </div>
+            {NAW_THREES.map(t => (
+              <LedgerRow key={t.kind} label={t.kind}
+                last={pct(t.last)} now={pct(t.now)}
+                sub={`${t.now[0]}/${t.now[1]} · ${(t.now[1] / NAW.gp).toFixed(1)} a game · league ${t.league}%`} />
+            ))}
+            <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
+              The 3P% drop is all in catch-and-shoot threes, the open looks he lived on last season. His threes off the dribble are where they were.
+            </p>
           </div>
 
           <div>
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1">Shot diet vs last season</h3>
+            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1">Where he shoots, {q.thisSeason}</h3>
+            <ShotChart />
+            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mt-5 mb-1">Shot diet vs last season</h3>
             <div className="flex gap-4 text-[11px] text-gray-500 dark:text-gray-400 mb-1">
               <span><i className="mr-1.5 inline-block h-2 w-3 rounded-sm bg-gray-300 dark:bg-gray-600 align-[0px]" />{q.lastSeason} share of FGA</span>
               <span><i className="mr-1.5 inline-block h-2 w-3 rounded-sm bg-blue-500 align-[0px]" />{q.thisSeason}</span>
@@ -169,7 +196,7 @@ export default function ShootingOutlookCard() {
         </div>
 
         <p className="mt-5 text-[11px] text-gray-400 dark:text-gray-500">
-          Zones and expected eFG%: PBP Stats, synced nightly. Made/attempted: our box scores. Projections blend this season with his last two:
+          Zones, shot chart and expected eFG%: ESPN play-by-play, synced nightly. Made/attempted: our box scores. Projections blend this season with his last two:
           3P% worth 750 attempts of history, 2P% 600, FT% 300, shot-making 1,000 FGA (to be tuned on 2023-26). Sample data, {SAMPLE_AS_OF}.
         </p>
       </>)}

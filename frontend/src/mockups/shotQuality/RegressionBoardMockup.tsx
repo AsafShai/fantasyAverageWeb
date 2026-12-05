@@ -1,7 +1,7 @@
 // Mockup: Player Trends → "Shooting · Season", upgraded in place. The card, tab
 // strip, controls and table classes are the ones pages/Trends.tsx uses. What
-// changes: a rest-of-season projection, a luck test, shot-making from PBP
-// Stats and the move in *your* category z-scores. Numbers only, no buy/sell
+// changes: a rest-of-season projection, a luck test, shot-making from ESPN
+// play-by-play and the move in *your* category z-scores. Numbers only, no buy/sell
 // labels. Sample data.
 import { Fragment, useMemo, useState } from 'react'
 import { Caret, DeltaPill, OwnerBadge } from './bits'
@@ -107,7 +107,7 @@ export default function RegressionBoardMockup() {
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
         Each row: his season %, his level on this season's shot mix, and the rest-of-season projection between them. Ranked by how far
-        the projection moves his z-score in that category, on your weights. Shot-making is PBP Stats' and only for FG%.
+        the projection moves his z-score in that category, on your weights. Shot-making comes from ESPN play-by-play and is only for FG%.
       </p>
 
       <div className="overflow-auto rounded-lg">
@@ -120,7 +120,7 @@ export default function RegressionBoardMockup() {
               <th className={TH} title="Prior seasons' 2-pt and 3-pt accuracy on this season's mix of twos and threes">His level</th>
               <th className={`${TH} text-blue-700 dark:text-blue-300`} title="Rest-of-season projection">ROS proj ▼</th>
               <th className={`${TH} hidden sm:table-cell`} title="Season% minus his level, in binomial standard deviations">Luck test</th>
-              <th className={`${TH} hidden md:table-cell`} title="PBP Stats: actual eFG% − expected eFG%, and how expected eFG% moved vs last season">Shot-making</th>
+              <th className={`${TH} hidden md:table-cell`} title="Actual eFG% − expected eFG% (league make rate for the same zone and distance), and how expected eFG% moved vs last season">Shot-making</th>
               <th className={TH} title="His z-score in that category: to date → with the projection">Your z · now → ROS</th>
               <th className={TH}>Owner</th>
             </tr>
@@ -165,8 +165,8 @@ export default function RegressionBoardMockup() {
         <div className="space-y-1.5">
           <p><span className="font-semibold text-gray-700 dark:text-gray-300">Luck test</span>: how far his season % is from his level, in
             standard deviations for this many attempts. Inside ±1.5σ (grey) is a gap luck alone often produces; past it (bold) is rarer.</p>
-          <p><span className="font-semibold text-gray-700 dark:text-gray-300">Shot-making</span>: actual eFG% minus PBP Stats' expected eFG%
-            for his shots. "Same shots / easier / harder" is how expected eFG% moved since last season.</p>
+          <p><span className="font-semibold text-gray-700 dark:text-gray-300">Shot-making</span>: actual eFG% minus expected eFG%: what the league makes
+            from the same zones and distances, from ESPN play-by-play. "Same shots / easier / harder" is how expected eFG% moved since last season.</p>
         </div>
         <div className="space-y-1.5">
           <p>
@@ -174,7 +174,7 @@ export default function RegressionBoardMockup() {
             more on small samples: Kispert's 85 shots move a lot, Alexander-Walker's 355 less so.
           </p>
           <p>
-            Sample: real PBP Stats rows for the Hawks, run through the proposed method on {SAMPLE_AS_OF}. Owners are made up, and the
+            Sample: real Hawks totals and ESPN shots, run through the proposed method on {SAMPLE_AS_OF}. Owners are made up, and the
             z-scores use placeholder pool numbers, so only their direction and order matter here.
           </p>
         </div>
