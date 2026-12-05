@@ -111,8 +111,8 @@ function requestUrl(input: RequestInfo | URL): string {
   return input.url
 }
 
-// The season's players list: too few have played for a season pool, so each
-// night is scored against its own players.
+// The season's players list: nobody has played yet, so each night is scored
+// against its own players.
 const seasonList = { players: [], total_count: 0, page: 1, limit: 1200, has_more: false }
 
 function json(body: unknown, status = 200) {

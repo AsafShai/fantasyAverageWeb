@@ -41,7 +41,7 @@ describe('slatePlayerValues', () => {
     player_name: name, pro_team: 'LAL', positions: ['G'], team_id: 0, status: 'FREEAGENT',
     stats: { pts: pts * gp, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, fg_percentage: 0, ft_percentage: 0, three_pm: 0, minutes: 30 * gp, gp, stats: { PTS: pts * gp } },
   })
-  // A full season pool: half at 10 points a game, half at 20, so mean 15 and spread 5.
+  // A season pool: half at 10 points a game, half at 20, so mean 15 and spread 5.
   const fullSeason = (count = 300) => Array.from({ length: count }, (_, i) => seasonPlayer(`s${i}`, i % 2 ? 20 : 10))
 
   it('measures a night against the season pool, whoever else played that night', () => {
@@ -57,10 +57,16 @@ describe('slatePlayerValues', () => {
     expect(gameZ({ MIN: 30, PTS: 30 }, season, ['PTS'], [])).toBe(3)
   })
 
-  it('falls back to the night\'s own players until a full pool has played', () => {
-    const early = fullSeason(299)
+  it('uses the season pool from the first nights, however few have played', () => {
+    const early = fullSeason(40)
     const night = slate([line('a', { MIN: 20, PTS: 10 }), line('b', { MIN: 30, PTS: 30 })])
-    expect(slatePlayerValues(night, early).map(p => [p.player_id, p.z])).toEqual([['b', 1], ['a', -1]])
-    expect(gameZ({ MIN: 30, PTS: 30 }, early, ['PTS'], [])).toBeNull()
+    expect(slatePlayerValues(night, early).map(p => [p.player_id, p.z])).toEqual([['b', 3], ['a', -1]])
+  })
+
+  it('falls back to the night\'s own players while fewer than two have played', () => {
+    const opening = [seasonPlayer('only', 20), seasonPlayer('idle', 0, 0)]
+    const night = slate([line('a', { MIN: 20, PTS: 10 }), line('b', { MIN: 30, PTS: 30 })])
+    expect(slatePlayerValues(night, opening).map(p => [p.player_id, p.z])).toEqual([['b', 1], ['a', -1]])
+    expect(gameZ({ MIN: 30, PTS: 30 }, opening, ['PTS'], [])).toBeNull()
   })
 })

@@ -56,8 +56,9 @@ describe('zByGame', () => {
     expect(zByGame(log([game({ minutes: 0 })]), season).size).toBe(0)
   })
 
-  it('has no Z without the season list, or before a full pool has played', () => {
+  it('has no Z without the season list, or while fewer than two players have played', () => {
     expect(zByGame(log([game()]), undefined).size).toBe(0)
-    expect(zByGame(log([game()]), season.slice(0, 100)).size).toBe(0)
+    expect(zByGame(log([game()]), season.slice(0, 1)).size).toBe(0)
+    expect(zByGame(log([game()]), season.slice(0, 40)).size).toBe(1)
   })
 })

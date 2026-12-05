@@ -316,18 +316,14 @@ export function partitionByDataAvailability(players: Player[]): DataAvailability
 
 const seasonPoolCache = new WeakMap<Player[], Map<string, Player[]>>()
 
-/** Players with a game needed before the season pool is used: a full reference pool. */
-export const SEASON_POOL_MIN_PLAYERS = 300
-
 /**
  * The pool one game's line is scored against wherever a single night is shown
- * (box scores, the game log, the Daily Recap, the player report): the top of
- * the season's per-game ranking (equal weights, no filters) among players who
- * have played. A night's Z then does not depend on who else played that night.
+ * (box scores, the game log, the Daily Recap): the top of the season's per-game
+ * ranking (equal weights, no filters) among players who have played. A night's
+ * Z then does not depend on who else played that night.
  *
- * Empty until SEASON_POOL_MIN_PLAYERS players have played: in the first nights
- * of a season there is no season to measure against yet. Worked out once per
- * loaded list and reused.
+ * Empty while fewer than two players have played: there is nothing to measure
+ * against yet. Worked out once per loaded list and reused.
  */
 export function seasonReferencePool(seasonPlayers: Player[], categories: RankingCategory[] = DEFAULT_CATEGORIES,
                                     reverseCategories: Set<RankingCategory> = EMPTY_REVERSE): Player[] {
@@ -337,7 +333,7 @@ export function seasonReferencePool(seasonPlayers: Player[], categories: Ranking
   let pool = byKey.get(key)
   if (!pool) {
     const played = partitionByDataAvailability(seasonPlayers).available.filter(p => p.stats.gp > 0)
-    if (played.length < SEASON_POOL_MIN_PLAYERS) pool = []
+    if (played.length < 2) pool = []
     else {
       const weights = Object.fromEntries(categories.map(cat => [cat, 1])) as Record<RankingCategory, number>
       const config: RankingsConfig = { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }

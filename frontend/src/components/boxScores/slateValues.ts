@@ -34,9 +34,9 @@ function asPlayer(line: SlateLine): Player {
  *
  * A line is measured against the season's pool, the way a season line is: the
  * number then means the same on a three-game night and a full one, and is the
- * one the game log and the player report give that game. In the first nights
- * of a season, before that pool exists, the pool is the players who logged
- * minutes that night.
+ * one the game log and the player report give that game. Before two
+ * players have played this season the pool is the players who logged minutes
+ * that night.
  */
 export function slatePlayerValues(values: SlateValues, seasonPlayers: Player[]): SlatePlayerValue[] {
   const { categories } = values
@@ -58,7 +58,7 @@ export function slatePlayerValues(values: SlateValues, seasonPlayers: Player[]):
 
 /**
  * One game's Z against the season's pool: the number slatePlayerValues gives
- * that line. Null in the first nights of a season, before that pool exists.
+ * that line. Null before two players have played this season.
  */
 export function gameZ(stats: Record<string, number>, seasonPlayers: Player[], categories: string[], reverseCategories: string[]): number | null {
   if (categories.length === 0) return null

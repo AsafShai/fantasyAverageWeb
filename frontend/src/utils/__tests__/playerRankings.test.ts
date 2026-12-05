@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { seasonReferencePool, SEASON_POOL_MIN_PLAYERS, computePlayerRankings, getPlayerRankSummary, partitionByDataAvailability, scoreAgainstPool, DEFAULT_CATEGORIES as CATEGORIES } from '../playerRankings'
+import { seasonReferencePool, computePlayerRankings, getPlayerRankSummary, partitionByDataAvailability, scoreAgainstPool, DEFAULT_CATEGORIES as CATEGORIES } from '../playerRankings'
 import type { Player } from '../../types/api'
 import type { RankingsConfig } from '../playerRankings'
 
@@ -359,8 +359,10 @@ describe('seasonReferencePool', () => {
     expect(seasonReferencePool([...season, idle, ...unplayed], CATEGORIES)).toEqual(seasonReferencePool(season, CATEGORIES))
   })
 
-  it('is empty until a full pool of players has played', () => {
+  it('uses everyone who has played from the first nights, and is empty with fewer than two', () => {
     const unplayed = Array.from({ length: 50 }, (_, i) => makePlayer({ name: `zero${i}`, gp: 0, minutes: 0 }))
-    expect(seasonReferencePool([...full().slice(0, SEASON_POOL_MIN_PLAYERS - 1), ...unplayed], CATEGORIES)).toEqual([])
+    const early = full().slice(0, 40)
+    expect(seasonReferencePool([...early, ...unplayed], CATEGORIES)).toHaveLength(40)
+    expect(seasonReferencePool([early[0], ...unplayed], CATEGORIES)).toEqual([])
   })
 })

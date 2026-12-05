@@ -85,7 +85,7 @@ function gameStats(game: PlayerGameLogGame): Record<string, number> {
 /**
  * This player's Z for each game he played, measured against the season's pool:
  * the number the box score shows for that game. Empty without the season's
- * players and in the first nights of a season, before there is a season pool.
+ * players.
  */
 export function zByGame(data: PlayerGameLogResponse | undefined, seasonPlayers?: Player[] | null): Map<string, number> {
   const map = new Map<string, number>()
