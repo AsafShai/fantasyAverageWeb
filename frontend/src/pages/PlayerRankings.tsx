@@ -195,6 +195,18 @@ export default function PlayerRankings() {
     )
   }, [period, customRange, excludedPlayers])
 
+  const commitWeights = (next: Record<RankingCategory, number>) => {
+    setWeights(next)
+    // Gain columns disappear once every weight is 1. Drop a sort that was
+    // pointing at them in the same update, instead of from an effect.
+    const nextWeights = effectiveRankingWeights(categories, next)
+    const stillWeighted = categories.some(cat => nextWeights[cat] !== 1)
+    if (!stillWeighted && (sortCol === 'gain' || sortCol === 'gainZ')) {
+      setSortCol('totalZ')
+      setSortAsc(false)
+    }
+  }
+
   const handleReset = () => {
     setCalcMode('per_game')
     setDisplayMode('per_game')
@@ -205,7 +217,7 @@ export default function PlayerRankings() {
     setPositionsPicked([])
     setNbaTeams([])
     setFantasyTeam(null)
-    setWeights({ ...DEFAULT_WEIGHTS })
+    commitWeights({ ...DEFAULT_WEIGHTS })
     setDisplayLimit(null)
     setHiddenColumns([])
     setSliderResetKey(k => k + 1)
@@ -261,13 +273,6 @@ export default function PlayerRankings() {
     if (players.length > 0 && hasCalculated) recompute()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weights, calcMode])
-
-  useEffect(() => {
-    if (!weightsChanged && (sortCol === 'gain' || sortCol === 'gainZ')) {
-      setSortCol('totalZ')
-      setSortAsc(false)
-    }
-  }, [weightsChanged, sortCol])
 
   const sortedPlayers = useMemo(() => {
     if (!rankedPlayers.length) return []
@@ -364,7 +369,7 @@ export default function PlayerRankings() {
         isMyTeam={isMyTeam}
         categories={categories}
         weights={effectiveWeights}
-        onWeights={setWeights}
+        onWeights={commitWeights}
         sliderResetKey={sliderResetKey}
         playersLoaded={players.length}
         onReset={handleReset}
@@ -458,7 +463,7 @@ export default function PlayerRankings() {
           </div>
 
           <div className="pr-weights">
-            <WeightSliders key={sliderResetKey} categories={categories} initialWeights={effectiveWeights} onCommit={setWeights} />
+            <WeightSliders key={sliderResetKey} categories={categories} initialWeights={effectiveWeights} onCommit={commitWeights} />
           </div>
           <div className="pr-top-search">
             <PlayerSearchBox value={search} onChange={setSearch} className="pr-search" />

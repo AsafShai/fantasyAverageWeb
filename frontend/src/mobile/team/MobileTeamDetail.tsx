@@ -29,14 +29,15 @@ const pct3 = (v: number) => (v * 100).toFixed(2) + '%'
  */
 export default function MobileTeamDetail(p: MobileTeamDetailProps) {
   const t = p.team
+  const { tab, onTab } = p
   const pointsTonight = tonightPoints(t.live, t.tonight)
   const { hasTrades, isLoading, isError } = useTeamTrades(t.team.team_id)
   const showTrades = hasTrades && !isError
-  const tabs = showTrades ? TAB_OPTIONS : TAB_OPTIONS.filter(tab => tab.value !== 'trades')
+  const tabs = showTrades ? TAB_OPTIONS : TAB_OPTIONS.filter(option => option.value !== 'trades')
 
   useEffect(() => {
-    if (!isLoading && !showTrades && p.tab === 'trades') p.onTab('stats')
-  }, [isLoading, showTrades, p.tab, p.onTab])
+    if (!isLoading && !showTrades && tab === 'trades') onTab('stats')
+  }, [isLoading, showTrades, tab, onTab])
 
   return (
     <div className="mr-root mr-page mr-tm-page" data-testid="mobile-team-page">
