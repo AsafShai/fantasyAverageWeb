@@ -5,8 +5,9 @@ Scored the way the Player Rankings page scores (frontend utils/playerRankings):
 per-game counting stats as plain z-scores, percentages as attempt-weighted
 impact (pct - pool mean) * attempts per game, reverse categories negated, the
 total the mean across categories, and the reference pool the top 300 of a first
-pass. The pool is every player in the given logs who played enough of the
-window, so a stint's rank reads like a custom-range Player Rankings page.
+pass over the whole season: the mean and spread a z is measured against do not
+change with the dates. The rank is among the players who played enough of the
+window, scored the same way, so it reads like a custom-range Player Rankings page.
 """
 from typing import Optional
 
@@ -48,6 +49,8 @@ class StintValuer:
             np.add.at(sums, (np.array(rows), np.array(periods)), np.array(boxes))
         self.cum = np.concatenate([np.zeros((len(pool_logs), 1, len(keys) + 1)), np.cumsum(sums, axis=1)], axis=1)
         self._ref: dict[tuple[int, int], Optional[tuple]] = {}
+        self.last_period = n_periods - 1
+        self._season_ref: Optional[tuple] = None
 
     def _per_game(self, totals: np.ndarray, gp: np.ndarray, pct_means: Optional[np.ndarray] = None):
         """Per-category values for rows of window totals; percentages become
@@ -68,24 +71,45 @@ class StintValuer:
                 out[:, ci] = (pcts[:, ci] - pct_means[ci]) * out[:, ci]
         return out, pct_means
 
+    def _played(self, first: int, last: int):
+        """Window totals and games of the players who played enough of it."""
+        window = self.cum[:, last + 1] - self.cum[:, first]
+        gp = window[:, -1]
+        played = gp >= max(1.0, np.ceil(MIN_GP_SHARE * gp.max())) if len(gp) else gp > 0
+        return window[played], gp[played]
+
+    def _season(self):
+        """The season pool's mean pct, mean and spread per category: what every
+        stint is measured against, so a z means the same over any dates."""
+        if self._season_ref is None:
+            totals, gp = self._played(0, self.last_period)
+            ref = ()
+            if len(gp):
+                vals, _ = self._per_game(totals, gp)
+                z = _z(vals, vals.mean(axis=0), vals.std(axis=0)) * self.sign
+                if len(gp) > REFERENCE_POOL_SIZE:
+                    top = np.argsort(-z.mean(axis=1), kind='stable')[:REFERENCE_POOL_SIZE]
+                    totals, gp = totals[top], gp[top]
+                vals, pct_means = self._per_game(totals, gp)
+                ref = (pct_means, vals.mean(axis=0), vals.std(axis=0))
+            self._season_ref = ref
+        return self._season_ref or None
+
     def _reference(self, first: int, last: int):
         key = (first, last)
         if key in self._ref:
             return self._ref[key]
-        window = self.cum[:, last + 1] - self.cum[:, first]
-        gp = window[:, -1]
-        played = gp >= max(1.0, np.ceil(MIN_GP_SHARE * gp.max())) if len(gp) else gp > 0
-        totals, gp = window[played], gp[played]
+        totals, gp = self._played(first, last)
+        season = self._season()
         ref = None
-        if len(gp):
-            vals, _ = self._per_game(totals, gp)
-            z = _z(vals, vals.mean(axis=0), vals.std(axis=0)) * self.sign
-            if len(gp) > REFERENCE_POOL_SIZE:
-                top = np.argsort(-z.mean(axis=1), kind='stable')[:REFERENCE_POOL_SIZE]
-                totals, gp = totals[top], gp[top]
-            vals, pct_means = self._per_game(totals, gp)
-            mean, sd = vals.mean(axis=0), vals.std(axis=0)
+        if len(gp) and season is not None:
+            # Everyone who played the window, scored against the season's pool;
+            # the best 300 of them are who a stint is ranked among.
+            pct_means, mean, sd = season
+            vals, _ = self._per_game(totals, gp, pct_means)
             z = _z(vals, mean, sd) * self.sign
+            if len(gp) > REFERENCE_POOL_SIZE:
+                z = z[np.argsort(-z.mean(axis=1), kind='stable')[:REFERENCE_POOL_SIZE]]
             ref = (pct_means, mean, sd, np.sort(z.mean(axis=1)), np.sort(z, axis=0))
         self._ref[key] = ref
         return ref

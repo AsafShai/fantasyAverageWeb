@@ -41,3 +41,15 @@ def test_no_games_or_no_pool_is_unvalued():
     assert v.value(1, 5, 0, {}) is None
     assert v.value(5, 4, 1, {'PTS': 10.0}) is None  # never reached a roster lock
     assert StintValuer({}, CATS, set(), last_period=8).value(1, 5, 1, {'PTS': 10.0}) is None
+
+
+def test_z_is_against_the_season_pool_whatever_the_dates():
+    v = StintValuer(pool(), CATS, {'TO'}, last_period=8)
+    per_game = {'PTS': 35.0, 'REB': 5.0, 'TO': 2.0, 'FGM': 4.0, 'FGA': 8.0}
+    early = v.value(1, 5, 5, {k: 5 * x for k, x in per_game.items()})
+    late = v.value(6, 8, 3, {k: 3 * x for k, x in per_game.items()})
+    season = v.value(0, 8, 8, {k: 8 * x for k, x in per_game.items()})
+    # The same line a game scores the same over any dates: the mean and spread
+    # come from the season's pool, not from who played in the window.
+    assert early.z == late.z == season.z
+    assert early.cat_z == late.cat_z == season.cat_z

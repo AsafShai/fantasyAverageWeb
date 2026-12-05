@@ -169,8 +169,9 @@ export default function BoxScores() {
   const slateValues = useGetBoxSlateValuesQuery(date, { skip: !games?.length, pollingInterval: slateValuesPoll })
   const values = slateValues.data?.date === date ? slateValues.data : undefined
   const fantasyPlayers = values?.fantasy_players
-  // Z comes from the Player Rankings page's own code, so the two never disagree.
-  const ranked = useMemo(() => (values?.categories != null ? slatePlayerValues(values) : []), [values])
+  // Z comes from the Player Rankings page's own code, against the season's pool.
+  const seasonPlayers = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' }).data?.players
+  const ranked = useMemo(() => (values?.categories != null ? slatePlayerValues(values, seasonPlayers) : []), [values, seasonPlayers])
   const valueMap = useMemo(() => {
     const map = new Map<string, SlatePlayerValue>()
     for (const player of ranked) map.set(player.player_id, player)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { slatePlayerValues } from '../slateValues'
 import type { SlateLine, SlateValues } from '../../../types/boxScore'
+import type { Player } from '../../../types/api'
 
 function line(id: string, stats: Record<string, number>): SlateLine {
   return {
@@ -34,5 +35,20 @@ describe('slatePlayerValues', () => {
     const out = slatePlayerValues(slate([sloppy, careful], ['TO', 'FG%'], ['TO']))
     expect(out[0].player_id).toBe('a')
     expect(out[0].z).toBeCloseTo(1)
+  })
+
+  it('measures a night against the season pool when the season list is given', () => {
+    const seasonPlayer = (name: string, pts: number): Player => ({
+      player_name: name, pro_team: 'LAL', positions: ['G'], team_id: 0, status: 'FREEAGENT',
+      stats: { pts: pts * 10, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, fg_percentage: 0, ft_percentage: 0, three_pm: 0, minutes: 300, gp: 10, stats: { PTS: pts * 10 } },
+    })
+    // Season pool: 10 and 20 points a game, so mean 15 and spread 5.
+    const season = [seasonPlayer('x', 10), seasonPlayer('y', 20)]
+    const night = slate([line('a', { MIN: 20, PTS: 10 }), line('b', { MIN: 30, PTS: 30 })])
+    const out = slatePlayerValues(night, season)
+    // 30 points is 3 spreads over the season's mean, whoever else played that night.
+    expect(out.map(p => [p.player_id, p.z])).toEqual([['b', 3], ['a', -1]])
+    const alone = slatePlayerValues(slate([line('b', { MIN: 30, PTS: 30 })]), season)
+    expect(alone[0].z).toBe(3)
   })
 })

@@ -105,6 +105,9 @@ export default function PlayerRankings() {
     }
     return map
   }, [teams, latestMoves])
+  // Per-game z-scores are measured against the season's pool in every period.
+  const { data: seasonData } = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' }, { skip: period === 'season' })
+  const seasonPlayers = period === 'season' ? undefined : seasonData?.players
   const allPlayers = useMemo(() => playersData?.players ?? [], [playersData])
   const { available: players, excluded: excludedPlayers } = useMemo(
     () => partitionByDataAvailability(allPlayers),
@@ -187,7 +190,7 @@ export default function PlayerRankings() {
 
   const recompute = () => {
     const config: RankingsConfig = { calcMode, minGp, minMin, position: null, positions: [], weights: effectiveWeights }
-    const next = computePlayerRankings(players, config, categories, reverseCategories)
+    const next = computePlayerRankings(players, config, categories, reverseCategories, seasonPlayers)
     // Low-priority: if another slider tick (or anything urgent) comes in
     // while this 500-row re-render is in flight, React interrupts/discards
     // it instead of finishing it first — keeps the slider itself responsive.
@@ -220,7 +223,7 @@ export default function PlayerRankings() {
   useEffect(() => {
     if (players.length > 0 && hasCalculated) recompute()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weights, calcMode])
+  }, [weights, calcMode, seasonPlayers])
 
   const sortedPlayers = useMemo(() => {
     if (!rankedPlayers.length) return []

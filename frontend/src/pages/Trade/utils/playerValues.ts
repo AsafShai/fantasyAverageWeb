@@ -1,9 +1,11 @@
 import type { Player } from '../../../types/api';
 import {
   computePlayerRankings,
+  rankingReferencePool,
   scoreAgainstPool,
   DEFAULT_CATEGORIES,
   type RankingCategory,
+  type RankingsConfig,
 } from '../../../utils/playerRankings';
 
 /** A player's place among every player over the same dates, scored the way
@@ -35,13 +37,14 @@ export function buildTradeRankingContext(
   players: Player[],
   categories: RankingCategory[] = DEFAULT_CATEGORIES,
   reverseCategories: Set<RankingCategory> = new Set(),
+  seasonPlayers?: Player[] | null,
 ): TradeRankingContext & { values: Map<string, PlayerValue> } {
   const pool = rankingPool(players);
   const weights = Object.fromEntries(categories.map(c => [c, 1]));
-  const ranked = computePlayerRankings(
-    pool, { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }, categories, reverseCategories,
-  );
-  const referencePool = ranked.map(r => r.player);
+  const config: RankingsConfig = { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights };
+  const ranked = computePlayerRankings(pool, config, categories, reverseCategories, seasonPlayers);
+  // The season's pool whatever the period, so a z means the same in every window.
+  const referencePool = rankingReferencePool(pool, config, categories, reverseCategories, seasonPlayers);
   const values = ranked.length === 0
     ? new Map<string, PlayerValue>()
     : computePlayerValuesFromRanked(pool, ranked, referencePool, weights, categories, reverseCategories);
@@ -56,7 +59,7 @@ function computePlayerValuesFromRanked(
   categories: RankingCategory[],
   reverseCategories: Set<RankingCategory>,
 ): Map<string, PlayerValue> {
-  const inPool = new Set(referencePool.map(keyOf));
+  const inPool = new Set(ranked.map(r => keyOf(r.player)));
   const scored = [
     ...ranked.map(r => ({ player: r.player, z: r.totalZ })),
     ...pool

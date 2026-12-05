@@ -85,6 +85,8 @@ export const useTradeData = (
     isFetching: isFetchingAllPlayers,
     error: allPlayersError
   } = useGetAllPlayersQuery({ page: 1, limit: 1200, time_period: timePeriod, ...customParams });
+  // The season's players: the pool every period's z-scores are measured against.
+  const { data: seasonPlayersData } = useGetAllPlayersQuery({ page: 1, limit: 1200 });
 
   // Team category ranks over the same period as the player stats.
   const { data: summary } = useGetLeagueSummaryQuery();
@@ -122,8 +124,8 @@ export const useTradeData = (
   const tradeRankingBundle = useMemo(() => {
     const categories = allPlayersData?.categories?.length ? allPlayersData.categories : DEFAULT_CATEGORIES;
     const reverseCategories = new Set(allPlayersData?.reverse_categories ?? []);
-    return buildTradeRankingContext(allPlayersData?.players ?? [], categories, reverseCategories);
-  }, [allPlayersData]);
+    return buildTradeRankingContext(allPlayersData?.players ?? [], categories, reverseCategories, seasonPlayersData?.players);
+  }, [allPlayersData, seasonPlayersData]);
 
   const playerValue = useMemo(
     () => playerValueLookup(tradeRankingBundle.values),

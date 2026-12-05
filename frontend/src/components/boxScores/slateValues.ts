@@ -1,6 +1,6 @@
 import type { Player } from '../../types/api'
 import type { SlateLine, SlatePlayerValue, SlateValues } from '../../types/boxScore'
-import { computePlayerRankings, scoreAgainstPool, type RankingsConfig } from '../../utils/playerRankings'
+import { rankingReferencePool, scoreAgainstPool, type RankingsConfig } from '../../utils/playerRankings'
 
 /** A box-score line in the shape the Player Rankings page ranks: one game
  * played (none for a 0-minute line), its numbers in the generic stats dict. */
@@ -25,14 +25,14 @@ function asPlayer(line: SlateLine): Player {
 }
 
 /**
- * Every line's Z: the value the Player Rankings page gives that night, from
- * the page's own code and default settings (per game, no minimums, equal
- * weights). The pool is the players who logged minutes, as in the page's
- * night; a line outside it (0 minutes, or below the top 300) is scored
- * against it with scoreAgainstPool, as the page scores such a player.
- * Highest Z first.
+ * Every line's Z, by the Player Rankings page's own code and default settings
+ * (per game, no minimums, equal weights), measured against the season's pool:
+ * a night's line is scored like a season line, so the number means the same on
+ * a three-game night and a full one, and matches the player report's game Z.
+ * Until the season's players have loaded, the pool is the players who logged
+ * minutes that night. Highest Z first.
  */
-export function slatePlayerValues(values: SlateValues): SlatePlayerValue[] {
+export function slatePlayerValues(values: SlateValues, seasonPlayers?: Player[] | null): SlatePlayerValue[] {
   const { categories } = values
   if (categories.length === 0) return values.players.map(line => ({ ...line, z: 0 }))
   const reverse = new Set(values.reverse_categories)
@@ -41,17 +41,9 @@ export function slatePlayerValues(values: SlateValues): SlatePlayerValue[] {
 
   const players = values.players.map(asPlayer)
   const played = players.filter(p => p.stats.minutes > 0)
-  const ranked = computePlayerRankings(played, config, categories, reverse)
-  const pool = ranked.map(r => r.player)
-  const zOf = new Map(ranked.map(r => [r.player, r.totalZ]))
+  const pool = rankingReferencePool(played, config, categories, reverse, seasonPlayers)
 
   return values.players
-    .map((line, i) => {
-      const player = players[i]
-      const z = zOf.get(player) ?? (pool.length > 0
-        ? scoreAgainstPool(player, pool, 'per_game', weights, categories, reverse)
-        : 0)
-      return { ...line, z }
-    })
+    .map((line, i) => ({ ...line, z: pool.length > 0 ? scoreAgainstPool(players[i], pool, 'per_game', weights, categories, reverse) : 0 }))
     .sort((a, b) => b.z - a.z)
 }

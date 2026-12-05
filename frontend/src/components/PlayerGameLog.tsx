@@ -2,7 +2,7 @@ import { FoldTitle } from './FoldTitle'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { useGetNbaPlayerGamesQuery } from '../store/api/fantasyApi'
+import { useGetAllPlayersQuery, useGetNbaPlayerGamesQuery } from '../store/api/fantasyApi'
 import type { PlayerGameLogGame } from '../types/api'
 import { ZValue, FantasyTeamTag } from './boxScores/BoxScorePanel'
 import {
@@ -109,7 +109,9 @@ export default function PlayerGameLog({ playerId }: { playerId: string }) {
     () => (data?.games ?? []).filter((game) => game.season === data?.current_season),
     [data],
   )
-  const zs = useMemo(() => zByGame(data), [data])
+  // Every game's Z is measured against the season's pool, like the rankings.
+  const { data: season } = useGetAllPlayersQuery({ page: 1, limit: 1200 })
+  const zs = useMemo(() => zByGame(data, season?.players), [data, season])
   const avgZ = averageZ(shown, zs)
   const [sort, setSort] = useState<GameLogSort>(GAME_LOG_SORT_DEFAULT)
   const ordered = useMemo(() => sortGameLog(shown, zs, sort), [shown, zs, sort])

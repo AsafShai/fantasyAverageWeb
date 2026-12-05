@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  useGetAllPlayersQuery,
   useGetBoxSlateValuesQuery,
   useGetLeagueActivityQuery,
   useGetRankChangesQuery,
@@ -60,9 +61,13 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
   // Who was picked up when, for the best pickup of the night. If it fails the poster goes out without that block.
   const activity = useGetLeagueActivityQuery(undefined, { skip: hubWaiting || offNight })
 
+  // The season's players: every night Z on the poster is measured against
+  // their pool. If the list fails, the night's own players stand in.
+  const season = useGetAllPlayersQuery({ page: 1, limit: 1200 }, { skip: hubWaiting || offNight })
+
   const players = useMemo(
-    () => (slate.data?.categories != null ? slatePlayerValues(slate.data) : []),
-    [slate.data],
+    () => (slate.data?.categories != null ? slatePlayerValues(slate.data, season.data?.players) : []),
+    [slate.data, season.data],
   )
   const recap = useMemo(() => buildDailyRecap(offNight ? {
     rankings: [],
@@ -105,6 +110,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     || pending(surprises, !!night && !hubWaiting)
     || pending(slate, !!night && !hubWaiting)
     || pending(activity, !hubWaiting && !offNight)
+    || pending(season, !hubWaiting && !offNight)
   const label = recapNightLabel(
     offNight ? null : rankings.data?.actual_start_date,
     offNight ? null : rankings.data?.actual_end_date,

@@ -516,7 +516,7 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
   const summaries = new Map(DOSSIER_PERIODS.map((key) => {
     const bundle = input.periods.find((period) => period.key === key)
     const summary = bundle?.players?.length
-      ? getPlayerRankSummary(bundle.players, Number(input.playerId), categories, reverse)
+      ? getPlayerRankSummary(bundle.players, Number(input.playerId), categories, reverse, seasonPlayers)
       : null
     return [key, summary] as const
   }))

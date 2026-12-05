@@ -74,8 +74,9 @@ export function usePlayerProfileData(playerId: string, timePeriod: TimePeriod, c
       Number(playerId),
       rankCategories,
       new Set(periodPlayers.reverse_categories ?? []),
+      allPlayers?.players,
     )
-  }, [periodPlayers, playerId, rankCategories])
+  }, [periodPlayers, allPlayers, playerId, rankCategories])
 
   return {
     bio: bioQuery.data,

@@ -1,4 +1,4 @@
-import type { GameLogNightLine, PlayerGameLogGame, PlayerGameLogResponse } from '../types/api'
+import type { GameLogNightLine, Player, PlayerGameLogGame, PlayerGameLogResponse } from '../types/api'
 import type { SlateLine, SlateValues } from '../types/boxScore'
 import { slatePlayerValues } from '../components/boxScores/slateValues'
 
@@ -103,7 +103,7 @@ function slateLine(line: GameLogNightLine): SlateLine {
  * This player's box-score Z for each of his games: the Player Rankings value
  * of everyone who logged minutes that night, the same number the box score shows.
  */
-export function zByGame(data: PlayerGameLogResponse | undefined): Map<string, number> {
+export function zByGame(data: PlayerGameLogResponse | undefined, seasonPlayers?: Player[] | null): Map<string, number> {
   const map = new Map<string, number>()
   if (!data?.nights?.length || !data.categories?.length) return map
   const playerId = String(data.player_id)
@@ -116,7 +116,7 @@ export function zByGame(data: PlayerGameLogResponse | undefined): Map<string, nu
       reverse_categories: data.reverse_categories ?? [],
       players: night.players.map(slateLine),
     }
-    for (const line of slatePlayerValues(values)) {
+    for (const line of slatePlayerValues(values, seasonPlayers)) {
       if (line.player_id === playerId) map.set(line.game_id, line.z)
     }
   }
