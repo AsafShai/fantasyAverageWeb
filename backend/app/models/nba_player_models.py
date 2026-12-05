@@ -68,20 +68,9 @@ class PlayerGameLogGame(BaseModel):
     # None when that night's roster could not be read. A present object with
     # fantasy_team None means he was a free agent.
     fantasy: Optional[GameLogFantasy] = None
-
-
-class GameLogNightLine(BaseModel):
-    """One player who logged minutes that night, shaped for the box-score Z."""
-    player_id: str
-    game_id: str
-    name: str
-    position: str
-    stats: dict[str, float]
-
-
-class GameLogNight(BaseModel):
-    date: date
-    players: list[GameLogNightLine]
+    # The game keyed by category code, as a box-score line carries it. The page
+    # scores the game's Z from it, against the season's pool.
+    stats: dict[str, float] = {}
 
 
 class PlayerGameLogResponse(BaseModel):
@@ -90,9 +79,6 @@ class PlayerGameLogResponse(BaseModel):
     games: list[PlayerGameLogGame]
     categories: list[str] = []
     reverse_categories: list[str] = []
-    # Every minutes-played line on the nights in `games`, so the page can
-    # score the same Z the box score shows for that night.
-    nights: list[GameLogNight] = []
 
 
 class PlayerSeasonLine(BaseModel):

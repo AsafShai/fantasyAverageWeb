@@ -223,6 +223,12 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
         </div>
       </details>
 
+      {p.period === 'last_night' && (
+        <p className="mr-meta" data-testid="last-night-note">
+          Z here compares that night's players with each other. Box Scores measures the same game against the season.
+        </p>
+      )}
+
       {p.period === 'custom' && p.customRange && (
         <CoverageNotice
           requestedStart={p.customRange.start}

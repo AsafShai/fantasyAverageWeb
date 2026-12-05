@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computePlayerRankings, getPlayerRankSummary, partitionByDataAvailability, scoreAgainstPool, DEFAULT_CATEGORIES as CATEGORIES } from '../playerRankings'
+import { seasonReferencePool, computePlayerRankings, getPlayerRankSummary, partitionByDataAvailability, scoreAgainstPool, DEFAULT_CATEGORIES as CATEGORIES } from '../playerRankings'
 import type { Player } from '../../types/api'
 import type { RankingsConfig } from '../playerRankings'
 
@@ -333,5 +333,36 @@ describe('getPlayerRankSummary', () => {
     const players = [withId(makePlayer({ name: 'A' }), 1), withId(makePlayer({ name: 'B', gp: 0 }), 2)]
     expect(getPlayerRankSummary(players, 99, CATEGORIES)).toBeNull()
     expect(getPlayerRankSummary(players, 2, CATEGORIES)).toBeNull()
+  })
+})
+
+describe('seasonReferencePool', () => {
+  const full = () => Array.from({ length: 320 }, (_, i) => makePlayer({ name: `p${i}`, pts: 5 + i }))
+  const weights = Object.fromEntries(CATEGORIES.map(cat => [cat, 1]))
+  const config: RankingsConfig = { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }
+
+  it('is the season ranking of players who have played, worked out once per list', () => {
+    const season = full()
+    const ranked = computePlayerRankings(season, config, CATEGORIES)
+    const pool = seasonReferencePool(season, CATEGORIES)
+    expect(pool).toHaveLength(300)
+    expect(pool).toEqual(ranked.map(r => r.player))
+    expect(seasonReferencePool(season, CATEGORIES)).toBe(pool)
+    // A line from that pool scores what the season view gives it.
+    expect(scoreAgainstPool(ranked[0].player, pool, 'per_game', weights, CATEGORIES)).toBeCloseTo(ranked[0].totalZ)
+  })
+
+  it('leaves out players with no data and players with no games', () => {
+    const season = full()
+    const idle = { ...makePlayer({ name: 'idle', pts: 99 }), has_data: false }
+    const unplayed = Array.from({ length: 50 }, (_, i) => makePlayer({ name: `zero${i}`, pts: 0, gp: 0, minutes: 0 }))
+    expect(seasonReferencePool([...season, idle, ...unplayed], CATEGORIES)).toEqual(seasonReferencePool(season, CATEGORIES))
+  })
+
+  it('uses everyone who has played from the first nights, and is empty with fewer than two', () => {
+    const unplayed = Array.from({ length: 50 }, (_, i) => makePlayer({ name: `zero${i}`, gp: 0, minutes: 0 }))
+    const early = full().slice(0, 40)
+    expect(seasonReferencePool([...early, ...unplayed], CATEGORIES)).toHaveLength(40)
+    expect(seasonReferencePool([early[0], ...unplayed], CATEGORIES)).toEqual([])
   })
 })
