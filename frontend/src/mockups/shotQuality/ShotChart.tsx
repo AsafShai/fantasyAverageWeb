@@ -23,13 +23,13 @@ const insideArc = [
   `L${px(50 - CORNER_X)} 0`, 'Z',
 ].join(' ')
 
-/** Tint by FG% minus league FG% in the zone: red below, blue above, grey near even. */
+/** Shot-chart convention: red = hot (above league FG% in the zone), blue = cold, grey near even. */
 function tint(diff: number): string {
-  if (diff <= -6) return 'fill-red-200 dark:fill-red-900/60'
-  if (diff <= -2) return 'fill-red-100 dark:fill-red-950/60'
+  if (diff <= -6) return 'fill-blue-200 dark:fill-blue-900/60'
+  if (diff <= -2) return 'fill-blue-100 dark:fill-blue-950/60'
   if (diff < 2) return 'fill-gray-100 dark:fill-gray-800'
-  if (diff < 6) return 'fill-blue-100 dark:fill-blue-950/60'
-  return 'fill-blue-200 dark:fill-blue-900/60'
+  if (diff < 6) return 'fill-red-100 dark:fill-red-950/60'
+  return 'fill-red-200 dark:fill-red-900/60'
 }
 
 export default function ShotChart() {
@@ -87,8 +87,8 @@ export default function ShotChart() {
       <figcaption className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400">
         <span><i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-gray-700 dark:bg-gray-200 align-[0px]" />made</span>
         <span><i className="mr-1.5 inline-block h-2 w-2 rounded-full border border-gray-500 align-[0px]" />missed</span>
-        <span><i className="mr-1.5 inline-block h-2.5 w-3 rounded-sm bg-red-200 dark:bg-red-900/60 align-[-1px]" />below league in the zone</span>
-        <span><i className="mr-1.5 inline-block h-2.5 w-3 rounded-sm bg-blue-200 dark:bg-blue-900/60 align-[-1px]" />above</span>
+        <span><i className="mr-1.5 inline-block h-2.5 w-3 rounded-sm bg-red-200 dark:bg-red-900/60 align-[-1px]" />hot (above league in the zone)</span>
+        <span><i className="mr-1.5 inline-block h-2.5 w-3 rounded-sm bg-blue-200 dark:bg-blue-900/60 align-[-1px]" />cold</span>
         <span>Labels: his FG% this season, makes/attempts below (rim {sub('rim')}).</span>
       </figcaption>
     </figure>
