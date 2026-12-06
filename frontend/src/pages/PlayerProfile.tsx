@@ -18,6 +18,8 @@ import PlayerLeagueHistoryCard from '../components/leagueHistory/PlayerLeagueHis
 import { backLabel, usePlayerProfileData } from '../hooks/usePlayerProfileData'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { FoldTitle } from '../components/FoldTitle'
+import InjuryBadge from '../components/InjuryBadge'
+import { usePlayerInjuryStatus } from '../hooks/usePlayerInjuryStatus'
 import { useMobileRedesign } from '../mobile/flag'
 import { useMyTeam } from '../context/MyTeamContext'
 import { tradeLinkForPlayer } from '../mobile/player/tradePreset'
@@ -80,9 +82,10 @@ const PlayerProfileDesktop = () => {
   const {
     bio, bioError, bioLoading,
     statsResponse, statsError, statsLoading, statsFetching,
-    allPlayers, allPlayersLoading, fantasyEntry, periodPlayersFetching,
+    allPlayers, allPlayersLoading, fantasyEntry, nbaTeamId, periodPlayersFetching,
     apiCategories, rankCategories, rankSummary, periodLabel,
   } = usePlayerProfileData(playerId, timePeriod, customRange)
+  const injury = usePlayerInjuryStatus(bio?.display_name)
 
   if (!playerId) return <ErrorMessage message="Missing player id" />
   if (bioLoading) return <LoadingSpinner />
@@ -128,9 +131,18 @@ const PlayerProfileDesktop = () => {
             ) : null}
           </h1>
           <p className="text-gray-700 dark:text-gray-300 text-lg mb-2">
-            {bio.team} ({bio.team_abbr}) · {bio.position}
+            {nbaTeamId ? (
+              <Link to={`/nba-teams?team=${encodeURIComponent(nbaTeamId)}`} className="text-blue-600 dark:text-blue-400 hover:underline">
+                {bio.team} ({bio.team_abbr})
+              </Link>
+            ) : (
+              <>{bio.team} ({bio.team_abbr})</>
+            )}
+            {' · '}
+            {fantasyEntry?.positions?.length ? fantasyEntry.positions.join('/') : bio.position}
           </p>
           <div className="mb-3 flex flex-wrap items-center gap-2">
+            {injury && <InjuryBadge status={injury} className="px-2 py-0.5 text-xs" />}
             {fantasyEntry && (<>
               {fantasyEntry.status === 'ONTEAM' && fantasyEntry.fantasy_team_name ? (
                 <Link

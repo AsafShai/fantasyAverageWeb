@@ -40,6 +40,7 @@ describe('RosterDayContent', () => {
     )
     const rows = screen.getAllByTestId('roster-day-row')
     expect(rows.map((r) => within(r).getByRole('link').textContent)).toEqual(['Jarace Walker', 'Zach Edey'])
+    expect(rows[0].querySelector('img')).toHaveAttribute('src', expect.stringContaining('/full/1.png'))
   })
 
   it('lists the roster in lineup order with tags, FG% and starter-only totals', () => {
