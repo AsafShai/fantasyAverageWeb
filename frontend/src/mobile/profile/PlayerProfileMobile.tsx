@@ -9,10 +9,11 @@ import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { backLabel, usePlayerProfileData } from '../../hooks/usePlayerProfileData'
+import { usePlayerInjuryStatus } from '../../hooks/usePlayerInjuryStatus'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { tradeLinkForPlayer } from '../player/tradePreset'
-import { Card, DataTable, Segmented, type Column } from '../ui'
+import { Card, DataTable, Segmented, StatusPill, type Column } from '../ui'
 import TimeFrameChips from './TimeFrameChips'
 import FantasyValueCard from './FantasyValueCard'
 import TrendsCard from './TrendsCard'
@@ -66,6 +67,7 @@ export default function PlayerProfileMobile() {
 
   const { teams, myTeamId } = useMyTeam()
   const d = usePlayerProfileData(playerId, timePeriod, customRange)
+  const injury = usePlayerInjuryStatus(d.bio?.display_name)
 
   const handleBack = () => {
     if (from) navigate(from)
@@ -77,7 +79,7 @@ export default function PlayerProfileMobile() {
   if (d.bioLoading) return <LoadingSpinner />
   if (d.bioError || !d.bio) return <ErrorMessage message={getErrorMessage(d.bioError, 'Failed to load player')} />
 
-  const { bio, fantasyEntry, statsResponse } = d
+  const { bio, fantasyEntry, nbaTeamId, statsResponse } = d
   const stats = (perGame === 'pg' ? statsResponse?.averages : statsResponse?.totals) as StatLine | undefined
   const hasData = Boolean(statsResponse?.has_data && stats)
 
@@ -117,8 +119,17 @@ export default function PlayerProfileMobile() {
             {bio.jersey_number ? <span className="mr-pp-num"> #{bio.jersey_number}</span> : null}
           </h1>
           <span className="mr-meta">
-            {bio.team} ({bio.team_abbr}) · {bio.position}
+            {nbaTeamId ? (
+              <Link to={`/nba-teams?team=${encodeURIComponent(nbaTeamId)}`} className="mr-pp-team">
+                {bio.team} ({bio.team_abbr})
+              </Link>
+            ) : (
+              <>{bio.team} ({bio.team_abbr})</>
+            )}
+            {' · '}
+            {fantasyEntry?.positions?.length ? fantasyEntry.positions.join('/') : bio.position}
           </span>
+          {injury && <StatusPill status={injury} />}
           {fantasyEntry &&
             (fantasyEntry.status === 'ONTEAM' && fantasyEntry.fantasy_team_name ? (
               <Link to={`/team/${fantasyEntry.team_id}`} className="mr-pp-badge mr-pp-owner">

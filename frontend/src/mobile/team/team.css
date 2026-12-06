@@ -213,7 +213,9 @@
 .mr-tm-table .mr-t tbody th.mr-pin a,
 .mr-tm-table .mr-t tbody th.mr-pin button { font-weight: 600; }
 .mr-tm-namecell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.25; }
-.mr-tm-namecell > span:first-child { overflow-wrap: anywhere; }
+.mr-tm-face { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; }
+.mr-tm-face > a, .mr-tm-face > button, .mr-tm-face > span:not(.mr-tm-inj):not(.mr-pill) { min-width: 0; overflow-wrap: anywhere; }
+.mr-tm-face > .mr-tm-inj, .mr-tm-face > .mr-pill { flex-shrink: 0; }
 .mr-tm-tags { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .mr-t tr.mr-lit td, .mr-t tr.mr-lit th { background: var(--mr-row-me); }
 .mr-t tr.mr-muted td { color: var(--mr-faint); }

@@ -330,7 +330,8 @@ button.mr-tab { border: none; background: none; padding: 0; cursor: pointer; fon
 
 /* ── player sheet (step 3) ── */
 .mr-ps-head { align-items: flex-start; }
-.mr-ps-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mr-ps-id { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.mr-ps-who { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .mr-ps-badge {
   flex-shrink: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 8px; text-decoration: none;
