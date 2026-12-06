@@ -190,6 +190,14 @@ test('Team Detail: shares the team report card', async ({ page }) => {
   expect(height).toBeGreaterThan(400)
 })
 
+/** Pick a name from a trade side's player menu, then add them. */
+async function addTradePlayer(page: Page, side: number, name: string) {
+  const pickers = page.getByRole('button', { name: 'Select a player to add...' })
+  await pickers.nth(side).click()
+  await page.getByRole('option', { name: new RegExp(name) }).click()
+  await page.getByRole('button', { name: 'Add', exact: true }).nth(side).click()
+}
+
 test('Trade Analyzer: Share appears once both sides have players', async ({ page }) => {
   await page.goto('/trade')
   const teamSelects = page.locator('select:has(option:text-is("Choose a team..."))')
@@ -197,12 +205,8 @@ test('Trade Analyzer: Share appears once both sides have players', async ({ page
   await teamSelects.nth(1).selectOption('2')
   await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
 
-  const playerSelects = page.locator('select:has(option:text-is("Select a player to add..."))')
-  const addButtons = page.getByRole('button', { name: 'Add', exact: true })
-  await playerSelects.nth(0).selectOption('Alpha Star')
-  await addButtons.nth(0).click()
-  await playerSelects.nth(1).selectOption('Gamma Guard')
-  await addButtons.nth(1).click()
+  await addTradePlayer(page, 0, 'Alpha Star')
+  await addTradePlayer(page, 1, 'Gamma Guard')
 
   await page.getByRole('button', { name: 'Share', exact: true }).scrollIntoViewIfNeeded()
   const dialog = await openShareMenu(page)
@@ -222,12 +226,8 @@ test('Trade Analyzer: each traded player shows his rank and z-score, and the com
   const teamSelects = page.locator('select:has(option:text-is("Choose a team..."))')
   await teamSelects.nth(0).selectOption('1')
   await teamSelects.nth(1).selectOption('2')
-  const playerSelects = page.locator('select:has(option:text-is("Select a player to add..."))')
-  const addButtons = page.getByRole('button', { name: 'Add', exact: true })
-  await playerSelects.nth(0).selectOption('Alpha Star')
-  await addButtons.nth(0).click()
-  await playerSelects.nth(1).selectOption('Gamma Guard')
-  await addButtons.nth(1).click()
+  await addTradePlayer(page, 0, 'Alpha Star')
+  await addTradePlayer(page, 1, 'Gamma Guard')
 
   // 24 players in the pool; Alpha Star's line is the best of them.
   await expect(page.getByTitle(/^Rank 1 of 24 players/)).toBeVisible()

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import type { CustomDateRange, Player, Team, TimePeriod } from '../../../types/api';
 import type { TradeMode } from '../../../hooks/useTradeState';
 import { enumParam, useUrlState, type UrlSchema } from '../../../hooks/useUrlState';
@@ -54,7 +54,12 @@ export interface TradeMobileProps {
   isFetchingFreeAgents: boolean;
   freeAgentsError: unknown;
   playerValue?: PlayerValueLookup;
+  equalPlayerValue?: PlayerValueLookup;
+  weightsAdjusted?: boolean;
+  weightKey?: string;
+  weights?: Record<string, number>;
   tradeRanking?: TradeRankingContext;
+  weightsPanel?: ReactNode;
 }
 
 /**
@@ -64,7 +69,7 @@ export interface TradeMobileProps {
  * comparison and a sticky Avg Z summary.
  */
 export function TradeMobile(props: TradeMobileProps) {
-  const { tradeMode, viewMode, playerValue, tradeRanking } = props;
+  const { tradeMode, viewMode, playerValue, equalPlayerValue, weightsAdjusted, weightKey, weights, tradeRanking, weightsPanel } = props;
   const [{ side }, setUrl] = useUrlState(SIDE_SCHEMA);
   useEffect(() => { ensureMobileFonts(); }, []);
 
@@ -78,6 +83,10 @@ export function TradeMobile(props: TradeMobileProps) {
     tradeMode,
     periodLabel: props.periodLabel,
     playerValue,
+    equalPlayerValue,
+    weightsAdjusted,
+    weightKey,
+    weights,
     tradeRanking,
   };
   const countA = props.selectedA.length;
@@ -107,6 +116,7 @@ export function TradeMobile(props: TradeMobileProps) {
         customRange={props.customRange}
         onCustomRangeChange={props.setCustomRange}
       />
+      {weightsPanel}
       <Segmented
         label="Side"
         value={side}

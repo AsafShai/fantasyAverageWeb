@@ -30,14 +30,15 @@ function rankingPool(players: Player[]) {
   return players.filter(p => p.has_data !== false && p.stats.gp > 0);
 }
 
-/** Reference pool and per-player values for Trade Analyzer (Player Rankings baseline). */
+/** Reference pool and per-player values for Trade Analyzer.
+ * `weights` defaults to 1 for every category (the Player Rankings baseline). */
 export function buildTradeRankingContext(
   players: Player[],
   categories: RankingCategory[] = DEFAULT_CATEGORIES,
   reverseCategories: Set<RankingCategory> = new Set(),
+  weights: Record<RankingCategory, number> = Object.fromEntries(categories.map(c => [c, 1])),
 ): TradeRankingContext & { values: Map<string, PlayerValue> } {
   const pool = rankingPool(players);
-  const weights = Object.fromEntries(categories.map(c => [c, 1]));
   const ranked = computePlayerRankings(
     pool, { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }, categories, reverseCategories,
   );

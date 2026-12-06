@@ -4,12 +4,14 @@ import { useSheetHistory } from './useSheetHistory'
 export interface SelectOption<T extends string> {
   value: T
   label: string
-  /** Optional small image before the label (a team logo). */
+  /** Optional small image before the label (a team logo, or a player headshot). */
   image?: string
+  /** Crop `image` as a circular headshot. Logos stay rectangular. */
+  roundImage?: boolean
 }
 
-function OptionImage({ src }: { src: string }) {
-  return <img className="mr-opt-img" src={src} alt="" width={24} height={24} loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
+function OptionImage({ src, round }: { src: string; round?: boolean }) {
+  return <img className={`mr-opt-img${round ? ' mr-opt-img-round' : ''}`} src={src} alt="" width={24} height={24} loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
 }
 
 interface SelectSheetProps<T extends string> {
@@ -42,7 +44,7 @@ export function SelectSheet<T extends string>({ label, options, value, onChange,
         aria-label={`${label}: ${display ?? current?.label ?? ''}`}
         onClick={sheet.show}
       >
-        {display === undefined && current?.image && <OptionImage key={current.image} src={current.image} />}
+        {display === undefined && current?.image && <OptionImage key={current.image} src={current.image} round={current.roundImage} />}
         <span className="mr-select-label">{display ?? current?.label ?? label}</span>
         <span className="mr-caret" aria-hidden="true">▾</span>
       </button>
@@ -65,7 +67,7 @@ export function SelectSheet<T extends string>({ label, options, value, onChange,
                 sheet.hide()
               }}
             >
-              {o.image && <OptionImage src={o.image} />}
+              {o.image && <OptionImage src={o.image} round={o.roundImage} />}
               {o.label}
             </button>
           ))}

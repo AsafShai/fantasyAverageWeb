@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Player } from '../../../../types/api';
 import { computePlayerRankings, DEFAULT_CATEGORIES } from '../../../../utils/playerRankings';
-import { averageZ, computePlayerValues, playerValueLookup } from '../playerValues';
+import { averageZ, buildTradeRankingContext, computePlayerValues, playerValueLookup } from '../playerValues';
 
 // Player i gets a stat line that grows with i, so a higher index is a better player.
 const player = (i: number, overrides: Partial<Player> = {}): Player => {
@@ -75,6 +75,28 @@ describe('computePlayerValues', () => {
 
   it('returns nothing for an empty pool', () => {
     expect(computePlayerValues([]).size).toBe(0);
+  });
+
+  it('raises a scorer relative to a free-throw specialist when FT% is punted', () => {
+    const shooter = player(10, {
+      player_name: 'Shooter',
+      player_id: 1,
+      stats: { ...player(10).stats, pts: 32 * 10, ft_percentage: 0.5, fta: 4 * 10 },
+    });
+    const specialist = player(10, {
+      player_name: 'Specialist',
+      player_id: 2,
+      stats: { ...player(10).stats, pts: 8 * 10, ft_percentage: 0.95, fta: 8 * 10 },
+    });
+    const players = [...Array.from({ length: 8 }, (_, i) => player(i + 20)), shooter, specialist];
+    const even = playerValueLookup(computePlayerValues(players));
+    const puntedWeights = Object.fromEntries(DEFAULT_CATEGORIES.map(cat => [cat, cat === 'FT%' ? 0 : 1]));
+    const punted = playerValueLookup(
+      buildTradeRankingContext(players, DEFAULT_CATEGORIES, new Set(), puntedWeights).values,
+    );
+    const evenGap = even(shooter)!.z - even(specialist)!.z;
+    const puntedGap = punted(shooter)!.z - punted(specialist)!.z;
+    expect(puntedGap).toBeGreaterThan(evenGap);
   });
 });
 
