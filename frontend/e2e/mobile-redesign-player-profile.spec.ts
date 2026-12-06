@@ -35,7 +35,7 @@ test.describe('phone player profile', () => {
 
     // header
     await expect(page.getByRole('heading', { level: 1, name: /Donovan Mitchell #45/ })).toBeVisible()
-    await expect(page.getByText('Cleveland Cavaliers (CLE) · Guard')).toBeVisible()
+    await expect(page.getByText('Cleveland Cavaliers (CLE) · PG/SG')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Rostered by Trust the process' })).toHaveAttribute('href', '/team/1')
 
     // bio folded, opens on tap

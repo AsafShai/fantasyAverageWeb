@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useGetAllPlayersQuery, useGetNbaPlayerQuery, useGetNbaPlayerStatsQuery } from '../store/api/fantasyApi'
+import { useGetAllPlayersQuery, useGetNbaPlayerQuery, useGetNbaPlayerStatsQuery, useGetNbaTeamsListQuery } from '../store/api/fantasyApi'
 import type { CustomDateRange, TimePeriod } from '../types/api'
 import { orderCategories } from '../utils/statOrder'
 import { DEFAULT_CATEGORIES, getPlayerRankSummary } from '../utils/playerRankings'
@@ -50,6 +50,12 @@ export function usePlayerProfileData(playerId: string, timePeriod: TimePeriod, c
   // already warm in the RTK Query cache rather than a fresh fetch.
   const { data: allPlayers, isLoading: allPlayersLoading } = useGetAllPlayersQuery({ page: 1, limit: 1200 })
   const fantasyEntry = allPlayers?.players.find((p) => p.player_id === Number(playerId))
+  const { data: nbaTeams } = useGetNbaTeamsListQuery(undefined, { skip: !playerId })
+  const nbaTeamId = useMemo(() => {
+    const abbr = bioQuery.data?.team_abbr
+    if (!abbr || !nbaTeams) return null
+    return nbaTeams.find((team) => team.abbreviation === abbr)?.team_id ?? null
+  }, [bioQuery.data?.team_abbr, nbaTeams])
 
   // Rank + z-score follow the page's time frame: the same players list Player
   // Rankings ranks for that period, ranked client-side the same way. On Full
@@ -88,6 +94,7 @@ export function usePlayerProfileData(playerId: string, timePeriod: TimePeriod, c
     allPlayers,
     allPlayersLoading,
     fantasyEntry,
+    nbaTeamId,
     periodPlayersFetching,
     apiCategories,
     rankCategories,
