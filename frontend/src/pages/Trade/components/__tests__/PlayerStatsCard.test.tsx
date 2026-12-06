@@ -5,6 +5,7 @@ import { PlayerStatsCard } from '../PlayerStatsCard';
 
 const player: Player = {
   player_name: 'Tyrese Haliburton',
+  player_id: 1630163,
   pro_team: 'IND',
   positions: ['PG'],
   team_id: 1,
@@ -20,10 +21,11 @@ const renderCard = (value?: { rank: number; of: number; z: number }) =>
 
 describe('PlayerStatsCard rank and z-score', () => {
   it('shows the rank and signed z-score next to games played', () => {
-    renderCard({ rank: 12, of: 412, z: 1.234 });
+    const { container } = renderCard({ rank: 12, of: 412, z: 1.234 });
     expect(screen.getByText('#12')).toHaveClass('bg-emerald-100');
     expect(screen.getByText('Z +1.23')).toBeInTheDocument();
     expect(screen.getByTitle(/Rank 12 of 412 players over these dates, Z-score \+1\.23/)).toBeInTheDocument();
+    expect(container.querySelector('img')).toHaveAttribute('src', expect.stringContaining('1630163'));
   });
 
   it('tones a low rank red and shows a negative z-score', () => {

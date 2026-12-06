@@ -835,6 +835,54 @@
     grid-template-columns: 1fr;
   }
 }
+/* Share image: the weights that are not 1, under the comparison. */
+.tc-share-weights {
+  margin: 10px 12px 2px;
+  padding: 8px 10px 9px;
+  border: 1px solid var(--sc-line, #e2e8f0);
+  border-radius: 10px;
+  background: var(--sc-raised, #f8fafc);
+}
+.tc-share-weights__title {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sc-muted, #64748b);
+}
+.tc-share-weights__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tc-share-weights__chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--sc-line, #e2e8f0);
+  background: var(--sc-bg, #ffffff);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.tc-share-weights__chip b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.tc-share-weights__chip.is-punt {
+  border-color: transparent;
+  background: var(--sc-bad, rgba(220, 38, 38, 0.13));
+  color: var(--sc-bad-fg, #b91c1c);
+}
+.tc-share-weights__note {
+  margin: 6px 0 0;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--sc-muted, #64748b);
+}
+
 /* Share image: the trade footer notes are longer, so they wrap onto lines. */
 .share-card--wide .tc-share-versus-wrap + .share-card__foot {
   flex-wrap: wrap;

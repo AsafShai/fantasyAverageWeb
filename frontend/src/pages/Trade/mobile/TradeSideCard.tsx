@@ -4,6 +4,8 @@ import { Card, SelectSheet } from '../../../mobile/ui';
 import LoadingSpinner from '../../../components/LoadingSpinner';
 import ErrorMessage from '../../../components/ErrorMessage';
 import PlayerNameLink from '../../../components/PlayerNameLink';
+import { PlayerHeadshot } from '../../../components/PlayerHeadshot';
+import { playerHeadshotUrl } from '../../../utils/nbaImages';
 import { getErrorMessage } from '../../../utils/errorMessage';
 import { getHeatmapColor, getTextColor } from '../../../utils/colorUtils';
 import { orderCategories } from '../../../utils/statOrder';
@@ -71,7 +73,10 @@ export function TradePlayerCard({ player, viewMode, value, onRemove }: {
   return (
     <article className="mr-trade-pcard">
       <div className="mr-card-head">
-        <PlayerNameLink name={player.player_name} playerId={player.player_id} className="mr-trade-pname" />
+        <span className="mr-trade-who">
+          <PlayerHeadshot playerId={player.player_id} size={32} />
+          <PlayerNameLink name={player.player_name} playerId={player.player_id} className="mr-trade-pname" />
+        </span>
         <button type="button" className="mr-trade-x" onClick={onRemove} aria-label={`Remove ${player.player_name}`} title="Remove player">✕</button>
       </div>
       <div className="mr-trade-pmeta">
@@ -132,7 +137,12 @@ export function TeamSideCard(props: TeamSideProps) {
     [teams, myTeamId, isMyTeam],
   );
   const available = players.filter((p) => !selectedPlayers.some((s) => s.player_name === p.player_name));
-  const playerOptions = available.map((p) => ({ value: p.player_name, label: pickLabel(p, viewMode, pendingKeys) }));
+  const playerOptions = available.map((p) => ({
+    value: p.player_name,
+    label: pickLabel(p, viewMode, pendingKeys),
+    image: p.player_id != null ? playerHeadshotUrl(p.player_id) : undefined,
+    roundImage: p.player_id != null,
+  }));
 
   return (
     <Card title={title} action={selectedTeam ? <span className="mr-meta">{players.length} players available</span> : undefined}>
@@ -253,6 +263,7 @@ export function FreeAgentSideCard({ players, selectedPlayers, onPlayerSelect, on
               {results.map((p) => (
                 <li key={p.player_name}>
                   <button type="button" className="mr-trade-result" onClick={() => { onPlayerSelect(p); setTerm(''); }}>
+                    <PlayerHeadshot playerId={p.player_id} size={32} />
                     <span className="mr-trade-result-main">
                       <b>{p.player_name}</b> <span className="mr-meta">({p.positions.join('/')})</span>
                       <span className="mr-meta mr-trade-result-line">
