@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import type { PlayerMatchup, RosterDayGame, RosterDayPlayer, TimePeriod } from '../../types/api'
 import PlayerNameLink from '../../components/PlayerNameLink'
+import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { MatchupExpandPanel } from '../../components/MatchupDisplay'
 import DateRangePicker, { CoverageNotice } from '../../components/DateRangePicker'
 import ErrorMessage from '../../components/ErrorMessage'
@@ -19,15 +20,12 @@ const MATCHUP_SHEET_ID = 'team-matchup'
 function NameCell({ name, id, status, tags }: { name: string; id?: number | null; status?: string | null; tags?: ReactNode }) {
   return (
     <span className="mr-tm-namecell">
-      <span>
+      <span className="mr-tm-face">
+        <PlayerHeadshot playerId={id} size={26} />
         <PlayerNameLink name={name} playerId={id} />
+        <InjuryMark status={status} />
       </span>
-      {(status || tags) && (
-        <span className="mr-tm-tags">
-          <InjuryMark status={status} />
-          {tags}
-        </span>
-      )}
+      {tags && <span className="mr-tm-tags">{tags}</span>}
     </span>
   )
 }
@@ -183,6 +181,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
     const cls = [litId === pl.player_id && 'mr-lit', muted && 'mr-muted', onCourt && 'mr-on-court'].filter(Boolean).join(' ')
     return (
       <tr key={pl.player_id} className={cls || undefined} data-testid="roster-day-row">
+        <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
         <th scope="row" className="mr-pin">
           <NameCell
             name={pl.player_name}
@@ -196,7 +195,6 @@ function DailyRoster(p: MobileTeamDetailProps) {
             }
           />
         </th>
-        <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
         <td className="mr-l">{pl.positions.join('/')}</td>
         <td className="mr-l">{pl.pro_team}</td>
         <td className="mr-l">
@@ -296,8 +294,8 @@ function DailyRoster(p: MobileTeamDetailProps) {
             <table className="mr-t" data-testid="roster-day-table">
               <thead>
                 <tr>
-                  <Th label="PLAYER" pinned />
                   <Th label="SLOT" className="mr-l" />
+                  <Th label="PLAYER" pinned />
                   <Th label="POS" className="mr-l" />
                   <Th label="PRO" className="mr-l" />
                   <Th label="OPP" className="mr-l" />
@@ -308,8 +306,8 @@ function DailyRoster(p: MobileTeamDetailProps) {
                 {starterPlayers.map(renderDailyRow)}
                 {showStats && (
                   <tr className="mr-sum" data-testid="roster-day-totals">
-                    <th scope="row" className="mr-pin">Starters ({startersDayLabel(day)})</th>
-                    <td className="mr-l" colSpan={4}>
+                    <th scope="row" className="mr-pin" colSpan={2}>Starters ({startersDayLabel(day)})</th>
+                    <td className="mr-l" colSpan={3}>
                       {totals.games} {totals.games === 1 ? 'game' : 'games'}
                     </td>
                     {(totals.games
@@ -428,8 +426,8 @@ function StatsRoster(p: MobileTeamDetailProps) {
             <table className="mr-t">
               <thead>
                 <tr>
-                  <Th label="PLAYER" sortKey="player_name" pinned {...sortProps} />
                   <Th label="SLOT" sortKey="lineup_slot" className="mr-l" {...sortProps} />
+                  <Th label="PLAYER" sortKey="player_name" pinned {...sortProps} />
                   <th scope="col" className="mr-c">
                     <label className="mr-th-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       INCL
@@ -449,10 +447,10 @@ function StatsRoster(p: MobileTeamDetailProps) {
                   const matchup = p.matchupsPending ? undefined : p.matchups.get(pl.player_name)
                   return (
                     <tr key={`${pl.player_id ?? pl.player_name}-${i}`}>
+                      <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
                       <th scope="row" className="mr-pin">
                         <NameCell name={pl.player_name} id={pl.player_id} status={matchup?.injury_status} />
                       </th>
-                      <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
                       <td className="mr-c">
                         <input
                           type="checkbox"
@@ -481,10 +479,10 @@ function StatsRoster(p: MobileTeamDetailProps) {
                   )
                 })}
                 <tr className="mr-sum">
-                  <th scope="row" className="mr-pin">
+                  <th scope="row" className="mr-pin" colSpan={2}>
                     {p.showAverages ? 'Avg' : 'Total'} ({p.periodLabel})
                   </th>
-                  <td className="mr-l" colSpan={4}>
+                  <td className="mr-l" colSpan={3}>
                     {p.includedCount} players
                   </td>
                   {p.statColumns.map((c) => (
@@ -539,6 +537,7 @@ function ScheduleRoster(p: MobileTeamDetailProps) {
               return (
               <li key={pl.player_id ?? pl.player_name}>
                 {slotOf(pl.lineup_slot)}
+                <PlayerHeadshot playerId={pl.player_id} size={26} />
                 <PlayerNameLink name={pl.player_name} playerId={pl.player_id} />
                 {b2b ? <span className="mr-b2b-mark" title="Back-to-back game">B2B</span> : null}
                 <span className="mr-meta">
@@ -560,8 +559,8 @@ function ScheduleRoster(p: MobileTeamDetailProps) {
             <table className="mr-t">
               <thead>
                 <tr>
-                  <Th label="PLAYER" sortKey="player_name" pinned {...sortProps} />
                   <Th label="SLOT" sortKey="lineup_slot" className="mr-l" {...sortProps} />
+                  <Th label="PLAYER" sortKey="player_name" pinned {...sortProps} />
                   <Th label="POS" sortKey="positions" className="mr-l" {...sortProps} />
                   <Th label="PRO" sortKey="pro_team" className="mr-l" {...sortProps} />
                   {p.weekDays.map((d) => (
@@ -580,10 +579,10 @@ function ScheduleRoster(p: MobileTeamDetailProps) {
               <tbody>
                 {p.players.map((pl, i) => (
                   <tr key={`${pl.player_id ?? pl.player_name}-${i}`}>
+                    <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
                     <th scope="row" className="mr-pin">
                       <NameCell name={pl.player_name} id={pl.player_id} />
                     </th>
-                    <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
                     <td className="mr-l">{pl.positions.join('/')}</td>
                     <td className="mr-l">{pl.pro_team}</td>
                     {p.weekDays.map((d) => {
@@ -602,8 +601,8 @@ function ScheduleRoster(p: MobileTeamDetailProps) {
                   </tr>
                 ))}
                 <tr className="mr-sum">
-                  <th scope="row" className="mr-pin">Roster</th>
-                  <td className="mr-l" colSpan={3 + p.weekDays.length + 1}>
+                  <th scope="row" className="mr-pin" colSpan={2}>Roster</th>
+                  <td className="mr-l" colSpan={2 + p.weekDays.length + 1}>
                     {p.players.filter((x) => x.has_data !== false).length} players
                   </td>
                 </tr>

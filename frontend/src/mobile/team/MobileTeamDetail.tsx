@@ -13,18 +13,17 @@ import { useTeamTrades } from '../../components/team/useTeamTrades'
 import './team.css'
 
 const TAB_OPTIONS: { value: TeamTab; label: string }[] = [
-  { value: 'stats', label: 'Team Statistics' },
   { value: 'roster', label: 'Roster' },
   { value: 'slots', label: 'Slots & coverage' },
   { value: 'trades', label: 'Trades' },
+  { value: 'stats', label: 'Team Statistics' },
 ]
 
 const pct3 = (v: number) => (v * 100).toFixed(2) + '%'
 
 /**
- * Phone Team page (mobile redesign step 4): header card (rank · points ·
- * change since yesterday, category points, ESPN, Share) and three tabs:
- * Team Statistics / Roster (Daily · Stats · Schedule) / Slots & coverage.
+ * Phone Team page: header card, then Roster, Slots & coverage, Trades
+ * (only when this team has any), and Team Statistics last.
  * All state lives in TeamDetail; this only lays it out.
  */
 export default function MobileTeamDetail(p: MobileTeamDetailProps) {
@@ -36,7 +35,7 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
   const tabs = showTrades ? TAB_OPTIONS : TAB_OPTIONS.filter(option => option.value !== 'trades')
 
   useEffect(() => {
-    if (!isLoading && !showTrades && tab === 'trades') onTab('stats')
+    if (!isLoading && !showTrades && tab === 'trades') onTab('roster')
   }, [isLoading, showTrades, tab, onTab])
 
   return (
@@ -63,7 +62,7 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
 
       <ManagerHintsTeamSection teamId={t.team.team_id} layout="desktop" teamDetail={t} />
 
-      <Segmented label="Team page section" options={tabs} value={showTrades || p.tab !== 'trades' ? p.tab : 'stats'} onChange={p.onTab} />
+      <Segmented label="Team page section" options={tabs} value={showTrades || p.tab !== 'trades' ? p.tab : 'roster'} onChange={p.onTab} />
 
       {p.tab === 'stats' && (
         <>
