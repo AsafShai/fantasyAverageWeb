@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { Player } from '../types/api';
 import { useDebounce } from '../hooks/useDebounce';
+import { PlayerHeadshot } from './PlayerHeadshot';
 
 interface PlayerSearchInputProps {
   players: Player[];
@@ -98,8 +99,9 @@ export const PlayerSearchInput: React.FC<PlayerSearchInputProps> = ({
               className="p-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0"
               onClick={() => handleSelectPlayer(player)}
             >
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <PlayerHeadshot playerId={player.player_id} size={32} />
+                <div className="flex-1 min-w-0">
                   <div className="font-medium text-gray-900 text-sm">
                     {player.player_name}
                     <span className="ml-2 text-xs text-gray-500">

@@ -15,6 +15,9 @@ import TimePeriodSelector from '../../components/TimePeriodSelector';
 import { formatShort } from '../../utils/dateRange';
 import { useMobileRedesign } from '../../mobile/flag';
 import { TradeMobile } from './mobile/TradeMobile';
+import { TradeCategoryWeights } from './components/TradeCategoryWeights';
+import { usePersistedState } from '../../hooks/usePersistedState';
+import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRankings';
 
 const PERIOD_LABELS: Record<Exclude<TimePeriod, 'custom'>, string> = {
   season: 'Season',
@@ -24,11 +27,14 @@ const PERIOD_LABELS: Record<Exclude<TimePeriod, 'custom'>, string> = {
   last_30: 'Last 30 days',
 };
 
+const EVEN_WEIGHTS = Object.fromEntries(DEFAULT_CATEGORIES.map(cat => [cat, 1])) as Record<RankingCategory, number>;
+
 export const Trade: React.FC = () => {
   // Set by "Preview in Trade Analyzer" on a pending trade.
   const preset = (useLocation().state as { tradePreset?: TradePreset } | null)?.tradePreset ?? null;
   const [timePeriod, setTimePeriod] = useState<TimePeriod>('season');
   const [customRange, setCustomRange] = useState<CustomDateRange | null>(null);
+  const [savedWeights, setSavedWeights] = usePersistedState<Record<RankingCategory, number>>('playerRankings.weights', EVEN_WEIGHTS);
 
   const {
     teamA,
@@ -66,9 +72,11 @@ export const Trade: React.FC = () => {
     isFetchingFreeAgents,
     freeAgentsError,
     playerValue,
+    equalPlayerValue,
+    weightsAdjusted,
     tradeRanking,
     pendingIncoming,
-  } = useTradeData(teamA, teamB, tradeMode, timePeriod, customRange);
+  } = useTradeData(teamA, teamB, tradeMode, timePeriod, customRange, savedWeights);
 
   const sideA = useMemo(
     () => rosterWithPending(teamAData?.players, teamA ? pendingIncoming.get(teamA.team_id) ?? [] : []),
@@ -132,6 +140,15 @@ export const Trade: React.FC = () => {
     ? (customRange ? `${formatShort(customRange.start)} – ${formatShort(customRange.end)}` : 'Custom range')
     : PERIOD_LABELS[timePeriod];
 
+  const weightsPanel = (
+    <TradeCategoryWeights
+      categories={tradeRanking.categories}
+      weights={savedWeights}
+      onChange={setSavedWeights}
+    />
+  );
+  const weightKey = weightsAdjusted ? JSON.stringify(savedWeights) : '';
+
   if (mobile) {
     return (
       <TradeMobile
@@ -174,7 +191,12 @@ export const Trade: React.FC = () => {
         isFetchingFreeAgents={isFetchingFreeAgents}
         freeAgentsError={freeAgentsError}
         playerValue={playerValue}
+        equalPlayerValue={equalPlayerValue}
+        weightsAdjusted={weightsAdjusted}
+        weightKey={weightKey}
+        weights={savedWeights}
         tradeRanking={tradeRanking}
+        weightsPanel={weightsPanel}
       />
     );
   }
@@ -200,6 +222,8 @@ export const Trade: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:flex-wrap justify-center items-start gap-4 mb-4">
         <TimePeriodSelector value={timePeriod} onChange={setTimePeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
       </div>
+
+      <div className="mb-4">{weightsPanel}</div>
 
       {/* Trade Sections */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
@@ -268,6 +292,10 @@ export const Trade: React.FC = () => {
         viewMode={viewMode}
         tradeMode={tradeMode}
         playerValue={playerValue}
+        equalPlayerValue={equalPlayerValue}
+        weightsAdjusted={weightsAdjusted}
+        weightKey={weightKey}
+        weights={savedWeights}
         tradeRanking={tradeRanking}
         periodLabel={periodLabel}
         onViewModeChange={setViewMode}

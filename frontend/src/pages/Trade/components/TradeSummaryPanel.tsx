@@ -32,8 +32,16 @@ interface TradeSummaryPanelProps {
   tradeMode: TradeMode;
   /** Time window of the stats, e.g. "Season" or "Last 30 days"; shown on the share card. */
   periodLabel?: string;
-  /** Rank and z-score of each player, shown on the share card and averaged per side in the table. */
+  /** Rank and z-score of each player with the current category weights. */
   playerValue?: PlayerValueLookup;
+  /** The same lookup with every category at weight 1, for the share card. */
+  equalPlayerValue?: PlayerValueLookup;
+  /** True when any category weight is not 1. Shows the share-card choice. */
+  weightsAdjusted?: boolean;
+  /** Stable fingerprint of the weights, so the share image refreshes with them. */
+  weightKey?: string;
+  /** Current slider values. The share card lists the ones that are not 1. */
+  weights?: Record<string, number>;
   tradeRanking?: TradeRankingContext;
   /** When set, totals / per-game pills render in the comparison toolbar. */
   onViewModeChange?: (mode: 'totals' | 'averages') => void;
@@ -84,6 +92,10 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
   tradeMode,
   periodLabel = 'Season',
   playerValue,
+  equalPlayerValue,
+  weightsAdjusted = false,
+  weightKey = '',
+  weights,
   tradeRanking,
 }) => {
   const { myTeamId } = useMyTeam();
@@ -139,19 +151,19 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
   const shareRows = isTeamTrade
     ? tradeShareRows(playersB, playersA, viewMode, tradeRanking)
     : tradeShareRows(playersA, playersB, viewMode, tradeRanking);
-  const sharePlayers = (players: Player[]) => players.map(p => ({
+  const sharePlayers = (players: Player[], lookup?: PlayerValueLookup) => players.map(p => ({
     name: p.player_name,
     playerId: p.player_id,
-    value: playerValue?.(p),
+    value: lookup?.(p),
   }));
-  const shareSides: [TradeShareSide, TradeShareSide] = isTeamTrade
+  const shareSides = (lookup?: PlayerValueLookup): [TradeShareSide, TradeShareSide] => isTeamTrade
     ? [
-      { heading: `${teamAName} gets`, players: sharePlayers(playersB) },
-      { heading: `${teamBName} gets`, players: sharePlayers(playersA) },
+      { heading: `${teamAName} gets`, players: sharePlayers(playersB, lookup) },
+      { heading: `${teamBName} gets`, players: sharePlayers(playersA, lookup) },
     ]
     : [
-      { heading: `${teamAName} drops`, players: sharePlayers(playersA) },
-      { heading: `${teamAName} adds`, players: sharePlayers(playersB) },
+      { heading: `${teamAName} drops`, players: sharePlayers(playersA, lookup) },
+      { heading: `${teamAName} adds`, players: sharePlayers(playersB, lookup) },
     ];
   const mySide = !isTeamTrade || myTeamId === null ? null
     : teamA?.team_id === myTeamId ? 0 : teamB?.team_id === myTeamId ? 1 : null;
@@ -175,20 +187,25 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
                 <div className="tc-shell__title">{shareTitle}</div>
                 <div className="tc-shell__subtitle">
                   {periodLabel} · {viewModeLabel} · as of {formatAsOf()}
+                  {weightsAdjusted ? ' · your weights' : ''}
                 </div>
               </div>
               <ShareCardButton
                 title={isTeamTrade ? 'Trade Analysis' : 'Pickup Check'}
                 highlightOption={mySide !== null}
-                renderCard={({ dark, highlightMyTeam }) => (
+                adjustedWeightsOption={weightsAdjusted}
+                contentKey={`${periodLabel}|${viewMode}|${playersA.map(p => p.player_id).join(',')}|${playersB.map(p => p.player_id).join(',')}|${weightKey}`}
+                renderCard={({ dark, highlightMyTeam, adjustedWeights }) => (
                   <TradeShareCard
                     dark={dark}
                     title={shareTitle}
-                    subtitle={`${periodLabel} · ${viewModeLabel} · as of ${formatAsOf()}`}
-                    sides={shareSides}
+                    subtitle={`${periodLabel} · ${viewModeLabel} · as of ${formatAsOf()}${adjustedWeights ? ' · your weights' : ''}`}
+                    sides={shareSides(adjustedWeights ? playerValue : (equalPlayerValue ?? playerValue))}
                     rows={shareRows}
                     mode={viewMode}
                     highlightSide={highlightMyTeam ? mySide : null}
+                    adjustedWeights={adjustedWeights}
+                    weights={weights}
                   />
                 )}
               />

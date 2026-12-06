@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect, useTransition, useDeferredValue } from 'react'
 import { usePersistedState } from '../hooks/usePersistedState'
-import { useWeightDraft } from '../hooks/useWeightDraft'
 import { useGetAllPlayersQuery, useGetLatestMovesQuery, useGetTeamsListQuery } from '../store/api/fantasyApi'
+import { WeightSliders } from '../components/playerRankings/WeightSliders'
 import { useMyTeam } from '../context/MyTeamContext'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { FantasyTeamMenu } from '../components/playerRankings/FantasyTeamMenu'
@@ -702,41 +702,6 @@ function PlayerSearchBox({ value, onChange, className = '' }: { value: string; o
           </svg>
         </button>
       )}
-    </div>
-  )
-}
-
-// Owns slider drag state locally so ticking a slider only re-renders this
-// small subtree, not the parent (and its 500-row table). Only pushes a
-// debounced "settled" value up via onCommit, once per drag/toggle.
-function WeightSliders({ categories, initialWeights, onCommit }: {
-  categories: RankingCategory[]
-  initialWeights: Record<RankingCategory, number>
-  onCommit: (weights: Record<RankingCategory, number>) => void
-}) {
-  const { weights, isPunted, slide: handleSlide, togglePunt } = useWeightDraft(initialWeights, onCommit)
-
-  return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-      {categories.map(cat => (
-        <div key={cat} className={`flex items-center gap-2 p-2 rounded-lg border ${isPunted(cat) ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20' : 'border-gray-200 dark:border-gray-600'}`}>
-          <span className="text-xs font-semibold text-gray-700 dark:text-gray-300 w-8">{CATEGORY_LABELS[cat] ?? cat}</span>
-          <input
-            type="range" min={0} max={2} step={0.1}
-            value={isPunted(cat) ? 0 : weights[cat]}
-            disabled={isPunted(cat)}
-            onChange={e => handleSlide(cat, Number(e.target.value))}
-            className="flex-1 accent-blue-600"
-          />
-          <span className="text-xs text-gray-500 w-6">{isPunted(cat) ? '—' : weights[cat].toFixed(1)}</span>
-          <button
-            onClick={() => togglePunt(cat)}
-            className={`text-xs px-1.5 py-0.5 rounded font-medium ${isPunted(cat) ? 'bg-red-500 text-white' : 'bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300'}`}
-          >
-            {isPunted(cat) ? 'PUNT' : 'punt'}
-          </button>
-        </div>
-      ))}
     </div>
   )
 }

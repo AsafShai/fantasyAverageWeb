@@ -3,6 +3,8 @@ import { rowWinner, tradeShareCellLines, type TradeShareRow } from './shareCardF
 import { PlayerFace, TradeVersusRow, VersusHeaderRow } from '../../pages/Trade/components/TradeVersusRow'
 import { maxZGap, pillClassForLabel } from '../../pages/Trade/components/tradeVersusMath'
 import { CATEGORY_Z_NOTE, EVEN_Z_GAP } from '../../pages/Trade/utils/tradeCategoryZ'
+import { CATEGORY_LABELS } from '../../utils/playerRankings'
+import { orderCategories } from '../../utils/statOrder'
 import '../../pages/Trade/trade-comparison.css'
 
 export interface TradeSharePlayer {
@@ -36,12 +38,27 @@ interface TradeShareCardProps extends ShareCardTheme {
   mode: 'averages' | 'totals'
   /** Side to outline as the user's own team, if any. */
   highlightSide: 0 | 1 | null
+  /** Player ranks and Z on the card follow the category-weight sliders. */
+  adjustedWeights?: boolean
+  /** Category weights behind those ranks. Only values other than 1 are printed. */
+  weights?: Record<string, number>
 }
 
-export const TradeShareCard = ({ kicker = 'Trade Analyzer', title, subtitle, sides, rows, mode, highlightSide, dark }: TradeShareCardProps) => {
+/** Weights the sliders moved off 1, in the same order as the sliders. */
+function changedWeights(weights: Record<string, number> | undefined): { category: string; weight: number }[] {
+  if (!weights) return []
+  return orderCategories(Object.keys(weights))
+    .filter(category => weights[category] !== 1)
+    .map(category => ({ category, weight: weights[category] }))
+}
+
+const weightText = (weight: number) => weight.toFixed(1)
+
+export const TradeShareCard = ({ kicker = 'Trade Analyzer', title, subtitle, sides, rows, mode, highlightSide, dark, adjustedWeights = false, weights }: TradeShareCardProps) => {
   const hasValues = sides.some(side => side.players.some(p => p.value))
   const hasCategoryZ = rows.some(row => row.zValues)
   const zGapScale = maxZGap(rows.map(row => [row.zValues?.[0], row.zValues?.[1]]))
+  const adjusted = adjustedWeights ? changedWeights(weights) : []
 
   return (
     <ShareCard
@@ -53,7 +70,13 @@ export const TradeShareCard = ({ kicker = 'Trade Analyzer', title, subtitle, sid
       footer={<>
         {hasCategoryZ && <span>{CATEGORY_Z_NOTE}</span>}
         {hasCategoryZ && <span>Bar = Z gap, toward the better side · within {EVEN_Z_GAP.toFixed(2)} = even</span>}
-        {hasValues && <span>#rank · Z among all players, per game</span>}
+        {hasValues && (
+          <span>
+            {adjustedWeights
+              ? '#rank · Z with your category weights, per game'
+              : '#rank · Z among all players, per game'}
+          </span>
+        )}
       </>}
     >
       <div className="tc-share-versus-wrap">
@@ -114,6 +137,23 @@ export const TradeShareCard = ({ kicker = 'Trade Analyzer', title, subtitle, sid
             );
           })}
         </div>
+        {adjusted.length > 0 && (
+          <section className="tc-share-weights" aria-label="Adjusted weights">
+            <div className="tc-share-weights__title">Adjusted weights</div>
+            <ul className="tc-share-weights__list">
+              {adjusted.map(({ category, weight }) => {
+                const label = CATEGORY_LABELS[category] ?? category
+                const punt = weight === 0
+                return (
+                  <li key={category} className={`tc-share-weights__chip${punt ? ' is-punt' : ''}`}>
+                    {punt ? <span>PUNT <b>{label}</b></span> : <><span>{label}</span><b>{weightText(weight)}</b></>}
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="tc-share-weights__note">All other weights are normal.</p>
+          </section>
+        )}
       </div>
     </ShareCard>
   )

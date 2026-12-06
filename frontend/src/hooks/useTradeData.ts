@@ -9,7 +9,7 @@ import {
 } from '../store/api/fantasyApi';
 import type { Team, TeamDetail, Player, TimePeriod, CustomDateRange } from '../types/api';
 import type { TradeMode } from './useTradeState';
-import { DEFAULT_CATEGORIES } from '../utils/playerRankings';
+import { DEFAULT_CATEGORIES, effectiveRankingWeights, weightsDifferFromEven, type RankingCategory } from '../utils/playerRankings';
 import {
   buildTradeRankingContext,
   playerValueLookup,
@@ -40,8 +40,15 @@ interface UseTradeDataReturn {
   isFetchingFreeAgents: boolean;
   freeAgentsError: unknown;
 
-  /** Rank and z-score of a player among every player in the same period. */
+  /** Rank and z-score of a player among every player in the same period.
+   * Follows `weights` (the Player Rankings sliders). */
   playerValue: PlayerValueLookup;
+
+  /** The same lookup with every category at weight 1. */
+  equalPlayerValue: PlayerValueLookup;
+
+  /** True when any category weight is not 1. */
+  weightsAdjusted: boolean;
 
   /** Reference pool and categories for bundle per-category Z scores. */
   tradeRanking: TradeRankingContext;
@@ -60,7 +67,8 @@ export const useTradeData = (
   teamB: Team | null,
   tradeMode: TradeMode,
   timePeriod: TimePeriod = 'season',
-  customRange: CustomDateRange | null = null
+  customRange: CustomDateRange | null = null,
+  weights: Record<string, number> = {},
 ): UseTradeDataReturn => {
   const { data: teams = [], isLoading: isLoadingTeams, error: teamsError } = useGetTeamsListQuery();
 
@@ -122,12 +130,23 @@ export const useTradeData = (
   const tradeRankingBundle = useMemo(() => {
     const categories = allPlayersData?.categories?.length ? allPlayersData.categories : DEFAULT_CATEGORIES;
     const reverseCategories = new Set(allPlayersData?.reverse_categories ?? []);
-    return buildTradeRankingContext(allPlayersData?.players ?? [], categories, reverseCategories);
-  }, [allPlayersData]);
+    const players = allPlayersData?.players ?? [];
+    const equal = buildTradeRankingContext(players, categories, reverseCategories);
+    const effective = effectiveRankingWeights(categories, weights as Record<RankingCategory, number>);
+    const adjusted = weightsDifferFromEven(categories, effective);
+    const weighted = adjusted
+      ? buildTradeRankingContext(players, categories, reverseCategories, effective)
+      : equal;
+    return { equal, weighted, adjusted };
+  }, [allPlayersData, weights]);
 
   const playerValue = useMemo(
-    () => playerValueLookup(tradeRankingBundle.values),
-    [tradeRankingBundle.values],
+    () => playerValueLookup(tradeRankingBundle.weighted.values),
+    [tradeRankingBundle.weighted.values],
+  );
+  const equalPlayerValue = useMemo(
+    () => playerValueLookup(tradeRankingBundle.equal.values),
+    [tradeRankingBundle.equal.values],
   );
 
   const pendingIncoming = useMemo(
@@ -136,10 +155,10 @@ export const useTradeData = (
   );
 
   const tradeRanking: TradeRankingContext = useMemo(() => ({
-    referencePool: tradeRankingBundle.referencePool,
-    categories: tradeRankingBundle.categories,
-    reverseCategories: tradeRankingBundle.reverseCategories,
-  }), [tradeRankingBundle]);
+    referencePool: tradeRankingBundle.equal.referencePool,
+    categories: tradeRankingBundle.equal.categories,
+    reverseCategories: tradeRankingBundle.equal.reverseCategories,
+  }), [tradeRankingBundle.equal]);
 
   return {
     teams,
@@ -157,6 +176,8 @@ export const useTradeData = (
     isFetchingFreeAgents: isFetchingAllPlayers,
     freeAgentsError: allPlayersError,
     playerValue,
+    equalPlayerValue,
+    weightsAdjusted: tradeRankingBundle.adjusted,
     tradeRanking,
     pendingIncoming,
   };

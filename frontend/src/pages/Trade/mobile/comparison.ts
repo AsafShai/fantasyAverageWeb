@@ -30,6 +30,10 @@ export interface TradeComparisonProps {
   tradeMode: TradeMode;
   periodLabel: string;
   playerValue?: PlayerValueLookup;
+  equalPlayerValue?: PlayerValueLookup;
+  weightsAdjusted?: boolean;
+  weightKey?: string;
+  weights?: Record<string, number>;
   tradeRanking?: TradeRankingContext;
 }
 
