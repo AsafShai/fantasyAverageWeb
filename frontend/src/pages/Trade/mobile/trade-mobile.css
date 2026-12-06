@@ -21,6 +21,7 @@
   display: flex; flex-direction: column; gap: 6px; background: var(--mr-card);
 }
 .mr-trade-pname { font-size: 15px; font-weight: 700; color: var(--mr-text); text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-trade-who { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .mr-trade-x {
   width: 32px; height: 32px; flex-shrink: 0; border: none; border-radius: 9px; cursor: pointer;
   background: var(--mr-sunken); color: var(--mr-text); font-size: 14px;

@@ -3,6 +3,7 @@ import type { Player, PlayerStats } from '../../../types/api';
 import { calculatePlayerAverages, formatStatValue, getStatColor } from '../utils/tradeCalculations';
 import type { PlayerValue } from '../utils/playerValues';
 import { rankTone, signedZ } from '../../../components/activity/stintValue';
+import { PlayerHeadshot } from '../../../components/PlayerHeadshot';
 
 interface PlayerStatsCardProps {
   player: Player;
@@ -89,8 +90,11 @@ export const PlayerStatsCard: React.FC<PlayerStatsCardProps> = ({
       <div className="bg-white rounded-lg p-2 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-200">
         <div className="flex justify-between items-start mb-2">
           <div className="flex-1">
-            <div className="flex items-center justify-between mb-1">
-              <h4 className="text-md font-bold text-gray-900">{player.player_name}</h4>
+            <div className="flex items-center justify-between mb-1 gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <PlayerHeadshot playerId={player.player_id} size={36} />
+                <h4 className="text-md font-bold text-gray-900 truncate">{player.player_name}</h4>
+              </div>
               <button
                 onClick={onRemove}
                 className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1 rounded-full transition-colors"
@@ -145,8 +149,9 @@ export const PlayerStatsCard: React.FC<PlayerStatsCardProps> = ({
       />
       <div className="flex-1">
         <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div>
+          <div className="flex items-center space-x-3 min-w-0">
+            <PlayerHeadshot playerId={player.player_id} size={32} />
+            <div className="min-w-0">
               <span className="font-medium text-gray-900">{player.player_name}</span>
               <div className="flex items-center space-x-2 mt-1">
                 <div className="flex space-x-1">

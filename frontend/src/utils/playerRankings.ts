@@ -68,6 +68,14 @@ export function effectiveRankingWeights(
   return merged
 }
 
+/** True when any category is not the equal-weight default of 1. */
+export function weightsDifferFromEven(
+  categories: readonly RankingCategory[],
+  weights: Record<string, number>,
+): boolean {
+  return categories.some(cat => (weights[cat] ?? 1) !== 1)
+}
+
 /** True when a player's positions satisfy the single `position` and any-of `positions` filters. */
 export function matchesPositionFilter(playerPositions: string[], position: string | null, positions?: string[]): boolean {
   if (position !== null && !playerPositions.includes(position)) return false
