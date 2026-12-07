@@ -332,15 +332,42 @@ function heatScore(z: number): string {
   return `${z > 0 ? '+' : '−'}${body}`
 }
 
+/** Filled, two-tone marks that read like emoji but paint the same in every
+ * export (a real emoji differs per phone and measures wider in the PNG). */
+function HeatMark({ level }: { level: RecapHeat['level'] }) {
+  if (level === 'fire' || level === 'hot') {
+    return (
+      <svg className="drc-icon drc-heat-mark" data-icon="flame" aria-hidden="true" width={26} height={26} viewBox="0 0 24 24">
+        <path d="M12 23c4.4 0 8-3.1 8-7.6 0-3.3-1.9-5.6-3.4-7.6-.4 1.6-1.3 2.8-2.5 3.2.3-3.7-1.3-7.3-4.6-9.5.2 3.9-2.2 6.3-3.9 8.6C4.4 11.8 4 13.6 4 15.4 4 19.9 7.6 23 12 23z" fill="#ef4444" />
+        <path d="M12 23c2.6 0 4.6-1.9 4.6-4.5 0-2.2-1.4-3.7-2.6-5.2-.3 1.2-1 2-1.9 2.3.1-2.3-.9-4.4-2.7-5.8.1 2.3-1.3 3.8-2.2 5.2-.6.9-.8 2-.8 3.1C6.4 21.1 9.4 23 12 23z" fill="#fbbf24" />
+        <path d="M12 23c1.3 0 2.3-1 2.3-2.4 0-1.1-.6-1.9-1.3-2.7-.2.6-.6 1-1 1.1 0-1.2-.5-2.2-1.3-2.9 0 1.2-.7 2-1.1 2.7-.3.5-.4 1-.4 1.6 0 1.5 1.5 2.6 2.8 2.6z" fill="#fef3c7" />
+      </svg>
+    )
+  }
+  if (level === 'cold' || level === 'freezing') {
+    const ink = level === 'freezing' ? '#0c4a6e' : '#7dd3fc'
+    return (
+      <svg className="drc-icon drc-heat-mark" data-icon="frost" aria-hidden="true" width={24} height={24} viewBox="0 0 24 24" fill="none" stroke={ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 3.5l3 3 3-3M9 20.5l3-3 3 3M2.6 10.4l4.1-1.1-1.1-4.1M18.4 18.8l-1.1-4.1 4.1-1.1M21.4 10.4l-4.1-1.1 1.1-4.1M5.6 18.8l1.1-4.1-4.1-1.1" />
+        <circle cx="12" cy="12" r="2.2" fill={ink} stroke="none" />
+      </svg>
+    )
+  }
+  return (
+    <svg className="drc-icon drc-heat-mark" data-icon="thermo" aria-hidden="true" width={22} height={22} viewBox="0 0 24 24">
+      <path d="M10 4a2 2 0 0 1 4 0v9.5a4.5 4.5 0 1 1-4 0V4z" fill="none" stroke="#9ca3af" strokeWidth={2} />
+      <circle cx="12" cy="17.5" r="2.4" fill="#d1d5db" />
+      <path d="M12 9.5v6" stroke="#d1d5db" strokeWidth={2.2} strokeLinecap="round" />
+    </svg>
+  )
+}
+
 /** The night score of our started lines, small under the date: deviations
- * from the league's average night, flames when it ran hot. */
+ * from the league's average night, a flame when it ran hot, frost when cold. */
 function HeatTag({ heat }: { heat: RecapHeat }) {
-  const warm = heat.level === 'fire' || heat.level === 'hot'
-  const chill = heat.level === 'cold' || heat.level === 'freezing'
   return (
     <div className={`drc-heat drc-heat--${heat.level}`} data-testid="recap-heat">
-      {warm && <Icon name="flame" size={heat.level === 'fire' ? 24 : 20} />}
-      {chill && <Icon name="frost" size={20} />}
+      <HeatMark level={heat.level} />
       <span className="drc-heat-word">{HEAT_WORD[heat.level]}</span>
       <span className="drc-heat-z">{heatScore(heat.score)}</span>
     </div>
