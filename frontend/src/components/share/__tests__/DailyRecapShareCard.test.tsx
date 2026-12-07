@@ -52,6 +52,7 @@ const recap: DailyRecap = {
     total: 1,
     threshold: 2,
   },
+  heat: null,
 }
 
 /** The ten sections, in poster order: five rows of two. */
@@ -173,6 +174,29 @@ describe('DailyRecapShareCard', () => {
     expect(benched.querySelector('.drc-pill')).toBeNull()
   })
 
+  it('shows the night score small under the date, flames on a hot night and ice on a cold one', () => {
+    const { unmount } = render(<DailyRecapShareCard dark subtitle="Dec 3, 2026" recap={{ ...recap, heat: { score: 1.48, betterThanPct: 90, level: 'hot' } }} />)
+    const tag = screen.getByTestId('recap-heat')
+    expect(tag).toHaveClass('drc-heat--hot')
+    expect(tag).toHaveTextContent('Hot night')
+    expect(tag).toHaveTextContent('+1.5')
+    expect(tag).not.toHaveTextContent('%')
+    expect(tag).not.toHaveTextContent('σ')
+    expect(tag.querySelector('[data-icon="flame"]')).not.toBeNull()
+    unmount()
+
+    render(<DailyRecapShareCard dark subtitle="Dec 1, 2026" recap={{ ...recap, heat: { score: -1.45, betterThanPct: 8, level: 'cold' } }} />)
+    const cold = screen.getByTestId('recap-heat')
+    expect(cold).toHaveTextContent('Cold night')
+    expect(cold).toHaveTextContent('−1.4')
+    expect(cold.querySelector('[data-icon="frost"]')).not.toBeNull()
+  })
+
+  it('has no night score before the season has enough nights', () => {
+    render(<DailyRecapShareCard dark subtitle="Oct 22, 2026" recap={recap} />)
+    expect(screen.queryByTestId('recap-heat')).toBeNull()
+  })
+
   it('shrinks a date that carries a second night', () => {
     render(<DailyRecapShareCard dark subtitle="Nov 17, 2026 · lines Nov 18, 2026" recap={recap} />)
     expect(screen.getByText('Nov 17, 2026 · lines Nov 18, 2026')).toHaveClass('drc-date--long')
@@ -184,6 +208,7 @@ describe('DailyRecapShareCard', () => {
       lines: [], freeAgents: [], started: null, benched: null, pickup: null,
       boom: { shown: [], more: [], total: 0, threshold: 2 },
       bust: { shown: [], more: [], total: 0, threshold: 2 },
+      heat: null,
     }
     render(
       <DailyRecapShareCard dark={false} subtitle="Nov 19, 2026" recap={empty} />,

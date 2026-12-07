@@ -60,6 +60,17 @@ class LatestRun(BaseModel):
     status: str
 
 
+class LeagueNight(BaseModel):
+    """How hot the night was for the lines our fantasy teams started, against
+    the league's earlier nights this season (app/services/league_night.py)."""
+    # A z against the earlier nights: +1 a clearly hot night, -1 a cold one.
+    score: float
+    # Share of the earlier nights this one beat, 0-100.
+    better_than_pct: int
+    lines: int
+    nights_compared: int
+
+
 class NightSurprises(BaseModel):
     latest_run: Optional[LatestRun] = None
     game_date: str
@@ -71,6 +82,8 @@ class NightSurprises(BaseModel):
     thresholds: SurpriseThresholds
     good: list[SurpriseRow]
     bad: list[SurpriseRow]
+    # None before enough nights are in, or when it cannot be scored.
+    league_night: Optional[LeagueNight] = None
     computed_at: str
 
 

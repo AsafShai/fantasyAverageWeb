@@ -2220,6 +2220,30 @@ class DBService:
             logger.error(f"Failed to insert model surprise rows: {type(e).__name__}: {e}")
             return False
 
+    async def get_league_started_lines(self, season_id: int, through: date) -> list[dict]:
+        """Every played line a fantasy team started (not BE / IR) this season
+        up to and including the night: the input of the league night score
+        (league_night.py). One season is a few thousand rows."""
+        pool = await self._get_pool()
+        if pool is None:
+            return []
+        try:
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT game_date, pts, reb, ast, fg3m, stl, blk, fgm, fga, ftm, fta
+                    FROM model_surprise_results
+                    WHERE season_id = $1 AND game_date <= $2 AND minutes > 0
+                      AND fantasy_team_id IS NOT NULL
+                      AND lineup_slot IS NOT NULL AND lineup_slot NOT IN ('BE', 'IR')
+                    """,
+                    season_id, through,
+                )
+                return [dict(r) for r in rows]
+        except Exception as e:
+            logger.error(f"Failed to fetch league started lines through {through}: {type(e).__name__}: {e}")
+            return []
+
     async def get_surprise_dates(self) -> list[date]:
         pool = await self._get_pool()
         if pool is None:

@@ -35,12 +35,13 @@ from app.exceptions import DataSourceError
 from app.services import schedule_service
 from app.services.data_provider import get_data_provider
 from app.services.db_service import DBService
-from app.utils.constants import LINEUP_SLOT_MAP
+from app.utils.constants import LINEUP_SLOT_MAP, RANKING_CATEGORIES
 from app.utils.frames import dicts_frame
 from app.utils.memory import log_memory, release_memory
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn.teams import TEAM_ID_TO_ABBR
 from model_stats_inference.serving import surprise
+from app.services.league_night import score_league_night
 
 logger = logging.getLogger(__name__)
 
@@ -452,8 +453,27 @@ class SurpriseService:
             },
             "good": good,
             "bad": bad,
+            "league_night": await self._league_night(game_date),
             "computed_at": (computed if computed.tzinfo else computed.replace(tzinfo=timezone.utc)).isoformat(),
         }
+
+    async def _league_night(self, game_date: date) -> dict | None:
+        """How hot the night was for the lines our teams started, against the
+        league's earlier nights (league_night.py). None when it cannot be
+        scored; a failure here never costs the night its response."""
+        try:
+            rows = await self._db.get_league_started_lines(settings.season_id, game_date)
+            if not rows:
+                return None
+            try:
+                categories = await get_data_provider().get_ranking_categories()
+            except Exception as e:
+                logger.warning(f"League night {game_date}: categories unavailable, using defaults: {type(e).__name__}: {e}")
+                categories = list(RANKING_CATEGORIES)
+            return await asyncio.to_thread(score_league_night, rows, game_date, list(categories))
+        except Exception as e:
+            logger.error(f"League night {game_date}: {type(e).__name__}: {e}", exc_info=True)
+            return None
 
     async def period(self, start: date, end: date, min_score: float) -> dict | None:
         """The booms and busts of a range of nights, on the same score bar as a

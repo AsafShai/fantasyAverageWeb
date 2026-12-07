@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { DailyRecap, RecapMove, RecapPlayer, RecapStat, RecapSurpriseSide, RecapTeam } from '../../utils/dailyRecap'
+import type { DailyRecap, RecapHeat, RecapMove, RecapPlayer, RecapStat, RecapSurpriseSide, RecapTeam } from '../../utils/dailyRecap'
 import { placesMoved, signedPoints } from '../../utils/dailyRecap'
 import { signedZ } from '../boxScores/linesOfTheNightFormat'
 import { formatPoints } from './shareCardFormat'
@@ -317,7 +317,37 @@ function SurprisePanel({ dir, side }: { dir: 'up' | 'down'; side: RecapSurpriseS
   )
 }
 
-function ReportHead({ subtitle, note }: { subtitle: string; note?: string }) {
+const HEAT_WORD: Record<RecapHeat['level'], string> = {
+  fire: 'On fire',
+  hot: 'Hot night',
+  normal: 'Normal night',
+  cold: 'Cold night',
+  freezing: 'Ice cold',
+}
+
+/** "+1.5" / "−0.3": one decimal is all a night score means. */
+function heatScore(z: number): string {
+  const body = Math.abs(z).toFixed(1)
+  if (body === '0.0') return '0.0'
+  return `${z > 0 ? '+' : '−'}${body}`
+}
+
+/** The night score of our started lines, small under the date: deviations
+ * from the league's average night, flames when it ran hot. */
+function HeatTag({ heat }: { heat: RecapHeat }) {
+  const warm = heat.level === 'fire' || heat.level === 'hot'
+  const chill = heat.level === 'cold' || heat.level === 'freezing'
+  return (
+    <div className={`drc-heat drc-heat--${heat.level}`} data-testid="recap-heat">
+      {warm && <Icon name="flame" size={heat.level === 'fire' ? 24 : 20} />}
+      {chill && <Icon name="frost" size={20} />}
+      <span className="drc-heat-word">{HEAT_WORD[heat.level]}</span>
+      <span className="drc-heat-z">{heatScore(heat.score)}</span>
+    </div>
+  )
+}
+
+function ReportHead({ subtitle, note, heat }: { subtitle: string; note?: string; heat?: RecapHeat | null }) {
   return (
     <header className="drc-head">
       <div className="drc-headline">
@@ -326,6 +356,7 @@ function ReportHead({ subtitle, note }: { subtitle: string; note?: string }) {
           <div className="drc-brand">Fantasy League</div>
           <div className={`drc-date${subtitle.length > 14 ? ' drc-date--long' : ''}`}>{subtitle}</div>
           {note && <div className="drc-night">{note}</div>}
+          {heat && <HeatTag heat={heat} />}
         </div>
       </div>
       <div className="drc-hazard" aria-hidden="true" />
@@ -338,7 +369,7 @@ export const DailyRecapShareCard = ({ subtitle, note, teamsLeftOut, recap, fontC
   return (
     <div className="share-card share-card--recap">
       {fontCss && <style>{fontCss}</style>}
-      <ReportHead subtitle={subtitle} note={note} />
+      <ReportHead subtitle={subtitle} note={note} heat={recap.heat} />
       <section className="drc-duel">
         <TeamHalf side="best" team={recap.best} />
         <TeamHalf side="worst" team={recap.worst} />

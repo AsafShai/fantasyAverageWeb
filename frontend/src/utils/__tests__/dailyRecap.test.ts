@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { RankingStats, SurpriseRow, TeamRankChange } from '../../types/api'
 import type { SlatePlayerValue } from '../../types/boxScore'
 import {
+  nightHeat,
   buildDailyRecap,
   dailyRecapMessage,
   isOffNight,
@@ -356,5 +357,21 @@ describe('dailyRecapMessage', () => {
     expect(dailyRecapMessage('Nov 18, 2026', best, 'https://app.example/')).toBe(
       '*Fantasy Daily Recap* · Nov 18, 2026\nBest night: *Beta* (92.5)\n🔗 https://app.example/',
     )
+  })
+})
+
+describe('nightHeat', () => {
+  const night = (score: number) => ({ score, better_than_pct: 50, lines: 40, nights_compared: 20 })
+  it('reads the score as deviations from an ordinary night', () => {
+    expect(nightHeat(night(0.32))?.level).toBe('normal')
+    expect(nightHeat(night(-0.99))?.level).toBe('normal')
+    expect(nightHeat(night(1))?.level).toBe('hot')
+    expect(nightHeat(night(2.1))?.level).toBe('fire')
+    expect(nightHeat(night(-1.45))?.level).toBe('cold')
+    expect(nightHeat(night(-2))?.level).toBe('freezing')
+  })
+  it('is null without a score', () => {
+    expect(nightHeat(null)).toBeNull()
+    expect(nightHeat(undefined)).toBeNull()
   })
 })

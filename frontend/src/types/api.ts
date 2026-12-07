@@ -826,7 +826,20 @@ export interface NightSurprises {
   good: SurpriseRow[];
   /** Every scored row with score < 0, worst first (not pre-filtered). */
   bad: SurpriseRow[];
+  /** How hot the night was for the lines our teams started, against the
+   * league's earlier nights this season. Null before enough nights are in. */
+  league_night?: LeagueNight | null;
   computed_at: string;
+}
+
+export interface LeagueNight {
+  /** Standard deviations from the league's average night: 0 an ordinary
+   * night, +1 clearly hot, -1 clearly cold. One score over every category. */
+  score: number;
+  /** Share of the league's earlier nights this one beat, 0-100. */
+  better_than_pct: number;
+  lines: number;
+  nights_compared: number;
 }
 
 /** A range of nights: one row per player-night, on the same score bar as a night. */

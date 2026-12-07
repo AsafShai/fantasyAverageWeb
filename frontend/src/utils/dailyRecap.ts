@@ -1,4 +1,4 @@
-import type { RankingStats, SurpriseRow, TeamRankChange } from '../types/api'
+import type { LeagueNight, RankingStats, SurpriseRow, TeamRankChange } from '../types/api'
 import { markLevel } from '../components/boomOrBust/marks'
 import { driverColumns } from '../components/share/boomOrBustMessage'
 import type { ActivityMove, ActivityTeam } from '../types/activity'
@@ -104,6 +104,23 @@ export interface RecapSurpriseSide {
   threshold: number
 }
 
+/** How hot the night was for our started lines: the score is standard
+ * deviations from the league's average night, 0 an ordinary one. */
+export interface RecapHeat {
+  score: number
+  betterThanPct: number
+  level: 'fire' | 'hot' | 'normal' | 'cold' | 'freezing'
+}
+
+/** The level of a night score. One deviation either way is a night the league
+ * felt; two is a night it will talk about. */
+export function nightHeat(night: LeagueNight | null | undefined): RecapHeat | null {
+  if (night == null || !Number.isFinite(night.score)) return null
+  const z = night.score
+  const level = z >= 2 ? 'fire' : z >= 1 ? 'hot' : z <= -2 ? 'freezing' : z <= -1 ? 'cold' : 'normal'
+  return { score: z, betterThanPct: night.better_than_pct, level }
+}
+
 export interface DailyRecap {
   best: RecapTeam | null
   worst: RecapTeam | null
@@ -117,6 +134,8 @@ export interface DailyRecap {
   pickup: RecapPickup | null
   boom: RecapSurpriseSide
   bust: RecapSurpriseSide
+  /** The night score of our started lines; null until the season has enough nights. */
+  heat: RecapHeat | null
 }
 
 /** Standings sort for Total: the number first, and a tie breaks on the name
@@ -416,6 +435,8 @@ export function buildDailyRecap(input: {
    * out (or not loaded yet), the poster simply has no pickup block. */
   activity?: { moves: ActivityMove[]; teams: ActivityTeam[] } | null
   night?: string | null
+  /** The night score the surprises response carries. */
+  leagueNight?: LeagueNight | null
 }): DailyRecap {
   return {
     ...pickNightTeams(input.rankings, input.categories),
@@ -424,6 +445,7 @@ export function buildDailyRecap(input: {
     ...pickStartBench(input.players),
     ...pickPickup(input.players, input.activity?.moves ?? [], input.activity?.teams ?? [], input.night ?? null),
     ...pickSurprises(input.good, input.bad, input.thresholds),
+    heat: nightHeat(input.leagueNight),
   }
 }
 

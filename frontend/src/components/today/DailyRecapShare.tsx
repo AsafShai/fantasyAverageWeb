@@ -88,6 +88,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     thresholds: RECAP_SURPRISE_BAR,
     activity: activity.data ?? null,
     night,
+    leagueNight: surprises.data?.league_night ?? null,
   }), [offNight, rankings.data, moves.data, players, surprises.data, activity.data, night])
 
   // The poster's typefaces ride inside the card (see recapFonts.ts). Loaded
@@ -140,6 +141,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     recap.bust.shown.map(row => row.id).join(','),
     recap.boom.more.map(row => row.id).join(','),
     recap.bust.more.map(row => row.id).join(','),
+    recap.heat?.score ?? '',
   ].join('|')
   const text = waiting ? undefined : dailyRecapMessage(label.headline, recap.best, `${window.location.origin}/`)
 
