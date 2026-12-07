@@ -1,4 +1,6 @@
 import logging
+import time
+from collections import OrderedDict
 import polars as pl
 from datetime import date, timedelta
 from typing import Optional
@@ -9,7 +11,21 @@ from app.builders.response_builder import ResponseBuilder
 from app.services import tonight_changes
 from app.utils.constants import RANKING_CATEGORIES, PER_GAME_CATEGORIES, DERIVED_CATEGORIES, RATIO_CATEGORIES
 from app.config import settings
+from app.utils import data_generation
 from app.utils.frames import dicts_frame
+
+# Snapshot reads of a date range (the daily recap's night, a custom range):
+# (start, end) -> (standings generation, time.monotonic() stored, the read).
+# team_daily_snapshot only changes with the standings sync, whose writes bump
+# data_generation.STANDINGS, so a range is read once per write instead of on
+# every request (each read after five idle minutes wakes the scale-to-zero
+# database). Capped by count; each entry is two snapshots of the league's teams.
+_RANGE_READS_MAX = 64
+_range_reads: "OrderedDict[tuple[date, date], tuple[tuple, float, tuple]]" = OrderedDict()
+
+
+def clear_range_reads() -> None:
+    _range_reads.clear()
 
 class RankingService:
     """Service for ranking-related operations"""
@@ -95,9 +111,8 @@ class RankingService:
         period over yet: tonight_changes.is_finished_night); otherwise the
         snapshot is synced first, for the minutes after ESPN's rollover before
         anything wrote it. Failing both it is the stored days, as before."""
-        snapshots = self.data_provider.db_service.get_snapshots_for_date_range
         actual_end_date, actual_start_date, rows_end, rows_start = \
-            await snapshots(start_date, end_date, settings.league_id, settings.season_id)
+            await self._snapshots(start_date, end_date)
 
         if actual_end_date is None or not rows_end:
             raise ResourceNotFoundError("No data available for the requested date range")
@@ -113,7 +128,7 @@ class RankingService:
                 state = None
                 if await self.data_provider.sync_db_now():
                     actual_end_date, actual_start_date, rows_end, rows_start = \
-                        await snapshots(start_date, end_date, settings.league_id, settings.season_id)
+                        await self._snapshots(start_date, end_date, fresh=True)
                     if actual_end_date is None or not rows_end:
                         raise ResourceNotFoundError("No data available for the requested date range")
 
@@ -129,6 +144,27 @@ class RankingService:
                 state = None
         delta_df = self._compute_delta(dicts_frame(rows_end), start_df)
         return actual_start_date, actual_end_date, delta_df, delta_df, state
+
+    async def _snapshots(self, start_date: date, end_date: date, fresh: bool = False) -> tuple:
+        """get_snapshots_for_date_range's result, reused until a standings
+        write (see _range_reads). ``fresh`` reads it again regardless (just
+        after a sync wrote). A read that found nothing is not kept: the DB
+        helper returns the same on failure."""
+        key = (start_date, end_date)
+        hit = None if fresh else _range_reads.get(key)
+        if hit is not None and data_generation.is_fresh(hit[0], (data_generation.STANDINGS,), hit[1]):
+            _range_reads.move_to_end(key)
+            return hit[2]
+        generation = data_generation.current(data_generation.STANDINGS)
+        result = await self.data_provider.db_service.get_snapshots_for_date_range(
+            start_date, end_date, settings.league_id, settings.season_id
+        )
+        if result[0] is not None and result[2]:
+            _range_reads[key] = (generation, time.monotonic(), result)
+            _range_reads.move_to_end(key)
+            while len(_range_reads) > _RANGE_READS_MAX:
+                _range_reads.popitem(last=False)
+        return result
 
     async def _get_rankings_for_range(self, start_date: date, end_date: date,
                                        sort_by: Optional[str], order: str,

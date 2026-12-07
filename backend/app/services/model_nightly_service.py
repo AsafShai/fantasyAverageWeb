@@ -256,7 +256,11 @@ def _clear_night_read_caches() -> None:
     recorded shows at once instead of when they expire: the season's latest
     game date (Players page, player stats and the trends, which clear their
     own caches when it moves; was up to 1 h), the players list built on it
-    (5 min) and the Today hub with its last-night block (5 min)."""
+    (5 min) and the Today hub with its last-night block (5 min).
+
+    Then re-read what the next page views need while the database is still
+    awake from the writes: the L7/L15/L30 lists and the player profiles'
+    in-memory box scores (player_box_store), so those views wake nothing."""
     # Deferred imports: these modules sit above this one in the import graph.
     from app.services.player_service import (
         clear_night_caches,
@@ -276,6 +280,13 @@ def _clear_night_read_caches() -> None:
             "Refreshing calendar rolling players caches after the nightly failed: "
             f"{type(e).__name__}: {e}"
         )
+    try:
+        # The box scores just written, into the player profiles' in-memory
+        # season while the database is still awake from writing them.
+        from app.services import player_box_store
+        player_box_store.refresh_in_background()
+    except Exception as e:
+        logger.warning(f"Refreshing the box-score store after the nightly failed: {type(e).__name__}: {e}")
 
 
 class ModelNightlyService:

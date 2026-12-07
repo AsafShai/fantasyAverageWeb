@@ -123,3 +123,44 @@ def test_team_route(test_client):
     assert body["players"][0]["lines"][1] == 0
     assert test_client.get("/api/nba/with-without/99").status_code == 404
     assert len(test_client.get("/api/nba/with-without/teams").json()["teams"]) == 30
+
+
+@pytest.mark.asyncio
+async def test_team_rows_are_read_once_per_box_score_write():
+    """The payload keeps its 30 minutes (today's owners and outs); the team's
+    stored rows under it are read again only after a write."""
+    from app.utils import data_generation
+
+    svc.clear_cache()
+    query = AsyncMock(return_value=(GAMES, [line(1, "g1")]))
+    stints = AsyncMock(return_value=[stint(1, "2026-10-20")])
+    owners = AsyncMock(return_value={})
+    with patch.object(svc, "_query", query), \
+         patch.object(svc.RosterStintsService, "team_stints", stints), \
+         patch.object(svc, "_owners", owners), \
+         patch.object(svc, "_league_categories", AsyncMock(return_value=(["PTS", "REB"], set()))):
+        first = await svc.team_payload(IND)
+        svc._cache.clear()                     # the 30-minute payload ran out
+        again = await svc.team_payload(IND)
+        assert again == first
+        assert query.await_count == 1 and stints.await_count == 1
+        assert owners.await_count == 2         # today's owners: still on the payload's cadence
+
+        data_generation.bump(data_generation.BOX_SCORES)
+        svc._cache.clear()
+        await svc.team_payload(IND)
+        assert query.await_count == 2 and stints.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_no_team_rows_are_not_kept():
+    svc.clear_cache()
+    query = AsyncMock(return_value=([], []))
+    with patch.object(svc, "_query", query), \
+         patch.object(svc.RosterStintsService, "team_stints", AsyncMock(return_value=[])), \
+         patch.object(svc, "_owners", AsyncMock(return_value={})), \
+         patch.object(svc, "_league_categories", AsyncMock(return_value=(["PTS"], set()))):
+        await svc.team_payload(IND)
+        svc._cache.clear()
+        await svc.team_payload(IND)
+    assert query.await_count == 2

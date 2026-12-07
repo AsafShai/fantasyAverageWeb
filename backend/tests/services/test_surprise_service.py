@@ -374,6 +374,41 @@ async def test_read_side_served_from_memory_until_a_write(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_write_to_the_nightly_tables_reads_again(monkeypatch):
+    """Kept for the 24h safety cap, not 6h; any nightly-table write (its data
+    generation) drops it even without the explicit clear."""
+    from app.utils import data_generation
+
+    assert surprise_service._READ_CACHE_TTL_S >= 12 * 60 * 60
+    svc = SurpriseService()
+    latest = _counting(NIGHT)
+    monkeypatch.setattr(svc._db, "get_latest_surprise_date", latest)
+    await svc.latest_date()
+    surprise_service._read_cache["ts"] -= 7 * 60 * 60
+    await svc.latest_date()
+    data_generation.bump(data_generation.STANDINGS, data_generation.BOX_SCORES)
+    await svc.latest_date()
+    assert len(latest.calls) == 1
+    data_generation.bump(data_generation.NIGHTLY)
+    await svc.latest_date()
+    assert len(latest.calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_read_that_straddles_a_nightly_write_is_not_kept(monkeypatch):
+    from app.utils import data_generation
+
+    svc = SurpriseService()
+
+    async def _latest_then_write(*_a, **_k):
+        data_generation.bump(data_generation.NIGHTLY)
+        return NIGHT
+    monkeypatch.setattr(svc._db, "get_latest_surprise_date", _latest_then_write)
+    await svc.latest_date()
+    assert surprise_service._read_cache["values"] == {}
+
+
+@pytest.mark.asyncio
 async def test_read_side_expires(monkeypatch):
     svc = SurpriseService()
     latest = _counting(NIGHT)
@@ -421,7 +456,8 @@ async def test_nightly_ledger_write_clears_the_read_cache():
         async def upsert_model_nightly_run(self, *_a):
             return True
 
-    surprise_service._cache_put("latest", NIGHT, surprise_service._read_generation)
+    surprise_service._cache_put("latest", NIGHT, surprise_service._generation())
+    assert surprise_service._read_cache["values"] == {"latest": NIGHT}
     assert await ModelNightlyService._record_run(_Db(), NIGHT, "no_games", 0, 0) is True
     assert surprise_service._read_cache["values"] == {}
 
