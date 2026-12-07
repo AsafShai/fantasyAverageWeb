@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 from app.models.nba_player_models import NbaPlayerBio
 from app.services.db_service import DBService
+from app.utils import data_generation
 
 logger = logging.getLogger(__name__)
 
@@ -212,6 +213,20 @@ async def replace_all(
         raise RuntimeError("database unavailable; cannot persist NBA player catalog")
 
     updated_at = datetime.now(timezone.utc)
+    try:
+        await _replace_rows(pool, players, season_label, source, updated_at)
+    finally:
+        # Readers caching the catalog key on this (the in-memory copy here is
+        # reloaded below either way).
+        data_generation.bump(data_generation.PLAYERS)
+
+    count = await warm_cache()
+    logger.info("Persisted %d NBA players to database", count)
+    return count
+
+
+async def _replace_rows(pool, players: list[dict[str, Any]], season_label: str, source: str,
+                        updated_at: datetime) -> None:
     async with pool.acquire() as conn:
         async with conn.transaction():
             await conn.execute("DELETE FROM nba_player_catalog")
@@ -238,10 +253,6 @@ async def replace_all(
                     """,
                     [_raw_to_insert_args(p) for p in players],
                 )
-
-    count = await warm_cache()
-    logger.info("Persisted %d NBA players to database", count)
-    return count
 
 
 async def get_minigame_bundle() -> dict[str, Any]:

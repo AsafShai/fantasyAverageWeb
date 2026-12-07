@@ -869,3 +869,31 @@ class TestPoolGuards:
                             "postgresql://u:p@ep-staging-123-pooler.c-2.eu-central-1.aws.neon.tech/db")
         monkeypatch.setattr(mod.settings, "db_allowed_hosts", "ep-staging-123.c-2.eu-central-1.aws.neon.tech")
         assert await db_service._get_pool() is None
+
+
+@pytest.mark.asyncio
+async def test_recent_game_dates_are_read_once_until_a_box_score_write(db_service, monkeypatch):
+    from app.utils import data_generation
+
+    conn = FakeConn(fetch_result=[{"game_date": date(2026, 1, 2)}, {"game_date": date(2026, 1, 1)}])
+    monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=FakePool(conn)))
+
+    first = await db_service.get_recent_game_dates()
+    assert first == [date(2026, 1, 2), date(2026, 1, 1)]
+    first.append(date(1999, 1, 1))   # a caller's copy: the cached list is unaffected
+    assert await db_service.get_recent_game_dates() == [date(2026, 1, 2), date(2026, 1, 1)]
+    assert conn.fetch.await_count == 1
+
+    data_generation.bump(data_generation.BOX_SCORES)
+    await db_service.get_recent_game_dates()
+    assert conn.fetch.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_no_recent_game_dates_are_not_kept(db_service, monkeypatch):
+    conn = FakeConn(fetch_result=[])
+    monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=FakePool(conn)))
+
+    await db_service.get_recent_game_dates()
+    await db_service.get_recent_game_dates()
+    assert conn.fetch.await_count == 2

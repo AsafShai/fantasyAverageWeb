@@ -585,3 +585,42 @@ async def test_day_events_refetched_after_ttl(service):
         await service.get_games_today()
 
     assert get.await_count == calls + 1
+
+
+@pytest.mark.asyncio
+async def test_defense_is_read_once_until_a_box_score_write(service, mock_agg_rows):
+    from datetime import datetime, timedelta
+    from app.utils import data_generation
+
+    read = AsyncMock(return_value=mock_agg_rows)
+    with patch.object(service._db, 'get_team_defense_aggregates', read):
+        first = await service.get_all_def_data()
+        # Rebuilding the slate an hour later: no read (it used to expire in 5 minutes).
+        service._def_cache['ts'] = datetime.now() - timedelta(hours=1)
+        assert await service.get_all_def_data() == first
+        data_generation.bump(data_generation.INJURIES, data_generation.STANDINGS)
+        await service.get_all_def_data()
+        assert read.await_count == 1
+
+        data_generation.bump(data_generation.BOX_SCORES)
+        await service.get_all_def_data()
+        assert read.await_count == 2
+
+        service._def_cache['ts'] = datetime.now() - timedelta(seconds=data_generation.MAX_AGE_S + 60)
+        await service.get_all_def_data()
+        assert read.await_count == 3
+
+
+@pytest.mark.asyncio
+async def test_no_defense_rows_are_tried_again_after_five_minutes(service, mock_agg_rows):
+    from datetime import datetime, timedelta
+
+    read = AsyncMock(return_value=[])
+    with patch.object(service._db, 'get_team_defense_aggregates', read):
+        await service.get_all_def_data()
+        await service.get_all_def_data()
+        assert read.await_count == 1
+        service._def_cache['ts'] = datetime.now() - timedelta(minutes=6)
+        read.return_value = mock_agg_rows
+        data = await service.get_all_def_data()
+        assert read.await_count == 2 and data['ranks']

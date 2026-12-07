@@ -26,7 +26,7 @@ from app.services.roster_stints import service as stints_service
 from app.services.roster_stints.matching import name_tokens
 from app.services.roster_stints.service import RosterStintsService, current_season, eastern_today
 from app.services import injury_service
-from app.utils import ttl_dict
+from app.utils import data_generation, ttl_dict
 from model_stats_inference.espn.teams import TEAM_ID_TO_ABBR, TEAM_ID_TO_NAME, TEAM_IDS
 
 logger = logging.getLogger(__name__)
@@ -43,6 +43,14 @@ CACHE_TTL = 30 * 60
 _cache: dict[tuple, tuple[float, dict]] = {}
 _MAX_ENTRIES = 30
 
+# The team's stored rows (box scores and stints) under the payload: the payload
+# carries today's owners and outs, so it keeps CACHE_TTL, but rebuilding it
+# reads these again only after a box-score write (its data generation), a
+# stints rebuild (part of the key) or the safety cap: each read after five
+# idle minutes wakes the scale-to-zero database.
+# (season, team_id, stints build) -> (box-score generation, time.monotonic(), data)
+_stored: dict[tuple, tuple[tuple, float, tuple]] = {}
+
 
 class UnknownTeam(Exception):
     pass
@@ -50,6 +58,23 @@ class UnknownTeam(Exception):
 
 def clear_cache() -> None:
     _cache.clear()
+    _stored.clear()
+
+
+async def _stored_team_data(season: str, team_id: int, stints_build) -> tuple:
+    """((games, rows), stints) for the team, read once per write."""
+    key = (season, team_id, stints_build)
+    hit = _stored.get(key)
+    if hit is not None and data_generation.is_fresh(hit[0], (data_generation.BOX_SCORES,), hit[1]):
+        return hit[2]
+    generation = data_generation.current(data_generation.BOX_SCORES)
+    data = await asyncio.gather(_query(team_id, season), RosterStintsService().team_stints(season, team_id))
+    (games, rows), stints = data
+    if games and rows:   # nothing: no games yet, or the read failed
+        for k in [k for k in _stored if k[:2] == key[:2]]:
+            del _stored[k]   # one entry per team: an older stints build's goes
+        _stored[key] = (generation, time.monotonic(), (data[0], data[1]))
+    return data[0], data[1]
 
 
 def _key(name: str) -> str:
@@ -227,9 +252,8 @@ async def team_payload(team_id: int) -> dict:
     hit = _cache.get(key)
     if hit is not None and time.monotonic() < hit[0]:
         return hit[1]
-    (games, rows), stints, owners, (categories, reverse) = await asyncio.gather(
-        _query(team_id, season),
-        RosterStintsService().team_stints(season, team_id),
+    ((games, rows), stints), owners, (categories, reverse) = await asyncio.gather(
+        _stored_team_data(season, team_id, stints_service.status.last_success),
         _owners(),
         _league_categories(),
     )
