@@ -15,7 +15,7 @@ from app.utils.name_matching import resolve_join_key
 from app.utils.constants import RATIO_CATEGORIES
 from app.config import settings
 from app.utils.log_once import warn_on_change
-from app.utils import background_tasks
+from app.utils import background_tasks, data_generation
 
 logger = logging.getLogger(__name__)
 
@@ -56,12 +56,14 @@ CALENDAR_ROLLING_PRESETS = frozenset({
 # ends (today lands in the offseason, a stretch with zero games league-wide,
 # so ~everyone reads as 0 GP). Anchor to the latest date with actual game
 # data instead — equivalent to today during the season, still meaningful
-# after it ends. Cached briefly since this only moves at most once/day
-# (nightly ingest) but this runs on every players/team request.
-# Cleared by clear_night_caches when the nightly records a night (or the
-# correction sweep rewrites one), so the TTL is only a safety net: each read
-# wakes the scale-to-zero database for at least five minutes.
+# after it ends. It only moves when box scores are written (nightly ingest),
+# but this runs on every players/team request, and each read wakes the
+# scale-to-zero database for at least five minutes. So it is kept until a
+# box-score write bumps data_generation.BOX_SCORES (or clear_night_caches
+# drops it), with the generations' safety cap. Before any game is stored the
+# anchor is today's date, which moves with the clock: that keeps the 6 h TTL.
 _SEASON_ANCHOR_TTL = timedelta(hours=6)
+_SEASON_ANCHOR_MAX_AGE = timedelta(seconds=data_generation.MAX_AGE_S)
 _season_anchor_cache: dict = {'season': None, 'date': None, 'ts': None}
 
 
@@ -85,11 +87,15 @@ _WINDOWED_PLAYERS_TTL = timedelta(minutes=5)
 # idle stretch), the request rebuilds in the foreground as before.
 _WINDOWED_PLAYERS_STALE = timedelta(minutes=30)
 # The DB half of a preset list (the fs_player_games aggregate and its window)
-# only changes when the nightly records a night or the correction sweep
-# rewrites one, and both clear this cache (clear_night_caches). So a rebuild
-# past the TTL re-fetches only ESPN and reuses the stored aggregate: page
-# views no longer wake the database every 5 minutes. The TTL is a safety net.
-_WINDOWED_AGG_TTL = timedelta(hours=6)
+# only changes when box scores are written (the nightly, its correction sweep),
+# which bumps data_generation.BOX_SCORES. So it is read once per preset and
+# kept in _preset_agg_cache until then: a players-list rebuild past its TTL
+# re-fetches only ESPN, and the team page (which aggregates the same windows
+# for its roster) shares it instead of reading the database on every view.
+# The TTL is the generations' safety cap.
+_WINDOWED_AGG_TTL = timedelta(seconds=data_generation.MAX_AGE_S)
+_EMPTY_AGG_TTL = timedelta(minutes=30)
+_preset_agg_cache: dict = {}
 _windowed_players_cache: dict = {}
 # Bumped by clear_night_caches: a build that started before the nightly
 # recorded a night must not store what it read.
@@ -103,7 +109,9 @@ def clear_night_caches() -> None:
     The trends clear their own caches when they see the anchor move."""
     global _cache_generation
     _cache_generation += 1
+    _season_anchor_cache.clear()
     _season_anchor_cache.update({'season': None, 'date': None, 'ts': None})
+    _preset_agg_cache.clear()
     _windowed_players_cache.clear()
 
 
@@ -124,12 +132,16 @@ async def get_season_anchor_date(season: str, db_service: DBService) -> date:
     if (
         cached['season'] == season
         and cached['date'] is not None
-        and now - cached['ts'] < _SEASON_ANCHOR_TTL
+        and cached.get('gen') == data_generation.current(data_generation.BOX_SCORES)
+        and now - cached['ts'] < (_SEASON_ANCHOR_MAX_AGE if cached.get('from_db') else _SEASON_ANCHOR_TTL)
     ):
         return cached['date']
+    generation = data_generation.current(data_generation.BOX_SCORES)
     latest = await db_service.get_latest_game_date(season)
     anchor = latest or date.today()
-    _season_anchor_cache.update({'season': season, 'date': anchor, 'ts': now})
+    _season_anchor_cache.update({
+        'season': season, 'date': anchor, 'ts': now, 'gen': generation, 'from_db': latest is not None,
+    })
     return anchor
 
 
@@ -153,7 +165,25 @@ async def compute_windowed_agg(
     resolved_start, resolved_end = StatTimePeriod.resolve_window(
         time_period, start, end, settings.season_start, today=anchor_date
     )
-    return await db_service.aggregate_player_games(resolved_start, resolved_end, season)
+    if time_period == StatTimePeriod.CUSTOM:
+        return await db_service.aggregate_player_games(resolved_start, resolved_end, season)
+    key = (season, resolved_start, resolved_end)
+    hit = _preset_agg_cache.get(time_period)
+    if hit is not None and hit['key'] == key and _agg_fresh(hit):
+        return hit['value']
+    generation, cleared = data_generation.current(data_generation.BOX_SCORES), _cache_generation
+    value = await db_service.aggregate_player_games(resolved_start, resolved_end, season)
+    if cleared == _cache_generation:   # not a read a nightly clear overtook
+        _preset_agg_cache[time_period] = {'key': key, 'value': value, 'ts': datetime.now(), 'gen': generation}
+    return value
+
+
+def _agg_fresh(entry: dict) -> bool:
+    # An empty frame is also what the read returns on a DB failure, so it is
+    # kept only briefly (a window with no games yet costs a read per 30 min).
+    max_age = _EMPTY_AGG_TTL if entry['value'][0].is_empty() else _WINDOWED_AGG_TTL
+    return (entry.get('gen') == data_generation.current(data_generation.BOX_SCORES)
+            and datetime.now() - entry['ts'] < max_age)
 
 
 def cached_calendar_window_has_games(time_period: StatTimePeriod) -> bool:
@@ -162,12 +192,10 @@ def cached_calendar_window_has_games(time_period: StatTimePeriod) -> bool:
     (zero only when the window has games) without re-querying the full league."""
     if time_period not in CALENDAR_ROLLING_PRESETS:
         return False
-    entry = _windowed_players_cache.get(time_period)
-    if entry is None:
+    entry = _preset_agg_cache.get(time_period)
+    if entry is None or not _agg_fresh(entry):
         return False
-    if datetime.now() - entry['agg_ts'] >= _WINDOWED_AGG_TTL:
-        return False
-    return not entry['agg_df'].is_empty()
+    return not entry['value'][0].is_empty()
 
 
 def merge_windowed_players_df(
@@ -417,19 +445,15 @@ class PlayerService:
         is_preset = time_period != StatTimePeriod.CUSTOM
         generation = _cache_generation
         stat_split_id = StatTimePeriod.to_stat_split_id(time_period)
-        # The two inputs are independent; fetching them together overlaps
-        # the ESPN download with the DB round trips.
         previous = _windowed_players_cache.get(time_period) if is_preset else None
-        if previous is not None and datetime.now() - previous['agg_ts'] < _WINDOWED_AGG_TTL:
-            espn_players_df = await self.data_provider.get_players_df(stat_split_id)
-            agg_df, actual_start, actual_end = previous['agg_df'], previous['start'], previous['end']
-            agg_ts = previous['agg_ts']
-        else:
-            espn_players_df, (agg_df, actual_start, actual_end) = await asyncio.gather(
-                self.data_provider.get_players_df(stat_split_id),
-                compute_windowed_agg(time_period, self.data_provider.db_service, start, end),
-            )
-            agg_ts = datetime.now()
+        # The two inputs are independent; fetching them together overlaps
+        # the ESPN download with the DB round trips. A preset's aggregate is
+        # read from the database only when box scores were written since
+        # (see _preset_agg_cache).
+        espn_players_df, (agg_df, actual_start, actual_end) = await asyncio.gather(
+            self.data_provider.get_players_df(stat_split_id),
+            compute_windowed_agg(time_period, self.data_provider.db_service, start, end),
+        )
 
         if espn_players_df is None or espn_players_df.is_empty():
             raise ResourceNotFoundError("No players found")
@@ -458,6 +482,6 @@ class PlayerService:
                 'players': all_players, 'total_count': total_count,
                 'start': actual_start, 'end': actual_end,
                 'categories': categories, 'ts': datetime.now(), 'built_ts': built_ts,
-                'espn_df': espn_players_df, 'agg_df': agg_df, 'agg_ts': agg_ts,
+                'espn_df': espn_players_df, 'agg_df': agg_df,
             }
         return all_players, total_count, actual_start, actual_end

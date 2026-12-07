@@ -17,6 +17,7 @@ from app.models.nba_player_models import (
     PlayerGameLogGame,
     PlayerGameLogResponse,
 )
+from app.services import player_box_store
 from app.services.box_score_value_service import category_stats, fantasy_nights_for
 from app.models.player import PlayerStats, StatTimePeriod
 from app.services.data_provider import DataProvider
@@ -271,8 +272,10 @@ class NbaPlayerService:
             time_period, start, end, settings.season_start, today=anchor
         )
 
-        db_row, actual_start, actual_end = await self.db_service.aggregate_single_player_games(
-            espn_id, resolved_start, resolved_end, season
+        # From the in-memory season of box scores (no DB read per player);
+        # the per-player SQL when it is unavailable.
+        db_row, actual_start, actual_end = await player_box_store.aggregate_player(
+            espn_id, resolved_start, resolved_end, season, self.db_service
         )
         if db_row is not None:
             totals = _totals_from_db_row(db_row)
@@ -337,7 +340,7 @@ class NbaPlayerService:
         if get_player_bio(espn_id) is None:
             raise KeyError(f"Player {player_id} not found")
         season = espn_season_string(settings.season_id)
-        rows = await self.db_service.get_player_box_logs(espn_id, season)
+        rows = await player_box_store.player_box_logs(espn_id, season, self.db_service)
         games = [game_from_row(row) for row in rows]
         try:
             games = apply_fantasy(games, await fantasy_nights_for(espn_id, [game.game_date for game in games]))

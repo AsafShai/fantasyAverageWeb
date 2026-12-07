@@ -234,3 +234,149 @@ async def test_get_roster_day_builds_the_day_and_caches_without_db():
             await service.get_roster_day(1, date(2026, 10, 19))
         with pytest.raises(svc.ResourceNotFoundError):
             await service.get_roster_day(9, date(2026, 11, 4))
+
+
+class _SavingDB:
+    """A database that keeps what is saved and records each read."""
+
+    def __init__(self):
+        self.rosters: dict[tuple[int, int], list[tuple]] = {}
+        self.moves: dict[int, list[tuple]] = {}
+        self.reads: list[tuple] = []
+
+    async def get_saved_roster_periods(self, periods, kind, team_id=0):
+        self.reads.append(("saved", kind, tuple(periods)))
+        if kind == "roster":
+            return {p for p in periods if (p, team_id) in self.rosters}
+        return {p for p in periods if p in self.moves}
+
+    async def get_roster_day_rows(self, period, team_id):
+        self.reads.append(("rows", period, team_id))
+        cols = ("player_id", "player_name", "positions", "pro_team_id", "lineup_slot", "stats")
+        return [dict(zip(cols, r)) for r in self.rosters[(period, team_id)]]
+
+    async def save_roster_day(self, period, team_id, rows):
+        self.rosters[(period, team_id)] = list(rows)
+        return True
+
+    async def get_roster_moves(self, periods):
+        self.reads.append(("moves", tuple(periods)))
+        return sorted(
+            ({"scoring_period_id": p, "tx_id": t, "kind": k, "at": a, "items": i}
+             for p in periods for t, k, a, i in self.moves[p]),
+            key=lambda tx: tx["at"],
+        )
+
+    async def save_roster_moves(self, period, rows):
+        self.moves[period] = list(rows)
+        return True
+
+
+def _moves_payload(period):
+    """One executed add/drop for team 1 in each period."""
+    ms = int(datetime(2026, 11, 4, 18, 0, tzinfo=timezone.utc).timestamp() * 1000) + period
+    return {"transactions": [{
+        "id": f"tx{period}", "type": "FREEAGENT", "status": "EXECUTED", "processDate": ms,
+        "items": [{"type": "ADD", "playerId": 10, "toTeamId": 1},
+                  {"type": "DROP", "playerId": 900 + period, "fromTeamId": 1}],
+    }]}
+
+
+def _patched_day(service, today):
+    provider = AsyncMock()
+    provider.get_team_names.return_value = [{"team_id": 1, "team_name": "A"}, {"team_id": 2, "team_name": "B"}]
+    provider.get_players_directory.return_value = {}
+    provider.get_pro_team_schedules.return_value = {"settings": {"proTeams": []}}
+    espn = []
+
+    async def fake_get(params):
+        params = dict(params)
+        espn.append((params["view"], params.get("scoringPeriodId")))
+        if params["view"] == "mRoster":
+            return _roster_payload(int(params["scoringPeriodId"]))
+        return _moves_payload(int(params["scoringPeriodId"]))
+
+    patches = [
+        patch.object(svc, "get_data_provider", return_value=provider),
+        patch.object(svc.schedule_service, "get_season_start_date", AsyncMock(return_value=date(2026, 10, 20))),
+        patch.object(svc, "eastern_today", return_value=today),
+        patch.object(svc.settings, "live_standings_enabled", False),
+        patch.object(svc.box_score_service, "scoreboard_for", AsyncMock(return_value={"games": []})),
+        patch.object(service, "_get", side_effect=fake_get),
+    ]
+    return patches, espn
+
+
+@pytest.mark.asyncio
+async def test_a_saved_past_day_is_read_from_the_database_once():
+    from contextlib import ExitStack
+
+    service = svc.RosterDayService()
+    db = service._db = _SavingDB()
+    patches, espn = _patched_day(service, today=date(2026, 11, 7))   # period 19
+    with ExitStack() as stack:
+        for p in patches:
+            stack.enter_context(p)
+        first = await service.get_roster_day(1, date(2026, 11, 4))     # period 16
+        assert ("mRoster", "16") in espn and (16, 1) in db.rosters and set(db.moves) == {15, 16, 17}
+
+        # Rebuilt after the response expires: the saved rows are read once ...
+        service._responses.clear()
+        db.reads.clear()
+        second = await service.get_roster_day(1, date(2026, 11, 4))
+        assert ("rows", 16, 1) in db.reads
+        assert not [r for r in db.reads if r[0] == "moves"]   # saved just now: kept as written
+
+        # ... and not again on the next rebuild: no database read at all.
+        service._responses.clear()
+        db.reads.clear()
+        third = await service.get_roster_day(1, date(2026, 11, 4))
+        assert db.reads == []
+        assert first == second == third
+        assert len(espn) == 4   # one roster, three periods' moves: nothing fetched twice
+
+
+@pytest.mark.asyncio
+async def test_todays_view_does_not_read_yesterdays_moves_on_every_rebuild():
+    from contextlib import ExitStack
+
+    service = svc.RosterDayService()
+    db = service._db = _SavingDB()
+    db.moves[16] = svc.parse_transactions(_moves_payload(16))   # yesterday's, saved earlier
+    patches, espn = _patched_day(service, today=date(2026, 11, 5))   # period 17
+    with ExitStack() as stack:
+        for p in patches:
+            stack.enter_context(p)
+        first = await service.get_roster_day(1)
+        assert db.reads.count(("moves", (16,))) == 1
+        assert [m.id for m in first.moves] == ["tx17"]   # today's own move (yesterday's took effect then)
+        for _ in range(3):   # the minute-long response cache running out
+            service._responses.clear()
+            again = await service.get_roster_day(1)
+            assert again == first
+        assert db.reads.count(("moves", (16,))) == 1
+        assert db.reads.count(("saved", "moves", (16,))) == 1
+        # Today's own roster and moves still come from ESPN on their own cadence.
+        assert ("mTransactions2", "17") in espn and ("mRoster", "17") in espn
+
+
+@pytest.mark.asyncio
+async def test_a_failed_moves_read_is_not_kept_as_no_moves():
+    from contextlib import ExitStack
+
+    service = svc.RosterDayService()
+    db = service._db = _SavingDB()
+    db.moves[16] = svc.parse_transactions(_moves_payload(16))
+    real = db.get_roster_moves
+    db.get_roster_moves = AsyncMock(return_value=None)   # the read failed
+    patches, _ = _patched_day(service, today=date(2026, 11, 5))
+    with ExitStack() as stack:
+        for p in patches:
+            stack.enter_context(p)
+        await service.get_roster_day(1, date(2026, 11, 4))   # period 16: needs 15..17
+        assert service._stored_moves.get(16) is None
+        db.get_roster_moves = real
+        service._responses.clear()
+        day = await service.get_roster_day(1, date(2026, 11, 4))
+        assert [m.id for m in day.moves] == ["tx16"]
+        assert service._stored_moves.get(16) is not None

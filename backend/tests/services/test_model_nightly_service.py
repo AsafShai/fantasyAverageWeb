@@ -761,6 +761,15 @@ def test_clear_night_read_caches_refreshes_calendar_rolling_players(monkeypatch)
     assert called == [1]
 
 
+def test_box_store_refresh_without_an_event_loop_does_nothing(recwarn):
+    """A command-line nightly has no loop to run the refresh on: nothing is
+    started (and no coroutine is left un-awaited)."""
+    from app.services import player_box_store
+
+    player_box_store.refresh_in_background()
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+
 @pytest.mark.asyncio
 async def test_stints_are_rebuilt_when_a_night_lands(service, monkeypatch):
     """Off nights too: transactions happen on days without games."""

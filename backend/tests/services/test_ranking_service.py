@@ -690,3 +690,59 @@ class TestPlayedOnlyDateRange(TestDynamicCategoriesDateRange):
 
         assert len(result.averages_rankings) == 3
         assert result.league_team_count == 3
+
+
+class TestRangeReadsAreKept:
+    """A date range's snapshots are read once per standings write."""
+
+    @pytest.mark.asyncio
+    async def test_read_once_until_a_standings_write(self, ranking_service):
+        from datetime import date
+        from app.utils import data_generation
+
+        read = AsyncMock(return_value=_stored_through(date(2026, 11, 18), date(2026, 11, 18)))
+        ranking_service.data_provider.db_service.get_snapshots_for_date_range = read
+        ranking_service._compute_delta = Mock(return_value=pl.DataFrame({'team_id': [1]}))
+        span = (date(2026, 11, 18), date(2026, 11, 19))
+
+        first = await ranking_service.range_deltas(*span, settled=True)
+        again = await ranking_service.range_deltas(*span, settled=True)
+        assert first[:2] == again[:2] and read.await_count == 1
+
+        data_generation.bump(data_generation.NIGHTLY, data_generation.BOX_SCORES)   # other tables
+        await ranking_service.range_deltas(*span, settled=True)
+        assert read.await_count == 1
+
+        data_generation.bump(data_generation.STANDINGS)   # the snapshot sync
+        await ranking_service.range_deltas(*span, settled=True)
+        assert read.await_count == 2
+
+        await ranking_service.range_deltas(date(2026, 11, 10), date(2026, 11, 19), settled=True)
+        assert read.await_count == 3   # another range is its own read
+
+    @pytest.mark.asyncio
+    async def test_a_range_with_no_snapshot_is_not_kept(self, ranking_service):
+        from datetime import date
+
+        read = AsyncMock(return_value=(None, None, [], []))
+        ranking_service.data_provider.db_service.get_snapshots_for_date_range = read
+        for _ in range(2):
+            with pytest.raises(ResourceNotFoundError):
+                await ranking_service.range_deltas(date(2026, 11, 18), date(2026, 11, 19))
+        assert read.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_the_safety_cap_reads_again(self, ranking_service):
+        from datetime import date
+        from app.services import ranking_service as module
+        from app.utils import data_generation
+
+        read = AsyncMock(return_value=_stored_through(date(2026, 11, 18), date(2026, 11, 18)))
+        ranking_service.data_provider.db_service.get_snapshots_for_date_range = read
+        ranking_service._compute_delta = Mock(return_value=pl.DataFrame({'team_id': [1]}))
+        span = (date(2026, 11, 18), date(2026, 11, 19))
+        await ranking_service.range_deltas(*span, settled=True)
+        gen, stored_at, value = module._range_reads[span]
+        module._range_reads[span] = (gen, stored_at - data_generation.MAX_AGE_S - 1, value)
+        await ranking_service.range_deltas(*span, settled=True)
+        assert read.await_count == 2

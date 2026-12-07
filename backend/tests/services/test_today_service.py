@@ -680,17 +680,58 @@ class TestDbReadCache:
     ROWS = [rankings_row(10, 1, 'Alpha'), rankings_row(11, 1, 'Alpha', rk_total=50.0)]
 
     @pytest.mark.asyncio
-    async def test_rank_changes_read_once_until_a_write(self, monkeypatch):
-        writes = [0]
-        monkeypatch.setattr(today_module, '_rankings_writes', lambda: writes[0])
+    async def test_rank_changes_read_once_until_a_write(self):
+        from app.utils import data_generation
         service = self._service(self.ROWS)
 
         first = await service._stored_rank_changes('averages')
         assert await service._stored_rank_changes('averages') is first
         assert service.db_service.get_latest_two_periods_rankings.await_count == 1
 
-        writes[0] += 1
+        data_generation.bump(data_generation.STANDINGS)    # what an upsert_rankings_* does
         await service._stored_rank_changes('averages')
+        assert service.db_service.get_latest_two_periods_rankings.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_a_write_drops_only_the_reads_of_its_tables(self):
+        from app.utils import data_generation
+        service = self._service(self.ROWS)
+        await service._latest_nightly_run()
+        await service._get_movers()
+
+        data_generation.bump(data_generation.NIGHTLY)
+        await service._latest_nightly_run()
+        await service._get_movers()
+        assert service.db_service.get_latest_model_nightly_run.await_count == 2
+        assert service.db_service.get_latest_two_periods_rankings.await_count == 1
+
+        data_generation.bump(data_generation.STANDINGS)
+        await service._latest_nightly_run()
+        await service._get_movers()
+        assert service.db_service.get_latest_model_nightly_run.await_count == 2
+        assert service.db_service.get_latest_two_periods_rankings.await_count == 2
+
+        # Unrelated writes (injuries, roster days, box scores) leave both.
+        data_generation.bump(data_generation.INJURIES, data_generation.ROSTER_DAY, data_generation.BOX_SCORES)
+        await service._latest_nightly_run()
+        await service._get_movers()
+        assert service.db_service.get_latest_model_nightly_run.await_count == 2
+        assert service.db_service.get_latest_two_periods_rankings.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_the_standings_upsert_itself_invalidates(self):
+        """No writer has to remember a counter: the DBService write bumps it."""
+        from unittest.mock import AsyncMock
+        from app.services.db_service import DBService
+        service = self._service(self.ROWS)
+        await service._stored_rank_changes('totals')
+        db = DBService()
+        db._get_pool = AsyncMock(return_value=None)     # no database: the write is a no-op
+        try:
+            await db.upsert_rankings_totals(5, None, 1, 2026)
+        finally:
+            del db._get_pool
+        await service._stored_rank_changes('totals')
         assert service.db_service.get_latest_two_periods_rankings.await_count == 2
 
     @pytest.mark.asyncio
@@ -710,7 +751,10 @@ class TestDbReadCache:
         assert service.db_service.get_latest_two_periods_rankings.await_count == 2
 
     @pytest.mark.asyncio
-    async def test_expires_after_an_hour(self, monkeypatch):
+    async def test_expires_after_the_safety_cap(self, monkeypatch):
+        """Without a write the reads last about a day (a write by another
+        process shows within that), no longer an hour."""
+        assert today_module._DB_READ_TTL_S >= 12 * 3600
         clock = [1000.0]
         monkeypatch.setattr(today_module.time, 'monotonic', lambda: clock[0])
         service = self._service(self.ROWS)

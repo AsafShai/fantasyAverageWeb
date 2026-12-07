@@ -35,6 +35,7 @@ from app.exceptions import DataSourceError
 from app.services import schedule_service
 from app.services.data_provider import get_data_provider
 from app.services.db_service import DBService
+from app.utils import data_generation
 from app.utils.constants import LINEUP_SLOT_MAP
 from app.utils.frames import dicts_frame
 from app.utils.memory import log_memory, release_memory
@@ -52,11 +53,12 @@ NOT_STARTED_SLOTS = {"BE", "IR"}
 
 # Read side, kept in memory between nightly runs: the nights list, the latest
 # night and that night's response only change when the nightly writes (scored
-# rows or a ledger row), which clears this. The expiry covers writes from
-# another process (a manual backfill from the command line).
-_READ_CACHE_TTL_S = 6 * 60 * 60
+# rows or a ledger row), which clears this, and those writes also bump
+# data_generation.NIGHTLY. The expiry is the generations' safety cap, for
+# writes from another process (a manual backfill from the command line).
+_READ_CACHE_TTL_S = data_generation.MAX_AGE_S
 _MISS = object()
-_read_cache: dict = {"ts": None, "values": {}}
+_read_cache: dict = {"ts": None, "values": {}, "generation": None}
 # Bumped on every clear so a read that started before a write never stores
 # what it read.
 _read_generation = 0
@@ -65,23 +67,30 @@ _read_generation = 0
 def clear_surprise_read_cache() -> None:
     global _read_generation
     _read_generation += 1
-    _read_cache.update({"ts": None, "values": {}})
+    _read_cache.update({"ts": None, "values": {}, "generation": None})
+
+
+def _generation() -> tuple:
+    """Taken before a read and checked before storing it: changed by a clear
+    or by any write to the nightly tables."""
+    return _read_generation, data_generation.current(data_generation.NIGHTLY)
 
 
 def _cache_fresh() -> bool:
     ts = _read_cache["ts"]
-    return ts is not None and time.monotonic() - ts < _READ_CACHE_TTL_S
+    return (ts is not None and time.monotonic() - ts < _READ_CACHE_TTL_S
+            and _read_cache["generation"] == _generation())
 
 
 def _cache_get(key: str):
     return _read_cache["values"].get(key, _MISS) if _cache_fresh() else _MISS
 
 
-def _cache_put(key: str, value, generation: int) -> None:
-    if generation != _read_generation:
+def _cache_put(key: str, value, generation: tuple) -> None:
+    if generation != _generation():
         return
     if not _cache_fresh():
-        _read_cache.update({"ts": time.monotonic(), "values": {}})
+        _read_cache.update({"ts": time.monotonic(), "values": {}, "generation": generation})
     _read_cache["values"][key] = value
 
 
@@ -394,7 +403,7 @@ class SurpriseService:
         cached = _cache_get("dates")
         if cached is not _MISS:
             return list(cached)
-        generation = _read_generation
+        generation = _generation()
         dates = [d.isoformat() for d in await self._db.get_surprise_dates()]
         _cache_put("dates", dates, generation)
         return list(dates)
@@ -403,7 +412,7 @@ class SurpriseService:
         cached = _cache_get("latest")
         if cached is not _MISS:
             return cached
-        generation = _read_generation
+        generation = _generation()
         latest = await self._db.get_latest_surprise_date()
         _cache_put("latest", latest, generation)
         return latest
@@ -414,7 +423,7 @@ class SurpriseService:
         cached = _cache_get("night")
         if cached is not _MISS and cached[0] == game_date:
             return cached[1]
-        generation = _read_generation
+        generation = _generation()
         result = await self._build_night(game_date)
         if result is not None and _cache_get("latest") == game_date:
             _cache_put("night", (game_date, result), generation)
