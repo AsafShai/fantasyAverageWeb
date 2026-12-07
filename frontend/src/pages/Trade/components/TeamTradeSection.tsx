@@ -1,6 +1,5 @@
 import React from 'react';
 import type { Player, Team } from '../../../types/api';
-import { PlayerStatsCard } from './PlayerStatsCard';
 import type { PlayerValueLookup } from '../utils/playerValues';
 import { PlayerDropdown } from './PlayerDropdown';
 import { TeamRankingsBar } from './TeamRankingsBar';
@@ -39,13 +38,11 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
   players,
   selectedPlayers,
   onPlayerSelect,
-  onPlayerRemove,
   isLoadingTeams,
   isLoadingPlayers,
   teamsError,
   playersError,
   viewMode,
-  playerValue,
   categoryRanks,
   periodLabel,
   pendingKeys,
@@ -117,29 +114,6 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
               pendingKeys={pendingKeys}
             />
           )}
-        </div>
-      )}
-
-      {/* Selected Players */}
-      {selectedPlayers.length > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold text-gray-800 mb-2">
-            Selected Players ({selectedPlayers.length})
-          </h3>
-          <div className="space-y-2">
-            {selectedPlayers.map((player) => (
-              <PlayerStatsCard
-                key={player.player_name}
-                player={player}
-                isSelected={true}
-                onSelect={() => {}}
-                onRemove={() => onPlayerRemove(player)}
-                showStats={true}
-                viewMode={viewMode}
-                value={playerValue?.(player)}
-              />
-            ))}
-          </div>
         </div>
       )}
 

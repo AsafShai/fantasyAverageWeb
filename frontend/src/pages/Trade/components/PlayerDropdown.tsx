@@ -75,7 +75,7 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
 
   return (
     <div className="flex gap-2 items-center">
-      <div ref={rootRef} className="relative z-20 flex-1 min-w-0">
+      <div ref={rootRef} className={`relative flex-1 min-w-0 ${open ? 'z-40' : ''}`}>
         <button
           type="button"
           aria-haspopup="listbox"
@@ -93,7 +93,7 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
           <ul
             role="listbox"
             aria-label="Add Players"
-            className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-gray-300 bg-white shadow-lg"
+            className="absolute z-40 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-gray-300 bg-white shadow-lg"
           >
             {availablePlayers.map(player => {
               const selected = player.player_name === selectedPlayerId;

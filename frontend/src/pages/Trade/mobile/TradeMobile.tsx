@@ -60,6 +60,7 @@ export interface TradeMobileProps {
   weights?: Record<string, number>;
   tradeRanking?: TradeRankingContext;
   weightsPanel?: ReactNode;
+  selectedBoard?: ReactNode;
 }
 
 /**
@@ -69,7 +70,7 @@ export interface TradeMobileProps {
  * comparison and a sticky Avg Z summary.
  */
 export function TradeMobile(props: TradeMobileProps) {
-  const { tradeMode, viewMode, playerValue, equalPlayerValue, weightsAdjusted, weightKey, weights, tradeRanking, weightsPanel } = props;
+  const { tradeMode, viewMode, playerValue, equalPlayerValue, weightsAdjusted, weightKey, weights, tradeRanking, weightsPanel, selectedBoard } = props;
   const [{ side }, setUrl] = useUrlState(SIDE_SCHEMA);
   useEffect(() => { ensureMobileFonts(); }, []);
 
@@ -181,6 +182,8 @@ export function TradeMobile(props: TradeMobileProps) {
           playerValue={playerValue}
         />
       )}
+
+      {selectedBoard}
 
       <TradeComparisonCard {...comparison} setViewMode={props.setViewMode} />
     </div>

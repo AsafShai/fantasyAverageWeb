@@ -128,8 +128,8 @@ interface TeamSideProps {
 /** One trade side with a fantasy team: team picker, rankings, player picker, cards. */
 export function TeamSideCard(props: TeamSideProps) {
   const {
-    title, sideId, teams, selectedTeam, onTeamChange, players, selectedPlayers, onPlayerSelect, onPlayerRemove,
-    isLoadingTeams, isLoadingPlayers, teamsError, playersError, viewMode, playerValue, categoryRanks, periodLabel, pendingKeys,
+    title, sideId, teams, selectedTeam, onTeamChange, players, selectedPlayers, onPlayerSelect,
+    isLoadingTeams, isLoadingPlayers, teamsError, playersError, viewMode, categoryRanks, periodLabel, pendingKeys,
   } = props;
   const { myTeamId, isMyTeam } = useMyTeam();
   const teamOptions = useMemo(
@@ -195,15 +195,6 @@ export function TeamSideCard(props: TeamSideProps) {
         </div>
       )}
 
-      {selectedPlayers.length > 0 && (
-        <div className="mr-trade-sub">
-          <h3 className="mr-trade-h3">Selected Players ({selectedPlayers.length})</h3>
-          {selectedPlayers.map((p) => (
-            <TradePlayerCard key={p.player_name} player={p} viewMode={viewMode} value={playerValue?.(p)} onRemove={() => onPlayerRemove(p)} />
-          ))}
-        </div>
-      )}
-
       {!selectedTeam && !isLoadingTeams && !teamsError && (
         <div className="mr-trade-empty">
           <div aria-hidden="true">🏀</div>
@@ -226,7 +217,7 @@ interface FreeAgentSideProps {
 }
 
 /** Side B in Team vs Free Agents: search the pool, same results as desktop (top 20, ≥ 2 letters). */
-export function FreeAgentSideCard({ players, selectedPlayers, onPlayerSelect, onPlayerRemove, isLoading, error, viewMode, playerValue }: FreeAgentSideProps) {
+export function FreeAgentSideCard({ players, selectedPlayers, onPlayerSelect, isLoading, error, viewMode }: FreeAgentSideProps) {
   const [term, setTerm] = useState('');
   const q = term.trim().toLowerCase();
   const results = useMemo(() => {
@@ -276,15 +267,6 @@ export function FreeAgentSideCard({ players, selectedPlayers, onPlayerSelect, on
               ))}
             </ul>
           )}
-        </div>
-      )}
-
-      {selectedPlayers.length > 0 && (
-        <div className="mr-trade-sub">
-          <h3 className="mr-trade-h3">Selected Free Agents ({selectedPlayers.length})</h3>
-          {selectedPlayers.map((p) => (
-            <TradePlayerCard key={p.player_name} player={p} viewMode={viewMode} value={playerValue?.(p)} onRemove={() => onPlayerRemove(p)} />
-          ))}
         </div>
       )}
 

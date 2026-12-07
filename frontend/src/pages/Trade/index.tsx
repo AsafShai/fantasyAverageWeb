@@ -16,6 +16,7 @@ import { formatShort } from '../../utils/dateRange';
 import { useMobileRedesign } from '../../mobile/flag';
 import { TradeMobile } from './mobile/TradeMobile';
 import { TradeCategoryWeights } from './components/TradeCategoryWeights';
+import { TradeSelectedBoard } from './components/TradeSelectedBoard';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRankings';
 
@@ -74,6 +75,8 @@ export const Trade: React.FC = () => {
     playerValue,
     equalPlayerValue,
     weightsAdjusted,
+    rankedByKey,
+    equalRankedByKey,
     tradeRanking,
     pendingIncoming,
   } = useTradeData(teamA, teamB, tradeMode, timePeriod, customRange, savedWeights);
@@ -148,6 +151,27 @@ export const Trade: React.FC = () => {
     />
   );
   const weightKey = weightsAdjusted ? JSON.stringify(savedWeights) : '';
+  const selectedBoard = (
+    <TradeSelectedBoard
+      sides={tradeMode === 'team'
+        ? [
+          { id: 'A', title: teamA?.team_name ?? 'Team A', players: currentSelectedPlayersA, onRemove: handlePlayerARemove },
+          { id: 'B', title: teamB?.team_name ?? 'Team B', players: currentSelectedPlayersB, onRemove: handlePlayerBRemove },
+        ]
+        : [
+          { id: 'A', title: teamA?.team_name ?? 'Your team', players: currentSelectedPlayersA, onRemove: handlePlayerARemove },
+          { id: 'FA', title: 'Free agents', players: currentSelectedFreeAgents, onRemove: handleFreeAgentRemove },
+        ]}
+      categories={tradeRanking.categories}
+      weights={savedWeights}
+      playerValue={playerValue}
+      equalPlayerValue={equalPlayerValue}
+      rankedByKey={rankedByKey}
+      equalRankedByKey={equalRankedByKey}
+      teams={teams}
+      weightsAdjusted={weightsAdjusted}
+    />
+  );
 
   if (mobile) {
     return (
@@ -197,6 +221,7 @@ export const Trade: React.FC = () => {
         weights={savedWeights}
         tradeRanking={tradeRanking}
         weightsPanel={weightsPanel}
+        selectedBoard={selectedBoard}
       />
     );
   }
@@ -282,6 +307,8 @@ export const Trade: React.FC = () => {
           />
         )}
       </div>
+
+      {selectedBoard}
 
       {/* Trade Summary Panel */}
       <TradeSummaryPanel
