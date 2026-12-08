@@ -1,12 +1,16 @@
 // /mockups/shot-quality — static mockups for the shot-quality and shooting-
 // regression proposal (plans/shot_quality_regression_plan.md). Behind
-// VITE_FF_SHOT_QUALITY_MOCKUPS, not in the nav, never calls the API.
+// VITE_FF_SHOT_QUALITY_MOCKUPS, not in the nav, never calls the API. Step 1 is the
+// real Shooting tab (components/shooting) fed a sample response.
+import { useState } from 'react'
+import { ShootingTabContent } from '../../components/shooting/ShootingTab'
+import { PLAYER_TAB_OPTIONS } from '../../pages/playerProfileTabs'
 import RegressionBoardMockup from './RegressionBoardMockup'
-import ShootingBreakdownCard from './ShootingBreakdownCard'
 import { MockSection } from './bits'
+import { SAMPLE_BREAKDOWN } from './sampleBreakdown'
 import { NAW, SAMPLE_AS_OF } from './sampleData'
 
-const PHONES = [['player', 'Player page · Stats tab'], ['board', 'Trends · Shooting · Season']] as const
+const PHONES = [['player', 'Player page · Shooting tab'], ['board', 'Trends · Shooting · Season']] as const
 
 function PlayerHeader() {
   return (
@@ -27,30 +31,27 @@ function PlayerHeader() {
 }
 
 export default function ShotQualityMockups() {
+  const [baselineSeasons, setBaselineSeasons] = useState(2)
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
       <div className="max-w-screen-2xl mx-auto">
         <div className="mb-8 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
-          <span className="font-bold">Mockup, sample data.</span> Nothing on this page is wired to the API. Shooting numbers are real
-          Hawks totals and ESPN play-by-play shots as of {SAMPLE_AS_OF}; owners are made up. Descriptive only: no projections, and
+          <span className="font-bold">Mockup, sample data.</span> Nothing on this page calls the API. Step 1 is the real Shooting tab fed a
+          sample response; shooting numbers are real Hawks totals and ESPN play-by-play shots as of {SAMPLE_AS_OF}; owners are made up. Descriptive only: no projections, and
           z-scores and rankings are untouched. Plan: <code className="text-xs">plans/shot_quality_regression_plan.md</code>.
         </div>
 
         <div className="max-w-5xl mx-auto">
-          <MockSection step="1" title="Player page · Stats tab" where="Shooting Breakdown is a new card under Fantasy Value, which stays as it is">
+          <MockSection step="1" title="Player page · Shooting tab" where="a new fourth tab; Stats, Games and Fantasy stay as they are">
             <PlayerHeader />
-            <div className="mb-6 grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800 text-sm font-semibold">
-              <span className="rounded-lg px-3 py-2 text-center bg-blue-600 text-white shadow-sm">Stats</span>
-              <span className="rounded-lg px-3 py-2 text-center text-gray-500 dark:text-gray-400">Games</span>
-              <span className="rounded-lg px-3 py-2 text-center text-gray-500 dark:text-gray-400">Fantasy</span>
+            <div className="mb-6 grid grid-cols-4 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800 text-sm font-semibold">
+              {PLAYER_TAB_OPTIONS.map(o => (
+                <span key={o.value} className={`rounded-lg px-3 py-2 text-center ${o.value === 'shooting' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-500 dark:text-gray-400'}`}>
+                  {o.label}
+                </span>
+              ))}
             </div>
-            <div className="mb-6 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 px-4 py-6 text-center text-sm text-gray-400 dark:text-gray-500">
-              Fantasy Value card, unchanged
-            </div>
-            <ShootingBreakdownCard />
-            <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-600 px-4 py-6 text-center text-sm text-gray-400 dark:text-gray-500">
-              Stats · Previous Seasons · Trends continue below, unchanged
-            </div>
+            <ShootingTabContent data={SAMPLE_BREAKDOWN} baselineSeasons={baselineSeasons} onBaselineChange={setBaselineSeasons} />
           </MockSection>
         </div>
 
