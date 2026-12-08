@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import InjuryBadge from '../InjuryBadge'
 import PlayerNameLink from '../PlayerNameLink'
+import { PlayerHeadshot } from '../PlayerHeadshot'
 import type { PregamePlayer } from './pregameRoster'
 import { fouledOut, lineupGroups } from './lineupGroups'
 import { PlayByPlay } from './PlayByPlay'
@@ -9,6 +10,7 @@ import RotationCard from './RotationCard'
 import { countdownLabel, gameClockLabel, localClock } from './tipTime'
 import { nameCellWrapClass, wrapFriendlyName } from '../../utils/wrapName'
 import { signedZ } from './linesOfTheNightFormat'
+import { ZScoreButton, type ZScoreSource } from './ZScoreBreakdown'
 import type { BoxPlayerLine, BoxTeamBox, BoxTeamTotals, FantasyNightContext, GameBoxScore, SlatePlayerValue } from '../../types/boxScore'
 import { fantasyLineupState, FantasyLineupMark, ON_COURT_DOT_CLASS, ON_COURT_MARK_TEXT_CLASS, resolveFantasyContext } from './fantasyLineupMark'
 
@@ -219,19 +221,20 @@ function isMine(ids: ReadonlySet<string> | undefined, playerId: string | number 
   return Boolean(ids && playerId != null && playerId !== '' && ids.has(String(playerId)))
 }
 
-function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live }: {
+function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live, zSource }: {
   team: BoxTeamBox
   hideScores: boolean
   values?: PlayerValues
   fantasyPlayers?: Record<string, FantasyNightContext>
   mineIds?: ReadonlySet<string>
   live: boolean
+  zSource?: ZScoreSource
 }) {
   const groups = lineupGroups(team, live)
   const starterIds = live ? new Set(team.starters.map(player => player.player_id || player.name)) : null
   const accent = team.color ? `#${team.color}` : undefined
-  // Dot (live only) and the scrolling status marks sit outside the pinned name.
-  const lead = (live ? 1 : 0) + 2 + (values ? 2 : 0)
+  // Photo, the live dot, and the status marks scroll away. Only the name stays pinned.
+  const lead = (live ? 1 : 0) + 3 + (values ? 2 : 0)
 
   return (
     <div className="min-w-0">
@@ -255,12 +258,13 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live }
             <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
               <tr>
                 {live && <th className="p-0" aria-hidden="true" />}
+                <th className="p-0" aria-hidden="true" />
                 <th className="sticky left-0 z-20 whitespace-nowrap bg-gray-50 px-3 py-2 text-left font-semibold dark:bg-gray-800">Player</th>
                 <th className="p-0" aria-hidden="true" />
                 {values && (
                   <>
                     <th className="px-2 py-2 text-left font-semibold" title="Fantasy team that rostered him on the night of the game">Fantasy</th>
-                    <th className="px-2 py-2 text-right font-semibold" title="Z-score of this line against every player line on the slate: every player who played that night, over the league's categories, scored like Player Rankings (0 = an average line)">Z</th>
+                    <th className="px-2 py-2 text-right font-semibold" title="This game versus the league average, equal weights. The average of each category's z-score. 0 matches the league average.">Z</th>
                   </>
                 )}
                 {BOX_LINE_COLUMNS.map(column => (
@@ -296,6 +300,7 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live }
                     mine={isMine(mineIds, player.player_id)}
                     live={live}
                     started={starterIds?.has(player.player_id || player.name) ?? false}
+                    zSource={zSource}
                   />
                 ))}
               </tbody>
@@ -303,6 +308,7 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live }
             <tfoot>
               <tr className="border-t-2 border-gray-200 font-semibold dark:border-gray-600">
                 {live && <td />}
+                <td />
                 <th className="sticky left-0 z-10 bg-white px-3 py-2 text-left text-gray-800 dark:bg-gray-900 dark:text-gray-100">Total</th>
                 <td />
                 {values && <td colSpan={2} />}
@@ -357,6 +363,7 @@ function PlayerName({ player, live, nameOnly = false, started = false }: { playe
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       {live && player.on_court && <OnCourtDot />}
+      <PlayerHeadshot playerId={player.player_id} size={28} />
       <JerseyNumber jersey={player.jersey} />
       <PlayerNameLink
         name={player.name}
@@ -406,6 +413,7 @@ function PlayerRow({
   mine,
   live,
   started,
+  zSource,
 }: {
   player: BoxPlayerLine
   values?: PlayerValues
@@ -413,6 +421,7 @@ function PlayerRow({
   mine: boolean
   live: boolean
   started: boolean
+  zSource?: ZScoreSource
 }) {
   const value = resolveFantasyContext(player.player_id, values, fantasyPlayers)
   const slateValue = values?.get(String(player.player_id))
@@ -423,6 +432,9 @@ function PlayerRow({
           {player.on_court && <OnCourtDot />}
         </td>
       )}
+      <td className="py-1.5 pl-1.5 pr-1 align-middle">
+        <PlayerHeadshot playerId={player.player_id} size={28} />
+      </td>
       <th className={`sticky left-0 z-10 py-1.5 pl-1.5 pr-1.5 text-left align-middle font-medium ${mine ? `${MINE_ROW} ${MINE_EDGE}` : 'bg-white dark:bg-gray-900'}`}>
         <span className="flex items-center gap-1.5">
           <JerseyNumber jersey={player.jersey} />
@@ -447,7 +459,13 @@ function PlayerRow({
             <FantasyTeamTag value={value} />
           </td>
           <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">
-            {slateValue ? <ZValue z={slateValue.z} /> : <span className="text-gray-300 dark:text-gray-600">—</span>}
+            {slateValue && zSource ? (
+              <ZScoreButton z={slateValue.z} name={player.name} playerId={player.player_id} live={live} stats={slateValue.stats} source={zSource} />
+            ) : slateValue ? (
+              <ZValue z={slateValue.z} />
+            ) : (
+              <span className="text-gray-300 dark:text-gray-600">—</span>
+            )}
           </td>
         </>
       )}
@@ -588,6 +606,7 @@ export default function BoxScorePanel({
   pregameLoading = false,
   pregameError = false,
   mineIds,
+  zSource,
 }: {
   game: GameBoxScore
   hideScores: boolean
@@ -599,6 +618,7 @@ export default function BoxScorePanel({
   pregameLoading?: boolean
   pregameError?: boolean
   mineIds?: ReadonlySet<string>
+  zSource?: ZScoreSource
 }) {
   const [side, setSide] = useState<'away' | 'home'>('away')
   const spoilable = hideScores && game.status !== 'scheduled'
@@ -675,6 +695,7 @@ export default function BoxScorePanel({
               fantasyPlayers={fantasyPlayers}
               mineIds={mineIds}
               live={game.status === 'live'}
+              zSource={zSource}
             />
           </div>
         </>
