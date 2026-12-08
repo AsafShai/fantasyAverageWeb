@@ -2,3 +2,10 @@
 export function signed(v: number, decimals = 2): string {
   return `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(decimals)}`
 }
+
+/** Plain-words reading of the luck test (|σ| ≥ 1.5 is outside the normal range). */
+export function verdict(sigma: number): string {
+  if (sigma <= -1.5) return 'Unusually cold'
+  if (sigma >= 1.5) return 'Unusually hot'
+  return 'Normal ups and downs'
+}

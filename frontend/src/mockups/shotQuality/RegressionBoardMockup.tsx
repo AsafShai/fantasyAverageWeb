@@ -1,12 +1,14 @@
 // Mockup: Player Trends → "Shooting · Season", upgraded in place. The card, tab
 // strip, controls and table classes are the ones pages/Trends.tsx uses. What
-// changes: "his level" on this season's shot mix, a luck test (the Form tab
-// already has one), shot-making from ESPN play-by-play, and sorting by how
-// unusual the gap is. Descriptive only: no projection, no z-score change.
-// "If it normalizes" is today's column, unchanged. Sample data.
+// changes: "his level" on this season's shot mix, a luck test drawn as a small
+// picture ("How unusual"; the Form tab already has a luck column), shot-making
+// from ESPN play-by-play, and sorting by how unusual the gap is. Descriptive
+// only: no projection, no z-score change. "If it normalizes" is today's column,
+// unchanged. Sample data.
 import { Fragment, useMemo, useState } from 'react'
-import { Caret, DeltaPill, OwnerBadge } from './bits'
-import { signed } from './format'
+import InfoTip from '../../components/InfoTip'
+import { Caret, DeltaPill, OwnerBadge, RangeLegend, RangeStrip } from './bits'
+import { signed, verdict } from './format'
 import { BOARD, SAMPLE_AS_OF, type BoardRow } from './sampleData'
 
 const TABS = ['Minutes Movers', 'Usage & Role', 'Categories', 'Shooting · Season', 'Shooting · Form']
@@ -17,11 +19,13 @@ const seg = (on: boolean) =>
 const TH = 'px-1.5 sm:px-3 py-2 text-left text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 whitespace-nowrap'
 const TD = 'px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300 whitespace-nowrap tabular-nums'
 
-function SigmaCell({ sigma }: { sigma: number }) {
-  const beyond = Math.abs(sigma) >= 1.5
+/** The luck test as a picture: his level in the middle, the normal range around it (±1.5σ), this season as the dot. */
+function UnusualCell({ sigma }: { sigma: number }) {
+  const outside = Math.abs(sigma) >= 1.5
   return (
-    <span className={`tabular-nums ${beyond ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-500'}`}>
-      {signed(sigma, 1)}σ
+    <span className="inline-flex items-center gap-2" title={`${verdict(sigma)} (${signed(sigma, 1)}σ)`}>
+      <RangeStrip className="h-4 w-24" min={-3} max={3} bandLo={-1.5} bandHi={1.5} level={0} value={sigma} outside={outside} />
+      <span className={`text-[11px] tabular-nums ${outside ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-500'}`}>{signed(sigma, 1)}σ</span>
     </span>
   )
 }
@@ -84,19 +88,17 @@ export default function RegressionBoardMockup() {
 
       <div className="flex flex-wrap gap-x-4 gap-y-3 items-center text-sm border-t border-gray-100 dark:border-gray-700 pt-3">
         <span className="text-gray-500 dark:text-gray-400 inline-flex items-center gap-1.5">
-          Sorted by luck test
+          Sorted by how unusual
           <span className="rounded bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">new</span>
         </span>
         <label className="inline-flex items-center gap-2 text-gray-700 dark:text-gray-200">
           <input type="checkbox" checked={hideNoise} onChange={e => setHideNoise(e.target.checked)} className="h-4 w-4 accent-blue-600" />
-          Hide gaps luck explains (inside ±1.5σ)
+          Hide normal ups and downs
         </label>
+        <div className="sm:ml-auto">
+          <RangeLegend tip={<InfoTip title="How unusual" body="His season % against his level, for this many attempts. The grey band is the normal range: where luck alone puts a player shooting at his level about 7 times in 8 (±1.5 standard deviations, σ). Outside it the dot turns dark." />} />
+        </div>
       </div>
-
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        Each row: his season %, his level on this season's shot mix, and how unusual the gap is for this many attempts. Most unusual
-        first. Shot-making comes from ESPN play-by-play and is only for FG%.
-      </p>
 
       <div className="overflow-auto rounded-lg">
         <table className="w-full text-xs sm:text-sm">
@@ -107,7 +109,7 @@ export default function RegressionBoardMockup() {
               <th className={TH} title="Season to date">Season%</th>
               <th className={TH} title="Prior seasons' 2-pt and 3-pt accuracy on this season's mix of twos and threes">His level</th>
               <th className={TH} title="Season% minus his level">Δ vs level</th>
-              <th className={`${TH} text-blue-700 dark:text-blue-300`} title="Season% minus his level, in binomial standard deviations for this many attempts">Luck test ▼</th>
+              <th className={`${TH} text-blue-700 dark:text-blue-300`} title="Season% against his level for this many attempts; σ = binomial standard deviations">How unusual ▼</th>
               <th className={`${TH} hidden md:table-cell`} title="Actual eFG% − expected eFG% (league make rate for the same zone and distance), and how expected eFG% moved vs last season">Shot-making</th>
               <th className={`${TH} hidden sm:table-cell`} title="Makes/game change if he reverts to his level, at current volume (today's column, unchanged)">If it normalizes</th>
               <th className={TH}>Owner</th>
@@ -134,7 +136,7 @@ export default function RegressionBoardMockup() {
                     <td className={TD}>{r.seasonPct.toFixed(1)}%<span className="block text-[10px] leading-3 text-gray-400 dark:text-gray-500">{r.made}/{r.att}</span></td>
                     <td className={TD}>{r.baselinePct.toFixed(1)}%</td>
                     <td className={TD}><DeltaPill value={r.seasonPct - r.baselinePct} /></td>
-                    <td className={TD}><SigmaCell sigma={r.sigma} /></td>
+                    <td className={TD}><UnusualCell sigma={r.sigma} /></td>
                     <td className={`${TD} hidden md:table-cell`}><ShotMakingCell row={r} /></td>
                     <td className={`${TD} hidden sm:table-cell`}><IfNormalizes row={r} /></td>
                     {i === 0 && <td rowSpan={p.rows.length} className="align-top px-1.5 sm:px-3 py-1.5 sm:py-2"><OwnerBadge owner={p.owner} myTeam={p.myTeam} /></td>}
@@ -146,23 +148,10 @@ export default function RegressionBoardMockup() {
         </table>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-gray-500 dark:text-gray-400">
-        <div className="space-y-1.5">
-          <p><span className="font-semibold text-gray-700 dark:text-gray-300">Luck test</span>: how far his season % is from his level, in
-            standard deviations for this many attempts. Inside ±1.5σ (grey) is a gap luck alone often produces; past it (bold) is rarer.</p>
-          <p><span className="font-semibold text-gray-700 dark:text-gray-300">Shot-making</span>: actual eFG% minus expected eFG%: what the league makes
-            from the same zones and distances, from ESPN play-by-play. "Same shots / easier / harder" is how expected eFG% moved since last season.</p>
-        </div>
-        <div className="space-y-1.5">
-          <p>
-            <span className="font-semibold text-gray-700 dark:text-gray-300">If it normalizes</span> is today's column, unchanged: what a full
-            return to his level would be worth per game at his current volume. A what-if, not a forecast.
-          </p>
-          <p>
-            Sample: real Hawks totals and ESPN shots as of {SAMPLE_AS_OF}. Owners are made up.
-          </p>
-        </div>
-      </div>
+      <p className="text-[11px] text-gray-400 dark:text-gray-500">
+        Hover a column name for its definition. Shot-making: ESPN play-by-play, FG% only. If it normalizes: today's column, unchanged.
+        Sample: real Hawks totals and ESPN shots, {SAMPLE_AS_OF}; owners made up.
+      </p>
     </div>
   )
 }

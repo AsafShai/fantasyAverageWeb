@@ -19,6 +19,9 @@ it was checking.)
   leaves the conclusion to you. No rest-of-season projections; z-scores and
   rankings are untouched. The projection backtest stays in section 3 in case
   you want to revisit.
+- Every part ships behind a flag, off by default (Dec 8, section 6).
+- Readable by everyone: pictures and plain words first, statistics in small
+  print and tooltips; as little text as the picture allows (Dec 8).
 
 ---
 
@@ -160,9 +163,9 @@ the seasons, and its existing minimum attempts apply.
 
 **Luck test** (σ): (season % − his level) / √(level × (1 − level) / attempts).
 Inside ±1.5σ is a gap luck alone often produces: a player shooting exactly at
-his level lands there about 7 times in 8. "Hide gaps luck explains" filters out
+his level lands there about 7 times in 8. "Hide normal ups and downs" filters out
 |σ| < 1.5, and the card draws the same thing as a band around his level (the
-"luck range"). The 1.5 is provisional, like `DRIFT_THRESHOLD` today. The Form
+"normal range" on screen; the board column is "How unusual"). The 1.5 is provisional, like `DRIFT_THRESHOLD` today. The Form
 tab already shows a luck column (its "z"); the Season tab gets the same idea.
 
 **Numbers only.** No buy / sell labels (Dec 4) and no forecast (Dec 8). "If it
@@ -205,7 +208,7 @@ write on staging.
 New module `app/services/shooting_level.py`: pure functions (mix-adjusted
 level, σ, luck range) plus unit tests with the NAW numbers.
 
-Endpoints (additive, current fields unchanged):
+Endpoints (additive, current fields unchanged, both behind `SHOOTING_BREAKDOWN_ENABLED`, section 6):
 
 | Endpoint | Returns | Used by |
 |---|---|---|
@@ -272,8 +275,8 @@ schedulers:
 - parses shots the way the validation did (section 1): missed heaves dropped,
   zones by the same rule;
 - upserts ~1,500–2,500 shots, then rebuilds `player_shot_quality` for the
-  season in one pass (reads this season's and last season's shots, writes ~500
-  rows);
+  season with one SQL statement inside the database (reads this season's and
+  last season's shots there, writes ~500 rows; no shot rows leave Neon);
 - skips a game whose summary has no plays and retries it the next day; last
   run summary in `/health?verbose=1`, like the nightly;
 - doesn't touch the injury poll (separate task, no shared lock).
@@ -292,22 +295,45 @@ the staging database.
 
 ### Neon impact
 
-Measured on the production project (FanatasyApp, free plan) on Dec 4.
+Measured on the production project (FanatasyApp, free plan) on Dec 8, read-only.
 
-- **Storage**: ~35 MB of shots per season. Two seasons ≈ 70 MB, so the
-  database goes from 63 MB to ~135 MB of the 1 GB limit.
-- **Compute (CU-hours)**: the nightly job runs seconds of queries. Run right
-  after the model nightly, the database is already awake, so it adds about
-  nothing. Worst case, it wakes the database on its own: Neon keeps it up 5
-  minutes at 0.25 CU, which is 0.02 CU-h a day, ~0.6 CU-h a month. The
-  backfill is ~0.05 CU-h once. Page reads are cached. **Under 1 CU-h a month,
-  under 1% of the free allowance.**
-- **Heads-up, unrelated to this feature**: the project used 11.2 CU-h from
-  Dec 1 22:21 UTC to Dec 4 23:52 UTC, 3.6 CU-h a day. At that rate December
-  ends at ~109 CU-h against the free plan's 100, and Neon would suspend compute
-  around Dec 29 until the period resets. The database is awake ~14 h a day;
-  the 15-minute injury poll is the main reason it rarely sleeps. I haven't
-  touched it (your rule). Open question 4.
+| | Free limit a month | Used Dec 1–8 | December at the current pace | This feature adds |
+|---|---|---|---|---|
+| Compute | 100 CU-h | 22.8 CU-h | **94–100 CU-h** | under 1 CU-h |
+| Data sent out of Neon | 5 GB | 0.97 GB | 3.2–4.3 GB | about 0, if the rebuild stays inside the database (below) |
+| Storage | 1 GB | 91 MB | — | ~70 MB (two seasons of shots) |
+
+- **Compute**: the job runs seconds of queries right after the model nightly,
+  while the database is already awake. Worst case it wakes it on its own: 5
+  minutes at 0.25 CU, 0.02 CU-h a day. Backfill ~0.05 CU-h once. Page reads are
+  cached 6 h.
+- **Data sent out**: `player_shot_quality` is rebuilt with one SQL statement
+  inside Neon (`INSERT … SELECT … GROUP BY`), so shot rows never leave the
+  database. Pulling two seasons of shots into Python every night would send
+  ~15–25 MB a night, 0.5–0.8 GB a month, enough to risk the 5 GB limit. The
+  card reads one player's shots (under 100 KB), cached.
+
+### What keeps the database awake (Dec 8, read-only)
+
+From Neon's start/suspend log, Dec 1–8 (497 wake-ups, 7.35 days):
+
+| What wakes it | Wake-ups a day | Share of awake time |
+|---|---|---|
+| People using the site (random times; 80% of awake time is 08:00–24:00 Israel time) | ~55 | ~81% |
+| Around the injury poll's 15-minute marks (some of these are visits that land then) | ~9 | ≤ 14% |
+| Scheduled jobs (model nightly, estimator, player refresh) | ~4 | 4% |
+| ADP hourly job, staging | 0 | 0 (ADP is off; staging's Neon branch is archived since Nov 26) |
+
+- Awake ~13 h a day. 43% of that is Neon's fixed 5-minute wait before it
+  sleeps again, so every wake-up costs at least 5 minutes.
+- **Correction**: on Dec 4 I wrote that the 15-minute injury poll was the main
+  reason. It isn't: it writes to the database at most once an hour, and only
+  when the report changed.
+- Compute size averages 0.26 CU while awake (autoscaling above 0.25 adds ~5%).
+- If December does run out: the compute is suspended until Jan 1. Neon's
+  documented way back is upgrading to Launch and downgrading again, which
+  resets the free allowance; paying for Launch at this usage is about $10 a
+  month. Open question 3.
 
 ---
 
@@ -315,36 +341,52 @@ Measured on the production project (FanatasyApp, free plan) on Dec 4.
 
 - **Player page → Stats tab.** Fantasy Value stays as it is. New **Shooting
   Breakdown** card under it: a one-line summary and 3 tiles (FG%, FT%, 3P%:
-  season % vs his level, with the luck range). Phase 2 adds shot quality vs
+  season % vs his level, with the normal range). Phase 2 adds shot quality vs
   shot-making, the FG% drop split (diet vs accuracy), threes by type, the shot
   chart and zones.
 - **Trends → Shooting · Season**, upgraded in place: his level on this season's
   shot mix (for 3P% and FT% that's today's Baseline), Δ vs level, the luck
-  test, shot-making (phase 2), "If it normalizes" (unchanged) and owner.
-  Sorted by the luck test, like the Form tab (today the Season tab sorts by
-  Δ). Filter: hide gaps luck explains.
+  test drawn as a small picture ("how unusual"), shot-making (phase 2), "If
+  it normalizes" (unchanged) and owner. Sorted by how unusual, like the Form
+  tab's luck column (today the Season tab sorts by Δ). Filter: hide normal
+  ups and downs.
 - **Player Rankings**: unchanged.
 - **Mobile redesign**: the card stacks as it is, and the board becomes a list
   of cards. Not mocked.
+- **Wording**: pictures and plain words first ("normal range", "unusually
+  cold"), with σ, attempts and definitions in small print and tooltips for
+  the statisticians.
 
 ---
 
-## 6. Rollout
+## 6. Rollout: everything behind a flag, off by default
 
-1. Phase 1 behind `VITE_FF_SHOOTING_BREAKDOWN` (frontend). The endpoint
-   fields are additive, so they can ship before the flag is on.
-2. Phase 2: run the backfill on a Neon branch and check it against the
-   validation numbers in section 1, then ship the job behind
-   `ESPN_SHOTS_SYNC_ENABLED`, off by default everywhere.
+| Flag | Where | Turns on | Off means |
+|---|---|---|---|
+| `SHOOTING_BREAKDOWN_ENABLED` | backend | the new endpoint and the new board fields | endpoint answers 404; board gets today's fields only |
+| `VITE_FF_SHOOTING_BREAKDOWN` | frontend | the card, and the board's new columns, sort and filter | today's player page and board, exactly |
+| `ESPN_SHOTS_SYNC_ENABLED` | backend job | the nightly shots job (also needs `JOBS_ENABLED`, and not `DB_READ_ONLY`) | no job, no ESPN calls, no writes |
+| `VITE_FF_SHOT_QUALITY` | frontend | the card's shot sections (quality, zones, chart, threes by type) | card shows phase 1 only |
+
+1. Phase 1: ship the code with both flags off, turn on the backend flag, check
+   the numbers, then the frontend flag.
+2. Phase 2: backfill on a Neon branch and check it against section 1, then
+   turn on the job, then `VITE_FF_SHOT_QUALITY`.
+
+Turning a flag off restores today's behaviour; no data is deleted.
 
 ---
 
 ## 7. Open questions
 
-1. **Staging jobs**: the handoff says staging runs the nightly and injury write jobs. `config.py` says "Staging turns [JOBS_ENABLED] off so it never runs jobs against its database." Which is current? Phase 1 adds no job either way; phase 2 needs the answer.
-2. **Threes by type**: show catch-and-shoot vs off-the-dribble threes, labelled as from ESPN's play descriptions, for threes only and only with enough attempts of each type (my suggestion; it's in the mockup)? Or leave it out?
-3. **Nightly download**: the shots job downloads the 5–15 game files itself, so the production nightly stays untouched (my suggestion). Or should the nightly keep the shots from the file it already has? That's fewer calls but a change to a production job.
-4. **Neon allowance** (section 4, not caused by this feature): at the Dec 4 rate the project ends December at ~109 of 100 free CU-hours, and compute would be suspended for the last days of the month. My suggestion: let me look (read-only) at what keeps the database awake besides the injury poll, and recheck the rate; if nothing can be fixed without touching the poll, it's a paid plan or about two days of downtime. I've changed nothing.
-5. **Board sort**: sort the Season tab by the luck test by default (mockup, like the Form tab), or keep today's default (Δ vs baseline)?
-6. **Levels**: last 2 seasons pooled (today's default), or more seasons with recent ones weighted higher?
-7. **Mobile**: should phase 1 cover the mobile redesign too, or desktop first?
+Each has my suggestion; "go with your suggestions" answers all of them.
+
+1. **Threes by type**: show catch-and-shoot vs off-the-dribble threes, labelled as from ESPN's play descriptions? *Suggestion: show (it's in the mockup).*
+2. **Nightly download**: the shots job downloads its 5–15 game files itself, or reuses the production nightly's download? *Suggestion: its own download, so the production nightly stays untouched.*
+3. **Neon compute**: December is on pace for 94–100 of 100 CU-h (section 4). *Suggestion: nothing now; I re-check around Dec 20. To cut usage for good, let me read the backend's request logs on Render (read-only) to see which pages wake the database. That needs your OK on the workspace ("Asaf's workspace").*
+4. **Board sort**: by how unusual the gap is (mockup), or today's default (Δ vs baseline)? *Suggestion: how unusual.*
+5. **His level**: last 2 seasons (today's Baseline default), or more seasons with recent ones weighted higher? *Suggestion: keep 2 seasons, same as the board today.*
+6. **σ on screen**: the mockups now lead with pictures and plain words ("normal range", "unusually cold") and show σ in small print for the statisticians. Keep it visible, or tooltips only? *Suggestion: small print, as mocked.*
+7. **Mobile**: phase 1 on the mobile redesign too, or desktop first? *Suggestion: desktop first.*
+
+Closed: staging (its Neon branch has been archived since Nov 26, and every new flag is off by default, so staging runs nothing new either way); feature flags (section 6).
