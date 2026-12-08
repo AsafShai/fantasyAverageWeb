@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect, isMobile, expectNoHorizontalScroll } from './support/test'
-import { mockTradeApi } from './support/tradeMocks'
+import { LONG_NAME_PLAYER, mockTradeApi } from './support/tradeMocks'
 
 // Step 4 of the mobile redesign: Trade Analyzer on a phone. One side at a
 // time behind a Team A / Team B switch, then the category comparison.
@@ -32,6 +32,54 @@ test('desktop: team category ranks follow the time period', async ({ page }) => 
   await page.getByRole('button', { name: /Last 7 Days/ }).click()
   await expect(heading).toHaveText('Team Category Rankings · Last 7 days')
   await expect(ranks.locator('tbody td').nth(2)).toHaveText('3')
+})
+
+test('desktop: period sits with the results; Z-scores hide at once; move works in every layout', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop only')
+  await mockTradeApi(page)
+  await page.goto('/trade')
+  const teamSelects = page.getByRole('combobox').filter({ has: page.getByRole('option', { name: 'Choose a team...' }) })
+  await teamSelects.nth(0).selectOption({ label: 'Trust the process' })
+  await teamSelects.nth(1).selectOption({ label: 'DORELIT' })
+  for (const [index, name] of [[0, /Josh Giddey/], [1, /Jrue Holiday/]] as const) {
+    await page.getByRole('button', { name: /Select a player to add/ }).nth(index).click()
+    await page.getByRole('option', { name }).click()
+    await page.getByRole('button', { name: 'Add', exact: true }).nth(index).click()
+  }
+
+  // The period is between the team columns and the selected players, not at the top of the page.
+  const period = page.getByRole('region', { name: 'Stats period' })
+  const teamB = page.getByRole('heading', { name: 'Team B' })
+  const selected = page.getByRole('heading', { name: 'Selected players' })
+  const [periodBox, teamBBox, selectedBox] = await Promise.all([period.boundingBox(), teamB.boundingBox(), selected.boundingBox()])
+  expect(periodBox!.y).toBeGreaterThan(teamBBox!.y)
+  expect(periodBox!.y).toBeLessThan(selectedBox!.y)
+  await period.getByRole('button', { name: /Last 7 Days/ }).click()
+  await expect(page.getByText(/^Last 7 days · per game/)).toBeVisible()
+
+  // One tap hides every Z-score column; the raw stats stay.
+  const board = page.getByRole('region', { name: 'Selected players' })
+  await page.getByText('Columns', { exact: true }).click()
+  await page.getByRole('button', { name: 'Hide all Z-scores columns' }).click()
+  await expect(board.locator('thead')).not.toContainText('_z')
+  await expect(board.locator('thead')).toContainText('PTS')
+  await page.getByRole('button', { name: 'Show all Z-scores columns' }).click()
+  await expect(board.locator('thead').first()).toContainText('PTS_z')
+
+  // With a third team, each layout lets you move a player, By receiving team included.
+  await page.getByRole('button', { name: '+ Add team' }).click()
+  await page.getByLabel('Add a team').getByRole('option', { name: "Khachapuri's" }).click()
+  const layouts = page.getByRole('group', { name: 'Selected players' })
+  for (const layout of ['By rank', 'By team', 'By receiving team']) {
+    await layouts.getByRole('button', { name: layout }).click()
+    await expect(board.getByRole('button', { name: 'Move Josh Giddey, now going to DORELIT' })).toBeVisible()
+  }
+  await board.getByRole('button', { name: /^Move Josh Giddey/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Send Josh Giddey to' })
+  await expect(dialog.getByRole('button', { name: /DORELIT/ })).toHaveAttribute('aria-current', 'true')
+  await dialog.getByRole('button', { name: /Khachapuri's/ }).click()
+  await expect(board.getByRole('button', { name: "Move Josh Giddey, now going to Khachapuri's" })).toBeVisible()
+  await expect(board.getByRole('heading', { name: "Khachapuri's" })).toBeVisible()
 })
 
 test.describe('phone Trade Analyzer', () => {
@@ -107,6 +155,47 @@ test.describe('phone Trade Analyzer', () => {
     // Remove a player: the comparison goes back to its empty state.
     await page.getByRole('button', { name: 'Remove Jrue Holiday' }).click()
     await expect(page.getByText('No Trade Selected')).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
+  test('selected players: a long name stays in its cell, the period sits above the results, and every layout can move a player', async ({ page }) => {
+    await mockTradeApi(page, { extra: { 2: [LONG_NAME_PLAYER] } })
+    await page.goto('/trade?ff=mobile')
+    await pick(page, /^Select Team: Choose a team/, 'Trust the process')
+    await pick(page, /^Add Players:/, /^Josh Giddey/)
+    await page.getByRole('radio', { name: 'Team B' }).click()
+    await pick(page, /^Select Team: Choose a team/, 'DORELIT')
+    await pick(page, /^Add Players:/, /^Nickeil Alexander-Walker/)
+
+    // The name and its × stay inside the pinned name cell instead of running over the Fantasy column.
+    // (The phone table is a region of the same name inside the board.)
+    const board = page.getByRole('region', { name: 'Selected players' }).first()
+    const remove = board.getByRole('button', { name: 'Remove Nickeil Alexander-Walker' })
+    const name = board.getByRole('link', { name: 'Nickeil Alexander-Walker' })
+    const cell = board.locator('td.mr-pr-pin-name').filter({ has: page.getByRole('button', { name: 'Remove Nickeil Alexander-Walker' }) })
+    const fantasy = cell.locator('xpath=following-sibling::td[1]')
+    const [cellBox, nameBox, removeBox, fantasyBox] = await Promise.all([cell.boundingBox(), name.boundingBox(), remove.boundingBox(), fantasy.boundingBox()])
+    expect(nameBox!.x + nameBox!.width).toBeLessThanOrEqual(removeBox!.x)
+    expect(removeBox!.x + removeBox!.width).toBeLessThanOrEqual(cellBox!.x + cellBox!.width)
+    expect(cellBox!.x + cellBox!.width).toBeLessThanOrEqual(fantasyBox!.x + 1)
+
+    // The period chips sit right above the selected players, below the team cards.
+    const period = page.getByRole('region', { name: 'Stats period' })
+    const [periodBox, headingBox] = await Promise.all([period.boundingBox(), board.getByRole('heading', { name: 'Selected players' }).boundingBox()])
+    expect(periodBox!.y).toBeGreaterThan((await page.getByRole('heading', { name: 'Team B' }).boundingBox())!.y)
+    expect(periodBox!.y).toBeLessThan(headingBox!.y)
+    await expect(period).toContainText('Stats period · Season')
+
+    // With a third team, every layout offers the move, By receiving team included.
+    await pick(page, /^Add a team/, "Khachapuri's")
+    const layouts = page.getByRole('radiogroup', { name: 'Selected players' })
+    for (const layout of ['By rank', 'By team', 'By receiving team']) {
+      await layouts.getByRole('radio', { name: layout }).click()
+      await expect(board.getByRole('button', { name: 'Move Nickeil Alexander-Walker, now going to Trust the process' })).toBeVisible()
+    }
+    await board.getByRole('button', { name: /^Move Nickeil Alexander-Walker/ }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /Khachapuri's/ }).click()
+    await expect(board.getByRole('button', { name: "Move Nickeil Alexander-Walker, now going to Khachapuri's" })).toBeVisible()
     await expectNoHorizontalScroll(page)
   })
 

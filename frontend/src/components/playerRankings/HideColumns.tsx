@@ -4,11 +4,13 @@ interface HideColumnsProps {
   groups: RankingColumnGroup[]
   hidden: ReadonlySet<string>
   onToggle: (id: string) => void
+  /** Hides (true) or shows (false) every listed column at once. */
+  onSetHidden: (ids: string[], hide: boolean) => void
   onShowAll: () => void
 }
 
 /** Columns that can be taken off the rankings table. Filled chips are shown. */
-export function HideColumns({ groups, hidden, onToggle, onShowAll }: HideColumnsProps) {
+export function HideColumns({ groups, hidden, onToggle, onSetHidden, onShowAll }: HideColumnsProps) {
   const hiddenCount = groups.reduce(
     (count, group) => count + group.columns.filter(column => hidden.has(column.id)).length,
     0,
@@ -22,28 +24,44 @@ export function HideColumns({ groups, hidden, onToggle, onShowAll }: HideColumns
         </span>
       </summary>
       <div className="pr-columns-body">
-        <p className="pr-columns-hint">Filled stays in the table. Tap a column to hide it.</p>
-        {groups.map(group => (
-          <div key={group.title} className="pr-col-group">
-            <span className="pr-label">{group.title}</span>
-            <div className="pr-col-chips" role="group" aria-label={group.title}>
-              {group.columns.map(column => {
-                const shown = !hidden.has(column.id)
-                return (
+        <p className="pr-columns-hint">Filled stays in the table. Tap a column to hide it, or hide a whole group.</p>
+        {groups.map(group => {
+          const ids = group.columns.map(column => column.id)
+          const anyShown = ids.some(id => !hidden.has(id))
+          return (
+            <div key={group.title} className="pr-col-group">
+              <div className="pr-col-group-head">
+                <span className="pr-label">{group.title}</span>
+                {ids.length > 1 && (
                   <button
-                    key={column.id}
                     type="button"
-                    className="pr-col-chip"
-                    aria-pressed={shown}
-                    onClick={() => onToggle(column.id)}
+                    className="pr-col-groupbtn"
+                    aria-label={`${anyShown ? 'Hide' : 'Show'} all ${group.title} columns`}
+                    onClick={() => onSetHidden(ids, anyShown)}
                   >
-                    {column.label}
+                    {anyShown ? 'Hide all' : 'Show all'}
                   </button>
-                )
-              })}
+                )}
+              </div>
+              <div className="pr-col-chips" role="group" aria-label={group.title}>
+                {group.columns.map(column => {
+                  const shown = !hidden.has(column.id)
+                  return (
+                    <button
+                      key={column.id}
+                      type="button"
+                      className="pr-col-chip"
+                      aria-pressed={shown}
+                      onClick={() => onToggle(column.id)}
+                    >
+                      {column.label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
         {hiddenCount > 0 && (
           <button type="button" className="pr-col-showall" onClick={onShowAll}>
             Show all columns

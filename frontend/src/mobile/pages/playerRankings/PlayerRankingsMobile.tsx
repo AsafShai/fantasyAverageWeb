@@ -61,6 +61,7 @@ export interface PlayerRankingsMobileProps {
   columnGroups: RankingColumnGroup[]
   hiddenColumns: ReadonlySet<string>
   onToggleColumn: (id: string) => void
+  onSetColumnsHidden: (ids: string[], hide: boolean) => void
   onShowAllColumns: () => void
 }
 
@@ -172,6 +173,7 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
         groups={p.columnGroups}
         hidden={p.hiddenColumns}
         onToggle={p.onToggleColumn}
+        onSetHidden={p.onSetColumnsHidden}
         onShowAll={p.onShowAllColumns}
       />
 
