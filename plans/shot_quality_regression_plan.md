@@ -395,7 +395,11 @@ in a quiet stretch is served from memory, so that saving is a guess (perhaps
   chart, and an area list (rim, short mid, long mid, corner 3, above-break 3)
   with both seasons on two lines: share of his shots, FG%, made/attempted and
   makes a game (Dec 8). All from `player_shot_quality`'s per-area counts and
-  games played; nothing new to store.
+  games played; nothing new to store. Clicking an area, in the list or on the
+  chart, highlights it on the chart: the rest of the court fades and the
+  area's name and numbers show above it (Dec 8). Area names as in the NAW
+  Shot Quality artifact; the distances under them are ESPN's whole feet
+  (≤ 3 ft, 4–13 ft), the same cut as its "≤ 4 ft, 4–14 ft".
 - **Trends → Shooting · Season**, upgraded in place: Baseline and Δ vs
   baseline as today, the luck test drawn as a small picture ("How unusual",
   new), shot-making (phase 2), "If it normalizes" (unchanged) and owner.

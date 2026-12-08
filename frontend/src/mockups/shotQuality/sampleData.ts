@@ -121,6 +121,8 @@ export const NAW_ZONES = [
   { key: 'ab3', zone: 'Above-break 3', sub: '', share: [38.2, 39.3], fg: [36.8, 33.1], att: [457, 139], made: [168, 46], league: 34.8 },
 ] as const
 
+export type ZoneKey = (typeof NAW_ZONES)[number]['key']
+
 /** Games in each season of the zone numbers above: [last season, this season]. */
 export const NAW_GAMES = [78, 21] as const
 
