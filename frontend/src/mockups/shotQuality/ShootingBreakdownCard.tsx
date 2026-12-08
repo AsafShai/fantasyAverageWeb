@@ -2,49 +2,53 @@
 // Fantasy Value (unchanged) and Stats. Card chrome, fold title and tiles follow the
 // existing player-page cards (PlayerFantasyValueCard, PlayerTrendsCard). It describes
 // the season so far and doesn't forecast. Pictures and plain words first; σ and the
-// definitions sit in small print and tooltips. Sample data only.
+// definitions sit in small print and tooltips. Baseline is the site's Baseline, with the
+// board's two choices. Sample data only.
+import { useState } from 'react'
 import { FoldTitle } from '../../components/FoldTitle'
 import InfoTip from '../../components/InfoTip'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { DeltaPill, RangeLegend, RangeStrip } from './bits'
 import ShotChart from './ShotChart'
-import { signed, verdict } from './format'
-import { NAW, NAW_QUALITY, NAW_THREES, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF } from './sampleData'
+import { luckSigma, signed, verdict } from './format'
+import { BASELINE_CHOICES, NAW, NAW_QUALITY, NAW_THREES, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF } from './sampleData'
 
 type Tile = (typeof NAW_TILES)[number]
 
 const NORMAL_RANGE_TIP =
-  'Where his season % lands about 7 times in 8 from luck alone, if he is shooting at his level: ±1.5 standard deviations ' +
-  'for this many attempts. His level is his last two seasons (for FG%, their 2P% and 3P% on this season\'s mix of twos and threes).'
+  'Baseline: what he shot before this season (made ÷ attempted). Normal range: where his season % lands about 7 times in 8 ' +
+  'from luck alone if he still shot his Baseline, for this many attempts (±1.5 standard deviations, σ).'
 
-/** ±1.5σ around his level for this many attempts. */
-function normalRange(t: Tile): [number, number] {
-  const p = t.level / 100
-  const half = 1.5 * Math.sqrt((p * (1 - p)) / t.att) * 100
-  return [t.level - half, t.level + half]
+/** ±1.5σ around the Baseline for this many attempts. */
+function normalRange(base: number, att: number): [number, number] {
+  const p = base / 100
+  const half = 1.5 * Math.sqrt((p * (1 - p)) / att) * 100
+  return [base - half, base + half]
 }
 
-function BreakdownTile({ t }: { t: Tile }) {
-  const [bLo, bHi] = normalRange(t)
+function BreakdownTile({ t, choice }: { t: Tile; choice: number }) {
+  const base = t.base[choice]
+  const sigma = luckSigma(t.season, base, t.att)
+  const [bLo, bHi] = normalRange(base, t.att)
   const min = Math.floor(Math.min(t.season, bLo) - 2)
   const max = Math.ceil(Math.max(t.season, bHi) + 2)
-  const outside = Math.abs(t.sigma) >= 1.5
+  const outside = Math.abs(sigma) >= 1.5
   return (
     <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t.stat}</span>
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${outside ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900' : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
-          {verdict(t.sigma)}
+          {verdict(sigma)}
         </span>
       </div>
       <div className="mt-1 flex items-baseline gap-2 tabular-nums">
         <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t.season.toFixed(1)}%</span>
-        <span className="text-sm text-gray-500 dark:text-gray-400">his level {t.level.toFixed(1)}%</span>
+        <span className="text-sm text-gray-500 dark:text-gray-400">baseline {base.toFixed(1)}%</span>
       </div>
-      <RangeStrip className="mt-2 h-5" min={min} max={max} bandLo={bLo} bandHi={bHi} level={t.level} value={t.season} outside={outside} />
+      <RangeStrip className="mt-2 h-5" min={min} max={max} bandLo={bLo} bandHi={bHi} baseline={base} value={t.season} outside={outside} />
       <div className="mt-0.5 flex justify-between text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
         <span>{min}%</span>
-        <span>{t.made}/{t.att} · {signed(t.sigma, 1)}σ</span>
+        <span>{t.made}/{t.att} · {signed(sigma, 1)}σ</span>
         <span>{max}%</span>
       </div>
     </div>
@@ -135,6 +139,7 @@ function SeasonKey({ extra }: { extra?: string }) {
 
 export default function ShootingBreakdownCard() {
   const [open, toggle] = useSectionOpen('mock-shooting-breakdown')
+  const [choice, setChoice] = useState(0)
   const q = NAW_QUALITY
   const diet = q.dietOnlyFg - q.fgLast
   const accuracy = q.fgNow - q.dietOnlyFg
@@ -161,11 +166,20 @@ export default function ShootingBreakdownCard() {
             tip="Actual eFG% minus expected eFG%: how much better or worse than average he finishes the same shots." />
         </div>
 
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-gray-500 dark:text-gray-400">Baseline</span>
+          <div className="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs">
+            {BASELINE_CHOICES.map((c, i) => (
+              <button key={c} type="button" onClick={() => setChoice(i)} aria-pressed={choice === i}
+                className={`px-2.5 py-1 ${choice === i ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`}>{c}</button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-2">
-          {NAW_TILES.map(t => <BreakdownTile key={t.stat} t={t} />)}
+          {NAW_TILES.map(t => <BreakdownTile key={t.stat} t={t} choice={choice} />)}
         </div>
         <div className="mb-6">
-          <RangeLegend tip={<InfoTip title="Normal range" body={NORMAL_RANGE_TIP} />} />
+          <RangeLegend tip={<InfoTip title="Baseline and normal range" body={NORMAL_RANGE_TIP} />} />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">

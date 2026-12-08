@@ -9,3 +9,9 @@ export function verdict(sigma: number): string {
   if (sigma >= 1.5) return 'Unusually hot'
   return 'Normal ups and downs'
 }
+
+/** Luck test: how many standard deviations the season % sits from the Baseline for this many attempts. */
+export function luckSigma(seasonPct: number, basePct: number, att: number): number {
+  const b = basePct / 100
+  return (seasonPct / 100 - b) / Math.sqrt((b * (1 - b)) / att)
+}

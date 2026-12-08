@@ -1,13 +1,13 @@
 // STATIC SAMPLE DATA for the shot-quality mockups. Nothing here comes from the API.
 //
-// Shooting rows: real player totals for the Atlanta Hawks (2025-26 and 2026-27
-// regular season, as of Dec 4, 2026). Descriptive only, no projection:
-//   his level  FG%: last seasons' 2P% and 3P% on this season's mix of twos and threes;
-//              3P% and FT%: last seasons' %
-//   luck test  σ = (season % − his level) / √(level·(1 − level) / attempts)
-// Levels here are last season with Atlanta (NAW: his 2-season blend). Shot-making,
-// expected eFG%, zones and the shot chart come from ESPN play-by-play shots (pooled
-// 2025-26 + 2026-27 zone-and-distance model). Fantasy owners are made up.
+// Shooting rows: real player totals for the Atlanta Hawks (2026-27 regular season as
+// of Dec 4, 2026). Descriptive only, no projection:
+//   Baseline   the site's Baseline, unchanged: made ÷ attempted over the prior seasons in
+//              our box scores (fs_player_games). Two choices, as on the board today:
+//              prior 2 seasons (2024-25 + 2025-26) or last season only (2025-26).
+//   luck test  σ = (season % − baseline) / √(baseline·(1 − baseline) / attempts)
+// Shot-making, expected eFG%, zones and the shot chart come from ESPN play-by-play shots
+// (pooled 2025-26 + 2026-27 zone-and-distance model). Fantasy owners are made up.
 
 export const SAMPLE_AS_OF = 'Dec 4, 2026'
 
@@ -17,10 +17,8 @@ export interface BoardRow {
   made: number
   att: number
   seasonPct: number
-  /** His level: prior seasons' accuracy on this season's 2-pt/3-pt mix (FG%), or the plain prior %. */
-  baselinePct: number
-  /** Standard deviations of the season-vs-baseline gap, binomial. */
-  sigma: number
+  /** Baseline: [prior 2 seasons, last season only], the site's made ÷ attempted. */
+  base: readonly [number, number]
   attPerGame: number
   /** Actual eFG% − expected eFG% (shot-making), FG% rows only. ESPN play-by-play. */
   shotMaking?: number
@@ -42,36 +40,36 @@ export const BOARD: BoardPlayer[] = [
   {
     id: 1, name: 'Nickeil Alexander-Walker', team: 'ATL', owner: 'DORELIT',
     rows: [
-      { stat: 'FG%', made: 141, att: 355, seasonPct: 39.7, baselinePct: 45.2, sigma: -2.1, attPerGame: 16.9,
+      { stat: 'FG%', made: 141, att: 355, seasonPct: 39.7, base: [45.2, 45.9], attPerGame: 16.9,
         shotMaking: -6.0, xefgChange: 0.4 },
-      { stat: '3P%', made: 68, att: 205, seasonPct: 33.2, baselinePct: 38.5, sigma: -1.6, attPerGame: 9.8 },
+      { stat: '3P%', made: 68, att: 205, seasonPct: 33.2, base: [39.2, 39.9], attPerGame: 9.8 },
     ],
   },
   {
     id: 2, name: 'Corey Kispert', team: 'ATL', owner: 'Trust the process', myTeam: true,
     rows: [
-      { stat: 'FG%', made: 45, att: 85, seasonPct: 52.9, baselinePct: 42.5, sigma: 1.9, attPerGame: 6.1,
+      { stat: 'FG%', made: 45, att: 85, seasonPct: 52.9, base: [45.8, 46.7], attPerGame: 6.1,
         shotMaking: 12.7, xefgChange: 0.0 },
     ],
   },
   {
     id: 3, name: 'Jalen Johnson', team: 'ATL', owner: "Khachapuri's Team",
     rows: [
-      { stat: 'FG%', made: 139, att: 293, seasonPct: 47.4, baselinePct: 49.3, sigma: -0.6, attPerGame: 16.3,
+      { stat: 'FG%', made: 139, att: 293, seasonPct: 47.4, base: [49.2, 48.9], attPerGame: 16.3,
         shotMaking: -5.0, xefgChange: 2.0 },
     ],
   },
   {
     id: 4, name: 'CJ McCollum', team: 'ATL', owner: 'FA', injured: true,
     rows: [
-      { stat: 'FG%', made: 74, att: 172, seasonPct: 43.0, baselinePct: 45.7, sigma: -0.7, attPerGame: 12.3,
+      { stat: 'FG%', made: 74, att: 172, seasonPct: 43.0, base: [45.0, 45.5], attPerGame: 12.3,
         shotMaking: -1.1, xefgChange: 0.2 },
     ],
   },
   {
     id: 5, name: 'Onyeka Okongwu', team: 'ATL', owner: 'Dor’s Injured Team',
     rows: [
-      { stat: 'FT%', made: 33, att: 47, seasonPct: 70.2, baselinePct: 75.7, sigma: -0.9, attPerGame: 2.2 },
+      { stat: 'FT%', made: 33, att: 47, seasonPct: 70.2, base: [75.8, 75.7], attPerGame: 2.2 },
     ],
   },
 ]
@@ -87,12 +85,15 @@ export const NAW = {
   gp: 21,
 }
 
-/** Season to date vs his level, one tile per shooting stat. */
+/** Season to date vs his Baseline, one tile per shooting stat. base = [prior 2 seasons, last season]. */
 export const NAW_TILES = [
-  { stat: 'FG%', made: 141, att: 355, season: 39.7, level: 45.2, sigma: -2.1 },
-  { stat: 'FT%', made: 77, att: 86, season: 89.5, level: 90.1, sigma: -0.2 },
-  { stat: '3P%', made: 68, att: 205, season: 33.2, level: 38.5, sigma: -1.6 },
-]
+  { stat: 'FG%', made: 141, att: 355, season: 39.7, base: [45.2, 45.9] },
+  { stat: 'FT%', made: 77, att: 86, season: 89.5, base: [86.8, 90.2] },
+  { stat: '3P%', made: 68, att: 205, season: 33.2, base: [39.2, 39.9] },
+] as const
+
+/** The board's Baseline choice, same two options and labels as Trends today. */
+export const BASELINE_CHOICES = ['Prior 2 seasons', 'Last season only'] as const
 
 /** Shot-quality ledger (eFG% units), from ESPN play-by-play: expected eFG% = league make rate
  *  for the same zone and distance over 2025-26 and 2026-27, the player's own shots left out. */

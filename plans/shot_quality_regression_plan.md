@@ -7,7 +7,8 @@ in the repo at `/mockups/shot-quality` (set `VITE_FF_SHOT_QUALITY_MOCKUPS=true`;
 static sample data, no API calls).
 
 **Status: proposal. Nothing is wired, scheduled or deployed.** No backend code
-changes on this branch. (The temporary source probe from the first version is
+changes on this branch. One fix to existing frontend code: the Trends shooting
+sort (section 5), in its own commit. (The temporary source probe from the first version is
 removed: ESPN, which Render already reaches every night, replaced the sources
 it was checking.)
 
@@ -22,6 +23,13 @@ it was checking.)
 - Every part ships behind a flag, off by default (Dec 8, section 6).
 - Readable by everyone: pictures and plain words first, statistics in small
   print and tooltips; as little text as the picture allows (Dec 8).
+- **Baseline** is the site's Baseline, named and computed as today ("his level"
+  was my rename; dropped Dec 8). The card gets the board's choice too: prior 2
+  seasons or last season only (Dec 8). Whether FG% is adjusted for the shot
+  mix is open question 8.
+- Board: today's default sort (Δ vs baseline) stays; σ in small print; threes
+  by type shown; phase 1 ships on desktop **and** the phone layout (Dec 8).
+- Neon: left to me (Dec 8); see section 4.
 
 ---
 
@@ -90,7 +98,7 @@ colder this season in every zone (corner 3 36.4% vs 38.7%, short mid 43.4% vs
 made the match worse (r 0.92–0.94), so the model doesn't use them.
 
 NAW, ours vs PBP Stats: expected eFG 55.1 → 55.5 vs 56.1 → 56.3, shot-making
-+1.1 → −6.0 vs +0.3 → −7.0. About a point lower on his level, the same
++1.1 → −6.0 vs +0.3 → −7.0. About a point lower overall, the same
 story: shots as good as last season, makes way down.
 
 **Verdict**: zones, shot chart, expected eFG and shot-making from ESPN are
@@ -138,44 +146,45 @@ and how unusual it is; none of them forecasts or changes the site's z-scores.
 
 | # | Feature (handoff #) | Value | Data | Effort | Render free plan | Recommendation |
 |---|---|---|---|---|---|---|
-| 1 | **Shooting board upgrade** (#2) | High | Yes, Neon only | S (~2 d) | Fine: the query the board already runs, cached 6 h. No external calls. | **Build first**, in place on Trends · Shooting · Season: his level on this season's shot mix, the luck test, sorted by it. "If it normalizes" stays as it is. |
-| 2 | **Shooting Breakdown card** (#1) | Medium–High | Yes. Season vs his level and the luck test from Neon; zones, shot chart, expected eFG, shot-making and threes by type from ESPN play-by-play (checked in section 1). | S for phase 1 (~1 d); +M for phase 2 (~3–4 d: table, nightly job, backfill, card sections) | OK: 5–15 ESPN calls a night, ~2,000 rows upserted, seconds of database time | **Phase 1** with the board. **Phase 2** adds the ESPN shot sections. |
+| 1 | **Shooting board upgrade** (#2) | High | Yes, Neon only | S (~2 d) | Fine: the query the board already runs, cached 6 h. No external calls. | **Build first**, in place on Trends · Shooting · Season: Baseline, sort and "If it normalizes" as today; adds the luck test as a picture and shot-making. |
+| 2 | **Shooting Breakdown card** (#1) | Medium–High | Yes. Season vs Baseline and the luck test from Neon; zones, shot chart, expected eFG, shot-making and threes by type from ESPN play-by-play (checked in section 1). | S for phase 1 (~1 d); +M for phase 2 (~3–4 d: table, nightly job, backfill, card sections) | OK: 5–15 ESPN calls a night, ~2,000 rows upserted, seconds of database time | **Phase 1** with the board. **Phase 2** adds the ESPN shot sections. |
 | 3 | Rest-of-season projections into z-scores (#3) | — | Neon | — | — | **Parked** (Dec 8). The backtest says it works on average (section 3), but a forecast needs more than shooting data to stand behind (role, injuries, minutes), and it would move the z-scores you judge players by. |
 | 4 | Before/after-date split (#4) | Low | Yes (Neon) | S | Fine | **Don't build it separately.** The custom time frame and With/Without already cover most of it. If wanted, add a "since date" field to the card later. |
-| 5 | Tracking context (#5) | Low–Med | **Partly.** NBA tracking is blocked and its terms rule it out. ESPN's play text gives catch-and-shoot vs off-the-dribble threes (close for NAW, section 1); no defender distance. | S on top of phase 2 | Same job | **Threes by type only**, labelled as ESPN play text (open question 2). No contest data. |
+| 5 | Tracking context (#5) | Low–Med | **Partly.** NBA tracking is blocked and its terms rule it out. ESPN's play text gives catch-and-shoot vs off-the-dribble threes (close for NAW, section 1); no defender distance. | S on top of phase 2 | Same job | **Threes by type only**, labelled as ESPN play text (shown, Dec 8). No contest data. |
 
 What shot quality adds (phase 2) is the *why*: same shots and fewer makes (NAW:
 expected eFG 55.1 → 55.5, shot-making +1.1 → −6.0) reads very differently from
 a player whose shots got harder. Fantasy scores FG%, not eFG%: more threes raise
-eFG and *lower* FG%. So his level for FG% uses his 2P% and 3P% on this season's
-shot mix, the FG% drop split (diet vs accuracy) is in FG% units, and raw
-expected eFG is only shown as shot quality, never compared with FG%.
+eFG and *lower* FG%. So a player who now takes more threes can look cold
+against his FG% Baseline when he isn't (open question 8), the FG% drop split
+(diet vs accuracy) is in FG% units, and raw expected eFG is only shown as shot
+quality, never compared with FG%.
 
 ---
 
 ## 3. How? Method
 
-**His level.** FG%: his last 2 seasons' 2P% and 3P% (from `fs_player_games`)
-applied to this season's mix of twos and threes, so a player who moved to more
-threes isn't measured against his old FG%. 3P% and FT%: his last 2 seasons' %.
-The board's existing Baseline switch (prior 2 seasons / last season only) picks
-the seasons, and its existing minimum attempts apply.
+**Baseline.** The site's Baseline as it is today: made ÷ attempted over the
+prior seasons in `fs_player_games`, with the board's existing switch (prior 2
+seasons / last season only) and minimum attempts. The card gets the same
+switch. Open question 8: for FG% only, whether to adjust it for this season's
+mix of twos and threes.
 
-**Luck test** (σ): (season % − his level) / √(level × (1 − level) / attempts).
-Inside ±1.5σ is a gap luck alone often produces: a player shooting exactly at
-his level lands there about 7 times in 8. "Hide normal ups and downs" filters out
-|σ| < 1.5, and the card draws the same thing as a band around his level (the
+**Luck test** (σ): (season % − Baseline) / √(Baseline × (1 − Baseline) / attempts).
+Inside ±1.5σ is a gap luck alone often produces: a player who still shoots his
+Baseline lands there about 7 times in 8. "Hide normal ups and downs" filters out
+|σ| < 1.5, and the card draws the same thing as a band around the Baseline (the
 "normal range" on screen; the board column is "How unusual"). The 1.5 is provisional, like `DRIFT_THRESHOLD` today. The Form
 tab already shows a luck column (its "z"); the Season tab gets the same idea.
 
 **Numbers only.** No buy / sell labels (Dec 4) and no forecast (Dec 8). "If it
 normalizes" stays exactly as it is today: a what-if (makes a game if he went
-straight back to his level at his current volume), not a prediction.
+straight back to his Baseline at his current volume), not a prediction.
 
 ### Parked: rest-of-season projections (backtest, Dec 5)
 
-Kept for the record in case you revisit. Shrinkage toward his level,
-`proj = (makes + level × K) / (attempts + K)`, backtested on our box scores
+Kept for the record in case you revisit. Shrinkage toward the Baseline,
+`proj = (makes + baseline × K) / (attempts + K)`, backtested on our box scores
 (2024-25 and 2025-26, cut on Dec 1, Jan 1 and Feb 1, predicting the rest of
 the season). Typical miss in FG% points:
 
@@ -187,11 +196,11 @@ the season). Typical miss in FG% points:
 - It beat season-to-date for every stat; for flagged players the rest of the
   season moved toward it 87% of the time, and it was closer for 70%.
 - Best K: 2P% 200, 3P% 450, FT% 75–100 (the handoff's 600 / 750 / 300 were too high).
-- A "likely range" for the true level held the actual rest-of-season % only
+- A "likely range" for his true shooting held the actual rest-of-season % only
   about half the time; a range including the luck of the remaining shots held
   77–79% (target 80%), so any range shown would have to be the wider one.
 - Why it's parked: about 13% of flagged players kept moving away from their
-  old level (new role, injury, real change), and a shooting-only model can't
+  old Baseline (new role, injury, real change), and a shooting-only model can't
   see why. It would also change the z-scores and rankings.
 
 ---
@@ -200,20 +209,21 @@ the season). Typical miss in FG% points:
 
 ### Phase 1: no new table, no new job
 
-His level and σ are computed on request in `trend_service` (Polars) from the
-same `aggregate_shooting_by_player` query the board already runs, and cached
-6 h (`_TREND_CACHE_TTL`). Nothing new runs on a timer, so nothing new can
-write on staging.
+σ (and the FG% mix adjustment, if open question 8 says so) is computed on
+request in `trend_service` (Polars) from the same `aggregate_shooting_by_player`
+query the board already runs, and cached 6 h (`_TREND_CACHE_TTL`). The Baseline
+itself is today's. Nothing new runs on a timer, so nothing new can write on
+staging.
 
-New module `app/services/shooting_level.py`: pure functions (mix-adjusted
-level, σ, luck range) plus unit tests with the NAW numbers.
+New module `app/services/shooting_luck.py`: pure functions (σ, normal range,
+the optional FG% mix adjustment) plus unit tests with the NAW numbers.
 
 Endpoints (additive, current fields unchanged, both behind `SHOOTING_BREAKDOWN_ENABLED`, section 6):
 
 | Endpoint | Returns | Used by |
 |---|---|---|
-| `GET /api/trends/regression?mode=season` (extended) | Adds `level_pct` (FG% rows: prior 2P%/3P% on this season's mix) and `sigma` per stat row | Board |
-| `GET /api/players/{id}/shooting-breakdown` (new) | One player: per stat makes/att, season %, his level, σ, luck range; phase 2 adds zones, shot-chart points, expected eFG, shot-making and threes by type | Shooting Breakdown card |
+| `GET /api/trends/regression?mode=season` (extended) | Adds `sigma` per stat row (and the adjusted FG% Baseline if open question 8 says so) | Board |
+| `GET /api/players/{id}/shooting-breakdown` (new) | One player: per stat makes/att, season %, Baseline (both choices), σ, normal range; phase 2 adds zones, shot-chart points, expected eFG, shot-making and threes by type | Shooting Breakdown card |
 
 No z-score or ranking code changes.
 
@@ -263,15 +273,23 @@ Keep shots for this season and last season (the diet comparison and the
 expected-eFG baseline use both). Older seasons keep only their
 `player_shot_quality` rows.
 
-Job `espn_shots_scheduler`, the same custom asyncio pattern as the other
-schedulers:
+The download is the same file (checked Dec 8): the model nightly's
+`fetch_day` (`model_stats_inference/espn/games.py`) already downloads
+`summary?event=<id>` for every final game, and the shots are in that file's
+`plays`. Your rule (Dec 8): share it if it's the same. Sharing means a step
+inside the production nightly, so it waits for your OK (open question 2):
+- **Shared (suggested)**: after `fetch_day` builds the box rows, the same
+  summaries go to the shots parser. Behind `ESPN_SHOTS_SYNC_ENABLED`; wrapped
+  so a shots error is logged and can never fail or delay the box-score part.
+  Flag off: the nightly runs exactly as today.
+- **Separate**: job `espn_shots_scheduler` (same asyncio pattern as the other
+  schedulers) at ~07:15 UTC, after the nightly, downloads the 5–15 summaries
+  again. The nightly is untouched.
+
+Either way:
 - flag `ESPN_SHOTS_SYNC_ENABLED`, **default false**, and also off whenever
   `JOBS_ENABLED=false` or `DB_READ_ONLY=true`;
-- once a day after the model nightly is done (it runs 04:30–06:45 UTC), e.g.
-  07:15 UTC; never per page view;
-- re-downloads yesterday's scoreboard and its 5–15 game summaries itself, so
-  the production nightly is not touched (open question 3 asks whether to share
-  the nightly's download instead);
+- once a day, never per page view;
 - parses shots the way the validation did (section 1): missed heaves dropped,
   zones by the same rule;
 - upserts ~1,500–2,500 shots, then rebuilds `player_shot_quality` for the
@@ -333,26 +351,66 @@ From Neon's start/suspend log, Dec 1–8 (497 wake-ups, 7.35 days):
 - If December does run out: the compute is suspended until Jan 1. Neon's
   documented way back is upgrading to Launch and downgrading again, which
   resets the free allowance; paying for Launch at this usage is about $10 a
-  month. Open question 3.
+  month.
+
+Confirmed from the backend's own log on Render (read-only, Dec 8). The backend
+writes a "DB wake" line when it touches the database after 5+ idle minutes,
+naming the request or job. The last 100 in a row (Dec 6 00:00 → Dec 7 13:24
+UTC, 37 hours):
+
+| Woken by | Wake-ups (of 100) |
+|---|---|
+| **Page views: 89** | |
+| player page stats (`/nba-players/{id}/stats`) | 22 |
+| Today (`/league/today`) | 14 |
+| team roster for a day (`/teams/{id}/roster-day`) | 13 |
+| rankings, players list | 7 + 7 |
+| rank changes, team page, today's matchups | 6 + 6 + 5 |
+| other pages | 9 |
+| **Jobs: 11** | |
+| injury poll (its hourly write, only when the report changed) | 6 |
+| model nightly, player refresh, estimator | 3 + 1 + 1 |
+
+Only one backend is live (`fantasyAverageWeb`); the other two services in the
+workspace have been suspended since Sep 1.
+
+**Decision (left to me, Dec 8)**: no change now. This feature adds under 1
+CU-h. I re-check usage on Dec 20; if December is then on course to pass 100
+CU-h, I tell you first, with two options: the Launch upgrade/downgrade above,
+or a small caching change behind a flag (the Today page's database reads
+cached until the next write instead of 1 hour; player stats and roster-day
+cached until the next nightly). A cache only saves a wake-up when every request
+in a quiet stretch is served from memory, so that saving is a guess (perhaps
+10–25%) until measured with the same log line.
 
 ---
 
 ## 5. How? UI placement (see mockups)
 
 - **Player page → Stats tab.** Fantasy Value stays as it is. New **Shooting
-  Breakdown** card under it: a one-line summary and 3 tiles (FG%, FT%, 3P%:
-  season % vs his level, with the normal range). Phase 2 adds shot quality vs
+  Breakdown** card under it: a one-line summary, the Baseline switch (prior 2
+  seasons / last season only, as on the board) and 3 tiles (FG%, FT%, 3P%:
+  season % vs Baseline, with the normal range). Phase 2 adds shot quality vs
   shot-making, the FG% drop split (diet vs accuracy), threes by type, the shot
   chart and zones.
-- **Trends → Shooting · Season**, upgraded in place: his level on this season's
-  shot mix (for 3P% and FT% that's today's Baseline), Δ vs level, the luck
-  test drawn as a small picture ("how unusual"), shot-making (phase 2), "If
-  it normalizes" (unchanged) and owner. Sorted by how unusual, like the Form
-  tab's luck column (today the Season tab sorts by Δ). Filter: hide normal
+- **Trends → Shooting · Season**, upgraded in place: Baseline and Δ vs
+  baseline as today, the luck test drawn as a small picture ("How unusual",
+  new), shot-making (phase 2), "If it normalizes" (unchanged) and owner.
+  Today's default sort (Δ vs baseline, hottest first). Filter: hide normal
   ups and downs.
+- **Sort fix (done on this branch, Dec 8)**: "If it normalizes" on the Season
+  tab sorted by an unsigned size (attempts × |gap|) while showing signed
+  makes a game, so gains and losses came out mixed. It now sorts by the value
+  it shows, on desktop and phone (`utils/trendsShared.ts`, test in
+  `utils/__tests__/regressionSort.test.ts`). Players with two stats of opposite
+  sign still show mixed rows: open question 9.
 - **Player Rankings**: unchanged.
-- **Mobile redesign**: the card stacks as it is, and the board becomes a list
-  of cards. Not mocked.
+- **Mobile redesign** (the phone layout under 768 px, `frontend/src/mobile/`,
+  flag `VITE_FF_MOBILE_REDESIGN` or `?ff=mobile` per browser): in phase 1 too
+  (Dec 8). The card goes on the phone player page (`mobile/profile/`), tiles
+  stacked; the board's new columns go into the phone Trends table
+  (`mobile/trends/MobileTrends.tsx`), which already shares the sort with
+  desktop. Not mocked yet.
 - **Wording**: pictures and plain words first ("normal range", "unusually
   cold"), with σ, attempts and definitions in small print and tooltips for
   the statisticians.
@@ -364,7 +422,7 @@ From Neon's start/suspend log, Dec 1–8 (497 wake-ups, 7.35 days):
 | Flag | Where | Turns on | Off means |
 |---|---|---|---|
 | `SHOOTING_BREAKDOWN_ENABLED` | backend | the new endpoint and the new board fields | endpoint answers 404; board gets today's fields only |
-| `VITE_FF_SHOOTING_BREAKDOWN` | frontend | the card, and the board's new columns, sort and filter | today's player page and board, exactly |
+| `VITE_FF_SHOOTING_BREAKDOWN` | frontend | the card, and the board's new columns and filter (desktop and phone) | today's player page and board, exactly |
 | `ESPN_SHOTS_SYNC_ENABLED` | backend job | the nightly shots job (also needs `JOBS_ENABLED`, and not `DB_READ_ONLY`) | no job, no ESPN calls, no writes |
 | `VITE_FF_SHOT_QUALITY` | frontend | the card's shot sections (quality, zones, chart, threes by type) | card shows phase 1 only |
 
@@ -377,16 +435,39 @@ Turning a flag off restores today's behaviour; no data is deleted.
 
 ---
 
-## 7. Open questions
+## 7. Questions
 
-Each has my suggestion; "go with your suggestions" answers all of them.
+**Answered Dec 8**: threes by type: show. Board sort: today's default (Δ vs
+baseline), and fix the sign mixing (done for "If it normalizes"; question 9 for
+the rest). Baseline seasons: the user chooses, with today's two options (the
+card gets the switch too; no weighted option). σ: small print, as mocked.
+Mobile: both. Neon: my call (section 4: no change now, re-check Dec 20).
 
-1. **Threes by type**: show catch-and-shoot vs off-the-dribble threes, labelled as from ESPN's play descriptions? *Suggestion: show (it's in the mockup).*
-2. **Nightly download**: the shots job downloads its 5–15 game files itself, or reuses the production nightly's download? *Suggestion: its own download, so the production nightly stays untouched.*
-3. **Neon compute**: December is on pace for 94–100 of 100 CU-h (section 4). *Suggestion: nothing now; I re-check around Dec 20. To cut usage for good, let me read the backend's request logs on Render (read-only) to see which pages wake the database. That needs your OK on the workspace ("Asaf's workspace").*
-4. **Board sort**: by how unusual the gap is (mockup), or today's default (Δ vs baseline)? *Suggestion: how unusual.*
-5. **His level**: last 2 seasons (today's Baseline default), or more seasons with recent ones weighted higher? *Suggestion: keep 2 seasons, same as the board today.*
-6. **σ on screen**: the mockups now lead with pictures and plain words ("normal range", "unusually cold") and show σ in small print for the statisticians. Keep it visible, or tooltips only? *Suggestion: small print, as mocked.*
-7. **Mobile**: phase 1 on the mobile redesign too, or desktop first? *Suggestion: desktop first.*
+**Still open**
+
+2. **Nightly download**: it is the same ESPN file (section 4, phase 2), so per
+   your rule the shots step shares it. That puts a step inside the production
+   nightly, flagged off by default and unable to fail it. OK to touch the
+   nightly for this? *Suggestion: yes, flagged and wrapped.*
+8. **FG% Baseline: plain or adjusted for the shot mix?** Plain is today's
+   number. Adjusted uses his prior 2P% and 3P% on this season's mix of twos and
+   threes. From our box scores, games to Dec 4:
+
+   | Player, FG% this season | Threes, share of his shots | Plain Baseline | Adjusted | Reads as |
+   |---|---|---|---|---|
+   | Okongwu 48.1% | 34% → 50% | 51.9% (−3.8) | 48.2% (−0.1) | cold vs **right at normal** |
+   | Kispert 51.6% | 59% → 70% | 45.8% (+5.8, +1.1σ) | 43.3% (+8.3, +1.6σ) | normal vs **unusually hot** |
+   | NAW 40.5% | 55% → 58% | 45.2% (−4.6) | 44.9% (−4.3) | the same |
+
+   *Suggestion: adjusted for FG% only, marked "adjusted for his mix of 2s and
+   3s" in the tooltip. Plain makes a player who now takes more threes look
+   cold when he isn't. 3P% and FT% stay plain either way.*
+9. **Players with two stats of opposite sign** (e.g. FG% −8 and 3P% +6): the
+   board groups a player's stats and places him by his biggest gap, so his
+   second row shows the other sign inside the wrong half of the list. Options:
+   one row per stat when sorting by a signed column (strict order; the name
+   repeats), or keep the groups (today). *Suggestion: one row per stat.* The
+   Form tab's z column also ranks by size, ignoring the sign, on purpose
+   ("least likely to be luck first"). *Suggestion: keep that.*
 
 Closed: staging (its Neon branch has been archived since Nov 26, and every new flag is off by default, so staging runs nothing new either way); feature flags (section 6).
