@@ -1,4 +1,4 @@
-// Mockup: half-court shot chart for the Shooting Outlook card. Zones are tinted by the
+// Mockup: half-court shot chart for the Shooting Breakdown card. Zones are tinted by the
 // player's FG% against the league's in the same zone; dots are his shots this season
 // (filled = made). Coordinates are ESPN's play-by-play feet (basket at x 25, y 1).
 import { NAW_CHART, NAW_ZONES } from './sampleData'

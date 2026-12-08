@@ -1,51 +1,62 @@
-// Mockup: a new "Shooting Outlook" card on the player page (Stats tab), between
-// Fantasy Value and Stats. Card chrome, fold title and tiles follow the existing
-// player-page cards (PlayerFantasyValueCard, PlayerTrendsCard). Sample data only.
+// Mockup: a new "Shooting Breakdown" card on the player page (Stats tab), between
+// Fantasy Value (unchanged) and Stats. Card chrome, fold title and tiles follow the
+// existing player-page cards (PlayerFantasyValueCard, PlayerTrendsCard). It describes
+// the season so far and doesn't forecast. Sample data only.
 import { FoldTitle } from '../../components/FoldTitle'
 import InfoTip from '../../components/InfoTip'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { DeltaPill } from './bits'
 import ShotChart from './ShotChart'
 import { signed } from './format'
-import { NAW, NAW_QUALITY, NAW_ROS_LINE, NAW_THREES, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF } from './sampleData'
+import { NAW, NAW_QUALITY, NAW_THREES, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF } from './sampleData'
 
 type Tile = (typeof NAW_TILES)[number]
 
-/** Season dot, projection dot and its likely range on one small track. */
-function RangeTrack({ t }: { t: Tile }) {
-  const lo = Math.floor(Math.min(t.season, t.low) - 2)
-  const hi = Math.ceil(Math.max(t.season, t.high) + 2)
+/** ±1.5σ around his level for this many attempts: where luck alone puts his season % about 7 times in 8. */
+function luckRange(t: Tile): [number, number] {
+  const p = t.level / 100
+  const half = 1.5 * Math.sqrt((p * (1 - p)) / t.att) * 100
+  return [t.level - half, t.level + half]
+}
+
+/** His level (tick), the luck range around it (band) and his season % (dot) on one small track. */
+function LuckTrack({ t }: { t: Tile }) {
+  const [bLo, bHi] = luckRange(t)
+  const lo = Math.floor(Math.min(t.season, bLo) - 2)
+  const hi = Math.ceil(Math.max(t.season, bHi) + 2)
   const x = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`
+  const outside = Math.abs(t.sigma) >= 1.5
   return (
     <div className="mt-3">
       <div className="relative h-5" aria-hidden="true">
         <div className="absolute inset-x-0 top-2 h-1 rounded-full bg-gray-100 dark:bg-gray-800" />
-        <div className="absolute top-1.5 h-2 rounded-full bg-blue-200 dark:bg-blue-900/70" style={{ left: x(t.low), width: `calc(${x(t.high)} - ${x(t.low)})` }} />
-        <div className="absolute top-0.5 h-4 w-4 -ml-2 rounded-full border-2 border-white dark:border-gray-900 bg-gray-400 dark:bg-gray-500" style={{ left: x(t.season) }} title={`Season ${t.season}%`} />
-        <div className="absolute top-0.5 h-4 w-4 -ml-2 rounded-full border-2 border-white dark:border-gray-900 bg-blue-600" style={{ left: x(t.proj) }} title={`Projected ${t.proj}%`} />
+        <div className="absolute top-1.5 h-2 rounded-full bg-gray-200 dark:bg-gray-700" style={{ left: x(bLo), width: `calc(${x(bHi)} - ${x(bLo)})` }} />
+        <div className="absolute top-0 h-5 w-0.5 -ml-px rounded bg-gray-500 dark:bg-gray-400" style={{ left: x(t.level) }} title={`His level ${t.level}%`} />
+        <div className={`absolute top-0.5 h-4 w-4 -ml-2 rounded-full border-2 border-white dark:border-gray-900 ${outside ? 'bg-gray-900 dark:bg-gray-100' : 'bg-gray-400 dark:bg-gray-500'}`}
+          style={{ left: x(t.season) }} title={`Season ${t.season}%`} />
       </div>
       <div className="flex justify-between text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
         <span>{lo}%</span>
-        <span>likely {t.low}–{t.high}%</span>
+        <span>luck range {bLo.toFixed(1)}–{bHi.toFixed(1)}%</span>
         <span>{hi}%</span>
       </div>
     </div>
   )
 }
 
-function OutlookTile({ t }: { t: Tile }) {
+function BreakdownTile({ t }: { t: Tile }) {
+  const gap = t.season - t.level
   return (
     <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5">
       <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t.stat}</span>
       <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-        <span className="text-lg font-semibold text-gray-500 dark:text-gray-400">{t.season.toFixed(1)}%</span>
-        <span className="text-gray-400">→</span>
-        <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t.proj.toFixed(1)}%</span>
+        <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">{t.season.toFixed(1)}%</span>
+        <span className="text-sm text-gray-500 dark:text-gray-400">his level {t.level.toFixed(1)}%</span>
       </div>
       <div className="text-[11px] text-gray-500 dark:text-gray-400 tabular-nums">
-        season {t.made}/{t.att} · {signed(t.sigma, 1)}σ vs his level · {t.note.toLowerCase()}
+        {t.made}/{t.att} · {signed(gap, 1)} pts · {signed(t.sigma, 1)}σ · {Math.abs(t.sigma) >= 1.5 ? 'more than luck usually explains' : 'within what luck explains'}
       </div>
-      <RangeTrack t={t} />
+      <LuckTrack t={t} />
     </div>
   )
 }
@@ -92,19 +103,20 @@ function ZoneRow({ z }: { z: (typeof NAW_ZONES)[number] }) {
   )
 }
 
-export default function ShootingOutlookCard() {
-  const [open, toggle] = useSectionOpen('mock-shooting-outlook')
+export default function ShootingBreakdownCard() {
+  const [open, toggle] = useSectionOpen('mock-shooting-breakdown')
+  const fg = NAW_TILES[0]
   const q = NAW_QUALITY
   const diet = q.dietOnlyFg - q.fgLast
   const accuracy = q.fgNow - q.dietOnlyFg
   const drop = Math.abs(q.fgNow - q.fgLast)
 
   return (
-    <section aria-labelledby="mock-outlook-heading" className="mb-6 bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4 sm:p-6">
+    <section aria-labelledby="mock-breakdown-heading" className="mb-6 bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4 sm:p-6">
       <div className={`flex flex-wrap items-center justify-between gap-2 ${open ? 'mb-4' : ''}`}>
-        <h2 id="mock-outlook-heading" className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
+        <h2 id="mock-breakdown-heading" className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
           <FoldTitle open={open} onToggle={toggle}>
-            Shooting Outlook <span className="text-base font-normal text-gray-500 dark:text-gray-400">· rest of season</span>
+            Shooting Breakdown <span className="text-base font-normal text-gray-500 dark:text-gray-400">· season to date</span>
           </FoldTitle>
         </h2>
         {open && <span className="text-sm text-blue-600 dark:text-blue-400">Shooting board →</span>}
@@ -114,18 +126,18 @@ export default function ShootingOutlookCard() {
         <div className="mb-5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-4 py-3">
           <div className="font-semibold text-gray-900 dark:text-gray-100">Same shots, fewer makes.</div>
           <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">
-            Shot quality is flat (expected eFG {q.xefg[0]}% → {q.xefg[1]}%), but shot-making fell from {signed(q.shotMaking[0], 1)} to {signed(q.shotMaking[1], 1)},
-            {' '}{Math.abs(q.shotMakingSigma).toFixed(1)}σ past what luck explains. Projected FG% impact: about
-            {' '}<span className="font-semibold">+0.6 FGM per game</span> at his volume (16.9 FGA).
+            His FG% is {fg.season}% against his level of {fg.level}% ({signed(fg.season - fg.level, 1)} pts, {signed(fg.sigma, 1)}σ): more than luck
+            usually explains on {fg.att} shots. His shots are as good as last season's (expected eFG {q.xefg[0]}% → {q.xefg[1]}%); the drop is in
+            making them (shot-making {signed(q.shotMaking[0], 1)} → {signed(q.shotMaking[1], 1)}).
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-2">
-          {NAW_TILES.map(t => <OutlookTile key={t.stat} t={t} />)}
+          {NAW_TILES.map(t => <BreakdownTile key={t.stat} t={t} />)}
         </div>
         <p className="mb-6 text-[11px] text-gray-500 dark:text-gray-400">
-          Grey dot: season to date. Blue dot: rest-of-season projection; the band is its likely range.
-          At his current volume that is {NAW_ROS_LINE.threePmNow} → {NAW_ROS_LINE.threePmRos} 3PM and {NAW_ROS_LINE.ptsNow} → {NAW_ROS_LINE.ptsRos} PTS per game.
+          Dot: season to date. Tick: his level (his last two seasons; for FG%, their 2P% and 3P% on this season's mix of twos and threes).
+          Band: where luck alone would put his season % about 7 times in 8 if he were shooting at his level, for this many attempts.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
@@ -142,8 +154,6 @@ export default function ShootingOutlookCard() {
             <LedgerRow label="Actual eFG%" last={`${q.efg[0]}%`} now={`${q.efg[1]}%`} />
             <LedgerRow label="Shot-making" last={signed(q.shotMaking[0], 1)} now={signed(q.shotMaking[1], 1)} strong
               tip="Actual eFG% minus expected eFG%. Settles slowly, so most of a gap this size is expected to fade." />
-            <LedgerRow label="Shot-making, ROS" last="" now={signed(q.shotMakingRos, 1)}
-              tip="This season's shot-making blended with last season's, worth 1,000 FGA of history." />
 
             <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mt-5 mb-2">His FG% drop, split ({q.fgLast}% → {q.fgNow}%)</h3>
             <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" aria-hidden="true">
@@ -196,8 +206,8 @@ export default function ShootingOutlookCard() {
         </div>
 
         <p className="mt-5 text-[11px] text-gray-400 dark:text-gray-500">
-          Zones, shot chart and expected eFG%: ESPN play-by-play, synced nightly. Made/attempted: our box scores. Projections blend this season with his last two:
-          3P% worth 750 attempts of history, 2P% 600, FT% 300, shot-making 1,000 FGA (to be tuned on 2023-26). Sample data, {SAMPLE_AS_OF}.
+          Zones, shot chart and expected eFG%: ESPN play-by-play, synced nightly. Made/attempted: our box scores. This card describes the
+          season so far; it doesn't forecast. Sample data, {SAMPLE_AS_OF}.
         </p>
       </>)}
     </section>

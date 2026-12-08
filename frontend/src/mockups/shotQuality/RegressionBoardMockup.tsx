@@ -1,15 +1,16 @@
 // Mockup: Player Trends → "Shooting · Season", upgraded in place. The card, tab
 // strip, controls and table classes are the ones pages/Trends.tsx uses. What
-// changes: a rest-of-season projection, a luck test, shot-making from ESPN
-// play-by-play and the move in *your* category z-scores. Numbers only, no buy/sell
-// labels. Sample data.
+// changes: "his level" on this season's shot mix, a luck test (the Form tab
+// already has one), shot-making from ESPN play-by-play, and sorting by how
+// unusual the gap is. Descriptive only: no projection, no z-score change.
+// "If it normalizes" is today's column, unchanged. Sample data.
 import { Fragment, useMemo, useState } from 'react'
 import { Caret, DeltaPill, OwnerBadge } from './bits'
 import { signed } from './format'
 import { BOARD, SAMPLE_AS_OF, type BoardRow } from './sampleData'
 
 const TABS = ['Minutes Movers', 'Usage & Role', 'Categories', 'Shooting · Season', 'Shooting · Form']
-const WEIGHTS: Record<BoardRow['cat'], number> = { 'FG%': 1.5, 'FT%': 1.5, '3PM': 0.5 }
+const MAKES: Record<BoardRow['stat'], string> = { 'FG%': 'FGM', '3P%': '3PM', 'FT%': 'FTM' }
 
 const seg = (on: boolean) =>
   `px-3 py-2 sm:py-1.5 whitespace-nowrap ${on ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`
@@ -39,33 +40,27 @@ function ShotMakingCell({ row }: { row: BoardRow }) {
   )
 }
 
-function ZMove({ row }: { row: BoardRow }) {
-  const d = row.zRos - row.zNow
+/** Today's "If it normalizes": makes a game if he went straight back to his level, at his current volume. */
+function IfNormalizes({ row }: { row: BoardRow }) {
+  const d = ((row.baselinePct - row.seasonPct) / 100) * row.attPerGame
   return (
-    <span className="whitespace-nowrap tabular-nums">
-      {row.cat !== row.stat && <span className="text-[11px] text-gray-400 dark:text-gray-500 mr-1">{row.cat}</span>}
-      <span className="text-gray-500 dark:text-gray-400">{signed(row.zNow)}</span>
-      <span className="mx-1 text-gray-300 dark:text-gray-600">→</span>
-      <span className="font-semibold text-gray-900 dark:text-gray-100">{signed(row.zRos)}</span>
-      <span className={`ml-2 text-xs font-bold ${d >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
-        {d >= 0 ? '▲' : '▼'}{Math.abs(d).toFixed(2)}
-      </span>
+    <span className={`whitespace-nowrap tabular-nums font-semibold ${d >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+      {signed(d)} <span className="text-[11px] font-normal text-gray-400 dark:text-gray-500">{MAKES[row.stat]}/g</span>
     </span>
   )
 }
 
 export default function RegressionBoardMockup() {
-  const [weighted, setWeighted] = useState(true)
   const [hideNoise, setHideNoise] = useState(false)
 
   const groups = useMemo(() => {
-    const score = (r: BoardRow) => Math.abs(r.zRos - r.zNow) * (weighted ? WEIGHTS[r.cat] : 1)
+    const score = (r: BoardRow) => Math.abs(r.sigma)
     return BOARD
       .map(p => ({ ...p, rows: p.rows.filter(r => !hideNoise || Math.abs(r.sigma) >= 1.5) }))
       .filter(p => p.rows.length > 0)
       .map(p => ({ ...p, rows: [...p.rows].sort((a, b) => score(b) - score(a)) }))
       .sort((a, b) => score(b.rows[0]) - score(a.rows[0]))
-  }, [weighted, hideNoise])
+  }, [hideNoise])
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 mb-6 space-y-4">
@@ -89,25 +84,18 @@ export default function RegressionBoardMockup() {
 
       <div className="flex flex-wrap gap-x-4 gap-y-3 items-center text-sm border-t border-gray-100 dark:border-gray-700 pt-3">
         <span className="text-gray-500 dark:text-gray-400 inline-flex items-center gap-1.5">
-          Rank by
+          Sorted by luck test
           <span className="rounded bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">new</span>
         </span>
-        <div className="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs sm:text-sm" role="group" aria-label="Rank by">
-          <button type="button" aria-pressed={weighted} onClick={() => setWeighted(true)} className={seg(weighted)}>z move · my weights</button>
-          <button type="button" aria-pressed={!weighted} onClick={() => setWeighted(false)} className={seg(!weighted)}>z move · equal</button>
-        </div>
         <label className="inline-flex items-center gap-2 text-gray-700 dark:text-gray-200">
           <input type="checkbox" checked={hideNoise} onChange={e => setHideNoise(e.target.checked)} className="h-4 w-4 accent-blue-600" />
           Hide gaps luck explains (inside ±1.5σ)
         </label>
-        {weighted && (
-          <span className="text-xs text-gray-400 dark:text-gray-500">FG% ×1.5 · FT% ×1.5 · 3PM ×0.5, from your Player Rankings weights</span>
-        )}
       </div>
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        Each row: his season %, his level on this season's shot mix, and the rest-of-season projection between them. Ranked by how far
-        the projection moves his z-score in that category, on your weights. Shot-making comes from ESPN play-by-play and is only for FG%.
+        Each row: his season %, his level on this season's shot mix, and how unusual the gap is for this many attempts. Most unusual
+        first. Shot-making comes from ESPN play-by-play and is only for FG%.
       </p>
 
       <div className="overflow-auto rounded-lg">
@@ -118,10 +106,10 @@ export default function RegressionBoardMockup() {
               <th className={TH}>Stat</th>
               <th className={TH} title="Season to date">Season%</th>
               <th className={TH} title="Prior seasons' 2-pt and 3-pt accuracy on this season's mix of twos and threes">His level</th>
-              <th className={`${TH} text-blue-700 dark:text-blue-300`} title="Rest-of-season projection">ROS proj ▼</th>
-              <th className={`${TH} hidden sm:table-cell`} title="Season% minus his level, in binomial standard deviations">Luck test</th>
+              <th className={TH} title="Season% minus his level">Δ vs level</th>
+              <th className={`${TH} text-blue-700 dark:text-blue-300`} title="Season% minus his level, in binomial standard deviations for this many attempts">Luck test ▼</th>
               <th className={`${TH} hidden md:table-cell`} title="Actual eFG% − expected eFG% (league make rate for the same zone and distance), and how expected eFG% moved vs last season">Shot-making</th>
-              <th className={TH} title="His z-score in that category: to date → with the projection">Your z · now → ROS</th>
+              <th className={`${TH} hidden sm:table-cell`} title="Makes/game change if he reverts to his level, at current volume (today's column, unchanged)">If it normalizes</th>
               <th className={TH}>Owner</th>
             </tr>
           </thead>
@@ -145,13 +133,10 @@ export default function RegressionBoardMockup() {
                     </td>
                     <td className={TD}>{r.seasonPct.toFixed(1)}%<span className="block text-[10px] leading-3 text-gray-400 dark:text-gray-500">{r.made}/{r.att}</span></td>
                     <td className={TD}>{r.baselinePct.toFixed(1)}%</td>
-                    <td className={TD}>
-                      <span className="font-semibold text-gray-900 dark:text-gray-100">{r.projPct.toFixed(1)}%</span>
-                      <span className="ml-1.5"><DeltaPill value={r.projPct - r.seasonPct} /></span>
-                    </td>
-                    <td className={`${TD} hidden sm:table-cell`}><SigmaCell sigma={r.sigma} /></td>
+                    <td className={TD}><DeltaPill value={r.seasonPct - r.baselinePct} /></td>
+                    <td className={TD}><SigmaCell sigma={r.sigma} /></td>
                     <td className={`${TD} hidden md:table-cell`}><ShotMakingCell row={r} /></td>
-                    <td className={TD}><ZMove row={r} /></td>
+                    <td className={`${TD} hidden sm:table-cell`}><IfNormalizes row={r} /></td>
                     {i === 0 && <td rowSpan={p.rows.length} className="align-top px-1.5 sm:px-3 py-1.5 sm:py-2"><OwnerBadge owner={p.owner} myTeam={p.myTeam} /></td>}
                   </tr>
                 ))}
@@ -170,12 +155,11 @@ export default function RegressionBoardMockup() {
         </div>
         <div className="space-y-1.5">
           <p>
-            Replaces "If it normalizes", which assumes a full snap-back to the baseline. The projection only moves part of the way,
-            more on small samples: Kispert's 85 shots move a lot, Alexander-Walker's 355 less so.
+            <span className="font-semibold text-gray-700 dark:text-gray-300">If it normalizes</span> is today's column, unchanged: what a full
+            return to his level would be worth per game at his current volume. A what-if, not a forecast.
           </p>
           <p>
-            Sample: real Hawks totals and ESPN shots, run through the proposed method on {SAMPLE_AS_OF}. Owners are made up, and the
-            z-scores use placeholder pool numbers, so only their direction and order matter here.
+            Sample: real Hawks totals and ESPN shots as of {SAMPLE_AS_OF}. Owners are made up.
           </p>
         </div>
       </div>

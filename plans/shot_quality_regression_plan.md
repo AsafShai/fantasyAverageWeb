@@ -11,6 +11,15 @@ changes on this branch. (The temporary source probe from the first version is
 removed: ESPN, which Render already reaches every night, replaced the sources
 it was checking.)
 
+**Decisions so far**
+- No buy / sell labels; numbers only (Dec 4).
+- ESPN play-by-play is the shot source; PBP Stats was only the yardstick (Dec 4).
+- Shot chart: red = hot, blue = cold (Dec 5).
+- **Descriptive only** (Dec 8): the site explains a player's shooting so far and
+  leaves the conclusion to you. No rest-of-season projections; z-scores and
+  rankings are untouched. The projection backtest stays in section 3 in case
+  you want to revisit.
+
 ---
 
 ## 1. Can we? Data sources, as seen from a cloud IP
@@ -110,8 +119,8 @@ scorer writes plays.
 So for threes it's close, but it's checked on one player only, and NBA's
 tracking can't be used to check more (terms, section 1). For twos it's weaker:
 NAW's off-the-dribble attempts come out ~12% short. Proposal: show "threes by
-type" on the card, labelled as coming from ESPN's play text, and don't use it
-in any projection. Open question 5.
+type" on the card, labelled as coming from ESPN's play text, as information
+only (it feeds no other number). Open question 2.
 
 **Assisted share of makes** comes free (ESPN names the assister): NAW 93% of
 made threes and 60% of made twos assisted this season (PBP Stats: 93% and
@@ -119,81 +128,68 @@ made threes and 60% of made twos assisted this season (PBP Stats: 93% and
 
 ---
 
-## 2. Should we? Features ranked for this league
+## 2. Should we? Features for this league
 
-The league is 8-cat roto with a games cap, so value is about category totals. FG%
-and FT% count most, then BLK, then REB/AST. Shooting-percentage regression moves
-FG% and FT% (and through them PTS), so that's where the value is. Everything is
-judged in **the site's own z-scores** (`utils/playerRankings.ts`). For FG%/FT% that's
-impact = (pct − pool mean) × attempts per game, scored against the top-300 pool,
-with your Player Rankings weights.
+Descriptive only (your call, Dec 8). Each feature describes what has happened
+and how unusual it is; none of them forecasts or changes the site's z-scores.
 
-| Rank | Feature (handoff #) | Value | Data | Effort | Render free plan | Recommendation |
+| # | Feature (handoff #) | Value | Data | Effort | Render free plan | Recommendation |
 |---|---|---|---|---|---|---|
-| 1 | **ROS shooting projections into z-scores** (#3) | High | Yes, Neon only | M (BE ~2 d, FE ~2–3 d) | Fine: computed in-process from Neon, cached 6 h like Trends. No external calls. | **Build first.** Everything else reuses it. |
-| 2 | **Regression board upgrade** (#2) | High | Yes, Neon only | S–M on top of 1 (~2 d) | Fine (same data) | **Build with 1**, in place on Trends · Shooting · Season. No new page. |
-| 3 | **Player shot-quality card** (#1) | Medium | Yes. The projection, luck test and z change come from Neon; zones, shot chart, expected eFG and shot-making from ESPN play-by-play (checked in section 1). | S for phase 1 (~1 d); +M for phase 2 (~3–4 d: table, nightly job, backfill, card sections) | OK: 5–15 ESPN calls a night, ~2,000 rows upserted, seconds of database time | **Phase 1** ships the card with the Neon parts. **Phase 2** adds the ESPN shot sections. |
+| 1 | **Shooting board upgrade** (#2) | High | Yes, Neon only | S (~2 d) | Fine: the query the board already runs, cached 6 h. No external calls. | **Build first**, in place on Trends · Shooting · Season: his level on this season's shot mix, the luck test, sorted by it. "If it normalizes" stays as it is. |
+| 2 | **Shooting Breakdown card** (#1) | Medium–High | Yes. Season vs his level and the luck test from Neon; zones, shot chart, expected eFG, shot-making and threes by type from ESPN play-by-play (checked in section 1). | S for phase 1 (~1 d); +M for phase 2 (~3–4 d: table, nightly job, backfill, card sections) | OK: 5–15 ESPN calls a night, ~2,000 rows upserted, seconds of database time | **Phase 1** with the board. **Phase 2** adds the ESPN shot sections. |
+| 3 | Rest-of-season projections into z-scores (#3) | — | Neon | — | — | **Parked** (Dec 8). The backtest says it works on average (section 3), but a forecast needs more than shooting data to stand behind (role, injuries, minutes), and it would move the z-scores you judge players by. |
 | 4 | Before/after-date split (#4) | Low | Yes (Neon) | S | Fine | **Don't build it separately.** The custom time frame and With/Without already cover most of it. If wanted, add a "since date" field to the card later. |
-| 5 | Tracking context (#5) | Low–Med | **Partly.** NBA tracking is blocked and its terms rule it out. ESPN's play text gives catch-and-shoot vs off-the-dribble threes (close for NAW, section 1); no defender distance. | S on top of phase 2 | Same job | **Threes by type only**, labelled as ESPN play text (open question 5). No contest data. |
+| 5 | Tracking context (#5) | Low–Med | **Partly.** NBA tracking is blocked and its terms rule it out. ESPN's play text gives catch-and-shoot vs off-the-dribble threes (close for NAW, section 1); no defender distance. | S on top of phase 2 | Same job | **Threes by type only**, labelled as ESPN play text (open question 2). No contest data. |
 
-Why 1 before 3: the card *explains* a number. The projection *changes the
-number you act on* (z-scores, rankings, trades), and it needs no new data.
-
-What shot quality adds (phase 2) is confidence, not a different
-number: when expected eFG holds steady and the drop is all shot-making (NAW: xeFG
-55.1 → 55.5, shot-making +1.1 → −6.0), the projected rebound is more believable. When xeFG drops because
-the shot diet changed, part of the drop is real. Fantasy scores FG%, not eFG%:
-more threes raise eFG and *lower* FG%, so the FG% projection uses
-FG%-unit expectations (2P%/3P% on this season's shot mix) and never raw
-expected eFG.
+What shot quality adds (phase 2) is the *why*: same shots and fewer makes (NAW:
+expected eFG 55.1 → 55.5, shot-making +1.1 → −6.0) reads very differently from
+a player whose shots got harder. Fantasy scores FG%, not eFG%: more threes raise
+eFG and *lower* FG%. So his level for FG% uses his 2P% and 3P% on this season's
+shot mix, the FG% drop split (diet vs accuracy) is in FG% units, and raw
+expected eFG is only shown as shot quality, never compared with FG%.
 
 ---
 
 ## 3. How? Method
 
-**Shrinkage.** For each of 3P%, 2P% and FT%:
-`proj = (makes_this_season + prior × K) / (attempts_this_season + K)`.
-The prior is the player's own last 2 seasons, pooled, from `fs_player_games`.
-That's the same baseline the current board uses. A player with less than one
-season of attempts is shrunk toward the league average for his shot mix instead.
+**His level.** FG%: his last 2 seasons' 2P% and 3P% (from `fs_player_games`)
+applied to this season's mix of twos and threes, so a player who moved to more
+threes isn't measured against his old FG%. 3P% and FT%: his last 2 seasons' %.
+The board's existing Baseline switch (prior 2 seasons / last season only) picks
+the seasons, and its existing minimum attempts apply.
 
-**ROS FG%** = 3PA share × proj 3P% + (1 − share) × proj 2P%. It never shrinks FG%
-directly, so a player who moved to more threes isn't "due" for his old FG%.
+**Luck test** (σ): (season % − his level) / √(level × (1 − level) / attempts).
+Inside ±1.5σ is a gap luck alone often produces: a player shooting exactly at
+his level lands there about 7 times in 8. "Hide gaps luck explains" filters out
+|σ| < 1.5, and the card draws the same thing as a band around his level (the
+"luck range"). The 1.5 is provisional, like `DRIFT_THRESHOLD` today. The Form
+tab already shows a luck column (its "z"); the Season tab gets the same idea.
 
-**Luck test** (the board's σ): (season FG% − mix-adjusted prior) /
-√(p(1−p)/FGA), where the mix-adjusted prior is last seasons' 2P%/3P% on this
-season's shot mix. Same for 3P% and FT%.
+**Numbers only.** No buy / sell labels (Dec 4) and no forecast (Dec 8). "If it
+normalizes" stays exactly as it is today: a what-if (makes a game if he went
+straight back to his level at his current volume), not a prediction.
 
-**No buy/sell labels** (your call, Dec 4). The UI shows the numbers only: season
-%, his level, the projection, the luck test and the z change. "Hide gaps luck
-explains" filters out |σ| < 1.5. The 1.5 is provisional, like `DRIFT_THRESHOLD`
-today.
+### Parked: rest-of-season projections (backtest, Dec 5)
 
-**K values are rules of thumb until validated** (handoff placeholders: 3P% 750,
-2P% 600, FT% 300, shot-making 1000). Backtest before shipping, as a one-off
-script (`backend/scripts/backtest_shooting_k.py`), not a job:
-- seasons 2024-25 (1 prior season in Neon) and 2025-26 (2 prior seasons). 2023-24 is the earliest season stored, so it serves only as a prior;
-- cut dates Dec 1, Jan 1, Feb 1; predict the rest of the season's % per player;
-- score: attempt-weighted squared error (and log loss) against what actually
-  happened, for a K grid (100–2000), vs two baselines (season-to-date and
-  prior only);
-- pick K per stat; report how much better than season-to-date it is. If it isn't, stop.
+Kept for the record in case you revisit. Shrinkage toward his level,
+`proj = (makes + level × K) / (attempts + K)`, backtested on our box scores
+(2024-25 and 2025-26, cut on Dec 1, Jan 1 and Feb 1, predicting the rest of
+the season). Typical miss in FG% points:
 
-**Into the z-scores (the "regressed view").** Swap in, per player: FG% → ROS FG%,
-FT% → ROS FT%, 3PM/g → proj 3P% × 3PA/g, PTS/g → recomputed from the projected
-makes at the same attempts. REB, AST, STL and BLK stay unchanged, and so do attempts, minutes and games.
-Pool means and SDs are recomputed on the regressed pool, so it's still the site's
-z, not a new scale.
+| | Season-to-date | Projection | Pure luck (floor) |
+|---|---|---|---|
+| Players past ±1.5σ (426 cases) | 6.0 | 3.6 | 2.6 |
+| Everyone else (1,366 cases) | 3.9 | 3.3 | 2.6 |
 
-**Knock-on effects left out, on purpose.** Assists only count on makes, so
-teammates' projected makes would move a passer's assists. Fewer misses would
-also mean fewer rebounds to grab. Measured on the Hawks (PBP Stats, Dec 4),
-regressing every Hawk with a prior gives +0.82 assisted makes a game for the
-whole team. Split by each passer's share of team assists, that's +0.15 AST/g
-for Dyson Daniels (5.8 → ~6.0) and +0.10 for Jalen Johnson, under a tenth
-of a z-score at a typical ~2 AST/g pool spread. Modelling it needs
-who-passed-to-whom data. ESPN's play-by-play has it (it names the assister on
-each make), so phase 2 could add it if you want it.
+- It beat season-to-date for every stat; for flagged players the rest of the
+  season moved toward it 87% of the time, and it was closer for 70%.
+- Best K: 2P% 200, 3P% 450, FT% 75–100 (the handoff's 600 / 750 / 300 were too high).
+- A "likely range" for the true level held the actual rest-of-season % only
+  about half the time; a range including the luck of the remaining shots held
+  77–79% (target 80%), so any range shown would have to be the wider one.
+- Why it's parked: about 13% of flagged players kept moving away from their
+  old level (new role, injury, real change), and a shooting-only model can't
+  see why. It would also change the z-scores and rankings.
 
 ---
 
@@ -201,24 +197,22 @@ each make), so phase 2 could add it if you want it.
 
 ### Phase 1: no new table, no new job
 
-Projections are computed on request in `trend_service` (Polars) from the same
-`aggregate_shooting_by_player` query the board already runs, and cached 6 h
-(`_TREND_CACHE_TTL`). Nothing new runs on a timer, so nothing new can write
-on staging.
+His level and σ are computed on request in `trend_service` (Polars) from the
+same `aggregate_shooting_by_player` query the board already runs, and cached
+6 h (`_TREND_CACHE_TTL`). Nothing new runs on a timer, so nothing new can
+write on staging.
 
-New module `app/services/shooting_projection.py`: pure functions (shrink, mix-adjusted
-prior, σ) plus unit tests with the NAW numbers from the analysis.
+New module `app/services/shooting_level.py`: pure functions (mix-adjusted
+level, σ, luck range) plus unit tests with the NAW numbers.
 
 Endpoints (additive, current fields unchanged):
 
 | Endpoint | Returns | Used by |
 |---|---|---|
-| `GET /api/trends/regression?mode=season` (extended) | Adds `proj_pct`, `prior_mix_pct`, `sigma` per stat row | Board |
-| `GET /api/players/shooting-projections` (new) | `{espn_player_id: {fg_pct, fg2_pct, fg3_pct, ft_pct, fg3a_share}}` for every player with attempts this season; ~500 rows; cached 6 h | Regressed view in Player Rankings, Fantasy Value card, board z columns |
-| `GET /api/players/{id}/shooting-outlook` (new) | One player: per stat makes/att, season %, prior, mix-adjusted prior, proj, σ; phase 2 adds diet fields | Shooting Outlook card |
+| `GET /api/trends/regression?mode=season` (extended) | Adds `level_pct` (FG% rows: prior 2P%/3P% on this season's mix) and `sigma` per stat row | Board |
+| `GET /api/players/{id}/shooting-breakdown` (new) | One player: per stat makes/att, season %, his level, σ, luck range; phase 2 adds zones, shot-chart points, expected eFG, shot-making and threes by type | Shooting Breakdown card |
 
-The frontend keeps computing z-scores (it already does). The backend only
-supplies percentages.
+No z-score or ranking code changes.
 
 ### Phase 2: ESPN shot layer (zones, shot chart, shot quality)
 
@@ -273,7 +267,7 @@ schedulers:
 - once a day after the model nightly is done (it runs 04:30–06:45 UTC), e.g.
   07:15 UTC; never per page view;
 - re-downloads yesterday's scoreboard and its 5–15 game summaries itself, so
-  the production nightly is not touched (open question 6 asks whether to share
+  the production nightly is not touched (open question 3 asks whether to share
   the nightly's download instead);
 - parses shots the way the validation did (section 1): missed heaves dropped,
   zones by the same rule;
@@ -289,7 +283,7 @@ Backfill: a one-off script, `backend/scripts/backfill_espn_shots.py`, for
 from a laptop against a Neon branch first, then production once you OK it.
 Not on Render.
 
-Reads: the Shooting Outlook endpoint reads one player's shots (300–1,500
+Reads: the Shooting Breakdown endpoint reads one player's shots (300–1,500
 rows, indexed) and his `player_shot_quality` rows; the board reads
 `player_shot_quality` (~500 rows). Both cached 6 h like Trends.
 
@@ -313,32 +307,33 @@ Measured on the production project (FanatasyApp, free plan) on Dec 4.
   ends at ~109 CU-h against the free plan's 100, and Neon would suspend compute
   around Dec 29 until the period resets. The database is awake ~14 h a day;
   the 15-minute injury poll is the main reason it rarely sleeps. I haven't
-  touched it (your rule). Open question 12.
+  touched it (your rule). Open question 4.
 
 ---
 
 ## 5. How? UI placement (see mockups)
 
-- **Player page → Stats tab.** Fantasy Value card gets a *To date / Rest of
-  season* switch (the other view shown as a marker, plus a Δ column). New **Shooting
-  Outlook** card under it: a one-line summary, 3 tiles (FG%, 3P%, FT% with range), and the
-  luck test. Phase 2 adds the shot chart, zones, the shot-quality ledger and
-  the FG% drop split (diet vs accuracy).
-- **Trends → Shooting · Season**, upgraded in place: ROS projection, luck test,
-  shot-making (phase 2), *your z now → ROS*, owner. Ranked by z move under
-  your Player Rankings weights (or equal weights). Filter: hide gaps luck explains.
-- **Player Rankings**: a *Rest of season shooting* switch that applies the
-  regressed view. It isn't in the mockups; open question 8.
-- **Mobile redesign**: the cards stack as they are, and the board becomes a list
+- **Player page → Stats tab.** Fantasy Value stays as it is. New **Shooting
+  Breakdown** card under it: a one-line summary and 3 tiles (FG%, FT%, 3P%:
+  season % vs his level, with the luck range). Phase 2 adds shot quality vs
+  shot-making, the FG% drop split (diet vs accuracy), threes by type, the shot
+  chart and zones.
+- **Trends → Shooting · Season**, upgraded in place: his level on this season's
+  shot mix (for 3P% and FT% that's today's Baseline), Δ vs level, the luck
+  test, shot-making (phase 2), "If it normalizes" (unchanged) and owner.
+  Sorted by the luck test, like the Form tab (today the Season tab sorts by
+  Δ). Filter: hide gaps luck explains.
+- **Player Rankings**: unchanged.
+- **Mobile redesign**: the card stacks as it is, and the board becomes a list
   of cards. Not mocked.
 
 ---
 
 ## 6. Rollout
 
-1. Backtest K (script). Report the numbers; you decide on K and whether to go on.
-2. Phase 1 behind `VITE_FF_SHOOTING_PROJECTIONS` (frontend), endpoints live but unused until the flag is on.
-3. Phase 2: run the backfill on a Neon branch and check it against the
+1. Phase 1 behind `VITE_FF_SHOOTING_BREAKDOWN` (frontend). The endpoint
+   fields are additive, so they can ship before the flag is on.
+2. Phase 2: run the backfill on a Neon branch and check it against the
    validation numbers in section 1, then ship the job behind
    `ESPN_SHOTS_SYNC_ENABLED`, off by default everywhere.
 
@@ -346,15 +341,10 @@ Measured on the production project (FanatasyApp, free plan) on Dec 4.
 
 ## 7. Open questions
 
-1. **"3RR scoring"**: what does it mean? I assumed standard 8-cat roto standings.
-2. **Games cap**: per week or per season, and how many? It decides whether ROS value should use per-game rates (what I did) or total remaining games.
-3. **Weights**: the board's "my weights" mode reads your saved Player Rankings weights (`fw:playerRankings.weights`, per browser). The mockup shows FG% ×1.5, FT% ×1.5, 3PM ×0.5 as placeholders. OK?
-4. **Staging jobs**: the handoff says staging runs the nightly and injury write jobs. `config.py` says "Staging turns [JOBS_ENABLED] off so it never runs jobs against its database." Which is current? Phase 1 adds no job either way; phase 2 needs the answer.
-5. **Catch-and-shoot**: ESPN can't give it reliably (section 1). OK to leave it out and show the assisted share of makes instead?
-6. **Nightly download**: the shots job re-downloads the 5–15 game files the nightly already fetched, so the production nightly stays untouched (my suggestion). Or should the nightly keep the shots from the file it already has? That's fewer calls but a change to a production job.
-7. **Default view**: should the player page and rankings open on *To date* (as now) or *Rest of season*?
-8. **Player Rankings**: should the regressed view be a separate switch (my suggestion) or a time-frame option next to the existing ones?
-9. **PTS / AST**: should the regressed view also re-project PTS from the projected makes (the mockup does: NAW 20.3 → 21.9)? And do you want the small assist knock-on for passers (section 3), or leave AST as is (my suggestion)?
-10. **Priors**: last 2 seasons pooled (matches the current board), or more seasons with recent ones weighted higher?
-11. **Mobile**: should phase 1 cover the mobile redesign too, or desktop first?
-12. **Neon allowance** (section 4, not caused by this feature): at the current rate the project ends December at ~109 of 100 free CU-hours, and compute would be suspended for the last days of the month. Do you want me to look into what keeps the database awake besides the injury poll, or will you move to a paid Neon plan? I've changed nothing.
+1. **Staging jobs**: the handoff says staging runs the nightly and injury write jobs. `config.py` says "Staging turns [JOBS_ENABLED] off so it never runs jobs against its database." Which is current? Phase 1 adds no job either way; phase 2 needs the answer.
+2. **Threes by type**: show catch-and-shoot vs off-the-dribble threes, labelled as from ESPN's play descriptions, for threes only and only with enough attempts of each type (my suggestion; it's in the mockup)? Or leave it out?
+3. **Nightly download**: the shots job downloads the 5–15 game files itself, so the production nightly stays untouched (my suggestion). Or should the nightly keep the shots from the file it already has? That's fewer calls but a change to a production job.
+4. **Neon allowance** (section 4, not caused by this feature): at the Dec 4 rate the project ends December at ~109 of 100 free CU-hours, and compute would be suspended for the last days of the month. My suggestion: let me look (read-only) at what keeps the database awake besides the injury poll, and recheck the rate; if nothing can be fixed without touching the poll, it's a paid plan or about two days of downtime. I've changed nothing.
+5. **Board sort**: sort the Season tab by the luck test by default (mockup, like the Form tab), or keep today's default (Δ vs baseline)?
+6. **Levels**: last 2 seasons pooled (today's default), or more seasons with recent ones weighted higher?
+7. **Mobile**: should phase 1 cover the mobile redesign too, or desktop first?
