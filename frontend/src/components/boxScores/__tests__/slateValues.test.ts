@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gameZ, slatePlayerValues } from '../slateValues'
+import { explainGameLine, gameZ, slatePlayerValues, slateReferencePool } from '../slateValues'
 import type { SlateLine, SlateValues } from '../../../types/boxScore'
 import type { Player } from '../../../types/api'
 
@@ -61,6 +61,41 @@ describe('slatePlayerValues', () => {
     const early = fullSeason(40)
     const night = slate([line('a', { MIN: 20, PTS: 10 }), line('b', { MIN: 30, PTS: 30 })])
     expect(slatePlayerValues(night, early).map(p => [p.player_id, p.z])).toEqual([['b', 3], ['a', -1]])
+  })
+
+  it('explains the same total the line shows, one z per category', () => {
+    const season = [
+      seasonPlayer('high', 20),
+      seasonPlayer('low', 10),
+    ].map((player, index) => ({
+      ...player,
+      stats: {
+        ...player.stats,
+        fgm: (index === 0 ? 4 : 5) * 10,
+        fga: 10 * 10,
+        fg_percentage: index === 0 ? 0.4 : 0.5,
+        stats: { ...player.stats.stats, PTS: player.stats.pts, TO: (index === 0 ? 4 : 2) * 10, 'FG%': index === 0 ? 0.4 : 0.5 },
+      },
+    }))
+    const stats = { MIN: 32, PTS: 28, TO: 1, 'FG%': 0.55, FGM: 11, FGA: 20 }
+    const night = slate([line('b', stats)], ['PTS', 'TO', 'FG%'], ['TO'])
+    const shown = slatePlayerValues(night, season)[0]
+    const explained = explainGameLine(stats, slateReferencePool(night, season), night.categories, night.reverse_categories)
+    expect(explained).not.toBeNull()
+    expect(explained!.totalZ).toBeCloseTo(shown.z)
+    const average = explained!.categories.reduce((sum, row) => sum + row.z, 0) / explained!.categories.length
+    expect(average).toBeCloseTo(shown.z)
+    const fg = explained!.categories.find(row => row.category === 'FG%')!
+    expect(fg.made).toBe(11)
+    expect(fg.attempts).toBe(20)
+    expect(fg.playerValue).toBeCloseTo(0.55)
+    expect(fg.poolMean).toBeGreaterThan(0)
+    expect(fg.poolMean).toBeLessThan(1)
+    const turnovers = explained!.categories.find(row => row.category === 'TO')!
+    expect(turnovers.reversed).toBe(true)
+    expect(turnovers.playerValue).toBe(1)
+    expect(turnovers.z).toBeGreaterThan(0)
+    expect(explainGameLine(stats, [], night.categories, night.reverse_categories)).toBeNull()
   })
 
   it('falls back to the night\'s own players while fewer than two have played', () => {

@@ -5,11 +5,13 @@ import { Link } from 'react-router'
 import { useGetAllPlayersQuery, useGetNbaPlayerGamesQuery } from '../store/api/fantasyApi'
 import type { PlayerGameLogGame } from '../types/api'
 import { ZValue, FantasyTeamTag } from './boxScores/BoxScorePanel'
+import { GameLogZ, type ZScoreSource } from './boxScores/ZScoreBreakdown'
 import {
   COUNT_COLS,
   GAME_LOG_SORT_DEFAULT,
   SHOT_COLS,
   averageZ,
+  gameLineStats,
   logDate,
   mean,
   meanUsage,
@@ -28,11 +30,7 @@ import {
 import LoadingSpinner from './LoadingSpinner'
 import ErrorMessage from './ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
-
-function GameZ({ z }: { z: number | undefined }) {
-  if (z == null) return <span className="text-gray-400">—</span>
-  return <ZValue z={z} />
-}
+import { seasonReferencePool } from '../utils/playerRankings'
 
 function Result({ game }: { game: PlayerGameLogGame }) {
   if (game.team_pts == null || game.opp_pts == null) {
@@ -102,7 +100,7 @@ function SortHead({
   )
 }
 
-export default function PlayerGameLog({ playerId }: { playerId: string }) {
+export default function PlayerGameLog({ playerId, playerName }: { playerId: string; playerName?: string }) {
   const [open, toggle] = useSectionOpen('game-log')
   const { data, error, isLoading } = useGetNbaPlayerGamesQuery(playerId, { skip: !playerId })
   const shown = useMemo(
@@ -112,6 +110,18 @@ export default function PlayerGameLog({ playerId }: { playerId: string }) {
   // Every game's Z is measured against the season's pool, like the box score.
   const { data: season } = useGetAllPlayersQuery({ page: 1, limit: 1200 })
   const zs = useMemo(() => zByGame(data, season?.players), [data, season])
+  const zSource = useMemo<ZScoreSource | undefined>(() => {
+    const categories = data?.categories
+    const players = season?.players
+    if (!categories?.length || !players?.length) return undefined
+    const reverseCategories = data?.reverse_categories ?? []
+    const pool = seasonReferencePool(players, categories, new Set(reverseCategories))
+    if (pool.length === 0) return undefined
+    return { pool, categories, reverseCategories }
+  }, [data, season])
+  const name = playerName
+    ?? season?.players?.find((player) => String(player.player_id) === playerId)?.player_name
+    ?? 'Player'
   const avgZ = averageZ(shown, zs)
   const [sort, setSort] = useState<GameLogSort>(GAME_LOG_SORT_DEFAULT)
   const ordered = useMemo(() => sortGameLog(shown, zs, sort), [shown, zs, sort])
@@ -155,7 +165,7 @@ export default function PlayerGameLog({ playerId }: { playerId: string }) {
               <tr>
                 <SortHead label="Date" column="date" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} left-0 top-0 text-left min-w-[4.75rem]`} />
                 <SortHead label="Opp" column="opp" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} ${pinnedEdge} left-[4.75rem] top-0 text-left min-w-[7.25rem]`} />
-                <SortHead label="Z" column="z" sort={sort} onSort={onSort} title="Z-score for this night, same as the box score" className={`${head} sticky top-0 z-20 bg-gray-50 dark:bg-gray-800`} />
+                <SortHead label="Z" column="z" sort={sort} onSort={onSort} title="This game versus the league average, equal weights. Open it for each category." className={`${head} sticky top-0 z-20 bg-gray-50 dark:bg-gray-800`} />
                 {statHeads.map((col) => (
                   <SortHead key={col.label} label={col.label} column={col.key} sort={sort} onSort={onSort} title={col.title} className={`${head} sticky top-0 z-20 bg-gray-50 dark:bg-gray-800`} />
                 ))}
@@ -224,7 +234,7 @@ export default function PlayerGameLog({ playerId }: { playerId: string }) {
                       </Link>
                     </td>
                     <td className={`${cell} border-t border-gray-100 dark:border-gray-800`}>
-                      <GameZ z={zs.get(game.game_id)} />
+                      <GameLogZ z={zs.get(game.game_id)} name={name} playerId={playerId} stats={gameLineStats(game)} source={zSource} />
                     </td>
                     {COUNT_COLS.slice(0, 1).map((col) => (
                       <td key={col.label} className={`${cell} border-t border-gray-100 dark:border-gray-800 ${col.strong ? 'font-semibold text-gray-900 dark:text-white' : ''}`}>
