@@ -44,3 +44,24 @@ describe('sortRegressionGroups, Season tab', () => {
     expect(desc.map(Math.sign)).toEqual([1, 1, -1, -1])
   })
 })
+
+describe('sortRegressionGroups, How unusual and Hide normal ups and downs', () => {
+  const withSigma = (s: RegressionStatItem, sigma: number | null) => ({ ...s, sigma }) as RegressionStatItem
+  const LUCK = [
+    player(1, [withSigma(stat('FG%', -6, 17), -2.1)]),
+    player(2, [withSigma(stat('3P%', 3, 6), 0.8)]),
+    player(3, [withSigma(stat('FT%', 9, 3), null)]),  // no luck test: sorts last either way
+    player(4, [withSigma(stat('FG%', 7, 12), 1.9)]),
+  ]
+  const ids = (col: string, asc: boolean, hide: number | null = null) =>
+    sortRegressionGroups(LUCK, FILTERS, 'all', col, asc, false, hide).map(g => g.group.player_id)
+
+  it('sorts by the signed luck test, rows without one last', () => {
+    expect(ids('sigma', false)).toEqual([4, 2, 1, 3])
+    expect(ids('sigma', true)).toEqual([1, 2, 4, 3])
+  })
+
+  it('hides swings inside the normal range, keeps rows it cannot judge', () => {
+    expect(ids('dev', false, 1.5).sort()).toEqual([1, 3, 4])
+  })
+})

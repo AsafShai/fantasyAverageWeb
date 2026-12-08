@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { usePlayerSheet } from '../player/usePlayerSheet'
 import TrendGameLogChart from '../../components/TrendGameLogChart'
+import { RangeLegend, RangeStrip } from '../../components/shooting/RangeStrip'
+import { shotsWord, verdict } from '../../components/shooting/format'
+import { usePersistedState } from '../../hooks/usePersistedState'
 import { BASELINE_LABEL } from '../../utils/trendBaseline'
 import { formatShort } from '../../utils/dateRange'
 import { isGoodChange } from '../../utils/categoryTrends'
@@ -57,7 +60,7 @@ export interface MobileTrendsProps {
   reverseCats: ReadonlySet<string>
   activeCategory: CountingCategory
   setCategory: (c: CountingCategory) => void
-  regression?: { items: RegressionPlayerGroup[]; mode: RegressionMode; baseline_seasons: number }
+  regression?: { items: RegressionPlayerGroup[]; mode: RegressionMode; baseline_seasons: number; normal_range_sigma?: number; shot_layer?: boolean }
   isShooting: boolean
   isFormTab: boolean
   baselineSeasons: number
@@ -102,6 +105,8 @@ export default function MobileTrends(p: MobileTrendsProps) {
   const [selected, setSelected] = useState<{ id: number; name: string; stat?: RegressionStat } | null>(null)
   const playerSheet = usePlayerSheet()
   const [statFilter, setStatFilter] = useState<StatFilter>('all')
+  // Shooting · Season: same remembered choice as the desktop board
+  const [hideNormal, setHideNormal] = usePersistedState('trends.hideNormalSwings', false)
   const w = p.windowDays
   const asc = sort.dir === 'asc'
 
@@ -243,11 +248,66 @@ export default function MobileTrends(p: MobileTrendsProps) {
       empty={<span className="mr-tr-empty">{noneQualify ? 'No players qualify yet.' : 'No players match current filters.'}</span>} />
   } else if (p.isShooting && p.regression) {
     const isForm = p.regression.mode === 'form'
-    const groups = sortRegressionGroups(p.regression.items, p.filters, statFilter, sort.key, asc, isForm)
+    const k = p.regression.normal_range_sigma ?? 1.5
+    const shotLayer = Boolean(p.regression.shot_layer)
+    const groups = sortRegressionGroups(p.regression.items, p.filters, statFilter, sort.key, asc, isForm, !isForm && hideNormal ? k : null)
     noneQualify = p.regression.items.length === 0
     const rows: ShootRow[] = groups.flatMap(({ group, stats }) =>
       stats.map((stat, i) => ({ group, stat, first: i === 0, siblings: stats.map((s) => s.stat) })))
-    const cols: Column<ShootRow>[] = [
+    const sub = 'block text-[10.5px] font-normal text-mr-faint'
+    // Shooting · Season on a phone: the gap and the luck test first, so they're on the first screen;
+    // the Baseline rides under the gap, attempts under the stat and makes under Season%.
+    const seasonCols: Column<ShootRow>[] = [
+      { ...sortable('player', 'PLAYER', 'Player'), pinned: true, align: 'left', cell: (r) => (r.first ? nameCell(r.group.player_id, r.group.player_name, undefined, r.stat.stat) : <span className="mr-tr-sub">↳</span>) },
+      { ...sortable('stat', 'STAT', 'Shooting category'), align: 'left', cell: (r) => (
+        <button type="button" className="mr-tr-stat" aria-expanded={selected?.id === r.group.player_id && selected.stat === r.stat.stat} onClick={() => open(r.group.player_id, r.group.player_name, r.stat.stat)}>
+          {r.stat.stat}<span className={sub}>{r.stat.attempts_per_game.toFixed(1)} att/g</span>
+        </button>
+      ) },
+      { ...sortable('dev', 'Δ VS BASELINE', `Gap to baseline (${BASELINE_LABEL[p.baselineSeasons]})`), cell: (r) => (
+        <span>
+          <Change value={r.stat.dev} unit="%" />
+          <span className={sub} title={r.stat.baseline_adjusted ? 'FG% Baseline adjusted for his mix of 2s and 3s' : undefined}>
+            from {r.stat.baseline_pct.toFixed(1)}%{r.stat.baseline_adjusted ? '*' : ''}
+          </span>
+        </span>
+      ) },
+      { ...sortable('sigma', 'HOW UNUSUAL', 'How unusual: season % against the Baseline for this many attempts'), cell: (r) => {
+        const sg = r.stat.sigma
+        if (sg == null) return <span className="mr-tr-sub">—</span>
+        const out = Math.abs(sg) >= k
+        return (
+          <span className="inline-flex items-center gap-1.5" title={verdict(sg, k)}>
+            <RangeStrip className="h-4 w-16" min={-3} max={3} bandLo={-k} bandHi={k} baseline={0} value={sg} outside={out} />
+            <span className={`text-[11px] ${out ? 'font-semibold' : 'mr-tr-sub'}`}>{signed(sg, 1)}σ</span>
+          </span>
+        )
+      } },
+      { ...sortable('cur', 'SEASON%', 'Season percentage'), cell: (r) => (
+        <span>{r.stat.current_pct.toFixed(1)}%{r.stat.attempts != null && <span className={sub}>{r.stat.made}/{r.stat.attempts}</span>}</span>
+      ) },
+      ...(shotLayer ? [{ ...sortable('making', 'SHOT-MAKING', 'Shot-making: eFG% minus expected eFG%, FG% rows only'), cell: (r: ShootRow) => {
+        const m = r.stat.shot_making
+        if (m == null) return <span className="mr-tr-sub">—</span>
+        return (
+          <span>
+            <span className={`mr-tr-delta ${m >= 0 ? 'mr-tr-good' : 'mr-tr-bad'}`}>{signed(m, 1)}</span>
+            {r.stat.xefg_change != null && <span className={sub}>{shotsWord(r.stat.xefg_change)}</span>}
+          </span>
+        )
+      } } as Column<ShootRow>] : []),
+      {
+        ...sortable(NORMALIZES_COL, 'IF IT NORMALIZES', 'Makes per game if it normalizes'),
+        cell: (r) => {
+          const d = normalizeDelta(r.stat)
+          return <span className={d >= 0 ? 'mr-tr-good' : 'mr-tr-bad'}>{signed(d, 2)} {MAKES_LABEL[r.stat.stat]}/g</span>
+        },
+      },
+      { ...sortable('team', 'TEAM', 'Team'), align: 'left', cell: (r) => (r.first ? r.group.pro_team : '') },
+      { ...sortable('g15', `G(${w}D)`, `Games in the last ${w} days`), cell: (r) => (r.first ? r.group.games_last_15d : '') },
+      { key: 'owner', header: 'OWNER', headerLabel: 'Fantasy owner', align: 'left', cell: (r) => (r.first ? <Owner status={r.group.fantasy_status} /> : '') },
+    ]
+    const formCols: Column<ShootRow>[] = [
       { ...sortable('player', 'PLAYER', 'Player'), pinned: true, align: 'left', cell: (r) => (r.first ? nameCell(r.group.player_id, r.group.player_name, undefined, r.stat.stat) : <span className="mr-tr-sub">↳</span>) },
       { ...sortable('team', 'TEAM', 'Team'), align: 'left', cell: (r) => (r.first ? r.group.pro_team : '') },
       { ...sortable('g15', `G(${w}D)`, `Games in the last ${w} days`), cell: (r) => (r.first ? r.group.games_last_15d : '') },
@@ -268,6 +328,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       },
       { key: 'owner', header: 'OWNER', headerLabel: 'Fantasy owner', align: 'left', cell: (r) => (r.first ? <Owner status={r.group.fantasy_status} /> : '') },
     ]
+    const cols = isForm ? formCols : seasonCols
     table = <DataTable caption="Shooting trends" columns={cols} rows={rows} rowKey={(r) => `${r.group.player_id}-${r.stat.stat}`} sort={sort} onSortChange={onSort}
       isHighlighted={(r) => selected?.id === r.group.player_id && selected.stat === r.stat.stat}
       className="mr-tr-scroll"
@@ -366,6 +427,15 @@ export default function MobileTrends(p: MobileTrendsProps) {
         </FilterGroup>
       )}
 
+      {p.tab === 'shooting-season' && (
+        <>
+          <ChipRow label="Show">
+            <Chip selected={hideNormal} onClick={() => setHideNormal((h) => !h)}>Hide normal ups and downs</Chip>
+          </ChipRow>
+          <RangeLegend />
+        </>
+      )}
+
       {p.isLoading ? (
         <Card><p className="mr-meta" role="status">Loading trends…</p></Card>
       ) : p.errorMessage ? (
@@ -424,7 +494,7 @@ function TabNote({ tab, cat, reverse, baselineSeasons }: { tab: TabKey; cat: Cou
     return <p className="mr-meta">Filter: a gap of at least 1.5 standard errors — so a hot night on thin volume never lists. Ranked by z: the least likely to be luck first.{baselineSeasons === 0 ? ' Early in the season, try "Last season only".' : ''}</p>
   }
   if (tab === 'shooting-season') {
-    return <p className="mr-meta">Filter: fantasy-relevant swing ≥ 0.35 makes/g-equivalent (attempts/g × |dev|), volume-weighted. Grouped by player: worst-offending stat surfaces first.</p>
+    return <p className="mr-meta">Filter: fantasy-relevant swing ≥ 0.35 makes/g-equivalent (attempts/g × |dev|), volume-weighted. Grouped by player: worst-offending stat surfaces first. How unusual: his season % against his Baseline for this many attempts; the grey band is where luck alone puts him about 7 times in 8. * FG% Baseline adjusted for his mix of 2s and 3s.</p>
   }
   return null
 }

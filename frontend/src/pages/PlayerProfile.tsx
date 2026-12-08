@@ -23,6 +23,7 @@ import { useMyTeam } from '../context/MyTeamContext'
 import { tradeLinkForPlayer } from '../mobile/player/tradePreset'
 import PlayerProfileMobile from '../mobile/profile/PlayerProfileMobile'
 import { PlayerShareButton } from '../components/share/PlayerShareButton'
+import ShootingTab from '../components/shooting/ShootingTab'
 
 const STAT_ROWS: { key: PlayerStatKey; label: string; isPct?: boolean }[] = [
   { key: 'minutes', label: 'MIN' },
@@ -183,7 +184,7 @@ const PlayerProfileDesktop = () => {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Player page section" className="mb-6 grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+      <div role="tablist" aria-label="Player page section" className="mb-6 grid grid-cols-4 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
         {PLAYER_TAB_OPTIONS.map((option) => {
           const selected = tab === option.value
           return (
@@ -338,6 +339,8 @@ const PlayerProfileDesktop = () => {
       {tab === 'history' && (
       <PlayerLeagueHistoryCard playerId={playerId} />
       )}
+
+      {tab === 'shooting' && <ShootingTab playerId={playerId} />}
     </div>
   )
 }

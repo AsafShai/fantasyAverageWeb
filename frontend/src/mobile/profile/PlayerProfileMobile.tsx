@@ -20,6 +20,7 @@ import NextGameCard from './NextGameCard'
 import GameLogCard from './GameLogCard'
 import PastSeasonsCard from './PastSeasonsCard'
 import LeagueHistoryCard from './LeagueHistoryCard'
+import ShootingTabMobile from './ShootingTabMobile'
 import { PlayerShareButton } from '../../components/share/PlayerShareButton'
 import './profile.css'
 
@@ -237,6 +238,8 @@ export default function PlayerProfileMobile() {
       {tab === 'history' && (
       <LeagueHistoryCard playerId={playerId} />
       )}
+
+      {tab === 'shooting' && <ShootingTabMobile playerId={playerId} />}
     </div>
   )
 }
