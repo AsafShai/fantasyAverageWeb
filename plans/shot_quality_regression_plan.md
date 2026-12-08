@@ -36,10 +36,18 @@ parts only.
   league's FG% in that area this season. Not for the share of shots.
 - **Words** (Dec 8): "shot diet" is gone. The FG% split is "Why his FG%
   dropped" (or rose) with two parts, "Which shots he took" and "How many went
-  in"; the area list is "By area: last season vs this season".
+  in"; the area list is "By area: last season vs this season". Clearer names
+  on screen (Dec 8): shot quality is shown as **"Shot difficulty"** (same /
+  easier / harder than last season), shot-making as **"Makes vs the league"**
+  ("6.0 below", on the same shots, eFG% points), "Δ vs baseline" as **"vs
+  Baseline"**, the FG% split in "FG%" (not "pts"), "A game" as "Makes/game",
+  subtitles for Corner 3 ("sideline") and Above-break 3 ("wings and top"),
+  "Compare on Trends →" for the board link, dates as "Dec 4", eFG% defined in
+  the tooltips, and the board's filter note in plain words. σ stays in small
+  print.
 - **Where**: a new **Shooting** tab on the player page (`?tab=shooting`),
   left to me (Dec 8; section 5).
-- Board: today's default sort (Δ vs baseline) stays; σ in small print; threes
+- Board: today's default sort (vs Baseline) stays; σ in small print; threes
   by type shown; desktop **and** the phone layout (Dec 8).
 - Neon: left to me (Dec 8); see section 4.
 
@@ -192,13 +200,13 @@ Baseline lands there about 7 times in 8. "Hide normal ups and downs" filters out
 "normal range" on screen; the board column is "How unusual"). The 1.5 is provisional, like `DRIFT_THRESHOLD` today. The Form
 tab already shows a luck column (its "z"); the Season tab gets the same idea.
 
-**Shot quality (expected eFG%)**, computed inside Neon from the stored shots.
+**Shot quality (expected eFG%; on screen "Shot difficulty")**, computed inside Neon from the stored shots.
 Each shot gets the league's make rate for shots like it: same area, 2 or 3,
 and distance (2s within 4 ft foot by foot, other 2s in 3-ft steps, 3s in 2-ft
 steps up to 30 ft), pooled over last season and this season, with the
 player's own shots left out. Thin cells lean toward the area's rate (K = 30
 shots). Expected eFG% is the average of those rates (threes × 1.5).
-**Shot-making** = his eFG% − expected eFG%, with its own luck test (divided by
+**Shot-making** (on screen "Makes vs the league") = his eFG% − expected eFG%, with its own luck test (divided by
 the spread luck alone gives for those shots); shown from 50 attempts. NAW:
 expected 55.1 → 55.5 (same shots), shot-making +1.1 → −6.0 (−1.8σ).
 
@@ -267,7 +275,7 @@ Tables: `backend/migrations/create_espn_shot_tables.sql`, applied by hand.
   distance and type group. A few thousand rows; the league % per area and per
   shot type come from here.
 - `player_shot_quality`: one row per player-season: attempts, makes, expected
-  eFG% and its variance. ~1,000 rows; the board's Shot-making column.
+  eFG% and its variance. ~1,000 rows; the board's "Makes vs league" column.
 
 Keep shots for this season and last season (the area comparison and the
 expected-eFG model use both). Deleting older seasons is by hand for now
@@ -381,7 +389,7 @@ in a quiet stretch is served from memory, so that saving is a guess (perhaps
   Stats or a separate page: Stats is already long, a tab is one tap from any
   player, and it keeps the player's header and links. Three cards:
   1. **This season vs his Baseline**: a one-line summary ("Same shots, fewer
-     go in."), shot quality and shot-making, the Baseline switch (shared with
+     go in."), "Shot difficulty" and "Makes vs the league", the Baseline switch (shared with
      the board) and 3 tiles (FG%, FT%, 3P%) with the normal range.
   2. **Where he shoots**: the shot chart (areas tinted by his FG% against the
      league's there, dots = his shots) and **By area: last season vs this
@@ -395,8 +403,9 @@ in a quiet stretch is served from memory, so that saving is a guess (perhaps
   available yet.
 - **Trends → Shooting · Season**, upgraded in place: Season% with
   made/attempted, Baseline (header shortened to "Baseline"; the switch above
-  names the choice) and Δ vs baseline as today; new "How unusual" (the luck
-  test as a small picture) and "Shot-making" (when shots are stored); "If it
+  names the choice) and "vs Baseline" (was "Δ vs baseline"); new "How unusual"
+  (the luck test as a small picture) and "Makes vs league" (when shots are
+  stored); "If it
   normalizes" unchanged; owner. Today's default sort. New toggle "Hide normal
   ups and downs" (remembered). An open row links to the player's Shooting tab.
 - **Sort fix (Dec 8)**: "If it normalizes" now sorts by the signed value it

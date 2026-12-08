@@ -460,7 +460,7 @@ function UnusualCell({ sigma, k }: { sigma: number | null | undefined; k: number
   )
 }
 
-/** "Shot-making": eFG% minus expected eFG% (ESPN shots), FG% rows only, and whether his shots got easier. */
+/** "Makes vs league": eFG% minus expected eFG% (ESPN shots), FG% rows only, and whether his shots got easier. */
 function ShotMakingCell({ s }: { s: RegressionStatItem }) {
   if (s.shot_making == null) return <span className="text-gray-400 dark:text-gray-500">—</span>
   return (
@@ -536,7 +536,7 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode, no
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
         {isForm
           ? 'Filter: a gap of at least 1.5 standard errors — so a hot night on thin volume never lists. Ranked by z: the least likely to be luck first.'
-          : 'Filter: fantasy-relevant swing ≥ 0.35 makes/g-equivalent (attempts/g × |dev|), volume-weighted. Grouped by player: worst-offending stat surfaces first. How unusual: his season % against his Baseline for this many attempts.'}
+          : 'Shows players whose gap is worth at least 0.35 makes a game (attempts a game × gap). A player’s stats are listed together, biggest gap first. How unusual: his season % against his Baseline for this many attempts.'}
       </p>
       {!isForm && <div className="mb-2"><RangeLegend /></div>}
       <div className="overflow-auto max-h-[70vh] rounded-lg">
@@ -560,9 +560,9 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode, no
                 <>
                   <Th col="cur" label="Season%" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Shooting % across the whole season to date (made/attempted below). This is the number compared against the baseline." />
                   <Th col="base" label="Baseline" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`What he shot before this season (${BASELINE_LABEL[baselineSeasons]}, the Baseline switch above). FG%: adjusted for his mix of 2s and 3s (his earlier 2P% and 3P% on this season's share of each).`} />
-                  <Th col="dev" label="Δ vs baseline" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Season% minus baseline%. Negative = cold, positive = hot." />
+                  <Th col="dev" label="vs Baseline" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Season% minus Baseline%. Negative = cold, positive = hot." />
                   <Th col="sigma" label="How unusual" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`The luck test: his season % against his Baseline for this many attempts, in standard deviations (σ). Inside the grey band (±${normalSigma}σ) is a gap luck alone gives about 7 times in 8.`} />
-                  {shotLayer && <Th col="making" label="Shot-making" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="FG% rows: eFG% minus expected eFG% (what the league makes on shots like his, ESPN play-by-play), in eFG% points. Below: whether his shots got easier or harder than last season." />}
+                  {shotLayer && <Th col="making" label="Makes vs league" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="FG% rows: his eFG% minus the league's on shots like his (same area and distance, ESPN play-by-play), in eFG% points. eFG%: FG% with a made three counting as 1.5 makes. Below: whether his shots got easier or harder than last season." />}
                   <Th col="att" label="Att/g" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
                   <Th col={NORMALIZES_COL} label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
                 </>

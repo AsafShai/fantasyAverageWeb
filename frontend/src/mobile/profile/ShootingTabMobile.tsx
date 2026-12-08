@@ -29,7 +29,7 @@ export function ShootingTabMobileContent({ data, baselineSeasons, onBaselineChan
   return (
     <>
       <Card title={`This season vs his Baseline · ${data.games}\u00a0games`} aria-label="This season vs his Baseline"
-        action={<Link to={BOARD_LINK} className="mr-link whitespace-nowrap">Board →</Link>}>
+        action={<Link to={BOARD_LINK} className="mr-link whitespace-nowrap">Compare on Trends →</Link>}>
         {line && <p className="m-0 text-[15px] font-bold">{line}</p>}
         {layer?.quality[1]?.xefg != null && <div className="mr-pp-tiles mr-c2"><QualitySummary layer={layer} chipClassName="mr-pp-tile" /></div>}
         <FilterGroup label="Baseline">
@@ -60,7 +60,7 @@ export function ShootingTabMobileContent({ data, baselineSeasons, onBaselineChan
           </Card>
         </>
       ) : (
-        <p className="mr-meta">The shot chart, areas and shot quality aren’t available for him yet.</p>
+        <p className="mr-meta">The shot chart, areas and shot difficulty aren’t available for him yet.</p>
       )}
       <ShootingFootnote data={data} className="mr-meta m-0" />
     </>

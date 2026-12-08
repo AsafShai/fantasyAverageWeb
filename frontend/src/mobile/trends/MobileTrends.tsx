@@ -264,7 +264,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
           {r.stat.stat}<span className={sub}>{r.stat.attempts_per_game.toFixed(1)} att/g</span>
         </button>
       ) },
-      { ...sortable('dev', 'Δ VS BASELINE', `Gap to baseline (${BASELINE_LABEL[p.baselineSeasons]})`), cell: (r) => (
+      { ...sortable('dev', 'VS BASELINE', `Gap to the Baseline (${BASELINE_LABEL[p.baselineSeasons]})`), cell: (r) => (
         <span>
           <Change value={r.stat.dev} unit="%" />
           <span className={sub} title={r.stat.baseline_adjusted ? 'FG% Baseline adjusted for his mix of 2s and 3s' : undefined}>
@@ -286,7 +286,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       { ...sortable('cur', 'SEASON%', 'Season percentage'), cell: (r) => (
         <span>{r.stat.current_pct.toFixed(1)}%{r.stat.attempts != null && <span className={sub}>{r.stat.made}/{r.stat.attempts}</span>}</span>
       ) },
-      ...(shotLayer ? [{ ...sortable('making', 'SHOT-MAKING', 'Shot-making: eFG% minus expected eFG%, FG% rows only'), cell: (r: ShootRow) => {
+      ...(shotLayer ? [{ ...sortable('making', 'MAKES VS LEAGUE', 'Makes vs the league on the same shots, eFG% points, FG% rows only'), cell: (r: ShootRow) => {
         const m = r.stat.shot_making
         if (m == null) return <span className="mr-tr-sub">—</span>
         return (
@@ -316,7 +316,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       ) },
       { ...sortable('cur', isForm ? `LAST ${w}D %` : 'SEASON%', isForm ? `Last ${w} days percentage` : 'Season percentage'), cell: (r) => `${r.stat.current_pct.toFixed(1)}%` },
       { ...sortable('base', isForm ? 'BASELINE %' : `BASELINE (${BASELINE_LABEL[p.baselineSeasons]})`, 'Baseline percentage'), cell: (r) => `${r.stat.baseline_pct.toFixed(1)}%` },
-      { ...sortable('dev', isForm ? 'GAP' : 'Δ VS BASELINE', 'Gap to baseline'), cell: (r) => <Change value={r.stat.dev} unit="%" /> },
+      { ...sortable('dev', isForm ? 'GAP' : 'VS BASELINE', 'Gap to baseline'), cell: (r) => <Change value={r.stat.dev} unit="%" /> },
       ...(isForm ? [{ ...sortable('z', 'Z', 'z-score'), cell: (r: ShootRow) => (r.stat.z === null ? '—' : signed(r.stat.z, 2)) } as Column<ShootRow>] : []),
       { ...sortable('att', 'ATT/G', 'Attempts per game'), cell: (r) => r.stat.attempts_per_game.toFixed(1) },
       {
@@ -494,7 +494,7 @@ function TabNote({ tab, cat, reverse, baselineSeasons }: { tab: TabKey; cat: Cou
     return <p className="mr-meta">Filter: a gap of at least 1.5 standard errors — so a hot night on thin volume never lists. Ranked by z: the least likely to be luck first.{baselineSeasons === 0 ? ' Early in the season, try "Last season only".' : ''}</p>
   }
   if (tab === 'shooting-season') {
-    return <p className="mr-meta">Filter: fantasy-relevant swing ≥ 0.35 makes/g-equivalent (attempts/g × |dev|), volume-weighted. Grouped by player: worst-offending stat surfaces first. How unusual: his season % against his Baseline for this many attempts; the grey band is where luck alone puts him about 7 times in 8. * FG% Baseline adjusted for his mix of 2s and 3s.</p>
+    return <p className="mr-meta">Shows players whose gap is worth at least 0.35 makes a game (attempts a game × gap). A player’s stats are listed together, biggest gap first. How unusual: his season % against his Baseline for this many attempts; the grey band is where luck alone puts him about 7 times in 8. * FG% Baseline adjusted for his mix of 2s and 3s.</p>
   }
   return null
 }

@@ -1,9 +1,9 @@
 // Mockup: Player Trends → "Shooting · Season", upgraded in place. The card, tab
 // strip, controls and table classes are the ones pages/Trends.tsx uses. Kept as
-// today: Baseline (same numbers, same two choices), the default sort (Δ vs baseline,
+// today: Baseline (same numbers, same two choices), the default sort (vs Baseline,
 // hot at the top, cold at the bottom) and "If it normalizes". New: a luck test drawn
 // as a small picture ("How unusual"; the Form tab already has a luck column) and
-// shot-making from ESPN play-by-play. Descriptive only: no projection, no z-score
+// makes vs the league on the same shots, from ESPN play-by-play. Descriptive only: no projection, no z-score
 // change. Sample data.
 import { Fragment, useMemo, useState } from 'react'
 import InfoTip from '../../components/InfoTip'
@@ -112,11 +112,11 @@ export default function RegressionBoardMockup() {
               <th className={TH}>Stat</th>
               <th className={TH} title="Season to date">Season%</th>
               <th className={TH} title="What he shot before this season.">Baseline ({BASELINE_CHOICES[choice]})</th>
-              <th className={TH} title="Season% minus baseline%. Negative = cold, positive = hot.">Δ vs baseline ▼</th>
+              <th className={TH} title="Season% minus Baseline%. Negative = cold, positive = hot.">vs Baseline ▼</th>
               <th className={TH} title="Season% against the Baseline for this many attempts; σ = binomial standard deviations">
                 How unusual <span className="ml-1 rounded bg-blue-100 dark:bg-blue-900/40 px-1.5 py-0.5 text-[10px] font-bold uppercase text-blue-700 dark:text-blue-300">new</span>
               </th>
-              <th className={`${TH} hidden md:table-cell`} title="Actual eFG% − expected eFG% (league make rate for the same zone and distance), and how expected eFG% moved vs last season">Shot-making</th>
+              <th className={`${TH} hidden md:table-cell`} title="His eFG% minus the league's on shots like his (same area and distance), in eFG% points, and whether his shots got easier or harder than last season. eFG%: FG% with a made three counting as 1.5 makes.">Makes vs league</th>
               <th className={`${TH} hidden sm:table-cell`} title="Makes/game change if he reverts to baseline, at current volume (today's column, unchanged)">If it normalizes</th>
               <th className={TH}>Owner</th>
             </tr>
@@ -155,7 +155,7 @@ export default function RegressionBoardMockup() {
       </div>
 
       <p className="text-[11px] text-gray-400 dark:text-gray-500">
-        Hover a column name for its definition. Shot-making: ESPN play-by-play, FG% only. If it normalizes: today's column, unchanged.
+        Hover a column name for its definition. Makes vs league: ESPN play-by-play, FG% only. If it normalizes: today's column, unchanged.
         Sample: real Hawks box scores and ESPN shots, {SAMPLE_AS_OF}; owners made up.
       </p>
     </div>

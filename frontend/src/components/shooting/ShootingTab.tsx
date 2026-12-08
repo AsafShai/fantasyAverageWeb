@@ -12,7 +12,7 @@ import type { ShootingBreakdownResponse, ShotZoneKey } from '../../types/api'
 import { RangeLegend } from './RangeStrip'
 import ShotChart from './ShotChart'
 import { BaselineSwitch, BreakdownTile, FgChangeSplit, NORMAL_RANGE_TIP, QualitySummary, ThreesByType, ZoneList } from './ShootingParts'
-import { headline } from './format'
+import { fmtDay, headline } from './format'
 import { BOARD_LINK, isNoGames, useShootingTab } from './useShootingTab'
 
 const CARD = 'mb-6 bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4 sm:p-6'
@@ -22,7 +22,7 @@ const H3 = 'text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2'
 export function ShootingFootnote({ data, className }: { data: ShootingBreakdownResponse; className?: string }) {
   return (
     <p className={className}>
-      Season so far, no forecast. Makes and attempts: our box scores{data.shots ? '; areas, shot types and shot quality: ESPN play-by-play' : ''}. Through {data.as_of}.
+      Season so far, no forecast. Makes and attempts: our box scores{data.shots ? '; areas, shot types and shot difficulty: ESPN play-by-play' : ''}. Through {fmtDay(data.as_of)}.
     </p>
   )
 }
@@ -42,7 +42,7 @@ export function ShootingTabContent({ data, baselineSeasons, onBaselineChange }: 
           <h2 id="shooting-season-heading" className={H2}>
             This season vs his Baseline <span className="text-base font-normal text-gray-500 dark:text-gray-400">· {data.season}, {data.games} games</span>
           </h2>
-          <Link to={BOARD_LINK} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Shooting board →</Link>
+          <Link to={BOARD_LINK} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Compare on Trends →</Link>
         </div>
         {layer && (line || layer.quality[1]?.xefg != null) && (
           <div className="mb-5 flex flex-wrap items-stretch gap-3">
@@ -82,7 +82,7 @@ export function ShootingTabContent({ data, baselineSeasons, onBaselineChange }: 
         </>
       ) : (
         <p className="mb-6 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-          The shot chart, areas and shot quality aren’t available for him yet.
+          The shot chart, areas and shot difficulty aren’t available for him yet.
         </p>
       )}
 

@@ -7,7 +7,7 @@ import InfoTip from '../InfoTip'
 import type { ShootingStatLine, ShotLayer, ShotTypeLine, ShotZoneKey, ShotZoneLine } from '../../types/api'
 import { BASELINE_OPTIONS } from '../../utils/trendsShared'
 import { RangeStrip } from './RangeStrip'
-import { NORMAL_SIGMA, SAME_SHOTS, ZONES, fmtPct, pctOf, signed, verdict } from './format'
+import { NORMAL_SIGMA, SAME_SHOTS, ZONES, fmtPct, pctOf, signed, verdict, vsLeague } from './format'
 
 export const NORMAL_RANGE_TIP =
   'Baseline: what he shot before this season (made ÷ attempted). Normal range: where his season % lands about 7 times in 8 ' +
@@ -84,23 +84,26 @@ export function BreakdownTile({ line, baselineSeasons, className = TILE_BOX }: {
   )
 }
 
-function SummaryChip({ label, from, to, note, tip, className = 'rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2' }: {
-  label: string; from: string | null; to: string; note: string; tip: string; className?: string
+function SummaryChip({ label, value, valueClassName = 'text-gray-900 dark:text-gray-100', note, small, tip, className = 'rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2' }: {
+  label: string; value: string; valueClassName?: string; note?: string; small: string; tip: string; className?: string
 }) {
   return (
     <div className={className}>
       <div className={`inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide ${MUTED}`}>
         {label}<InfoTip title={label} body={tip} />
       </div>
-      <div className={`tabular-nums text-sm ${MUTED}`}>
-        {from != null && <>{from} → </>}<span className="text-lg font-bold text-gray-900 dark:text-gray-100">{to}</span>
+      <div className="tabular-nums">
+        <span className={`text-lg font-bold ${valueClassName}`}>{value}</span>
         {note && <span className="ml-2 text-xs font-semibold text-gray-700 dark:text-gray-200">{note}</span>}
       </div>
+      <div className={`text-[11px] tabular-nums ${MUTED}`}>{small}</div>
     </div>
   )
 }
 
-/** Two chips: shot quality (expected eFG%) and shot-making (actual minus expected), last season → this season. */
+const EFG_DEF = 'eFG%: FG% with a made three counting as 1.5 makes.'
+
+/** Two chips: how easy his shots are (expected eFG%) and makes against the league on the same shots (actual minus expected). */
 export function QualitySummary({ layer, chipClassName }: { layer: ShotLayer; chipClassName?: string }) {
   const [last, now] = layer.quality
   if (now?.xefg == null) return null
@@ -109,15 +112,17 @@ export function QualitySummary({ layer, chipClassName }: { layer: ShotLayer; chi
   const smSigma = now.shot_making_sigma
   return (
     <>
-      <SummaryChip className={chipClassName} label="Shot quality"
-        from={last?.xefg != null ? `${last.xefg.toFixed(1)}%` : null} to={`${now.xefg.toFixed(1)}%`}
-        note={dq == null ? '' : Math.abs(dq) < SAME_SHOTS ? '= same' : dq > 0 ? '▲ easier' : '▼ harder'}
-        tip="Expected eFG%: what the league makes on shots like his, by area and distance (ESPN play-by-play, this season and last, his own shots left out). It doesn't see defenders." />
+      <SummaryChip className={chipClassName} label="Shot difficulty"
+        value={dq == null ? 'This season only' : Math.abs(dq) < SAME_SHOTS ? 'Same as last season' : dq > 0 ? 'Easier than last season' : 'Harder than last season'}
+        small={`League eFG% on shots like his: ${last?.xefg != null ? `${last.xefg.toFixed(1)} → ` : ''}${now.xefg.toFixed(1)}`}
+        tip={`How easy his shots are: what the league makes on shots like his, by area and distance (ESPN play-by-play, this season and last, his own shots left out). Higher = easier. ${EFG_DEF} It doesn't see defenders.`} />
       {sm != null && (
-        <SummaryChip className={chipClassName} label="Shot-making"
-          from={last?.shot_making != null ? signed(last.shot_making, 1) : null} to={signed(sm, 1)}
+        <SummaryChip className={chipClassName} label="Makes vs the league"
+          value={vsLeague(sm)}
+          valueClassName={Math.abs(sm) < 0.05 ? undefined : sm > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}
           note={smSigma != null ? `${smSigma >= NORMAL_SIGMA ? '▲ ' : smSigma <= -NORMAL_SIGMA ? '▼ ' : ''}${signed(smSigma, 1)}σ` : ''}
-          tip="eFG% minus expected eFG%: how much better or worse than the league he finishes the same shots, in eFG% points. σ: the same luck test as the tiles." />
+          small={`on the same shots, eFG% points${last?.shot_making != null ? ` · last season ${vsLeague(last.shot_making).toLowerCase()}` : ''}`}
+          tip={`His eFG% minus the league's on shots like his: how many more or fewer he makes than the league would on the same shots, in eFG% points. ${EFG_DEF} σ: the same luck test as the tiles (inside ±${NORMAL_SIGMA} is normal).`} />
       )}
     </>
   )
@@ -129,7 +134,7 @@ export function FgChangeSplit({ layer, headingClassName }: { layer: ShotLayer; h
   if (last == null || now == null || mix == null) return null
   const total = now - last
   const parts: [string, number, string][] = [
-    ['Which shots he took', mix, 'This season’s mix of areas at last season’s FG% in each area, minus last season’s FG%.'],
+    ['Which shots he took', mix, 'This season’s mix of areas at last season’s FG% in each area, minus last season’s FG%. In FG% points.'],
     ['How many went in', total - mix, 'The rest of the change: his FG% inside the areas.'],
   ]
   const scale = Math.max(1, ...parts.map(([, v]) => Math.abs(v)))
@@ -148,7 +153,7 @@ export function FgChangeSplit({ layer, headingClassName }: { layer: ShotLayer; h
               <div className={`absolute inset-y-0 rounded-full ${v < 0 ? 'bg-red-500/80' : 'bg-emerald-500/80'}`}
                 style={v < 0 ? { right: '50%', width: `${(Math.abs(v) / scale) * 50}%` } : { left: '50%', width: `${(v / scale) * 50}%` }} />
             </div>
-            <span className="text-right tabular-nums font-semibold text-gray-900 dark:text-gray-100">{signed(v, 1)} pts</span>
+            <span className="text-right tabular-nums font-semibold text-gray-900 dark:text-gray-100">{signed(v, 1)} FG%</span>
           </div>
         ))}
       </div>
@@ -167,8 +172,8 @@ export function SeasonKey({ seasons, extra }: { seasons: string[]; extra?: strin
   )
 }
 
-// label | share of shots | FG% | league | made/att | a game (from sm up)
-const ZONE_GRID = 'grid grid-cols-[4.25rem_minmax(0,1fr)_2.75rem_2.75rem_3.75rem] sm:grid-cols-[6rem_minmax(0,1fr)_3.25rem_3.25rem_4.5rem_3rem] gap-x-2 sm:gap-x-3 items-center'
+// label | share of shots | FG% | league | made/att | makes/game (from sm up)
+const ZONE_GRID = 'grid grid-cols-[4.25rem_minmax(0,1fr)_2.75rem_2.75rem_3.75rem] sm:grid-cols-[6rem_minmax(0,1fr)_3.25rem_3.25rem_4.5rem_4.25rem] gap-x-2 sm:gap-x-3 items-center'
 const LEAGUE_TIP = 'The league’s FG% in this area this season (ESPN play-by-play).'
 
 /** Column names for the area list. */
@@ -181,7 +186,7 @@ function ZoneHeader() {
       <span className={`${h} text-right`}>FG%</span>
       <span className={`${h} text-right`} title={LEAGUE_TIP}>League</span>
       <span className={`${h} text-right`}>Made/att</span>
-      <span className={`${h} text-right hidden sm:block`} title="Makes a game in this area">A game</span>
+      <span className={`${h} text-right hidden sm:block`} title="Makes a game in this area">Makes/game</span>
     </div>
   )
 }

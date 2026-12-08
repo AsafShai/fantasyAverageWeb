@@ -1,6 +1,6 @@
 // Phone mockup: Trends → Shooting · Season in the mobile redesign (mobile/trends/MobileTrends),
 // upgraded in place. Same chips, search row, Baseline switch and DataTable as today's phone page;
-// new: "How unusual" (the luck test as a small picture) and Shot-making. Sample data.
+// new: "How unusual" (the luck test as a small picture) and Makes vs league. Sample data.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Chip, ChipRow, DataTable, FilterGroup, FilterSearchRow, Segmented, type Column, type SortState } from '../../../mobile/ui'
 import '../../../mobile/trends/trends.css'
@@ -71,7 +71,7 @@ export default function PhoneBoardPage() {
     },
     {
       // on a phone the Baseline % rides under the gap, so the new columns start on the first screen
-      ...sortable('dev', 'Δ VS BASELINE', `Gap to baseline (${BASELINE_CHOICES[c].toLowerCase()})`),
+      ...sortable('dev', 'VS BASELINE', `Gap to the Baseline (${BASELINE_CHOICES[c].toLowerCase()})`),
       cell: l => (
         <span>
           <span className={`mr-tr-delta ${l.r.dev >= 0 ? 'mr-tr-good' : 'mr-tr-bad'}`}>{l.r.dev >= 0 ? '▲' : '▼'} {signed(l.r.dev, 1)}%</span>
@@ -93,7 +93,7 @@ export default function PhoneBoardPage() {
     },
     { ...sortable('season', 'SEASON%', 'Season percentage'), cell: l => <span>{l.r.seasonPct.toFixed(1)}%<span className="block text-[10.5px] font-normal text-mr-faint">{l.r.made}/{l.r.att}</span></span> },
     {
-      ...sortable('making', <>SHOT-MAKING<NewBadge /></>, 'Shot-making: actual minus expected eFG%, FG% rows only'),
+      ...sortable('making', <>MAKES VS LEAGUE<NewBadge /></>, 'Makes vs the league on the same shots, eFG% points, FG% rows only'),
       cell: l => {
         if (l.r.shotMaking === undefined) return <span className="mr-tr-sub">—</span>
         const q = l.r.xefgChange ?? 0
@@ -146,7 +146,7 @@ export default function PhoneBoardPage() {
 
       <p className="mr-meta">
         How unusual: his season % against his Baseline for this many attempts; the grey band is where luck alone puts him about 7 times in 8.
-        Shot-making: ESPN play-by-play, FG% only. If it normalizes: today's column, unchanged. Sample: Hawks, {SAMPLE_AS_OF}; owners made up.
+        Makes vs league: ESPN play-by-play, FG% only. If it normalizes: today's column, unchanged. Sample: Hawks, {SAMPLE_AS_OF}; owners made up.
       </p>
     </div>
   )

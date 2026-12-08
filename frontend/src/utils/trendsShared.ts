@@ -119,7 +119,7 @@ export const REG_SORT_VAL: Record<string, (s: RegressionStatItem) => number | st
   impact: s => normalizeDelta(s),  // the signed value "If it normalizes" shows: gains first, losses last
   // Shooting · Season only; a row without a value (NaN) always sorts last
   sigma: s => s.sigma ?? NaN,  // "How unusual": the luck test, signed (hot first)
-  making: s => s.shot_making ?? NaN,  // "Shot-making": FG% rows with ESPN shots
+  making: s => s.shot_making ?? NaN,  // "Makes vs league": FG% rows with ESPN shots
 }
 
 /** Shooting · Season: |σ| under the board's normal range (luck alone, about 7 times in 8). */
