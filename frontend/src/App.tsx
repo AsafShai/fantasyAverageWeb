@@ -45,6 +45,7 @@ const MoversPage = lazy(() => import('./pages/draft/MoversPage'))
 const LeagueActivity = lazy(() => import('./pages/LeagueActivity'))
 const Settings = lazy(() => import('./pages/Settings'))
 const ShotQualityMockups = lazy(() => import('./mockups/shotQuality/ShotQualityMockups'))
+const ShotQualityPhone = lazy(() => import('./mockups/shotQuality/phone/ShotQualityPhone'))
 
 /** The Scatter Map's old address: links to it keep working, team filters included. */
 function ShootingMapRedirect() {
@@ -60,6 +61,8 @@ function App() {
         <Suspense fallback={<LoadingSpinner />}>
           <MyTeamProvider>
           <Routes>
+            {/* phone mockups render without the site's nav: the mockups page shows them in a phone frame */}
+            {FF_SHOT_QUALITY_MOCKUPS && <Route path="/mockups/shot-quality/phone/:view" element={<ShotQualityPhone />} />}
             <Route path="/" element={<Layout />}>
               <Route index element={<Today />} />
               <Route path="rankings" element={<Rankings />} />

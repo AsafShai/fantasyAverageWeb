@@ -11,11 +11,11 @@ import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { RangeLegend, RangeStrip } from './bits'
 import ShotChart from './ShotChart'
 import { luckSigma, signed, verdict } from './format'
-import { BASELINE_CHOICES, NAW, NAW_GAMES, NAW_QUALITY, NAW_THREES, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF, type ZoneKey } from './sampleData'
+import { BASELINE_CHOICES, NAW, NAW_GAMES, NAW_QUALITY, NAW_THREES, NAW_TILES, NAW_ZONE_TYPES, NAW_ZONES, SAMPLE_AS_OF, type ZoneKey } from './sampleData'
 
 type Tile = (typeof NAW_TILES)[number]
 
-const NORMAL_RANGE_TIP =
+export const NORMAL_RANGE_TIP =
   'Baseline: what he shot before this season (made ÷ attempted). Normal range: where his season % lands about 7 times in 8 ' +
   'from luck alone if he still shot his Baseline, for this many attempts (±1.5 standard deviations, σ).'
 
@@ -26,7 +26,10 @@ function normalRange(base: number, att: number): [number, number] {
   return [base - half, base + half]
 }
 
-function BreakdownTile({ t, choice }: { t: Tile; choice: number }) {
+const TILE_BOX = 'rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5'
+
+/** One shooting stat: season % against the Baseline, with the normal range drawn around it. */
+export function BreakdownTile({ t, choice, className = TILE_BOX }: { t: Tile; choice: number; className?: string }) {
   const base = t.base[choice]
   const sigma = luckSigma(t.season, base, t.att)
   const [bLo, bHi] = normalRange(base, t.att)
@@ -34,7 +37,7 @@ function BreakdownTile({ t, choice }: { t: Tile; choice: number }) {
   const max = Math.ceil(Math.max(t.season, bHi) + 2)
   const outside = Math.abs(sigma) >= 1.5
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5">
+    <div className={className}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t.stat}</span>
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${outside ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900' : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
@@ -55,9 +58,11 @@ function BreakdownTile({ t, choice }: { t: Tile; choice: number }) {
   )
 }
 
-function Chip({ label, from, to, note, tip }: { label: string; from: string; to: string; note: string; tip: string }) {
+function SummaryChip({ label, from, to, note, tip, className = 'rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2' }: {
+  label: string; from: string; to: string; note: string; tip: string; className?: string
+}) {
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2">
+    <div className={className}>
       <div className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
         {label}<InfoTip title={label} body={tip} />
       </div>
@@ -72,7 +77,7 @@ function Chip({ label, from, to, note, tip }: { label: string; from: string; to:
 const pctOf = ([m, a]: readonly [number, number]) => (m / a) * 100
 
 /** Last season (grey) and this season (blue) as bars on one scale, with the league's 3P% as a tick. */
-function ThreeTypeRow({ t }: { t: (typeof NAW_THREES)[number] }) {
+export function ThreeTypeRow({ t }: { t: (typeof NAW_THREES)[number] }) {
   const lo = 20
   const hi = 50
   const w = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`
@@ -115,8 +120,36 @@ function ZoneHeader() {
   )
 }
 
+const FEW = 10 // this season's attempts under this: the type's FG% is drawn faded
+
+/** One shot type inside the open area, same columns as the area rows: share of the area's shots, FG%, made/att, a game. */
+function TypeRow({ t, areaAtt }: { t: (typeof NAW_ZONE_TYPES)[ZoneKey][number]; areaAtt: readonly [number, number] }) {
+  return (
+    <div className={`${ZONE_GRID} gap-y-0.5 px-1 py-1 border-t border-blue-100/70 dark:border-blue-900/40 first:border-t-0`}>
+      <span className="row-span-2 pl-2 text-[11px] font-medium text-gray-600 dark:text-gray-300">{t.kind}</span>
+      {([0, 1] as const).map(i => {
+        const now = i === 1
+        const few = now && t.att[1] < FEW
+        const num = now ? `font-semibold ${few ? 'text-gray-400 dark:text-gray-500' : 'text-gray-900 dark:text-gray-100'}` : 'text-gray-400 dark:text-gray-500'
+        const share = (t.att[i] / areaAtt[i]) * 100
+        return (
+          <Fragment key={i}>
+            <span className="flex items-center gap-2 min-w-0">
+              <span className={`block h-1.5 shrink-0 rounded-sm ${now ? 'bg-blue-400' : 'bg-gray-300 dark:bg-gray-600'}`} style={{ width: `${Math.max(1.5, share * 0.7)}%` }} />
+              <span className={`text-[10px] tabular-nums ${now ? 'text-gray-600 dark:text-gray-300' : 'text-gray-400 dark:text-gray-500'}`}>{share.toFixed(0)}%</span>
+            </span>
+            <span className={`text-right text-[11px] tabular-nums ${num}`} title={few ? `Only ${t.att[1]} shots` : undefined}>{t.att[i] ? ((t.made[i] / t.att[i]) * 100).toFixed(1) : '–'}</span>
+            <span className={`text-right text-[11px] tabular-nums ${num}`}>{t.made[i]}/{t.att[i]}</span>
+            <span className={`text-right text-[11px] tabular-nums ${num}`}>{(t.made[i] / NAW_GAMES[i]).toFixed(1)}</span>
+          </Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
 /** One area, two lines: last season (grey) over this season (blue), the numbers lined up under each other.
- *  The row is a button: it highlights the area on the shot chart above (click again to clear). */
+ *  The row is a button: it highlights the area on the shot chart above and opens its shot types (click again to close). */
 function ZoneRow({ z, on, onPick }: { z: (typeof NAW_ZONES)[number]; on: boolean; onPick: () => void }) {
   const max = 42
   const d = z.fg[1] - z.fg[0]
@@ -139,22 +172,36 @@ function ZoneRow({ z, on, onPick }: { z: (typeof NAW_ZONES)[number]; on: boolean
     )
   }
   return (
-    <button type="button" onClick={onPick} aria-pressed={on}
+    <>
+    <button type="button" onClick={onPick} aria-expanded={on} aria-controls={`zone-types-${z.key}`}
       className={`${ZONE_GRID} w-full gap-y-0.5 py-1.5 px-1 text-left rounded-md border-b border-gray-100 dark:border-gray-800 ${
         on ? 'bg-blue-50 dark:bg-blue-900/25 ring-1 ring-blue-300 dark:ring-blue-700' : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'}`}
-      aria-label={`${z.zone}: share of shots ${z.share[0]}% to ${z.share[1]}%, FG% ${z.fg[0]} to ${z.fg[1]}, made ${z.made[0]} of ${z.att[0]} then ${z.made[1]} of ${z.att[1]}. Highlight on the shot chart`}>
+      aria-label={`${z.zone}: share of shots ${z.share[0]}% to ${z.share[1]}%, FG% ${z.fg[0]} to ${z.fg[1]}, made ${z.made[0]} of ${z.att[0]} then ${z.made[1]} of ${z.att[1]}. Shot types, and highlight on the shot chart`}>
       <span className="row-span-2 text-xs">
-        <span className={`block font-semibold ${on ? 'text-blue-700 dark:text-blue-300' : 'text-gray-700 dark:text-gray-200'}`}>{z.zone}</span>
-        {z.sub && <span className="block text-[10px] text-gray-400 dark:text-gray-500">{z.sub}</span>}
+        <span className={`flex items-center gap-1 font-semibold ${on ? 'text-blue-700 dark:text-blue-300' : 'text-gray-700 dark:text-gray-200'}`}>
+          <svg viewBox="0 0 8 10" aria-hidden="true" className={`h-2.5 w-2 shrink-0 transition-transform ${on ? 'rotate-90' : ''}`}><path d="M1 1 L6 5 L1 9" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+          {z.zone}
+        </span>
+        {z.sub && <span className="block pl-3 text-[10px] text-gray-400 dark:text-gray-500">{z.sub}</span>}
       </span>
       {line(0)}
       {line(1)}
     </button>
+    {on && (
+      <div id={`zone-types-${z.key}`} className="mb-1 rounded-b-md bg-blue-50/60 dark:bg-blue-900/15 pb-1">
+        <div className={`${ZONE_GRID} px-1 pt-1.5 pb-0.5`}>
+          <span className="col-span-2 pl-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">Shot types<span className="hidden sm:inline"> · share of this area</span></span>
+        </div>
+        {NAW_ZONE_TYPES[z.key].map(t => <TypeRow key={t.kind} t={t} areaAtt={z.att} />)}
+        <p className="px-3 pt-1 text-[10px] text-gray-400 dark:text-gray-500">From ESPN's play descriptions. Faded: under {FEW} shots this season.</p>
+      </div>
+    )}
+    </>
   )
 }
 
 /** Two-season legend: grey = last season, blue = this season. */
-function SeasonKey({ extra }: { extra?: string }) {
+export function SeasonKey({ extra }: { extra?: string }) {
   const q = NAW_QUALITY
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400 mb-1">
@@ -165,15 +212,90 @@ function SeasonKey({ extra }: { extra?: string }) {
   )
 }
 
+/** The area list: header, one button per area (highlights it on the chart and opens its shot types). */
+export function ZoneList({ zone, onPick }: { zone: ZoneKey | null; onPick: (k: ZoneKey | null) => void }) {
+  return (
+    <>
+      <SeasonKey extra={`${NAW_GAMES[0]} and ${NAW_GAMES[1]} games`} />
+      <ZoneHeader />
+      {NAW_ZONES.map(z => <ZoneRow key={z.key} z={z} on={zone === z.key} onPick={() => onPick(zone === z.key ? null : z.key)} />)}
+    </>
+  )
+}
+
+/** The headline and the two chips: shot quality (expected eFG%) and shot-making (actual minus expected). */
+export function QualitySummary({ chipClassName }: { chipClassName?: string }) {
+  const q = NAW_QUALITY
+  const quality = q.xefg[1] - q.xefg[0]
+  return (
+    <>
+      <SummaryChip className={chipClassName} label="Shot quality" from={`${q.xefg[0]}%`} to={`${q.xefg[1]}%`} note={Math.abs(quality) < 1 ? '= same' : quality > 0 ? '▲ easier' : '▼ harder'}
+        tip="Expected eFG%: what a league-average shooter makes on his shots, by zone and distance (ESPN play-by-play, last two seasons). It doesn't see defenders." />
+      <SummaryChip className={chipClassName} label="Shot-making" from={signed(q.shotMaking[0], 1)} to={signed(q.shotMaking[1], 1)} note={`▼ ${signed(q.shotMakingSigma, 1)}σ`}
+        tip="Actual eFG% minus expected eFG%: how much better or worse than average he finishes the same shots." />
+    </>
+  )
+}
+
+/** FG% last season → this season, split into shot diet (where he shoots) and accuracy (how well). */
+export function DropSplit({ headingClassName }: { headingClassName: string }) {
+  const q = NAW_QUALITY
+  const diet = q.dietOnlyFg - q.fgLast
+  const accuracy = q.fgNow - q.dietOnlyFg
+  const drop = Math.abs(q.fgNow - q.fgLast)
+  return (
+    <div>
+      <h3 className={`${headingClassName} inline-flex items-center gap-1`}>
+        FG% {q.fgLast}% → {q.fgNow}%: where the drop came from
+        <InfoTip title="Shot diet vs accuracy" body={`Shot diet: this season's zone mix at last season's zone accuracy (${q.dietOnlyFg}%). Accuracy: the rest. In FG% terms more threes cost a little; fantasy scores FG%, so this is the split that counts.`} />
+      </h3>
+      <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" aria-hidden="true">
+        <div className="bg-amber-400" style={{ width: `${(Math.abs(diet) / drop) * 100}%` }} />
+        <div className="bg-red-500/80" style={{ width: `${(Math.abs(accuracy) / drop) * 100}%` }} />
+      </div>
+      <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 dark:text-gray-300 tabular-nums">
+        <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-amber-400 align-[-1px]" />Shot diet {signed(diet, 1)} pts</span>
+        <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-red-500/80 align-[-1px]" />Accuracy {signed(accuracy, 1)} pts</span>
+      </div>
+    </div>
+  )
+}
+
+/** Threes as catch-and-shoot vs off the dribble, both seasons, with the league's 3P% as a tick. */
+export function ThreesByType({ headingClassName }: { headingClassName: string }) {
+  return (
+    <div>
+      <h3 className={`${headingClassName} inline-flex items-center gap-1`}>
+        Threes by type
+        <InfoTip title="Threes by type" body="From ESPN's play descriptions: pull-up, step-back or fade = off the dribble; the rest = catch-and-shoot. Not NBA tracking; checked against it for this player in both seasons (within 0.1 attempts a game and about 1 point of 3P%)." />
+      </h3>
+      <SeasonKey extra="tick = league 3P%" />
+      {NAW_THREES.map(t => <ThreeTypeRow key={t.kind} t={t} />)}
+    </div>
+  )
+}
+
+/** The Baseline switch: the board's two choices. */
+export function BaselineSwitch({ choice, onChange }: { choice: number; onChange: (i: number) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-gray-500 dark:text-gray-400">Baseline</span>
+      <div className="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs">
+        {BASELINE_CHOICES.map((c, i) => (
+          <button key={c} type="button" onClick={() => onChange(i)} aria-pressed={choice === i}
+            className={`px-2.5 py-1 ${choice === i ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`}>{c}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function ShootingBreakdownCard() {
   const [open, toggle] = useSectionOpen('mock-shooting-breakdown')
   const [choice, setChoice] = useState(0)
   const [zone, setZone] = useState<ZoneKey | null>(null)
   const q = NAW_QUALITY
-  const diet = q.dietOnlyFg - q.fgLast
-  const accuracy = q.fgNow - q.dietOnlyFg
-  const drop = Math.abs(q.fgNow - q.fgLast)
-  const quality = q.xefg[1] - q.xefg[0]
+  const h3 = 'text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2'
 
   return (
     <section aria-labelledby="mock-breakdown-heading" className="mb-6 bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4 sm:p-6">
@@ -189,21 +311,10 @@ export default function ShootingBreakdownCard() {
       {open && (<>
         <div className="mb-5 flex flex-wrap items-stretch gap-3">
           <div className="flex items-center pr-2 text-lg font-bold text-gray-900 dark:text-gray-100">Same shots, fewer makes.</div>
-          <Chip label="Shot quality" from={`${q.xefg[0]}%`} to={`${q.xefg[1]}%`} note={Math.abs(quality) < 1 ? '= same' : quality > 0 ? '▲ easier' : '▼ harder'}
-            tip="Expected eFG%: what a league-average shooter makes on his shots, by zone and distance (ESPN play-by-play, last two seasons). It doesn't see defenders." />
-          <Chip label="Shot-making" from={signed(q.shotMaking[0], 1)} to={signed(q.shotMaking[1], 1)} note={`▼ ${signed(q.shotMakingSigma, 1)}σ`}
-            tip="Actual eFG% minus expected eFG%: how much better or worse than average he finishes the same shots." />
+          <QualitySummary />
         </div>
 
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-gray-500 dark:text-gray-400">Baseline</span>
-          <div className="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs">
-            {BASELINE_CHOICES.map((c, i) => (
-              <button key={c} type="button" onClick={() => setChoice(i)} aria-pressed={choice === i}
-                className={`px-2.5 py-1 ${choice === i ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`}>{c}</button>
-            ))}
-          </div>
-        </div>
+        <div className="mb-2"><BaselineSwitch choice={choice} onChange={setChoice} /></div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-2">
           {NAW_TILES.map(t => <BreakdownTile key={t.stat} t={t} choice={choice} />)}
         </div>
@@ -212,35 +323,16 @@ export default function ShootingBreakdownCard() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
-          <div>
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-2 inline-flex items-center gap-1">
-              FG% {q.fgLast}% → {q.fgNow}%: where the drop came from
-              <InfoTip title="Shot diet vs accuracy" body={`Shot diet: this season's zone mix at last season's zone accuracy (${q.dietOnlyFg}%). Accuracy: the rest. In FG% terms more threes cost a little; fantasy scores FG%, so this is the split that counts.`} />
-            </h3>
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" aria-hidden="true">
-              <div className="bg-amber-400" style={{ width: `${(Math.abs(diet) / drop) * 100}%` }} />
-              <div className="bg-red-500/80" style={{ width: `${(Math.abs(accuracy) / drop) * 100}%` }} />
-            </div>
-            <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-600 dark:text-gray-300 tabular-nums">
-              <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-amber-400 align-[-1px]" />Shot diet {signed(diet, 1)} pts</span>
-              <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-red-500/80 align-[-1px]" />Accuracy {signed(accuracy, 1)} pts</span>
-            </div>
-
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mt-6 mb-1 inline-flex items-center gap-1">
-              Threes by type
-              <InfoTip title="Threes by type" body="From ESPN's play descriptions: pull-up, step-back or fade = off the dribble; the rest = catch-and-shoot. Not NBA tracking; checked against it for this player in both seasons (within 0.1 attempts a game and about 1 point of 3P%)." />
-            </h3>
-            <SeasonKey extra="tick = league 3P%" />
-            {NAW_THREES.map(t => <ThreeTypeRow key={t.kind} t={t} />)}
+          <div className="space-y-6">
+            <DropSplit headingClassName={h3} />
+            <ThreesByType headingClassName="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1" />
           </div>
 
           <div>
             <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1">Where he shoots, {q.thisSeason}</h3>
             <ShotChart selected={zone} onSelect={setZone} />
             <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mt-5 mb-1">Shot diet vs last season</h3>
-            <SeasonKey extra={`${NAW_GAMES[0]} and ${NAW_GAMES[1]} games`} />
-            <ZoneHeader />
-            {NAW_ZONES.map(z => <ZoneRow key={z.key} z={z} on={zone === z.key} onPick={() => setZone(zone === z.key ? null : z.key)} />)}
+            <ZoneList zone={zone} onPick={setZone} />
           </div>
         </div>
 

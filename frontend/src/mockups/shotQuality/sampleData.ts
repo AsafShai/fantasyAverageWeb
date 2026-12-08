@@ -123,6 +123,39 @@ export const NAW_ZONES = [
 
 export type ZoneKey = (typeof NAW_ZONES)[number]['key']
 
+/** Shot types inside each area, from ESPN's play descriptions: [last season, this season].
+ *  Jumpers split as in "Threes by type" (pull-up, step-back, fade, turnaround = off the dribble;
+ *  other jumpers = catch-and-shoot). Types with under 6 shots over both seasons are in "Other". */
+export const NAW_ZONE_TYPES: Record<ZoneKey, readonly { kind: string; made: readonly [number, number]; att: readonly [number, number] }[]> = {
+  rim: [
+    { kind: 'Layup', made: [162, 37], att: [261, 65] },
+    { kind: 'Dunk', made: [11, 2], att: [12, 2] },
+    { kind: 'Floater', made: [1, 2], att: [9, 2] },
+    { kind: 'Putback / tip', made: [3, 1], att: [6, 4] },
+    { kind: 'Hook', made: [0, 3], att: [3, 4] },
+    { kind: 'Other', made: [2, 0], att: [2, 1] },
+  ],
+  smr: [
+    { kind: 'Floater', made: [30, 8], att: [69, 16] },
+    { kind: 'Off the dribble', made: [25, 5], att: [60, 16] },
+    { kind: 'Layup', made: [21, 4], att: [56, 13] },
+    { kind: 'Hook', made: [3, 0], att: [5, 1] },
+    { kind: 'Other', made: [2, 1], att: [4, 5] },
+  ],
+  lmr: [
+    { kind: 'Off the dribble', made: [33, 9], att: [75, 19] },
+    { kind: 'Other', made: [3, 1], att: [5, 2] },
+  ],
+  c3: [
+    { kind: 'Catch-and-shoot', made: [77, 18], att: [159, 57] },
+    { kind: 'Off the dribble', made: [6, 4], att: [13, 8] },
+  ],
+  ab3: [
+    { kind: 'Catch-and-shoot', made: [116, 29], att: [296, 86] },
+    { kind: 'Off the dribble', made: [52, 17], att: [161, 53] },
+  ],
+}
+
 /** Games in each season of the zone numbers above: [last season, this season]. */
 export const NAW_GAMES = [78, 21] as const
 

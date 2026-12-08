@@ -6,6 +6,8 @@ import ShootingBreakdownCard from './ShootingBreakdownCard'
 import { MockSection } from './bits'
 import { NAW, SAMPLE_AS_OF } from './sampleData'
 
+const PHONES = [['player', 'Player page · Stats tab'], ['board', 'Trends · Shooting · Season']] as const
+
 function PlayerHeader() {
   return (
     <div className="mb-6 flex flex-col sm:flex-row gap-6 items-start">
@@ -54,6 +56,21 @@ export default function ShotQualityMockups() {
 
         <MockSection step="2" title="Player Trends · Shooting · Season" where="the existing tab, upgraded in place (no new page)">
           <RegressionBoardMockup />
+        </MockSection>
+
+        <MockSection step="3" title="On a phone (mobile redesign)" where="the same two screens in the redesign's cards, switches and table, at 390 px">
+          <div className="flex flex-wrap justify-center gap-10">
+            {PHONES.map(([view, label]) => (
+              <figure key={view} className="m-0 flex flex-col items-center gap-2">
+                <div className="h-[860px] w-[406px] max-w-full overflow-hidden rounded-[2.75rem] border-8 border-gray-900 bg-white shadow-xl dark:border-gray-600">
+                  <iframe title={`Phone mockup: ${label}`} src={`/mockups/shot-quality/phone/${view}`} className="h-full w-full border-0" />
+                </div>
+                <figcaption className="text-sm text-gray-600 dark:text-gray-300">
+                  {label} · <a className="text-blue-600 dark:text-blue-400 underline" href={`/mockups/shot-quality/phone/${view}`}>open on its own</a>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
         </MockSection>
       </div>
     </div>

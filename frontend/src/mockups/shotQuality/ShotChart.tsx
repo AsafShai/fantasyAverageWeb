@@ -76,7 +76,7 @@ export default function ShotChart({ selected, onSelect }: { selected: ZoneKey | 
             </button>
           </>
         ) : (
-          <span className="text-gray-400 dark:text-gray-500">Click an area, here or in the list, to highlight it.</span>
+          <span className="text-gray-400 dark:text-gray-500">Click an area, here or in the list, to highlight it and see its shot types.</span>
         )}
       </div>
       <svg viewBox={`-70 -4 640 ${px(DEPTH) + 8}`} className="w-full h-auto" role="img"
