@@ -7,11 +7,13 @@ import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { ZValue, FantasyTeamTag } from '../../components/boxScores/BoxScorePanel'
+import { GameLogZ, type ZScoreSource } from '../../components/boxScores/ZScoreBreakdown'
 import {
   COUNT_COLS,
   GAME_LOG_SORT_DEFAULT,
   SHOT_COLS,
   averageZ,
+  gameLineStats,
   logDate,
   mean,
   meanUsage,
@@ -26,6 +28,7 @@ import {
   type GameLogSortKey,
 } from '../../utils/playerGameLog'
 import { Card, DataTable, type Column, type SortState } from '../ui'
+import { seasonReferencePool } from '../../utils/playerRankings'
 
 type Row = { kind: 'avg' } | { kind: 'game'; game: PlayerGameLogGame }
 
@@ -45,7 +48,7 @@ function Result({ game }: { game: PlayerGameLogGame }) {
  * while the columns scroll. Every column sorts; date starts newest first.
  * Opponent opens the box score.
  */
-export default function GameLogCard({ playerId }: { playerId: string }) {
+export default function GameLogCard({ playerId, playerName }: { playerId: string; playerName?: string }) {
   const [open, toggle] = useSectionOpen('game-log')
   const { data, error, isLoading } = useGetNbaPlayerGamesQuery(playerId, { skip: !playerId })
   const shown = useMemo(
@@ -55,6 +58,18 @@ export default function GameLogCard({ playerId }: { playerId: string }) {
   // Every game's Z is measured against the season's pool, like the box score.
   const { data: season } = useGetAllPlayersQuery({ page: 1, limit: 1200 })
   const zs = useMemo(() => zByGame(data, season?.players), [data, season])
+  const zSource = useMemo<ZScoreSource | undefined>(() => {
+    const categories = data?.categories
+    const players = season?.players
+    if (!categories?.length || !players?.length) return undefined
+    const reverseCategories = data?.reverse_categories ?? []
+    const pool = seasonReferencePool(players, categories, new Set(reverseCategories))
+    if (pool.length === 0) return undefined
+    return { pool, categories, reverseCategories }
+  }, [data, season])
+  const name = playerName
+    ?? season?.players?.find((player) => String(player.player_id) === playerId)?.player_name
+    ?? 'Player'
   const avgZ = averageZ(shown, zs)
   const [sort, setSort] = useState<SortState>(GAME_LOG_SORT_DEFAULT)
   const ordered = useMemo(
@@ -139,11 +154,18 @@ export default function GameLogCard({ playerId }: { playerId: string }) {
         header: 'Z',
         align: 'center',
         sortable: true,
-        headerLabel: 'Z-score for this night, same as the box score',
+        headerLabel: 'This game versus the league average, equal weights. Open it for each category.',
         cell: (r) => {
-          const z = r.kind === 'avg' ? avgZ : zs.get(r.game.game_id)
-          if (z == null) return '—'
-          return r.kind === 'avg' ? <b><ZValue z={z} /></b> : <ZValue z={z} />
+          if (r.kind === 'avg') return avgZ == null ? '—' : <b><ZValue z={avgZ} /></b>
+          return (
+            <GameLogZ
+              z={zs.get(r.game.game_id)}
+              name={name}
+              playerId={playerId}
+              stats={gameLineStats(r.game)}
+              source={zSource}
+            />
+          )
         },
       },
       ...COUNT_COLS.slice(0, 1).map(count),
@@ -168,7 +190,7 @@ export default function GameLogCard({ playerId }: { playerId: string }) {
         cell: (r) => (r.kind === 'avg' ? '—' : <FantasyTeamTag value={r.game.fantasy ?? undefined} />),
       },
     ]
-  }, [shown, playerId, zs, avgZ])
+  }, [shown, playerId, name, zs, avgZ, zSource])
 
   return (
     <Card title="Game log" aria-label="Game log" fold={{ open, onToggle: toggle }}>

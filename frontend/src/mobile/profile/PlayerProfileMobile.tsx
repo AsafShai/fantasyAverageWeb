@@ -242,7 +242,7 @@ export default function PlayerProfileMobile() {
       <NextGameCard playerId={playerId} playerName={bio.display_name} />
 
       {/* the whole season game by game: the longest section, and not tied to the time frame */}
-      <GameLogCard playerId={playerId} />
+      <GameLogCard playerId={playerId} playerName={bio.display_name} />
       </>)}
 
       {tab === 'history' && (

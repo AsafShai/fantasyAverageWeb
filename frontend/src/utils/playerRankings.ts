@@ -233,6 +233,65 @@ export function scoreAgainstPool(player: Player, referencePool: Player[], calcMo
   return categories.reduce((sum, cat) => sum + zScores[cat] * weights[cat], 0) / categories.length
 }
 
+export interface CategoryZBreakdown {
+  category: RankingCategory
+  /** Category z with the same sign scoreAgainstPool uses. Positive is better. */
+  z: number
+  reversed: boolean
+  kind: 'counting' | 'percentage'
+  /** Counting: the per-game number. Percentage: the rate, 0 to 1. */
+  playerValue: number
+  /** Season per-game average, or the season percentage. */
+  poolMean: number
+  made: number | null
+  attempts: number | null
+}
+
+export interface ScoreExplanation {
+  totalZ: number
+  categories: CategoryZBreakdown[]
+}
+
+/** The category lines behind scoreAgainstPool, so a breakdown adds up to that total. */
+export function explainScoreAgainstPool(player: Player, referencePool: Player[], calcMode: 'totals' | 'per_game', weights: Record<RankingCategory, number>, categories: RankingCategory[] = DEFAULT_CATEGORIES,
+                                        reverseCategories: Set<RankingCategory> = EMPTY_REVERSE): ScoreExplanation | null {
+  if (referencePool.length === 0 || categories.length === 0) return null
+  const zScores = categoryZAgainstPool(player, referencePool, calcMode, categories, reverseCategories)
+  const weightOf = (cat: RankingCategory) => weights[cat] ?? 1
+  const lines = categories.map(cat => {
+    const reversed = reverseCategories.has(cat)
+    const z = (zScores[cat] ?? 0) * weightOf(cat)
+    if (PERCENTAGE_CATEGORIES.has(cat)) {
+      const attemptKey = ATTEMPT_KEY[cat] ?? 'fga'
+      const madeKey = attemptKey === 'fga' ? 'fgm' : 'ftm'
+      const poolMean = referencePool.reduce((sum, entry) => sum + rawCatValue(entry, cat), 0) / referencePool.length
+      return {
+        category: cat,
+        z,
+        reversed,
+        kind: 'percentage' as const,
+        playerValue: rawCatValue(player, cat),
+        poolMean,
+        made: player.stats[madeKey] ?? 0,
+        attempts: player.stats[attemptKey] ?? 0,
+      }
+    }
+    const poolMean = referencePool.reduce((sum, entry) => sum + getCatValue(entry, cat, calcMode), 0) / referencePool.length
+    return {
+      category: cat,
+      z,
+      reversed,
+      kind: 'counting' as const,
+      playerValue: getCatValue(player, cat, calcMode),
+      poolMean,
+      made: null,
+      attempts: null,
+    }
+  })
+  const totalZ = lines.reduce((sum, line) => sum + line.z, 0) / categories.length
+  return { totalZ, categories: lines }
+}
+
 /** Per-game value ranks for everyone with GP > 0 — same baseline as Player Rankings (minGp 0). */
 export function buildPerGameValueRanksByPlayerId(
   players: Player[],

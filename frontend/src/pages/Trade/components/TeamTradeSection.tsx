@@ -1,6 +1,5 @@
 import React from 'react';
 import type { Player, Team } from '../../../types/api';
-import { PlayerStatsCard } from './PlayerStatsCard';
 import type { PlayerValueLookup } from '../utils/playerValues';
 import { PlayerDropdown } from './PlayerDropdown';
 import { TeamRankingsBar } from './TeamRankingsBar';
@@ -17,7 +16,7 @@ interface TeamTradeSectionProps {
   onTeamChange: (team: Team | null) => void;
   players: Player[];
   selectedPlayers: Player[];
-  onPlayerSelect: (player: Player) => void;
+  onPlayerSelect: (player: Player, destinationTeamId?: number) => void;
   onPlayerRemove: (player: Player) => void;
   isLoadingTeams: boolean;
   isLoadingPlayers: boolean;
@@ -29,6 +28,11 @@ interface TeamTradeSectionProps {
   /** The time period the ranks cover, e.g. "Last 7 days". */
   periodLabel?: string;
   pendingKeys?: ReadonlySet<string>;
+  /** Other teams, when the deal has three or more. */
+  sendToTeams?: Team[];
+  /** Extra teams are already chosen. Hide the team menu and offer remove. */
+  locked?: boolean;
+  onRemoveTeam?: () => void;
 }
 
 export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
@@ -39,16 +43,16 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
   players,
   selectedPlayers,
   onPlayerSelect,
-  onPlayerRemove,
   isLoadingTeams,
   isLoadingPlayers,
   teamsError,
   playersError,
   viewMode,
-  playerValue,
   categoryRanks,
   periodLabel,
   pendingKeys,
+  sendToTeams,
+  onRemoveTeam,
 }) => {
   const { myTeamId, isMyTeam } = useMyTeam();
 
@@ -56,11 +60,14 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
     <div className="card p-3">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-lg font-bold text-gray-900">{title}</h2>
-        {selectedTeam && (
-          <div className="text-sm text-gray-500">
-            {players.length} players available
-          </div>
-        )}
+        <div className="flex items-center gap-3 text-sm text-gray-500">
+          {selectedTeam && <span>{players.length} players available</span>}
+          {onRemoveTeam && (
+            <button type="button" onClick={onRemoveTeam} className="text-rose-600 hover:underline dark:text-rose-400">
+              Remove team
+            </button>
+          )}
+        </div>
       </div>
       
       {/* Team Selection */}
@@ -115,31 +122,9 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
               onPlayerSelect={onPlayerSelect}
               viewMode={viewMode}
               pendingKeys={pendingKeys}
+              sendToTeams={sendToTeams}
             />
           )}
-        </div>
-      )}
-
-      {/* Selected Players */}
-      {selectedPlayers.length > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold text-gray-800 mb-2">
-            Selected Players ({selectedPlayers.length})
-          </h3>
-          <div className="space-y-2">
-            {selectedPlayers.map((player) => (
-              <PlayerStatsCard
-                key={player.player_name}
-                player={player}
-                isSelected={true}
-                onSelect={() => {}}
-                onRemove={() => onPlayerRemove(player)}
-                showStats={true}
-                viewMode={viewMode}
-                value={playerValue?.(player)}
-              />
-            ))}
-          </div>
         </div>
       )}
 

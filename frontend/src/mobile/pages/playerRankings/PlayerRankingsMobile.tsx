@@ -1,29 +1,23 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import { CoverageNotice } from '../../../components/DateRangePicker'
 import { HideColumns } from '../../../components/playerRankings/HideColumns'
 import type { RankingColumnGroup } from '../../../components/playerRankings/rankingColumns'
-import PlayerNameLink from '../../../components/PlayerNameLink'
 import { METRIC_GLOSSARY } from '../../../constants/metricGlossary'
 import { formatShort } from '../../../utils/dateRange'
 import { useWeightDraft } from '../../../hooks/useWeightDraft'
 import { CATEGORY_LABELS, type RankedPlayer, type RankingCategory } from '../../../utils/playerRankings'
 import type { CustomDateRange, Team, TimePeriod } from '../../../types/api'
-import { ActiveFilterChips, Button, DataTable, FilterSearchRow, PeriodChips, Segmented, useSheetHistory, type Column } from '../../ui'
+import { ActiveFilterChips, Button, DataTable, FilterSearchRow, PeriodChips, Segmented, useSheetHistory } from '../../ui'
 import { PlayerRankingsFilters } from './PlayerRankingsFilters'
 import { activeFilterChips, type RankingsFilters } from './filters'
+import { buildRankingsMobileColumns } from '../../../components/playerRankings/rankingsMobileColumns'
+import type { RankedRow } from '../../../components/playerRankings/rankingsTableShared'
 import './playerRankings.css'
+
+export type { RankedRow }
 
 type Mode = 'totals' | 'per_game'
 type Weights = Record<RankingCategory, number>
-
-export interface RankedRow {
-  ranked: RankedPlayer
-  rank: number
-  /** Places moved versus equal weights. Null when that player has no equal-weight rank. */
-  gain?: number | null
-  /** Total Z change versus equal weights. */
-  gainZ?: number | null
-}
 
 /**
  * Everything the phone view needs from the page. PlayerRankings keeps all the
@@ -67,6 +61,7 @@ export interface PlayerRankingsMobileProps {
   columnGroups: RankingColumnGroup[]
   hiddenColumns: ReadonlySet<string>
   onToggleColumn: (id: string) => void
+  onSetColumnsHidden: (ids: string[], hide: boolean) => void
   onShowAllColumns: () => void
 }
 
@@ -84,80 +79,16 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
   const resultsRef = useRef<HTMLDivElement>(null)
   const empty = p.hasCalculated && p.rows.length === 0
 
-  const shown = (key: string) => !p.hiddenColumns.has(key)
-  const allColumns: Column<RankedRow>[] = [
-    { key: 'rank', header: '#', sortable: true, firstDir: 'asc', className: 'mr-pr-pin-rank', cell: (r) => <span className="mr-meta">{r.rank}</span> },
-    ...(p.showGain ? [{
-      key: 'gain',
-      header: 'Gain #',
-      headerLabel: 'Places moved versus equal weights',
-      sortable: true,
-      cell: (row: RankedRow) => {
-        const gain = row.gain ?? null
-        const cls = gain == null || gain === 0 ? 'mr-meta' : gain > 0 ? 'mr-pr-up' : 'mr-pr-down'
-        const text = gain == null ? '—' : gain > 0 ? `+${gain}` : String(gain)
-        return <span className={cls}>{text}</span>
-      },
-    } satisfies Column<RankedRow>] : []),
-    { key: 'totalZ', header: 'Z', headerLabel: 'Total Z-score', sortable: true, className: 'mr-pr-z', cell: ({ ranked }) => ranked.totalZ.toFixed(2) },
-    ...(p.showGain ? [{
-      key: 'gainZ',
-      header: 'Gain Z',
-      headerLabel: 'Z-score change versus equal weights',
-      sortable: true,
-      cell: (row: RankedRow) => {
-        const gain = row.gainZ ?? null
-        const cls = gain == null || gain === 0 ? 'mr-meta' : gain > 0 ? 'mr-pr-up' : 'mr-pr-down'
-        const text = gain == null ? '—' : gain > 0 ? `+${gain.toFixed(2)}` : gain < 0 ? `-${Math.abs(gain).toFixed(2)}` : '0.00'
-        return <span className={cls}>{text}</span>
-      },
-    } satisfies Column<RankedRow>] : []),
-    {
-      key: 'player',
-      header: 'PLAYER',
-      className: 'mr-pr-pin-name',
-      align: 'left',
-      cell: ({ ranked }) => (
-        <PlayerNameLink name={ranked.player.player_name} playerId={ranked.player.player_id} className="mr-pr-name" />
-      ),
-    },
-    {
-      key: 'fantasy',
-      header: 'FANTASY',
-      align: 'left',
-      cell: ({ ranked }) => {
-        const fa = ranked.player.team_id === 0
-        return (
-          <span className={fa ? 'mr-meta' : undefined} title={fa ? 'Free agent' : (ranked.player.fantasy_team_name ?? undefined)}>
-            {p.fantasyAbbrev(ranked.player.team_id)}
-          </span>
-        )
-      },
-    },
-    { key: 'team', header: 'TEAM', align: 'left', cell: ({ ranked }) => <span className="mr-meta">{ranked.player.pro_team}</span> },
-    { key: 'pos', header: 'POS', align: 'left', cell: ({ ranked }) => <span className="mr-meta">{ranked.player.positions.join(', ')}</span> },
-    { key: 'min', header: p.displayMode === 'totals' ? 'MIN' : 'MPG', sortable: true, cell: ({ ranked }) => p.minutesText(ranked) },
-    ...p.categories.map<Column<RankedRow>>((cat) => ({
-      key: `${cat}_raw`,
-      header: <Punted on={p.isPunted(cat)}>{label(cat)}</Punted>,
-      headerLabel: label(cat),
-      sortable: true,
-      cell: ({ ranked }) => p.rawText(ranked, cat),
-    })),
-    { key: 'gp', header: 'GP', sortable: true, cell: ({ ranked }) => ranked.player.stats.gp },
-    ...p.categories.map<Column<RankedRow>>((cat) => ({
-      key: cat,
-      header: <Punted on={p.isPunted(cat)}>{`${label(cat)}_z`}</Punted>,
-      headerLabel: `${label(cat)} z-score`,
-      sortable: true,
-      cell: ({ ranked }) => {
-        const z = ranked.zScores[cat]
-        const cls = p.isPunted(cat) ? 'mr-pr-punted' : z >= 0 ? 'mr-pr-up' : 'mr-pr-down'
-        return <span className={cls}>{z.toFixed(2)}</span>
-      },
-    })),
-  ]
-  const columns = allColumns.filter(column => column.key === 'rank' || column.key === 'player' || shown(column.key))
+  const columns = buildRankingsMobileColumns({
+    showGain: p.showGain,
+    displayMode: p.displayMode,
+    categories: p.categories,
+    isPunted: p.isPunted,
+    fantasyAbbrev: p.fantasyAbbrev,
+    minutesText: p.minutesText,
+    rawText: p.rawText,
+    hiddenColumns: p.hiddenColumns,
+  })
 
   return (
     <div className="mr-page mr-pr">
@@ -242,6 +173,7 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
         groups={p.columnGroups}
         hidden={p.hiddenColumns}
         onToggle={p.onToggleColumn}
+        onSetHidden={p.onSetColumnsHidden}
         onShowAll={p.onShowAllColumns}
       />
 
@@ -294,10 +226,6 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
       />
     </div>
   )
-}
-
-function Punted({ on, children }: { on: boolean; children: ReactNode }) {
-  return <span className={on ? 'mr-pr-punted' : undefined}>{children}</span>
 }
 
 function WeightRows({ categories, initialWeights, onCommit }: {

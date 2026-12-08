@@ -19,6 +19,7 @@ import {
 import { categoryZAgainstPool, type RankingCategory } from '../../../utils/playerRankings';
 import type { TradeRankingContext } from '../utils/playerValues';
 import { averageZ } from '../utils/playerValues';
+import { signedZ } from '../../../components/activity/stintValue';
 import {
   type DisplayColumn,
   scoringCategoryForColumn,
@@ -45,6 +46,22 @@ interface TradeVersusComparisonProps {
   embedded?: boolean;
   /** Page layout: 2 team cards, no player-count divider, share-style row coloring. */
   proLayout?: boolean;
+  /**
+   * When set, the two cards are these packages instead of what each team gets.
+   * A 3+ deal uses it so one team’s leaving package faces the package they receive.
+   */
+  packages?: VersusPackages;
+}
+
+export interface VersusPackages {
+  leftTitle: string
+  leftHint: string
+  leftPlayers: Player[]
+  rightTitle: string
+  rightHint: string
+  rightPlayers: Player[]
+  /** Small line under a player, such as the other team’s name. */
+  playerNote?: (player: Player) => string | null
 }
 
 const mainWinnerFromZ = (left: number | null, right: number | null): 0 | 1 | null => {
@@ -54,11 +71,19 @@ const mainWinnerFromZ = (left: number | null, right: number | null): 0 | 1 | nul
   return null;
 };
 
-const formatPlayerBadge = (p: Player, lookup?: PlayerValueLookup) => {
-  const v = lookup?.(p);
+function PlayerBadge({ player, lookup }: { player: Player; lookup?: PlayerValueLookup }) {
+  const v = lookup?.(player);
   if (!v) return null;
-  return `#${v.rank} · Z ${signedCategoryZ(v.z)}`;
-};
+  return (
+    <span
+      className="tc-player-chip__value"
+      title={`Rank ${v.rank} of ${v.of} players over these dates, Z-score ${signedZ(v.z)} (per game, as on Player Rankings)`}
+    >
+      <span>#{v.rank}</span>
+      {` · Z ${signedCategoryZ(v.z)}`}
+    </span>
+  );
+}
 
 function formatCounting(value: number, viewMode: 'totals' | 'averages'): string {
   if (viewMode === 'averages') return value.toFixed(1);
@@ -161,11 +186,12 @@ export const TradeVersusComparison = ({
   light = false,
   embedded = false,
   proLayout = false,
+  packages,
 }: TradeVersusComparisonProps) => {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const isTeam = tradeMode === 'team';
-  const getsA = isTeam ? playersB : playersA;
-  const getsB = isTeam ? playersA : playersB;
+  const getsA = packages ? packages.leftPlayers : (isTeam ? playersB : playersA);
+  const getsB = packages ? packages.rightPlayers : (isTeam ? playersA : playersB);
   const agg = viewMode === 'averages' ? aggregatePlayerAverages : aggregatePlayerStats;
   const aggExtras = viewMode === 'averages' ? aggregateExtraAverages : aggregateExtraTotals;
   const extras = extraCountingCategories([...getsA, ...getsB]);
@@ -184,13 +210,17 @@ export const TradeVersusComparison = ({
     ? tradeSideCategoryZs(getsB, tradeRanking.referencePool, tradeRanking.categories, tradeRanking.reverseCategories, viewMode)
     : null;
 
-  const nameA = teamA?.team_name ?? (tradeMode === 'freeAgent' ? 'Your team' : 'Team A');
-  const nameB = tradeMode === 'freeAgent' ? 'Free agents' : (teamB?.team_name ?? 'Team B');
+  const nameA = packages?.leftTitle ?? (teamA?.team_name ?? (tradeMode === 'freeAgent' ? 'Your team' : 'Team A'));
+  const nameB = packages?.rightTitle ?? (tradeMode === 'freeAgent' ? 'Free agents' : (teamB?.team_name ?? 'Team B'));
+  const hintA = packages ? packages.leftHint : (isTeam ? 'gets' : 'drops');
+  const hintB = packages ? packages.rightHint : (isTeam ? 'gets' : 'adds');
+  const cardNameB = packages ? packages.rightTitle : (isTeam ? nameB : nameA);
 
   const categoryZ = (column: DisplayColumn, left: boolean) => {
     const cat = scoringCategoryForColumn(column);
-    if (!cat || !catZsA || !catZsB) return null;
+    if (!cat) return null;
     const map = left ? catZsA : catZsB;
+    if (!map) return null;
     return map[cat as RankingCategory] ?? null;
   };
 
@@ -203,11 +233,12 @@ export const TradeVersusComparison = ({
       <div className={`tc-versus__teams${proLayout ? ' tc-versus__teams--duo' : ''}`}>
         <TeamGetsCard
           teamName={nameA}
-          getsLabel={isTeam ? 'gets' : 'drops'}
+          getsLabel={hintA}
           players={getsA}
           playerValue={playerValue}
           pro={proLayout}
           avgZ={avgZA}
+          playerNote={packages?.playerNote}
         />
         {!proLayout && (
           <div className="tc-versus__mid">
@@ -216,12 +247,13 @@ export const TradeVersusComparison = ({
         )}
         {/* Free-agent mode: both cards are your team's move (drop / add). */}
         <TeamGetsCard
-          teamName={isTeam ? nameB : nameA}
-          getsLabel={isTeam ? 'gets' : 'adds'}
+          teamName={cardNameB}
+          getsLabel={hintB}
           players={getsB}
           playerValue={playerValue}
           pro={proLayout}
           avgZ={avgZB}
+          playerNote={packages?.playerNote}
         />
       </div>
       <div className="tc-versus__rows" role="table" aria-label="Category comparison">
@@ -242,8 +274,8 @@ export const TradeVersusComparison = ({
               expanded={shownKey === column.key}
               onToggle={proLayout ? () => setOpenKey(shownKey === column.key ? null : column.key) : undefined}
               breakdown={proLayout ? {
-                leftTitle: isTeam ? `${nameA} gets` : 'Drop',
-                rightTitle: isTeam ? `${nameB} gets` : 'Add',
+                leftTitle: packages ? packages.leftTitle : (isTeam ? `${nameA} gets` : 'Drop'),
+                rightTitle: packages ? packages.rightTitle : (isTeam ? `${nameB} gets` : 'Add'),
                 left: getsA.map(p => playerCategoryLine(p, cat, viewMode, tradeRanking)),
                 right: getsB.map(p => playerCategoryLine(p, cat, viewMode, tradeRanking)),
               } : undefined}
@@ -271,6 +303,7 @@ function TeamGetsCard({
   playerValue,
   pro,
   avgZ,
+  playerNote,
 }: {
   teamName: string;
   getsLabel: string;
@@ -278,28 +311,33 @@ function TeamGetsCard({
   playerValue?: PlayerValueLookup;
   pro?: boolean;
   avgZ?: number | null;
+  playerNote?: (player: Player) => string | null;
 }) {
   return (
     <div className={`tc-team-card${pro ? ' tc-team-card--pro' : ''}`}>
       <div className="tc-team-card__head">
         <div>
           <div className="tc-team-card__name">{teamName}</div>
-          <div className="tc-team-card__gets">{getsLabel}</div>
+          {getsLabel && <div className="tc-team-card__gets">{getsLabel}</div>}
         </div>
       </div>
+      {players.length === 0 ? <p className="mt-1 text-xs text-gray-400">None</p> : (
       <ul className="tc-player-list">
-        {players.map(p => (
+        {players.map(p => {
+          const note = playerNote?.(p)
+          return (
           <li key={p.player_name} className="tc-player-chip">
             <PlayerFace name={p.player_name} playerId={p.player_id} size="chip" />
             <span className="tc-player-chip__text">
               <span className="tc-player-chip__name">{p.player_name}</span>
-              {formatPlayerBadge(p, playerValue) && (
-                <span className="tc-player-chip__value">{formatPlayerBadge(p, playerValue)}</span>
-              )}
+              {note && <span className="tc-player-chip__note">{note}</span>}
+              <PlayerBadge player={p} lookup={playerValue} />
             </span>
           </li>
-        ))}
+          )
+        })}
       </ul>
+      )}
       {pro && playerValue && avgZ != null && (
         <div className="tc-team-card__avg-meta" title="Average player Z on incoming players">
           Avg Z {signedCategoryZ(avgZ)}

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useLocation } from 'react-router';
 import { useMyTeam } from '../../context/MyTeamContext';
 import { useFollowMyTeamValue } from '../../hooks/useFollowMyTeam';
-import type { TimePeriod, CustomDateRange } from '../../types/api';
+import type { Player, TimePeriod, CustomDateRange } from '../../types/api';
 import { TeamTradeSection } from './components/TeamTradeSection';
 import { TradeModeToggle } from './components/TradeModeToggle';
 import { FreeAgentSection } from './components/FreeAgentSection';
@@ -16,6 +16,11 @@ import { formatShort } from '../../utils/dateRange';
 import { useMobileRedesign } from '../../mobile/flag';
 import { TradeMobile } from './mobile/TradeMobile';
 import { TradeCategoryWeights } from './components/TradeCategoryWeights';
+import { TradeSelectedBoard } from './components/TradeSelectedBoard';
+import { AddTeamControl } from './components/AddTeamControl';
+import { ExtraTeamColumn } from './components/ExtraTeamColumn';
+import { SendToDialog } from './components/SendToDialog';
+import { collectMoves, dealTeams, destinationTeamId, otherDealTeams, teamsAvailableToAdd, type DealSide } from './utils/multiTeam';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRankings';
 
@@ -54,7 +59,17 @@ export const Trade: React.FC = () => {
     handlePlayerBRemove,
     handleFreeAgentSelect,
     handleFreeAgentRemove,
+    extraTeams,
+    extraPlayers,
+    destinations,
+    addExtraTeam,
+    removeExtraTeam,
+    replaceExtraTeam,
+    selectPlayerForTeam,
+    removePlayerForTeam,
+    setDestination,
   } = useTradeState(preset);
+  const [reroute, setReroute] = useState<{ fromTeamId: number; player: Player } | null>(null);
 
   const {
     teams,
@@ -74,8 +89,11 @@ export const Trade: React.FC = () => {
     playerValue,
     equalPlayerValue,
     weightsAdjusted,
+    rankedByKey,
+    equalRankedByKey,
     tradeRanking,
     pendingIncoming,
+    periodRanks,
   } = useTradeData(teamA, teamB, tradeMode, timePeriod, customRange, savedWeights);
 
   const sideA = useMemo(
@@ -148,9 +166,73 @@ export const Trade: React.FC = () => {
     />
   );
   const weightKey = weightsAdjusted ? JSON.stringify(savedWeights) : '';
+  const multi = tradeMode === 'team' && extraTeams.length > 0;
+  const sidesInDeal: DealSide[] = tradeMode === 'team'
+    ? [
+      ...(teamA ? [{ team: teamA, players: currentSelectedPlayersA }] : []),
+      ...(teamB ? [{ team: teamB, players: currentSelectedPlayersB }] : []),
+      ...extraTeams.map(team => ({ team, players: extraPlayers[team.team_id] ?? [] })),
+    ]
+    : [];
+  const sendToFor = (fromTeamId: number) => (multi ? otherDealTeams(dealTeams({ teamA, teamB, extraTeams }), fromTeamId) : []);
+  const destinationLabel = (player: Player) => {
+    if (!multi) return null;
+    const toId = destinationTeamId(sidesInDeal, destinations, player.team_id, player);
+    return sidesInDeal.find(side => side.team.team_id === toId)?.team.team_name ?? null;
+  };
+  const receivingSides = tradeMode === 'team'
+    ? sidesInDeal.flatMap(side => {
+      const moves = collectMoves(sidesInDeal, destinations)
+      const incoming = moves.filter(move => move.toTeamId === side.team.team_id)
+      if (incoming.length === 0) return []
+      return [{
+        id: `in-${side.team.team_id}`,
+        title: side.team.team_name,
+        players: incoming.map(move => move.player),
+        onRemove: (player: Player) => {
+          const from = incoming.find(move => samePlayer(move.player, player))
+          if (!from) return
+          if (teamA && from.fromTeamId === teamA.team_id) handlePlayerARemove(player)
+          else if (teamB && from.fromTeamId === teamB.team_id) handlePlayerBRemove(player)
+          else removePlayerForTeam(from.fromTeamId, player)
+        },
+      }]
+    })
+    : undefined
+  const selectedBoard = (
+    <TradeSelectedBoard
+      receivingSides={receivingSides}
+      sides={tradeMode === 'team'
+        ? [
+          { id: 'A', title: teamA?.team_name ?? 'Team A', players: currentSelectedPlayersA, onRemove: handlePlayerARemove },
+          { id: 'B', title: teamB?.team_name ?? 'Team B', players: currentSelectedPlayersB, onRemove: handlePlayerBRemove },
+          ...extraTeams.map(team => ({
+            id: String(team.team_id),
+            title: team.team_name,
+            players: extraPlayers[team.team_id] ?? [],
+            onRemove: (player: Player) => removePlayerForTeam(team.team_id, player),
+          })),
+        ]
+        : [
+          { id: 'A', title: teamA?.team_name ?? 'Your team', players: currentSelectedPlayersA, onRemove: handlePlayerARemove },
+          { id: 'FA', title: 'Free agents', players: currentSelectedFreeAgents, onRemove: handleFreeAgentRemove },
+        ]}
+      destinationLabel={multi ? destinationLabel : undefined}
+      onEditDestination={multi ? (player) => setReroute({ fromTeamId: player.team_id, player }) : undefined}
+      categories={tradeRanking.categories}
+      weights={savedWeights}
+      playerValue={playerValue}
+      equalPlayerValue={equalPlayerValue}
+      rankedByKey={rankedByKey}
+      equalRankedByKey={equalRankedByKey}
+      teams={teams}
+      weightsAdjusted={weightsAdjusted}
+    />
+  );
 
   if (mobile) {
     return (
+      <>
       <TradeMobile
         tradeMode={tradeMode}
         setTradeMode={setTradeMode}
@@ -197,7 +279,34 @@ export const Trade: React.FC = () => {
         weights={savedWeights}
         tradeRanking={tradeRanking}
         weightsPanel={weightsPanel}
+        selectedBoard={selectedBoard}
+        extraTeams={extraTeams}
+        extraPlayers={extraPlayers}
+        sendToFor={sendToFor}
+        onAddTeam={addExtraTeam}
+        onRemoveTeam={removeExtraTeam}
+        onReplaceTeam={replaceExtraTeam}
+        onSelectForTeam={selectPlayerForTeam}
+        onRemoveForTeam={removePlayerForTeam}
+        teamsAvailable={teamsAvailableToAdd(teams, { teamA, teamB, extraTeams })}
+        pendingFor={(teamId) => pendingIncoming.get(teamId) ?? []}
+        periodRanks={periodRanks}
+        extraSides={extraTeams.map(team => ({ team, players: extraPlayers[team.team_id] ?? [] }))}
+        destinations={destinations}
       />
+      {reroute && (
+        <SendToDialog
+          playerName={reroute.player.player_name}
+          teams={sendToFor(reroute.fromTeamId)}
+          currentTeamId={destinationTeamId(sidesInDeal, destinations, reroute.fromTeamId, reroute.player)}
+          onChoose={(teamId) => {
+            setDestination(reroute.fromTeamId, reroute.player, teamId)
+            setReroute(null)
+          }}
+          onCancel={() => setReroute(null)}
+        />
+      )}
+    </>
     );
   }
 
@@ -218,15 +327,16 @@ export const Trade: React.FC = () => {
       {/* Mode Toggle */}
       <TradeModeToggle mode={tradeMode} onToggle={setTradeMode} />
 
-      {/* Time Period & Stats Toggles */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap justify-center items-start gap-4 mb-4">
-        <TimePeriodSelector value={timePeriod} onChange={setTimePeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
-      </div>
-
       <div className="mb-4">{weightsPanel}</div>
 
+      {tradeMode === 'team' && teamA && teamB && (
+        <div className="mb-2 flex justify-end">
+          <AddTeamControl teams={teamsAvailableToAdd(teams, { teamA, teamB, extraTeams })} onAdd={addExtraTeam} />
+        </div>
+      )}
+
       {/* Trade Sections */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
+      <div className={`grid grid-cols-1 gap-4 mb-4 ${extraTeams.length === 0 ? 'xl:grid-cols-2' : extraTeams.length === 1 ? 'xl:grid-cols-3' : 'md:grid-cols-2'}`}>
         {/* Team A Section */}
         <TeamTradeSection
           title={tradeMode === 'team' ? 'Team A' : 'Your Team'}
@@ -238,6 +348,7 @@ export const Trade: React.FC = () => {
           selectedPlayers={currentSelectedPlayersA}
           onPlayerSelect={handlePlayerASelect}
           onPlayerRemove={handlePlayerARemove}
+          sendToTeams={teamA ? sendToFor(teamA.team_id) : []}
           isLoadingTeams={isLoadingTeams}
           isLoadingPlayers={isFetchingTeamA}
           teamsError={teamsError}
@@ -257,9 +368,10 @@ export const Trade: React.FC = () => {
             onTeamChange={handleTeamBChange}
             players={sideB.players}
             pendingKeys={sideB.pendingKeys}
-            selectedPlayers={currentSelectedPlayersB}
-            onPlayerSelect={handlePlayerBSelect}
-            onPlayerRemove={handlePlayerBRemove}
+          selectedPlayers={currentSelectedPlayersB}
+          onPlayerSelect={handlePlayerBSelect}
+          onPlayerRemove={handlePlayerBRemove}
+          sendToTeams={teamB ? sendToFor(teamB.team_id) : []}
             isLoadingTeams={isLoadingTeams}
             isLoadingPlayers={isFetchingTeamB}
             teamsError={teamsError}
@@ -281,7 +393,37 @@ export const Trade: React.FC = () => {
             playerValue={playerValue}
           />
         )}
+        {tradeMode === 'team' && extraTeams.map((team, index) => (
+          <ExtraTeamColumn
+            key={team.team_id}
+            title={`Team ${String.fromCharCode(67 + index)}`}
+            team={team}
+            timePeriod={timePeriod}
+            customRange={customRange}
+            viewMode={viewMode}
+            teams={[team, ...teamsAvailableToAdd(teams, { teamA, teamB, extraTeams })]}
+            selectedPlayers={extraPlayers[team.team_id] ?? []}
+            onPlayerSelect={(player, destinationTeamId) => selectPlayerForTeam(team.team_id, player, destinationTeamId)}
+            onPlayerRemove={(player) => removePlayerForTeam(team.team_id, player)}
+            onTeamChange={(next) => replaceExtraTeam(team.team_id, next)}
+            onRemoveTeam={() => removeExtraTeam(team.team_id)}
+            sendToTeams={sendToFor(team.team_id)}
+            pendingIncoming={pendingIncoming.get(team.team_id) ?? []}
+            periodRanks={periodRanks?.get(team.team_id)}
+            periodLabel={periodLabel}
+            playerValue={playerValue}
+            mobile={false}
+          />
+        ))}
       </div>
+
+      {/* The period sits with the results it changes, so trying another one needs no scroll back to the top. */}
+      <section className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="Stats period">
+        <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">Stats period</h2>
+        <TimePeriodSelector value={timePeriod} onChange={setTimePeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
+      </section>
+
+      {selectedBoard}
 
       {/* Trade Summary Panel */}
       <TradeSummaryPanel
@@ -299,7 +441,21 @@ export const Trade: React.FC = () => {
         tradeRanking={tradeRanking}
         periodLabel={periodLabel}
         onViewModeChange={setViewMode}
+        extraSides={extraTeams.map(team => ({ team, players: extraPlayers[team.team_id] ?? [] }))}
+        destinations={destinations}
       />
+      {reroute && (
+        <SendToDialog
+          playerName={reroute.player.player_name}
+          teams={sendToFor(reroute.fromTeamId)}
+          currentTeamId={destinationTeamId(sidesInDeal, destinations, reroute.fromTeamId, reroute.player)}
+          onChoose={(teamId) => {
+            setDestination(reroute.fromTeamId, reroute.player, teamId)
+            setReroute(null)
+          }}
+          onCancel={() => setReroute(null)}
+        />
+      )}
     </div>
   );
 };

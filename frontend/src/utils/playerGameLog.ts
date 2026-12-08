@@ -69,9 +69,9 @@ export function record(games: PlayerGameLogGame[]): string {
   return `${wins}–${losses}`
 }
 
-/** The game's numbers keyed by category code. An older server sends no
- * per-game `stats`: the columns the log already has stand in. */
-function gameStats(game: PlayerGameLogGame): Record<string, number> {
+/** The game's numbers keyed by category code, the same dict the box score scores.
+ * An older server sends no per-game `stats`: the columns the log already has stand in. */
+export function gameLineStats(game: PlayerGameLogGame): Record<string, number> {
   if (game.stats && Object.keys(game.stats).length > 0) return game.stats
   return {
     MIN: game.minutes, PTS: game.pts, REB: game.reb, AST: game.ast, STL: game.stl, BLK: game.blk, TO: game.tov,
@@ -92,7 +92,7 @@ export function zByGame(data: PlayerGameLogResponse | undefined, seasonPlayers?:
   if (!data?.categories?.length || !seasonPlayers?.length) return map
   for (const game of data.games) {
     if (game.minutes <= 0) continue
-    const z = gameZ(gameStats(game), seasonPlayers, data.categories, data.reverse_categories ?? [])
+    const z = gameZ(gameLineStats(game), seasonPlayers, data.categories, data.reverse_categories ?? [])
     if (z != null) map.set(game.game_id, z)
   }
   return map

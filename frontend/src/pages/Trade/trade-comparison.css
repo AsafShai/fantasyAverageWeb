@@ -2,7 +2,8 @@
 
 /* Side colours and row chrome, shared by the page and the share card. */
 .tc-shell,
-.tc-share-versus-wrap {
+.tc-share-versus-wrap,
+.tc-multi-share {
   --tc-a: #60a5fa;
   --tc-b: #fbbf24;
   --tc-lose: #94a3b8;
@@ -15,7 +16,8 @@
 }
 
 .tc-shell--light,
-.share-card:not(.share-card--dark) .tc-share-versus-wrap {
+.share-card:not(.share-card--dark) .tc-share-versus-wrap,
+.share-card:not(.share-card--dark) .tc-multi-share {
   --tc-a: #2563eb;
   --tc-b: #b45309;
   --tc-lose: #64748b;
@@ -258,6 +260,14 @@
   flex-direction: column;
   flex: 1;
   min-width: 0;
+}
+
+.tc-player-chip__note {
+  display: block;
+  font-size: 0.58rem;
+  line-height: 1.15;
+  font-weight: 500;
+  color: var(--tc-muted);
 }
 
 .tc-player-chip__value {
@@ -922,13 +932,18 @@
   .tc-versus__teams--duo .tc-team-card__name { font-size: 0.82rem; }
 }
 
-/* Wide screens: the whole panel (header included) is one centred card, so
-   each "gets" card sits over its side of the category rows and nothing
-   floats in empty margins. */
+/* Wide screens: the two-team panel is one centred card, so each "gets"
+   card sits over its side of the category rows. A 3+ deal is wider, up to
+   the page, so three team cards still have a full stat line. */
 .tc-shell--pro {
   max-width: 1000px;
   margin-left: auto;
   margin-right: auto;
+}
+@media (min-width: 768px) {
+  .tc-shell--pro:has(.tc-team-board) {
+    max-width: min(1680px, calc(100% - 2rem));
+  }
 }
 
 /* Long names never widen a card: both columns stay half width and the text
@@ -963,6 +978,152 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   line-height: 1.2;
+}
+
+.share-card .tc-multi-share {
+  --tc-good: #15803d;
+  --tc-bad: #b91c1c;
+}
+.share-card--dark .tc-multi-share {
+  --tc-good: #4ade80;
+  --tc-bad: #fca5a5;
+}
+.tc-multi-team {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 12px;
+  padding: 12px;
+}
+.share-card--dark .tc-multi-team {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.tc-multi-team__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tc-multi-team__name { margin: 0; font-size: 14px; font-weight: 800; }
+.tc-multi-cats { margin-top: 8px; }
+.tc-multi-cats__head,
+.tc-multi-cats__row {
+  display: grid;
+  grid-template-columns: 3rem 1fr 1fr 1fr;
+  gap: 4px;
+  align-items: center;
+}
+.tc-multi-cats__head {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+.tc-multi-cats__head span:not(:first-child),
+.tc-multi-cats__row span:not(:first-child) { text-align: right; }
+.tc-multi-cats__row { padding: 2px 0; font-variant-numeric: tabular-nums; }
+.tc-multi-cats__label { font-weight: 700; }
+.tc-multi-z--win { color: var(--tc-good); font-weight: 800; }
+.tc-multi-z--lose { color: var(--tc-bad); font-weight: 800; }
+
+/* Multi-team summary and share: up to three team cards on a row. */
+.tc-team-board {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tc-team-board__row {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  gap: 12px;
+}
+.tc-team-board__row > * { min-width: 0; }
+/* Keep the percentage and the made/attempted line on their own rows, and
+   keep the z-score beside them, even when three cards share the page. */
+.tc-team-board .tc-stat-row__bar {
+  grid-template-columns: minmax(4.6rem, 1fr) 2.75rem minmax(5rem, 11rem) 2.75rem minmax(4.6rem, 1fr);
+  column-gap: 0.45rem;
+  padding: 0.45rem 0.05rem;
+}
+.tc-team-board .tc-stat-block__main { font-size: 0.98rem; }
+.tc-team-board .tc-stat-block__sub { font-size: 0.68rem; }
+
+/* The Leaving / Getting lists sit in a wide column. Use that room for a
+   larger photo, name, and rank instead of a tight little stack. */
+.tc-team-board--page .tc-team-card--pro {
+  padding: 12px 14px 11px;
+}
+.tc-team-board--page .tc-team-card__name {
+  font-size: 1.05rem;
+}
+.tc-team-board--page .tc-player-list {
+  gap: 0.7rem;
+}
+.tc-team-board--page .tc-player-chip {
+  gap: 0.65rem;
+  align-items: flex-start;
+}
+.tc-team-board--page .tc-player-chip__photo {
+  width: 2.4rem;
+  height: 2.4rem;
+  margin-top: 0.1rem;
+}
+.tc-team-board--page .tc-versus__teams--duo .tc-player-chip__name {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.tc-team-board--page .tc-player-chip__note {
+  margin-top: 0.12rem;
+  font-size: 0.78rem;
+}
+.tc-team-board--page .tc-player-chip__value {
+  margin-top: 0.12rem;
+  font-size: 0.84rem;
+}
+.tc-team-board--page .tc-team-card__avg-meta {
+  margin-top: 0.75rem;
+  padding-top: 0.55rem;
+  font-size: 0.84rem;
+}
+/* A phone is one team at a time, laid out like the two-team card: names wrap,
+   and the stat line stays inside the card. */
+@media (max-width: 767px) {
+  .tc-shell--pro:has(.tc-team-board) { max-width: 100%; }
+  .tc-team-board--page .tc-team-board__row > section { padding: 10px 8px; }
+  .tc-team-board--page .tc-team-card--pro { padding: 8px; }
+  .tc-team-board--page .tc-team-card__name { font-size: 0.92rem; }
+  .tc-team-board--page .tc-player-list { gap: 0.45rem; }
+  .tc-team-board--page .tc-player-chip { gap: 0.4rem; }
+  .tc-team-board--page .tc-player-chip__photo {
+    width: 1.7rem;
+    height: 1.7rem;
+    margin-top: 0.05rem;
+  }
+  .tc-team-board--page .tc-versus__teams--duo .tc-player-chip__name {
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .tc-team-board--page .tc-player-chip__note { font-size: 0.64rem; }
+  .tc-team-board--page .tc-player-chip__value {
+    font-size: 0.64rem;
+    white-space: normal;
+  }
+  .tc-team-board--page .tc-team-card__avg-meta { font-size: 0.72rem; }
+  .tc-team-board--page .tc-stat-row__bar {
+    grid-template-columns: minmax(0, 1fr) 2.35rem minmax(3.1rem, 4.6rem) 2.35rem minmax(0, 1fr);
+    column-gap: 0.22rem;
+    padding: 0.4rem 0;
+  }
+  .tc-team-board--page .tc-stat-block__main { font-size: 0.82rem; }
+  .tc-team-board--page .tc-stat-block__sub { font-size: 0.6rem; }
+  .tc-team-board--page .tc-z-inline { font-size: 0.64rem; }
+  .tc-team-board--page .tc-cat-pill--label { font-size: 0.68rem; }
+}
+@media (max-width: 1080px) {
+  .tc-team-board--page .tc-team-board__row {
+    width: 100% !important;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Expanded category list: names wrap instead of "Nickeil Ale…". */

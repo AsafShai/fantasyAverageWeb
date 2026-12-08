@@ -1448,3 +1448,28 @@ def test_conform_raises_on_rows_missing_a_column():
     assert mns._conform(pl.DataFrame(), _FS_TEAM_COLS).is_empty()
     with pytest.raises(ValueError, match="missing column"):
         mns._conform(pl.DataFrame([{"TEAM_ID": 10}]), _FS_TEAM_COLS)
+
+
+@pytest.mark.asyncio
+async def test_the_run_ends_by_refilling_the_read_caches(service, monkeypatch):
+    """Last, once everything is written: the database is still awake."""
+    from unittest.mock import AsyncMock
+
+    from app.services import read_prewarm
+    _allow_fetch(monkeypatch, _night(expected_games=0))
+    order = []
+    monkeypatch.setattr(mns.RosterStintsService, "rebuild", AsyncMock(side_effect=lambda: order.append("rosters")))
+    monkeypatch.setattr(read_prewarm, "after_nightly", AsyncMock(side_effect=lambda: order.append("refill")))
+    await service.run_catchup(final=True)
+    assert order == ["rosters", "refill"]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_refill_does_not_fail_the_run(service, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from app.services import read_prewarm
+    _allow_fetch(monkeypatch, _night(expected_games=0))
+    monkeypatch.setattr(read_prewarm, "after_nightly", AsyncMock(side_effect=RuntimeError("boom")))
+    statuses = await service.run_catchup()
+    assert statuses and all(v != "failed" for v in statuses.values())
