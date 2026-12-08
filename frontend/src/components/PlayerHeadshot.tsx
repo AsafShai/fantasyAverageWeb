@@ -21,17 +21,18 @@ function TeamBadge({ src, size }: { src: string; size: number }) {
 
 /** Round ESPN headshot for a roster row. A gray circle stands in when the photo is missing.
  * `teamLogo` sits on the bottom-right corner of the photo. */
-export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo }: {
+export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo, className = '' }: {
   playerId?: number | string | null
   size?: number
   loading?: 'lazy' | 'eager'
   teamLogo?: string | null
+  className?: string
 }) {
   const [failed, setFailed] = useState(false)
   const src = playerId != null && playerId !== '' && !failed ? playerHeadshotUrl(playerId) : null
   const badge = teamLogo ? Math.max(14, Math.round(size * 0.44)) : 0
   return (
-    <span className="relative inline-flex shrink-0 align-middle" style={{ width: size, height: size }} aria-hidden="true">
+    <span className={`relative inline-flex shrink-0 align-middle ${className}`} style={{ width: size, height: size }} aria-hidden="true">
       <span
         className="inline-flex h-full w-full overflow-hidden rounded-full border border-gray-200 bg-gray-100 dark:border-gray-600 dark:bg-gray-700"
       >

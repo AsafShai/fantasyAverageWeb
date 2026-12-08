@@ -1,7 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import PlayerNameLink from '../PlayerNameLink'
+import { PlayerHeadshot } from '../PlayerHeadshot'
+import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { useGetGameBoxScoreQuery } from '../../store/api/fantasyApi'
-import { BOX_LINE_COLUMNS, FantasyTeamTag, JerseyNumber, LiveMark, OnCourtMark, PlayerStatus } from './BoxScorePanel'
+import { BOX_LINE_COLUMNS, FantasyTeamTag, JerseyNumber, LiveMark, OnCourtMark, PlayerStatus, ZValue } from './BoxScorePanel'
+import { ZScoreButton, type ZScoreSource } from './ZScoreBreakdown'
 import { resolveFantasyContext } from './fantasyLineupMark'
 import { fouledOut } from './lineupGroups'
 import { FANTASY_LINEUP_DOT_CLASS } from './fantasyLineupMark'
@@ -85,7 +88,7 @@ function StatStrip({ line, hideLabelsOnWide = false }: { line: BoxPlayerLine; hi
                 <td
                   key={column.key}
                   title={out ? 'Fouled out' : undefined}
-                  className={`whitespace-nowrap px-1 py-0.5 text-right font-semibold ${tone}`}
+                  className={`whitespace-nowrap px-1 py-0.5 text-right font-semibold leading-4 lg:py-0 ${tone}`}
                 >
                   {line[column.key] || '—'}
                 </td>
@@ -98,7 +101,53 @@ function StatStrip({ line, hideLabelsOnWide = false }: { line: BoxPlayerLine; hi
   )
 }
 
-function PlayerIdentity({ player, jersey = '', live = false, onCourt = false, ejected = false, fouled = false, fantasyPlayers }: {
+function PlayerPhoto({ player }: { player: MyAppearance }) {
+  const logo = player.teamAbbr ? nbaTeamLogoUrl(player.teamAbbr, 64) : player.teamLogo
+  const id = Number(player.playerId)
+  return (
+    <PlayerHeadshot
+      playerId={Number.isFinite(id) ? id : null}
+      size={28}
+      loading="eager"
+      teamLogo={logo || undefined}
+      className="max-lg:!h-9 max-lg:!w-9"
+    />
+  )
+}
+
+function GameZ({
+  player,
+  live,
+  values,
+  zSource,
+}: {
+  player: MyAppearance
+  live: boolean
+  values?: Map<string, SlatePlayerValue>
+  zSource?: ZScoreSource
+}) {
+  const line = values?.get(player.playerId)
+  if (!line) return null
+  return (
+    <div className="flex shrink-0 items-center gap-1">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Z</span>
+      <div className="text-sm tabular-nums leading-none">
+        {zSource ? (
+          <ZScoreButton
+            z={line.z}
+            name={player.name}
+            playerId={player.playerId}
+            live={live}
+            stats={line.stats}
+            source={zSource}
+          />
+        ) : <ZValue z={line.z} />}
+      </div>
+    </div>
+  )
+}
+
+function PlayerIdentity({ player, jersey = '', live = false, onCourt = false, ejected = false, fouled = false, fantasyPlayers, gameZ }: {
   player: MyAppearance
   jersey?: string
   live?: boolean
@@ -106,24 +155,26 @@ function PlayerIdentity({ player, jersey = '', live = false, onCourt = false, ej
   ejected?: boolean
   fouled?: boolean
   fantasyPlayers?: Record<string, FantasyNightContext>
+  gameZ?: ReactNode
 }) {
   const fantasy = resolveFantasyContext(player.playerId, undefined, fantasyPlayers)
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-      {player.teamLogo
-        ? <img src={player.teamLogo} alt="" className="h-6 w-6 shrink-0 object-contain" />
-        : <span className="h-6 w-6 shrink-0" />}
-      <JerseyNumber jersey={jersey} />
-      <PlayerNameLink
-        name={player.name}
-        playerId={player.playerId}
-        className="min-w-0 text-sm font-semibold text-gray-900 hover:underline dark:text-gray-100"
-      />
-      {player.position && <span className="shrink-0 text-[11px] text-gray-400">{player.position}</span>}
-      {live && <LiveMark />}
-      {onCourt && <OnCourtMark />}
-      <PlayerStatus ejected={ejected} fouledOut={fouled} />
-      {fantasy && <FantasyTeamTag value={fantasy} />}
+    <div className="flex min-w-0 items-center gap-2.5">
+      <PlayerPhoto player={player} />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 lg:flex-nowrap">
+        <JerseyNumber jersey={jersey} />
+        <PlayerNameLink
+          name={player.name}
+          playerId={player.playerId}
+          className="min-w-0 truncate text-sm font-semibold leading-5 text-gray-900 hover:underline dark:text-gray-100"
+        />
+        {player.position && <span className="shrink-0 text-[11px] leading-5 text-gray-400">{player.position}</span>}
+        {live && <LiveMark />}
+        {onCourt && <OnCourtMark />}
+        <PlayerStatus ejected={ejected} fouledOut={fouled} />
+        {fantasy && <span className="shrink-0"><FantasyTeamTag value={fantasy} /></span>}
+      </div>
+      {gameZ}
     </div>
   )
 }
@@ -135,7 +186,7 @@ function UpcomingCluster({ game, players, onOpenGame, fantasyPlayers }: {
   fantasyPlayers?: Record<string, FantasyNightContext>
 }) {
   return (
-    <li className="px-4 py-2">
+    <li className="px-4 py-2 lg:py-1">
       <button
         type="button"
         onClick={() => onOpenGame(game.game_id)}
@@ -152,18 +203,20 @@ function UpcomingCluster({ game, players, onOpenGame, fantasyPlayers }: {
   )
 }
 
-function ResultCluster({ game, players, hide, live, onOpenGame, fantasyPlayers }: {
+function ResultCluster({ game, players, hide, live, onOpenGame, fantasyPlayers, playerValues, zSource }: {
   game: BoxScoreGame
   players: MyAppearance[]
   hide: boolean
   live: boolean
   onOpenGame: (gameId: string) => void
   fantasyPlayers?: Record<string, FantasyNightContext>
+  playerValues?: Map<string, SlatePlayerValue>
+  zSource?: ZScoreSource
 }) {
   const box = useGetGameBoxScoreQuery(game.game_id, { pollingInterval: live ? 60_000 : 0 })
   const ready = box.data?.game_id === game.game_id ? box.data : undefined
   return (
-    <li className="px-4 py-2">
+    <li className="px-4 py-2 lg:py-1">
       <button
         type="button"
         onClick={() => onOpenGame(game.game_id)}
@@ -174,7 +227,7 @@ function ResultCluster({ game, players, hide, live, onOpenGame, fantasyPlayers }
       {box.isError && <p className="mt-1 text-xs text-rose-600">Could not load this box.</p>}
       {!hide && ready && players.some(player => myLine(ready, player.playerId).kind === 'played') && (
         <div className="mt-1 hidden lg:flex lg:items-end lg:gap-3">
-          <div className="w-64 shrink-0" />
+          <div className="w-[22rem] shrink-0" />
           <div className="min-w-0 flex-1">
             <table className="w-full table-fixed text-[11px]">
               <thead><StatLabels /></thead>
@@ -195,8 +248,8 @@ function ResultCluster({ game, players, hide, live, onOpenGame, fantasyPlayers }
                   ? 'Not in this box'
                   : ''
           return (
-            <li key={player.playerId} className="flex flex-col py-1 lg:flex-row lg:items-center lg:gap-3">
-              <div className="lg:w-64 lg:shrink-0">
+            <li key={player.playerId} className="flex flex-col py-1.5 lg:flex-row lg:items-center lg:gap-3 lg:py-0.5">
+              <div className="lg:w-[22rem] lg:shrink-0">
                 <PlayerIdentity
                   player={player}
                   jersey={found?.kind === 'played' ? found.line.jersey : found?.kind === 'dnp' ? found.jersey : ''}
@@ -205,6 +258,9 @@ function ResultCluster({ game, players, hide, live, onOpenGame, fantasyPlayers }
                   ejected={!hide && found?.kind === 'played' && found.line.ejected}
                   fouled={!hide && found?.kind === 'played' && fouledOut(found.line.pf)}
                   fantasyPlayers={fantasyPlayers}
+                  gameZ={!hide && found?.kind === 'played' ? (
+                    <GameZ player={player} live={live} values={playerValues} zSource={zSource} />
+                  ) : undefined}
                 />
               </div>
               <div className="min-w-0 w-full flex-1">
@@ -222,7 +278,7 @@ function ResultCluster({ game, players, hide, live, onOpenGame, fantasyPlayers }
 function Group({ title, live = false, children }: { title: string; live?: boolean; children: ReactNode }) {
   return (
     <div className="border-t border-blue-100 dark:border-gray-800">
-      <h3 className={`flex items-center gap-2 px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide ${live ? 'text-rose-600' : 'text-gray-500 dark:text-gray-400'}`}>
+      <h3 className={`flex items-center gap-2 px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide lg:pt-2 ${live ? 'text-rose-600' : 'text-gray-500 dark:text-gray-400'}`}>
         {live && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-rose-500" />}
         {title}
       </h3>
@@ -390,12 +446,14 @@ function SlateTotalBar({
   )
 }
 
-export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPlayers, playerValues, leagueCategories, slateComplete = false }: {
+export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPlayers, playerValues, leagueCategories, slateComplete = false, zSource }: {
   groups: MyGroups
   spoilerGuard: boolean
   onOpenGame: (gameId: string) => void
   fantasyPlayers?: Record<string, FantasyNightContext>
   playerValues?: Map<string, SlatePlayerValue>
+  /** Season pool behind this slate's Z, so a player's game Z can open the breakdown. */
+  zSource?: ZScoreSource
   /** League scoring categories from the slate values response (for the category total view). */
   leagueCategories?: string[]
   /** Every game on the slate is final. While false, the slate total is shown as a live running total. */
@@ -515,7 +573,7 @@ export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPla
       {open && live.length > 0 && (
         <Group title="Playing" live>
           {live.map(cluster => (
-            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} />
+            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
           ))}
         </Group>
       )}
@@ -529,7 +587,7 @@ export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPla
       {open && done.length > 0 && (
         <Group title="Finished">
           {done.map(cluster => (
-            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live={false} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} />
+            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live={false} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
           ))}
         </Group>
       )}
