@@ -402,7 +402,8 @@ in a quiet stretch is served from memory, so that saving is a guess (perhaps
 - **Sort fix (Dec 8)**: "If it normalizes" now sorts by the signed value it
   shows, on desktop and phone (`utils/trendsShared.ts`, tests in
   `utils/__tests__/regressionSort.test.ts`). Rows without a value sort last.
-  Players with two stats of opposite sign still show mixed rows: question 9.
+  A player's stats stay together, placed by his biggest gap, so one with a
+  hot and a cold stat shows one row out of order (question 9: kept, Dec 8).
 - **Player Rankings**: unchanged.
 - **Phone** (mobile redesign, `frontend/src/mobile/`): the same tab in the
   redesign's cards (`mobile/profile/ShootingTabMobile.tsx`) and the board's new
@@ -436,8 +437,7 @@ behaviour.
 ## 7. Questions
 
 **Answered Dec 8**: threes by type: show. Board sort: today's default (Δ vs
-baseline), and fix the sign mixing (done for "If it normalizes"; question 9 for
-the rest). Baseline seasons: the user chooses, with today's two options (the
+baseline), and fix the sign mixing (done for "If it normalizes"). Baseline seasons: the user chooses, with today's two options (the
 player page shares the choice). σ: small print, as mocked. Mobile: both.
 Neon: my call (section 4: no change now, re-check Dec 20). Nightly (question
 2): yes, the shots step is in the nightly. FG% Baseline (question 8): adjusted
@@ -445,16 +445,13 @@ for his mix of 2s and 3s. Flags: none, the real feature. League %: per area
 and per shot type, not for share. "Shot diet": renamed (decisions above).
 Card or page: a Shooting tab, my call.
 
-**Still open**
+Question 9 (Dec 8): players with two stats of opposite sign (e.g. FG% −8 and
+3P% +6) keep today's grouping: each player once, his stats together, placed by
+his biggest gap, even though his other row then sits on the wrong side of the
+list. The Form tab's z column keeps ranking by size, hot or cold alike
+("least likely to be luck first").
 
-9. **Players with two stats of opposite sign** (e.g. FG% −8 and 3P% +6): the
-   board groups a player's stats and places him by his biggest gap, so his
-   second row shows the other sign inside the wrong half of the list. Options:
-   one row per stat when sorting by a signed column (strict order; the name
-   repeats), or keep the groups (today, unchanged on this branch).
-   *Suggestion: one row per stat.* The Form tab's z column also ranks by size,
-   ignoring the sign, on purpose ("least likely to be luck first").
-   *Suggestion: keep that.*
+**Still open**: none.
 
 Closed: staging (its Neon branch has been archived since Nov 26); feature flags
 (none).
