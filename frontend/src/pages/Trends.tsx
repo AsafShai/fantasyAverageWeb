@@ -21,7 +21,7 @@ import { countingCategoriesOf, isGoodChange } from '../utils/categoryTrends'
 import { fantasyTeamOptionLabel } from '../myTeam/display'
 import {
   TABS, TAB_MODE, ALL_POSITIONS, BASELINE_OPTIONS, FORM_BASELINE_OPTIONS, OWNERSHIP_OPTIONS, WINDOW_OPTIONS,
-  MIN_SORT_VAL, USG_SORT_VAL, CAT_SORT_VAL, MAKES_LABEL, normalizeDelta, passesShared, sortRegressionGroups,
+  MIN_SORT_VAL, USG_SORT_VAL, CAT_SORT_VAL, MAKES_LABEL, NORMALIZES_COL, normalizeDelta, passesShared, sortRegressionGroups,
   type TabKey, type Ownership, type Filters,
 } from '../utils/trendsShared'
 import { useMyTeam } from '../context/MyTeamContext'
@@ -504,7 +504,7 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode }: 
                   <Th col="dev" label="Gap" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Window % minus baseline %. Negative = cold, positive = hot." />
                   <Th col="z" label="z" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="How unlikely the gap is to be luck. Above 1.5 = notable." />
                   <Th col="att" label="Att/g" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
-                  <Th col="impact" label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
+                  <Th col={NORMALIZES_COL} label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
                 </>
               ) : (
                 <>
@@ -512,7 +512,7 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode }: 
                   <Th col="base" label={`Baseline (${BASELINE_LABEL[baselineSeasons]})`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="What he shot before this season." />
                   <Th col="dev" label="Δ vs baseline" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Season% minus baseline%. Negative = cold, positive = hot." />
                   <Th col="att" label="Att/g" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
-                  <Th col="drift" label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
+                  <Th col={NORMALIZES_COL} label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
                 </>
               )}
               <th className="px-1.5 sm:px-3 py-2 text-left text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" title="Fantasy owner, or FA if unrostered">Owner</th>

@@ -115,10 +115,12 @@ export const REG_SORT_VAL: Record<string, (s: RegressionStatItem) => number | st
   base: s => s.baseline_pct,
   dev: s => s.dev,
   att: s => s.attempts_per_game,
-  drift: s => s.drift_score,
   z: s => Math.abs(s.z ?? 0),  // magnitude, so an ice-cold stretch ranks with a red-hot one
-  impact: s => normalizeDelta(s),
+  impact: s => normalizeDelta(s),  // the signed value "If it normalizes" shows: gains first, losses last
 }
+
+/** Sort key of the "If it normalizes" column on both shooting tabs (desktop and phone). */
+export const NORMALIZES_COL = 'impact'
 
 export const MAKES_LABEL: Record<RegressionStat, string> = { '3P%': '3PM', 'FT%': 'FTM', 'FG%': 'FGM' }
 

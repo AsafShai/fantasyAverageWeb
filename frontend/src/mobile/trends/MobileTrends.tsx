@@ -12,7 +12,7 @@ import type {
 } from '../../types/api'
 import {
   ALL_POSITIONS, BASELINE_OPTIONS, CAT_SORT_VAL, FORM_BASELINE_OPTIONS, MAKES_LABEL, MIN_SORT_VAL, OWNERSHIP_OPTIONS,
-  TABS, USG_SORT_VAL, WINDOW_OPTIONS, filterAndSort, normalizeDelta, passesShared, sortRegressionGroups,
+  NORMALIZES_COL, TABS, USG_SORT_VAL, WINDOW_OPTIONS, filterAndSort, normalizeDelta, passesShared, sortRegressionGroups,
   type CategoryRow, type Filters, type Ownership, type StatFilter, type TabKey,
 } from '../../utils/trendsShared'
 import {
@@ -260,7 +260,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       ...(isForm ? [{ ...sortable('z', 'Z', 'z-score'), cell: (r: ShootRow) => (r.stat.z === null ? '—' : signed(r.stat.z, 2)) } as Column<ShootRow>] : []),
       { ...sortable('att', 'ATT/G', 'Attempts per game'), cell: (r) => r.stat.attempts_per_game.toFixed(1) },
       {
-        ...sortable(isForm ? 'impact' : 'drift', 'IF IT NORMALIZES', 'Makes per game if it normalizes'),
+        ...sortable(NORMALIZES_COL, 'IF IT NORMALIZES', 'Makes per game if it normalizes'),
         cell: (r) => {
           const d = normalizeDelta(r.stat)
           return <span className={d >= 0 ? 'mr-tr-good' : 'mr-tr-bad'}>{signed(d, 2)} {MAKES_LABEL[r.stat.stat]}/g</span>
