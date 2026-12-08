@@ -276,6 +276,18 @@ def reset_box_store_and_data_generations():
     ranking_service.clear_range_reads()
 
 @pytest.fixture(autouse=True)
+def no_read_prewarm(monkeypatch):
+    """The jobs' cache refill (read_prewarm) reads through the real services:
+    off in unit tests, which fake the job's own database. test_read_prewarm
+    runs the real steps (imported before this patch)."""
+    from app.services import read_prewarm
+    read_prewarm.reset()
+    monkeypatch.setattr(read_prewarm, "_nightly_steps", list)
+    monkeypatch.setattr(read_prewarm, "_standings_steps", list)
+    yield
+    read_prewarm.reset()
+
+@pytest.fixture(autouse=True)
 def reset_injury_db_queue():
     """Injury report changes queued for the deferred DB flush are module state."""
     from app.services import db_service, injury_service

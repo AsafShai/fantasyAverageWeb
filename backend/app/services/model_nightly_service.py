@@ -363,6 +363,13 @@ class ModelNightlyService:
             release_memory("nightly catch-up: inference store prewarmed", logger)
         if final or _NEWLY_RECORDED_STATUSES.intersection(statuses.values()):
             await RosterStintsService().rebuild()
+        # Last: everything this run writes is written, and the database is
+        # still awake from it. Never fails the run.
+        try:
+            from app.services import read_prewarm
+            await read_prewarm.after_nightly()
+        except Exception as e:
+            logger.warning(f"Refilling the read caches after the nightly failed: {type(e).__name__}: {e}")
         return statuses
 
     async def _retry_unscored_surprises(self, statuses: dict[str, str], oldest: date) -> None:

@@ -944,6 +944,10 @@ class DataProvider:
                     # Each write bumps data_generation.STANDINGS itself, so
                     # readers caching these tables (TodayService) read them again.
                     await asyncio.gather(*tasks)
+                    # The Today page's movers and rank changes read what was
+                    # just written: read them now, while the database is awake.
+                    from app.services import read_prewarm
+                    read_prewarm.after_standings_in_background()
                 self._last_synced_period = completed_period
             except Exception as e:
                 self.logger.error(f"DB sync failed for scoring_period_id={scoring_period_id}: {type(e).__name__}: {e}", exc_info=True)

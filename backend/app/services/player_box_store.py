@@ -37,6 +37,7 @@ import polars as pl
 from app.config import settings
 from app.services.db_service import DBService, SEASON_BOX_PLAYER_COLS, SEASON_BOX_TEAM_COLS
 from app.utils import background_tasks, data_generation
+from app.utils.frames import records_frame
 from app.utils.memory import log_memory
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,14 @@ _LOG_PLAYER_COLS = (
     "fgm", "fga", "ftm", "fta", "plus_minus", "oreb", "dreb", "pf",
 )
 _LOG_CONTEXT_COLS = ("team_pts", "t_fga", "t_fta", "t_tov", "t_min", "opp_pts")
+# get_player_game_log's columns, in its SELECT order: (output name, source column).
+_GAME_LOG_COLS = (
+    ("player_name", "player_name"), ("game_date", "game_date"), ("matchup", "matchup"), ("p_min", "min"),
+    ("fgm", "fgm"), ("fga", "fga"), ("ftm", "ftm"), ("fta", "fta"), ("fg3m", "fg3m"), ("fg3a", "fg3a"),
+    ("pts", "pts"), ("reb", "reb"), ("ast", "ast"), ("stl", "stl"), ("blk", "blk"),
+    ("p_fga", "fga"), ("p_fta", "fta"), ("p_tov", "tov"),
+    ("t_fga", "t_fga"), ("t_fta", "t_fta"), ("t_tov", "t_tov"), ("t_min", "t_min"),
+)
 
 # After a failed read, the callers use the per-player SQL for this long before
 # the store is tried again, rather than every request retrying a season load.
@@ -137,15 +146,19 @@ class SeasonBoxStore:
     def _build_context(self) -> pl.DataFrame:
         """get_player_box_logs' three joins, per (team_id, game_id) of a player row:
         the team's own fs_team_games row (t), the team's minutes summed over all
-        its players' rows of the game (tm), and the other team's points (opp)."""
+        its players' rows of the game (tm), and the other team's points (opp).
+        ``_has_team`` says whether that team row exists: get_player_game_log
+        joins it with an inner join."""
         keys = self.players.select("team_id", "game_id").unique(maintain_order=True)
         if keys.is_empty():
             return pl.DataFrame(schema={"team_id": pl.Int64, "game_id": pl.String,
-                                        **{c: pl.Float64 for c in _LOG_CONTEXT_COLS}})
+                                        **{c: pl.Float64 for c in _LOG_CONTEXT_COLS},
+                                        "_has_team": pl.Boolean})
         own = self.teams.select(
             "team_id", "game_id",
             pl.col("pts").alias("team_pts"), pl.col("fga").alias("t_fga"),
             pl.col("fta").alias("t_fta"), pl.col("tov").alias("t_tov"),
+            pl.lit(True).alias("_has_team"),
         ).unique(["team_id", "game_id"], keep="first", maintain_order=True)
         team_min = self.players.group_by("team_id", "game_id").agg(
             pl.col("min").cast(pl.Float64).sum().alias("t_min"))
@@ -158,7 +171,8 @@ class SeasonBoxStore:
         return (keys.join(own, on=["team_id", "game_id"], how="left")
                 .join(team_min, on=["team_id", "game_id"], how="left")
                 .join(opp, on=["team_id", "game_id"], how="left")
-                .select("team_id", "game_id", *_LOG_CONTEXT_COLS))
+                .select("team_id", "game_id", *_LOG_CONTEXT_COLS,
+                        pl.col("_has_team").fill_null(False)))
 
     def merged(self, since: date, players: pl.DataFrame, teams: pl.DataFrame, generation: int) -> "SeasonBoxStore":
         """This store with every night from ``since`` on replaced by the rows just read."""
@@ -219,6 +233,35 @@ class SeasonBoxStore:
             line.update({c: r[c] for c in _LOG_CONTEXT_COLS})
             out.append(line)
         return out
+
+    def game_log(self, player_id: int, start: date, end: date) -> pl.DataFrame:
+        """DBService.get_player_game_log from memory: the games from ``start``
+        to ``end`` he played minutes in, oldest first, each with its team's
+        fs_team_games columns (a game without that row is left out, as the
+        SQL's inner join does) and the team's minutes summed over all its
+        players' rows of the game. Built the way the SQL's result is
+        (records_frame), so the frame is the same, dtypes included."""
+        rows = self._rows(player_id)
+        if rows is None:
+            return pl.DataFrame()
+        rows = (rows.filter(pl.col("game_date").is_between(start, end, closed="both") & (pl.col("min") > 0))
+                .join(self._context, on=["team_id", "game_id"], how="inner")
+                .filter(pl.col("_has_team"))
+                .sort(["game_date", "game_id"]))
+        records = [{out: r[src] for out, src in _GAME_LOG_COLS} for r in rows.iter_rows(named=True)]
+        return records_frame(records)
+
+    def team_minutes(self, team_id: int, dates: list[date]) -> list[dict]:
+        """DBService.fetch_team_player_b2b_minutes from memory: every row of the
+        team on those dates, DNPs (0 minutes) included. Unordered, like the SQL."""
+        if not dates or self.players.is_empty():
+            return []
+        rows = self.players.filter((pl.col("team_id") == int(team_id)) & pl.col("game_date").is_in(list(dates)))
+        return [
+            {"player_id": r["player_id"], "game_date": r["game_date"], "player_name": r["player_name"],
+             "min": None if r["min"] is None else float(r["min"])}
+            for r in rows.select("player_id", "game_date", "player_name", "min").iter_rows(named=True)
+        ]
 
 
 # -- the process-wide store --------------------------------------------------
@@ -337,3 +380,21 @@ async def player_box_logs(player_id: int, season: str, db: DBService) -> list[di
     if store is not None:
         return store.box_logs(player_id)
     return await db.get_player_box_logs(player_id, season)
+
+
+async def player_game_log(player_id: int, season: str, start: date, end: date, db: DBService) -> pl.DataFrame:
+    """get_player_game_log, from the store when it can be."""
+    store = await get_store(season, db)
+    if store is not None:
+        return store.game_log(player_id, start, end)
+    return await db.get_player_game_log(player_id, season, start, end)
+
+
+async def team_b2b_minutes(team_id: int, season: str, dates: list[date], db: DBService) -> list[dict]:
+    """fetch_team_player_b2b_minutes, from the store when it can be."""
+    if not dates:
+        return []
+    store = await get_store(season, db)
+    if store is not None:
+        return store.team_minutes(team_id, dates)
+    return await db.fetch_team_player_b2b_minutes(team_id, season, dates)
