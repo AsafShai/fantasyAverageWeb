@@ -14,7 +14,7 @@ import { useMyTeam } from '../context/MyTeamContext'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { FantasyTeamMenu } from '../components/playerRankings/FantasyTeamMenu'
 import { HideColumns } from '../components/playerRankings/HideColumns'
-import { rankingColumnGroups } from '../components/playerRankings/rankingColumns'
+import { rankingColumnGroups, setColumnsHidden } from '../components/playerRankings/rankingColumns'
 import { NbaTeamFilter } from '../components/playerRankings/NbaTeamFilter'
 import { matchesNbaTeam, parseNbaTeams } from '../components/playerRankings/nbaTeams'
 import ErrorMessage from '../components/ErrorMessage'
@@ -137,6 +137,9 @@ export default function PlayerRankings() {
   const columnShown = (id: string) => !hiddenColumnSet.has(id)
   const toggleColumn = (id: string) => {
     setHiddenColumns(current => current.includes(id) ? current.filter(column => column !== id) : [...current, id])
+  }
+  const setColumnGroupHidden = (ids: string[], hide: boolean) => {
+    setHiddenColumns(current => setColumnsHidden(current, ids, hide))
   }
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
@@ -349,6 +352,7 @@ export default function PlayerRankings() {
         columnGroups={columnGroups}
         hiddenColumns={hiddenColumnSet}
         onToggleColumn={toggleColumn}
+        onSetColumnsHidden={setColumnGroupHidden}
         onShowAllColumns={() => setHiddenColumns([])}
       />
     )
@@ -467,6 +471,7 @@ export default function PlayerRankings() {
           groups={columnGroups}
           hidden={hiddenColumnSet}
           onToggle={toggleColumn}
+          onSetHidden={setColumnGroupHidden}
           onShowAll={() => setHiddenColumns([])}
         />
 

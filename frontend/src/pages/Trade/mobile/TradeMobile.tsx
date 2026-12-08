@@ -83,7 +83,7 @@ export interface TradeMobileProps {
  * Trade Analyzer on a phone (mobile redesign, step 4). Same controls and data
  * as desktop; the two side columns become one card at a time behind a
  * Team A / Team B switch (kept in the URL as ?side=B), followed by the
- * comparison and a sticky Avg Z summary.
+ * period chips, the selected players and the comparison.
  */
 export function TradeMobile(props: TradeMobileProps) {
   const { tradeMode, viewMode, playerValue, equalPlayerValue, weightsAdjusted, weightKey, weights, tradeRanking, weightsPanel, selectedBoard } = props;
@@ -129,12 +129,6 @@ export function TradeMobile(props: TradeMobileProps) {
         value={tradeMode}
         onChange={props.setTradeMode}
         options={[{ value: 'team', label: '🔄 Team vs Team' }, { value: 'freeAgent', label: '🆓 Team vs Free Agents' }]}
-      />
-      <PeriodChips
-        value={props.timePeriod}
-        onChange={props.setTimePeriod}
-        customRange={props.customRange}
-        onCustomRangeChange={props.setCustomRange}
       />
       {weightsPanel}
       {!multi && (
@@ -276,6 +270,17 @@ export function TradeMobile(props: TradeMobileProps) {
           playerValue={playerValue}
         />
       )}
+
+      {/* The period sits with the results it changes, so trying another one needs no scroll back to the top. */}
+      <section className="mr-trade-period-bar" aria-label="Stats period">
+        <h2 className="mr-trade-h3">Stats period · {props.periodLabel}</h2>
+        <PeriodChips
+          value={props.timePeriod}
+          onChange={props.setTimePeriod}
+          customRange={props.customRange}
+          onCustomRangeChange={props.setCustomRange}
+        />
+      </section>
 
       {selectedBoard}
 

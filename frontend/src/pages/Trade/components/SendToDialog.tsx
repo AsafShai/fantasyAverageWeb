@@ -4,9 +4,11 @@ import { BottomSheet } from '../../../mobile/ui/BottomSheet'
 import { useMobileRedesign } from '../../../mobile/flag'
 
 /** Pick which other team a player is sent to. Phone uses a sheet; desktop a small dialog. */
-export function SendToDialog({ playerName, teams, onChoose, onCancel }: {
+export function SendToDialog({ playerName, teams, currentTeamId, onChoose, onCancel }: {
   playerName: string
   teams: Team[]
+  /** Where the player goes now, when moving one already in the deal. */
+  currentTeamId?: number | null
   onChoose: (teamId: number) => void
   onCancel: () => void
 }) {
@@ -18,11 +20,13 @@ export function SendToDialog({ playerName, teams, onChoose, onCancel }: {
           <button
             type="button"
             onClick={() => onChoose(team.team_id)}
+            aria-current={team.team_id === currentTeamId ? 'true' : undefined}
             className={mobile
-              ? 'w-full px-1 py-3 text-left text-base font-medium text-gray-900 dark:text-gray-100'
-              : 'w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-900 hover:bg-gray-50 dark:text-gray-100 dark:hover:bg-gray-700'}
+              ? 'flex w-full items-center justify-between gap-2 px-1 py-3 text-left text-base font-medium text-gray-900 dark:text-gray-100'
+              : 'flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-900 hover:bg-gray-50 dark:text-gray-100 dark:hover:bg-gray-700'}
           >
-            {team.team_name}
+            <span>{team.team_name}</span>
+            {team.team_id === currentTeamId && <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">Current ✓</span>}
           </button>
         </li>
       ))}

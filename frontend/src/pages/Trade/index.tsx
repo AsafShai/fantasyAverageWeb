@@ -298,6 +298,7 @@ export const Trade: React.FC = () => {
         <SendToDialog
           playerName={reroute.player.player_name}
           teams={sendToFor(reroute.fromTeamId)}
+          currentTeamId={destinationTeamId(sidesInDeal, destinations, reroute.fromTeamId, reroute.player)}
           onChoose={(teamId) => {
             setDestination(reroute.fromTeamId, reroute.player, teamId)
             setReroute(null)
@@ -325,11 +326,6 @@ export const Trade: React.FC = () => {
 
       {/* Mode Toggle */}
       <TradeModeToggle mode={tradeMode} onToggle={setTradeMode} />
-
-      {/* Time Period & Stats Toggles */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap justify-center items-start gap-4 mb-4">
-        <TimePeriodSelector value={timePeriod} onChange={setTimePeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
-      </div>
 
       <div className="mb-4">{weightsPanel}</div>
 
@@ -421,6 +417,12 @@ export const Trade: React.FC = () => {
         ))}
       </div>
 
+      {/* The period sits with the results it changes, so trying another one needs no scroll back to the top. */}
+      <section className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="Stats period">
+        <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">Stats period</h2>
+        <TimePeriodSelector value={timePeriod} onChange={setTimePeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
+      </section>
+
       {selectedBoard}
 
       {/* Trade Summary Panel */}
@@ -446,6 +448,7 @@ export const Trade: React.FC = () => {
         <SendToDialog
           playerName={reroute.player.player_name}
           teams={sendToFor(reroute.fromTeamId)}
+          currentTeamId={destinationTeamId(sidesInDeal, destinations, reroute.fromTeamId, reroute.player)}
           onChoose={(teamId) => {
             setDestination(reroute.fromTeamId, reroute.player, teamId)
             setReroute(null)

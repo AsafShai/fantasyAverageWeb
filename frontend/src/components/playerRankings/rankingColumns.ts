@@ -36,3 +36,9 @@ export function rankingColumnGroups(args: {
     { title: 'Z-scores', columns: categories.map(cat => ({ id: cat, label: `${label(cat)} z` })) },
   ]
 }
+
+/** Hides or shows every column in `ids` at once; other hidden columns stay as they were. */
+export function setColumnsHidden(current: readonly string[], ids: readonly string[], hide: boolean): string[] {
+  const rest = current.filter(id => !ids.includes(id))
+  return hide ? [...rest, ...ids] : rest
+}

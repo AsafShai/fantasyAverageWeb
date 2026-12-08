@@ -55,9 +55,10 @@ export function buildRankingsMobileColumns(p: RankingsColumnInput): Column<Ranke
       header: 'PLAYER',
       className: 'mr-pr-pin-name',
       align: 'left',
+      // A long name wraps (three lines at most) inside the pinned cell, so it and the × never run into the next column.
       cell: (row) => (
-        <span className="inline-flex flex-col items-start gap-0.5 min-w-0 max-w-full">
-          <span className="inline-flex items-center gap-1 min-w-0 max-w-full">
+        <span className="mr-pr-namecell">
+          <span className="mr-pr-nameline">
           {row.isAverage ? <b>Avg</b> : <PlayerNameLink name={row.ranked.player.player_name} playerId={row.ranked.player.player_id} className="mr-pr-name" />}
           {!row.isAverage && p.onRemove && (
             <button

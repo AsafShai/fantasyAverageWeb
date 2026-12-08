@@ -5,7 +5,7 @@ import { useMobileRedesign } from '../../../mobile/flag'
 import { DataTable, Segmented } from '../../../mobile/ui'
 import { RankingsTable } from '../../../components/playerRankings/RankingsTable'
 import { HideColumns } from '../../../components/playerRankings/HideColumns'
-import { rankingColumnGroups } from '../../../components/playerRankings/rankingColumns'
+import { rankingColumnGroups, setColumnsHidden } from '../../../components/playerRankings/rankingColumns'
 import { buildRankingsMobileColumns } from '../../../components/playerRankings/rankingsMobileColumns'
 import {
   fantasyTeamAbbrev,
@@ -146,13 +146,24 @@ export function TradeSelectedBoard({
   onEditDestination?: (player: Player) => void
 }) {
   const mobile = useMobileRedesign()
+  // Where the player is sent. Every layout shows it, and tapping it moves the player to another team.
   const nameNote = destinationLabel && onEditDestination
     ? (player: Player) => {
       const label = destinationLabel(player)
       if (!label) return null
       return (
-        <button type="button" onClick={() => onEditDestination(player)} className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-200">
-          → {label}
+        <button
+          type="button"
+          onClick={() => onEditDestination(player)}
+          aria-label={`Move ${player.player_name}, now going to ${label}`}
+          title="Move to another team"
+          className={mobile
+            ? 'mr-trade-move'
+            : 'inline-flex max-w-full items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600'}
+        >
+          <span aria-hidden="true">→</span>
+          <span className={mobile ? 'mr-trade-move-label' : 'min-w-0 truncate'}>{label}</span>
+          <span aria-hidden="true">▾</span>
         </button>
       )
     }
@@ -252,7 +263,6 @@ export function TradeSelectedBoard({
     </div>
   )
 
-  const playerNote = shown === 'receiving' ? undefined : nameNote
   const columnShown = (id: string) => !hiddenColumnSet.has(id)
   const columnGroups = rankingColumnGroups({
     categories,
@@ -273,7 +283,7 @@ export function TradeSelectedBoard({
         minutesText,
         rawText,
         onRemove: removeFor,
-        nameNote: playerNote,
+        nameNote,
         hiddenColumns: hiddenColumnSet,
       })}
       rows={rows}
@@ -298,7 +308,7 @@ export function TradeSelectedBoard({
       fantasyAbbrev={fantasyAbbrev}
       isMyTeam={isMyTeam}
       onRemove={removeFor}
-      nameNote={playerNote}
+      nameNote={nameNote}
       columnShown={columnShown}
     />
   )
@@ -309,6 +319,7 @@ export function TradeSelectedBoard({
         groups={columnGroups}
         hidden={hiddenColumnSet}
         onToggle={toggleColumn}
+        onSetHidden={(ids, hide) => setHiddenColumns(current => setColumnsHidden(current, ids, hide))}
         onShowAll={() => setHiddenColumns([])}
       />
       <div className={mobile ? 'mr-trade-board-head' : 'mb-2 mt-3 flex items-center justify-between gap-3'}>

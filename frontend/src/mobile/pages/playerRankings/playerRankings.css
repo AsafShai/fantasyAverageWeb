@@ -135,6 +135,14 @@
   .pr-columns-hint, .pr-col-showall { grid-column: 1 / -1; }
 }
 .pr-col-group { display: flex; flex-direction: column; gap: 6px; }
+.pr-col-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.pr-col-groupbtn {
+  min-height: 28px; padding: 0 10px; border: 1px solid var(--mr-border); border-radius: 999px;
+  background: transparent; color: var(--mr-primary); font-size: 12px; font-weight: 700; cursor: pointer;
+  white-space: nowrap;
+}
+.pr-col-groupbtn:hover { background: var(--mr-sunken); }
+.pr-col-groupbtn:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
 .pr-col-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .pr-col-chip {
   min-height: 32px; padding: 0 12px; border: 1px solid var(--mr-border); border-radius: 999px;
@@ -173,9 +181,17 @@
   position: sticky; z-index: 1; background: var(--mr-card);
 }
 .mr-pr-table .mr-pr-pin-rank { left: 0; width: 44px; min-width: 44px; max-width: 44px; }
+/* Fixed width so short names stay on one line; long names wrap inside it rather than run under the next column. */
 .mr-pr-table .mr-pr-pin-name {
-  left: 44px; max-width: 148px; text-align: left;
-  box-shadow: 1px 0 0 var(--mr-divider);
+  left: 44px; width: 148px; min-width: 148px; max-width: 148px; text-align: left;
+  white-space: normal; box-shadow: 1px 0 0 var(--mr-divider);
+}
+.mr-pr-namecell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; max-width: 100%; }
+.mr-pr-nameline { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.mr-pr-nameline > * { flex-shrink: 0; }
+.mr-pr-nameline > .mr-pr-name {
+  flex-shrink: 1; min-width: 0; line-height: 1.25; overflow-wrap: break-word;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
 }
 .mr-pr-table thead th.mr-pr-pin-rank,
 .mr-pr-table thead th.mr-pr-pin-name { z-index: 3; background: var(--mr-table-head); }
