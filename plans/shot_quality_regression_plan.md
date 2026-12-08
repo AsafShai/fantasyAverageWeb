@@ -392,7 +392,10 @@ in a quiet stretch is served from memory, so that saving is a guess (perhaps
   seasons / last season only, as on the board) and 3 tiles (FG%, FT%, 3P%:
   season % vs Baseline, with the normal range). Phase 2 adds shot quality vs
   shot-making, the FG% drop split (diet vs accuracy), threes by type, the shot
-  chart and zones.
+  chart, and an area list (rim, short mid, long mid, corner 3, above-break 3)
+  with both seasons on two lines: share of his shots, FG%, made/attempted and
+  makes a game (Dec 8). All from `player_shot_quality`'s per-area counts and
+  games played; nothing new to store.
 - **Trends → Shooting · Season**, upgraded in place: Baseline and Δ vs
   baseline as today, the luck test drawn as a small picture ("How unusual",
   new), shot-making (phase 2), "If it normalizes" (unchanged) and owner.

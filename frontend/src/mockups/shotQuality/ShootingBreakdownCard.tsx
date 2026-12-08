@@ -4,14 +4,14 @@
 // the season so far and doesn't forecast. Pictures and plain words first; σ and the
 // definitions sit in small print and tooltips. Baseline is the site's Baseline, with the
 // board's two choices. Sample data only.
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { FoldTitle } from '../../components/FoldTitle'
 import InfoTip from '../../components/InfoTip'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
-import { DeltaPill, RangeLegend, RangeStrip } from './bits'
+import { RangeLegend, RangeStrip } from './bits'
 import ShotChart from './ShotChart'
 import { luckSigma, signed, verdict } from './format'
-import { BASELINE_CHOICES, NAW, NAW_QUALITY, NAW_THREES, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF } from './sampleData'
+import { BASELINE_CHOICES, NAW, NAW_GAMES, NAW_QUALITY, NAW_THREES, NAW_TILES, NAW_ZONES, SAMPLE_AS_OF } from './sampleData'
 
 type Tile = (typeof NAW_TILES)[number]
 
@@ -99,28 +99,53 @@ function ThreeTypeRow({ t }: { t: (typeof NAW_THREES)[number] }) {
   )
 }
 
+const ZONE_GRID = 'grid grid-cols-[4.5rem_minmax(0,1fr)_3.25rem_4.25rem_2.5rem] sm:grid-cols-[6rem_minmax(0,1fr)_3.5rem_4.5rem_3rem] gap-x-2 sm:gap-x-3 items-center'
+
+/** Column names for the area list: where he shoots (share), how well (FG%), how many go in. */
+function ZoneHeader() {
+  const h = 'text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 whitespace-nowrap'
+  return (
+    <div className={`${ZONE_GRID} pb-1 border-b border-gray-200 dark:border-gray-700`}>
+      <span />
+      <span className={h}><span className="sm:hidden">Share</span><span className="hidden sm:inline">Share of shots</span></span>
+      <span className={`${h} text-right`}>FG%</span>
+      <span className={`${h} text-right`}>Made/att</span>
+      <span className={`${h} text-right`} title="Makes a game in this area">A game</span>
+    </div>
+  )
+}
+
+/** One area, two lines: last season (grey) over this season (blue), the numbers lined up under each other. */
 function ZoneRow({ z }: { z: (typeof NAW_ZONES)[number] }) {
   const max = 42
+  const d = z.fg[1] - z.fg[0]
+  const line = (i: 0 | 1) => {
+    const now = i === 1
+    const num = now ? 'text-gray-900 dark:text-gray-100 font-semibold' : 'text-gray-400 dark:text-gray-500'
+    return (
+      <Fragment key={i}>
+        <div className="flex items-center gap-2 min-w-0">
+          <div className={`h-2 rounded-sm ${now ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`} style={{ width: `${(z.share[i] / max) * 100}%` }} />
+          <span className={`text-[10px] tabular-nums ${now ? 'text-gray-600 dark:text-gray-300' : 'text-gray-400 dark:text-gray-500'}`}>{z.share[i]}%</span>
+        </div>
+        <span className={`text-right text-xs tabular-nums whitespace-nowrap ${num}`}>
+          {z.fg[i].toFixed(1)}
+          {now && <span className={`ml-0.5 text-[10px] ${d >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{d >= 0 ? '▲' : '▼'}</span>}
+        </span>
+        <span className={`text-right text-xs tabular-nums ${num}`}>{z.made[i]}/{z.att[i]}</span>
+        <span className={`text-right text-xs tabular-nums ${num}`}>{(z.made[i] / NAW_GAMES[i]).toFixed(1)}</span>
+      </Fragment>
+    )
+  }
   return (
-    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_7.5rem] items-center gap-3 py-1.5 border-b border-gray-100 dark:border-gray-800">
-      <div className="text-xs">
+    <div className={`${ZONE_GRID} gap-y-0.5 py-1.5 border-b border-gray-100 dark:border-gray-800`}
+      aria-label={`${z.zone}: share of shots ${z.share[0]}% to ${z.share[1]}%, FG% ${z.fg[0]} to ${z.fg[1]}, made ${z.made[0]} of ${z.att[0]} then ${z.made[1]} of ${z.att[1]}`}>
+      <div className="row-span-2 text-xs">
         <div className="font-semibold text-gray-700 dark:text-gray-200">{z.zone}</div>
         {z.sub && <div className="text-[10px] text-gray-400 dark:text-gray-500">{z.sub}</div>}
       </div>
-      <div className="space-y-1" aria-label={`${z.zone} share of shots ${z.share[0]}% to ${z.share[1]}%`}>
-        <div className="flex items-center gap-2">
-          <div className="h-2 rounded-sm bg-gray-300 dark:bg-gray-600" style={{ width: `${(z.share[0] / max) * 100}%` }} />
-          <span className="text-[10px] tabular-nums text-gray-400 dark:text-gray-500">{z.share[0]}%</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="h-2 rounded-sm bg-blue-500" style={{ width: `${(z.share[1] / max) * 100}%` }} />
-          <span className="text-[10px] tabular-nums text-gray-600 dark:text-gray-300">{z.share[1]}%</span>
-        </div>
-      </div>
-      <div className="text-right text-xs tabular-nums">
-        <div className="text-gray-400 dark:text-gray-500">{z.fg[0]}% → <span className="text-gray-900 dark:text-gray-100 font-semibold">{z.fg[1]}%</span></div>
-        <div className="mt-0.5"><DeltaPill value={z.fg[1] - z.fg[0]} unit="" /></div>
-      </div>
+      {line(0)}
+      {line(1)}
     </div>
   )
 }
@@ -209,7 +234,8 @@ export default function ShootingBreakdownCard() {
             <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1">Where he shoots, {q.thisSeason}</h3>
             <ShotChart />
             <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mt-5 mb-1">Shot diet vs last season</h3>
-            <SeasonKey extra="share of shots · FG%" />
+            <SeasonKey extra={`${NAW_GAMES[0]} and ${NAW_GAMES[1]} games`} />
+            <ZoneHeader />
             {NAW_ZONES.map(z => <ZoneRow key={z.zone} z={z} />)}
           </div>
         </div>

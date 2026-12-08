@@ -112,14 +112,17 @@ export const NAW_QUALITY = {
 }
 
 /** Zone diet and accuracy, 2025-26 vs 2026-27 (share of FGA, FG%), from ESPN shot coordinates.
- *  `league` is the league's 2026-27 FG% in the zone; `made` is his makes this season. */
+ *  `league` is the league's 2026-27 FG% in the zone; `made` and `att` are [last season, this season]. */
 export const NAW_ZONES = [
-  { key: 'rim', zone: 'Rim', sub: '≤ 3 ft', share: [24.5, 22.0], fg: [61.1, 57.7], att: [293, 78], made: 45, league: 67.0 },
-  { key: 'smr', zone: 'Short mid', sub: '4–13 ft', share: [16.2, 14.4], fg: [41.8, 35.3], att: [194, 51], made: 18, league: 43.4 },
-  { key: 'lmr', zone: 'Long mid', sub: '14 ft – arc', share: [6.7, 5.9], fg: [45.0, 47.6], att: [80, 21], made: 10, league: 40.1 },
-  { key: 'c3', zone: 'Corner 3', sub: '', share: [14.4, 18.4], fg: [48.3, 33.8], att: [172, 65], made: 22, league: 36.4 },
-  { key: 'ab3', zone: 'Above-break 3', sub: '', share: [38.2, 39.3], fg: [36.8, 33.1], att: [457, 139], made: 46, league: 34.8 },
+  { key: 'rim', zone: 'Rim', sub: '≤ 3 ft', share: [24.5, 22.0], fg: [61.1, 57.7], att: [293, 78], made: [179, 45], league: 67.0 },
+  { key: 'smr', zone: 'Short mid', sub: '4–13 ft', share: [16.2, 14.4], fg: [41.8, 35.3], att: [194, 51], made: [81, 18], league: 43.4 },
+  { key: 'lmr', zone: 'Long mid', sub: '14 ft – arc', share: [6.7, 5.9], fg: [45.0, 47.6], att: [80, 21], made: [36, 10], league: 40.1 },
+  { key: 'c3', zone: 'Corner 3', sub: '', share: [14.4, 18.4], fg: [48.3, 33.8], att: [172, 65], made: [83, 22], league: 36.4 },
+  { key: 'ab3', zone: 'Above-break 3', sub: '', share: [38.2, 39.3], fg: [36.8, 33.1], att: [457, 139], made: [168, 46], league: 34.8 },
 ] as const
+
+/** Games in each season of the zone numbers above: [last season, this season]. */
+export const NAW_GAMES = [78, 21] as const
 
 /** His 2026-27 shots for the chart: [x ft, y ft from the hoop, made], ESPN coordinates.
  *  `corners` = [makes, attempts] in the left and right corner. */

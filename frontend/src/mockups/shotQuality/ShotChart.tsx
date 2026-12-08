@@ -36,7 +36,7 @@ export default function ShotChart() {
   const z = Object.fromEntries(NAW_ZONES.map(r => [r.key, r])) as Record<ZoneKey, (typeof NAW_ZONES)[number]>
   const diff = (k: ZoneKey) => z[k].fg[1] - z[k].league
   const label = (k: ZoneKey) => `${z[k].fg[1].toFixed(0)}%`
-  const sub = (k: ZoneKey) => `${z[k].made}/${z[k].att[1]}`
+  const sub = (k: ZoneKey) => `${z[k].made[1]}/${z[k].att[1]}`
   const lineCls = 'fill-none stroke-gray-400/80 dark:stroke-gray-500'
   const textCls = 'fill-gray-900 dark:fill-gray-50 text-[19px] font-bold'
   const subCls = 'fill-gray-600 dark:fill-gray-300 text-[13px] font-medium'
