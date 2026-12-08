@@ -27,6 +27,8 @@
 }
 .share-card--wide { width: 500px; }
 .share-card--wide.share-card--xwide { width: 680px; }
+.share-card.share-card--across-2 { width: 980px; }
+.share-card.share-card--across-3 { width: 1440px; }
 .share-card--dark {
   --sc-bg: #111827;
   --sc-fg: #f3f4f6;

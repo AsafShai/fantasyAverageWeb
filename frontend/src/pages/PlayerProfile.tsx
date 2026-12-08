@@ -344,7 +344,7 @@ const PlayerProfileDesktop = () => {
       <PlayerNextGameCard playerId={playerId} />
 
       {/* the whole season game by game: the longest section, and not tied to the time frame */}
-      <PlayerGameLog playerId={playerId} />
+      <PlayerGameLog playerId={playerId} playerName={bio.display_name} />
       </>)}
 
       {tab === 'history' && (

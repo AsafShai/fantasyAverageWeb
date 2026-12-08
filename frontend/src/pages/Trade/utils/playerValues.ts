@@ -4,6 +4,7 @@ import {
   scoreAgainstPool,
   DEFAULT_CATEGORIES,
   type RankingCategory,
+  type RankedPlayer,
 } from '../../../utils/playerRankings';
 
 /** A player's place among every player over the same dates, scored the way
@@ -37,7 +38,7 @@ export function buildTradeRankingContext(
   categories: RankingCategory[] = DEFAULT_CATEGORIES,
   reverseCategories: Set<RankingCategory> = new Set(),
   weights: Record<RankingCategory, number> = Object.fromEntries(categories.map(c => [c, 1])),
-): TradeRankingContext & { values: Map<string, PlayerValue> } {
+): TradeRankingContext & { values: Map<string, PlayerValue>; ranked: RankedPlayer[] } {
   const pool = rankingPool(players);
   const ranked = computePlayerRankings(
     pool, { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }, categories, reverseCategories,
@@ -46,7 +47,7 @@ export function buildTradeRankingContext(
   const values = ranked.length === 0
     ? new Map<string, PlayerValue>()
     : computePlayerValuesFromRanked(pool, ranked, referencePool, weights, categories, reverseCategories);
-  return { referencePool, categories, reverseCategories, values };
+  return { referencePool, categories, reverseCategories, values, ranked };
 }
 
 function computePlayerValuesFromRanked(

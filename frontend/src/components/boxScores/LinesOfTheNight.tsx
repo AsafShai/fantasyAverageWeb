@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import PlayerNameLink from '../PlayerNameLink'
+import { PlayerHeadshot } from '../PlayerHeadshot'
+import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { ShareCardButton } from '../share/ShareCardButton'
 import { LinesOfTheNightShareCard } from '../share/LinesOfTheNightShareCard'
 import { FantasyTeamTag, LiveMark, OnCourtMark, ZValue } from './BoxScorePanel'
+import { ZScoreButton, type ZScoreSource } from './ZScoreBreakdown'
 import { lineSummary } from './linesOfTheNightFormat'
 import type { SlatePlayerValue } from '../../types/boxScore'
 
@@ -36,6 +39,7 @@ export default function LinesOfTheNight({
   inProgress = false,
   dateLabel,
   games,
+  zSource,
 }: {
   players: SlatePlayerValue[]
   spoilerGuard: boolean
@@ -43,6 +47,7 @@ export default function LinesOfTheNight({
   inProgress?: boolean
   dateLabel: string
   games: number
+  zSource?: ZScoreSource
 }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<NightTab>('lines')
@@ -132,9 +137,12 @@ export default function LinesOfTheNight({
                   <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-amber-600 dark:text-amber-400">
                     {index + 1}
                   </span>
-                  {player.team_logo
-                    ? <img src={player.team_logo} alt="" className="h-7 w-7 shrink-0 object-contain" />
-                    : <span className="h-7 w-7 shrink-0" />}
+                  <PlayerHeadshot
+                    playerId={player.player_id}
+                    size={36}
+                    loading="eager"
+                    teamLogo={player.team_abbr ? nbaTeamLogoUrl(player.team_abbr, 64) : player.team_logo || undefined}
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                       <PlayerNameLink
@@ -155,7 +163,18 @@ export default function LinesOfTheNight({
                   </div>
                   <div className="shrink-0 text-right">
                     <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Z</p>
-                    <p className="text-base tabular-nums"><ZValue z={player.z} /></p>
+                    <div className="text-base tabular-nums">
+                      {zSource ? (
+                        <ZScoreButton
+                          z={player.z}
+                          name={player.name}
+                          playerId={player.player_id}
+                          live={player.game_status === 'live'}
+                          stats={player.stats}
+                          source={zSource}
+                        />
+                      ) : <ZValue z={player.z} />}
+                    </div>
                   </div>
                 </li>
               ))}
