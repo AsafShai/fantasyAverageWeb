@@ -9,13 +9,14 @@ import {
 } from '../store/api/fantasyApi';
 import type { Team, TeamDetail, Player, TimePeriod, CustomDateRange } from '../types/api';
 import type { TradeMode } from './useTradeState';
-import { DEFAULT_CATEGORIES, effectiveRankingWeights, weightsDifferFromEven, type RankingCategory } from '../utils/playerRankings';
+import { DEFAULT_CATEGORIES, effectiveRankingWeights, weightsDifferFromEven, type RankingCategory, type RankedPlayer } from '../utils/playerRankings';
 import {
   buildTradeRankingContext,
   playerValueLookup,
   type PlayerValueLookup,
   type TradeRankingContext,
 } from '../pages/Trade/utils/playerValues';
+import { rankedByPlayer } from '../components/playerRankings/rankingsTableShared';
 import { categoryRanksByTeam, periodRankWindow } from '../pages/Trade/utils/periodTeamRanks';
 import { pendingIncomingByTeam } from '../pages/Trade/utils/pendingIncoming';
 
@@ -50,11 +51,19 @@ interface UseTradeDataReturn {
   /** True when any category weight is not 1. */
   weightsAdjusted: boolean;
 
+  /** Weighted ranking rows for the selected-player table, keyed like player values. */
+  rankedByKey: Map<string, RankedPlayer>;
+  /** Equal-weight rows, for the Gain columns. */
+  equalRankedByKey: Map<string, RankedPlayer>;
+
   /** Reference pool and categories for bundle per-category Z scores. */
   tradeRanking: TradeRankingContext;
 
   /** Players each team is about to receive in a pending trade, keyed by team id. */
   pendingIncoming: Map<number, Player[]>;
+
+  /** Category ranks for a non-season window, keyed by team id. Null during the season. */
+  periodRanks: Map<number, Record<string, number>> | null;
 }
 
 function withoutNoDataPlayers(team: TeamDetail | undefined): TeamDetail | undefined {
@@ -149,6 +158,15 @@ export const useTradeData = (
     [tradeRankingBundle.equal.values],
   );
 
+  const rankedByKey = useMemo(
+    () => rankedByPlayer(tradeRankingBundle.weighted.ranked),
+    [tradeRankingBundle.weighted.ranked],
+  );
+  const equalRankedByKey = useMemo(
+    () => rankedByPlayer(tradeRankingBundle.equal.ranked),
+    [tradeRankingBundle.equal.ranked],
+  );
+
   const pendingIncoming = useMemo(
     () => pendingIncomingByTeam(activity?.pending_trades, allPlayersData?.players ?? []),
     [activity?.pending_trades, allPlayersData?.players],
@@ -178,7 +196,10 @@ export const useTradeData = (
     playerValue,
     equalPlayerValue,
     weightsAdjusted: tradeRankingBundle.adjusted,
+    rankedByKey,
+    equalRankedByKey,
     tradeRanking,
     pendingIncoming,
+    periodRanks,
   };
 };

@@ -8,6 +8,9 @@ import type { PlayerValueLookup, TradeRankingContext } from '../utils/playerValu
 import { PeriodChips } from './PeriodChips';
 import { FreeAgentSideCard, TeamSideCard } from './TradeSideCard';
 import { TradeComparisonCard } from './TradeComparisonCard';
+import { AddTeamControl } from '../components/AddTeamControl';
+import { ExtraTeamColumn } from '../components/ExtraTeamColumn';
+import type { DealSide } from '../utils/multiTeam';
 import type { ViewMode } from './format';
 import './trade-mobile.css';
 
@@ -60,6 +63,20 @@ export interface TradeMobileProps {
   weights?: Record<string, number>;
   tradeRanking?: TradeRankingContext;
   weightsPanel?: ReactNode;
+  selectedBoard?: ReactNode;
+  extraTeams?: Team[];
+  extraPlayers?: Record<number, Player[]>;
+  sendToFor?: (fromTeamId: number) => Team[];
+  onAddTeam?: (team: Team) => void;
+  onRemoveTeam?: (teamId: number) => void;
+  onReplaceTeam?: (fromId: number, team: Team) => void;
+  onSelectForTeam?: (teamId: number, player: Player, destinationTeamId?: number) => void;
+  onRemoveForTeam?: (teamId: number, player: Player) => void;
+  teamsAvailable?: Team[];
+  pendingFor?: (teamId: number) => Player[];
+  periodRanks?: Map<number, Record<string, number>> | null;
+  extraSides?: DealSide[];
+  destinations?: Record<string, number>;
 }
 
 /**
@@ -69,7 +86,7 @@ export interface TradeMobileProps {
  * comparison and a sticky Avg Z summary.
  */
 export function TradeMobile(props: TradeMobileProps) {
-  const { tradeMode, viewMode, playerValue, equalPlayerValue, weightsAdjusted, weightKey, weights, tradeRanking, weightsPanel } = props;
+  const { tradeMode, viewMode, playerValue, equalPlayerValue, weightsAdjusted, weightKey, weights, tradeRanking, weightsPanel, selectedBoard } = props;
   const [{ side }, setUrl] = useUrlState(SIDE_SCHEMA);
   useEffect(() => { ensureMobileFonts(); }, []);
 
@@ -88,7 +105,10 @@ export function TradeMobile(props: TradeMobileProps) {
     weightKey,
     weights,
     tradeRanking,
+    extraSides: props.extraSides,
+    destinations: props.destinations,
   };
+  const multi = isTeam && (props.extraTeams?.length ?? 0) > 0;
   const countA = props.selectedA.length;
   const countB = isTeam ? props.selectedB.length : props.selectedFreeAgents.length;
   const withCount = (label: string, n: number) => (n > 0 ? `${label} (${n})` : label);
@@ -117,6 +137,7 @@ export function TradeMobile(props: TradeMobileProps) {
         onCustomRangeChange={props.setCustomRange}
       />
       {weightsPanel}
+      {!multi && (
       <Segmented
         label="Side"
         value={side}
@@ -126,8 +147,82 @@ export function TradeMobile(props: TradeMobileProps) {
           { value: 'B', label: withCount(isTeam ? 'Team B' : 'Free Agents', countB) },
         ]}
       />
+      )}
 
-      {side === 'A' ? (
+      {isTeam && props.teamA && props.teamB && (
+        <div className="flex justify-end">
+          <AddTeamControl teams={props.teamsAvailable ?? []} onAdd={team => props.onAddTeam?.(team)} />
+        </div>
+      )}
+
+      {multi ? (
+        <>
+          <TeamSideCard
+            sideId="A"
+            title="Team A"
+            teams={props.teams}
+            selectedTeam={props.teamA}
+            onTeamChange={props.onTeamAChange}
+            players={props.teamAPlayers}
+            pendingKeys={props.teamAPendingKeys}
+            selectedPlayers={props.selectedA}
+            onPlayerSelect={props.onPlayerASelect}
+            onPlayerRemove={props.onPlayerARemove}
+            isLoadingTeams={props.isLoadingTeams}
+            isLoadingPlayers={props.isFetchingTeamA}
+            teamsError={props.teamsError}
+            playersError={props.teamAError}
+            viewMode={viewMode}
+            playerValue={playerValue}
+            categoryRanks={props.teamARanks}
+            periodLabel={props.periodLabel}
+            sendToTeams={props.teamA ? props.sendToFor?.(props.teamA.team_id) : []}
+          />
+          <TeamSideCard
+            sideId="B"
+            title="Team B"
+            teams={props.teams}
+            selectedTeam={props.teamB}
+            onTeamChange={props.onTeamBChange}
+            players={props.teamBPlayers}
+            pendingKeys={props.teamBPendingKeys}
+            selectedPlayers={props.selectedB}
+            onPlayerSelect={props.onPlayerBSelect}
+            onPlayerRemove={props.onPlayerBRemove}
+            isLoadingTeams={props.isLoadingTeams}
+            isLoadingPlayers={props.isFetchingTeamB}
+            teamsError={props.teamsError}
+            playersError={props.teamBError}
+            viewMode={viewMode}
+            playerValue={playerValue}
+            categoryRanks={props.teamBRanks}
+            periodLabel={props.periodLabel}
+            sendToTeams={props.teamB ? props.sendToFor?.(props.teamB.team_id) : []}
+          />
+          {props.extraTeams?.map((team, index) => (
+            <ExtraTeamColumn
+              key={team.team_id}
+              title={`Team ${String.fromCharCode(67 + index)}`}
+              team={team}
+              timePeriod={props.timePeriod}
+              customRange={props.customRange}
+              viewMode={viewMode}
+              teams={[team, ...(props.teamsAvailable ?? [])]}
+              selectedPlayers={props.extraPlayers?.[team.team_id] ?? []}
+              onPlayerSelect={(player, destinationTeamId) => props.onSelectForTeam?.(team.team_id, player, destinationTeamId)}
+              onPlayerRemove={(player) => props.onRemoveForTeam?.(team.team_id, player)}
+              onTeamChange={(next) => props.onReplaceTeam?.(team.team_id, next)}
+              onRemoveTeam={() => props.onRemoveTeam?.(team.team_id)}
+              sendToTeams={props.sendToFor?.(team.team_id) ?? []}
+              pendingIncoming={props.pendingFor?.(team.team_id) ?? []}
+              periodRanks={props.periodRanks?.get(team.team_id)}
+              periodLabel={props.periodLabel}
+              playerValue={playerValue}
+              mobile
+            />
+          ))}
+        </>
+      ) : side === 'A' ? (
         <TeamSideCard
           sideId="A"
           title={isTeam ? 'Team A' : 'Your Team'}
@@ -181,6 +276,8 @@ export function TradeMobile(props: TradeMobileProps) {
           playerValue={playerValue}
         />
       )}
+
+      {selectedBoard}
 
       <TradeComparisonCard {...comparison} setViewMode={props.setViewMode} />
     </div>

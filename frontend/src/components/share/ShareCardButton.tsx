@@ -74,7 +74,9 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(false)
   const [highlightMyTeam, setHighlightMyTeam] = usePersistedState('share.highlightMyTeam', false)
-  const [useAdjustedWeights, setUseAdjustedWeights] = usePersistedState('share.tradeAdjustedWeights', true)
+  // On by default, so a share taken after moving the sliders includes the
+  // adjusted-weights section. Unchecking it builds the equal-weight image.
+  const [useAdjustedWeights, setUseAdjustedWeights] = usePersistedState('share.tradeAdjustedWeightsOn', true)
   const [message, setMessage] = useState<string | null>(null)
   const [zoomed, setZoomed] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)

@@ -1,16 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Player } from '../../../types/api';
+import type { Player, Team } from '../../../types/api';
 import { PlayerHeadshot } from '../../../components/PlayerHeadshot';
 import { formatStatValue } from '../utils/tradeCalculations';
 import { isTradePending } from '../utils/pendingIncoming';
+import { SendToDialog } from './SendToDialog';
 
 interface PlayerDropdownProps {
   players: Player[];
   selectedPlayers: Player[];
-  onPlayerSelect: (player: Player) => void;
+  onPlayerSelect: (player: Player, destinationTeamId?: number) => void;
   viewMode: 'totals' | 'averages';
   /** Players this team is about to receive. Their names carry "(trade pending)". */
   pendingKeys?: ReadonlySet<string>;
+  /** Other teams in a 3+ deal. Choosing one is required before the player is added. */
+  sendToTeams?: Team[];
 }
 
 export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
@@ -19,9 +22,11 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
   onPlayerSelect,
   viewMode,
   pendingKeys,
+  sendToTeams,
 }) => {
   const [selectedPlayerId, setSelectedPlayerId] = useState('');
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<Player | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const availablePlayers = players.filter(
@@ -47,6 +52,10 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
 
   const handleAddPlayer = () => {
     if (!chosen) return;
+    if (sendToTeams && sendToTeams.length > 0) {
+      setPending(chosen);
+      return;
+    }
     onPlayerSelect(chosen);
     setSelectedPlayerId('');
   };
@@ -75,7 +84,7 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
 
   return (
     <div className="flex gap-2 items-center">
-      <div ref={rootRef} className="relative z-20 flex-1 min-w-0">
+      <div ref={rootRef} className={`relative flex-1 min-w-0 ${open ? 'z-40' : ''}`}>
         <button
           type="button"
           aria-haspopup="listbox"
@@ -93,7 +102,7 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
           <ul
             role="listbox"
             aria-label="Add Players"
-            className="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-gray-300 bg-white shadow-lg"
+            className="absolute z-40 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-gray-300 bg-white shadow-lg"
           >
             {availablePlayers.map(player => {
               const selected = player.player_name === selectedPlayerId;
@@ -129,6 +138,18 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
       >
         Add
       </button>
+      {pending && sendToTeams && sendToTeams.length > 0 && (
+        <SendToDialog
+          playerName={pending.player_name}
+          teams={sendToTeams}
+          onChoose={(teamId) => {
+            onPlayerSelect(pending, teamId);
+            setPending(null);
+            setSelectedPlayerId('');
+          }}
+          onCancel={() => setPending(null)}
+        />
+      )}
     </div>
   );
 };

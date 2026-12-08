@@ -15,6 +15,7 @@ import { rankTone, signedZ } from '../../../components/activity/stintValue';
 import type { PlayerValue, PlayerValueLookup } from '../utils/playerValues';
 import { displayStats, formatMobileStat, STAT_FIELDS, type ViewMode } from './format';
 import { isTradePending } from '../utils/pendingIncoming';
+import { SendToDialog } from '../components/SendToDialog';
 
 function useDarkMode() {
   const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
@@ -111,7 +112,7 @@ interface TeamSideProps {
   onTeamChange: (team: Team | null) => void;
   players: Player[];
   selectedPlayers: Player[];
-  onPlayerSelect: (player: Player) => void;
+  onPlayerSelect: (player: Player, destinationTeamId?: number) => void;
   onPlayerRemove: (player: Player) => void;
   isLoadingTeams: boolean;
   isLoadingPlayers: boolean;
@@ -123,14 +124,20 @@ interface TeamSideProps {
   /** The time period the ranks cover, e.g. "Last 7 days". */
   periodLabel?: string;
   pendingKeys?: ReadonlySet<string>;
+  /** Other teams, when the deal has three or more. */
+  sendToTeams?: Team[];
+  locked?: boolean;
+  onRemoveTeam?: () => void;
 }
 
 /** One trade side with a fantasy team: team picker, rankings, player picker, cards. */
 export function TeamSideCard(props: TeamSideProps) {
   const {
-    title, sideId, teams, selectedTeam, onTeamChange, players, selectedPlayers, onPlayerSelect, onPlayerRemove,
-    isLoadingTeams, isLoadingPlayers, teamsError, playersError, viewMode, playerValue, categoryRanks, periodLabel, pendingKeys,
+    title, sideId, teams, selectedTeam, onTeamChange, players, selectedPlayers, onPlayerSelect,
+    isLoadingTeams, isLoadingPlayers, teamsError, playersError, viewMode, categoryRanks, periodLabel, pendingKeys,
+    sendToTeams, onRemoveTeam,
   } = props;
+  const [pending, setPending] = useState<Player | null>(null);
   const { myTeamId, isMyTeam } = useMyTeam();
   const teamOptions = useMemo(
     () => leadWithMyTeam(teams, myTeamId).map((t) => ({ value: String(t.team_id), label: fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id)) })),
@@ -145,7 +152,17 @@ export function TeamSideCard(props: TeamSideProps) {
   }));
 
   return (
-    <Card title={title} action={selectedTeam ? <span className="mr-meta">{players.length} players available</span> : undefined}>
+    <Card
+      title={title}
+      action={
+        <span className="mr-meta">
+          {selectedTeam ? `${players.length} players available` : ''}
+          {onRemoveTeam && (
+            <button type="button" onClick={onRemoveTeam} className="ml-2 text-rose-600">Remove</button>
+          )}
+        </span>
+      }
+    >
       {isLoadingTeams ? (
         <LoadingSpinner />
       ) : teamsError ? (
@@ -188,19 +205,23 @@ export function TeamSideCard(props: TeamSideProps) {
               display="Select a player to add..."
               onChange={(name) => {
                 const player = players.find((p) => p.player_name === name);
-                if (player) onPlayerSelect(player);
+                if (!player) return;
+                if (sendToTeams && sendToTeams.length > 0) setPending(player);
+                else onPlayerSelect(player);
               }}
             />
           )}
-        </div>
-      )}
-
-      {selectedPlayers.length > 0 && (
-        <div className="mr-trade-sub">
-          <h3 className="mr-trade-h3">Selected Players ({selectedPlayers.length})</h3>
-          {selectedPlayers.map((p) => (
-            <TradePlayerCard key={p.player_name} player={p} viewMode={viewMode} value={playerValue?.(p)} onRemove={() => onPlayerRemove(p)} />
-          ))}
+          {pending && sendToTeams && sendToTeams.length > 0 && (
+            <SendToDialog
+              playerName={pending.player_name}
+              teams={sendToTeams}
+              onChoose={(teamId) => {
+                onPlayerSelect(pending, teamId);
+                setPending(null);
+              }}
+              onCancel={() => setPending(null)}
+            />
+          )}
         </div>
       )}
 
@@ -226,7 +247,7 @@ interface FreeAgentSideProps {
 }
 
 /** Side B in Team vs Free Agents: search the pool, same results as desktop (top 20, ≥ 2 letters). */
-export function FreeAgentSideCard({ players, selectedPlayers, onPlayerSelect, onPlayerRemove, isLoading, error, viewMode, playerValue }: FreeAgentSideProps) {
+export function FreeAgentSideCard({ players, selectedPlayers, onPlayerSelect, isLoading, error, viewMode }: FreeAgentSideProps) {
   const [term, setTerm] = useState('');
   const q = term.trim().toLowerCase();
   const results = useMemo(() => {
@@ -276,15 +297,6 @@ export function FreeAgentSideCard({ players, selectedPlayers, onPlayerSelect, on
               ))}
             </ul>
           )}
-        </div>
-      )}
-
-      {selectedPlayers.length > 0 && (
-        <div className="mr-trade-sub">
-          <h3 className="mr-trade-h3">Selected Free Agents ({selectedPlayers.length})</h3>
-          {selectedPlayers.map((p) => (
-            <TradePlayerCard key={p.player_name} player={p} viewMode={viewMode} value={playerValue?.(p)} onRemove={() => onPlayerRemove(p)} />
-          ))}
         </div>
       )}
 
