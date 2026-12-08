@@ -7,6 +7,8 @@ that recording against a live database and the store against it directly.
 """
 
 import json
+import math
+import operator
 import sys
 import time
 from datetime import date, timedelta
@@ -64,6 +66,8 @@ class FakeDB:
         self.fail = False
         self.aggregate_single_player_games = AsyncMock(side_effect=self._sql_aggregate)
         self.get_player_box_logs = AsyncMock(return_value=[])
+        self.get_player_game_log = AsyncMock(return_value=pl.DataFrame())
+        self.fetch_team_player_b2b_minutes = AsyncMock(return_value=[])
 
     async def load_season_box_rows(self, season, since=None):
         self.loads.append(since)
@@ -116,6 +120,52 @@ def test_every_box_log_matches_the_recorded_sql():
     # A missing fs_team_games row is a NULL team side, as the LEFT JOIN gives it.
     assert any(line["team_pts"] is None for logs in GOLDEN["box_logs"].values() for line in
                (dict(zip(keys, r)) for r in logs))
+
+
+def _recorded_game_log(schema: dict, rows: list) -> pl.DataFrame:
+    if not schema:
+        return pl.DataFrame()
+    dtypes = {"String": pl.String, "Date": pl.Date, "Float64": pl.Float64}
+    names = list(schema)
+    return pl.DataFrame(
+        [[date.fromisoformat(r[i]) if schema[n] == "Date" else r[i] for r in rows] for i, n in enumerate(names)],
+        schema={n: dtypes[schema[n]] for n in names}, orient="col",
+    )
+
+
+def _same_frame(a: pl.DataFrame, b: pl.DataFrame) -> bool:
+    if a.columns != b.columns or a.dtypes != b.dtypes or a.height != b.height:
+        return False
+    return all(u == v or (isinstance(u, float) and isinstance(v, float) and math.isnan(u) and math.isnan(v))
+               for x, y in zip(a.rows(), b.rows()) for u, v in zip(x, y))
+
+
+def test_every_trends_game_log_matches_the_recorded_sql():
+    store = _store()
+    found = 0
+    for pid, start, end, schema, rows in GOLDEN["game_logs"]:
+        got = store.game_log(pid, date.fromisoformat(start), date.fromisoformat(end))
+        assert _same_frame(got, _recorded_game_log(schema, rows)), (pid, start, end)
+        found += bool(rows)
+    assert found > 40
+    # A game without its fs_team_games row is left out, as the inner join does.
+    full = {pid: rows for pid, start, _, _, rows in GOLDEN["game_logs"] if start == GOLDEN["season_start"]}
+    keys = GOLDEN["box_log_keys"]
+    played = {pid: sum(1 for r in GOLDEN["box_logs"][str(pid)] if dict(zip(keys, r))["min"] > 0) for pid in full}
+    assert any(len(full[pid]) < played[pid] for pid in full)
+
+
+def test_every_b2b_minutes_read_matches_the_recorded_sql():
+    store = _store()
+    key = operator.itemgetter("player_id", "game_date")
+    dnps = 0
+    for team, dates, rows in GOLDEN["b2b_minutes"]:
+        expected = [{**r, "game_date": date.fromisoformat(r["game_date"])} for r in rows]
+        got = sorted(store.team_minutes(team, [date.fromisoformat(d) for d in dates]), key=key)
+        assert got == expected, (team, dates)
+        assert [[type(v) for v in r.values()] for r in got] == [[type(v) for v in r.values()] for r in expected]
+        dnps += sum(1 for r in got if r["min"] == 0)
+    assert dnps > 0   # DNP rows are included, as the SQL returns them
 
 
 def test_sums_add_left_to_right_like_postgres_float8_sum():
@@ -274,3 +324,64 @@ async def test_profile_game_log_comes_from_memory():
     assert [g.game_id for g in log.games] == [r["game_id"] for r in expected]
     assert [g.opp_pts for g in log.games] == [None if r["opp_pts"] is None else int(round(r["opp_pts"]))
                                               for r in expected]
+
+
+@pytest.mark.asyncio
+async def test_the_trends_game_log_comes_from_memory():
+    from app.services import trend_service
+    db = FakeDB()
+    svc = trend_service.TrendService()
+    svc._db = db
+    db.aggregate_shooting_by_player = AsyncMock(return_value=pl.DataFrame())
+    db.get_usage_components = AsyncMock(return_value=pl.DataFrame())
+    with patch.object(trend_service, "get_season_anchor_date", AsyncMock(return_value=ANCHOR)), \
+         patch.object(trend_service, "espn_season_string", lambda _: SEASON):
+        got = await svc.get_player_game_log(105)
+        db.get_player_game_log.assert_not_awaited()
+        # The same request answered by the SQL path, with the SQL's recorded frame.
+        schema, rows = next((sc, r) for pid, start, end, sc, r in GOLDEN["game_logs"]
+                            if pid == 105 and start == GOLDEN["season_start"] and end == ANCHOR.isoformat())
+        db.get_player_game_log = AsyncMock(return_value=_recorded_game_log(schema, rows))
+        player_box_store.clear()
+        db.fail = True
+        svc._game_log_cache.clear()
+        expected = await svc.get_player_game_log(105)
+    db.get_player_game_log.assert_awaited_once()
+    assert got is not None and got.games
+    assert got == expected
+
+
+@pytest.mark.asyncio
+async def test_the_b2b_rest_minutes_come_from_memory():
+    from app.services import b2b_rest_service as module
+    db = FakeDB()
+    team, dates, rows = next(b for b in GOLDEN["b2b_minutes"]
+                             if len(b[1]) == 2 and any(r["min"] == 0 for r in b[2]))
+    pair_dates = [date.fromisoformat(d) for d in dates]
+    pair = SimpleNamespace(leg1=SimpleNamespace(game_date=pair_dates[0]), leg2=SimpleNamespace(game_date=pair_dates[1]))
+    seen = []
+
+    def aggregate(pairs, depth, minutes_by_player, games_by_id, results_by_id):
+        seen.append(minutes_by_player)
+        return []
+
+    with patch.object(module, "current_season", lambda: SEASON), \
+         patch.object(module, "get_schedule", AsyncMock(return_value={})), \
+         patch.object(module, "_team_schedule_games", lambda schedule, team_id: []), \
+         patch.object(module, "completed_b2b_pairs", lambda games, today: [pair]), \
+         patch.object(module, "_depth_chart_players", AsyncMock(return_value=[])), \
+         patch.object(module, "get_team_results", AsyncMock(return_value=[])), \
+         patch.object(module, "next_b2b_in_days", lambda games, today: None), \
+         patch.object(module, "aggregate_team_b2b_rest", aggregate), \
+         patch.object(module, "get_db_service", lambda: db):
+        await module._build_team_b2b_rest_payload(team)
+        db.fetch_team_player_b2b_minutes.assert_not_awaited()
+        db.fetch_team_player_b2b_minutes = AsyncMock(return_value=[
+            {**r, "game_date": date.fromisoformat(r["game_date"])} for r in rows])
+        player_box_store.clear()
+        db.fail = True
+        await module._build_team_b2b_rest_payload(team)
+    db.fetch_team_player_b2b_minutes.assert_awaited_once()
+    assert seen[0] == seen[1] and seen[0]
+    assert any(0.0 in by_date.values() for by_date in seen[0].values())   # a DNP leg is kept
+

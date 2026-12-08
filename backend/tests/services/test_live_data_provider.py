@@ -350,6 +350,24 @@ async def test_db_sync_held_back_until_standings_absorb_the_completed_day(provid
 
 
 @pytest.mark.asyncio
+async def test_a_standings_write_refills_the_today_reads(provider, flag_off, monkeypatch):
+    from app.services import read_prewarm
+    refill = MagicMock()
+    monkeypatch.setattr(read_prewarm, "after_standings_in_background", refill)
+    _sync_ready(provider)
+    totals = provider.data_transformer.raw_standings_to_totals_df(_tonight())
+    await provider._sync_db_if_needed(25, totals, TIP_24 + 8 * HOUR_MS)
+    provider.db_service.upsert_daily_snapshot.assert_awaited_once()
+    refill.assert_called_once_with()
+    # The period already written: nothing written, nothing refilled.
+    await provider._sync_db_if_needed(25, totals, TIP_24 + 8 * HOUR_MS)
+    provider.db_service.get_db_max_scoring_period = AsyncMock(return_value=24)
+    provider._last_synced_period = 0
+    await provider._sync_db_if_needed(25, totals, TIP_24 + 8 * HOUR_MS)
+    refill.assert_called_once_with()
+
+
+@pytest.mark.asyncio
 async def test_db_sync_writes_as_before_without_a_schedule(provider, flag_off, monkeypatch):
     _sync_ready(provider)
     monkeypatch.setattr(provider, "get_pro_team_schedules", AsyncMock(side_effect=RuntimeError("down")))

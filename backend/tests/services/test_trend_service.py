@@ -1299,6 +1299,9 @@ class _CountingTrendDB:
         self.calls.append("usage")
         return pl.DataFrame()
 
+    async def load_season_box_rows(self, season, since=None):
+        return None   # the in-memory season unavailable: the game log reads the SQL below
+
     async def get_player_game_log(self, player_id, season, start, end):
         self.calls.append("game_log")
         return pl.DataFrame([{

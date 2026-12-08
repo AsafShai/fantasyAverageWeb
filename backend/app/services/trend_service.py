@@ -24,6 +24,7 @@ from app.models.trend_models import (
     UsageResponse,
     UsageRoleItem,
 )
+from app.services import player_box_store
 from app.services.db_service import DBService
 from app.services.player_service import espn_season_string, get_season_anchor_date
 from app.utils import data_generation, pdcompat
@@ -1085,8 +1086,10 @@ class TrendService:
             stamp = self._data_stamp
             window_start = anchor_date - timedelta(days=window_days)
 
-            games_df = await self._db.get_player_game_log(
-                player_id, current_season, settings.season_start, anchor_date
+            # From the in-memory season (player_box_store) when it can be:
+            # each player opened was a database read, and a wake.
+            games_df = await player_box_store.player_game_log(
+                player_id, current_season, settings.season_start, anchor_date, self._db
             )
             if games_df.is_empty():
                 return None
@@ -1109,3 +1112,26 @@ class TrendService:
             return response
 
         return await self._coalesced(self._game_log_inflight, cache_key, _compute)
+
+    async def prewarm_game_log_inputs(self) -> None:
+        """Read what every player's game log shares (the league's shooting and
+        usage, the default baseline of prior seasons) into the caches above.
+        Run by read_prewarm right after a box-score write, while the database
+        is awake, so the first game log opened after it wakes nothing."""
+        season = espn_season_string(settings.season_id)
+        anchor = await get_season_anchor_date(season, self._db)
+        self._sync_anchor(anchor)
+        await self._prior_shooting(DEFAULT_BASELINE_SEASONS)
+        await self._get_league_refs(season, anchor)
+
+
+_shared_trend_service: Optional[TrendService] = None
+
+
+def get_shared_trend_service() -> TrendService:
+    """The process's TrendService: the routes' and read_prewarm's, so what one
+    reads into its caches the other finds."""
+    global _shared_trend_service
+    if _shared_trend_service is None:
+        _shared_trend_service = TrendService()
+    return _shared_trend_service

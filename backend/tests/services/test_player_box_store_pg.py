@@ -9,12 +9,15 @@ Every player of a generated season (trades, a name change, DNPs, a missing team
 row, an earlier season in the same tables) is asked for every stats window the
 profile offers, through DBService.aggregate_single_player_games and through the
 store, and the two must be equal value for value and type for type. Same for
-get_player_box_logs. Then nights are added and corrected through DBService's
-own writers, and the store, refreshed incrementally from the dates those writes
-report, must still match the SQL.
+get_player_box_logs, get_player_game_log (the trends chart) and
+fetch_team_player_b2b_minutes (the back-to-back page). Then nights are added
+and corrected through DBService's own writers, and the store, refreshed
+incrementally from the dates those writes report, must still match the SQL.
 """
 
 import json
+import math
+import operator
 import os
 import random
 from datetime import date, timedelta
@@ -142,6 +145,46 @@ async def pg_db(monkeypatch):
     data_generation.reset()
 
 
+def _same_frame(a, b) -> bool:
+    """Equal columns, dtypes and values (NaN equal to NaN, as a missing team
+    value reads back from either side)."""
+    if a.columns != b.columns or a.dtypes != b.dtypes or a.height != b.height:
+        return False
+    for x, y in zip(a.rows(), b.rows()):
+        for u, v in zip(x, y):
+            if not (u == v or (isinstance(u, float) and isinstance(v, float) and math.isnan(u) and math.isnan(v))):
+                return False
+    return True
+
+
+def _game_log_windows(anchor: date):
+    """The trends chart's window (season start to the anchor), and others."""
+    return [(SEASON_START, anchor), (anchor - timedelta(days=14), anchor),
+            (SEASON_START - timedelta(days=200), SEASON_START - timedelta(days=100))]
+
+
+def _b2b_date_sets(rows):
+    """Date sets as the back-to-back page asks: consecutive days, one, none
+    played, and every date."""
+    days = sorted({r[3] for r in rows})
+    return [days[:2], days[3:5], [days[-1]], [days[0] - timedelta(days=50)], days]
+
+
+async def _assert_b2b_and_game_logs_match_sql(db, store, season, player_ids, team_ids, rows, anchor):
+    for pid in player_ids:
+        for start, end in _game_log_windows(anchor):
+            sql = await db.get_player_game_log(pid, season, start, end)
+            assert _same_frame(store.game_log(pid, start, end), sql), (pid, start, end)
+    key = operator.itemgetter("player_id", "game_date")
+    for team in team_ids:
+        for dates in _b2b_date_sets(rows):
+            sql = sorted(await db.fetch_team_player_b2b_minutes(team, season, dates), key=key)
+            mem = sorted(store.team_minutes(team, dates), key=key)
+            assert mem == sql, (team, dates)
+            assert [[type(v) for v in r.values()] for r in mem] == [[type(v) for v in r.values()] for r in sql]
+            assert [list(r) for r in mem] == [list(r) for r in sql]
+
+
 def _windows(anchor: date):
     """Every window the profile offers (as StatTimePeriod.resolve_window builds
     them), plus custom ranges that are empty, partial and out of the season."""
@@ -177,6 +220,13 @@ async def _assert_matches_sql(db: DBService, season: str, player_ids, anchor: da
     return store
 
 
+async def _assert_all_match_sql(db, season, player_ids, anchor, rows):
+    store = await _assert_matches_sql(db, season, player_ids, anchor)
+    teams = sorted({r[5] for r in rows}) + [99]
+    await _assert_b2b_and_game_logs_match_sql(db, store, season, player_ids, teams, rows, anchor)
+    return store
+
+
 @pytest.mark.asyncio
 async def test_store_matches_sql_then_stays_matched_through_writes(pg_db):
     db = pg_db
@@ -192,7 +242,7 @@ async def test_store_matches_sql_then_stays_matched_through_writes(pg_db):
 
     everyone = sorted({r[0] for r in players} | {999999})
     anchor = max(r[3] for r in players)
-    store = await _assert_matches_sql(db, season, everyone, anchor)
+    store = await _assert_all_match_sql(db, season, everyone, anchor, players)
     full_load_rows = store.players.height
 
     # The nightly records the next nights (incremental insert)...
@@ -217,7 +267,7 @@ async def test_store_matches_sql_then_stays_matched_through_writes(pg_db):
     db.load_season_box_rows = spy
     try:
         anchor = max(r[3] for r in more_players)
-        await _assert_matches_sql(db, season, everyone + [424242], anchor)
+        await _assert_all_match_sql(db, season, everyone + [424242], anchor, players + more_players)
     finally:
         del db.load_season_box_rows
     # One read, from the oldest night written, not a full reload.
@@ -292,7 +342,7 @@ async def test_golden_file_is_what_the_sql_returns(pg_db):
 
     anchor = max(r[3] for r in current)
     aggregate_keys, box_log_keys = None, None
-    aggregates, box_logs = [], {}
+    aggregates, box_logs, game_logs, b2b_minutes = [], {}, [], []
     for pid in sorted({r[0] for r in current} | {999999}):
         for start, end in _windows(anchor):
             row, actual_start, actual_end = await db.aggregate_single_player_games(pid, start, end, season)
@@ -304,6 +354,17 @@ async def test_golden_file_is_what_the_sql_returns(pg_db):
         if logs:
             box_log_keys = list(logs[0])
         box_logs[str(pid)] = [[_iso(v) for v in r.values()] for r in logs]
+        for start, end in _game_log_windows(anchor):
+            frame = await db.get_player_game_log(pid, season, start, end)
+            game_logs.append([pid, start.isoformat(), end.isoformat(),
+                              {name: str(dtype) for name, dtype in frame.schema.items()},
+                              [[_iso(v) for v in r] for r in frame.rows()]])
+    for team in sorted({r[5] for r in current}) + [99]:
+        for dates in _b2b_date_sets(current):
+            rows = await db.fetch_team_player_b2b_minutes(team, season, dates)
+            rows = sorted(rows, key=lambda r: (r["player_id"], r["game_date"]))
+            b2b_minutes.append([team, [d.isoformat() for d in dates],
+                                [{k: _iso(v) for k, v in r.items()} for r in rows]])
     payload = {
         "season": season,
         "season_start": SEASON_START.isoformat(),
@@ -317,6 +378,8 @@ async def test_golden_file_is_what_the_sql_returns(pg_db):
         "aggregates": aggregates,
         "box_log_keys": box_log_keys,
         "box_logs": box_logs,
+        "game_logs": game_logs,
+        "b2b_minutes": b2b_minutes,
     }
     if os.environ.get("REGENERATE_BOX_STORE_GOLDEN") == "1":
         GOLDEN.write_text(json.dumps(payload, separators=(",", ":")) + "\n")
