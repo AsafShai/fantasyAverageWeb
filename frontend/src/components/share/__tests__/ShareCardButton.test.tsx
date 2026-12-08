@@ -73,7 +73,7 @@ describe('ShareCardMenu', () => {
   });
 
   it('offers an adjusted-weights toggle that starts on and re-renders the card', async () => {
-    localStorage.removeItem('fw:share.tradeAdjustedWeights');
+    localStorage.removeItem('fw:share.tradeAdjustedWeightsOn');
     const card = vi.fn((options: ShareCardOptions) => (
       <div data-testid="weights-card">{options.adjustedWeights ? 'weighted' : 'even'}</div>
     ));
@@ -86,7 +86,7 @@ describe('ShareCardMenu', () => {
     await userEvent.click(toggle);
     expect(screen.getByTestId('weights-card')).toHaveTextContent('even');
     await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(2));
-    expect(localStorage.getItem('fw:share.tradeAdjustedWeights')).toBe('false');
+    expect(localStorage.getItem('fw:share.tradeAdjustedWeightsOn')).toBe('false');
   });
 
   it('copies the image and says where to paste it', async () => {

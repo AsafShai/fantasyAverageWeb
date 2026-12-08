@@ -57,7 +57,7 @@ test.describe('phone Trade Analyzer', () => {
     await page.getByRole('group', { name: 'Period' }).getByRole('button', { name: '📅 Full Season' }).click()
     await expect(page.getByRole('list', { name: 'Team Category Rankings' })).toContainText('3PM12')
     await pick(page, /^Add Players:/, /^Josh Giddey/)
-    await expect(page.getByText('Selected Players (1)')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Selected players' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Josh Giddey' })).toBeVisible()
     await expect(page.getByRole('radio', { name: 'Team A (1)' })).toBeChecked()
 
@@ -123,7 +123,7 @@ test.describe('phone Trade Analyzer', () => {
     await expect(page.getByText('2 free agents available')).toBeVisible()
     await page.getByLabel('Search Free Agents & Waivers').fill('zia')
     await page.getByRole('list', { name: 'Free agent results' }).getByRole('button', { name: /Ziaire Williams/ }).click()
-    await expect(page.getByText('Selected Free Agents (1)')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Selected players' })).toBeVisible()
 
     // Both cards are your team's move: what it drops and what it adds.
     const cards = page.locator('.tc-versus__teams .tc-team-card')
