@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.config import settings
+from app.services import data_generation
 from app.services.db_service import DBService
 from app.utils.ssl_context import shared_ssl_context
 from app.utils.team_abbr_map import TEAM_ID_TO_ABBR, canonical_abbr
@@ -33,6 +34,9 @@ _UPCOMING_LOOKAHEAD_DAYS = 7
 _EXPLICIT_DATE_TTL = timedelta(minutes=5)
 # Freshness of one whitelist day's scoreboard in the default-view scan.
 _DAY_EVENTS_TTL = timedelta(minutes=5)
+# Team defense aggregates (fs_team_games): see _def_cache_valid.
+_DEF_CACHE_TTL = timedelta(seconds=data_generation.SAFETY_TTL_S)
+_DEF_EMPTY_RETRY = timedelta(minutes=5)
 # Backstop only: keys are dates the UI offers (upcoming + stored), a few dozen.
 _EXPLICIT_DATE_MAX_ENTRIES = 128
 
@@ -80,14 +84,24 @@ class NbaMatchupService:
         self._whitelist_cache: dict = {'dates': None, 'ts': None}
 
     def _def_cache_valid(self) -> bool:
+        """The aggregates only change when box scores are written, so they are
+        kept until then (data_generation.BOX_SCORES, 24 h safety cap) rather
+        than re-read every 5 minutes, which woke the database for nothing. An
+        empty read (a failure, or an empty store) is retried after 5 minutes."""
+        ts = self._def_cache['ts']
+        if ts is None:
+            return False
+        if not self._def_cache.get('has_rows'):
+            return datetime.now() - ts < _DEF_EMPTY_RETRY
         return (
-            self._def_cache['ts'] is not None
-            and datetime.now() - self._def_cache['ts'] < timedelta(minutes=5)
+            self._def_cache.get('generation') == data_generation.current(data_generation.BOX_SCORES)
+            and datetime.now() - ts < _DEF_CACHE_TTL
         )
 
     async def _ensure_def_cache(self) -> None:
         if self._def_cache_valid() and self._def_cache['ranks'] is not None:
             return
+        generation = data_generation.current(data_generation.BOX_SCORES)
         rows = await self._db.get_team_defense_aggregates(_season_str(settings.season_id))
         if not rows:
             self.logger.warning('No team defense aggregates (store empty?) - matchup ranks unavailable')
@@ -97,6 +111,8 @@ class NbaMatchupService:
             'league_avg_values': self._build_league_avg_values(rows),
             'pace': self._build_pace(rows),
             'ts': datetime.now(),
+            'generation': generation,
+            'has_rows': bool(rows),
         })
 
     async def get_all_def_data(self) -> dict:

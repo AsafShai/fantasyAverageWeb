@@ -1,5 +1,6 @@
 import logging
 from datetime import date
+from unittest.mock import AsyncMock
 
 import pandas as pd
 
@@ -7,6 +8,7 @@ import polars as pl
 import pytest
 
 from app.models.injury_models import InjuryRecord
+from app.services import data_generation
 from app.services import today_service as today_module
 from app.services.today_service import TodayService, classify_status
 
@@ -680,16 +682,50 @@ class TestDbReadCache:
     ROWS = [rankings_row(10, 1, 'Alpha'), rankings_row(11, 1, 'Alpha', rk_total=50.0)]
 
     @pytest.mark.asyncio
-    async def test_rank_changes_read_once_until_a_write(self, monkeypatch):
-        writes = [0]
-        monkeypatch.setattr(today_module, '_rankings_writes', lambda: writes[0])
+    async def test_rank_changes_read_once_until_a_write(self):
         service = self._service(self.ROWS)
 
         first = await service._stored_rank_changes('averages')
         assert await service._stored_rank_changes('averages') is first
         assert service.db_service.get_latest_two_periods_rankings.await_count == 1
 
-        writes[0] += 1
+        data_generation.bump(data_generation.RANKINGS)
+        await service._stored_rank_changes('averages')
+        assert service.db_service.get_latest_two_periods_rankings.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_a_write_to_another_family_keeps_the_read(self):
+        """Rank changes read the rankings tables: a box-score or injury write
+        does not make them stale, and must not wake the database."""
+        service = self._service(self.ROWS)
+        await service._stored_rank_changes('averages')
+        for family in (data_generation.BOX_SCORES, data_generation.INJURIES, data_generation.NIGHTLY_RUNS):
+            data_generation.bump(family)
+        await service._stored_rank_changes('averages')
+        assert service.db_service.get_latest_two_periods_rankings.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_nightly_run_is_reread_after_a_nightly_write(self):
+        service = self._service(self.ROWS)
+        await service._latest_nightly_run()
+        data_generation.bump(data_generation.RANKINGS)
+        await service._latest_nightly_run()
+        assert service.db_service.get_latest_model_nightly_run.await_count == 1
+        data_generation.bump(data_generation.NIGHTLY_RUNS)
+        await service._latest_nightly_run()
+        assert service.db_service.get_latest_model_nightly_run.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_a_real_db_write_bumps_the_generation(self, monkeypatch):
+        """DBService's rankings writes bump RANKINGS themselves (failed or
+        not), so every writer invalidates the cache without remembering to."""
+        from app.services.db_service import DBService
+
+        service = self._service(self.ROWS)
+        await service._stored_rank_changes('averages')
+        db = DBService()
+        monkeypatch.setattr(db, '_get_pool', AsyncMock(return_value=None))
+        await db.upsert_daily_snapshot(12, pl.DataFrame(), 1, 2026)
         await service._stored_rank_changes('averages')
         assert service.db_service.get_latest_two_periods_rankings.await_count == 2
 
@@ -710,7 +746,7 @@ class TestDbReadCache:
         assert service.db_service.get_latest_two_periods_rankings.await_count == 2
 
     @pytest.mark.asyncio
-    async def test_expires_after_an_hour(self, monkeypatch):
+    async def test_expires_after_the_safety_cap(self, monkeypatch):
         clock = [1000.0]
         monkeypatch.setattr(today_module.time, 'monotonic', lambda: clock[0])
         service = self._service(self.ROWS)

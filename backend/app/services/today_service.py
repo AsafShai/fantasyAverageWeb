@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 from app.config import settings
 from app.models import NightlyRun, RankChanges, RankMover, TeamRosterHealth, TodayHub, with_live
+from app.services import data_generation
 from app.services.data_provider import DataProvider
 from app.services.db_service import DBService
 from app.services.nba_matchup_service import get_shared_matchup_service
@@ -61,27 +62,24 @@ _injury_generation = 0
 # Results of the hub's and the Rankings table's DB reads, one entry per query.
 # The tables they read change once a day (the standings sync, the nightly
 # run), and each read wakes the scale-to-zero database for at least five
-# minutes, so page views reuse them until a write bumps
-# DataProvider.rankings_writes, the nightly clears them, or an hour passes.
-_DB_READ_TTL_S = 3600
-_db_reads: dict[Any, tuple[float, int, Any]] = {}
+# minutes, so page views reuse them until a write to the tables read bumps
+# their data_generation family, the nightly clears them, or the 24 h safety
+# cap passes. An hourly expiry used to wake the database for nothing.
+_DB_READ_TTL_S = data_generation.SAFETY_TTL_S
+_db_reads: dict[Any, tuple[float, tuple[int, ...], Any]] = {}
 
 
-def _rankings_writes() -> int:
-    return getattr(DataProvider(), 'rankings_writes', 0)
-
-
-async def _cached_db_read(key, read, keep=bool):
-    """read()'s result, reused while fresh. A result ``keep`` rejects is not
-    stored: the DB helpers return an empty value on failure, and that must not
-    stick for an hour."""
-    writes = _rankings_writes()
+async def _cached_db_read(key, read, keep=bool, families=(data_generation.RANKINGS,)):
+    """read()'s result, reused until one of ``families`` is written. A result
+    ``keep`` rejects is not stored: the DB helpers return an empty value on
+    failure, and that must not stick."""
+    generation = data_generation.current(*families)
     hit = _db_reads.get(key)
-    if hit is not None and hit[1] == writes and time.monotonic() - hit[0] < _DB_READ_TTL_S:
+    if hit is not None and hit[1] == generation and time.monotonic() - hit[0] < _DB_READ_TTL_S:
         return hit[2]
     value = await read()
     if keep(value):
-        _db_reads[key] = (time.monotonic(), writes, value)
+        _db_reads[key] = (time.monotonic(), generation, value)
     return value
 
 
@@ -265,7 +263,10 @@ class TodayService:
         return changes
 
     async def _latest_nightly_run(self) -> Optional[dict]:
-        return await _cached_db_read('nightly_run', self.db_service.get_latest_model_nightly_run)
+        return await _cached_db_read(
+            'nightly_run', self.db_service.get_latest_model_nightly_run,
+            families=(data_generation.NIGHTLY_RUNS,),
+        )
 
     async def _stored_rank_changes(self, mode: str) -> RankChanges:
         return await _cached_db_read(

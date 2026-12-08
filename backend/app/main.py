@@ -182,8 +182,8 @@ async def lifespan(app: FastAPI):
     # Shutdown
     await background_tasks.cancel_all()
     try:
-        # Before the DB pool closes: the injury changes queued since the last
-        # hourly flush.
+        # Before the DB pool closes: the injury changes still queued (see
+        # injury_service.DB_FLUSH_INTERVAL_S).
         await injury_service.flush_pending_db_writes()
     except Exception as e:
         logger.error(f"Injury DB flush on shutdown failed: {type(e).__name__}: {e}")

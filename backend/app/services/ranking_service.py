@@ -10,6 +10,17 @@ from app.services import tonight_changes
 from app.utils.constants import RANKING_CATEGORIES, PER_GAME_CATEGORIES, DERIVED_CATEGORIES, RATIO_CATEGORIES
 from app.config import settings
 from app.utils.frames import dicts_frame
+from app.services import data_generation
+
+# The stored snapshots a date range resolves to. They only change when the
+# standings sync writes a new day (data_generation.RANKINGS), so a range is
+# read once until then instead of on every Rankings view of it.
+_snapshot_reads = data_generation.GenerationCache(data_generation.RANKINGS, maxsize=64)
+
+
+def clear_snapshot_reads() -> None:
+    _snapshot_reads.clear()
+
 
 class RankingService:
     """Service for ranking-related operations"""
@@ -95,7 +106,16 @@ class RankingService:
         period over yet: tonight_changes.is_finished_night); otherwise the
         snapshot is synced first, for the minutes after ESPN's rollover before
         anything wrote it. Failing both it is the stored days, as before."""
-        snapshots = self.data_provider.db_service.get_snapshots_for_date_range
+        read = self.data_provider.db_service.get_snapshots_for_date_range
+
+        async def snapshots(start, end, league_id, season_id, fresh=False):
+            """``fresh``: right after a sync wrote a snapshot, read past the cache."""
+            if fresh:
+                _snapshot_reads.clear()
+            return await _snapshot_reads.read(
+                (start, end, league_id, season_id), lambda: read(start, end, league_id, season_id),
+                keep=lambda result: result[0] is not None and bool(result[2]),
+            )
         actual_end_date, actual_start_date, rows_end, rows_start = \
             await snapshots(start_date, end_date, settings.league_id, settings.season_id)
 
@@ -113,7 +133,7 @@ class RankingService:
                 state = None
                 if await self.data_provider.sync_db_now():
                     actual_end_date, actual_start_date, rows_end, rows_start = \
-                        await snapshots(start_date, end_date, settings.league_id, settings.season_id)
+                        await snapshots(start_date, end_date, settings.league_id, settings.season_id, fresh=True)
                     if actual_end_date is None or not rows_end:
                         raise ResourceNotFoundError("No data available for the requested date range")
 

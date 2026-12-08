@@ -104,6 +104,66 @@ async def test_empty_store_yields_empty_maps(service):
     assert data['pace'] == {}
 
 
+@pytest.mark.asyncio
+async def test_defense_aggregates_are_kept_until_a_box_score_write(service, mock_agg_rows):
+    from app.services import data_generation
+
+    with patch.object(service._db, 'get_team_defense_aggregates', new_callable=AsyncMock,
+                      return_value=mock_agg_rows) as read:
+        await service.get_all_def_data()
+        await service.get_all_def_data()
+        assert read.await_count == 1
+        data_generation.bump(data_generation.RANKINGS)
+        await service.get_all_def_data()
+        assert read.await_count == 1
+        data_generation.bump(data_generation.BOX_SCORES)
+        await service.get_all_def_data()
+        assert read.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_defense_aggregates_expire_after_the_safety_cap(service, mock_agg_rows):
+    from app.services import nba_matchup_service as nms
+
+    with patch.object(service._db, 'get_team_defense_aggregates', new_callable=AsyncMock,
+                      return_value=mock_agg_rows) as read:
+        await service.get_all_def_data()
+        service._def_cache['ts'] -= nms._DEF_CACHE_TTL - timedelta(minutes=1)
+        await service.get_all_def_data()
+        assert read.await_count == 1
+        service._def_cache['ts'] -= timedelta(minutes=1)
+        await service.get_all_def_data()
+        assert read.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_empty_defense_read_is_retried_after_five_minutes(service, mock_agg_rows):
+    from app.services import nba_matchup_service as nms
+
+    with patch.object(service._db, 'get_team_defense_aggregates', new_callable=AsyncMock,
+                      side_effect=[[], mock_agg_rows]) as read:
+        assert (await service.get_all_def_data())['ranks'] == {}
+        await service.get_all_def_data()
+        assert read.await_count == 1
+        service._def_cache['ts'] -= nms._DEF_EMPTY_RETRY
+        assert (await service.get_all_def_data())['ranks'] != {}
+        assert read.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_box_score_write_during_the_read_makes_it_stale(service, mock_agg_rows):
+    from app.services import data_generation
+
+    async def read_then_write(season):
+        data_generation.bump(data_generation.BOX_SCORES)
+        return mock_agg_rows
+
+    with patch.object(service._db, 'get_team_defense_aggregates', side_effect=read_then_write) as read:
+        await service.get_all_def_data()
+        await service.get_all_def_data()
+        assert read.call_count == 2
+
+
 def test_pace_badge_fast(service):
     assert service.get_pace_badge(101.0, 97.0) == 'Fast'
 

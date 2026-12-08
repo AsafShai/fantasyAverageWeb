@@ -253,6 +253,16 @@ def reset_windowed_players_cache():
     _windowed_players_cache.clear()
 
 @pytest.fixture(autouse=True)
+def reset_box_scores_and_generations():
+    """The write generations and the in-memory season are module state."""
+    from app.services import box_score_store, data_generation
+    data_generation.reset()
+    box_score_store.store.reset()
+    yield
+    data_generation.reset()
+    box_score_store.store.reset()
+
+@pytest.fixture(autouse=True)
 def reset_injury_db_queue():
     """Injury report changes queued for the hourly DB flush are module state."""
     from app.services import injury_service

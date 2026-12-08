@@ -1,5 +1,7 @@
 from datetime import date
 
+import pytest
+
 from app.services.roster_stints.feed import (
     CLAIMED, CONVERTED, SIGNING, TRADE, WAIVE, FeedRow, parse_feed,
 )
@@ -251,3 +253,51 @@ def test_compute_stints_end_to_end():
     assert out[101] == [Stint(IND, SEASON_START, None)]                      # hurt all season
     assert out[102] == [Stint(CHI, date(2026, 11, 13), None)]                # mid-season signing
     assert out[100] == [Stint(IND, date(2026, 10, 22), None, False, "box_only")]  # no feed rows
+
+
+class TestTeamStintsCache:
+    """The With / Without page's stints are read once per team until the
+    nightly rebuild rewrites the table."""
+
+    @pytest.mark.asyncio
+    async def test_kept_until_the_table_is_rebuilt(self, monkeypatch):
+        from unittest.mock import AsyncMock, MagicMock
+
+        from app.services import data_generation
+        from app.services.roster_stints import service as stints_service
+
+        svc = stints_service.RosterStintsService()
+        read = AsyncMock(return_value=[{"player_id": 1}])
+        monkeypatch.setattr(svc, "_read_team_stints", read)
+        assert await svc.team_stints("2026-27", 13) == [{"player_id": 1}]
+        await svc.team_stints("2026-27", 13)
+        assert read.await_count == 1
+        await svc.team_stints("2026-27", 14)
+        assert read.await_count == 2
+
+        conn = MagicMock(execute=AsyncMock(), copy_records_to_table=AsyncMock())
+        conn.transaction.return_value.__aenter__ = AsyncMock()
+        conn.transaction.return_value.__aexit__ = AsyncMock(return_value=False)
+        pool = MagicMock()
+        pool.acquire.return_value.__aenter__ = AsyncMock(return_value=conn)
+        pool.acquire.return_value.__aexit__ = AsyncMock(return_value=False)
+        monkeypatch.setattr(svc.db, "_get_pool", AsyncMock(return_value=pool))
+        before = data_generation.current(data_generation.ROSTER_STINTS)
+        await svc._write("2026-27", {}, {}, {})
+        assert data_generation.current(data_generation.ROSTER_STINTS) != before
+
+        await svc.team_stints("2026-27", 13)
+        assert read.await_count == 3
+
+    @pytest.mark.asyncio
+    async def test_an_empty_read_is_not_kept(self, monkeypatch):
+        from unittest.mock import AsyncMock
+
+        from app.services.roster_stints import service as stints_service
+
+        svc = stints_service.RosterStintsService()
+        read = AsyncMock(return_value=[])
+        monkeypatch.setattr(svc, "_read_team_stints", read)
+        await svc.team_stints("2026-27", 13)
+        await svc.team_stints("2026-27", 13)
+        assert read.await_count == 2

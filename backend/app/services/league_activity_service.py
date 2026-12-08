@@ -1073,11 +1073,12 @@ class LeagueActivityService:
     async def _usage_by_period(self, player_id: int) -> dict[int, float]:
         """His USG% per scoring period, from the box-score database. Empty when
         it is unreachable; the lines then show no usage."""
+        from app.services import box_score_store
         from app.services.db_service import DBService
         from app.services.nba_player_service import game_usage
         from app.services.player_service import espn_season_string
 
-        rows = await DBService().get_player_box_logs(player_id, espn_season_string(self.season_id))
+        rows = await box_score_store.player_box_logs(player_id, espn_season_string(self.season_id), DBService())
         out: dict[int, float] = {}
         for row in rows:
             usg = game_usage(row)

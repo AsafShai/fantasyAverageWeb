@@ -300,13 +300,16 @@ class TestLegacyTeamRename:
 
 
 class TestBatchedDbWrites:
-    """Report changes go to the table at most once an hour (and on shutdown),
-    so a 15-minute poll with changes does not wake the database."""
+    """Report changes go to the table while the database is awake anyway, or
+    after waiting at most six hours (and on shutdown), so a 15-minute poll with
+    changes does not wake the database."""
 
     @pytest.fixture(autouse=True)
     def _fresh_queue(self, monkeypatch):
         monkeypatch.setattr(inj, "_pending_db_writes", {})
         monkeypatch.setattr(inj, "_last_db_flush", None)
+        self.idle = [None]  # seconds since this process last used the DB
+        monkeypatch.setattr(inj, "seconds_since_db_use", lambda: self.idle[0])
 
     def _db(self):
         from unittest.mock import AsyncMock, MagicMock
@@ -379,20 +382,102 @@ class TestBatchedDbWrites:
         await inj.flush_pending_db_writes()
         assert inj._pending_db_writes == {"LAL|A": rec}
 
-    @pytest.mark.asyncio
-    async def test_flush_waits_an_hour(self, monkeypatch):
-        db = self._db()
-        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+    def _clock(self, monkeypatch):
         clock = [1000.0]
         monkeypatch.setattr(inj.time, "monotonic", lambda: clock[0])
+        return clock
 
-        await inj.flush_pending_db_writes_if_due()  # first poll: nothing queued
+    @pytest.mark.asyncio
+    async def test_waits_six_hours_while_the_db_sleeps(self, monkeypatch):
+        db = self._db()
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        clock = self._clock(monkeypatch)
+        assert inj.DB_FLUSH_INTERVAL_S == 6 * 3600
+
+        assert await inj.flush_pending_db_writes_if_due() is False  # first poll: nothing queued
         inj._pending_db_writes["LAL|A"] = _rec(player="A")
         clock[0] += inj.DB_FLUSH_INTERVAL_S - 1
-        await inj.flush_pending_db_writes_if_due()
+        assert await inj.flush_pending_db_writes_if_due() is False
         db.upsert_injury_status.assert_not_awaited()
         clock[0] += 1
+        assert await inj.flush_pending_db_writes_if_due() is True
+        db.upsert_injury_status.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_flushes_at_once_while_the_db_is_awake(self, monkeypatch):
+        db = self._db()
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        clock = self._clock(monkeypatch)
         await inj.flush_pending_db_writes_if_due()
+        inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        clock[0] += 15 * 60
+
+        self.idle[0] = inj.DB_AWAKE_WINDOW_S  # used just too long ago: asleep soon
+        assert await inj.flush_pending_db_writes_if_due() is False
+        db.upsert_injury_status.assert_not_awaited()
+
+        self.idle[0] = inj.DB_AWAKE_WINDOW_S - 1
+        assert await inj.flush_pending_db_writes_if_due() is True
+        db.upsert_injury_status.assert_awaited_once()
+        assert inj._pending_db_writes == {}
+
+    @pytest.mark.asyncio
+    async def test_awake_window_is_under_the_neon_idle_timeout(self):
+        from app.services import db_service
+
+        assert inj.DB_AWAKE_WINDOW_S < db_service.DB_WAKE_IDLE_S
+
+    @pytest.mark.asyncio
+    async def test_a_db_never_used_by_this_process_counts_as_asleep(self, monkeypatch):
+        db = self._db()
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        self._clock(monkeypatch)
+        inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        self.idle[0] = None
+        assert await inj.flush_pending_db_writes_if_due() is False
+        db.upsert_injury_status.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_the_wait_starts_with_the_first_queued_change(self, monkeypatch):
+        """Polls that find nothing queued restart the clock: a change after a
+        quiet night waits for an awake DB instead of going out at once."""
+        db = self._db()
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        clock = self._clock(monkeypatch)
+        await inj.flush_pending_db_writes_if_due()
+        for _ in range(4 * 12):  # twelve quiet hours of 15-minute polls
+            clock[0] += 15 * 60
+            await inj.flush_pending_db_writes_if_due()
+        inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        clock[0] += 15 * 60
+        assert await inj.flush_pending_db_writes_if_due() is False
+        db.upsert_injury_status.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_a_failed_flush_waits_again(self, monkeypatch):
+        from unittest.mock import AsyncMock
+
+        db = self._db()
+        db.upsert_injury_status = AsyncMock(return_value=False)
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        clock = self._clock(monkeypatch)
+        await inj.flush_pending_db_writes_if_due()
+        inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        clock[0] += inj.DB_FLUSH_INTERVAL_S
+        assert await inj.flush_pending_db_writes_if_due() is True
+        assert "LAL|A" in inj._pending_db_writes
+        clock[0] += 15 * 60
+        assert await inj.flush_pending_db_writes_if_due() is False
+        assert db.upsert_injury_status.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_shutdown_flush_writes_regardless(self, monkeypatch):
+        db = self._db()
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        self._clock(monkeypatch)
+        await inj.flush_pending_db_writes_if_due()
+        inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        assert await inj.flush_pending_db_writes() == 1
         db.upsert_injury_status.assert_awaited_once()
 
     @pytest.mark.asyncio

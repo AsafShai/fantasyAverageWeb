@@ -420,10 +420,28 @@ class TestCachedCalendarWindowHasGames:
             assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
             cache[StatTimePeriod.LAST_7] = {
                 'agg_ts': datetime.now(),
+                'agg_generation': player_service_module._box_scores_generation(),
                 'agg_df': pl.DataFrame({'player_id': [1], 'gp': [1]}),
             }
             assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is True
             cache[StatTimePeriod.LAST_7]['agg_df'] = pl.DataFrame()
+            assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
+        finally:
+            cache.clear()
+
+    def test_a_box_score_write_makes_the_cached_aggregate_stale(self):
+        from app.services import data_generation
+
+        cache = player_service_module._windowed_players_cache
+        try:
+            cache[StatTimePeriod.LAST_7] = {
+                'agg_ts': datetime.now(),
+                'agg_generation': player_service_module._box_scores_generation(),
+                'agg_df': pl.DataFrame({'player_id': [1], 'gp': [1]}),
+            }
+            data_generation.bump(data_generation.RANKINGS)
+            assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is True
+            data_generation.bump(data_generation.BOX_SCORES)
             assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
         finally:
             cache.clear()
@@ -457,6 +475,47 @@ class TestGetSeasonAnchorDate:
 
         result = await player_service_module.get_season_anchor_date("2025-26", db)
         assert result == date.today()
+
+    @pytest.mark.asyncio
+    async def test_kept_until_a_box_score_write(self):
+        """No hourly re-read: the anchor only moves when box scores are written."""
+        from app.services import data_generation
+
+        db = MagicMock()
+        db.get_latest_game_date = AsyncMock(side_effect=[date(2026, 4, 11), date(2026, 4, 12)])
+        assert await player_service_module.get_season_anchor_date("2025-26", db) == date(2026, 4, 11)
+        for family in (data_generation.RANKINGS, data_generation.INJURIES, data_generation.ROSTER_DAY):
+            data_generation.bump(family)
+        assert await player_service_module.get_season_anchor_date("2025-26", db) == date(2026, 4, 11)
+        data_generation.bump(data_generation.BOX_SCORES, [date(2026, 4, 12)])
+        assert await player_service_module.get_season_anchor_date("2025-26", db) == date(2026, 4, 12)
+        assert db.get_latest_game_date.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_today_fallback_is_kept_only_briefly(self):
+        db = MagicMock()
+        db.get_latest_game_date = AsyncMock(return_value=None)
+        await player_service_module.get_season_anchor_date("2025-26", db)
+        cached = player_service_module._season_anchor_cache
+        cached['ts'] -= player_service_module._SEASON_ANCHOR_FALLBACK_TTL
+        await player_service_module.get_season_anchor_date("2025-26", db)
+        assert db.get_latest_game_date.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_read_from_the_loaded_season_without_the_db(self):
+        from app.services import box_score_store
+        from tests.services.box_score_fixtures import load_store, player_row
+
+        load_store([
+            player_row(1, 'g1', date(2026, 4, 10), 10, min=30),
+            player_row(1, 'g2', date(2026, 4, 12), 10, min=0),
+        ], [])
+        db = MagicMock()
+        db.get_latest_game_date = AsyncMock(return_value=date(2026, 4, 1))
+        # The latest night someone PLAYED, as the SQL's MAX(game_date) ... AND min > 0.
+        season = box_score_store.current_season()
+        assert await player_service_module.get_season_anchor_date(season, db) == date(2026, 4, 10)
+        db.get_latest_game_date.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_cache_expires_after_ttl(self):
@@ -895,7 +954,8 @@ class TestAnchorAfterClearing:
         from datetime import date, datetime
         from unittest.mock import AsyncMock, MagicMock
         from app.services import player_service as ps
-        ps._season_anchor_cache.update({'season': '2026-27', 'date': date(2026, 11, 18), 'ts': datetime.now()})
+        ps._season_anchor_cache.update({'season': '2026-27', 'date': date(2026, 11, 18), 'ts': datetime.now(),
+                                        'generation': ps._box_scores_generation()})
         db = MagicMock(get_latest_game_date=AsyncMock(return_value=date(2026, 11, 19)))
         assert await ps.get_season_anchor_date('2026-27', db) == date(2026, 11, 18)    # cached
         ps.clear_night_caches()

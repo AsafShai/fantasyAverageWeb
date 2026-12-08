@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.config import settings
+from app.services import data_generation
 from app.services.db_service import DBService
 from app.services.roster_stints.feed import FeedRow, FeedUnavailable, fetch_feed
 from app.services.roster_stints.matching import EspnPlayer, FeedPlayer, match_players
@@ -47,6 +48,11 @@ class RebuildStatus:
 
 status = RebuildStatus()
 _lock = asyncio.Lock()
+
+# A team's stints for the With / Without page, kept until the nightly rebuild
+# rewrites the table (data_generation.ROSTER_STINTS) instead of read again on
+# each page miss.
+_team_stints_reads = data_generation.GenerationCache(data_generation.ROSTER_STINTS, maxsize=64)
 # Filled by _fetch_espn_rosters: ESPN position per player, for players who
 # haven't played yet.
 roster_positions: dict[int, str] = {}
@@ -170,15 +176,18 @@ class RosterStintsService:
             (season, pid, names.get(pid, ""), positions.get(pid, ""), s.team_id, s.start, s.end, s.two_way, s.source)
             for pid, ss in stints.items() for s in ss
         ]
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                await conn.execute("DELETE FROM nba_roster_stints WHERE season = $1", season)
-                await conn.copy_records_to_table(
-                    "nba_roster_stints",
-                    records=records,
-                    columns=["season", "player_id", "player_name", "position", "team_id",
-                             "start_date", "end_date", "two_way", "source"],
-                )
+        try:
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute("DELETE FROM nba_roster_stints WHERE season = $1", season)
+                    await conn.copy_records_to_table(
+                        "nba_roster_stints",
+                        records=records,
+                        columns=["season", "player_id", "player_name", "position", "team_id",
+                                 "start_date", "end_date", "two_way", "source"],
+                    )
+        finally:
+            data_generation.bump(data_generation.ROSTER_STINTS)
         return len(records)
 
     async def has_season(self, season: str) -> bool:
@@ -234,6 +243,9 @@ class RosterStintsService:
             logger.warning(f"Roster stints startup check failed: {type(e).__name__}: {e}")
 
     async def team_stints(self, season: str, team_id: int) -> list[dict]:
+        return await _team_stints_reads.read((season, team_id), lambda: self._read_team_stints(season, team_id))
+
+    async def _read_team_stints(self, season: str, team_id: int) -> list[dict]:
         pool = await self.db._get_pool()
         if pool is None:
             return []

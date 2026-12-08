@@ -17,6 +17,7 @@ from app.models.nba_player_models import (
     PlayerGameLogGame,
     PlayerGameLogResponse,
 )
+from app.services import box_score_store
 from app.services.box_score_value_service import category_stats, fantasy_nights_for
 from app.models.player import PlayerStats, StatTimePeriod
 from app.services.data_provider import DataProvider
@@ -266,14 +267,20 @@ class NbaPlayerService:
             raise KeyError(f"Player {player_id} not found")
 
         season = espn_season_string(settings.season_id)
+        # The in-memory season (box_score_store) first: then neither the
+        # anchor nor the totals read the database for each player opened.
+        season_rows = await box_score_store.snapshot(season)
         anchor = await get_season_anchor_date(season, self.db_service)
         resolved_start, resolved_end = StatTimePeriod.resolve_window(
             time_period, start, end, settings.season_start, today=anchor
         )
 
-        db_row, actual_start, actual_end = await self.db_service.aggregate_single_player_games(
-            espn_id, resolved_start, resolved_end, season
-        )
+        if season_rows is not None:
+            db_row, actual_start, actual_end = season_rows.player_totals(espn_id, resolved_start, resolved_end)
+        else:
+            db_row, actual_start, actual_end = await self.db_service.aggregate_single_player_games(
+                espn_id, resolved_start, resolved_end, season
+            )
         if db_row is not None:
             totals = _totals_from_db_row(db_row)
             return NbaPlayerStatsResponse(
@@ -337,7 +344,7 @@ class NbaPlayerService:
         if get_player_bio(espn_id) is None:
             raise KeyError(f"Player {player_id} not found")
         season = espn_season_string(settings.season_id)
-        rows = await self.db_service.get_player_box_logs(espn_id, season)
+        rows = await box_score_store.player_box_logs(espn_id, season, self.db_service)
         games = [game_from_row(row) for row in rows]
         try:
             games = apply_fantasy(games, await fantasy_nights_for(espn_id, [game.game_date for game in games]))

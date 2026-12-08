@@ -1,12 +1,14 @@
+import functools
 import json
 import logging
 import time
-from datetime import date, timedelta
-from typing import Any, Optional
+from datetime import date, datetime, timedelta
+from typing import Any, Callable, Iterable, Optional
 from urllib.parse import urlsplit
 import asyncpg
 import polars as pl
 from app.config import settings
+from app.services import data_generation
 from app.utils import category_storage
 from app.utils.category_storage import SNAPSHOT_FIXED_CATEGORIES, TOTAL_KEY
 from app.utils.constants import DERIVED_CATEGORIES
@@ -83,7 +85,7 @@ def fs_records_to_frame(records) -> pl.DataFrame:
 FS_FETCH_CHUNK_ROWS = 10_000
 
 
-async def _fetch_frame_chunked(conn: asyncpg.Connection, query: str, *args) -> pl.DataFrame:
+async def _fetch_frame_chunked(conn: asyncpg.Connection, query: str, *args, upper: bool = True) -> pl.DataFrame:
     """Stream a query into a pipeline frame through a server-side cursor.
 
     ``conn.fetch`` materializes every row as a Record before the frame exists,
@@ -97,7 +99,7 @@ async def _fetch_frame_chunked(conn: asyncpg.Connection, query: str, *args) -> p
     async with conn.transaction():
         cursor = await conn.cursor(query, *args)
         while chunk := await cursor.fetch(FS_FETCH_CHUNK_ROWS):
-            parts.append(fs_records_to_frame(chunk))
+            parts.append(fs_records_to_frame(chunk) if upper else records_frame(chunk))
             del chunk
     if not parts:
         return pl.DataFrame()
@@ -168,6 +170,56 @@ async def _log_db_wake(conn: asyncpg.Connection) -> None:
         idle = "first use" if _last_db_use is None else f"idle {int(now - _last_db_use)}s"
         logger.info(f"DB wake: {idle}")
     _last_db_use = now
+
+
+def seconds_since_db_use() -> Optional[float]:
+    """Seconds since this process last acquired a DB connection; None if it
+    never has. A deferrable write can go out while this is well under
+    DB_WAKE_IDLE_S: the compute is still awake, so the write wakes nothing."""
+    if _last_db_use is None:
+        return None
+    return time.monotonic() - _last_db_use
+
+
+def _writes(family: str, dates: Optional[Callable[..., Optional[Iterable[date]]]] = None):
+    """Decorate a DBService write so it bumps ``family``'s generation
+    (data_generation) when it returns, whatever the outcome: a failed
+    executemany outside a transaction can still have written part of its rows,
+    and a needless bump only costs a cache one extra read. ``dates`` maps the
+    call's arguments to the game dates it wrote (None for "any")."""
+    def decorate(method):
+        @functools.wraps(method)
+        async def write(self, *args, **kwargs):
+            try:
+                return await method(self, *args, **kwargs)
+            finally:
+                try:
+                    written = dates(*args, **kwargs) if dates is not None else None
+                except Exception:
+                    written = None
+                data_generation.bump(family, written)
+        return write
+    return decorate
+
+
+def _row_dates(rows) -> set[date]:
+    """The GAME_DATE (4th column) of insert_fs_rows-ordered tuples."""
+    out: set[date] = set()
+    for row in rows or ():
+        value = row[3]
+        out.add(value.date() if isinstance(value, datetime) else value)
+    return out
+
+
+def _inserted_fs_dates(player_rows, team_rows, use_copy: bool = False) -> Optional[set[date]]:
+    # A COPY is the bootstrap (tables truncated first): re-read everything.
+    if use_copy:
+        return None
+    return _row_dates(player_rows) | _row_dates(team_rows)
+
+
+def _corrected_fs_dates(player_rows, team_rows, *args, **kwargs) -> set[date]:
+    return _row_dates(player_rows) | _row_dates(team_rows)
 
 
 _refused_host: Optional[str] = None
@@ -277,6 +329,7 @@ class DBService:
             logger.error(f"Failed to query max scoring_period_id from {table}: {type(e).__name__}: {e}")
             return 0
 
+    @_writes(data_generation.RANKINGS)
     async def upsert_rankings_averages(
         self, scoring_period_id: int, rankings_df: pl.DataFrame, league_id: int, season_id: int,
         extras_by_team: Optional[dict] = None,
@@ -332,6 +385,7 @@ class DBService:
         except Exception as e:
             logger.error(f"Failed to upsert team_rankings_averages: {type(e).__name__}: {e}")
 
+    @_writes(data_generation.RANKINGS)
     async def upsert_rankings_totals(
         self, scoring_period_id: int, rankings_totals_df: pl.DataFrame, league_id: int, season_id: int,
         extras_by_team: Optional[dict] = None,
@@ -387,6 +441,7 @@ class DBService:
         except Exception as e:
             logger.error(f"Failed to upsert team_rankings_totals: {type(e).__name__}: {e}")
 
+    @_writes(data_generation.RANKINGS)
     async def upsert_daily_snapshot(
         self, scoring_period_id: int, totals_df: pl.DataFrame, league_id: int, season_id: int
     ) -> None:
@@ -767,6 +822,7 @@ class DBService:
             logger.error(f"Failed to fetch snapshots for date range: {type(e).__name__}: {e}")
             return None, None, [], []
 
+    @_writes(data_generation.ESTIMATOR)
     async def upsert_estimator_prediction(self, df: pl.DataFrame, league_id: int, season_id: int) -> None:
         pool = await self._get_pool()
         if pool is None:
@@ -840,6 +896,7 @@ class DBService:
         except Exception as e:
             logger.error(f"Failed to upsert estimator_prediction: {type(e).__name__}: {e}")
 
+    @_writes(data_generation.ESTIMATOR)
     async def upsert_estimator_ranking(self, df: pl.DataFrame, league_id: int, season_id: int) -> None:
         pool = await self._get_pool()
         if pool is None:
@@ -894,6 +951,7 @@ class DBService:
         except Exception as e:
             logger.error(f"Failed to upsert estimator_ranking: {type(e).__name__}: {e}")
 
+    @_writes(data_generation.ESTIMATOR)
     async def upsert_estimator_rank_probability(self, df: pl.DataFrame, league_id: int, season_id: int) -> None:
         pool = await self._get_pool()
         if pool is None:
@@ -992,6 +1050,7 @@ class DBService:
             logger.error(f"Failed to check estimator data: {type(e).__name__}: {e}")
             return False
 
+    @_writes(data_generation.INJURIES)
     async def upsert_injury_status(self, record: InjuryRecord) -> bool:
         """True once written (or with no database configured); False when the
         write failed, so a queued change can be kept for the next attempt."""
@@ -1020,6 +1079,7 @@ class DBService:
             logger.error(f"Failed to upsert injury status for {record.team}|{record.player}: {type(e).__name__}: {e}")
             return False
 
+    @_writes(data_generation.INJURIES)
     async def delete_injury_status(self, team: str, player: str) -> bool:
         """True once deleted (or with no database configured); False on failure."""
         if not settings.database_url:
@@ -1038,6 +1098,7 @@ class DBService:
             logger.error(f"Failed to delete injury status for {team}|{player}: {type(e).__name__}: {e}")
             return False
 
+    @_writes(data_generation.INJURIES)
     async def rename_injury_team(self, old_team: str, new_team: str) -> None:
         """Move a team's rows to a new name; rows already under the new name win."""
         pool = await self._get_pool()
@@ -1453,6 +1514,40 @@ class DBService:
             logger.error(f"Failed to fetch box log for player {player_id}: {type(e).__name__}: {e}")
             return []
 
+    # Columns box_score_store keeps of one season (it serves the reads above
+    # from memory). Not position, and not season: the store holds one season.
+    SEASON_BOX_PLAYER_COLUMNS = (
+        "player_id", "game_id", "game_date", "player_name", "team_id", "matchup",
+        "min", "pts", "reb", "oreb", "dreb", "ast", "fg3m", "fg3a", "stl", "blk",
+        "tov", "fgm", "fga", "ftm", "fta", "pf", "plus_minus",
+    )
+    SEASON_BOX_TEAM_COLUMNS = ("team_id", "game_id", "game_date", "pts", "fga", "fta", "tov")
+
+    async def get_season_box_rows(
+        self, season: str, dates: Optional[list[date]] = None,
+    ) -> Optional[tuple[pl.DataFrame, pl.DataFrame]]:
+        """One season's fs_player_games and fs_team_games rows (every row,
+        DNPs included), or only those of ``dates``. (players, teams), or None
+        when the DB is unavailable. Streamed in chunks (_fetch_frame_chunked):
+        a full season is ~27k player rows."""
+        pool = await self._get_pool()
+        if pool is None:
+            return None
+        player_cols = ", ".join(self.SEASON_BOX_PLAYER_COLUMNS)
+        team_cols = ", ".join(self.SEASON_BOX_TEAM_COLUMNS)
+        where = "season = $1" + (" AND game_date = ANY($2::date[])" if dates is not None else "")
+        args = (season, list(dates)) if dates is not None else (season,)
+        try:
+            async with pool.acquire() as conn:
+                players = await _fetch_frame_chunked(
+                    conn, f"SELECT {player_cols} FROM fs_player_games WHERE {where}", *args, upper=False,
+                )
+                teams = records_frame(await conn.fetch(f"SELECT {team_cols} FROM fs_team_games WHERE {where}", *args))
+                return players, teams
+        except Exception as e:
+            logger.error(f"Failed to load season box rows for {season}: {type(e).__name__}: {e}")
+            return None
+
     async def fetch_team_player_game_dates(
         self, team_id: int, season: str, dates: list[date], *, min_minutes: float = 15,
     ) -> list[dict[str, Any]]:
@@ -1686,6 +1781,7 @@ class DBService:
             logger.error(f"Failed to count games since {since_date}: {type(e).__name__}: {e}")
             return {}
 
+    @_writes(data_generation.BOX_SCORES, dates=_inserted_fs_dates)
     async def insert_fs_rows(
         self, player_rows: list[tuple], team_rows: list[tuple], use_copy: bool = False
     ) -> bool:
@@ -1750,6 +1846,8 @@ class DBService:
             logger.error(f"Failed to fetch fs rows on {game_date}: {type(e).__name__}: {e}")
             return None, None
 
+    @_writes(data_generation.NIGHTLY_RUNS)
+    @_writes(data_generation.BOX_SCORES, dates=_corrected_fs_dates)
     async def apply_corrections(
         self, player_rows: list[tuple], team_rows: list[tuple], eval_actuals: list[tuple],
         vectors: Optional[tuple[list, list, list]] = None,
@@ -1889,6 +1987,7 @@ class DBService:
             logger.error(f"Failed to COPY fs rows: {type(e).__name__}: {e}")
             return False
 
+    @_writes(data_generation.BOX_SCORES)
     async def truncate_fs_tables(self) -> bool:
         """Wipe the raw-row store AND derived vectors (forced re-bootstrap starts clean)."""
         pool = await self._get_pool()
@@ -2015,6 +2114,7 @@ class DBService:
             logger.error(f"Failed to fetch latest model nightly run: {type(e).__name__}: {e}")
             return None
 
+    @_writes(data_generation.NIGHTLY_RUNS)
     async def upsert_model_nightly_run(
         self, game_date: date, status: str, num_games: int, num_rows: int
     ) -> bool:
@@ -2041,6 +2141,7 @@ class DBService:
             logger.error(f"Failed to upsert model nightly run for {game_date}: {type(e).__name__}: {e}")
             return False
 
+    @_writes(data_generation.NIGHTLY_RUNS)
     async def insert_model_eval_rows(self, rows: list[tuple]) -> bool:
         """Upsert predicted-vs-actual rows. Tuple order must match the columns below."""
         pool = await self._get_pool()
@@ -2331,6 +2432,7 @@ class DBService:
             logger.error(f"Failed to read roster day {period} team {team_id}: {type(e).__name__}: {e}")
             return []
 
+    @_writes(data_generation.ROSTER_DAY)
     async def save_roster_day(self, period: int, team_id: int, rows: list[tuple]) -> bool:
         """Store one team's roster for one period, then mark it saved, in one
         transaction. Row tuples: (player_id, player_name, positions, pro_team_id,
@@ -2364,7 +2466,9 @@ class DBService:
             logger.error(f"Failed to store roster day {period} team {team_id}: {type(e).__name__}: {e}")
             return False
 
-    async def get_roster_moves(self, periods: list[int]) -> list[dict]:
+    async def get_roster_moves(self, periods: list[int]) -> Optional[list[dict]]:
+        """The stored transactions of ``periods``; None when the read failed
+        (an empty list is a real answer: most days have no moves)."""
         pool = await self._get_pool()
         if pool is None or not periods:
             return []
@@ -2379,8 +2483,9 @@ class DBService:
                 return [dict(r) for r in rows]
         except Exception as e:
             logger.error(f"Failed to read roster moves {periods}: {type(e).__name__}: {e}")
-            return []
+            return None
 
+    @_writes(data_generation.ROSTER_DAY)
     async def save_roster_moves(self, period: int, rows: list[tuple]) -> bool:
         """Store one period's transactions, then mark them saved. Row tuples:
         (tx_id, kind, at, items)."""

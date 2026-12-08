@@ -37,7 +37,7 @@ from app.models.live import LiveBlock
 from app.models.roster_day_models import (
     RosterDay, RosterDayGame, RosterDayMove, RosterDayMovePlayer, RosterDayPlayer, RosterDayStats,
 )
-from app.services import box_score_service, schedule_service
+from app.services import box_score_service, data_generation, schedule_service
 from app.services import live_overlay as lo
 from app.services import live_overlay_service
 from app.services.data_provider import get_data_provider
@@ -83,6 +83,12 @@ RESPONSE_TTL_PAST_S = 6 * 60 * 60
 RESPONSE_TTL_RECENT_S = 60    # yesterday's tags still depend on today's moves
 MEMORY_PERIODS = 120          # no-DB fallback: trimmed team-days (~16 rows each) kept in process
 RESPONSE_CACHE_SIZE = 128
+# Stored team-days and move sets read back from the database (~16 small rows
+# each). A saved past day never changes, so they are kept until a save bumps
+# data_generation.ROSTER_DAY (24 h safety cap): re-opening a day, and today's
+# and yesterday's views, which re-read the moves around them every minute,
+# then never wake the database for them.
+STORED_CACHE_SIZE = 512
 
 
 def eastern_today() -> date:
@@ -310,6 +316,7 @@ class RosterDayService:
         self._rosters = _TTLCache(MEMORY_PERIODS)
         self._moves = _TTLCache(MEMORY_PERIODS)
         self._responses = _TTLCache(RESPONSE_CACHE_SIZE)
+        self._stored = data_generation.GenerationCache(data_generation.ROSTER_DAY, maxsize=STORED_CACHE_SIZE)
         self._locks: dict[tuple, asyncio.Lock] = {}
         # Final games already read off the scoreboard: never asked about again.
         self._final_games: dict[str, dict] = {}
@@ -326,6 +333,7 @@ class RosterDayService:
         self._rosters.clear()
         self._moves.clear()
         self._responses.clear()
+        self._stored.clear()
 
     def _lock(self, key: tuple) -> asyncio.Lock:
         return self._locks.setdefault(key, asyncio.Lock())
@@ -364,13 +372,9 @@ class RosterDayService:
             if cached is not None:
                 return cached
             if not live:
-                saved = await self._db.get_saved_roster_periods([period], "roster", team_id)
-                if saved and period in saved:
-                    return [
-                        (r["player_id"], r["player_name"], r["positions"], r["pro_team_id"], r["lineup_slot"],
-                         stats_from_array(r["stats"]))
-                        for r in await self._db.get_roster_day_rows(period, team_id)
-                    ]
+                stored = await self._stored_roster(period, team_id)
+                if stored is not None:
+                    return stored
             rows = await self._fetch_roster(period, team_id)
             stored = False if live else await self._db.save_roster_day(
                 period, team_id, [(*r[:5], stats_to_array(r[5])) for r in rows])
@@ -378,6 +382,26 @@ class RosterDayService:
                 # Today, or no database: keep the trimmed rows in process.
                 self._rosters.set(key, rows, LIVE_TTL_S if live else RESPONSE_TTL_PAST_S)
             return rows
+
+    async def _stored_roster(self, period: int, team_id: int) -> Optional[list[tuple]]:
+        """The saved rows of a past team-day, or None when it is not saved
+        (or that is unknown: no database)."""
+        key = ("roster", period, team_id)
+        cached = self._stored.get(key)
+        if cached is not None:
+            return cached
+        generation = data_generation.current(data_generation.ROSTER_DAY)
+        saved = await self._db.get_saved_roster_periods([period], "roster", team_id)
+        if not (saved and period in saved):
+            return None
+        rows = [
+            (r["player_id"], r["player_name"], r["positions"], r["pro_team_id"], r["lineup_slot"],
+             stats_from_array(r["stats"]))
+            for r in await self._db.get_roster_day_rows(period, team_id)
+        ]
+        if rows:  # [] is also what a failed read returns: read it again next time
+            self._stored.put(key, rows, generation)
+        return rows
 
     # -- moves --------------------------------------------------------------
 
@@ -404,11 +428,27 @@ class RosterDayService:
         effect on ``period`` or the day after it."""
         periods = [p for p in (period - 1, period, period + 1) if 1 <= p <= today_period]
         past = [p for p in periods if p < today_period]
-        saved = await self._db.get_saved_roster_periods(past, "moves") or set()
-        stored = await self._db.get_roster_moves(sorted(saved)) if saved else []
+        saved, stored = await self._stored_moves(past)
         missing = [p for p in periods if p not in saved]
         fetched = await asyncio.gather(*(self._period_moves(p, live=p >= today_period) for p in missing))
         return stored + [tx for part in fetched for tx in part]
+
+    async def _stored_moves(self, periods: list[int]) -> tuple[set[int], list[dict]]:
+        """(which of ``periods`` have their moves stored, those moves). Nothing
+        stored when the database is unavailable."""
+        key = ("moves", tuple(periods))
+        cached = self._stored.get(key)
+        if cached is not None:
+            return cached
+        generation = data_generation.current(data_generation.ROSTER_DAY)
+        saved = await self._db.get_saved_roster_periods(periods, "moves")
+        if saved is None:
+            return set(), []
+        stored = await self._db.get_roster_moves(sorted(saved)) if saved else []
+        if stored is None:  # the read failed: these periods count as not stored, this once
+            return set(), []
+        self._stored.put(key, (saved, stored), generation)
+        return saved, stored
 
     # -- the day ------------------------------------------------------------
 

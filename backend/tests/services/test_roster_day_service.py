@@ -234,3 +234,103 @@ async def test_get_roster_day_builds_the_day_and_caches_without_db():
             await service.get_roster_day(1, date(2026, 10, 19))
         with pytest.raises(svc.ResourceNotFoundError):
             await service.get_roster_day(9, date(2026, 11, 4))
+
+
+class _SavedDB:
+    """A database holding period 16's roster for team 1 and its moves; counts reads."""
+
+    def __init__(self):
+        self.reads = []
+        self.moves_fail = False
+
+    async def get_saved_roster_periods(self, periods, kind, team_id=0):
+        self.reads.append(("saved", kind, tuple(periods)))
+        return {p for p in periods if p == 16}
+
+    async def get_roster_day_rows(self, period, team_id):
+        self.reads.append(("roster", period, team_id))
+        return [{"player_id": 7, "player_name": "Saved Guy", "positions": ["PG"], "pro_team_id": 13,
+                 "lineup_slot": 0, "stats": svc.stats_to_array({"pts": 12})}]
+
+    async def get_roster_moves(self, periods):
+        self.reads.append(("moves", tuple(periods)))
+        if self.moves_fail:
+            return None
+        return [{"scoring_period_id": 16, "tx_id": "t1", "kind": "free_agent", "at": None, "items": []}]
+
+
+class TestStoredRowsCache:
+    """A past day's saved rows do not change until a roster-day write, so they
+    are read from the database once, not again every minute."""
+
+    @pytest.mark.asyncio
+    async def test_saved_roster_is_read_once_until_a_roster_day_write(self):
+        from app.services import data_generation
+
+        service = svc.RosterDayService()
+        service._db = db = _SavedDB()
+        first = await service._stored_roster(16, 1)
+        assert first[0][1] == "Saved Guy" and first[0][5]["pts"] == 12.0
+        reads = len(db.reads)
+        assert await service._stored_roster(16, 1) == first
+        assert len(db.reads) == reads
+
+        data_generation.bump(data_generation.ROSTER_DAY)
+        assert await service._stored_roster(16, 1) == first
+        assert len(db.reads) == reads * 2
+
+    @pytest.mark.asyncio
+    async def test_a_write_to_another_family_keeps_the_rows(self):
+        from app.services import data_generation
+
+        service = svc.RosterDayService()
+        service._db = db = _SavedDB()
+        await service._stored_roster(16, 1)
+        reads = len(db.reads)
+        data_generation.bump(data_generation.BOX_SCORES)
+        data_generation.bump(data_generation.RANKINGS)
+        await service._stored_roster(16, 1)
+        assert len(db.reads) == reads
+
+    @pytest.mark.asyncio
+    async def test_unsaved_day_is_not_cached(self):
+        service = svc.RosterDayService()
+        service._db = db = _SavedDB()
+        assert await service._stored_roster(15, 1) is None
+        assert await service._stored_roster(15, 1) is None
+        assert db.reads.count(("saved", "roster", (15,))) == 2
+
+    @pytest.mark.asyncio
+    async def test_moves_are_read_once_until_a_roster_day_write(self):
+        from app.services import data_generation
+
+        service = svc.RosterDayService()
+        service._db = db = _SavedDB()
+        saved, stored = await service._stored_moves([15, 16])
+        assert saved == {16} and [m["tx_id"] for m in stored] == ["t1"]
+        reads = len(db.reads)
+        assert await service._stored_moves([15, 16]) == (saved, stored)
+        assert len(db.reads) == reads
+        data_generation.bump(data_generation.ROSTER_DAY)
+        await service._stored_moves([15, 16])
+        assert len(db.reads) == reads * 2
+
+    @pytest.mark.asyncio
+    async def test_a_failed_moves_read_is_not_cached(self):
+        service = svc.RosterDayService()
+        service._db = db = _SavedDB()
+        db.moves_fail = True
+        assert await service._stored_moves([16]) == (set(), [])
+        db.moves_fail = False
+        saved, stored = await service._stored_moves([16])
+        assert saved == {16} and len(stored) == 1
+
+    @pytest.mark.asyncio
+    async def test_clear_cache_forgets_the_rows(self):
+        service = svc.RosterDayService()
+        service._db = db = _SavedDB()
+        await service._stored_roster(16, 1)
+        reads = len(db.reads)
+        service.clear_cache()
+        await service._stored_roster(16, 1)
+        assert len(db.reads) == reads * 2

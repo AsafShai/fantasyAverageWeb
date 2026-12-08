@@ -270,6 +270,22 @@ def _clear_night_read_caches() -> None:
         except Exception as e:      # a cache must never fail the run that records the night
             logger.warning(f"Clearing a read cache after the nightly failed: {type(e).__name__}: {e}")
     try:
+        # The in-memory season (player profiles, players lists) re-reads the
+        # nights just written now, while the database is awake, not on the
+        # next page view. Without a running loop (a sync caller) it re-reads
+        # on its next use instead.
+        asyncio.get_running_loop()
+    except RuntimeError:
+        pass
+    else:
+        try:
+            from app.services import box_score_store
+            from app.utils import background_tasks
+
+            background_tasks.spawn(box_score_store.refresh_after_write(), name="box-score-store-refresh")
+        except Exception as e:
+            logger.warning(f"Refreshing the box score store after the nightly failed: {type(e).__name__}: {e}")
+    try:
         refresh_calendar_rolling_players_in_background()
     except Exception as e:
         logger.warning(

@@ -12,7 +12,7 @@ import pypdfium2 as pdfium
 
 from app.config import settings
 from app.models.injury_models import InjuryRecord, InjuryNotification
-from app.services.db_service import get_db_service
+from app.services.db_service import get_db_service, seconds_since_db_use
 from app.utils.pdf_words import extract_words
 from app.utils.request_context import start_job_run
 from app.utils.ssl_context import shared_ssl_context
@@ -32,12 +32,21 @@ last_report_time: str | None = None
 # Report changes waiting to be written to player_injury_status, keyed
 # "team|player"; the newest change per player wins. While the process runs
 # injury_store is the source of truth and the table only carries statuses and
-# last_update across restarts, so the writes go out at most once an hour (and
-# on shutdown) instead of on every 15-minute report: each write wakes the
-# scale-to-zero database for at least five minutes. A crash loses at most an
-# hour of last_update stamps; the statuses come back with the next report.
-DB_FLUSH_INTERVAL_S = 3600.0
+# last_update across restarts, so the writes need not go out with each
+# 15-minute report, and a write to an idle database wakes the scale-to-zero
+# compute for at least five billed minutes. After each report the queue is
+# written when this process used the database in the last DB_AWAKE_WINDOW_S
+# (the compute is still up, so the writes wake nothing); otherwise it waits,
+# for at most DB_FLUSH_INTERVAL_S. It is also written on shutdown. A crash
+# loses at most six hours of last_update stamps; the statuses come back with
+# the next report.
+DB_FLUSH_INTERVAL_S = 6 * 3600.0
+# Under Neon's five idle minutes (db_service.DB_WAKE_IDLE_S), with a margin for
+# the writes themselves.
+DB_AWAKE_WINDOW_S = 240.0
 _pending_db_writes: dict[str, InjuryRecord | tuple[str, str]] = {}
+# When the queue was last written or found empty: the longest any queued change
+# has waited is at most the time since then.
 _last_db_flush: float | None = None
 
 # What player_injury_status holds (pending writes included), keyed
@@ -604,7 +613,7 @@ async def _try_update_injury_data(attempt_note: str = "") -> bool:
         if _table_rows is not None:
             # The in-memory mirror is the table with the queued writes applied,
             # so the stale rows come from it without waking the database; their
-            # deletes join the hourly flush.
+            # deletes join the next flush.
             db_records = [dict(r) for r in _table_rows.values() if r["team"] in teams_only_in_pdf]
             from_mirror = True
         else:
@@ -686,9 +695,26 @@ async def flush_pending_db_writes() -> int:
     return len(batch)
 
 
-async def flush_pending_db_writes_if_due() -> None:
-    if _last_db_flush is None or time.monotonic() - _last_db_flush >= DB_FLUSH_INTERVAL_S:
-        await flush_pending_db_writes()
+def _db_is_awake() -> bool:
+    idle = seconds_since_db_use()
+    return idle is not None and idle < DB_AWAKE_WINDOW_S
+
+
+async def flush_pending_db_writes_if_due() -> bool:
+    """After a report: write the queue now if the database is awake anyway,
+    else once the queue has waited DB_FLUSH_INTERVAL_S. Returns whether it
+    flushed."""
+    global _last_db_flush
+    now = time.monotonic()
+    if _last_db_flush is None or not _pending_db_writes:
+        # Nothing has waited yet: the wait starts here.
+        _last_db_flush = now
+    if not _pending_db_writes:
+        return False
+    if not _db_is_awake() and now - _last_db_flush < DB_FLUSH_INTERVAL_S:
+        return False
+    await flush_pending_db_writes()
+    return True
 
 
 def injury_status_rows() -> list[dict] | None:
@@ -721,7 +747,7 @@ def _reconcile_table_with_report(
 ) -> int:
     """Queue the writes that bring the table in line with the report for the
     teams it covers. Later reports only queue what changes between two reports,
-    so without this a change lost with a crash before the hourly flush (or made
+    so without this a change lost with a crash before it was flushed (or made
     while the process was down) would stay wrong in the table, and in the tags
     read from it, until the player's status changed again. Returns the number
     of writes queued."""

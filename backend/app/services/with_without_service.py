@@ -21,6 +21,7 @@ from collections import defaultdict
 from datetime import date
 
 from app.services.box_score_value_service import _fantasy_teams, _league_categories, _roster_on
+from app.services import data_generation
 from app.services.db_service import DBService
 from app.services.roster_stints import service as stints_service
 from app.services.roster_stints.matching import name_tokens
@@ -37,6 +38,10 @@ LINE_FIELDS = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "3PM", "FGM", "FGA", "F
 _COLUMNS = ["min", "pts", "reb", "ast", "stl", "blk", "fg3m", "fgm", "fga", "ftm", "fta", "tov", "fg3a", "oreb", "dreb", "pf"]
 _APPROX_SOURCES = {"box", "box_only"}
 CACHE_TTL = 30 * 60
+# The two box-score queries behind a payload, kept until box scores are
+# written: the payload's own 30 minutes follow today's injuries and owners,
+# and rebuilding it no longer wakes the database.
+_query_reads = data_generation.GenerationCache(data_generation.BOX_SCORES, maxsize=30)
 
 # Keyed by the stints build too, so each rebuild orphaned 30 teams' payloads;
 # expired ones are swept on write and the count stays one per team.
@@ -50,6 +55,7 @@ class UnknownTeam(Exception):
 
 def clear_cache() -> None:
     _cache.clear()
+    _query_reads.clear()
 
 
 def _key(name: str) -> str:
@@ -228,7 +234,7 @@ async def team_payload(team_id: int) -> dict:
     if hit is not None and time.monotonic() < hit[0]:
         return hit[1]
     (games, rows), stints, owners, (categories, reverse) = await asyncio.gather(
-        _query(team_id, season),
+        _query_reads.read((season, team_id), lambda: _query(team_id, season), keep=lambda r: bool(r[0] or r[1])),
         RosterStintsService().team_stints(season, team_id),
         _owners(),
         _league_categories(),

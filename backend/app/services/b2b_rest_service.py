@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from app.services import injury_service
+from app.services import data_generation, injury_service
 from app.services.db_service import get_db_service
 from app.services.depth_chart_service import DepthChartService
 from app.services.roster_stints.service import current_season, eastern_today
@@ -18,6 +18,10 @@ from app.utils.name_matching import normalize_player_name
 from model_stats_inference.espn.teams import TEAM_IDS
 
 CACHE_TTL_SECONDS = 10 * 60
+# The box-score half of a payload (each B2B night's minutes), kept until box
+# scores are written: the payload's own 10 minutes follow the schedule and the
+# depth chart, and rebuilding it no longer wakes the database.
+_minutes_reads = data_generation.GenerationCache(data_generation.BOX_SCORES, maxsize=64)
 # A leg counts as "played" only when the player logs at least this many minutes.
 B2B_PLAYED_MIN_MINUTES = 15
 _cache: dict[int, tuple[float, dict[str, Any]]] = {}
@@ -302,6 +306,7 @@ async def _depth_chart_players(team_id: int) -> list[DepthChartPlayerRef]:
 
 def clear_cache() -> None:
     _cache.clear()
+    _minutes_reads.clear()
 
 
 def _cached_payload_has_team_b2b_index(payload: dict[str, Any]) -> bool:
@@ -345,7 +350,10 @@ async def _build_team_b2b_rest_payload(team_id: int) -> dict[str, Any]:
     minutes_by_player: dict[int, dict[date, float]] = {}
     if pair_dates:
         db = get_db_service()
-        rows = await db.fetch_team_player_b2b_minutes(team_id, season, pair_dates)
+        rows = await _minutes_reads.read(
+            (team_id, season, tuple(pair_dates)),
+            lambda: db.fetch_team_player_b2b_minutes(team_id, season, pair_dates),
+        )
         for row in rows:
             pid = int(row["player_id"])
             minutes_by_player.setdefault(pid, {})[row["game_date"]] = float(row["min"])

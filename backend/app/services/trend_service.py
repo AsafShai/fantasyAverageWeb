@@ -25,6 +25,7 @@ from app.models.trend_models import (
     UsageRoleItem,
 )
 from app.services.db_service import DBService
+from app.services import box_score_store, data_generation
 from app.services.player_service import espn_season_string, get_season_anchor_date
 from app.utils import pdcompat
 from app.utils.name_matching import resolve_join_key
@@ -54,7 +55,13 @@ DEFAULT_RECENCY_WINDOW_DAYS = 15
 VALID_RECENCY_WINDOWS_DAYS = (7, 15, 30)
 MIN_RECENCY_WINDOW_DAYS = 5
 MAX_RECENCY_WINDOW_DAYS = 60
+# Built responses: they carry ESPN's player rows (rosters, owners), so they
+# are rebuilt on this cadence. Rebuilding reads the database only when box
+# scores were written since (the reads below are kept per data generation).
 _TREND_CACHE_TTL = timedelta(hours=6)
+# A player's game log is built from box scores alone: kept until they are
+# written (data_generation.BOX_SCORES), with the 24 h safety cap.
+_GAME_LOG_CACHE_TTL = timedelta(seconds=data_generation.SAFETY_TTL_S)
 
 # current_min_att / baseline_min_att: sample-size gates below which a pct is
 # too noisy to trust (plan's volume gates), independent of drift_score.
@@ -703,7 +710,14 @@ class TrendService:
         self._usage_inflight: dict[int, asyncio.Future] = {}
         self._category_cache: dict[int, dict] = {}
         self._category_inflight: dict[int, asyncio.Future] = {}
-        self._game_log_cache = _TTLLRUCache(maxsize=_GAME_LOG_CACHE_MAXSIZE, ttl=_TREND_CACHE_TTL)
+        self._game_log_cache = _TTLLRUCache(maxsize=_GAME_LOG_CACHE_MAXSIZE, ttl=_GAME_LOG_CACHE_TTL)
+        # This season's reads come from the in-memory box scores
+        # (box_score_store). When those are unavailable, the window aggregates
+        # and recent-games counts read from the database are kept here, by
+        # their arguments, until box scores are written: a response rebuilt
+        # past _TREND_CACHE_TTL reuses them instead of waking the database.
+        self._db_reads = data_generation.GenerationCache(data_generation.BOX_SCORES, maxsize=64)
+        self._generation: Optional[tuple[int, ...]] = None
         self._game_log_inflight: dict[tuple, asyncio.Future] = {}
         self._league_cache: dict[str, dict] = {}
         self._league_inflight: dict[str, asyncio.Future] = {}
@@ -755,11 +769,16 @@ class TrendService:
         most once/day, so keying by it would mint a fresh entry every day and
         orphan the previous one instead of ever being reused. Detecting the
         change here and clearing everything anchor-derived in one move gets
-        the same correctness without that churn."""
-        if self._anchor == anchor:
+        the same correctness without that churn. A box-score write that leaves
+        the anchor where it is (the correction sweep rewriting an older night)
+        clears them too."""
+        generation = data_generation.current(data_generation.BOX_SCORES)
+        if self._anchor == anchor and self._generation == generation:
             return
-        if self._anchor is not None:
+        if self._anchor is not None and self._anchor != anchor:
             logger.info(f"Trend anchor date moved {self._anchor} -> {anchor}; clearing trend caches")
+        self._generation = generation
+        self._db_reads.clear()
         self._season_shooting_cache.clear()
         self._season_usage_cache.clear()
         self._baseline_cache.clear()
@@ -776,9 +795,13 @@ class TrendService:
             return self._season_shooting_cache[season]
 
         async def _compute():
-            df = await self._db.aggregate_shooting_by_player(
-                [season], start=settings.season_start, end=anchor
-            )
+            season_rows = await box_score_store.snapshot(season)
+            if season_rows is not None:
+                df = season_rows.shooting_by_player(settings.season_start, anchor)
+            else:
+                df = await self._db.aggregate_shooting_by_player(
+                    [season], start=settings.season_start, end=anchor
+                )
             self._season_shooting_cache[season] = df
             return df
 
@@ -789,11 +812,32 @@ class TrendService:
             return self._season_usage_cache[season]
 
         async def _compute():
-            df = await self._db.get_usage_components(season, settings.season_start, anchor)
+            season_rows = await box_score_store.snapshot(season)
+            if season_rows is not None:
+                df = season_rows.usage_components(settings.season_start, anchor)
+            else:
+                df = await self._db.get_usage_components(season, settings.season_start, anchor)
             self._season_usage_cache[season] = df
             return df
 
         return await self._coalesced(self._season_usage_inflight, season, _compute)
+
+    async def _window_shooting(self, season: str, start: date, end: date) -> pl.DataFrame:
+        season_rows = await box_score_store.snapshot(season)
+        if season_rows is not None:
+            return season_rows.shooting_by_player(start, end)
+        return await self._db_reads.read(
+            ('shooting', season, start, end),
+            lambda: self._db.aggregate_shooting_by_player([season], start=start, end=end),
+            keep=lambda df: df is not None and not df.is_empty(),
+        )
+
+    async def _games_since(self, since: date) -> dict[int, int]:
+        season_rows = await box_score_store.snapshot(box_score_store.current_season())
+        counts = season_rows.games_since(since) if season_rows is not None else None
+        if counts is not None:
+            return counts
+        return await self._db_reads.read(('games_since', since), lambda: self._db.get_games_since(since))
 
     async def get_shooting_regression(
         self,
@@ -816,11 +860,9 @@ class TrendService:
         async def _compute():
             window_start = anchor_date - timedelta(days=window_days)
             current_df = await self._get_season_shooting(current_season, anchor_date)
-            window_df = await self._db.aggregate_shooting_by_player(
-                [current_season], start=window_start, end=anchor_date
-            )
+            window_df = await self._window_shooting(current_season, window_start, anchor_date)
             baseline_df = await self._prior_shooting(baseline_seasons)
-            games_last_15d = await self._db.get_games_since(window_start)
+            games_last_15d = await self._games_since(window_start)
 
             groups = compute_regression_groups(
                 current_df, baseline_df, games_last_15d, players_df, baseline_seasons, window_df, mode
@@ -853,10 +895,8 @@ class TrendService:
         async def _compute():
             window_start = anchor_date - timedelta(days=window_days)
             season_df = await self._get_season_shooting(current_season, anchor_date)
-            window_df = await self._db.aggregate_shooting_by_player(
-                [current_season], start=window_start, end=anchor_date
-            )
-            games_last_15d = await self._db.get_games_since(window_start)
+            window_df = await self._window_shooting(current_season, window_start, anchor_date)
+            games_last_15d = await self._games_since(window_start)
 
             items = compute_minutes_movers(
                 season_df, window_df, games_last_15d, players_df, settings.trends_min_season_gp
@@ -886,7 +926,7 @@ class TrendService:
         async def _compute():
             window_start = anchor_date - timedelta(days=window_days)
             games_df = await self._get_season_usage(current_season, anchor_date)
-            games_last_15d = await self._db.get_games_since(window_start)
+            games_last_15d = await self._games_since(window_start)
 
             items = compute_usage_role(
                 games_df, games_last_15d, players_df, window_start, settings.trends_min_season_gp
@@ -922,7 +962,7 @@ class TrendService:
         async def _compute():
             window_start = anchor_date - timedelta(days=window_days)
             games_df = await self._get_season_usage(current_season, anchor_date)
-            games_last_15d = await self._db.get_games_since(window_start)
+            games_last_15d = await self._games_since(window_start)
             items = compute_category_movers(
                 games_df, games_last_15d, players_df, window_start, settings.trends_min_season_gp
             )
@@ -1013,9 +1053,13 @@ class TrendService:
         async def _compute():
             window_start = anchor_date - timedelta(days=window_days)
 
-            games_df = await self._db.get_player_game_log(
-                player_id, current_season, settings.season_start, anchor_date
-            )
+            season_rows = await box_score_store.snapshot(current_season)
+            if season_rows is not None:
+                games_df = season_rows.player_game_log(player_id, settings.season_start, anchor_date)
+            else:
+                games_df = await self._db.get_player_game_log(
+                    player_id, current_season, settings.season_start, anchor_date
+                )
             if games_df.is_empty():
                 return None
 

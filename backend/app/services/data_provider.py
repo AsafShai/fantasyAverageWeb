@@ -60,9 +60,6 @@ class DataProvider:
             # table only grows, so once seen it saves sync_db_now a query on
             # every call for the rest of that day.
             self._snapshot_known_period = 0
-            # Bumped after each write to the rankings/snapshot tables, so readers
-            # caching those tables (TodayService) know to read them again.
-            self.rankings_writes = 0
             self._players_inflight: dict[int, asyncio.Future] = {}
             self._lineup_slots_lock = asyncio.Lock()
             # Averages/rankings are pure functions of the cached totals frame;
@@ -944,8 +941,9 @@ class DataProvider:
 
                 if tasks:
                     self.logger.info(f"DB sync: writing {len(tasks)} table(s) for completed period {completed_period}")
+                    # The writes bump data_generation.RANKINGS, so readers
+                    # caching those tables (TodayService) read them again.
                     await asyncio.gather(*tasks)
-                    self.rankings_writes += 1
                 self._last_synced_period = completed_period
             except Exception as e:
                 self.logger.error(f"DB sync failed for scoring_period_id={scoring_period_id}: {type(e).__name__}: {e}", exc_info=True)
