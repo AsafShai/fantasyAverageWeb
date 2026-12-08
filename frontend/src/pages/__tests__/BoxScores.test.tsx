@@ -483,8 +483,12 @@ describe('BoxScores', () => {
     expect(within(table).getByRole('link', { name: 'Austin Reaves' }).parentElement?.previousElementSibling).toHaveTextContent('15')
     expect(nameCell).not.toHaveTextContent('Started')
     expect(nameCell).toHaveClass('bg-white')
-    expect(nameCell?.previousElementSibling).not.toHaveClass('sticky')
-    expect(nameCell?.previousElementSibling?.querySelector('[title="On court"]')).toBeTruthy()
+    const photoCell = nameCell?.previousElementSibling
+    expect(photoCell).not.toHaveClass('sticky')
+    expect(photoCell?.querySelector('img')).toBeTruthy()
+    const onCourtCell = photoCell?.previousElementSibling
+    expect(onCourtCell).not.toHaveClass('sticky')
+    expect(onCourtCell?.querySelector('[title="On court"]')).toBeTruthy()
     expect(nameCell?.nextElementSibling).not.toHaveClass('sticky')
     expect(nameCell?.nextElementSibling).toHaveTextContent('Started')
     const started = within(table).getAllByTitle('Starting five').map(mark => mark.closest('tr')?.querySelector('a')?.textContent)
