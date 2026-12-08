@@ -21,11 +21,15 @@ from app.models.trend_models import (
     RegressionPlayerGroup,
     RegressionResponse,
     RegressionStatItem,
+    ShootingBreakdownResponse,
     UsageResponse,
     UsageRoleItem,
 )
+from app.services import shooting_breakdown as sbd
 from app.services.db_service import DBService
 from app.services.player_service import espn_season_string, get_season_anchor_date
+from app.services.shooting_luck import NORMAL_RANGE_SIGMA, luck_sigma, mix_adjusted_fg_baseline
+from app.services.shot_store import ShotStore
 from app.utils import pdcompat
 from app.utils.name_matching import resolve_join_key
 
@@ -83,6 +87,20 @@ FORM_MIN_BASELINE_ATT = 50
 FORM_MIN_ABS_Z = 1.5
 
 
+def _season_baseline_pct(stat_name: str, spec: dict, current_row, baseline_row) -> tuple[float, bool]:
+    """mode='season' Baseline: the prior %, and for FG% the prior 2P% and 3P% on
+    this season's mix of twos and threes (Dec 8 decision). (pct, adjusted)."""
+    plain = float(baseline_row[spec['pct']]) * 100
+    if stat_name != 'FG%':
+        return plain, False
+    adjusted = mix_adjusted_fg_baseline(
+        float(baseline_row['fgm']), float(baseline_row['fga']),
+        float(baseline_row['fg3m']), float(baseline_row['fg3a']),
+        float(current_row['fga']), float(current_row['fg3a']),
+    )
+    return (plain, False) if adjusted is None else (adjusted, True)
+
+
 def _season_outlier_stat(
     stat_name: str,
     spec: dict,
@@ -99,7 +117,7 @@ def _season_outlier_stat(
     if current_att < spec['current_min_att'] or baseline_att < min_baseline_att:
         return None
     current_pct = float(current_row[spec['pct']]) * 100
-    baseline_pct = float(baseline_row[spec['pct']]) * 100
+    baseline_pct, adjusted = _season_baseline_pct(stat_name, spec, current_row, baseline_row)
     dev = current_pct - baseline_pct
     attempts_per_game = float(current_att / gp) if gp else 0.0
     drift_score = attempts_per_game * abs(dev) / 100
@@ -115,7 +133,35 @@ def _season_outlier_stat(
         drift_score=drift_score,
         window_pct=float(window_row[spec['pct']]) * 100 if window_att else None,
         window_attempts=window_att,
+        made=int(current_row[spec['mk']]),
+        attempts=int(current_att),
+        sigma=luck_sigma(current_pct, baseline_pct, float(current_att)),
+        baseline_adjusted=adjusted,
+        baseline_plain_pct=float(baseline_row[spec['pct']]) * 100 if adjusted else None,
     )
+
+
+def _shot_making_by_player(quality_df: Optional[pl.DataFrame], seasons: list[str]) -> dict[int, dict]:
+    """player_shot_quality rows -> {player_id: shot_making, shot_making_sigma,
+    xefg_change} for the board's FG% rows. seasons = [last, this]."""
+    if quality_df is None or quality_df.is_empty():
+        return {}
+    rows: dict[str, dict[int, dict]] = {s: {} for s in seasons}
+    for r in quality_df.iter_rows(named=True):
+        if r['season'] in rows:
+            rows[r['season']][int(r['espn_player_id'])] = r
+    out: dict[int, dict] = {}
+    for pid, now in rows[seasons[1]].items():
+        line = sbd.quality_line(seasons[1], now)
+        if line.shot_making is None:
+            continue
+        prev = sbd.quality_line(seasons[0], rows[seasons[0]].get(pid))
+        out[pid] = {
+            'shot_making': line.shot_making,
+            'shot_making_sigma': line.shot_making_sigma,
+            'xefg_change': line.xefg - prev.xefg if prev.xefg is not None and line.xefg is not None else None,
+        }
+    return out
 
 
 def _form_stat(
@@ -175,6 +221,7 @@ def compute_regression_groups(
     baseline_seasons: int = DEFAULT_BASELINE_SEASONS,
     window_df: Optional[pl.DataFrame] = None,
     mode: RegressionMode = DEFAULT_REGRESSION_MODE,
+    shot_making: Optional[dict[int, dict]] = None,
 ) -> list[RegressionPlayerGroup]:
     """Pure calc: shooting deviation -> gated, player-grouped items. No DB/network
     access. mode='season' ranks season-vs-history outliers; mode='form' ranks
@@ -218,6 +265,8 @@ def compute_regression_groups(
                 )
             )
             if item is not None:
+                if mode == 'season' and stat_name == 'FG%' and shot_making and player_id in shot_making:
+                    item = item.model_copy(update=shot_making[player_id])
                 stats.append(item)
 
         if not stats:
@@ -531,6 +580,14 @@ def _pct(makes, attempts) -> float:
     return float(makes) / float(attempts) * 100 if attempts else 0.0
 
 
+def _player_row(df: Optional[pl.DataFrame], player_id: int, id_col: str = 'player_id') -> Optional[dict]:
+    """One player's row of an aggregate frame, or None."""
+    if df is None or df.is_empty() or id_col not in df.columns:
+        return None
+    rows = df.filter(pl.col(id_col) == player_id)
+    return None if rows.is_empty() else rows.row(0, named=True)
+
+
 def _player_pct_map(df: pl.DataFrame, player_id: int) -> dict[str, float]:
     """Attempt-weighted 3P%/FT%/FG% for one player out of an
     aggregate_shooting_by_player frame. Empty dict if the player isn't in it
@@ -555,6 +612,22 @@ def _league_pct_map(df: pl.DataFrame) -> dict[str, float]:
         att = int(pdcompat.nansum(df[spec['att']]))
         if att:
             out[name] = int(pdcompat.nansum(df[spec['mk']])) / att * 100
+    return out
+
+
+def _season_baseline_pct_map(baseline_df: pl.DataFrame, player_id: int, games_df: pl.DataFrame) -> dict[str, float]:
+    """mode='season' baseline for the chart's reference line: the board's
+    Baseline, FG% on this season's mix of 2s and 3s included."""
+    out = _player_pct_map(baseline_df, player_id)
+    if 'FG%' not in out or games_df.is_empty():
+        return out
+    row = baseline_df.filter(pl.col('player_id') == player_id).row(0, named=True)
+    adjusted = mix_adjusted_fg_baseline(
+        float(row['fgm']), float(row['fga']), float(row['fg3m']), float(row['fg3a']),
+        float(pdcompat.nansum(games_df['fga'])), float(pdcompat.nansum(games_df['fg3a'])),
+    )
+    if adjusted is not None:
+        out['FG%'] = adjusted
     return out
 
 
@@ -651,6 +724,11 @@ def prior_season_strings(baseline_seasons: int) -> list[str]:
     return [espn_season_string(settings.season_id - n) for n in range(1, baseline_seasons + 1)]
 
 
+def _shot_seasons() -> list[str]:
+    """[last season, this season]: the shot layer compares and pools these two."""
+    return [espn_season_string(settings.season_id - 1), espn_season_string(settings.season_id)]
+
+
 class _TTLLRUCache:
     """OrderedDict-backed cache with a size cap and a per-entry TTL. Reads
     evict on expiry and refresh recency; writes sweep expired entries first
@@ -688,6 +766,7 @@ class _TTLLRUCache:
 
 
 _GAME_LOG_CACHE_MAXSIZE = 64
+_BREAKDOWN_CACHE_MAXSIZE = 128
 
 
 class TrendService:
@@ -713,6 +792,16 @@ class TrendService:
         self._season_usage_inflight: dict[str, asyncio.Future] = {}
         self._baseline_cache: dict[int, pl.DataFrame] = {}
         self._baseline_inflight: dict[int, asyncio.Future] = {}
+        # ESPN shot layer (Shooting Breakdown). A None read (tables not created
+        # yet) is not cached, so the layer appears as soon as the migration runs.
+        self._shot_quality_cache = _TTLLRUCache(maxsize=4, ttl=_TREND_CACHE_TTL)
+        self._shot_league_cache = _TTLLRUCache(maxsize=4, ttl=_TREND_CACHE_TTL)
+        self._breakdown_cache = _TTLLRUCache(maxsize=_BREAKDOWN_CACHE_MAXSIZE, ttl=_TREND_CACHE_TTL)
+        self._breakdown_inflight: dict[int, asyncio.Future] = {}
+
+    @property
+    def _shots(self) -> ShotStore:
+        return ShotStore(self._db)
 
     @staticmethod
     def _cache_valid(cache: dict, key) -> bool:
@@ -769,6 +858,9 @@ class TrendService:
         self._category_cache.clear()
         self._regression_cache.clear()
         self._game_log_cache.clear()
+        self._shot_quality_cache.clear()
+        self._shot_league_cache.clear()
+        self._breakdown_cache.clear()
         self._anchor = anchor
 
     async def _get_season_shooting(self, season: str, anchor: date) -> pl.DataFrame:
@@ -821,9 +913,14 @@ class TrendService:
             )
             baseline_df = await self._prior_shooting(baseline_seasons)
             games_last_15d = await self._db.get_games_since(window_start)
+            shot_making: dict[int, dict] = {}
+            if mode == 'season':
+                seasons = _shot_seasons()
+                shot_making = _shot_making_by_player(await self._shot_quality(seasons), seasons)
 
             groups = compute_regression_groups(
-                current_df, baseline_df, games_last_15d, players_df, baseline_seasons, window_df, mode
+                current_df, baseline_df, games_last_15d, players_df, baseline_seasons, window_df, mode,
+                shot_making=shot_making,
             )
             response = RegressionResponse(
                 items=groups,
@@ -834,6 +931,8 @@ class TrendService:
                 min_season_attempts={stat: spec['current_min_att'] for stat, spec in _STAT_SPECS.items()},
                 min_window_attempts=FORM_MIN_WINDOW_ATT,
                 min_baseline_attempts=FORM_MIN_BASELINE_ATT,
+                normal_range_sigma=NORMAL_RANGE_SIGMA,
+                shot_layer=bool(shot_making),
             )
             self._cache_preset_response(self._regression_cache, window_days, cache_key, response)
             return response
@@ -1023,7 +1122,7 @@ class TrendService:
             baseline_pct = (
                 _form_baseline_pct(baseline_df, games_df, player_id, window_start)
                 if mode == 'form'
-                else _player_pct_map(baseline_df, player_id)
+                else _season_baseline_pct_map(baseline_df, player_id, games_df)
             )
 
             league_pct, league_usg = await self._get_league_refs(current_season, anchor_date)
@@ -1036,3 +1135,79 @@ class TrendService:
             return response
 
         return await self._coalesced(self._game_log_inflight, cache_key, _compute)
+
+    # --- Shooting Breakdown (player page) ------------------------------------
+
+    async def _shot_quality(self, seasons: list[str]) -> Optional[pl.DataFrame]:
+        key = tuple(seasons)
+        cached = self._shot_quality_cache.get(key)
+        if cached is not None:
+            return cached
+        df = await self._shots.quality(seasons)
+        if df is not None:
+            self._shot_quality_cache.set(key, df)
+        return df
+
+    async def _shot_league(self, season: str) -> Optional[pl.DataFrame]:
+        cached = self._shot_league_cache.get(season)
+        if cached is not None:
+            return cached
+        df = await self._shots.league_counts(season)
+        if df is not None:
+            self._shot_league_cache.set(season, df)
+        return df
+
+    async def get_shooting_breakdown(self, player_id: int) -> Optional[ShootingBreakdownResponse]:
+        """One player's Shooting Breakdown: makes and attempts this season, both
+        Baseline choices with the luck test, and (once the ESPN shot tables hold
+        his shots) areas, shot types, shot quality and the chart's shots. None
+        when he has no games this season. Cached 6 h, cleared with the anchor."""
+        current_season = espn_season_string(settings.season_id)
+        anchor_date = await get_season_anchor_date(current_season, self._db)
+        self._sync_anchor(anchor_date)
+        cached = self._breakdown_cache.get(player_id)
+        if cached is not None:
+            return cached
+
+        async def _compute():
+            current_df = await self._get_season_shooting(current_season, anchor_date)
+            current = _player_row(current_df, player_id)
+            if current is None:
+                return None
+            priors = {n: _player_row(await self._prior_shooting(n), player_id) for n in (2, 1)}
+            seasons = _shot_seasons()
+            last = priors[1]
+
+            layer = None
+            counts = await self._shots.player_counts(player_id, seasons)
+            if counts is not None and not counts.is_empty():
+                quality = await self._shot_quality(seasons)
+                quality_rows = {
+                    s: _player_row(quality.filter(pl.col('season') == s), player_id, 'espn_player_id')
+                    for s in seasons
+                } if quality is not None else {}
+                layer = sbd.shot_layer(
+                    seasons=seasons,
+                    games=[int(last['gp']) if last else 0, int(current['gp'])],
+                    player_counts=counts,
+                    league_counts=await self._shot_league(current_season),
+                    quality_rows=quality_rows,
+                    points=await self._shots.player_points(player_id, current_season),
+                    fg_last=_pct(last['fgm'], last['fga']) if last and last['fga'] else None,
+                    fg_now=_pct(current['fgm'], current['fga']) if current['fga'] else None,
+                )
+
+            response = ShootingBreakdownResponse(
+                player_id=player_id,
+                player_name=str(current['player_name']),
+                season=current_season,
+                as_of=str(anchor_date),
+                games=int(current['gp']),
+                normal_range_sigma=NORMAL_RANGE_SIGMA,
+                stats=sbd.stat_lines(current, priors, _STAT_SPECS),
+                shots=layer,
+            )
+            self._breakdown_cache.set(player_id, response)
+            return response
+
+        return await self._coalesced(self._breakdown_inflight, player_id, _compute)

@@ -1278,3 +1278,114 @@ def test_category_change_gate_is_the_minimum_either_direction():
     pts = next(s for s in items[0].stats if s.cat == "PTS")
     assert pts.flagged and pts.delta < -3.0
 
+
+
+# --- Shooting Breakdown: luck test, FG% on this season's mix, shot-making ----------
+
+def _two_stat_rows():
+    # Prior: 2P 600/1200 (50%), 3P 300/800 (37.5%) -> plain FG 45%.
+    # Now: 141/355 FG with 205 threes (58% of shots).
+    current = pl.DataFrame([_current_row(1, "Sample Wing", 21, fg3m=68, fg3a=205, fgm=141, fga=355, ftm=77, fta=86)])
+    baseline = pl.DataFrame([_current_row(1, "Sample Wing", 150, fg3m=300, fg3a=800, fgm=900, fga=2000, ftm=300, fta=350)])
+    players_df = _players_df([{
+        "Name": "Sample Wing", "Pro Team": "ATL", "Positions": "SF",
+        "status": "FREEAGENT", "fantasy_team_name": None,
+    }])
+    return current, baseline, players_df
+
+
+def test_season_rows_carry_luck_test_and_mix_adjusted_fg_baseline():
+    current, baseline, players_df = _two_stat_rows()
+    groups = compute_regression_groups(current, baseline, {1: 6}, players_df)
+    stats = {s.stat: s for s in groups[0].stats}
+    fg = stats["FG%"]
+    share3 = 205 / 355
+    expected_base = (0.5 * (1 - share3) + 0.375 * share3) * 100
+    assert fg.baseline_adjusted and fg.baseline_plain_pct == pytest.approx(45.0)
+    assert fg.baseline_pct == pytest.approx(expected_base)
+    assert fg.dev == pytest.approx(141 / 355 * 100 - expected_base)
+    assert fg.made == 141 and fg.attempts == 355
+    sd = (expected_base / 100 * (1 - expected_base / 100) / 355) ** 0.5 * 100
+    assert fg.sigma == pytest.approx(fg.dev / sd)
+    three = stats["3P%"]
+    assert not three.baseline_adjusted and three.baseline_plain_pct is None
+    assert three.sigma is not None and three.made == 68
+    assert fg.shot_making is None  # no shot layer given
+
+
+def test_shot_making_lands_on_fg_rows_only():
+    current, baseline, players_df = _two_stat_rows()
+    sm = {1: {"shot_making": -6.0, "shot_making_sigma": -1.8, "xefg_change": 0.4}}
+    groups = compute_regression_groups(current, baseline, {1: 6}, players_df, shot_making=sm)
+    stats = {s.stat: s for s in groups[0].stats}
+    assert stats["FG%"].shot_making == -6.0 and stats["FG%"].xefg_change == 0.4
+    assert stats["3P%"].shot_making is None
+
+
+def test_form_mode_rows_unchanged_by_season_fields():
+    current, baseline, players_df = _two_stat_rows()
+    window = current
+    groups = compute_regression_groups(current, baseline, {1: 6}, players_df, 2, window, mode="form",
+                                       shot_making={1: {"shot_making": -6.0}})
+    for s in (groups[0].stats if groups else []):
+        assert s.sigma is None and s.shot_making is None and not s.baseline_adjusted
+
+
+class _FakeShots:
+    def __init__(self, counts=None, quality=None):
+        self._counts, self._quality = counts, quality
+
+    async def player_counts(self, pid, seasons):
+        return self._counts
+
+    async def quality(self, seasons):
+        return self._quality
+
+    async def league_counts(self, season):
+        return pl.DataFrame([("rim", "layup", 1000, 600)], schema=["zone", "type_group", "fga", "fgm"], orient="row")
+
+    async def player_points(self, pid, season):
+        return [(25, 1, 1, 0), (3, 5, 0, 1)]
+
+
+@pytest.mark.asyncio
+async def test_shooting_breakdown_without_shot_tables(service, monkeypatch):
+    current, baseline, _ = _two_stat_rows()
+    monkeypatch.setattr(TrendService, "_shots", property(lambda self: _FakeShots(counts=None)))
+    with patch.object(service, "_db") as mock_db, \
+         patch("app.services.trend_service.get_season_anchor_date", new_callable=AsyncMock) as mock_anchor:
+        mock_anchor.return_value = date(2026, 12, 7)
+        mock_db.aggregate_shooting_by_player = AsyncMock(side_effect=lambda seasons, **kw: current if len(seasons) == 1 and "start" in kw else baseline)
+        response = await service.get_shooting_breakdown(1)
+        assert response.player_name == "Sample Wing" and response.games == 21
+        assert [s.stat for s in response.stats] == ["FG%", "FT%", "3P%"]
+        assert [b.baseline_seasons for b in response.stats[0].baselines] == [2, 1]
+        assert response.stats[0].baselines[0].adjusted
+        assert response.shots is None
+        assert await service.get_shooting_breakdown(2) is None  # no games this season
+
+
+@pytest.mark.asyncio
+async def test_shooting_breakdown_with_shots(service, monkeypatch):
+    current, baseline, _ = _two_stat_rows()
+    counts = pl.DataFrame([
+        ("2025-26", "rim", "layup", 100, 60), ("2026-27", "rim", "layup", 40, 22),
+        ("2026-27", "ab3", "jump", 60, 20),
+    ], schema=["season", "zone", "type_group", "fga", "fgm"], orient="row")
+    quality = pl.DataFrame([("2026-27", 1, 100, 42, 20, 52.0, 9.0)],
+                           schema=["season", "espn_player_id", "fga", "fgm", "fg3m", "xefg", "xefg_var"], orient="row")
+    monkeypatch.setattr(TrendService, "_shots", property(lambda self: _FakeShots(counts, quality)))
+    monkeypatch.setattr(settings, "season_id", 2027)
+    with patch.object(service, "_db") as mock_db, \
+         patch("app.services.trend_service.get_season_anchor_date", new_callable=AsyncMock) as mock_anchor:
+        mock_anchor.return_value = date(2026, 12, 7)
+        mock_db.aggregate_shooting_by_player = AsyncMock(side_effect=lambda seasons, **kw: current if len(seasons) == 1 and "start" in kw else baseline)
+        response = await service.get_shooting_breakdown(1)
+    layer = response.shots
+    assert layer.seasons == ["2025-26", "2026-27"] and layer.games == [150, 21]
+    rim = next(z for z in layer.zones if z.key == "rim")
+    assert rim.attempts == [100, 40] and rim.league_pct == pytest.approx(60.0)
+    assert layer.quality[1].shot_making == pytest.approx((42 + 10) / 100 * 100 - 52.0)
+    assert layer.quality[0].attempts == 0
+    assert layer.points == [[25, 1, 1, 0], [3, 5, 0, 1]]
+    assert layer.fg_now == pytest.approx(141 / 355 * 100)

@@ -14,7 +14,7 @@ mean "come back later".
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -69,6 +69,7 @@ class NightFetch:
     team_games: pl.DataFrame     # raw team logs (regular season; both teams of each game)
     expected_games: int          # countable regular-season games on the scoreboard
     complete: bool               # all expected games final AND the logs cover them
+    shots: list = field(default_factory=list)  # field-goal attempts (espn.shots rows), best effort
 
 
 def fetch_night(game_date: date) -> NightFetch:
@@ -99,7 +100,7 @@ def fetch_night(game_date: date) -> NightFetch:
         and len(team_games) == 2 * day.expected_games
         and not player_games.is_empty()
     )
-    return NightFetch(game_date, player_games, team_games, day.expected_games, complete)
+    return NightFetch(game_date, player_games, team_games, day.expected_games, complete, day.shots)
 
 
 # --- later corrections -------------------------------------------------------

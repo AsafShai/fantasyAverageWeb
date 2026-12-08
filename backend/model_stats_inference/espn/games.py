@@ -21,14 +21,14 @@ regular-season stats — so countability needs three checks, not one (see
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import polars as pl
 
-from . import client
+from . import client, shots
 from .teams import TEAM_ID_TO_ABBR, TEAM_ID_TO_NAME, TEAM_IDS
 
 logger = logging.getLogger(__name__)
@@ -78,6 +78,9 @@ class DayFetch:
     expected_games: int   # countable games on the scoreboard
     all_final: bool       # every countable game is final
     total_events: int = 0  # raw scoreboard event count, before the countability filter
+    # Field-goal attempts of the same summaries (shots.SHOT_COLUMNS dicts). Best
+    # effort: a game whose plays don't parse has none here and keeps its box rows.
+    shots: list[dict] = field(default_factory=list)
 
 
 def season_for(d: date) -> str:
@@ -309,11 +312,13 @@ def fetch_day(game_date: date) -> DayFetch:
 
     player_rows: list[dict] = []
     team_rows: list[dict] = []
+    shot_rows: list[dict] = []
     for event in events:
         if not is_final(event):
             continue
         try:
-            p, t = build_game_rows(event, client.game_summary(str(event["id"])))
+            summary = client.game_summary(str(event["id"]))
+            p, t = build_game_rows(event, summary)
         except (KeyError, ValueError, client.EspnUnavailableError) as e:
             # One bad/unreachable summary must not sink the whole night: the
             # other games in player_rows/team_rows still return below, and the
@@ -324,9 +329,21 @@ def fetch_day(game_date: date) -> DayFetch:
             continue
         player_rows.extend(p)
         team_rows.extend(t)
+        shot_rows.extend(game_shots(event, summary))
 
     players, teams = _frames(player_rows, team_rows)
-    return DayFetch(game_date, players, teams, len(events), all_final, total_events)
+    return DayFetch(game_date, players, teams, len(events), all_final, total_events, shot_rows)
+
+
+def game_shots(event: dict, summary: dict) -> list[dict]:
+    """The game's field-goal attempts; [] (logged) when its plays don't parse.
+    Never raises: shots must not cost a night its box scores."""
+    try:
+        game_date = event_game_date(event)
+        return shots.build_shot_rows(str(event["id"]), game_date, season_for(game_date), summary)
+    except Exception as e:
+        logger.warning(f"shots of event {event.get('id')} skipped: {type(e).__name__}: {e}")
+        return []
 
 
 def fetch_month(yyyymm: str) -> tuple[pl.DataFrame, pl.DataFrame]:

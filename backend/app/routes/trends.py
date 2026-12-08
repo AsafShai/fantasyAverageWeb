@@ -6,6 +6,7 @@ from app.models.trend_models import (
     MinutesResponse,
     RegressionMode,
     RegressionResponse,
+    ShootingBreakdownResponse,
     UsageResponse,
 )
 from app.services.data_provider import DataProvider
@@ -72,4 +73,14 @@ async def get_player_game_log(
     response = await _trend_service.get_player_game_log(player_id, window_days, baseline_seasons, mode)
     if response is None:
         raise HTTPException(status_code=404, detail=f'No game log for player {player_id} this season')
+    return response
+
+
+@router.get('/player/{player_id}/shooting-breakdown', response_model=ShootingBreakdownResponse)
+async def get_player_shooting_breakdown(player_id: int) -> ShootingBreakdownResponse:
+    """Shooting Breakdown card: this season against both Baseline choices, with
+    the luck test; areas, shot types and shot quality once ESPN shots are stored."""
+    response = await _trend_service.get_shooting_breakdown(player_id)
+    if response is None:
+        raise HTTPException(status_code=404, detail=f'No games for player {player_id} this season')
     return response
