@@ -19,6 +19,7 @@ import {
 import { categoryZAgainstPool, type RankingCategory } from '../../../utils/playerRankings';
 import type { TradeRankingContext } from '../utils/playerValues';
 import { averageZ } from '../utils/playerValues';
+import { signedZ } from '../../../components/activity/stintValue';
 import {
   type DisplayColumn,
   scoringCategoryForColumn,
@@ -70,11 +71,19 @@ const mainWinnerFromZ = (left: number | null, right: number | null): 0 | 1 | nul
   return null;
 };
 
-const formatPlayerBadge = (p: Player, lookup?: PlayerValueLookup) => {
-  const v = lookup?.(p);
+function PlayerBadge({ player, lookup }: { player: Player; lookup?: PlayerValueLookup }) {
+  const v = lookup?.(player);
   if (!v) return null;
-  return `#${v.rank} · Z ${signedCategoryZ(v.z)}`;
-};
+  return (
+    <span
+      className="tc-player-chip__value"
+      title={`Rank ${v.rank} of ${v.of} players over these dates, Z-score ${signedZ(v.z)} (per game, as on Player Rankings)`}
+    >
+      <span>#{v.rank}</span>
+      {` · Z ${signedCategoryZ(v.z)}`}
+    </span>
+  );
+}
 
 function formatCounting(value: number, viewMode: 'totals' | 'averages'): string {
   if (viewMode === 'averages') return value.toFixed(1);
@@ -322,9 +331,7 @@ function TeamGetsCard({
             <span className="tc-player-chip__text">
               <span className="tc-player-chip__name">{p.player_name}</span>
               {note && <span className="tc-player-chip__note">{note}</span>}
-              {formatPlayerBadge(p, playerValue) && (
-                <span className="tc-player-chip__value">{formatPlayerBadge(p, playerValue)}</span>
-              )}
+              <PlayerBadge player={p} lookup={playerValue} />
             </span>
           </li>
           )
