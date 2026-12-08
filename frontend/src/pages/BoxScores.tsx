@@ -370,6 +370,7 @@ export default function BoxScores() {
                 playerValues={valueMap}
                 leagueCategories={values?.categories}
                 slateComplete={values?.complete}
+                zSource={zSource}
                 onOpenGame={openFromMyPlayers}
               />
             )}
@@ -463,6 +464,7 @@ export default function BoxScores() {
               playerValues={valueMap}
               leagueCategories={values?.categories}
               slateComplete={values?.complete}
+              zSource={zSource}
               onOpenGame={selectGame}
             />
           )}
