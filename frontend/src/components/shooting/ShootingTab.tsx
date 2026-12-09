@@ -77,8 +77,9 @@ export function ShootingTabContent({ data, baselineSeasons, onBaselineChange }: 
         <>
           <section aria-labelledby="shooting-where-heading" className={CARD}>
             <h2 id="shooting-where-heading" className={`${H2} mb-3`}>Where he shoots</h2>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-8 gap-y-6">
-              <div>
+            {/* side by side from xl: below that the area list needs the card's full width */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-8 gap-y-6">
+              <div className="mx-auto w-full max-w-xl xl:max-w-none">
                 <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1">Shot chart, {p.key}</h3>
                 <ShotChart zones={layer.zones} points={layer.points} selected={zone} onSelect={setZone} />
               </div>

@@ -35,8 +35,8 @@ parts only.
 - **League % per area and per shot type** next to his FG% (Dec 8): the
   league's FG% in that area this season. Not for the share of shots.
 - **Words** (Dec 8): "shot diet" is gone. The FG% split is "Why his FG%
-  dropped" (or rose) with two parts, "Which shots he took" and "How many went
-  in"; the area list is "By area: last season vs this season". Clearer names
+  dropped" (or rose) with two parts, "Shot choice" and "Shot making" (Dec 9;
+  were "Which shots he took" and "How many went in"); the area list is "By area: last season vs this season". Clearer names
   on screen (Dec 8): shot quality is shown as **"Shot difficulty"** (same /
   easier / harder than last season), shot-making as **"Makes vs the league"**
   ("6.0 below", on the same shots, eFG% points), "Δ vs baseline" as **"vs
@@ -412,9 +412,13 @@ in a quiet stretch is served from memory, so that saving is a guess (perhaps
      season**: share of his shots, FG%, **League**, made/attempted and makes a
      game, both seasons on two lines. Clicking an area, in the list or on the
      chart, highlights it and opens its shot types (each with its league %).
-  3. **Why his FG% dropped** (or rose): "Which shots he took" and "How many
-     went in" as two bars; **Threes by type** (catch-and-shoot, off the
-     dribble) with a league tick.
+  3. **Why his FG% dropped** (or rose), led by one plain sentence ("Almost
+     all of it is misses: he took the same kinds of shots, and fewer went
+     in."), then "Shot choice" and "Shot making" as two bars in FG% points
+     that add up to the change. **Threes by type** (catch-and-shoot, off the
+     dribble) as a small table: last season, now, the league, and "3.2
+     below" / "1.4 above" the league, led by a sentence naming the kind that
+     moved (Dec 9: the bars with a league tick read as unclear).
   Before shots are stored, the tab shows card 1 and says the rest isn't
   available yet.
 - **Time frames on the Shooting tab (Dec 9)**: the player page's time frame
