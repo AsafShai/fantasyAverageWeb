@@ -6,41 +6,9 @@
 import type { ShotZoneKey, ShotZoneLine } from '../../types/api'
 import { ZONES, pctOf } from './format'
 import { usePeriod } from './period'
+import { BASKET_Y, CORNER_X, BREAK_Y, DEPTH, RIM_R, SHAPE, SHORT_R, court, cornerShots, courtY, insideArc, px } from './court'
 
 type ZoneKey = ShotZoneKey
-
-const BASKET_Y = 5.25 // real court: hoop centre 5.25 ft from the baseline
-const ARC_R = 23.75
-const CORNER_X = 3
-const BREAK_Y = BASKET_Y + Math.sqrt(ARC_R ** 2 - (25 - CORNER_X) ** 2) // ≈ 14.2 ft
-const DEPTH = 32 // ft of court shown
-const S = 10 // svg units per ft
-const RIM_R = 4 // drawn rings; ESPN gives whole feet, so "≤ 3 ft" is anything under 4
-const SHORT_R = 14
-
-const px = (ft: number) => ft * S
-/** ESPN y is measured from the hoop (≈ 1); move it to baseline feet and clamp shots behind the board. */
-const courtY = (espnY: number) => Math.max(0.4, espnY - 1 + BASKET_Y)
-
-/** Inside the three-point line: up the corner lines, then the arc. */
-const insideArc = [
-  `M${px(CORNER_X)} 0`, `L${px(CORNER_X)} ${px(BREAK_Y)}`,
-  `A${px(ARC_R)} ${px(ARC_R)} 0 0 0 ${px(50 - CORNER_X)} ${px(BREAK_Y)}`,
-  `L${px(50 - CORNER_X)} 0`, 'Z',
-].join(' ')
-const ring = (r: number) =>
-  `M${px(25 - r)} ${px(BASKET_Y)} a${px(r)} ${px(r)} 0 1 0 ${px(2 * r)} 0 a${px(r)} ${px(r)} 0 1 0 ${-px(2 * r)} 0 Z`
-const court = `M0 0 H${px(50)} V${px(DEPTH)} H0 Z`
-const corners = `M0 0 H${px(CORNER_X)} V${px(BREAK_Y)} H0 Z M${px(50 - CORNER_X)} 0 H${px(50)} V${px(BREAK_Y)} H${px(50 - CORNER_X)} Z`
-
-/** Each area as one path, holes cut with the even-odd rule. Court + area (even-odd) = everything else. */
-const SHAPE: Record<ZoneKey, string> = {
-  rim: ring(RIM_R),
-  smr: `${ring(SHORT_R)} ${ring(RIM_R)}`,
-  lmr: `${insideArc} ${ring(SHORT_R)}`,
-  c3: corners,
-  ab3: `${court} ${insideArc} ${corners}`,
-}
 
 /** Shot-chart convention: red = hot (above league FG% in the zone), blue = cold, grey near even. */
 function tint(diff: number): string {
@@ -75,12 +43,7 @@ export default function ShotChart({ zones, points, selected, onSelect, idPrefix 
   const lineCls = 'fill-none stroke-gray-400/80 dark:stroke-gray-500'
   const textCls = 'fill-gray-900 dark:fill-gray-50 text-[19px] font-bold'
   const subCls = 'fill-gray-600 dark:fill-gray-300 text-[13px] font-medium'
-  // corner threes by side (ESPN x < 25 = left on this frame)
-  const corner = (left: boolean) => {
-    const c = points.filter(([x, y, , three]) => three && y <= 8 && (x < 25) === left)
-    return [c.filter(p => p[2]).length, c.length] as const
-  }
-  const [cl, cr] = [corner(true), corner(false)]
+  const [cl, cr] = [cornerShots(points, true), cornerShots(points, false)]
   const cornerPct = ([m, a]: readonly [number, number]) => (a ? `${Math.round((m / a) * 100)}%` : '–')
   const sel = selected && z[selected] ? z[selected] : null
   const selFg = selected ? fgNow(selected) : null

@@ -10,6 +10,7 @@ import ShotChart from '../../components/shooting/ShotChart'
 import { BreakdownTile, FgChangeSplit, QualitySummary, ThreesByType, ZoneList } from '../../components/shooting/ShootingParts'
 import { ShootingFootnote } from '../../components/shooting/ShootingTab'
 import { BOARD_LINK, isNoGames, useShootingTab } from '../../components/shooting/useShootingTab'
+import { ShootingShareButton } from '../../components/share/ShootingShareButton'
 import { headline } from '../../components/shooting/format'
 import { PeriodContext, normalRangeTip, periodOf, qualityNote } from '../../components/shooting/period'
 import type { CustomDateRange, ShootingBreakdownResponse, ShotZoneKey, TimePeriod } from '../../types/api'
@@ -19,10 +20,12 @@ import { Card, FilterGroup, Segmented } from '../ui'
 
 const H3 = 'mr-pp-h3 mb-2'
 
-export function ShootingTabMobileContent({ data, baselineSeasons, onBaselineChange }: {
+export function ShootingTabMobileContent({ data, baselineSeasons, onBaselineChange, refreshing = false }: {
   data: ShootingBreakdownResponse
   baselineSeasons: number
   onBaselineChange: (n: number) => void
+  /** a new time frame is loading: what shows is the previous one, so it can't be shared yet */
+  refreshing?: boolean
 }) {
   const [zone, setZone] = useState<ShotZoneKey | null>(null)
   const p = periodOf(data)
@@ -38,6 +41,7 @@ export function ShootingTabMobileContent({ data, baselineSeasons, onBaselineChan
           <p className="mr-meta m-0">No games {p.when}. Pick another time frame above.</p>
         ) : (
           <>
+            <div className="flex justify-end"><ShootingShareButton playerId={String(data.player_id)} data={data} baselineSeasons={baselineSeasons} refreshing={refreshing} sheet /></div>
             {!p.season && p.range && p.range !== p.title && <p className="mr-meta m-0">{p.range}</p>}
             {line && <p className="m-0 text-[15px] font-bold">{line}</p>}
             {layer?.quality[1]?.xefg != null && <div className="mr-pp-tiles mr-c2"><QualitySummary layer={layer} chipClassName="mr-pp-tile" /></div>}
@@ -92,7 +96,7 @@ export default function ShootingTabMobile({ playerId, timePeriod = 'season', cus
   return (
     // .mr-pp spaces its children with a 12px gap; keep that inside this wrapper
     <div className={`flex flex-col gap-3 ${isFetching ? 'opacity-60 transition-opacity' : ''}`} aria-busy={isFetching}>
-      <ShootingTabMobileContent data={data} baselineSeasons={choice} onBaselineChange={setChoice} />
+      <ShootingTabMobileContent data={data} baselineSeasons={choice} onBaselineChange={setChoice} refreshing={isFetching} />
     </div>
   )
 }

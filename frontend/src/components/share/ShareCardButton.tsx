@@ -37,6 +37,8 @@ interface ShareCardButtonProps {
   /** Keep the menu as the fixed sheet used on a phone. A dropdown is cut off
    * inside a horizontal scroller, such as the With / Without table. */
   sheet?: boolean
+  /** The button's text, when "Share" alone would be ambiguous on the page. */
+  label?: string
 }
 
 const BUTTON_STYLES = {
@@ -70,7 +72,7 @@ const ShareIcon = () => (
 export const ShareCardButton = (props: ShareCardButtonProps) =>
   FF_SHARE_CARDS ? <ShareCardMenu {...props} /> : null
 
-export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false }: ShareCardButtonProps) => {
+export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false, label = 'Share' }: ShareCardButtonProps) => {
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(false)
   const [highlightMyTeam, setHighlightMyTeam] = usePersistedState('share.highlightMyTeam', false)
@@ -198,7 +200,7 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
         className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-0 px-3 py-1.5 rounded-lg border text-sm font-semibold transition-colors ${BUTTON_STYLES[variant]}`}
       >
         <ShareIcon />
-        Share
+        {label}
       </button>
 
       {open && (

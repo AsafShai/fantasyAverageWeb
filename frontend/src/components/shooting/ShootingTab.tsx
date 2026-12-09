@@ -16,6 +16,7 @@ import { BaselineSwitch, BreakdownTile, FgChangeSplit, QualitySummary, ThreesByT
 import { fmtDay, headline } from './format'
 import { PeriodContext, normalRangeTip, periodOf, qualityNote } from './period'
 import { BOARD_LINK, isNoGames, useShootingTab } from './useShootingTab'
+import { ShootingShareButton } from '../share/ShootingShareButton'
 
 const CARD = 'mb-6 bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4 sm:p-6'
 const H2 = 'text-xl font-bold text-gray-900 dark:text-gray-100'
@@ -31,10 +32,12 @@ export function ShootingFootnote({ data, className }: { data: ShootingBreakdownR
   )
 }
 
-export function ShootingTabContent({ data, baselineSeasons, onBaselineChange }: {
+export function ShootingTabContent({ data, baselineSeasons, onBaselineChange, refreshing = false }: {
   data: ShootingBreakdownResponse
   baselineSeasons: number
   onBaselineChange: (n: number) => void
+  /** a new time frame is loading: what shows is the previous one, so it can't be shared yet */
+  refreshing?: boolean
 }) {
   const [zone, setZone] = useState<ShotZoneKey | null>(null)
   const p = periodOf(data)
@@ -51,7 +54,10 @@ export function ShootingTabContent({ data, baselineSeasons, onBaselineChange }: 
               · {p.season ? data.season : p.range && p.range !== p.title ? p.range : data.season}, {data.games} {data.games === 1 ? 'game' : 'games'}
             </span>
           </h2>
-          <Link to={BOARD_LINK} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Compare on Trends →</Link>
+          <div className="flex items-center gap-3">
+            <Link to={BOARD_LINK} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Compare on Trends →</Link>
+            {data.games > 0 && <ShootingShareButton playerId={String(data.player_id)} data={data} baselineSeasons={baselineSeasons} refreshing={refreshing} />}
+          </div>
         </div>
         {data.games === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">No games {p.when}. Pick another time frame above.</p>
@@ -120,7 +126,7 @@ export default function ShootingTab({ playerId, timePeriod = 'season', customRan
   if (error || !data) return <ErrorMessage message={getErrorMessage(error, 'Failed to load shooting')} />
   return (
     <div className={isFetching ? 'opacity-60 transition-opacity' : undefined} aria-busy={isFetching}>
-      <ShootingTabContent data={data} baselineSeasons={choice} onBaselineChange={setChoice} />
+      <ShootingTabContent data={data} baselineSeasons={choice} onBaselineChange={setChoice} refreshing={isFetching} />
     </div>
   )
 }
