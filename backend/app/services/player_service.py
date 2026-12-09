@@ -198,10 +198,41 @@ def cached_calendar_window_has_games(time_period: StatTimePeriod) -> bool:
     return not entry['value'][0].is_empty()
 
 
+async def _window_usg_lookup(
+    db_service: DBService,
+    start: Optional[date],
+    end: Optional[date],
+) -> tuple[dict[str, float], dict[int, float]]:
+    """Mean per-game USG% over [start, end], by name join key and ESPN player_id."""
+    if start is None or end is None:
+        return {}, {}
+    from app.services.trend_service import _usg_per_game
+
+    season = espn_season_string(settings.season_id)
+    usage_df = await db_service.get_usage_components(season, start, end)
+    if usage_df.is_empty():
+        return {}, {}
+    by_name: dict[str, list[float]] = {}
+    by_id: dict[int, list[float]] = {}
+    for row in usage_df.iter_rows(named=True):
+        usg = _usg_per_game(row)
+        key = resolve_join_key(str(row['player_name']))
+        by_name.setdefault(key, []).append(usg)
+        pid = row.get('player_id')
+        if pid is not None:
+            by_id.setdefault(int(pid), []).append(usg)
+
+    def _avg(buckets: dict) -> dict:
+        return {k: round(sum(v) / len(v), 1) for k, v in buckets.items() if v}
+
+    return _avg(by_name), _avg(by_id)
+
+
 def merge_windowed_players_df(
     time_period: StatTimePeriod,
     espn_players_df: pl.DataFrame,
     agg_df: pl.DataFrame,
+    usg_lookup: Optional[tuple[dict[str, float], dict[int, float]]] = None,
 ) -> pl.DataFrame:
     """Overlay fs_player_games-aggregated stats (from compute_windowed_agg) onto
     an ESPN players DataFrame.
@@ -304,6 +335,25 @@ def merge_windowed_players_df(
         )
 
     merged = merged.with_columns(pl.col('GP').cast(pl.Float64).cast(pl.Int64))
+    if usg_lookup is not None:
+        by_key, by_id = usg_lookup
+        join_keys = [resolve_join_key(n) for n in merged['Name'].to_list()]
+        usg_arr = np.full(n, np.nan, dtype=np.float64)
+        pid_col = merged['player_id'].to_list() if 'player_id' in merged.columns else [None] * n
+        for i in range(n):
+            pid = pid_col[i]
+            if pid is not None and not (isinstance(pid, float) and np.isnan(pid)):
+                hit = by_id.get(int(pid))
+                if hit is not None:
+                    usg_arr[i] = hit
+                    continue
+            hit = by_key.get(join_keys[i])
+            if hit is not None:
+                usg_arr[i] = hit
+        if zero_matched.any():
+            usg_arr = np.where(zero_matched, 0.0, usg_arr)
+        merged = merged.with_columns(pl.Series('USG%', usg_arr, dtype=pl.Float64))
+
     drop_cols = ['_join_key'] + list(_DB_STAT_COLS.values()) + list(_DB_EXTRA_STAT_COLS.values())
     return merged.drop([c for c in drop_cols if c in merged.columns])
 
@@ -330,7 +380,8 @@ async def build_windowed_players_df(
     Callers that can fetch espn_players_df concurrently with the DB
     aggregation should call the two halves separately instead."""
     agg_df, actual_start, actual_end = await compute_windowed_agg(time_period, db_service, start, end)
-    merged = merge_windowed_players_df(time_period, espn_players_df, agg_df)
+    usg_lookup = await _window_usg_lookup(db_service, actual_start, actual_end)
+    merged = merge_windowed_players_df(time_period, espn_players_df, agg_df, usg_lookup=usg_lookup)
     return merged, actual_start, actual_end
 
 
@@ -469,7 +520,12 @@ class PlayerService:
             total_count = previous['total_count']
             built_ts = previous['built_ts']
         else:
-            players_df = merge_windowed_players_df(time_period, espn_players_df, agg_df)
+            usg_lookup = await _window_usg_lookup(
+                self.data_provider.db_service, actual_start, actual_end,
+            )
+            players_df = merge_windowed_players_df(
+                time_period, espn_players_df, agg_df, usg_lookup=usg_lookup,
+            )
             all_players = self.response_builder.build_all_players_response(players_df, categories)
             total_count = len(players_df)
             built_ts = datetime.now()

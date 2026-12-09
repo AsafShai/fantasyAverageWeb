@@ -235,6 +235,27 @@
 .mr-tm-sub { display: block; font-size: 10.5px; color: var(--mr-muted); font-weight: 400; }
 .mr-tm-check { width: 20px; height: 20px; accent-color: var(--mr-primary-2); cursor: pointer; vertical-align: middle; }
 .mr-tm-check:disabled { opacity: 0.4; cursor: not-allowed; }
+.mr-tm-heat-row {
+  display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
+  font-size: 14px; font-weight: 600; color: rgb(55 65 81); user-select: none;
+}
+.dark .mr-tm-heat-row { color: rgb(226 232 240); }
+.mr-tm-heat-label { white-space: nowrap; }
+.mr-tm-heat-switch {
+  appearance: none; -webkit-appearance: none; position: relative; flex-shrink: 0; margin: 0;
+  width: 44px; height: 26px; border-radius: 999px; background: rgb(209 213 219); cursor: pointer;
+  transition: background 0.15s ease;
+}
+.dark .mr-tm-heat-switch { background: rgb(75 85 99); }
+.mr-tm-heat-switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px;
+  background: #fff; box-shadow: 0 1px 2px rgba(14, 23, 38, 0.2); transition: transform 0.15s ease;
+}
+.mr-tm-heat-switch:checked { background: rgb(79 70 229); }
+.dark .mr-tm-heat-switch:checked { background: rgb(99 102 241); }
+.mr-tm-heat-switch:checked::after { transform: translateX(18px); }
+.mr-tm-heat-switch:focus-visible { outline: 2px solid rgb(99 102 241); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .mr-tm-heat-switch, .mr-tm-heat-switch::after { transition: none; } }
 .mr-tm-inj { font-size: 13px; line-height: 1; }
 .mr-tm-opp {
   border: none; background: none; padding: 4px 0; min-height: 32px; cursor: pointer; color: var(--mr-primary);

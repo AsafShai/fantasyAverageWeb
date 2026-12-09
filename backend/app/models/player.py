@@ -79,6 +79,8 @@ class PlayerStats(BaseModel):
     three_pm: float
     minutes: float
     gp: int
+    # Mean per-game USG% over the stats window (0–100), from box scores. None when unknown.
+    usg_pct: Optional[float] = None
     # Generic per-category totals for this league's actual scoring categories
     # (e.g. TO), keyed by category code. Superset of the fixed fields above.
     stats: Optional[Dict[str, float]] = None

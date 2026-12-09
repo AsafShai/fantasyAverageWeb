@@ -226,6 +226,9 @@ class ResponseBuilder:
             three_pm=float(row['3PM']),
             minutes=float(row['MIN']),
             gp=int(row['GP']),
+            usg_pct=(float(row['USG%']) if row.get('USG%') is not None and not (
+                isinstance(row['USG%'], float) and math.isnan(row['USG%'])
+            ) else None),
             stats={col: float(row[col]) for col in categories if col in row},
         )
 

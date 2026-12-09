@@ -184,6 +184,8 @@ export interface PlayerStats {
   three_pm: number;
   minutes: number;
   gp: number;
+  /** Mean per-game USG% for the stats window (0–100). */
+  usg_pct?: number | null;
   /** See RankingStats.stats */
   stats?: Record<string, number>;
 }
