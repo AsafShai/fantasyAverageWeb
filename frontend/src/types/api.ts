@@ -1156,6 +1156,11 @@ export interface ShootingBreakdownResponse {
   normal_range_sigma: number;
   stats: ShootingStatLine[];
   shots: ShotLayer | null;
+  /** the page's time frame and the dates it covers (inclusive); outside 'season',
+   * games, stats and this season's side of shots cover only those dates */
+  time_period?: TimePeriod;
+  period_start?: string | null;
+  period_end?: string | null;
 }
 
 export interface GameLogEntry {

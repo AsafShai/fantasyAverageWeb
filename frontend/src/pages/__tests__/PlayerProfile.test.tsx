@@ -72,7 +72,15 @@ describe('PlayerProfile tabs', () => {
     expect(screen.queryByText(/Time frame/)).toBeNull()
     expect(screen.queryByRole('heading', { name: /Previous Seasons/ })).toBeNull()
 
+    await user.click(screen.getByRole('tab', { name: 'Shooting' }))
+
+    // the Shooting tab follows the same time frame, against last season
+    expect(screen.getByText(/Shooting, compared to last season/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Previous Seasons/ })).toBeNull()
+
     await user.click(screen.getByRole('tab', { name: 'Fantasy' }))
+
+    expect(screen.queryByText(/Time frame/)).toBeNull()
 
     expect(screen.getByRole('heading', { name: /League History/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Previous Seasons/ })).toBeNull()

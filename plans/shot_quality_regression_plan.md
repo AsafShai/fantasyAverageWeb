@@ -257,7 +257,23 @@ Endpoints (current fields unchanged):
 | Endpoint | Returns | Used by |
 |---|---|---|
 | `GET /api/trends/regression?mode=season` (extended) | Per stat row: `made`, `attempts`, `sigma`, `baseline_adjusted`, `baseline_plain_pct`; FG% rows also `shot_making`, `shot_making_sigma`, `xefg_change` once shots are stored. The response adds `normal_range_sigma` (1.5) and `shot_layer`. | Board |
-| `GET /api/trends/player/{id}/shooting-breakdown` (new) | `stats`: makes/attempts, season %, both Baselines with σ and normal range. `shots` (null until shots are stored): areas with shot types and league %, threes by type, shot quality both seasons, the FG% split, chart points. ~6 KB. 404 = no games this season. | Shooting tab |
+| `GET /api/trends/player/{id}/shooting-breakdown` (new) | `stats`: makes/attempts, season %, both Baselines with σ and normal range. `shots` (null until shots are stored): areas with shot types and league %, threes by type, shot quality both seasons, the FG% split, chart points. ~6 KB. 404 = no games this season. Takes the player page's time frame: `time_period` (`season` by default, `last_night`, `last_7`, `last_15`, `last_30`, `custom` with `start`/`end`, checked like the stats endpoint); the response echoes `time_period`, `period_start`, `period_end`. | Shooting tab |
+
+**Time frames (Dec 9).** For any time frame but the season, the "now" side is
+that stretch and **last season stays the comparison**:
+- Makes, attempts and the luck test: one `aggregate_shooting_by_player` query
+  over the stretch for every player, cached per (season, start, end), so
+  everyone opening "Last 15 Days" shares it.
+- Areas, shot types and chart dots: the same queries with a date filter on
+  this season's shots (last season's rows are untouched).
+- Shot difficulty and makes vs the league: the stored model run for one
+  player over the stretch (`ShotStore.window_quality`, one query, ~2 ms):
+  league rates from `shot_league_cells`, his own shots left out. Over the
+  whole season it gives the stored numbers (checked on 40 players). Needs 50
+  shots in the stretch, as for the season.
+- A stretch with no games returns `games: 0` (not 404), so the tab can say
+  "No games in the last 7 days".
+Nothing new is stored and no job changes: this runs on request, cached 6 h.
 
 No z-score or ranking code changes.
 
@@ -401,6 +417,16 @@ in a quiet stretch is served from memory, so that saving is a guess (perhaps
      dribble) with a league tick.
   Before shots are stored, the tab shows card 1 and says the rest isn't
   available yet.
+- **Time frames on the Shooting tab (Dec 9)**: the player page's time frame
+  row (Full Season, Last night, Last 7/15/30 Days, Custom; one choice shared
+  with Stats) now shows on Shooting too, labelled "Time frame · Shooting,
+  compared to last season". The cards keep their layout and name the stretch:
+  "Last 15 Days vs his Baseline · Nov 20 – Dec 4, 7 games", "Shot chart, Last
+  15 Days", "By area: last season vs last 15 days". The Baseline tiles test
+  the stretch against the Baseline (the normal range widens with fewer
+  attempts). Under 50 shots, the tab says why shot difficulty is missing ("he
+  has 31 in the last 7 days"). The footnote names the stretch and says last
+  season is the comparison.
 - **Trends → Shooting · Season**, upgraded in place: Season% with
   made/attempted, Baseline (header shortened to "Baseline"; the switch above
   names the choice) and "vs Baseline" (was "Δ vs baseline"); new "How unusual"

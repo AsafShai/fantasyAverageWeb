@@ -314,8 +314,14 @@ export const fantasyApi = createApi({
       }),
       keepUnusedDataFor: 600,
     }),
-    getShootingBreakdown: builder.query<ShootingBreakdownResponse, number>({
-      query: (playerId) => `/trends/player/${playerId}/shooting-breakdown`,
+    getShootingBreakdown: builder.query<
+      ShootingBreakdownResponse,
+      { playerId: number; time_period?: TimePeriod; start?: string; end?: string }
+    >({
+      query: ({ playerId, time_period = 'season', start, end }) => ({
+        url: `/trends/player/${playerId}/shooting-breakdown`,
+        params: { time_period, ...(start ? { start } : {}), ...(end ? { end } : {}) },
+      }),
       keepUnusedDataFor: 600,
     }),
     getLatestSurprises: builder.query<NightSurprises, void>({

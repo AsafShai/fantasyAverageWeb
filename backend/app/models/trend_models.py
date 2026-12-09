@@ -262,3 +262,9 @@ class ShootingBreakdownResponse(BaseModel):
     normal_range_sigma: float
     stats: list[ShootingStatLine]
     shots: Optional[ShotLayer] = None  # None until the shot tables exist and hold his shots
+    # The page's time frame (season, last_night, last_7, last_15, last_30, custom) and
+    # the dates it covers, inclusive. Outside 'season', `games`, `stats` and this
+    # season's side of `shots` cover only those dates; last season stays whole.
+    time_period: str = 'season'
+    period_start: Optional[str] = None
+    period_end: Optional[str] = None

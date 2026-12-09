@@ -9,6 +9,7 @@ import numpy as np
 import polars as pl
 
 from app.config import settings
+from app.models.player import StatTimePeriod
 from app.models.trend_models import (
     CategoryMoverItem,
     CategoryResponse,
@@ -797,7 +798,9 @@ class TrendService:
         self._shot_quality_cache = _TTLLRUCache(maxsize=4, ttl=_TREND_CACHE_TTL)
         self._shot_league_cache = _TTLLRUCache(maxsize=4, ttl=_TREND_CACHE_TTL)
         self._breakdown_cache = _TTLLRUCache(maxsize=_BREAKDOWN_CACHE_MAXSIZE, ttl=_TREND_CACHE_TTL)
-        self._breakdown_inflight: dict[int, asyncio.Future] = {}
+        self._breakdown_inflight: dict[tuple, asyncio.Future] = {}
+        # every player's makes/attempts per time-frame window (player page time frames)
+        self._window_shooting_cache = _TTLLRUCache(maxsize=8, ttl=_TREND_CACHE_TTL)
 
     @property
     def _shots(self) -> ShotStore:
@@ -861,6 +864,7 @@ class TrendService:
         self._shot_quality_cache.clear()
         self._shot_league_cache.clear()
         self._breakdown_cache.clear()
+        self._window_shooting_cache.clear()
         self._anchor = anchor
 
     async def _get_season_shooting(self, season: str, anchor: date) -> pl.DataFrame:
@@ -1157,57 +1161,92 @@ class TrendService:
             self._shot_league_cache.set(season, df)
         return df
 
-    async def get_shooting_breakdown(self, player_id: int) -> Optional[ShootingBreakdownResponse]:
-        """One player's Shooting Breakdown: makes and attempts this season, both
-        Baseline choices with the luck test, and (once the ESPN shot tables hold
-        his shots) areas, shot types, shot quality and the chart's shots. None
-        when he has no games this season. Cached 6 h, cleared with the anchor."""
+    async def _window_shooting(self, season: str, start: date, end: date) -> pl.DataFrame:
+        """Every player's makes and attempts over [start, end] of the season (a
+        time frame on the player page). One aggregate serves every player who
+        opens the same time frame; cleared with the anchor."""
+        key = (season, start, end)
+        cached = self._window_shooting_cache.get(key)
+        if cached is not None:
+            return cached
+        df = await self._db.aggregate_shooting_by_player([season], start=start, end=end)
+        self._window_shooting_cache.set(key, df)
+        return df
+
+    async def get_shooting_breakdown(
+        self,
+        player_id: int,
+        time_period: StatTimePeriod = StatTimePeriod.SEASON,
+        start: Optional[date] = None,
+        end: Optional[date] = None,
+    ) -> Optional[ShootingBreakdownResponse]:
+        """One player's Shooting tab: makes and attempts in the time frame (this
+        season by default), both Baseline choices with the luck test, and (once
+        the ESPN shot tables hold his shots) areas, shot types, shot quality and
+        the chart's shots. Last season is the comparison in every time frame.
+        None when he has no games this season. Cached 6 h, cleared with the anchor."""
         current_season = espn_season_string(settings.season_id)
         anchor_date = await get_season_anchor_date(current_season, self._db)
         self._sync_anchor(anchor_date)
-        cached = self._breakdown_cache.get(player_id)
+        w_start, w_end = StatTimePeriod.resolve_window(
+            time_period, start, end, settings.season_start, today=anchor_date
+        )
+        whole_season = time_period == StatTimePeriod.SEASON
+        key = (player_id, time_period.value, w_start, w_end)
+        cached = self._breakdown_cache.get(key)
         if cached is not None:
             return cached
 
         async def _compute():
-            current_df = await self._get_season_shooting(current_season, anchor_date)
-            current = _player_row(current_df, player_id)
-            if current is None:
+            season_row = _player_row(await self._get_season_shooting(current_season, anchor_date), player_id)
+            if season_row is None:
                 return None
+            if whole_season:
+                current = season_row
+            else:
+                current = _player_row(await self._window_shooting(current_season, w_start, w_end), player_id)
             priors = {n: _player_row(await self._prior_shooting(n), player_id) for n in (2, 1)}
             seasons = _shot_seasons()
             last = priors[1]
+            window = None if whole_season else (w_start, w_end)
 
             layer = None
-            counts = await self._shots.player_counts(player_id, seasons)
-            if counts is not None and not counts.is_empty():
-                quality = await self._shot_quality(seasons)
-                quality_rows = {
-                    s: _player_row(quality.filter(pl.col('season') == s), player_id, 'espn_player_id')
-                    for s in seasons
-                } if quality is not None else {}
-                layer = sbd.shot_layer(
-                    seasons=seasons,
-                    games=[int(last['gp']) if last else 0, int(current['gp'])],
-                    player_counts=counts,
-                    league_counts=await self._shot_league(current_season),
-                    quality_rows=quality_rows,
-                    points=await self._shots.player_points(player_id, current_season),
-                    fg_last=_pct(last['fgm'], last['fga']) if last and last['fga'] else None,
-                    fg_now=_pct(current['fgm'], current['fga']) if current['fga'] else None,
-                )
+            if current is not None:
+                counts = await self._shots.player_counts(player_id, seasons, window)
+                if counts is not None and not counts.is_empty():
+                    quality = await self._shot_quality(seasons)
+                    quality_rows = {
+                        s: _player_row(quality.filter(pl.col('season') == s), player_id, 'espn_player_id')
+                        for s in seasons
+                    } if quality is not None else {}
+                    if window is not None:
+                        quality_rows[seasons[-1]] = await self._shots.window_quality(player_id, seasons, *window)
+                    layer = sbd.shot_layer(
+                        seasons=seasons,
+                        games=[int(last['gp']) if last else 0, int(current['gp'])],
+                        player_counts=counts,
+                        league_counts=await self._shot_league(current_season),
+                        quality_rows=quality_rows,
+                        points=await self._shots.player_points(player_id, current_season, window),
+                        fg_last=_pct(last['fgm'], last['fga']) if last and last['fga'] else None,
+                        fg_now=_pct(current['fgm'], current['fga']) if current['fga'] else None,
+                    )
 
             response = ShootingBreakdownResponse(
                 player_id=player_id,
-                player_name=str(current['player_name']),
+                player_name=str(season_row['player_name']),
                 season=current_season,
                 as_of=str(anchor_date),
-                games=int(current['gp']),
+                games=int(current['gp']) if current is not None else 0,
                 normal_range_sigma=NORMAL_RANGE_SIGMA,
-                stats=sbd.stat_lines(current, priors, _STAT_SPECS),
+                # no games in the time frame: zero attempts, so no %, no luck test
+                stats=sbd.stat_lines(current if current is not None else {}, priors, _STAT_SPECS),
                 shots=layer,
+                time_period=time_period.value,
+                period_start=str(w_start),
+                period_end=str(w_end),
             )
-            self._breakdown_cache.set(player_id, response)
+            self._breakdown_cache.set(key, response)
             return response
 
-        return await self._coalesced(self._breakdown_inflight, player_id, _compute)
+        return await self._coalesced(self._breakdown_inflight, key, _compute)

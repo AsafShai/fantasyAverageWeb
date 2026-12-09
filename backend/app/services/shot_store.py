@@ -92,6 +92,51 @@ GROUP BY sc.season, sc.pid
 """
 
 
+# One player's expected eFG% over a date window of this season, for the player
+# page's time frames. The same model as _INSERT_QUALITY, but the league side is
+# read from shot_league_cells (a few thousand rows) rather than every shot, and
+# only his own shots are scanned. $1 player, $2 seasons pooled, $3 this season,
+# $4..$5 the window, $6 K.
+_WINDOW_QUALITY = f"""
+WITH lg_cell AS (
+    SELECT zone, points, {_BAND} AS band, SUM(fga)::float8 AS a, SUM(fgm)::float8 AS m
+    FROM shot_league_cells WHERE season = ANY($2::text[])
+    GROUP BY zone, points, band
+),
+mine AS (
+    SELECT season, game_date, zone, points, {_BAND} AS band, made
+    FROM fs_player_shots
+    WHERE espn_player_id = $1 AND season = ANY($2::text[])
+),
+own_cell AS (
+    SELECT zone, points, band, COUNT(*)::float8 AS a, COUNT(*) FILTER (WHERE made)::float8 AS m
+    FROM mine GROUP BY zone, points, band
+),
+own_zone AS (SELECT zone, SUM(a) AS a, SUM(m) AS m FROM own_cell GROUP BY zone),
+lg_zone AS (SELECT zone, SUM(a) AS a, SUM(m) AS m FROM lg_cell GROUP BY zone),
+zone_rate AS (
+    SELECT oz.zone, CASE WHEN lz.a - oz.a > 0 THEN (lz.m - oz.m) / (lz.a - oz.a) ELSE 0.5 END AS p1
+    FROM own_zone oz JOIN lg_zone lz USING (zone)
+),
+cell_rate AS (
+    SELECT oc.zone, oc.points, oc.band, ((lc.m - oc.m) + $6 * zr.p1) / ((lc.a - oc.a) + $6) AS p
+    FROM own_cell oc
+    JOIN lg_cell lc USING (zone, points, band)
+    JOIN zone_rate zr USING (zone)
+),
+win AS (
+    SELECT zone, points, band, COUNT(*)::float8 AS a, COUNT(*) FILTER (WHERE made)::float8 AS m
+    FROM mine WHERE season = $3 AND game_date BETWEEN $4 AND $5
+    GROUP BY zone, points, band
+)
+SELECT SUM(w.a)::int AS fga, SUM(w.m)::int AS fgm,
+       COALESCE(SUM(w.a) FILTER (WHERE w.points = 3), 0)::int AS fg3a,
+       COALESCE(SUM(w.m) FILTER (WHERE w.points = 3), 0)::int AS fg3m,
+       SUM(w.a * cr.p * CASE WHEN w.points = 3 THEN 1.5 ELSE 1 END) / SUM(w.a) * 100 AS xefg,
+       SUM(w.a * cr.p * (1 - cr.p) * CASE WHEN w.points = 3 THEN 2.25 ELSE 1 END) / (SUM(w.a) * SUM(w.a)) * 10000 AS xefg_var
+FROM win w JOIN cell_rate cr USING (zone, points, band)
+"""
+
 def _note_missing(e: Exception) -> None:
     global _missing_logged
     if not _missing_logged:
@@ -181,25 +226,45 @@ class ShotStore:
             logger.error(f"Shot read failed: {type(e).__name__}: {e}")
             return None
 
-    async def player_counts(self, player_id: int, seasons: list[str]) -> Optional[pl.DataFrame]:
-        """One player's attempts and makes per season, area and shot type."""
-        rows = await self._fetch(
-            """
-            SELECT season, zone, type_group, COUNT(*)::int AS fga, COUNT(*) FILTER (WHERE made)::int AS fgm
-            FROM fs_player_shots
-            WHERE espn_player_id = $1 AND season = ANY($2::text[])
-            GROUP BY season, zone, type_group
-            """,
-            player_id, seasons,
-        )
+    async def player_counts(
+        self, player_id: int, seasons: list[str], window: Optional[tuple[date, date]] = None
+    ) -> Optional[pl.DataFrame]:
+        """One player's attempts and makes per season, area and shot type. With
+        `window` (start, end), the last season in `seasons` (this season) counts
+        only shots in those dates; earlier seasons count in full."""
+        if window is None:
+            rows = await self._fetch(
+                """
+                SELECT season, zone, type_group, COUNT(*)::int AS fga, COUNT(*) FILTER (WHERE made)::int AS fgm
+                FROM fs_player_shots
+                WHERE espn_player_id = $1 AND season = ANY($2::text[])
+                GROUP BY season, zone, type_group
+                """,
+                player_id, seasons,
+            )
+        else:
+            rows = await self._fetch(
+                """
+                SELECT season, zone, type_group, COUNT(*)::int AS fga, COUNT(*) FILTER (WHERE made)::int AS fgm
+                FROM fs_player_shots
+                WHERE espn_player_id = $1 AND season = ANY($2::text[])
+                  AND (season <> $3 OR game_date BETWEEN $4 AND $5)
+                GROUP BY season, zone, type_group
+                """,
+                player_id, seasons, seasons[-1], window[0], window[1],
+            )
         return None if rows is None else records_frame(rows)
 
-    async def player_points(self, player_id: int, season: str) -> Optional[list[tuple[int, int, int, int]]]:
-        """One player's shots of the season as (x, y, made, three) for the chart."""
+    async def player_points(
+        self, player_id: int, season: str, window: Optional[tuple[date, date]] = None
+    ) -> Optional[list[tuple[int, int, int, int]]]:
+        """One player's shots of the season (or of `window` inside it) as (x, y, made, three) for the chart."""
+        start, end = window if window is not None else (None, None)
         rows = await self._fetch(
             "SELECT x, y, made, points FROM fs_player_shots WHERE espn_player_id = $1 AND season = $2 "
+            "AND ($3::date IS NULL OR game_date >= $3) AND ($4::date IS NULL OR game_date <= $4) "
             "ORDER BY game_date, game_id, play_id",
-            player_id, season,
+            player_id, season, start, end,
         )
         return None if rows is None else [
             (int(r["x"]), int(r["y"]), int(bool(r["made"])), int(r["points"] == 3)) for r in rows
@@ -225,6 +290,18 @@ class ShotStore:
             seasons,
         )
         return None if rows is None else records_frame(rows)
+
+    async def window_quality(
+        self, player_id: int, seasons: list[str], start: date, end: date
+    ) -> Optional[dict]:
+        """One player's shot quality over [start, end] of this season (the last
+        of `seasons`), the same model as player_shot_quality: league rates from
+        shot_league_cells pooled over `seasons`, his own shots left out. Keys
+        as in player_shot_quality; None without shots in the window (or no tables)."""
+        rows = await self._fetch(_WINDOW_QUALITY, player_id, seasons, seasons[-1], start, end, float(XEFG_SHRINK_K))
+        if not rows or rows[0]["fga"] is None:
+            return None
+        return dict(rows[0])
 
     async def shots_on(self, game_date: date) -> Optional[int]:
         """How many shots are stored for a night (the backfill skips nights it has)."""

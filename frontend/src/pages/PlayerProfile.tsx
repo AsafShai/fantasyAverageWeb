@@ -2,7 +2,7 @@ import { useState } from 'react'
 import WaiverClearTag from '../components/WaiverClearTag'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useUrlState } from '../hooks/useUrlState'
-import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS } from './playerProfileTabs'
+import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, timeFrameScope } from './playerProfileTabs'
 import type { CustomDateRange, PlayerStatKey, TimePeriod } from '../types/api'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import { CoverageNotice } from '../components/DateRangePicker'
@@ -206,10 +206,10 @@ const PlayerProfileDesktop = () => {
         })}
       </div>
 
-      {tab === 'stats' && (<>
+      {(tab === 'stats' || tab === 'shooting') && (
       <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
         <span className="text-sm font-medium text-gray-600 dark:text-gray-300 shrink-0">
-          Time frame <span className="font-normal text-gray-400 dark:text-gray-500">· Fantasy Value, Stats and Trends</span>
+          Time frame <span className="font-normal text-gray-400 dark:text-gray-500">· {timeFrameScope(tab)}</span>
         </span>
         <TimePeriodSelector
           value={timePeriod}
@@ -218,6 +218,9 @@ const PlayerProfileDesktop = () => {
           onCustomRangeChange={setCustomRange}
         />
       </div>
+      )}
+
+      {tab === 'stats' && (<>
 
       {(allPlayersLoading || fantasyEntry) && (
         <PlayerFantasyValueCard
@@ -340,7 +343,7 @@ const PlayerProfileDesktop = () => {
       <PlayerLeagueHistoryCard playerId={playerId} />
       )}
 
-      {tab === 'shooting' && <ShootingTab playerId={playerId} />}
+      {tab === 'shooting' && <ShootingTab playerId={playerId} timePeriod={timePeriod} customRange={customRange} />}
     </div>
   )
 }

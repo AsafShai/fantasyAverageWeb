@@ -5,6 +5,7 @@
 // and the area gets an outline.
 import type { ShotZoneKey, ShotZoneLine } from '../../types/api'
 import { ZONES, pctOf } from './format'
+import { usePeriod } from './period'
 
 type ZoneKey = ShotZoneKey
 
@@ -54,12 +55,13 @@ const ORDER: ZoneKey[] = ['rim', 'smr', 'lmr', 'c3', 'ab3']
 
 export default function ShotChart({ zones, points, selected, onSelect, idPrefix = 'sq' }: {
   zones: ShotZoneLine[]
-  /** this season's shots, [x, y, made, three] */
+  /** this season's (or the time frame's) shots, [x, y, made, three] */
   points: number[][]
   selected: ZoneKey | null
   onSelect: (k: ZoneKey | null) => void
   idPrefix?: string
 }) {
+  const period = usePeriod()
   const z = Object.fromEntries(zones.map(r => [r.key, r])) as Record<ZoneKey, ShotZoneLine | undefined>
   const fgNow = (k: ZoneKey) => (z[k] ? pctOf(z[k].made[1], z[k].attempts[1]) : null)
   const diff = (k: ZoneKey) => {
@@ -103,7 +105,7 @@ export default function ShotChart({ zones, points, selected, onSelect, idPrefix 
         )}
       </div>
       <svg viewBox={`-70 -4 640 ${px(DEPTH) + 8}`} className="w-full h-auto" role="img"
-        aria-label={`Shot chart, ${points.length} shots this season, areas shaded by FG% against the league${sel ? `; ${ZONES[sel.key].name} highlighted` : ''}`}>
+        aria-label={`Shot chart, ${points.length} shots ${period.when}, areas shaded by FG% against the league${sel ? `; ${ZONES[sel.key].name} highlighted` : ''}`}>
         <defs>
           <clipPath id={clip}><rect x="0" y="0" width={px(50)} height={px(DEPTH)} /></clipPath>
         </defs>
@@ -173,7 +175,7 @@ export default function ShotChart({ zones, points, selected, onSelect, idPrefix 
         <span><i className="mr-1.5 inline-block h-2 w-2 rounded-full border border-gray-500 align-[0px]" />missed</span>
         <span><i className="mr-1.5 inline-block h-2.5 w-3 rounded-sm bg-red-200 dark:bg-red-900/60 align-[-1px]" />hot (above league in the area)</span>
         <span><i className="mr-1.5 inline-block h-2.5 w-3 rounded-sm bg-blue-200 dark:bg-blue-900/60 align-[-1px]" />cold</span>
-        <span>Labels: his FG% this season, makes/attempts below (rim {sub('rim')}).</span>
+        <span>Labels: his FG% {period.when}, makes/attempts below (rim {sub('rim')}).</span>
       </figcaption>
     </figure>
   )

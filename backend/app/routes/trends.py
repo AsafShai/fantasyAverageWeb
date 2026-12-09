@@ -1,3 +1,6 @@
+from datetime import date
+from typing import Optional
+
 from fastapi import APIRouter, HTTPException, Query
 
 from app.models.trend_models import (
@@ -9,6 +12,8 @@ from app.models.trend_models import (
     ShootingBreakdownResponse,
     UsageResponse,
 )
+from app.models.player import StatTimePeriod
+from app.routes.nba_players import _validate_custom_range
 from app.services.data_provider import DataProvider
 from app.services.trend_service import (
     DEFAULT_BASELINE_SEASONS,
@@ -77,10 +82,20 @@ async def get_player_game_log(
 
 
 @router.get('/player/{player_id}/shooting-breakdown', response_model=ShootingBreakdownResponse)
-async def get_player_shooting_breakdown(player_id: int) -> ShootingBreakdownResponse:
-    """Shooting Breakdown card: this season against both Baseline choices, with
-    the luck test; areas, shot types and shot quality once ESPN shots are stored."""
-    response = await _trend_service.get_shooting_breakdown(player_id)
+async def get_player_shooting_breakdown(
+    player_id: int,
+    time_period: StatTimePeriod = Query(
+        StatTimePeriod.SEASON,
+        description="The player page's time frame: season, last_night, last_7, last_15, last_30, custom",
+    ),
+    start: Optional[date] = Query(None, description="Start date, required when time_period=custom"),
+    end: Optional[date] = Query(None, description="End date, required when time_period=custom"),
+) -> ShootingBreakdownResponse:
+    """The player page's Shooting tab: the time frame (this season by default)
+    against both Baseline choices, with the luck test; areas, shot types and
+    shot quality once ESPN shots are stored, compared with last season."""
+    _validate_custom_range(time_period, start, end)
+    response = await _trend_service.get_shooting_breakdown(player_id, time_period, start, end)
     if response is None:
         raise HTTPException(status_code=404, detail=f'No games for player {player_id} this season')
     return response

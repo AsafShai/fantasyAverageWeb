@@ -2,7 +2,7 @@ import { waiverClear } from '../../utils/waiverClear'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useUrlState } from '../../hooks/useUrlState'
-import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS } from '../../pages/playerProfileTabs'
+import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, timeFrameScope } from '../../pages/playerProfileTabs'
 import type { CustomDateRange, PlayerStatKey, TimePeriod } from '../../types/api'
 import { CoverageNotice } from '../../components/DateRangePicker'
 import LoadingSpinner from '../../components/LoadingSpinner'
@@ -167,13 +167,17 @@ export default function PlayerProfileMobile() {
 
       <Segmented label="Player page section" options={PLAYER_TAB_OPTIONS} value={tab} onChange={(next) => setUrl({ tab: next })} />
 
-      {tab === 'stats' && (<>
+      {(tab === 'stats' || tab === 'shooting') && (
       <TimeFrameChips
         value={timePeriod}
         onChange={setTimePeriod}
         customRange={customRange}
         onCustomRangeChange={setCustomRange}
+        scope={timeFrameScope(tab)}
       />
+      )}
+
+      {tab === 'stats' && (<>
 
       {(d.allPlayersLoading || fantasyEntry) && (
         <FantasyValueCard
@@ -239,7 +243,7 @@ export default function PlayerProfileMobile() {
       <LeagueHistoryCard playerId={playerId} />
       )}
 
-      {tab === 'shooting' && <ShootingTabMobile playerId={playerId} />}
+      {tab === 'shooting' && <ShootingTabMobile playerId={playerId} timePeriod={timePeriod} customRange={customRange} />}
     </div>
   )
 }

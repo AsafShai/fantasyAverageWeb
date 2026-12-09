@@ -20,10 +20,10 @@ export function RangeStrip({ min, max, bandLo, bandHi, baseline, value, outside,
 }
 
 /** The legend for RangeStrip, drawn with the same marks. */
-export function RangeLegend({ tip }: { tip?: ReactNode }) {
+export function RangeLegend({ tip, now = 'this season' }: { tip?: ReactNode; now?: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400">
-      <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full bg-gray-900 dark:bg-gray-100" />this season</span>
+      <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full bg-gray-900 dark:bg-gray-100" />{now}</span>
       <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-0.5 rounded bg-gray-500 dark:bg-gray-400" />baseline</span>
       <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2 w-6 rounded-full bg-gray-200 dark:bg-gray-700" />normal range</span>
       {tip}

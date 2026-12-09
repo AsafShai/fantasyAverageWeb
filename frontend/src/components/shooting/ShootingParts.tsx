@@ -7,11 +7,8 @@ import InfoTip from '../InfoTip'
 import type { ShootingStatLine, ShotLayer, ShotTypeLine, ShotZoneKey, ShotZoneLine } from '../../types/api'
 import { BASELINE_OPTIONS } from '../../utils/trendsShared'
 import { RangeStrip } from './RangeStrip'
+import { usePeriod } from './period'
 import { NORMAL_SIGMA, SAME_SHOTS, ZONES, fmtPct, pctOf, signed, verdict, vsLeague } from './format'
-
-export const NORMAL_RANGE_TIP =
-  'Baseline: what he shot before this season (made ÷ attempted). Normal range: where his season % lands about 7 times in 8 ' +
-  'from luck alone if he still shot his Baseline, for this many attempts (±1.5 standard deviations, σ).'
 
 const TILE_BOX = 'rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5'
 const MUTED = 'text-gray-500 dark:text-gray-400'
@@ -34,6 +31,7 @@ export function BaselineSwitch({ value, onChange }: { value: number; onChange: (
 
 /** One shooting stat: season % against the Baseline, with the normal range drawn around it. */
 export function BreakdownTile({ line, baselineSeasons, className = TILE_BOX }: { line: ShootingStatLine; baselineSeasons: number; className?: string }) {
+  const period = usePeriod()
   const b = line.baselines.find(x => x.baseline_seasons === baselineSeasons) ?? line.baselines[0]
   const season = line.pct
   const base = b?.pct ?? null
@@ -58,7 +56,7 @@ export function BreakdownTile({ line, baselineSeasons, className = TILE_BOX }: {
           <span className={`inline-flex items-center gap-1 text-sm ${MUTED}`}>
             baseline {base.toFixed(1)}%
             {b.adjusted && (
-              <InfoTip title="FG% Baseline" body={`Adjusted for his mix of 2s and 3s: his earlier 2P% and 3P% weighted by this season's share of each${b.plain_pct != null ? ` (plain FG% before: ${b.plain_pct.toFixed(1)}%)` : ''}. More threes means a lower FG% at the same accuracy.`} />
+              <InfoTip title="FG% Baseline" body={`Adjusted for his mix of 2s and 3s: his earlier 2P% and 3P% weighted by his share of each ${period.when}${b.plain_pct != null ? ` (plain FG% before: ${b.plain_pct.toFixed(1)}%)` : ''}. More threes means a lower FG% at the same accuracy.`} />
             )}
           </span>
         ) : (
@@ -130,11 +128,12 @@ export function QualitySummary({ layer, chipClassName }: { layer: ShotLayer; chi
 
 /** FG% last season → this season, split into which shots he took (the area mix) and how many went in. */
 export function FgChangeSplit({ layer, headingClassName }: { layer: ShotLayer; headingClassName: string }) {
+  const period = usePeriod()
   const { fg_last: last, fg_now: now, mix_effect: mix } = layer
   if (last == null || now == null || mix == null) return null
   const total = now - last
   const parts: [string, number, string][] = [
-    ['Which shots he took', mix, 'This season’s mix of areas at last season’s FG% in each area, minus last season’s FG%. In FG% points.'],
+    ['Which shots he took', mix, `His mix of areas ${period.when} at last season’s FG% in each area, minus last season’s FG%. In FG% points.`],
     ['How many went in', total - mix, 'The rest of the change: his FG% inside the areas.'],
   ]
   const scale = Math.max(1, ...parts.map(([, v]) => Math.abs(v)))
@@ -142,7 +141,7 @@ export function FgChangeSplit({ layer, headingClassName }: { layer: ShotLayer; h
     <div>
       <h3 className={`${headingClassName} inline-flex items-center gap-1`}>
         Why his FG% {total < 0 ? 'dropped' : 'rose'}: {last.toFixed(1)}% → {now.toFixed(1)}%
-        <InfoTip title="Which shots vs how many went in" body={`Which shots he took: this season's mix of areas (rim, mid-range, threes) at last season's FG% in each area. How many went in: the rest. Fantasy scores FG%, so this is the split that counts. Areas from ESPN play-by-play, totals from our box scores (${layer.seasons[0]} vs ${layer.seasons[1]}).`} />
+        <InfoTip title="Which shots vs how many went in" body={`Which shots he took: his mix of areas (rim, mid-range, threes) ${period.when} at last season's FG% in each area. How many went in: the rest. Fantasy scores FG%, so this is the split that counts. Areas from ESPN play-by-play, totals from our box scores (${layer.seasons[0]} vs ${period.key}).`} />
       </h3>
       <div className="space-y-1.5">
         {parts.map(([label, v, tip]) => (
@@ -161,7 +160,7 @@ export function FgChangeSplit({ layer, headingClassName }: { layer: ShotLayer; h
   )
 }
 
-/** Two-season legend: grey = last season, blue = this season. */
+/** Two-side legend: grey = last season, blue = this season (or the time frame). */
 export function SeasonKey({ seasons, extra }: { seasons: string[]; extra?: string }) {
   return (
     <div className={`flex flex-wrap gap-x-4 gap-y-1 text-[11px] mb-1 ${MUTED}`}>
@@ -182,7 +181,8 @@ function ZoneHeader() {
   return (
     <div className={`${ZONE_GRID} px-1 pb-1 border-b border-gray-200 dark:border-gray-700`}>
       <span />
-      <span className={h}><span className="sm:hidden">Share</span><span className="hidden sm:inline">Share of shots</span></span>
+      {/* the long name only where the list has the card's full width (beside the chart from lg up) */}
+      <span className={h}><span className="sm:hidden lg:inline">Share</span><span className="hidden sm:inline lg:hidden">Share of shots</span></span>
       <span className={`${h} text-right`}>FG%</span>
       <span className={`${h} text-right`} title={LEAGUE_TIP}>League</span>
       <span className={`${h} text-right`}>Made/att</span>
@@ -225,6 +225,7 @@ function TypeRow({ t, areaAtt, games }: { t: ShotTypeLine; areaAtt: number[]; ga
 function ZoneRow({ z, total, maxShare, games, on, onPick }: {
   z: ShotZoneLine; total: number[]; maxShare: number; games: number[]; on: boolean; onPick: () => void
 }) {
+  const period = usePeriod()
   const meta = ZONES[z.key]
   const share = [0, 1].map(i => (total[i] ? (z.attempts[i] / total[i]) * 100 : 0))
   const fg = [0, 1].map(i => pctOf(z.made[i], z.attempts[i]))
@@ -272,7 +273,7 @@ function ZoneRow({ z, total, maxShare, games, on, onPick }: {
           {z.types.length
             ? z.types.map(t => <TypeRow key={t.kind} t={t} areaAtt={z.attempts} games={games} />)
             : <p className={`px-3 py-1 text-[11px] ${FAINT}`}>No shots here.</p>}
-          <p className={`px-3 pt-1 text-[10px] ${FAINT}`}>From ESPN's play descriptions. League: the league on that type in this area. Faded: under {FEW} shots this season.</p>
+          <p className={`px-3 pt-1 text-[10px] ${FAINT}`}>From ESPN's play descriptions. League: the league on that type in this area. Faded: under {FEW} shots {period.when}.</p>
         </div>
       )}
     </>
@@ -281,11 +282,12 @@ function ZoneRow({ z, total, maxShare, games, on, onPick }: {
 
 /** The area list: legend, header, one button per area (highlights it on the chart and opens its shot types). */
 export function ZoneList({ layer, zone, onPick }: { layer: ShotLayer; zone: ShotZoneKey | null; onPick: (k: ShotZoneKey | null) => void }) {
+  const period = usePeriod()
   const total = [0, 1].map(i => layer.zones.reduce((s, z) => s + z.attempts[i], 0))
   const maxShare = Math.max(1, ...layer.zones.flatMap(z => [0, 1].map(i => (total[i] ? (z.attempts[i] / total[i]) * 100 : 0))))
   return (
     <>
-      <SeasonKey seasons={layer.seasons} extra={`${layer.games[0]} and ${layer.games[1]} games`} />
+      <SeasonKey seasons={[layer.seasons[0], period.key]} extra={`${layer.games[0]} and ${layer.games[1]} games`} />
       <ZoneHeader />
       {layer.zones.map(z => (
         <ZoneRow key={z.key} z={z} total={total} maxShare={maxShare} games={layer.games} on={zone === z.key}
@@ -297,6 +299,7 @@ export function ZoneList({ layer, zone, onPick }: { layer: ShotLayer; zone: Shot
 
 /** Last season (grey) and this season (blue) as bars on one scale, with the league's 3P% as a tick. */
 function ThreeTypeRow({ t, games }: { t: ShotTypeLine; games: number }) {
+  const period = usePeriod()
   const lo = 15
   const hi = 55
   const w = (v: number) => `${((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * 100}%`
@@ -309,7 +312,7 @@ function ThreeTypeRow({ t, games }: { t: ShotTypeLine; games: number }) {
         <div className={`text-[10px] tabular-nums ${FAINT}`}>{games ? (t.attempts[1] / games).toFixed(1) : '–'} a game · {t.made[1]}/{t.attempts[1]}</div>
       </div>
       {/* bars and the league tick share one track; the % labels sit in their own column so the tick never crosses them */}
-      <div className="grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-x-2 gap-y-1" aria-label={`${t.kind}: ${fmtPct(last)}% last season, ${fmtPct(now)}% this season, league ${fmtPct(t.league_pct)}%`}>
+      <div className="grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-x-2 gap-y-1" aria-label={`${t.kind}: ${fmtPct(last)}% last season, ${fmtPct(now)}% ${period.when}, league ${fmtPct(t.league_pct)}%`}>
         <div className="relative row-span-2 flex flex-col justify-center gap-1 self-stretch">
           <div className="h-2 rounded-sm bg-gray-300 dark:bg-gray-600" style={{ width: last == null ? 0 : w(last) }} />
           <div className="h-2 rounded-sm bg-blue-500" style={{ width: now == null ? 0 : w(now) }} />
@@ -324,6 +327,7 @@ function ThreeTypeRow({ t, games }: { t: ShotTypeLine; games: number }) {
 
 /** Threes as catch-and-shoot vs off the dribble, both seasons, with the league's 3P% as a tick. */
 export function ThreesByType({ layer, headingClassName }: { layer: ShotLayer; headingClassName: string }) {
+  const period = usePeriod()
   if (!layer.threes.some(t => t.attempts[0] + t.attempts[1] > 0)) return null
   return (
     <div>
@@ -331,7 +335,7 @@ export function ThreesByType({ layer, headingClassName }: { layer: ShotLayer; he
         Threes by type
         <InfoTip title="Threes by type" body="From ESPN's play descriptions: pull-up, step-back, fade or turnaround = off the dribble; the rest = catch-and-shoot. Not NBA tracking data, but close to it when checked." />
       </h3>
-      <SeasonKey seasons={layer.seasons} extra="tick = league 3P%" />
+      <SeasonKey seasons={[layer.seasons[0], period.key]} extra="tick = league 3P%" />
       {layer.threes.map(t => <ThreeTypeRow key={t.kind} t={t} games={layer.games[1]} />)}
     </div>
   )

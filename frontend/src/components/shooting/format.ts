@@ -31,6 +31,9 @@ export const ZONES: Record<ShotZoneKey, { name: string; sub: string }> = {
   ab3: { name: 'Above-break 3', sub: 'wings and top' },
 }
 
+/** Shot difficulty and makes vs the league need this many shots (MIN_QUALITY_FGA in the backend). */
+export const MIN_QUALITY_SHOTS = 50
+
 /** Expected eFG% moving this much or more reads as easier / harder shots. */
 export const SAME_SHOTS = 1
 

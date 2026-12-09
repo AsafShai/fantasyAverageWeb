@@ -5,6 +5,8 @@ import { renderWithProviders } from '../../../test/helpers'
 import { SAMPLE_BREAKDOWN } from '../../../mockups/shotQuality/sampleBreakdown'
 import { ShootingTabContent } from '../ShootingTab'
 import { headline } from '../format'
+import { periodOf, qualityNote } from '../period'
+import type { ShootingBreakdownResponse } from '../../../types/api'
 
 // The player page's Shooting tab, fed the mockups' sample response (built by the
 // real backend builders): Nickeil Alexander-Walker as of Dec 4, 2026.
@@ -57,6 +59,59 @@ describe('Shooting tab', () => {
     renderTab({ ...SAMPLE_BREAKDOWN, shots: null })
     expect(screen.getAllByText(/Unusually cold|Normal ups and downs/).length).toBe(3)
     expect(screen.getByText(/aren’t available for him yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Where he shoots' })).toBeNull()
+  })
+})
+
+// The player page's time frame: the same response shape for a stretch of the
+// season, still compared to last season.
+const window15 = (over: Partial<ShootingBreakdownResponse> = {}): ShootingBreakdownResponse => ({
+  ...SAMPLE_BREAKDOWN,
+  time_period: 'last_15',
+  period_start: '2026-11-20',
+  period_end: '2026-12-04',
+  games: 7,
+  ...over,
+})
+
+describe('Shooting tab time frames', () => {
+  it('names each time frame in plain words', () => {
+    const base = { season: '2026-27', period_start: '2026-11-20', period_end: '2026-12-04' }
+    expect(periodOf({ ...base, time_period: 'season' })).toMatchObject({ season: true, key: '2026-27', when: 'this season' })
+    expect(periodOf({ ...base, time_period: 'last_15' })).toMatchObject({
+      season: false, title: 'Last 15 Days', when: 'in the last 15 days', legend: 'last 15 days', range: 'Nov 20 – Dec 4',
+    })
+    expect(periodOf({ ...base, time_period: 'last_night', period_start: '2026-12-04' })).toMatchObject({
+      title: 'Last night', when: 'last night', range: 'Dec 4',
+    })
+    expect(periodOf({ ...base, time_period: 'custom' })).toMatchObject({
+      title: 'Nov 20 – Dec 4', when: 'from Nov 20 to Dec 4', legend: 'Nov 20 – Dec 4',
+    })
+  })
+
+  it('shows the stretch and its dates, against last season', () => {
+    renderTab(window15())
+    expect(screen.getByRole('heading', { name: /Last 15 Days vs his Baseline · Nov 20 – Dec 4, 7 games/ })).toBeInTheDocument()
+    expect(screen.getByText('Shot chart, Last 15 Days')).toBeInTheDocument()
+    expect(screen.getByText('By area: last season vs last 15 days')).toBeInTheDocument()
+    expect(screen.getByText(/Last 15 Days \(Nov 20 – Dec 4\), no forecast\..*Last season is the comparison/)).toBeInTheDocument()
+  })
+
+  it('says why shot difficulty is missing when the stretch has too few shots', () => {
+    const shots = SAMPLE_BREAKDOWN.shots!
+    const few = window15({
+      shots: { ...shots, quality: [shots.quality[0], { ...shots.quality[1], attempts: 31, efg: 48.4, xefg: null, shot_making: null, shot_making_sigma: null }] },
+    })
+    expect(qualityNote(few, periodOf(few))).toBe('Shot difficulty and makes vs the league need 50 shots; he has 31 in the last 15 days.')
+    renderTab(few)
+    expect(screen.getByText(/he has 31 in the last 15 days/)).toBeInTheDocument()
+    expect(screen.queryByText('Shot difficulty')).toBeNull()
+    expect(qualityNote(SAMPLE_BREAKDOWN, periodOf(SAMPLE_BREAKDOWN))).toBeNull()
+  })
+
+  it('a stretch without games says so and keeps the time frame in charge', () => {
+    renderTab(window15({ time_period: 'last_7', period_start: '2026-11-28', games: 0 }))
+    expect(screen.getByText('No games in the last 7 days. Pick another time frame above.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Where he shoots' })).toBeNull()
   })
 })

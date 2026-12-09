@@ -319,3 +319,48 @@ def test_get_categories_passes_league_categories(mock_services):
     args = svc.get_category_movers.call_args.args
     assert args[0].equals(_MOCK_PLAYERS)
     assert args[1:] == (7, ['FG%', '3PM', 'REB', 'PTS', 'TO'], ['TO'])
+
+
+def _breakdown(time_period='season'):
+    from app.models.trend_models import ShootingBreakdownResponse
+    return ShootingBreakdownResponse(
+        player_id=1, player_name='Sample Wing', season='2026-27', as_of='2026-12-07', games=6,
+        normal_range_sigma=1.5, stats=[], time_period=time_period,
+        period_start='2026-11-23', period_end='2026-12-07',
+    )
+
+
+def test_shooting_breakdown_passes_the_time_frame(mock_services):
+    from datetime import date
+    from app.models.player import StatTimePeriod
+    svc, _ = mock_services
+    svc.get_shooting_breakdown = AsyncMock(return_value=_breakdown('last_15'))
+    client = TestClient(app)
+
+    resp = client.get('/api/trends/player/1/shooting-breakdown?time_period=last_15')
+    assert resp.status_code == 200 and resp.json()['time_period'] == 'last_15'
+    svc.get_shooting_breakdown.assert_awaited_with(1, StatTimePeriod.LAST_15, None, None)
+
+    # no time frame: the whole season, as before
+    client.get('/api/trends/player/1/shooting-breakdown')
+    svc.get_shooting_breakdown.assert_awaited_with(1, StatTimePeriod.SEASON, None, None)
+
+    resp = client.get('/api/trends/player/1/shooting-breakdown?time_period=custom&start=2026-11-01&end=2026-11-20')
+    assert resp.status_code == 200
+    svc.get_shooting_breakdown.assert_awaited_with(1, StatTimePeriod.CUSTOM, date(2026, 11, 1), date(2026, 11, 20))
+
+
+def test_shooting_breakdown_rejects_bad_time_frames(mock_services):
+    svc, _ = mock_services
+    svc.get_shooting_breakdown = AsyncMock(return_value=_breakdown())
+    client = TestClient(app)
+    assert client.get('/api/trends/player/1/shooting-breakdown?time_period=custom').status_code == 422
+    assert client.get('/api/trends/player/1/shooting-breakdown?time_period=custom&start=2026-11-20&end=2026-11-01').status_code == 422
+    assert client.get('/api/trends/player/1/shooting-breakdown?time_period=last_99').status_code == 422
+    svc.get_shooting_breakdown.assert_not_awaited()
+
+
+def test_shooting_breakdown_404_without_games_this_season(mock_services):
+    svc, _ = mock_services
+    svc.get_shooting_breakdown = AsyncMock(return_value=None)
+    assert TestClient(app).get('/api/trends/player/1/shooting-breakdown').status_code == 404

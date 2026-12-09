@@ -17,6 +17,8 @@ interface Props {
   onChange: (period: TimePeriod) => void
   customRange: CustomDateRange | null
   onCustomRangeChange: (range: CustomDateRange | null) => void
+  /** what the time frame drives on this tab, after "Time frame ·" */
+  scope?: string
 }
 
 /**
@@ -24,7 +26,13 @@ interface Props {
  * selector, plus Custom, whose From/To picker opens in a bottom sheet
  * (browser back closes it). A custom range shows on its chip with a clear ×.
  */
-export default function TimeFrameChips({ value, onChange, customRange, onCustomRangeChange }: Props) {
+export default function TimeFrameChips({
+  value,
+  onChange,
+  customRange,
+  onCustomRangeChange,
+  scope = 'Fantasy Value, Stats and Trends',
+}: Props) {
   const sheet = useSheetHistory('profile-range')
   const { data: summary } = useGetLeagueSummaryQuery(undefined, { skip: !sheet.open })
   // where Clear goes back to, as on desktop
@@ -37,7 +45,7 @@ export default function TimeFrameChips({ value, onChange, customRange, onCustomR
 
   return (
     <div className="mr-pp-frame">
-      <span className="mr-meta">Time frame · Fantasy Value, Stats and Trends</span>
+      <span className="mr-meta">Time frame · {scope}</span>
       <ChipRow label="Time frame">
         {PERIODS.map((p) => (
           <Chip key={p.value} selected={value === p.value} onClick={() => pick(p.value)}>

@@ -1332,19 +1332,26 @@ def test_form_mode_rows_unchanged_by_season_fields():
 
 
 class _FakeShots:
-    def __init__(self, counts=None, quality=None):
-        self._counts, self._quality = counts, quality
+    def __init__(self, counts=None, quality=None, window_row=None):
+        self._counts, self._quality, self._window_row = counts, quality, window_row
+        self.windows = []  # the date windows the reads were asked for
 
-    async def player_counts(self, pid, seasons):
+    async def player_counts(self, pid, seasons, window=None):
+        self.windows.append(("counts", window))
         return self._counts
 
     async def quality(self, seasons):
         return self._quality
 
+    async def window_quality(self, pid, seasons, start, end):
+        self.windows.append(("quality", (start, end)))
+        return self._window_row
+
     async def league_counts(self, season):
         return pl.DataFrame([("rim", "layup", 1000, 600)], schema=["zone", "type_group", "fga", "fgm"], orient="row")
 
-    async def player_points(self, pid, season):
+    async def player_points(self, pid, season, window=None):
+        self.windows.append(("points", window))
         return [(25, 1, 1, 0), (3, 5, 0, 1)]
 
 
@@ -1389,3 +1396,80 @@ async def test_shooting_breakdown_with_shots(service, monkeypatch):
     assert layer.quality[0].attempts == 0
     assert layer.points == [[25, 1, 1, 0], [3, 5, 0, 1]]
     assert layer.fg_now == pytest.approx(141 / 355 * 100)
+
+
+def _window_rows():
+    """This season (21 games) and a last-15-days window inside it (6 games)."""
+    current, baseline, _ = _two_stat_rows()
+    window = pl.DataFrame([_current_row(1, "Sample Wing", 6, fg3m=15, fg3a=50, fgm=36, fga=95, ftm=20, fta=22)])
+    return current, baseline, window
+
+
+def _db_side_effect(current, baseline, window, w_start):
+    """aggregate_shooting_by_player: the season aggregate starts at season_start,
+    a time-frame aggregate at w_start, prior seasons have no dates."""
+    def pick(seasons, **kw):
+        if len(seasons) == 1 and kw.get("start") == w_start:
+            return window
+        if len(seasons) == 1 and "start" in kw:
+            return current
+        return baseline
+    return pick
+
+
+@pytest.mark.asyncio
+async def test_shooting_breakdown_time_frame(service, monkeypatch):
+    from app.models.player import StatTimePeriod
+    current, baseline, window = _window_rows()
+    counts = pl.DataFrame([("2025-26", "rim", "layup", 100, 60), ("2026-27", "rim", "layup", 30, 15)],
+                          schema=["season", "zone", "type_group", "fga", "fgm"], orient="row")
+    quality = pl.DataFrame([("2025-26", 1, 100, 60, 0, 58.0, 9.0), ("2026-27", 1, 355, 141, 68, 55.0, 2.0)],
+                           schema=["season", "espn_player_id", "fga", "fgm", "fg3m", "xefg", "xefg_var"], orient="row")
+    window_row = {"fga": 95, "fgm": 36, "fg3a": 50, "fg3m": 15, "xefg": 54.0, "xefg_var": 12.0}
+    shots = _FakeShots(counts, quality, window_row)
+    monkeypatch.setattr(TrendService, "_shots", property(lambda self: shots))
+    monkeypatch.setattr(settings, "season_id", 2027)
+    anchor = date(2026, 12, 7)
+    w_start = date(2026, 11, 23)  # last 15 days, inclusive of the anchor
+    with patch.object(service, "_db") as mock_db, \
+         patch("app.services.trend_service.get_season_anchor_date", new_callable=AsyncMock) as mock_anchor:
+        mock_anchor.return_value = anchor
+        mock_db.aggregate_shooting_by_player = AsyncMock(side_effect=_db_side_effect(current, baseline, window, w_start))
+        response = await service.get_shooting_breakdown(1, StatTimePeriod.LAST_15)
+        season = await service.get_shooting_breakdown(1)
+
+    assert response.time_period == "last_15"
+    assert (response.period_start, response.period_end) == ("2026-11-23", "2026-12-07")
+    assert response.games == 6
+    fg = response.stats[0]
+    assert (fg.made, fg.attempts) == (36, 95)
+    # the FG% Baseline uses the time frame's mix of 2s and 3s
+    share3 = 50 / 95
+    assert fg.baselines[0].pct == pytest.approx((0.5 * (1 - share3) + 0.375 * share3) * 100)
+    layer = response.shots
+    assert layer.games == [150, 6]
+    assert layer.fg_now == pytest.approx(36 / 95 * 100)
+    # last season from the stored row, the time frame from the window query
+    assert layer.quality[0].xefg == pytest.approx(58.0)
+    assert layer.quality[1].xefg == pytest.approx(54.0) and layer.quality[1].attempts == 95
+    assert ("counts", (w_start, anchor)) in shots.windows and ("points", (w_start, anchor)) in shots.windows
+    # the season view is its own cache entry, unchanged
+    assert season.time_period == "season" and season.games == 21 and season.shots.quality[1].xefg == pytest.approx(55.0)
+
+
+@pytest.mark.asyncio
+async def test_shooting_breakdown_time_frame_without_games(service, monkeypatch):
+    from app.models.player import StatTimePeriod
+    current, baseline, _ = _window_rows()
+    empty = pl.DataFrame([_current_row(9, "Someone Else", 3, fg3m=1, fg3a=3, fgm=5, fga=10, ftm=1, fta=1)])
+    monkeypatch.setattr(TrendService, "_shots", property(lambda self: _FakeShots(counts=None)))
+    with patch.object(service, "_db") as mock_db, \
+         patch("app.services.trend_service.get_season_anchor_date", new_callable=AsyncMock) as mock_anchor:
+        mock_anchor.return_value = date(2026, 12, 7)
+        mock_db.aggregate_shooting_by_player = AsyncMock(side_effect=_db_side_effect(current, baseline, empty, date(2026, 12, 1)))
+        response = await service.get_shooting_breakdown(1, StatTimePeriod.LAST_7)
+    # he has games this season, none in the last 7 days: a response, not a 404
+    assert response.player_name == "Sample Wing" and response.games == 0
+    assert all(s.attempts == 0 and s.pct is None for s in response.stats)
+    assert all(b.sigma is None for s in response.stats for b in s.baselines)
+    assert response.shots is None
