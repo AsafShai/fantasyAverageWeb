@@ -8,7 +8,7 @@ import polars as pl
 from app.models import TeamTonight, TeamDetail, TeamPlayers, Team, TeamRosterPlayer, StatTimePeriod, with_live
 from app.exceptions import InvalidParameterError, ResourceNotFoundError, DataSourceError
 from app.services.data_provider import DataProvider
-from app.services.player_service import compute_windowed_agg, merge_windowed_players_df
+from app.services.player_service import compute_windowed_agg, merge_windowed_players_df, _window_usg_lookup
 from app.builders.response_builder import ResponseBuilder
 from app.utils.utils import is_team_exists
 from app.config import settings
@@ -116,7 +116,12 @@ class TeamService:
                 )
                 if players_df is not None:
                     agg_df, actual_start, actual_end = await agg_task
-                    players_df = merge_windowed_players_df(time_period, players_df, agg_df)
+                    usg_lookup = await _window_usg_lookup(
+                        self.data_provider.db_service, actual_start, actual_end,
+                    )
+                    players_df = merge_windowed_players_df(
+                        time_period, players_df, agg_df, usg_lookup=usg_lookup,
+                    )
                     team_players_df = self._filter_team_players(players_df, team_id)
                     players_list = [
                         TeamRosterPlayer(**player.model_dump(), lineup_slot=lineup_slots.get(player.player_id))

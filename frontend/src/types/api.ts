@@ -184,6 +184,8 @@ export interface PlayerStats {
   three_pm: number;
   minutes: number;
   gp: number;
+  /** Mean per-game USG% for the stats window (0–100). */
+  usg_pct?: number | null;
   /** See RankingStats.stats */
   stats?: Record<string, number>;
 }
@@ -191,7 +193,7 @@ export interface PlayerStats {
 /** Fixed, numeric PlayerStats fields — excludes the generic `stats` dict,
  * for call sites that index PlayerStats dynamically by key (sort columns,
  * comparison tables) where only a plain number makes sense. */
-export type PlayerStatKey = Exclude<keyof PlayerStats, 'stats'>
+export type PlayerStatKey = Exclude<keyof PlayerStats, 'stats' | 'usg_pct'>
 
 export interface Player {
   player_name: string;
