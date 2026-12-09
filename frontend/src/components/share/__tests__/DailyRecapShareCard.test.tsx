@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DailyRecap } from '../../../utils/dailyRecap'
+import { zScoreHeatColor } from '../../../utils/colorUtils'
 import { DailyRecapLoadingCard, DailyRecapShareCard } from '../DailyRecapShareCard'
 
 const line = [
@@ -10,8 +11,14 @@ const line = [
 ]
 
 const recap: DailyRecap = {
-  best: { teamId: 1, name: 'Beta Squad', rank: 1, total: 92.5, gp: 8, categories: [{ category: 'PTS', points: 11 }, { category: 'REB', points: 8.5 }, { category: 'AST', points: 6 }] },
-  worst: { teamId: 2, name: 'Cellar Dwellers', rank: 12, total: 18, gp: 7, categories: [{ category: 'STL', points: 1 }] },
+  best: {
+    teamId: 'BET', name: 'Beta Squad', averageZ: 1.2,
+    starters: [{ id: '1', name: 'Donovan Mitchell', z: 2.41 }, { id: '8', name: 'Second Starter', z: -0.01 }],
+  },
+  worst: {
+    teamId: 'CEL', name: 'Cellar Dwellers', averageZ: -1.1,
+    starters: [{ id: '9', name: 'Cold Night', z: -1.1 }],
+  },
   rise: { teamId: 1, name: 'Beta Squad', totalDelta: 4, rankDelta: 2, categories: [{ category: 'PTS', delta: 2 }, { category: 'REB', delta: -1 }] },
   fall: { teamId: 3, name: 'Sliding', totalDelta: -3.5, rankDelta: -1, categories: [{ category: 'AST', delta: -2 }] },
   lines: [{
@@ -108,12 +115,16 @@ describe('DailyRecapShareCard', () => {
 
     const [best, worst, rise, fall, lines, freeAgents, started, benched, boom, bust] = tiles
     expect(best).toHaveTextContent('Beta Squad')
-    expect(best.querySelector('.drc-total')).toHaveTextContent('92.5')
-    expect(best.querySelector('.drc-place')).toHaveTextContent('#1')
-    expect(best).toHaveTextContent('8 GP')
-    expect(best.querySelector('.drc-strip')).toHaveTextContent('PTS11REB8.5AST6')
-    expect(worst.querySelector('.drc-total')).toHaveTextContent('18')
-    expect(worst.querySelector('.drc-place')).toHaveTextContent('#12')
+    expect(best).toHaveTextContent('Donovan Mitchell')
+    expect(best.querySelector('.drc-starters img')).toHaveAttribute('src', expect.stringContaining('/1.png'))
+    expect(worst.querySelector('.drc-starters img')).toHaveAttribute('src', expect.stringContaining('/9.png'))
+    expect(best.querySelector('.drc-total')).toHaveTextContent('+1.20')
+    expect(best).toHaveTextContent('Avg Z')
+    const mitchell = best.querySelector('.drc-z')
+    expect(mitchell).toHaveTextContent('+2.41')
+    expect(mitchell).toHaveStyle({ backgroundColor: zScoreHeatColor(2.41), color: 'rgb(255, 255, 255)' })
+    expect(worst.querySelector('.drc-total')).toHaveTextContent('−1.10')
+    expect(worst).toHaveTextContent('Cold Night')
 
     expect(rise.querySelector('.drc-team')).toHaveTextContent('Beta Squad')
     expect(rise.querySelector('.drc-delta')).toHaveTextContent('+4')
@@ -189,7 +200,7 @@ describe('DailyRecapShareCard', () => {
       <DailyRecapShareCard dark={false} subtitle="Nov 19, 2026" recap={empty} />,
     )
     expect(sections()).toHaveLength(10)
-    expect(screen.getAllByText('No standings for this night')).toHaveLength(2)
+    expect(screen.getAllByText('No team started a player')).toHaveLength(2)
     expect(screen.getByText('No team gained points')).toBeInTheDocument()
     expect(screen.getByText('No team lost points')).toBeInTheDocument()
     expect(screen.getByText('No lines yet')).toBeInTheDocument()
