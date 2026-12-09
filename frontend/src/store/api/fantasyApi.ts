@@ -1,5 +1,5 @@
 import { createApi, defaultSerializeQueryArgs, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import type { LeagueRankings, TeamDetail, LeagueSummary, HeatmapData, LeagueShotsData, TeamPlayers, Team, TradeSuggestionsResponse, PaginatedPlayers, TimePeriod, RankingsOverTimeResponse, OverTimeSource, NbaTeamInfo, TeamDepthChart, TeamB2bRestResponse, NbaPlayerBio, NbaPlayerStatsResponse, PlayerMatchup, ProjectionStats, PlayerNextGameProjection, PlayersListResponse, PlayerStoreState, TeamsListResponse, TeamStoreState, DraftReport, MinutesResponse, UsageResponse, RegressionResponse, RegressionMode, GameLogResponse, ScheduleResponse, TeamGameResult, AdpResponse, AdpIndexResponse, AdpQueryArgs, AdpIndexQueryArgs, AdpMoversResponse, AdpMoversQueryArgs, TodayHub, RankChanges, NightSurprises, PeriodSurprises, PlayerGameLogResponse, PlayerSeasonHistoryResponse, CategoryResponse, RosterDay } from '../../types/api';
+import type { LeagueRankings, TeamDetail, LeagueSummary, HeatmapData, LeagueShotsData, TeamPlayers, Team, TradeSuggestionsResponse, PaginatedPlayers, TimePeriod, RankingsOverTimeResponse, OverTimeSource, NbaTeamInfo, TeamDepthChart, TeamB2bRestResponse, NbaPlayerBio, NbaPlayerStatsResponse, PlayerMatchup, ProjectionStats, PlayerNextGameProjection, PlayersListResponse, PlayerStoreState, TeamsListResponse, TeamStoreState, DraftReport, MinutesResponse, UsageResponse, RegressionResponse, RegressionMode, ShootingBreakdownResponse, GameLogResponse, ScheduleResponse, TeamGameResult, AdpResponse, AdpIndexResponse, AdpQueryArgs, AdpIndexQueryArgs, AdpMoversResponse, AdpMoversQueryArgs, TodayHub, RankChanges, NightSurprises, PeriodSurprises, PlayerGameLogResponse, PlayerSeasonHistoryResponse, CategoryResponse, RosterDay } from '../../types/api';
 import type { InjuryRecord } from '../../types/injury';
 import type { GameSlug, LeaderboardRow, MinigamePlayerBundle } from '../../minigames/types';
 import type { EstimatorResults } from '../../types/estimator';
@@ -314,6 +314,16 @@ export const fantasyApi = createApi({
       }),
       keepUnusedDataFor: 600,
     }),
+    getShootingBreakdown: builder.query<
+      ShootingBreakdownResponse,
+      { playerId: number; time_period?: TimePeriod; start?: string; end?: string }
+    >({
+      query: ({ playerId, time_period = 'season', start, end }) => ({
+        url: `/trends/player/${playerId}/shooting-breakdown`,
+        params: { time_period, ...(start ? { start } : {}), ...(end ? { end } : {}) },
+      }),
+      keepUnusedDataFor: 600,
+    }),
     getLatestSurprises: builder.query<NightSurprises, void>({
       query: () => '/surprises/latest',
       keepUnusedDataFor: 600,
@@ -419,6 +429,7 @@ export const {
   useGetTrendsRegressionQuery,
   useGetTrendsCategoriesQuery,
   useGetTrendGameLogQuery,
+  useGetShootingBreakdownQuery,
   useGetLatestSurprisesQuery,
   useGetSurprisesForDateQuery,
   useGetSurprisesForPeriodQuery,

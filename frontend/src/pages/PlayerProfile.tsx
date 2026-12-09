@@ -2,7 +2,7 @@ import { useState } from 'react'
 import WaiverClearTag from '../components/WaiverClearTag'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useUrlState } from '../hooks/useUrlState'
-import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS } from './playerProfileTabs'
+import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, timeFrameScope } from './playerProfileTabs'
 import type { CustomDateRange, PlayerStatKey, TimePeriod } from '../types/api'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import { CoverageNotice } from '../components/DateRangePicker'
@@ -25,6 +25,7 @@ import { useMyTeam } from '../context/MyTeamContext'
 import { tradeLinkForPlayer } from '../mobile/player/tradePreset'
 import PlayerProfileMobile from '../mobile/profile/PlayerProfileMobile'
 import { PlayerShareButton } from '../components/share/PlayerShareButton'
+import ShootingTab from '../components/shooting/ShootingTab'
 
 const STAT_ROWS: { key: PlayerStatKey; label: string; isPct?: boolean }[] = [
   { key: 'minutes', label: 'MIN' },
@@ -195,7 +196,7 @@ const PlayerProfileDesktop = () => {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Player page section" className="mb-6 grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+      <div role="tablist" aria-label="Player page section" className="mb-6 grid grid-cols-4 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
         {PLAYER_TAB_OPTIONS.map((option) => {
           const selected = tab === option.value
           return (
@@ -217,10 +218,10 @@ const PlayerProfileDesktop = () => {
         })}
       </div>
 
-      {tab === 'stats' && (<>
+      {(tab === 'stats' || tab === 'shooting') && (
       <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
         <span className="text-sm font-medium text-gray-600 dark:text-gray-300 shrink-0">
-          Time frame <span className="font-normal text-gray-400 dark:text-gray-500">· Fantasy Value, Stats and Trends</span>
+          Time frame <span className="font-normal text-gray-400 dark:text-gray-500">· {timeFrameScope(tab)}</span>
         </span>
         <TimePeriodSelector
           value={timePeriod}
@@ -229,6 +230,9 @@ const PlayerProfileDesktop = () => {
           onCustomRangeChange={setCustomRange}
         />
       </div>
+      )}
+
+      {tab === 'stats' && (<>
 
       {(allPlayersLoading || fantasyEntry) && (
         <PlayerFantasyValueCard
@@ -350,6 +354,8 @@ const PlayerProfileDesktop = () => {
       {tab === 'history' && (
       <PlayerLeagueHistoryCard playerId={playerId} />
       )}
+
+      {tab === 'shooting' && <ShootingTab playerId={playerId} timePeriod={timePeriod} customRange={customRange} />}
     </div>
   )
 }

@@ -1022,6 +1022,19 @@ export interface RegressionStatItem {
   window_pct: number | null;
   window_attempts: number;
   z: number | null;
+  // mode='season' only (absent or null in mode='form'); see trend_models.py
+  made?: number | null;
+  attempts?: number | null;
+  /** luck test: dev in units of the spread luck gives for this many attempts */
+  sigma?: number | null;
+  /** FG%: baseline_pct is prior 2P% and 3P% on this season's mix of 2s and 3s */
+  baseline_adjusted?: boolean;
+  baseline_plain_pct?: number | null;
+  /** FG%: eFG% minus expected eFG% (ESPN shots), eFG points */
+  shot_making?: number | null;
+  shot_making_sigma?: number | null;
+  /** FG%: expected eFG% this season minus last (+ = easier shots) */
+  xefg_change?: number | null;
 }
 
 /** 'season' compares this season to prior seasons; 'form' compares the recency
@@ -1049,6 +1062,91 @@ export interface RegressionResponse {
   min_season_attempts: Record<RegressionStat, number>;
   min_window_attempts: number;
   min_baseline_attempts: number;
+  /** |sigma| under this is an ordinary luck swing */
+  normal_range_sigma?: number;
+  /** shot_making is filled (the ESPN shot tables exist) */
+  shot_layer?: boolean;
+}
+
+// --- Shooting Breakdown (player page, Shooting tab) --------------------------
+
+export type ShotZoneKey = 'rim' | 'smr' | 'lmr' | 'c3' | 'ab3';
+
+export interface ShootingBaselineLine {
+  baseline_seasons: number;
+  pct: number | null;
+  plain_pct: number | null;
+  adjusted: boolean;
+  attempts: number;
+  enough: boolean;
+  sigma: number | null;
+  normal_low: number | null;
+  normal_high: number | null;
+}
+
+export interface ShootingStatLine {
+  stat: RegressionStat;
+  made: number;
+  attempts: number;
+  pct: number | null;
+  attempts_per_game: number;
+  min_attempts: number;
+  baselines: ShootingBaselineLine[];
+}
+
+/** made / attempts are [last season, this season]. */
+export interface ShotTypeLine {
+  kind: string;
+  made: number[];
+  attempts: number[];
+  league_pct: number | null;
+}
+
+export interface ShotZoneLine {
+  key: ShotZoneKey;
+  made: number[];
+  attempts: number[];
+  league_pct: number | null;
+  types: ShotTypeLine[];
+}
+
+export interface ShotQualityLine {
+  season: string;
+  attempts: number;
+  efg: number | null;
+  xefg: number | null;
+  shot_making: number | null;
+  shot_making_sigma: number | null;
+}
+
+/** Index 0 = last season, 1 = this season. */
+export interface ShotLayer {
+  seasons: string[];
+  games: number[];
+  zones: ShotZoneLine[];
+  threes: ShotTypeLine[];
+  quality: ShotQualityLine[];
+  fg_last: number | null;
+  fg_now: number | null;
+  mix_effect: number | null;
+  /** this season's shots as [x, y, made, three], ESPN feet; made and three are 0/1 */
+  points: number[][];
+}
+
+export interface ShootingBreakdownResponse {
+  player_id: number;
+  player_name: string;
+  season: string;
+  as_of: string;
+  games: number;
+  normal_range_sigma: number;
+  stats: ShootingStatLine[];
+  shots: ShotLayer | null;
+  /** the page's time frame and the dates it covers (inclusive); outside 'season',
+   * games, stats and this season's side of shots cover only those dates */
+  time_period?: TimePeriod;
+  period_start?: string | null;
+  period_end?: string | null;
 }
 
 export interface GameLogEntry {

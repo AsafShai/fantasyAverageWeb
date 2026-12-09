@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { usePersistedState } from '../hooks/usePersistedState'
 import { useUrlState, enumParam, intParam, type UrlParam } from '../hooks/useUrlState'
 import {
@@ -12,6 +13,8 @@ import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import TrendGameLogChart from '../components/TrendGameLogChart'
+import { RangeLegend, RangeStrip } from '../components/shooting/RangeStrip'
+import { shotsWord, signed, verdict } from '../components/shooting/format'
 import InfoTip from '../components/InfoTip'
 import DateRangePicker from '../components/DateRangePicker'
 import { BASELINE_LABEL } from '../utils/trendBaseline'
@@ -21,7 +24,7 @@ import { countingCategoriesOf, isGoodChange } from '../utils/categoryTrends'
 import { fantasyTeamOptionLabel } from '../myTeam/display'
 import {
   TABS, TAB_MODE, ALL_POSITIONS, BASELINE_OPTIONS, FORM_BASELINE_OPTIONS, OWNERSHIP_OPTIONS, WINDOW_OPTIONS,
-  MIN_SORT_VAL, USG_SORT_VAL, CAT_SORT_VAL, MAKES_LABEL, normalizeDelta, passesShared, sortRegressionGroups,
+  MIN_SORT_VAL, USG_SORT_VAL, CAT_SORT_VAL, MAKES_LABEL, NORMALIZES_COL, normalizeDelta, passesShared, sortRegressionGroups,
   type TabKey, type Ownership, type Filters,
 } from '../utils/trendsShared'
 import { useMyTeam } from '../context/MyTeamContext'
@@ -445,9 +448,46 @@ function ZCell({ z }: { z: number | null }) {
   )
 }
 
-function RegressionTable({ items, filters, windowDays, baselineSeasons, mode }: { items: RegressionPlayerGroup[]; filters: Filters; windowDays: number; baselineSeasons: number; mode: RegressionMode }) {
+/** "How unusual": the luck test as a small picture (grey band = normal range) and its σ. */
+function UnusualCell({ sigma, k }: { sigma: number | null | undefined; k: number }) {
+  if (sigma == null) return <span className="text-gray-400 dark:text-gray-500">—</span>
+  const out = Math.abs(sigma) >= k
+  return (
+    <span className="inline-flex items-center gap-1.5" title={verdict(sigma, k)}>
+      <RangeStrip className="h-4 w-16" min={-3} max={3} bandLo={-k} bandHi={k} baseline={0} value={sigma} outside={out} />
+      <span className={`text-[11px] tabular-nums ${out ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>{signed(sigma, 1)}σ</span>
+    </span>
+  )
+}
+
+/** "Makes vs league": eFG% minus expected eFG% (ESPN shots), FG% rows only, and whether his shots got easier. */
+function ShotMakingCell({ s }: { s: RegressionStatItem }) {
+  if (s.shot_making == null) return <span className="text-gray-400 dark:text-gray-500">—</span>
+  return (
+    <span className="whitespace-nowrap" title={s.shot_making_sigma != null ? `${signed(s.shot_making_sigma, 1)}σ` : undefined}>
+      <span className={`font-semibold tabular-nums ${s.shot_making >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{signed(s.shot_making, 1)}</span>
+      {s.xefg_change != null && <span className="block text-[10px] text-gray-400 dark:text-gray-500">{shotsWord(s.xefg_change)}</span>}
+    </span>
+  )
+}
+
+function BaselineCell({ s }: { s: RegressionStatItem }) {
+  if (!s.baseline_adjusted) return <>{s.baseline_pct.toFixed(1)}%</>
+  return (
+    <span className="underline decoration-dotted underline-offset-2 cursor-help"
+      title={`Adjusted for his mix of 2s and 3s: his earlier 2P% and 3P% on this season's share of each${s.baseline_plain_pct != null ? ` (plain FG%: ${s.baseline_plain_pct.toFixed(1)}%)` : ''}.`}>
+      {s.baseline_pct.toFixed(1)}%
+    </span>
+  )
+}
+
+function RegressionTable({ items, filters, windowDays, baselineSeasons, mode, normalSigma = 1.5, shotLayer = false }: {
+  items: RegressionPlayerGroup[]; filters: Filters; windowDays: number; baselineSeasons: number; mode: RegressionMode
+  normalSigma?: number; shotLayer?: boolean
+}) {
   const isForm = mode === 'form'
-  const colCount = isForm ? 11 : 10
+  const colCount = isForm ? 11 : shotLayer ? 12 : 11
+  const [hideNormal, setHideNormal] = usePersistedState('trends.hideNormalSwings', false)
   const [sortCol, setSortCol] = useState(isForm ? 'z' : 'dev')
   const [sortAsc, setSortAsc] = useState(false)
   const [statFilter, setStatFilter] = useState<'all' | '3P%' | 'FT%' | 'FG%'>('all')
@@ -461,8 +501,8 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode }: 
   })
 
   const groups = useMemo(
-    () => sortRegressionGroups(items, filters, statFilter, sortCol, sortAsc, isForm),
-    [items, filters, statFilter, sortCol, sortAsc, isForm],
+    () => sortRegressionGroups(items, filters, statFilter, sortCol, sortAsc, isForm, !isForm && hideNormal ? normalSigma : null),
+    [items, filters, statFilter, sortCol, sortAsc, isForm, hideNormal, normalSigma],
   )
 
   const handleSort = (col: string) => {
@@ -483,12 +523,22 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode }: 
           <option value="FT%">FT%</option>
           <option value="FG%">FG%</option>
         </select>
+        {!isForm && (
+          <button type="button" aria-pressed={hideNormal} onClick={() => setHideNormal(h => !h)}
+            title={`Hide rows inside the normal range: a gap luck alone often gives for this many attempts (under ${normalSigma}σ)`}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-medium ${hideNormal
+              ? 'bg-blue-600 border-blue-600 text-white'
+              : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600'}`}>
+            Hide normal ups and downs
+          </button>
+        )}
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
         {isForm
           ? 'Filter: a gap of at least 1.5 standard errors — so a hot night on thin volume never lists. Ranked by z: the least likely to be luck first.'
-          : 'Filter: fantasy-relevant swing ≥ 0.35 makes/g-equivalent (attempts/g × |dev|), volume-weighted. Grouped by player: worst-offending stat surfaces first.'}
+          : 'Shows players whose gap is worth at least 0.35 makes a game (attempts a game × gap). A player’s stats are listed together, biggest gap first. How unusual: his season % against his Baseline for this many attempts.'}
       </p>
+      {!isForm && <div className="mb-2"><RangeLegend /></div>}
       <div className="overflow-auto max-h-[70vh] rounded-lg">
         <table className="w-full text-xs sm:text-sm">
           <thead className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900">
@@ -504,15 +554,17 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode }: 
                   <Th col="dev" label="Gap" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Window % minus baseline %. Negative = cold, positive = hot." />
                   <Th col="z" label="z" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="How unlikely the gap is to be luck. Above 1.5 = notable." />
                   <Th col="att" label="Att/g" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
-                  <Th col="impact" label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
+                  <Th col={NORMALIZES_COL} label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
                 </>
               ) : (
                 <>
-                  <Th col="cur" label="Season%" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Shooting % across the whole season to date. This is the number compared against the baseline." />
-                  <Th col="base" label={`Baseline (${BASELINE_LABEL[baselineSeasons]})`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="What he shot before this season." />
-                  <Th col="dev" label="Δ vs baseline" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Season% minus baseline%. Negative = cold, positive = hot." />
+                  <Th col="cur" label="Season%" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Shooting % across the whole season to date (made/attempted below). This is the number compared against the baseline." />
+                  <Th col="base" label="Baseline" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`What he shot before this season (${BASELINE_LABEL[baselineSeasons]}, the Baseline switch above). FG%: adjusted for his mix of 2s and 3s (his earlier 2P% and 3P% on this season's share of each).`} />
+                  <Th col="dev" label="vs Baseline" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Season% minus Baseline%. Negative = cold, positive = hot." />
+                  <Th col="sigma" label="How unusual" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`The luck test: his season % against his Baseline for this many attempts, in standard deviations (σ). Inside the grey band (±${normalSigma}σ) is a gap luck alone gives about 7 times in 8.`} />
+                  {shotLayer && <Th col="making" label="Makes vs league" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="FG% rows: his eFG% minus the league's on shots like his (same area and distance, ESPN play-by-play), in eFG% points. eFG%: FG% with a made three counting as 1.5 makes. Below: whether his shots got easier or harder than last season." />}
                   <Th col="att" label="Att/g" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
-                  <Th col="drift" label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
+                  <Th col={NORMALIZES_COL} label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
                 </>
               )}
               <th className="px-1.5 sm:px-3 py-2 text-left text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" title="Fantasy owner, or FA if unrostered">Owner</th>
@@ -555,10 +607,15 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode }: 
                   <td className={`px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300 ${i > 0 ? 'pl-5' : ''}`}>
                     {i > 0 && <span className="text-gray-400 dark:text-gray-500">↳ </span>}{s.stat}
                   </td>
-                  <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">{s.current_pct.toFixed(1)}%</td>
-                  <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">{s.baseline_pct.toFixed(1)}%</td>
+                  <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">
+                    {s.current_pct.toFixed(1)}%
+                    {!isForm && s.attempts != null && <span className="block text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">{s.made}/{s.attempts}</span>}
+                  </td>
+                  <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300"><BaselineCell s={s} /></td>
                   <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><DeltaPill value={s.dev} unit="%" /></td>
                   {isForm && <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><ZCell z={s.z} /></td>}
+                  {!isForm && <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><UnusualCell sigma={s.sigma} k={normalSigma} /></td>}
+                  {!isForm && shotLayer && <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><ShotMakingCell s={s} /></td>}
                   <td className="hidden sm:table-cell px-3 py-2 text-gray-700 dark:text-gray-300">{s.attempts_per_game.toFixed(1)}</td>
                   <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><NormalizePill stat={s} /></td>
                   {i === 0 && <td rowSpan={stats.length} className="align-top px-1.5 sm:px-3 py-1.5 sm:py-2"><StatusBadge fantasyStatus={group.fantasy_status} /></td>}
@@ -566,6 +623,9 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode }: 
               )})}
               {openStat !== undefined && (
                 <ExpandRow colSpan={colCount}>
+                  <Link to={`/player/${group.player_id}?tab=shooting`} className="mb-2 inline-block text-xs text-blue-600 dark:text-blue-400 hover:underline">
+                    {group.player_name}’s shooting breakdown →
+                  </Link>
                   <TrendGameLogChart
                     playerId={group.player_id}
                     playerName={group.player_name}
@@ -1018,6 +1078,8 @@ export default function Trends() {
                   windowDays={windowDays}
                   baselineSeasons={regressionQuery.data.baseline_seasons}
                   mode={regressionQuery.data.mode}
+                  normalSigma={regressionQuery.data.normal_range_sigma}
+                  shotLayer={regressionQuery.data.shot_layer}
                 />
               )}
             </>
