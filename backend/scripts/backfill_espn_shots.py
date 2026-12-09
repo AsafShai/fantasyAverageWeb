@@ -14,6 +14,10 @@ Usage (from backend/):
     uv run python scripts/backfill_espn_shots.py --season 2026-27                  # one season
     uv run python scripts/backfill_espn_shots.py --season 2026-27 --month 202612   # a small slice first
     uv run python scripts/backfill_espn_shots.py --dry-run                         # parse only, no DB
+    uv run python scripts/backfill_espn_shots.py --rebuild-only                    # re-score what's stored
+
+The summary tables are always rebuilt for the two latest seasons stored, scored
+together (as the nightly does), whatever --season or SEASON_ID say.
 """
 
 from __future__ import annotations
@@ -41,6 +45,22 @@ def default_seasons() -> list[str]:
     return [espn_season_string(settings.season_id - 1), espn_season_string(settings.season_id)]
 
 
+def rebuild_seasons(stored: list[str]) -> list[str]:
+    """The seasons to rebuild the summary tables for: the two latest stored
+    (last season and this one), scored together as the nightly does. Taken
+    from the data, not from SEASON_ID, so a stale local .env can't split them."""
+    return sorted(set(stored))[-2:]
+
+
+async def stored_seasons(store) -> list[str]:
+    pool = await store._pool()
+    if pool is None:
+        raise SystemExit("No database: set DATABASE_URL")
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("SELECT DISTINCT season FROM fs_player_shots")
+    return [r["season"] for r in rows]
+
+
 async def stored_games(store, season: str) -> set[str]:
     pool = await store._pool()
     if pool is None:
@@ -50,7 +70,9 @@ async def stored_games(store, season: str) -> set[str]:
     return {r["game_id"] for r in rows}
 
 
-async def main(seasons: list[str], dry_run: bool, refresh: bool, months: list[str] | None = None) -> None:
+async def main(
+    seasons: list[str], dry_run: bool, refresh: bool, months: list[str] | None = None, rebuild_only: bool = False
+) -> None:
     from model_stats_inference.espn import client, games, shots
 
     store = db = None
@@ -62,7 +84,7 @@ async def main(seasons: list[str], dry_run: bool, refresh: bool, months: list[st
         store = ShotStore(db)
     try:
         total = Counter()
-        for season in seasons:
+        for season in [] if rebuild_only else seasons:
             have = set() if dry_run or refresh else await stored_games(store, season)
             today = date.today().strftime("%Y%m")
             for month in games.season_months(season):
@@ -93,10 +115,12 @@ async def main(seasons: list[str], dry_run: bool, refresh: bool, months: list[st
                 total["no_plays"] += no_plays
                 print(f"{season} {month}: {len(events)} games, {len(todo)} fetched, {len(rows)} shots"
                       f"{f', {no_plays} without plays' if no_plays else ''}")
-        print(f"total: {dict(total)}")
+        if not rebuild_only:
+            print(f"total: {dict(total)}")
         if store is not None:
-            ok = await store.rebuild_summaries(sorted(set(seasons) | set(default_seasons())))
-            print(f"summary tables rebuilt: {ok}")
+            pooled = rebuild_seasons(await stored_seasons(store))
+            ok = await store.rebuild_summaries(pooled)
+            print(f"summary tables rebuilt for {', '.join(pooled)} (scored together): {ok}")
     finally:
         if db is not None:
             await db.close()
@@ -109,7 +133,11 @@ if __name__ == "__main__":
     parser.add_argument("--month", action="append", help="only this month, 'YYYYMM' (repeatable), e.g. to try a small slice first")
     parser.add_argument("--refresh", action="store_true", help="download games that already have shots again")
     parser.add_argument("--dry-run", action="store_true", help="download and parse only; write nothing")
+    parser.add_argument("--rebuild-only", action="store_true",
+                        help="download nothing; rebuild the summary tables from the shots stored")
     args = parser.parse_args()
+    if args.rebuild_only and args.dry_run:
+        parser.error("--rebuild-only writes the summary tables; it can't be a dry run")
     if args.database_url:
         os.environ["DATABASE_URL"] = args.database_url
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -122,4 +150,4 @@ if __name__ == "__main__":
             parser.error("no database given: pass --database-url or set DATABASE_URL")
         target = urlparse(url)
         print(f"database: {target.hostname}:{target.port or 5432}/{target.path.lstrip('/')}")
-    asyncio.run(main(args.season or default_seasons(), args.dry_run, args.refresh, args.month))
+    asyncio.run(main(args.season or default_seasons(), args.dry_run, args.refresh, args.month, args.rebuild_only))
