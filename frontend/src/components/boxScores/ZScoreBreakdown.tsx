@@ -239,7 +239,8 @@ export function ZScoreButton({ z, name, playerId, live = false, stats, source }:
         aria-label={`${name} z-score ${signedZ(z)}, show breakdown`}
         className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-gray-300 underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${zTone(z)}`}
       >
-        {signedZ(z)}
+        {/* The colour sits on a span: the mobile shell's unlayered `.mr-root button { color: inherit }` beats Tailwind colours on the button itself. */}
+        <span className={`${zTone(z)}${z >= 0.5 ? ' font-semibold' : ''}`}>{signedZ(z)}</span>
       </button>
       {mobile && (
         <BottomSheet open={sheet} onClose={() => setSheet(false)} title={name} hideTitle>
