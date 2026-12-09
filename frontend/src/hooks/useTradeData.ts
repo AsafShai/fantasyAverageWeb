@@ -10,6 +10,7 @@ import {
 import type { Team, TeamDetail, Player, TimePeriod, CustomDateRange } from '../types/api';
 import type { TradeMode } from './useTradeState';
 import { DEFAULT_CATEGORIES, effectiveRankingWeights, weightsDifferFromEven, type RankingCategory, type RankedPlayer } from '../utils/playerRankings';
+import { orderCategories } from '../utils/statOrder';
 import {
   buildTradeRankingContext,
   playerValueLookup,
@@ -137,7 +138,7 @@ export const useTradeData = (
   // Every player in the period, also behind the rank and z-score shown for
   // each player in the trade (team mode included).
   const tradeRankingBundle = useMemo(() => {
-    const categories = allPlayersData?.categories?.length ? allPlayersData.categories : DEFAULT_CATEGORIES;
+    const categories = orderCategories(allPlayersData?.categories?.length ? allPlayersData.categories : DEFAULT_CATEGORIES);
     const reverseCategories = new Set(allPlayersData?.reverse_categories ?? []);
     const players = allPlayersData?.players ?? [];
     const equal = buildTradeRankingContext(players, categories, reverseCategories);
