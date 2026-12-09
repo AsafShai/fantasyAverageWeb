@@ -1,0 +1,68 @@
+/* Fantasy Night poster. Explicit colours per theme, like every share card,
+   so the site's .dark overrides cannot leak into the exported image. The
+   five Night Z steps match the page's tiles. */
+.fns {
+  --fns-great-bg: #d1fae5; --fns-great-line: #6ee7b7; --fns-great-ink: #047857;
+  --fns-good-bg: #ecfdf5; --fns-good-line: #a7f3d0; --fns-good-ink: #059669;
+  --fns-even-bg: #f9fafb; --fns-even-line: #e5e7eb; --fns-even-ink: #374151;
+  --fns-poor-bg: #fff1f2; --fns-poor-line: #fecdd3; --fns-poor-ink: #e11d48;
+  --fns-awful-bg: #ffe4e6; --fns-awful-line: #fda4af; --fns-awful-ink: #be123c;
+  --fns-top: linear-gradient(135deg, #2563eb, #9333ea);
+  --fns-last-bg: #fff1f2; --fns-last-ink: #e11d48;
+  --fns-rank-bg: #f1f5f9; --fns-rank-ink: #334155;
+}
+.share-card--dark.fns {
+  --fns-great-bg: rgba(16, 185, 129, 0.3); --fns-great-line: #047857; --fns-great-ink: #6ee7b7;
+  --fns-good-bg: rgba(16, 185, 129, 0.13); --fns-good-line: #065f46; --fns-good-ink: #34d399;
+  --fns-even-bg: #1f2937; --fns-even-line: #374151; --fns-even-ink: #e5e7eb;
+  --fns-poor-bg: rgba(244, 63, 94, 0.13); --fns-poor-line: #9f1239; --fns-poor-ink: #fb7185;
+  --fns-awful-bg: rgba(244, 63, 94, 0.28); --fns-awful-line: #be123c; --fns-awful-ink: #fda4af;
+  --fns-last-bg: rgba(244, 63, 94, 0.18); --fns-last-ink: #fda4af;
+  --fns-rank-bg: #1f2937; --fns-rank-ink: #e5e7eb;
+}
+
+.fns-teams { margin: 0; padding: 8px 12px 6px; list-style: none; }
+.fns-team { padding: 8px 6px 9px; border-bottom: 1px solid var(--sc-line); }
+.fns-team:last-child { border-bottom: 0; }
+.fns-team--me { margin: 0 -6px; padding-left: 12px; padding-right: 12px; border-radius: 10px; background: var(--sc-me); box-shadow: inset 3px 0 0 var(--sc-accent); }
+
+.fns-head { display: flex; align-items: center; gap: 8px; }
+.fns-rank {
+  flex-shrink: 0; min-width: 24px; height: 24px; padding: 0 4px; box-sizing: border-box;
+  display: inline-grid; place-items: center; border-radius: 7px;
+  background: var(--fns-rank-bg); color: var(--fns-rank-ink); font-size: 12px; font-weight: 800; white-space: nowrap;
+}
+.fns-rank--top { background: var(--fns-top); color: #ffffff; }
+.fns-rank--last { background: var(--fns-last-bg); color: var(--fns-last-ink); }
+.fns-team-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 800; overflow-wrap: anywhere; line-height: 1.2; }
+.fns-avg-label { flex-shrink: 0; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sc-muted); white-space: nowrap; }
+.fns-avg { flex-shrink: 0; min-width: 48px; text-align: right; font-size: 17px; font-weight: 800; white-space: nowrap; }
+
+.fns-pos { color: var(--fns-good-ink); }
+.fns-neg { color: var(--fns-poor-ink); }
+.fns-none { color: var(--sc-muted); }
+
+.fns-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; padding-left: 32px; }
+.fns-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 7px 0 2px; box-sizing: border-box;
+  border: 1px solid var(--fns-even-line); border-radius: 999px; background: var(--fns-even-bg); white-space: nowrap;
+}
+.fns-chip--great { background: var(--fns-great-bg); border-color: var(--fns-great-line); }
+.fns-chip--good { background: var(--fns-good-bg); border-color: var(--fns-good-line); }
+.fns-chip--poor { background: var(--fns-poor-bg); border-color: var(--fns-poor-line); }
+.fns-chip--awful { background: var(--fns-awful-bg); border-color: var(--fns-awful-line); }
+.fns-chip--bench { border-style: dashed; }
+.fns-face { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; object-position: top; background: var(--sc-raised); flex-shrink: 0; }
+.fns-name { font-size: 11px; font-weight: 600; color: var(--sc-fg); }
+.fns-z { font-size: 11px; font-weight: 800; color: var(--fns-even-ink); }
+.fns-chip--great .fns-z { color: var(--fns-great-ink); }
+.fns-chip--good .fns-z { color: var(--fns-good-ink); }
+.fns-chip--poor .fns-z { color: var(--fns-poor-ink); }
+.fns-chip--awful .fns-z { color: var(--fns-awful-ink); }
+
+.fns-bench { margin-top: 4px; }
+.fns-bench-label {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding-right: 2px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sc-muted); white-space: nowrap;
+}
+.fns-bench-label b { font-size: 11px; letter-spacing: 0; }

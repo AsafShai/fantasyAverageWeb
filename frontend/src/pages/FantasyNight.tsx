@@ -1,0 +1,271 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
+import SlateDatePicker from '../components/boxScores/SlateDatePicker'
+import ErrorMessage from '../components/ErrorMessage'
+import LoadingSpinner from '../components/LoadingSpinner'
+import { FantasyNightLegend, FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
+import { StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
+import { buildFantasyNight, fantasyNightMessage, visibleTeams, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
+import { FantasyNightShareCard } from '../components/share/FantasyNightShareCard'
+import { ShareCardButton } from '../components/share/ShareCardButton'
+import { useMyTeam } from '../context/MyTeamContext'
+import { usePersistedState } from '../hooks/usePersistedState'
+import MobileFantasyNight from '../mobile/pages/fantasyNight/MobileFantasyNight'
+import { useMobileRedesign } from '../mobile/flag'
+import {
+  useGetAllPlayersQuery,
+  useGetBoxScoreboardQuery,
+  useGetBoxSlateValuesQuery,
+  useGetNbaSeasonWindowQuery,
+  useGetTeamsListQuery,
+} from '../store/api/fantasyApi'
+import type { BoxScoreGame } from '../types/boxScore'
+import { getErrorMessage } from '../utils/errorMessage'
+import { addDays, easternToday, nbaSlateToday } from '../utils/slateWindow'
+
+function formatNightLabel(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number)
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)))
+}
+
+// The night refreshes while games are on, as slowly as Box Scores refreshes
+// its own Z's: every started box is read for it.
+function nightPoll(games: BoxScoreGame[] | undefined, date: string): number {
+  if (!games) return 0
+  if (games.some(game => game.status === 'live')) return 120_000
+  if (date === nbaSlateToday() && games.some(game => game.status === 'scheduled')) return 120_000
+  return 0
+}
+
+/** My team first, then the league's order. */
+function leadWithMine(options: NightTeamRef[], myTeamId: number | null): NightTeamRef[] {
+  if (myTeamId == null) return options
+  const mine = options.filter(option => option.teamId === myTeamId)
+  return mine.length ? [...mine, ...options.filter(option => option.teamId !== myTeamId)] : options
+}
+
+const EMPTY_BOX = 'rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400'
+
+const NAV_BUTTON = 'grid h-10 w-10 place-items-center rounded-lg border border-gray-200 bg-white text-lg text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:disabled:text-gray-600 dark:disabled:hover:bg-gray-900'
+
+/**
+ * Fantasy Night: every fantasy team that played on a night, ranked by the
+ * mean Night Z of the players it started, with each player's line and the
+ * category Z's behind it. Opens on last night; ?date= picks another.
+ */
+export default function FantasyNight() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const lastNight = addDays(easternToday(), -1)
+  const date = searchParams.get('date') || lastNight
+  const label = formatNightLabel(date)
+  const { myTeamId } = useMyTeam()
+  const mobileRedesign = useMobileRedesign()
+  const [startersOnly, setStartersOnly] = usePersistedState('fantasyNight.startersOnly', false)
+  const [hiddenTeams, setHiddenTeams] = usePersistedState<string[]>('fantasyNight.hiddenTeams', [])
+
+  const season = useGetNbaSeasonWindowQuery()
+  const seasonStart = season.data?.start
+  const seasonEnd = season.data?.end
+  // Tonight's slate once it is the slate of the day; nothing past it.
+  const latest = nbaSlateToday() > lastNight ? nbaSlateToday() : lastNight
+  const max = seasonEnd && seasonEnd < latest ? seasonEnd : latest
+
+  const [poll, setPoll] = useState(0)
+  const board = useGetBoxScoreboardQuery(date, { pollingInterval: poll })
+  const games = board.data?.date === date ? board.data.games : undefined
+  const nextPoll = nightPoll(games, date)
+  if (nextPoll !== poll) setPoll(nextPoll)
+  const started = !!games?.some(game => game.status !== 'scheduled')
+  const inProgress = !!games?.some(game => game.status !== 'final')
+  const slate = useGetBoxSlateValuesQuery(date, { skip: !started, pollingInterval: poll })
+  const values = slate.data?.date === date ? slate.data : undefined
+  // Night Z is measured against the season's pool, as on Box Scores.
+  const seasonList = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' })
+  const seasonPlayers = seasonList.data?.players
+  const teamsList = useGetTeamsListQuery()
+  const teamsSettled = teamsList.data != null || teamsList.isError
+
+  const night = useMemo(
+    () => (values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? []) : null),
+    [values, seasonPlayers, teamsSettled, teamsList.data],
+  )
+  const teamOptions = useMemo(() => leadWithMine(night?.allTeams ?? [], myTeamId), [night, myTeamId])
+  const shown = useMemo(() => (night ? visibleTeams(night, hiddenTeams, startersOnly) : []), [night, hiddenTeams, startersOnly])
+  const filterActive = teamOptions.some(option => hiddenTeams.includes(option.key))
+  const idle = night?.idle.filter(team => !hiddenTeams.includes(team.key)) ?? []
+  const playedHidden = night ? night.teams.filter(team => hiddenTeams.includes(team.key)).length : 0
+  const gameCount = games?.length ?? values?.games_counted ?? 0
+  const leagueTeamCount = night?.allTeams.length ?? teamsList.data?.length ?? 0
+
+  function inSeason(next: string) {
+    if (seasonStart && next < seasonStart) return false
+    if (next > max) return false
+    return true
+  }
+
+  function goTo(next: string) {
+    if (!inSeason(next)) return
+    const params = new URLSearchParams()
+    if (next !== lastNight) params.set('date', next)
+    setSearchParams(params, { replace: true })
+  }
+
+  const prevDate = inSeason(addDays(date, -1)) ? addDays(date, -1) : null
+  const nextDate = inSeason(addDays(date, 1)) ? addDays(date, 1) : null
+  const showLastNight = date !== lastNight
+
+  const summary = night && games && games.length > 0 ? (
+    <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-summary">
+      {gameCount} game{gameCount === 1 ? '' : 's'} · {night.rankedCount} of {leagueTeamCount} teams had a starter play
+      {' · '}{night.playerCount} rostered player{night.playerCount === 1 ? '' : 's'} on the floor
+      {inProgress && ' · so far'}
+    </p>
+  ) : null
+
+  const share = (
+    <ShareCardButton
+      title="Fantasy Night"
+      sheet={mobileRedesign}
+      highlightOption
+      pending={!night}
+      contentKey={[date, startersOnly, shown.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
+      shareText={night ? fantasyNightMessage(label, shown, `${window.location.origin}/fantasy-night?date=${date}`) : undefined}
+      renderCard={({ dark, highlightMyTeam }) => (
+        <FantasyNightShareCard
+          dark={dark}
+          dateLabel={label}
+          games={gameCount}
+          teams={shown}
+          rankedCount={night?.rankedCount ?? 0}
+          leagueTeamCount={leagueTeamCount}
+          startersOnly={startersOnly}
+          filtered={filterActive}
+          highlightTeamId={highlightMyTeam ? myTeamId : null}
+        />
+      )}
+    />
+  )
+
+  let body: ReactNode
+  if (board.isError) {
+    body = <ErrorMessage message={getErrorMessage(board.error, 'Could not load this night')} />
+  } else if (!games) {
+    body = <LoadingSpinner />
+  } else if (games.length === 0) {
+    body = <div className={EMPTY_BOX}>No NBA games on {label}.</div>
+  } else if (!started) {
+    body = <div className={EMPTY_BOX}>No game has tipped off yet on {label}. Fantasy Night fills in as the games are played.</div>
+  } else if (slate.isError) {
+    body = <ErrorMessage message={getErrorMessage(slate.error, 'Could not load the night’s players')} />
+  } else if (seasonList.isError) {
+    body = <ErrorMessage message={getErrorMessage(seasonList.error, 'Could not load the season’s players, so there is no Night Z')} />
+  } else if (!night) {
+    body = <LoadingSpinner />
+  } else if (night.teams.length === 0) {
+    body = <div className={EMPTY_BOX}>No rostered player has played yet on {label}.</div>
+  } else {
+    body = (
+      <div className="flex flex-col gap-2.5 md:gap-3">
+        {playedHidden > 0 && (
+          <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+            {playedHidden} team{playedHidden === 1 ? '' : 's'} hidden by the team filter ·{' '}
+            <button type="button" className="font-semibold text-blue-700 hover:underline dark:text-blue-300" onClick={() => setHiddenTeams([])}>
+              Show all
+            </button>
+          </p>
+        )}
+        {shown.length === 0 && (
+          <div className={EMPTY_BOX}>
+            {playedHidden > 0 ? 'No team selected.' : 'Only bench players played for the teams selected.'}
+          </div>
+        )}
+        {shown.map(team => (
+          <FantasyNightTeamCard
+            key={team.key}
+            team={team}
+            startersOnly={startersOnly}
+            mine={myTeamId != null && team.teamId === myTeamId}
+          />
+        ))}
+        {idle.length > 0 && (
+          <p className="mt-2 text-center text-[13px] text-gray-500 dark:text-gray-400">
+            No player on the floor: {idle.map(team => team.name).join(', ')}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  if (mobileRedesign) {
+    return (
+      <MobileFantasyNight
+        date={date}
+        dateLabel={label}
+        min={seasonStart}
+        max={max}
+        prevDate={prevDate}
+        nextDate={nextDate}
+        showLastNight={showLastNight}
+        onGoTo={goTo}
+        onLastNight={() => goTo(lastNight)}
+        startersOnly={startersOnly}
+        onStartersOnly={setStartersOnly}
+        teamOptions={teamOptions}
+        hiddenTeams={hiddenTeams}
+        onHiddenTeams={setHiddenTeams}
+        myTeamId={myTeamId}
+        share={share}
+        summary={summary}
+        body={body}
+      />
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-screen-2xl px-4 pb-12 sm:px-6 lg:px-8">
+      <div className="mb-5 flex flex-col items-start gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+            Fantasy Night
+          </h1>
+          <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">
+            Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat.
+          </p>
+          <FantasyNightLegend className="mt-2" />
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <StartersOnlySwitch on={startersOnly} onChange={setStartersOnly} />
+          <TeamFilterMenu options={teamOptions} hidden={hiddenTeams} onChange={setHiddenTeams} myTeamId={myTeamId} />
+          {share}
+        </div>
+      </div>
+
+      <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2">
+        <button type="button" aria-label="Previous day" disabled={!prevDate} onClick={() => prevDate && goTo(prevDate)} className={NAV_BUTTON}>
+          ‹
+        </button>
+        <SlateDatePicker date={date} label={label} min={seasonStart} max={max} onChange={goTo} />
+        <button type="button" aria-label="Next day" disabled={!nextDate} onClick={() => nextDate && goTo(nextDate)} className={NAV_BUTTON}>
+          ›
+        </button>
+        {showLastNight && (
+          <button
+            type="button"
+            onClick={() => goTo(lastNight)}
+            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-gray-800"
+          >
+            Last night
+          </button>
+        )}
+      </div>
+      <div className="mb-5">{summary}</div>
+
+      {body}
+    </div>
+  )
+}

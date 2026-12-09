@@ -21,6 +21,7 @@ const WithWithout = lazy(() => import('./pages/WithWithout'))
 const Injuries = lazy(() => import('./pages/Injuries'))
 const NbaTeams = lazy(() => import('./pages/NbaTeams'))
 const BoxScores = lazy(() => import('./pages/BoxScores'))
+const FantasyNight = lazy(() => import('./pages/FantasyNight'))
 const Schedule = lazy(() => import('./pages/Schedule'))
 const FeatureStore = lazy(() => import('./pages/FeatureStore'))
 const NotFound = lazy(() => import('./pages/NotFound'))
@@ -76,6 +77,7 @@ function App() {
               <Route path="injuries" element={<Injuries />} />
               <Route path="nba-teams" element={<NbaTeams />} />
               <Route path="box-scores" element={<BoxScores />} />
+              <Route path="fantasy-night" element={<FantasyNight />} />
               <Route path="schedule" element={<Schedule />} />
               <Route path="player/:playerId" element={<PlayerProfile />} />
               {FF_FEATURE_STORE && <Route path="feature-store" element={<FeatureStore />} />}
