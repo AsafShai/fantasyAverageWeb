@@ -45,6 +45,9 @@ const fetchMock = vi.fn(async (input: Request | string) => {
     return json(PLAYERS)
   }
   if (path === '/teams/1/players') return json(ROSTER)
+  if (path.startsWith('/injuries')) {
+    return json([{ game: '', team: 'LAL', player: 'Alpha Star', status: 'Questionable', injury: 'Knee', last_update: '' }])
+  }
   return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
 })
 
@@ -115,6 +118,8 @@ describe('player sheet', () => {
     expect(within(sheet).getByRole('heading', { name: 'Alpha Star' })).toBeInTheDocument()
     // NBA team · positions · slot · GP, once the roster gives the slot
     await within(sheet).findByText('LAL · PG/SG · Bench · 10 GP')
+    expect(await within(sheet).findByText('Questionable')).toBeInTheDocument()
+    expect(sheet.querySelector('img')).toHaveAttribute('src', expect.stringContaining('/full/7.png'))
     expect(within(sheet).getByRole('link', { name: 'Trust the process' })).toHaveAttribute('href', '/team/1')
 
     const tiles = within(within(sheet).getByRole('list', { name: 'Per game' })).getAllByRole('listitem')
@@ -133,6 +138,7 @@ describe('player sheet', () => {
     renderAt('/players?player=9')
     const sheet = await screen.findByRole('dialog', { name: 'Free Guy' })
     expect(within(sheet).getByText('Free Agent')).toBeInTheDocument()
+    expect(within(sheet).queryByText('Questionable')).not.toBeInTheDocument()
     expect(within(sheet).getByText('BOS · C · 0 GP')).toBeInTheDocument()
     expect(within(sheet).getAllByText('—')).toHaveLength(9)
   })

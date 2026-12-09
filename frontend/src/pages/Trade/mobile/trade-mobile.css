@@ -3,6 +3,7 @@
 .mr-trade-title { display: flex; flex-direction: column; gap: 4px; }
 .mr-trade-title .mr-meta { margin: 0; font-size: 13px; line-height: 1.35; }
 .mr-trade-period { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mr-trade-period-bar { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 
 .mr-trade-sub { display: flex; flex-direction: column; gap: 8px; }
 .mr-trade-h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--mr-text-2); }
@@ -15,12 +16,30 @@
 }
 .mr-trade-rk-cat b { font-size: 13px; }
 
-/* selected player card */
+.mr-trade-board { display: flex; flex-direction: column; gap: 8px; }
+.mr-trade-board-head { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.mr-trade-board-head .mr-h2 { margin: 0; }
+.mr-trade-board-head .mr-seg { width: 100%; flex: none; }
+.mr-trade-board-head .mr-seg-btn { white-space: normal; line-height: 1.15; padding: 6px 4px; font-size: 12px; }
+.mr-trade-board-tables { display: flex; flex-direction: column; gap: 12px; }
+.mr-trade-board .mr-trade-x { width: 22px; height: 22px; font-size: 13px; border-radius: 6px; }
+/* The remove × shares the name cell here, so the pinned name column is a little wider than on Player Rankings. */
+.mr-trade-board .mr-pr-table .mr-pr-pin-name { width: 164px; min-width: 164px; max-width: 164px; }
+.mr-trade-board .mr-pr-nameline { width: 100%; justify-content: space-between; }
+/* Where the player is sent: tap to move them. Long team names truncate inside the cell. */
+.mr-trade-move {
+  display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-height: 24px; padding: 0 8px;
+  border: 1px solid var(--mr-border); border-radius: 999px; background: var(--mr-sunken); color: var(--mr-text-2);
+  font-size: 11px; font-weight: 600; line-height: 1; cursor: pointer;
+}
+.mr-trade-move-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-trade-move:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
 .mr-trade-pcard {
   border: 1px solid var(--mr-border); border-radius: 12px; padding: 10px 12px;
   display: flex; flex-direction: column; gap: 6px; background: var(--mr-card);
 }
 .mr-trade-pname { font-size: 15px; font-weight: 700; color: var(--mr-text); text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-trade-who { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .mr-trade-x {
   width: 32px; height: 32px; flex-shrink: 0; border: none; border-radius: 9px; cursor: pointer;
   background: var(--mr-sunken); color: var(--mr-text); font-size: 14px;

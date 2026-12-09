@@ -18,8 +18,14 @@ export function TradeComparisonCard({
   tradeMode,
   periodLabel,
   playerValue,
+  equalPlayerValue,
+  weightsAdjusted,
+  weightKey,
+  weights,
   tradeRanking,
   setViewMode,
+  extraSides,
+  destinations,
 }: TradeComparisonCardProps) {
   return (
     <div className="mr-trade-versus">
@@ -32,8 +38,14 @@ export function TradeComparisonCard({
         tradeMode={tradeMode}
         periodLabel={periodLabel}
         playerValue={playerValue}
+        equalPlayerValue={equalPlayerValue}
+        weightsAdjusted={weightsAdjusted}
+        weightKey={weightKey}
+        weights={weights}
         tradeRanking={tradeRanking}
         onViewModeChange={setViewMode}
+        extraSides={extraSides}
+        destinations={destinations}
       />
     </div>
   );

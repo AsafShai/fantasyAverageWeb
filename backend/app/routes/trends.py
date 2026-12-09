@@ -21,12 +21,12 @@ from app.services.trend_service import (
     DEFAULT_REGRESSION_MODE,
     MAX_RECENCY_WINDOW_DAYS,
     MIN_RECENCY_WINDOW_DAYS,
-    TrendService,
+    get_shared_trend_service,
 )
 
 router = APIRouter()
 
-_trend_service = TrendService()
+_trend_service = get_shared_trend_service()
 _data_provider = DataProvider()
 
 

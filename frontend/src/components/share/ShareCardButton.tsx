@@ -10,6 +10,8 @@ export interface ShareCardOptions {
   /** Site theme at the moment the menu opened; the card follows it. */
   dark: boolean
   highlightMyTeam: boolean
+  /** True when the trade card should use the category-weight sliders. */
+  adjustedWeights: boolean
 }
 
 interface ShareCardButtonProps {
@@ -18,6 +20,9 @@ interface ShareCardButtonProps {
   renderCard: (options: ShareCardOptions) => ReactNode
   /** Offer a "Highlight my team" toggle (cards that can mark the user's team). */
   highlightOption?: boolean
+  /** Offer an "Adjusted weights" toggle. On, the card uses the category sliders;
+   * off, every category stays at weight 1. */
+  adjustedWeightsOption?: boolean
   /** `onBlue` for the blue gradient page headers, `neutral` elsewhere. */
   variant?: 'neutral' | 'onBlue'
   /** A ready-made message to go with the image: sent as the share-sheet text
@@ -65,16 +70,20 @@ const ShareIcon = () => (
 export const ShareCardButton = (props: ShareCardButtonProps) =>
   FF_SHARE_CARDS ? <ShareCardMenu {...props} /> : null
 
-export const ShareCardMenu = ({ title, renderCard, highlightOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false }: ShareCardButtonProps) => {
+export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false }: ShareCardButtonProps) => {
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(false)
   const [highlightMyTeam, setHighlightMyTeam] = usePersistedState('share.highlightMyTeam', false)
+  // On by default, so a share taken after moving the sliders includes the
+  // adjusted-weights section. Unchecking it builds the equal-weight image.
+  const [useAdjustedWeights, setUseAdjustedWeights] = usePersistedState('share.tradeAdjustedWeightsOn', true)
   const [message, setMessage] = useState<string | null>(null)
   const [zoomed, setZoomed] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const fileName = shareFileName(title, todayIso())
   const { cardRef, blob, file, status, error, render, share, copy, download } = useShareImage(fileName, title, shareText)
   const highlight = highlightOption && highlightMyTeam
+  const adjusted = adjustedWeightsOption && useAdjustedWeights
 
   // Re-render the PNG whenever the menu opens or an option changes, so the
   // image is ready by the time an action is tapped. `renderedFor` is the
@@ -89,7 +98,7 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, vari
     let current = true
     void render().then(() => { if (current) setRenderedFor(contentKey) })
     return () => { current = false }
-  }, [open, pending, dark, highlight, render, contentKey])
+  }, [open, pending, dark, highlight, adjusted, render, contentKey])
 
   const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
   useEffect(() => () => {
@@ -196,7 +205,7 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, vari
         <div
           role="dialog"
           aria-label="Share as image"
-          className={`fixed inset-x-3 bottom-3 z-50 ${sheet ? '' : 'sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72'} rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 shadow-xl text-left text-gray-900 dark:text-gray-100`}
+          className={`fixed inset-x-3 bottom-3 z-50 ${sheet ? '' : 'sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80'} rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 shadow-xl text-left text-gray-900 dark:text-gray-100`}
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold">Share as image</span>
@@ -223,8 +232,13 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, vari
               ) : (
                 <p className="text-xs text-gray-500 dark:text-gray-400">{ready ? <><span className="sm:hidden">Tap</span><span className="hidden sm:inline">Click</span> the image to see it full size</> : pending ? 'Loading the data…' : 'Preparing image…'}</p>
               )}
+            </div>
+          </div>
+
+          {(highlightOption || adjustedWeightsOption) && (
+            <div className="mb-3 flex flex-col gap-2">
               {highlightOption && (
-                <label className="mt-1 flex min-h-11 sm:min-h-8 items-center gap-2 text-sm cursor-pointer select-none">
+                <label className="flex min-h-11 sm:min-h-8 items-center gap-2 text-sm cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={highlightMyTeam}
@@ -234,8 +248,24 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, vari
                   Highlight my team
                 </label>
               )}
+              {adjustedWeightsOption && (
+                <label className="flex cursor-pointer select-none items-start gap-2.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 dark:border-gray-700 dark:bg-gray-900/40">
+                  <input
+                    type="checkbox"
+                    checked={useAdjustedWeights}
+                    onChange={(e) => setUseAdjustedWeights(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-blue-600"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium leading-tight">Adjusted weights</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-gray-500 dark:text-gray-400">
+                      Ranks and Z on the image follow your sliders. Uncheck it for weight 1 on every category.
+                    </span>
+                  </span>
+                </label>
+              )}
             </div>
-          </div>
+          )}
 
           <div className="flex flex-col gap-2">
             {showShare && (
@@ -295,7 +325,7 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, vari
       {open && createPortal(
         <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0, pointerEvents: 'none' }}>
           <div ref={cardRef} className={`share-card-canvas${dark ? ' share-card-canvas--dark' : ''}`}>
-            {renderCard({ dark, highlightMyTeam: highlight })}
+            {renderCard({ dark, highlightMyTeam: highlight, adjustedWeights: adjusted })}
           </div>
         </div>,
         document.body,

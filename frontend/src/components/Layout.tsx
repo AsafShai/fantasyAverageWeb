@@ -443,7 +443,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
         </div>
       </nav>
 
-      <main className="py-8 flex-1">
+      <main className="relative z-10 py-8 flex-1">
         <Outlet />
       </main>
 

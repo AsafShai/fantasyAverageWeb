@@ -30,7 +30,13 @@ export interface TradeComparisonProps {
   tradeMode: TradeMode;
   periodLabel: string;
   playerValue?: PlayerValueLookup;
+  equalPlayerValue?: PlayerValueLookup;
+  weightsAdjusted?: boolean;
+  weightKey?: string;
+  weights?: Record<string, number>;
   tradeRanking?: TradeRankingContext;
+  extraSides?: import('../utils/multiTeam').DealSide[];
+  destinations?: Record<string, number>;
 }
 
 /** Labels of the two comparison rows, as in the design: what each side ends up with. */

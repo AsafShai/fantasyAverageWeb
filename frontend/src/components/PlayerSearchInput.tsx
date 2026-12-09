@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { Player } from '../types/api';
 import { useDebounce } from '../hooks/useDebounce';
+import { PlayerHeadshot } from './PlayerHeadshot';
 
 interface PlayerSearchInputProps {
   players: Player[];
@@ -75,7 +76,7 @@ export const PlayerSearchInput: React.FC<PlayerSearchInputProps> = ({
   };
 
   return (
-    <div ref={wrapperRef} className="relative w-full">
+    <div ref={wrapperRef} className={`relative w-full ${isOpen ? 'z-40' : ''}`}>
       <div className="relative">
         <input
           type="text"
@@ -91,15 +92,16 @@ export const PlayerSearchInput: React.FC<PlayerSearchInputProps> = ({
       </div>
 
       {isOpen && filteredPlayers.length > 0 && (
-        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-96 overflow-y-auto">
+        <div className="absolute z-40 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-96 overflow-y-auto">
           {filteredPlayers.map((player) => (
             <div
               key={player.player_name}
               className="p-3 hover:bg-blue-50 cursor-pointer border-b border-gray-100 last:border-b-0"
               onClick={() => handleSelectPlayer(player)}
             >
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <PlayerHeadshot playerId={player.player_id} size={32} />
+                <div className="flex-1 min-w-0">
                   <div className="font-medium text-gray-900 text-sm">
                     {player.player_name}
                     <span className="ml-2 text-xs text-gray-500">
@@ -126,7 +128,7 @@ export const PlayerSearchInput: React.FC<PlayerSearchInputProps> = ({
       )}
 
       {isOpen && debouncedSearch.length >= 2 && filteredPlayers.length === 0 && (
-        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg p-4 text-center text-gray-500 text-sm">
+        <div className="absolute z-40 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg p-4 text-center text-gray-500 text-sm">
           No players found matching "{debouncedSearch}"
         </div>
       )}

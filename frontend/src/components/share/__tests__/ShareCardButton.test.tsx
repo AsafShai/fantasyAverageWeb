@@ -72,6 +72,23 @@ describe('ShareCardMenu', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
+  it('offers an adjusted-weights toggle that starts on and re-renders the card', async () => {
+    localStorage.removeItem('fw:share.tradeAdjustedWeightsOn');
+    const card = vi.fn((options: ShareCardOptions) => (
+      <div data-testid="weights-card">{options.adjustedWeights ? 'weighted' : 'even'}</div>
+    ));
+    render(<ShareCardMenu title="Trade Analysis" renderCard={card} adjustedWeightsOption />);
+    await userEvent.click(screen.getByRole('button', { name: 'Share' }));
+    const toggle = screen.getByRole('checkbox', { name: /Adjusted weights/ });
+    expect(toggle).toBeChecked();
+    expect(screen.getByTestId('weights-card')).toHaveTextContent('weighted');
+
+    await userEvent.click(toggle);
+    expect(screen.getByTestId('weights-card')).toHaveTextContent('even');
+    await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(2));
+    expect(localStorage.getItem('fw:share.tradeAdjustedWeightsOn')).toBe('false');
+  });
+
   it('copies the image and says where to paste it', async () => {
     const write = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('ClipboardItem', class { constructor(public items: Record<string, Blob>) {} });

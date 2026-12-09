@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { Chip, ChipRow } from '../mobile/ui'
 import type { PlayerMatchup, PlayerStats, RosterDay, RosterDayGame, RosterDayPlayer, RosterDayStats } from '../types/api'
 import PlayerNameLink from './PlayerNameLink'
+import { PlayerHeadshot } from './PlayerHeadshot'
 import InjuryBadge from './InjuryBadge'
 import LoadingSpinner from './LoadingSpinner'
 import { MatchupCell, MatchupExpandPanel, MatchupExpandRow } from './MatchupDisplay'
@@ -459,6 +460,7 @@ function RosterDayMobilePlayerCard({
         <div className="shrink-0 pt-0.5">
           <SlotPill slot={player.lineup_slot} activeTitle="Lineup slot at lock" />
         </div>
+        <PlayerHeadshot playerId={player.player_id} />
         <div className="min-w-0 flex-1">
           <div className={`font-medium leading-snug text-gray-900 dark:text-gray-100 ${nameCellWrapClass(player.player_name)}`}>
             <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
@@ -634,7 +636,10 @@ export function RosterDayContent({
             <SlotPill slot={player.lineup_slot} activeTitle="Lineup slot at lock" />
           </td>
           <td className={`px-3 py-3 ${nameCellWrapClass(player.player_name)} text-sm font-medium text-gray-900 sticky left-0 z-10 border-r border-r-gray-200 dark:border-gray-700 ${stickyBg}`}>
-            <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
+            <span className="inline-flex items-center gap-2 align-middle">
+              <PlayerHeadshot playerId={player.player_id} />
+              <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
+            </span>
             {(player.added || player.dropped) && (
               <span className="mt-1 flex w-fit overflow-hidden rounded text-xs font-medium whitespace-nowrap ring-1 ring-inset ring-gray-200 sm:mt-0 sm:ml-1.5 sm:inline-flex sm:align-middle dark:ring-gray-600">
                 {player.added && (

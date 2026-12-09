@@ -52,7 +52,9 @@ test.describe('phone Teams + Team page', () => {
     await expect(head.getByRole('link', { name: 'ESPN' })).toHaveAttribute('href', 'https://fantasy.espn.com')
     await expect(head.getByRole('button', { name: /Share/ })).toBeVisible()
 
-    await expect(page.getByRole('radio', { name: 'Team Statistics' })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByRole('radio', { name: 'Roster' })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('roster-day-row').first()).toBeVisible()
+    await page.getByRole('radio', { name: 'Team Statistics' }).click()
     for (const h of ['Team statistics', 'Shot chart', 'Per-game averages']) {
       await expect(page.getByRole('heading', { name: h })).toBeVisible()
     }
@@ -62,8 +64,8 @@ test.describe('phone Teams + Team page', () => {
 
   test('tabs and roster modes live in the URL; reload keeps them', async ({ page }) => {
     await page.goto('/team/1')
-    await page.getByRole('radio', { name: 'Roster' }).click()
-    await expect(page).toHaveURL(/tab=roster/)
+    await expect(page.getByRole('radio', { name: 'Roster' })).toHaveAttribute('aria-checked', 'true')
+    await expect(page).not.toHaveURL(/tab=/)
     // Daily (default): moves card + one roster table with box lines and the starters row.
     await expect(page.getByTestId('roster-day-moves')).toBeVisible()
     await expect(page.getByTestId('roster-day-row')).toHaveCount(fixture<{ players: unknown[] }>('team-roster-day').players.length)
@@ -108,6 +110,6 @@ test.describe('phone Teams + Team page', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.goBack()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page).toHaveURL(/\/team\/1\?tab=roster$/)
+    await expect(page).toHaveURL(/\/team\/1$/)
   })
 })

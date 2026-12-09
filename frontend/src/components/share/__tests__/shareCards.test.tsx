@@ -197,6 +197,36 @@ describe('TradeShareCard', () => {
     expect(screen.getByText('#rank · Z among all players, per game')).toBeInTheDocument();
   });
 
+  it('says the ranks follow the sliders when adjusted weights are on', () => {
+    render(
+      <TradeShareCard
+        dark={false}
+        title="Brick City ⇄ Dunk Tank"
+        subtitle="Season · averages · your weights"
+        sides={[
+          { heading: 'Brick City gets', players: [{ name: 'Tyrese Haliburton', value: { rank: 4, z: 2.1 } }] },
+          { heading: 'Dunk Tank gets', players: [{ name: 'Jalen Brunson', value: { rank: 80, z: 0.2 } }] },
+        ]}
+        rows={[{ category: 'PTS', values: [20, 25] }]}
+        mode="averages"
+        highlightSide={null}
+        adjustedWeights
+        weights={{ 'FT%': 0, PTS: 1.5, REB: 1, AST: 1 }}
+      />,
+    );
+    expect(screen.getByText('#rank · Z with your category weights, per game')).toBeInTheDocument();
+    expect(screen.getByText('Season · averages · your weights')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Adjusted weights' })).toBeInTheDocument();
+    const section = screen.getByRole('region', { name: 'Adjusted weights' });
+    expect(section).toHaveTextContent('PUNT FT%');
+    expect(section).not.toHaveTextContent('FT% 0');
+    expect(section).toHaveTextContent('PTS');
+    expect(section).toHaveTextContent('1.5');
+    expect(section).not.toHaveTextContent('REB');
+    expect(section).not.toHaveTextContent('AST');
+    expect(section).toHaveTextContent('All other weights are normal.');
+  });
+
   it('leaves out the rank legend when no player has a value', () => {
     render(
       <TradeShareCard

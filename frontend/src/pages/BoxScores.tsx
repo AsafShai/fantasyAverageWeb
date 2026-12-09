@@ -9,7 +9,8 @@ import NoSpoilersSwitch from '../components/boxScores/NoSpoilersSwitch'
 import { filterMineAppearances, groupAppearances, minePlayersFromRosterDay, myAppearances } from '../components/boxScores/myPlayerGroups'
 import { mineCount, outPlayerIds, rosterSide } from '../components/boxScores/pregameRoster'
 import { nbaTeamId } from '../components/boxScores/proTeam'
-import { slatePlayerValues } from '../components/boxScores/slateValues'
+import { slatePlayerValues, slateReferencePool } from '../components/boxScores/slateValues'
+import type { ZScoreSource } from '../components/boxScores/ZScoreBreakdown'
 import { gameClockLabel } from '../components/boxScores/tipTime'
 import ErrorMessage from '../components/ErrorMessage'
 import LoadingSpinner from '../components/LoadingSpinner'
@@ -169,8 +170,21 @@ export default function BoxScores() {
   const slateValues = useGetBoxSlateValuesQuery(date, { skip: !games?.length, pollingInterval: slateValuesPoll })
   const values = slateValues.data?.date === date ? slateValues.data : undefined
   const fantasyPlayers = values?.fantasy_players
-  // Z comes from the Player Rankings page's own code, so the two never disagree.
-  const ranked = useMemo(() => (values?.categories != null ? slatePlayerValues(values) : []), [values])
+  // Z comes from the Player Rankings page's own code, against the season's pool.
+  // No Z shows until that list has loaded, and none if it fails: a number
+  // measured against the night's own players would not match the game log.
+  const seasonList = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' })
+  const seasonPlayers = seasonList.data?.players
+  const ranked = useMemo(
+    () => (values?.categories != null && seasonPlayers ? slatePlayerValues(values, seasonPlayers) : []),
+    [values, seasonPlayers],
+  )
+  const zSource = useMemo<ZScoreSource | undefined>(() => {
+    if (!values?.categories?.length || !seasonPlayers) return undefined
+    const pool = slateReferencePool(values, seasonPlayers)
+    if (pool.length === 0) return undefined
+    return { pool, categories: values.categories, reverseCategories: values.reverse_categories }
+  }, [values, seasonPlayers])
   const valueMap = useMemo(() => {
     const map = new Map<string, SlatePlayerValue>()
     for (const player of ranked) map.set(player.player_id, player)
@@ -219,10 +233,9 @@ export default function BoxScores() {
     const rows = filterMineAppearances(myAppearances(slateRoster, games), outIds)
     return groupAppearances(rows)
   }, [myTeamId, slateRoster, games, outIds])
-  const pool = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' }, { skip: !awaitingRoster })
   const teams = useGetTeamsListQuery(undefined, { skip: !awaitingRoster })
   const pregame = useMemo(() => {
-    if (!awaitingRoster || !pool.data || !awayChart.data || !homeChart.data) return null
+    if (!awaitingRoster || !seasonPlayers || !awayChart.data || !homeChart.data) return null
     const abbrev = new Map<number, string>()
     const names = new Map<number, string>()
     for (const team of teams.data ?? []) {
@@ -230,12 +243,12 @@ export default function BoxScores() {
       if (team.abbrev) abbrev.set(team.team_id, team.abbrev)
     }
     return {
-      away: rosterSide(awayChart.data, pool.data.players, abbrev, names),
-      home: rosterSide(homeChart.data, pool.data.players, abbrev, names),
+      away: rosterSide(awayChart.data, seasonPlayers, abbrev, names),
+      home: rosterSide(homeChart.data, seasonPlayers, abbrev, names),
     }
-  }, [awaitingRoster, pool.data, teams.data, awayChart.data, homeChart.data])
-  const rosterLoading = pool.isLoading || awayChart.isLoading || homeChart.isLoading
-  const rosterError = pool.isError || awayChart.isError || homeChart.isError
+  }, [awaitingRoster, seasonPlayers, teams.data, awayChart.data, homeChart.data])
+  const rosterLoading = seasonList.isLoading || awayChart.isLoading || homeChart.isLoading
+  const rosterError = seasonList.isError || awayChart.isError || homeChart.isError
 
   function toggleReveal(id: string) {
     setRevealed(current => current.includes(id)
@@ -330,6 +343,7 @@ export default function BoxScores() {
                 pregameLoading={Boolean(awaitingRoster && !pregame && rosterLoading)}
                 pregameError={Boolean(awaitingRoster && rosterError)}
                 mineIds={myTeamId != null ? mineIds : undefined}
+                zSource={zSource}
               />
             )}
           </div>
@@ -344,6 +358,7 @@ export default function BoxScores() {
                 inProgress={!values?.complete}
                 dateLabel={formatSlateLabel(date)}
                 games={games.length}
+                zSource={zSource}
               />
             )}
             {mineSlate && (
@@ -355,6 +370,7 @@ export default function BoxScores() {
                 playerValues={valueMap}
                 leagueCategories={values?.categories}
                 slateComplete={values?.complete}
+                zSource={zSource}
                 onOpenGame={openFromMyPlayers}
               />
             )}
@@ -436,6 +452,7 @@ export default function BoxScores() {
               inProgress={!values?.complete}
               dateLabel={formatSlateLabel(date)}
               games={games.length}
+              zSource={zSource}
             />
           )}
           {mineSlate && (
@@ -447,6 +464,7 @@ export default function BoxScores() {
               playerValues={valueMap}
               leagueCategories={values?.categories}
               slateComplete={values?.complete}
+              zSource={zSource}
               onOpenGame={selectGame}
             />
           )}
@@ -479,6 +497,7 @@ export default function BoxScores() {
                 pregameLoading={Boolean(awaitingRoster && !pregame && rosterLoading)}
                 pregameError={Boolean(awaitingRoster && rosterError)}
                 mineIds={myTeamId != null ? mineIds : undefined}
+                zSource={zSource}
               />
             )}
           </div>

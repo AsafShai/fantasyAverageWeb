@@ -57,11 +57,11 @@ export function tradeShareRows(
     : null;
 
   const zPair = (cat: string): [number | null, number | null] | undefined => {
-    if (!zFirst || !zSecond) return undefined;
-    const left = zFirst[cat as keyof typeof zFirst];
-    const right = zSecond[cat as keyof typeof zSecond];
-    if (left === undefined || right === undefined) return undefined;
-    return [left, right];
+    if (!zFirst && !zSecond) return undefined;
+    const left = zFirst ? zFirst[cat as keyof typeof zFirst] : null;
+    const right = zSecond ? zSecond[cat as keyof typeof zSecond] : null;
+    if (left == null && right == null) return undefined;
+    return [left ?? null, right ?? null];
   };
 
   return [

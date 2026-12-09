@@ -18,6 +18,7 @@ import { aggregatePlayerAverages } from '../utils/statsUtils'
 import InjuryBadge from '../components/InjuryBadge'
 import SlotUsageTable from '../components/SlotUsageTable'
 import PlayerNameLink from '../components/PlayerNameLink'
+import { PlayerHeadshot } from '../components/PlayerHeadshot'
 import RosterCoverage from '../components/RosterCoverage'
 import { nameCellWrapClass, wrapFriendlyName } from '../utils/wrapName'
 import { TeamShareButton } from '../components/share/TeamShareButton'
@@ -65,7 +66,7 @@ const TEAM_DETAIL_URL_SCHEMA = {
   // Daily mode's day; empty = today.
   day: isoDateParam(),
   // Phone layout's tab (mobile redesign); desktop shows every section at once.
-  tab: enumParam<TeamTab>(TEAM_TABS, 'stats'),
+  tab: enumParam<TeamTab>(TEAM_TABS, 'roster'),
 }
 
 const TeamDetail = () => {
@@ -111,7 +112,7 @@ const TeamDetail = () => {
       order: sortOrder,
       mode: tableMode,
       day: tableMode === 'daily' ? rosterDate : '',
-      tab: mobileRedesign ? mobileTab : 'stats',
+      tab: mobileRedesign ? mobileTab : 'roster',
     })
   }, [setUrlState, timePeriod, isCustom, customRange, sortBy, sortOrder, tableMode, rosterDate, mobileRedesign, mobileTab])
   const [showAverages, setShowAverages] = usePersistedState('teamDetail.showAverages', true)
@@ -690,6 +691,7 @@ const TeamDetail = () => {
                     return (
                       <li key={p.player_id}>
                         <SlotPill slot={p.lineup_slot} />
+                        <PlayerHeadshot playerId={p.player_id} />
                         <PlayerNameLink name={wrapFriendlyName(p.player_name)} playerId={p.player_id} />
                         {b2b ? <BackToBackMark /> : null}
                         <span className="mr-meta">
@@ -807,7 +809,12 @@ const TeamDetail = () => {
                         />
                       </td>
                       )}
-                      <td className={`px-4 py-3 ${nameCellWrapClass(player.player_name)} text-sm font-medium text-gray-900 sticky left-0 z-10 border-r border-r-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100`}><PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} /></td>
+                      <td className={`px-4 py-3 ${nameCellWrapClass(player.player_name)} text-sm font-medium text-gray-900 sticky left-0 z-10 border-r border-r-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100`}>
+                        <span className="inline-flex items-center gap-2">
+                          <PlayerHeadshot playerId={player.player_id} />
+                          <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
+                        </span>
+                      </td>
                       {!showSchedule && (
                         <td className="px-4 py-3 whitespace-nowrap text-sm align-top text-gray-600 dark:text-gray-300">
                           <InjuryBadge status={matchup?.injury_status} />

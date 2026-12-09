@@ -1,19 +1,19 @@
 import type { Player } from '../../types/api'
 import type { SlateLine, SlatePlayerValue, SlateValues } from '../../types/boxScore'
-import { computePlayerRankings, scoreAgainstPool, type RankingsConfig } from '../../utils/playerRankings'
+import { computePlayerRankings, explainScoreAgainstPool, scoreAgainstPool, seasonReferencePool, type RankingsConfig, type ScoreExplanation } from '../../utils/playerRankings'
 
-/** A box-score line in the shape the Player Rankings page ranks: one game
- * played (none for a 0-minute line), its numbers in the generic stats dict. */
-function asPlayer(line: SlateLine): Player {
-  const s = line.stats
+/** One game's numbers as a player line: one game played (none without minutes),
+ * the numbers in the generic stats dict the rankings read. */
+export function gameAsPlayer(stats: Record<string, number>, who: { name?: string; team?: string; position?: string; id?: string | number } = {}): Player {
+  const s = stats
   const minutes = s.MIN ?? 0
   return {
-    player_name: line.name,
-    pro_team: line.team_abbr,
-    positions: line.position ? [line.position] : [],
+    player_name: who.name ?? '',
+    pro_team: who.team ?? '',
+    positions: who.position ? [who.position] : [],
     team_id: 0,
     status: 'FREEAGENT',
-    player_id: Number(line.player_id) || null,
+    player_id: Number(who.id) || null,
     stats: {
       pts: s.PTS ?? 0, reb: s.REB ?? 0, ast: s.AST ?? 0, stl: s.STL ?? 0, blk: s.BLK ?? 0,
       fgm: s.FGM ?? 0, fga: s.FGA ?? 0, ftm: s.FTM ?? 0, fta: s.FTA ?? 0,
@@ -24,34 +24,62 @@ function asPlayer(line: SlateLine): Player {
   }
 }
 
+function asPlayer(line: SlateLine): Player {
+  return gameAsPlayer(line.stats, { name: line.name, team: line.team_abbr, position: line.position, id: line.player_id })
+}
+
+/** The pool a night's z-scores are measured against: the season, or the night itself before two players have played. */
+export function slateReferencePool(values: Pick<SlateValues, 'categories' | 'reverse_categories' | 'players'>, seasonPlayers: Player[]): Player[] {
+  const { categories } = values
+  if (categories.length === 0) return []
+  const reverse = new Set(values.reverse_categories)
+  const weights = Object.fromEntries(categories.map(c => [c, 1]))
+  const season = seasonReferencePool(seasonPlayers, categories, reverse)
+  if (season.length > 0) return season
+  const config: RankingsConfig = { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }
+  return computePlayerRankings(values.players.map(asPlayer).filter(p => p.stats.minutes > 0), config, categories, reverse).map(r => r.player)
+}
+
+/** Category lines for one box-score z. Null before there is a pool to measure against. */
+export function explainGameLine(stats: Record<string, number>, pool: Player[], categories: string[], reverseCategories: string[]): ScoreExplanation | null {
+  if (pool.length === 0 || categories.length === 0) return null
+  const weights = Object.fromEntries(categories.map(c => [c, 1]))
+  return explainScoreAgainstPool(gameAsPlayer(stats), pool, 'per_game', weights, categories, new Set(reverseCategories))
+}
+
 /**
- * Every line's Z: the value the Player Rankings page gives that night, from
- * the page's own code and default settings (per game, no minimums, equal
- * weights). The pool is the players who logged minutes, as in the page's
- * night; a line outside it (0 minutes, or below the top 300) is scored
- * against it with scoreAgainstPool, as the page scores such a player.
- * Highest Z first.
+ * Every line's Z, by the Player Rankings page's own code and default settings
+ * (per game, no minimums, equal weights). Highest Z first.
+ *
+ * A line is measured against the season's pool, the way a season line is: the
+ * number then means the same on a three-game night and a full one, and is the
+ * one the game log and the player report give that game. Before two
+ * players have played this season the pool is the players who logged minutes
+ * that night.
  */
-export function slatePlayerValues(values: SlateValues): SlatePlayerValue[] {
+export function slatePlayerValues(values: SlateValues, seasonPlayers: Player[]): SlatePlayerValue[] {
   const { categories } = values
   if (categories.length === 0) return values.players.map(line => ({ ...line, z: 0 }))
   const reverse = new Set(values.reverse_categories)
   const weights = Object.fromEntries(categories.map(c => [c, 1]))
-  const config: RankingsConfig = { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }
 
   const players = values.players.map(asPlayer)
-  const played = players.filter(p => p.stats.minutes > 0)
-  const ranked = computePlayerRankings(played, config, categories, reverse)
-  const pool = ranked.map(r => r.player)
-  const zOf = new Map(ranked.map(r => [r.player, r.totalZ]))
+  const pool = slateReferencePool(values, seasonPlayers)
 
   return values.players
-    .map((line, i) => {
-      const player = players[i]
-      const z = zOf.get(player) ?? (pool.length > 0
-        ? scoreAgainstPool(player, pool, 'per_game', weights, categories, reverse)
-        : 0)
-      return { ...line, z }
-    })
+    .map((line, i) => ({ ...line, z: pool.length > 0 ? scoreAgainstPool(players[i], pool, 'per_game', weights, categories, reverse) : 0 }))
     .sort((a, b) => b.z - a.z)
+}
+
+/**
+ * One game's Z against the season's pool: the number slatePlayerValues gives
+ * that line. Null before two players have played this season.
+ */
+export function gameZ(stats: Record<string, number>, seasonPlayers: Player[], categories: string[], reverseCategories: string[]): number | null {
+  if (categories.length === 0) return null
+  const reverse = new Set(reverseCategories)
+  const pool = seasonReferencePool(seasonPlayers, categories, reverse)
+  if (pool.length === 0) return null
+  const weights = Object.fromEntries(categories.map(c => [c, 1]))
+  return scoreAgainstPool(gameAsPlayer(stats), pool, 'per_game', weights, categories, reverse)
 }

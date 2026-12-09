@@ -12,13 +12,12 @@ import polars as pl
 from app.config import settings
 from app.models.nba_player_models import (
     GameLogFantasy,
-    GameLogNight,
-    GameLogNightLine,
     NbaPlayerBio,
     NbaPlayerStatsResponse,
     PlayerGameLogGame,
     PlayerGameLogResponse,
 )
+from app.services import player_box_store
 from app.services.box_score_value_service import category_stats, fantasy_nights_for
 from app.models.player import PlayerStats, StatTimePeriod
 from app.services.data_provider import DataProvider
@@ -44,9 +43,10 @@ def _score(value) -> Optional[int]:
     return int(round(float(value)))
 
 
-def night_line(row: dict) -> GameLogNightLine:
-    """A stored game row as the stat dict the box-score Z is scored from."""
-    line = {
+def game_stats(row: dict) -> dict[str, float]:
+    """A stored game row keyed by category code, as a box-score line carries it:
+    what the page scores the game's Z from."""
+    return category_stats({
         "MIN": float(row.get("min") or 0),
         "PTS": float(row.get("pts") or 0),
         "REB": float(row.get("reb") or 0),
@@ -63,21 +63,7 @@ def night_line(row: dict) -> GameLogNightLine:
         "OREB": float(row.get("oreb") or 0),
         "DREB": float(row.get("dreb") or 0),
         "PF": float(row.get("pf") or 0),
-    }
-    return GameLogNightLine(
-        player_id=str(row["player_id"]),
-        game_id=str(row["game_id"]),
-        name=str(row.get("player_name") or ""),
-        position=str(row.get("position") or ""),
-        stats=category_stats(line),
-    )
-
-
-def nights_from_rows(rows: list[dict]) -> list[GameLogNight]:
-    by_date: dict[date, list[GameLogNightLine]] = {}
-    for row in rows:
-        by_date.setdefault(row["game_date"], []).append(night_line(row))
-    return [GameLogNight(date=day, players=players) for day, players in sorted(by_date.items())]
+    })
 
 
 def apply_fantasy(games: list[PlayerGameLogGame], contexts: dict[date, dict | None]) -> list[PlayerGameLogGame]:
@@ -144,6 +130,7 @@ def game_from_row(row: dict) -> PlayerGameLogGame:
         ftm=float(row.get("ftm") or 0),
         fta=float(row.get("fta") or 0),
         plus_minus=float(row.get("plus_minus") or 0),
+        stats=game_stats(row),
     )
 
 
@@ -285,8 +272,10 @@ class NbaPlayerService:
             time_period, start, end, settings.season_start, today=anchor
         )
 
-        db_row, actual_start, actual_end = await self.db_service.aggregate_single_player_games(
-            espn_id, resolved_start, resolved_end, season
+        # From the in-memory season of box scores (no DB read per player);
+        # the per-player SQL when it is unavailable.
+        db_row, actual_start, actual_end = await player_box_store.aggregate_player(
+            espn_id, resolved_start, resolved_end, season, self.db_service
         )
         if db_row is not None:
             totals = _totals_from_db_row(db_row)
@@ -351,14 +340,12 @@ class NbaPlayerService:
         if get_player_bio(espn_id) is None:
             raise KeyError(f"Player {player_id} not found")
         season = espn_season_string(settings.season_id)
-        rows = await self.db_service.get_player_box_logs(espn_id, season)
+        rows = await player_box_store.player_box_logs(espn_id, season, self.db_service)
         games = [game_from_row(row) for row in rows]
         try:
             games = apply_fantasy(games, await fantasy_nights_for(espn_id, [game.game_date for game in games]))
         except Exception as exc:
             logger.warning(f"Game log fantasy context for {espn_id}: {type(exc).__name__}: {exc}")
-        dates = sorted({game.game_date for game in games})
-        night_rows = await self.db_service.get_night_lines(season, dates)
         try:
             categories = await self.data_provider.get_ranking_categories()
             reverse = await self.data_provider.get_reverse_categories()
@@ -371,5 +358,4 @@ class NbaPlayerService:
             games=games,
             categories=list(categories),
             reverse_categories=[c for c in categories if c in reverse],
-            nights=nights_from_rows(night_rows),
         )

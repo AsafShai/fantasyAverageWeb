@@ -1,6 +1,5 @@
-import type { GameLogNightLine, PlayerGameLogGame, PlayerGameLogResponse } from '../types/api'
-import type { SlateLine, SlateValues } from '../types/boxScore'
-import { slatePlayerValues } from '../components/boxScores/slateValues'
+import type { Player, PlayerGameLogGame, PlayerGameLogResponse } from '../types/api'
+import { gameZ } from '../components/boxScores/slateValues'
 
 // Columns and formatting for a player's game log (profile, phone and desktop).
 
@@ -70,55 +69,31 @@ export function record(games: PlayerGameLogGame[]): string {
   return `${wins}–${losses}`
 }
 
-function slateLine(line: GameLogNightLine): SlateLine {
+/** The game's numbers keyed by category code, the same dict the box score scores.
+ * An older server sends no per-game `stats`: the columns the log already has stand in. */
+export function gameLineStats(game: PlayerGameLogGame): Record<string, number> {
+  if (game.stats && Object.keys(game.stats).length > 0) return game.stats
   return {
-    player_id: line.player_id,
-    name: line.name,
-    position: line.position,
-    team_abbr: '',
-    team_logo: '',
-    opponent_abbr: '',
-    is_home: false,
-    game_id: line.game_id,
-    game_status: 'final',
-    min: '',
-    pts: '',
-    reb: '',
-    ast: '',
-    stl: '',
-    blk: '',
-    tov: '',
-    fg: '',
-    fg3: '',
-    ft: '',
-    stats: line.stats,
-    fantasy_team: null,
-    fantasy_team_name: null,
-    lineup_slot: null,
-    started: null,
+    MIN: game.minutes, PTS: game.pts, REB: game.reb, AST: game.ast, STL: game.stl, BLK: game.blk, TO: game.tov,
+    '3PM': game.fg3m, '3PA': game.fg3a, FGM: game.fgm, FGA: game.fga, FTM: game.ftm, FTA: game.fta,
+    'FG%': game.fga > 0 ? game.fgm / game.fga : 0,
+    'FT%': game.fta > 0 ? game.ftm / game.fta : 0,
+    '3P%': game.fg3a > 0 ? game.fg3m / game.fg3a : 0,
   }
 }
 
 /**
- * This player's box-score Z for each of his games: the Player Rankings value
- * of everyone who logged minutes that night, the same number the box score shows.
+ * This player's Z for each game he played, measured against the season's pool:
+ * the number the box score shows for that game. Empty without the season's
+ * players.
  */
-export function zByGame(data: PlayerGameLogResponse | undefined): Map<string, number> {
+export function zByGame(data: PlayerGameLogResponse | undefined, seasonPlayers?: Player[] | null): Map<string, number> {
   const map = new Map<string, number>()
-  if (!data?.nights?.length || !data.categories?.length) return map
-  const playerId = String(data.player_id)
-  for (const night of data.nights) {
-    const values: SlateValues = {
-      date: night.date,
-      complete: true,
-      games_counted: night.players.length,
-      categories: data.categories,
-      reverse_categories: data.reverse_categories ?? [],
-      players: night.players.map(slateLine),
-    }
-    for (const line of slatePlayerValues(values)) {
-      if (line.player_id === playerId) map.set(line.game_id, line.z)
-    }
+  if (!data?.categories?.length || !seasonPlayers?.length) return map
+  for (const game of data.games) {
+    if (game.minutes <= 0) continue
+    const z = gameZ(gameLineStats(game), seasonPlayers, data.categories, data.reverse_categories ?? [])
+    if (z != null) map.set(game.game_id, z)
   }
   return map
 }

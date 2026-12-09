@@ -19,6 +19,9 @@
 }
 .mr-pp-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .mr-pp-who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mr-pp-who > .mr-pill { align-self: flex-start; width: fit-content; }
+.mr-pp-team { color: var(--mr-primary); font-weight: 700; text-decoration: none; }
+.mr-pp-team:hover { text-decoration: underline; }
 .mr-pp-name {
   background: linear-gradient(90deg, var(--mr-brand-from), var(--mr-brand-to));
   -webkit-background-clip: text; background-clip: text; color: transparent; overflow-wrap: anywhere;

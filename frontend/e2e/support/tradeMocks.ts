@@ -45,6 +45,9 @@ export const TRADE_ROSTERS: Record<number, ReturnType<typeof player>[]> = {
   ],
 }
 
+/** A long name for phone layout checks; added to DORELIT only when a spec asks for it. */
+export const LONG_NAME_PLAYER = player(4278039, 'Nickeil Alexander-Walker', 'ATL', ['SG', 'SF'], 2, 8, L(13.4, 4.6, 6.4, 1.2, 0.4, 1.6, 5.0, 11.2, 1.8, 2.1, 30.5))
+
 export const FREE_AGENTS = [
   player(4592691, 'Ziaire Williams', 'LAL', ['SG', 'SF'], 0, 9, L(10.7, 3.0, 2.0, 1.5, 0.3, 1.6, 4.0, 7.5, 1.0, 1.1, 24.2), 'FREEAGENT'),
   player(4397424, 'Ziaire Twin', 'NYK', ['PF'], 0, 7, L(6.1, 4.0, 1.0, 0.5, 0.6, 0.4, 2.4, 5.1, 0.9, 1.4, 18.0), 'WAIVERS'),
@@ -62,23 +65,28 @@ function periodRankings() {
   return { averages_rankings: rows, totals_rankings: rows, categories: CATS }
 }
 
-function teamDetail(id: number) {
+type Rosters = Record<number, ReturnType<typeof player>[]>
+
+function teamDetail(id: number, rosters: Rosters) {
   const team = TRADE_TEAMS.find((t) => t.team_id === id)!
   return {
-    team, espn_url: 'https://fantasy.espn.com', players: TRADE_ROSTERS[id],
+    team, espn_url: 'https://fantasy.espn.com', players: rosters[id],
     category_ranks: ranksOf(RANKS[id]),
     data_date: '2026-11-06',
   }
 }
 
-/** Registered after the default mocks, so these win. */
-export async function mockTradeApi(page: Page) {
-  const all = [...Object.values(TRADE_ROSTERS).flat().map((p) => ({ ...p, fantasy_team_name: TRADE_TEAMS.find((t) => t.team_id === p.team_id)?.team_name })), ...FREE_AGENTS]
+/** Registered after the default mocks, so these win. `extra` adds players to a team's roster. */
+export async function mockTradeApi(page: Page, { extra = {} }: { extra?: Rosters } = {}) {
+  const rosters: Rosters = Object.fromEntries(
+    Object.entries(TRADE_ROSTERS).map(([id, players]) => [id, [...players, ...(extra[Number(id)] ?? [])]]),
+  )
+  const all = [...Object.values(rosters).flat().map((p) => ({ ...p, fantasy_team_name: TRADE_TEAMS.find((t) => t.team_id === p.team_id)?.team_name })), ...FREE_AGENTS]
   await page.route(`${API_BASE_URL}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api/, '').replace(/\/$/, '')
     if (path === '/teams') return route.fulfill({ json: TRADE_TEAMS })
     const m = path.match(/^\/teams\/(\d+)$/)
-    if (m && TRADE_ROSTERS[Number(m[1])]) return route.fulfill({ json: teamDetail(Number(m[1])) })
+    if (m && rosters[Number(m[1])]) return route.fulfill({ json: teamDetail(Number(m[1]), rosters) })
     if (path === '/rankings' && new URL(route.request().url()).searchParams.has('start_date')) {
       return route.fulfill({ json: periodRankings() })
     }

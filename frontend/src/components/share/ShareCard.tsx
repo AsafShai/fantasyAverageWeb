@@ -21,11 +21,12 @@ interface ShareCardProps extends ShareCardTheme {
   photo?: string | null
   /** Short label on the right of the title, e.g. a fantasy team or "FA". */
   badge?: string | null
+  className?: string
   children: ReactNode
 }
 
 /** Frame every share card uses: branded header, body, optional footer. */
-export const ShareCard = ({ dark, kicker, title, subtitle, stamp, footer, wide = false, extraWide = false, photo, badge, children }: ShareCardProps) => {
+export const ShareCard = ({ dark, kicker, title, subtitle, stamp, footer, wide = false, extraWide = false, photo, badge, className = '', children }: ShareCardProps) => {
   const heading = (
     <>
       <div className="share-card__nameline">
@@ -36,7 +37,7 @@ export const ShareCard = ({ dark, kicker, title, subtitle, stamp, footer, wide =
     </>
   )
   return (
-  <div className={`share-card${wide ? ' share-card--wide' : ''}${extraWide ? ' share-card--xwide' : ''}${dark ? ' share-card--dark' : ''}`}>
+  <div className={`share-card${wide ? ' share-card--wide' : ''}${extraWide ? ' share-card--xwide' : ''}${dark ? ' share-card--dark' : ''}${className ? ` ${className}` : ''}`}>
     <div className="share-card__head">
       <div className="share-card__brand">
         <span>🏀 Fantasy League</span>

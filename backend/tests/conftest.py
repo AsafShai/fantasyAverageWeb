@@ -240,26 +240,63 @@ def reset_season_anchor_cache():
     """The anchor-date cache is a module-level dict with a multi-hour TTL —
     reset it every test so state can't leak across tests/files."""
     from app.services.player_service import _season_anchor_cache
+    _season_anchor_cache.clear()
     _season_anchor_cache.update({'season': None, 'date': None, 'ts': None})
     yield
+    _season_anchor_cache.clear()
     _season_anchor_cache.update({'season': None, 'date': None, 'ts': None})
 
 @pytest.fixture(autouse=True)
 def reset_windowed_players_cache():
     """Same as reset_season_anchor_cache, for the windowed-players preset cache."""
-    from app.services.player_service import _windowed_players_cache
+    from app.services.player_service import _preset_agg_cache, _windowed_players_cache
     _windowed_players_cache.clear()
+    _preset_agg_cache.clear()
     yield
     _windowed_players_cache.clear()
+    _preset_agg_cache.clear()
+
+@pytest.fixture(autouse=True)
+def reset_box_store_and_data_generations():
+    """The in-memory box-score store and the write generations caches key on
+    are process state."""
+    from app.services import player_box_store
+    from app.services.db_service import DBService
+    from app.utils import data_generation
+    from app.services import ranking_service, with_without_service
+    with_without_service.clear_cache()
+    player_box_store.clear()
+    data_generation.reset()
+    DBService._recent_dates.clear()
+    ranking_service.clear_range_reads()
+    yield
+    player_box_store.clear()
+    data_generation.reset()
+    DBService._recent_dates.clear()
+    ranking_service.clear_range_reads()
+
+@pytest.fixture(autouse=True)
+def no_read_prewarm(monkeypatch):
+    """The jobs' cache refill (read_prewarm) reads through the real services:
+    off in unit tests, which fake the job's own database. test_read_prewarm
+    runs the real steps (imported before this patch)."""
+    from app.services import read_prewarm
+    read_prewarm.reset()
+    monkeypatch.setattr(read_prewarm, "_nightly_steps", list)
+    monkeypatch.setattr(read_prewarm, "_standings_steps", list)
+    yield
+    read_prewarm.reset()
 
 @pytest.fixture(autouse=True)
 def reset_injury_db_queue():
-    """Injury report changes queued for the hourly DB flush are module state."""
-    from app.services import injury_service
+    """Injury report changes queued for the deferred DB flush are module state."""
+    from app.services import db_service, injury_service
     injury_service._pending_db_writes.clear()
     injury_service._last_db_flush = None
     injury_service._table_rows = None
+    db_service._last_db_use = None   # what the flush asks: is the database awake?
     yield
+    db_service._last_db_use = None
     injury_service._pending_db_writes.clear()
     injury_service._last_db_flush = None
     injury_service._table_rows = None

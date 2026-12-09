@@ -761,6 +761,15 @@ def test_clear_night_read_caches_refreshes_calendar_rolling_players(monkeypatch)
     assert called == [1]
 
 
+def test_box_store_refresh_without_an_event_loop_does_nothing(recwarn):
+    """A command-line nightly has no loop to run the refresh on: nothing is
+    started (and no coroutine is left un-awaited)."""
+    from app.services import player_box_store
+
+    player_box_store.refresh_in_background()
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+
+
 @pytest.mark.asyncio
 async def test_stints_are_rebuilt_when_a_night_lands(service, monkeypatch):
     """Off nights too: transactions happen on days without games."""
@@ -1439,6 +1448,31 @@ def test_conform_raises_on_rows_missing_a_column():
     assert mns._conform(pl.DataFrame(), _FS_TEAM_COLS).is_empty()
     with pytest.raises(ValueError, match="missing column"):
         mns._conform(pl.DataFrame([{"TEAM_ID": 10}]), _FS_TEAM_COLS)
+
+
+@pytest.mark.asyncio
+async def test_the_run_ends_by_refilling_the_read_caches(service, monkeypatch):
+    """Last, once everything is written: the database is still awake."""
+    from unittest.mock import AsyncMock
+
+    from app.services import read_prewarm
+    _allow_fetch(monkeypatch, _night(expected_games=0))
+    order = []
+    monkeypatch.setattr(mns.RosterStintsService, "rebuild", AsyncMock(side_effect=lambda: order.append("rosters")))
+    monkeypatch.setattr(read_prewarm, "after_nightly", AsyncMock(side_effect=lambda: order.append("refill")))
+    await service.run_catchup(final=True)
+    assert order == ["rosters", "refill"]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_refill_does_not_fail_the_run(service, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from app.services import read_prewarm
+    _allow_fetch(monkeypatch, _night(expected_games=0))
+    monkeypatch.setattr(read_prewarm, "after_nightly", AsyncMock(side_effect=RuntimeError("boom")))
+    statuses = await service.run_catchup()
+    assert statuses and all(v != "failed" for v in statuses.values())
 
 
 # --- ESPN shots step (Shooting Breakdown) ---------------------------------------

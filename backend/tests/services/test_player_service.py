@@ -413,20 +413,92 @@ class TestBuildWindowedPlayersDf:
 
 
 class TestCachedCalendarWindowHasGames:
-    def test_uses_players_list_agg_cache(self):
-        cache = player_service_module._windowed_players_cache
+    def test_uses_the_preset_agg_cache(self):
+        from app.utils import data_generation
+        cache = player_service_module._preset_agg_cache
         cache.clear()
         try:
             assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
             cache[StatTimePeriod.LAST_7] = {
-                'agg_ts': datetime.now(),
-                'agg_df': pl.DataFrame({'player_id': [1], 'gp': [1]}),
+                'key': None, 'ts': datetime.now(), 'gen': data_generation.current(data_generation.BOX_SCORES),
+                'value': (pl.DataFrame({'player_id': [1], 'gp': [1]}), None, None),
             }
             assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is True
-            cache[StatTimePeriod.LAST_7]['agg_df'] = pl.DataFrame()
+            data_generation.bump(data_generation.BOX_SCORES)     # box scores written since
+            assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
+            cache[StatTimePeriod.LAST_7].update(
+                gen=data_generation.current(data_generation.BOX_SCORES), value=(pl.DataFrame(), None, None))
             assert cached_calendar_window_has_games(StatTimePeriod.LAST_7) is False
         finally:
             cache.clear()
+
+
+class TestPresetAggCache:
+    """The windowed aggregate behind the players list and the team page is read
+    once per preset, until box scores are written."""
+
+    @pytest.fixture(autouse=True)
+    def fixed_anchor_date(self):       # the real get_season_anchor_date (see TestGetSeasonAnchorDate)
+        yield
+
+    @staticmethod
+    def _db(frame=None):
+        db = MagicMock()
+        db.get_latest_game_date = AsyncMock(return_value=date(2026, 1, 10))
+        db.aggregate_player_games = AsyncMock(return_value=(
+            frame if frame is not None else pl.DataFrame({'player_id': [1], 'gp': [3]}),
+            date(2026, 1, 4), date(2026, 1, 10),
+        ))
+        return db
+
+    @pytest.mark.asyncio
+    async def test_read_once_and_shared_until_a_box_score_write(self):
+        from app.services.player_service import compute_windowed_agg
+        from app.utils import data_generation
+        db = self._db()
+        first = await compute_windowed_agg(StatTimePeriod.LAST_7, db)
+        assert await compute_windowed_agg(StatTimePeriod.LAST_7, db) is first
+        assert db.aggregate_player_games.await_count == 1
+        await compute_windowed_agg(StatTimePeriod.LAST_15, db)        # its own window
+        assert db.aggregate_player_games.await_count == 2
+
+        data_generation.bump(data_generation.STANDINGS, data_generation.INJURIES)   # unrelated
+        await compute_windowed_agg(StatTimePeriod.LAST_7, db)
+        assert db.aggregate_player_games.await_count == 2
+        data_generation.bump(data_generation.BOX_SCORES)
+        await compute_windowed_agg(StatTimePeriod.LAST_7, db)
+        assert db.aggregate_player_games.await_count == 3
+        assert db.get_latest_game_date.await_count == 2              # the anchor moved with it
+
+    @pytest.mark.asyncio
+    async def test_custom_ranges_are_never_cached(self):
+        from app.services.player_service import compute_windowed_agg
+        db = self._db()
+        for _ in range(2):
+            await compute_windowed_agg(StatTimePeriod.CUSTOM, db, date(2026, 1, 1), date(2026, 1, 5))
+        assert db.aggregate_player_games.await_count == 2
+        assert player_service_module._preset_agg_cache == {}
+
+    @pytest.mark.asyncio
+    async def test_an_empty_read_is_kept_only_briefly(self):
+        from app.services.player_service import compute_windowed_agg
+        db = self._db(pl.DataFrame())
+        await compute_windowed_agg(StatTimePeriod.SEASON, db)
+        await compute_windowed_agg(StatTimePeriod.SEASON, db)
+        assert db.aggregate_player_games.await_count == 1
+        entry = player_service_module._preset_agg_cache[StatTimePeriod.SEASON]
+        entry['ts'] -= player_service_module._EMPTY_AGG_TTL
+        await compute_windowed_agg(StatTimePeriod.SEASON, db)
+        assert db.aggregate_player_games.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_a_night_clear_drops_it(self):
+        from app.services.player_service import compute_windowed_agg
+        db = self._db()
+        await compute_windowed_agg(StatTimePeriod.SEASON, db)
+        player_service_module.clear_night_caches()
+        await compute_windowed_agg(StatTimePeriod.SEASON, db)
+        assert db.aggregate_player_games.await_count == 2
 
 
 class TestGetSeasonAnchorDate:
@@ -457,6 +529,32 @@ class TestGetSeasonAnchorDate:
 
         result = await player_service_module.get_season_anchor_date("2025-26", db)
         assert result == date.today()
+
+    @pytest.mark.asyncio
+    async def test_kept_until_a_box_score_write_past_the_old_ttl(self):
+        from app.utils import data_generation
+        db = MagicMock()
+        db.get_latest_game_date = AsyncMock(return_value=date(2026, 4, 12))
+        await player_service_module.get_season_anchor_date("2025-26", db)
+        cache = player_service_module._season_anchor_cache
+        cache['ts'] -= player_service_module._SEASON_ANCHOR_TTL * 2        # the old 6 h TTL would re-read
+        await player_service_module.get_season_anchor_date("2025-26", db)
+        assert db.get_latest_game_date.await_count == 1
+        data_generation.bump(data_generation.BOX_SCORES)
+        await player_service_module.get_season_anchor_date("2025-26", db)
+        assert db.get_latest_game_date.await_count == 2
+        cache['ts'] -= player_service_module._SEASON_ANCHOR_MAX_AGE        # the safety cap
+        await player_service_module.get_season_anchor_date("2025-26", db)
+        assert db.get_latest_game_date.await_count == 3
+
+    @pytest.mark.asyncio
+    async def test_todays_date_fallback_keeps_the_short_ttl(self):
+        db = MagicMock()
+        db.get_latest_game_date = AsyncMock(return_value=None)
+        await player_service_module.get_season_anchor_date("2025-26", db)
+        player_service_module._season_anchor_cache['ts'] -= player_service_module._SEASON_ANCHOR_TTL
+        await player_service_module.get_season_anchor_date("2025-26", db)
+        assert db.get_latest_game_date.await_count == 2
 
     @pytest.mark.asyncio
     async def test_cache_expires_after_ttl(self):
@@ -660,7 +758,8 @@ class TestWindowedPlayersCache:
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
         entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
-        entry['agg_ts'] = entry['agg_ts'] - player_service_module._WINDOWED_AGG_TTL   # aggregate due again
+        player_service_module._preset_agg_cache[StatTimePeriod.SEASON]['ts'] -= \
+            player_service_module._WINDOWED_AGG_TTL                                     # aggregate due again
         player_service.data_provider.db_service.aggregate_player_games = AsyncMock(return_value=(
             pl.DataFrame({'player_id': [1], 'player_name': ['Player 0'], 'gp': [1], 'pts': [30.0]}),
             date(2026, 7, 9), date(2026, 7, 9),
@@ -895,7 +994,8 @@ class TestAnchorAfterClearing:
         from datetime import date, datetime
         from unittest.mock import AsyncMock, MagicMock
         from app.services import player_service as ps
-        ps._season_anchor_cache.update({'season': '2026-27', 'date': date(2026, 11, 18), 'ts': datetime.now()})
+        ps._season_anchor_cache.update({'season': '2026-27', 'date': date(2026, 11, 18), 'ts': datetime.now(),
+                                        'gen': (0,), 'from_db': True})
         db = MagicMock(get_latest_game_date=AsyncMock(return_value=date(2026, 11, 19)))
         assert await ps.get_season_anchor_date('2026-27', db) == date(2026, 11, 18)    # cached
         ps.clear_night_caches()

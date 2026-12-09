@@ -68,6 +68,14 @@ export function effectiveRankingWeights(
   return merged
 }
 
+/** True when any category is not the equal-weight default of 1. */
+export function weightsDifferFromEven(
+  categories: readonly RankingCategory[],
+  weights: Record<string, number>,
+): boolean {
+  return categories.some(cat => (weights[cat] ?? 1) !== 1)
+}
+
 /** True when a player's positions satisfy the single `position` and any-of `positions` filters. */
 export function matchesPositionFilter(playerPositions: string[], position: string | null, positions?: string[]): boolean {
   if (position !== null && !playerPositions.includes(position)) return false
@@ -171,27 +179,49 @@ export function getRawValue(player: Player, cat: RankingCategory, displayMode: '
   return getCatValue(player, cat, displayMode)
 }
 
-// Per-category z-scores for a player outside a ranking's referencePool (e.g.
-// below the minGp cutoff, or past the top-300 cut), measured against that same
-// pool's mean/stdev so they're directly comparable to the pool's own z-scores.
-export function categoryZAgainstPool(player: Player, referencePool: Player[], calcMode: 'totals' | 'per_game', categories: RankingCategory[] = DEFAULT_CATEGORIES,
-                                     reverseCategories: Set<RankingCategory> = EMPTY_REVERSE): Record<RankingCategory, number> {
-  const entries = categories.map(cat => {
+// A pool's mean and spread per category are worked out once per pool and
+// settings, then reused for every player scored against it.
+type PoolScorer = (player: Player) => Record<RankingCategory, number>
+const scorerCache = new WeakMap<Player[], Map<string, PoolScorer>>()
+
+function poolScorer(referencePool: Player[], calcMode: 'totals' | 'per_game', categories: RankingCategory[],
+                    reverseCategories: Set<RankingCategory>): PoolScorer {
+  const key = JSON.stringify([calcMode, categories, [...reverseCategories]])
+  let byKey = scorerCache.get(referencePool)
+  if (!byKey) scorerCache.set(referencePool, byKey = new Map())
+  let scorer = byKey.get(key)
+  if (!scorer) byKey.set(key, scorer = buildPoolScorer(referencePool, calcMode, categories, reverseCategories))
+  return scorer
+}
+
+function buildPoolScorer(referencePool: Player[], calcMode: 'totals' | 'per_game', categories: RankingCategory[],
+                         reverseCategories: Set<RankingCategory>): PoolScorer {
+  const stats = categories.map(cat => {
     const sign = reverseCategories.has(cat) ? -1 : 1
     if (PERCENTAGE_CATEGORIES.has(cat)) {
       const poolMean = referencePool.reduce((s, p) => s + rawCatValue(p, cat), 0) / referencePool.length
-      const { mean, stdev } = meanStdev(pctImpactArray(referencePool, cat, calcMode))
-      const attemptKey = ATTEMPT_KEY[cat] ?? 'fga'
+      return { cat, sign, poolMean, attemptKey: ATTEMPT_KEY[cat] ?? 'fga', ...meanStdev(pctImpactArray(referencePool, cat, calcMode)) }
+    }
+    return { cat, sign, poolMean: null, attemptKey: null, ...meanStdev(referencePool.map(p => getCatValue(p, cat, calcMode))) }
+  })
+  return player => Object.fromEntries(stats.map(({ cat, sign, poolMean, attemptKey, mean, stdev }) => {
+    if (poolMean != null && attemptKey != null) {
       const gp = Math.max(player.stats.gp, 1)
       const attempts = calcMode === 'per_game' ? player.stats[attemptKey] / gp : player.stats[attemptKey]
       const playerImpact = (rawCatValue(player, cat) - poolMean) * attempts
       return [cat, stdev === 0 ? 0 : sign * (playerImpact - mean) / stdev] as const
     }
-    const { mean, stdev } = meanStdev(referencePool.map(p => getCatValue(p, cat, calcMode)))
     const playerValue = getCatValue(player, cat, calcMode)
     return [cat, stdev === 0 ? 0 : sign * (playerValue - mean) / stdev] as const
-  })
-  return Object.fromEntries(entries) as Record<RankingCategory, number>
+  })) as Record<RankingCategory, number>
+}
+
+// Per-category z-scores for a player outside a ranking's referencePool (e.g.
+// below the minGp cutoff, or past the top-300 cut), measured against that same
+// pool's mean/stdev so they're directly comparable to the pool's own z-scores.
+export function categoryZAgainstPool(player: Player, referencePool: Player[], calcMode: 'totals' | 'per_game', categories: RankingCategory[] = DEFAULT_CATEGORIES,
+                                     reverseCategories: Set<RankingCategory> = EMPTY_REVERSE): Record<RankingCategory, number> {
+  return poolScorer(referencePool, calcMode, categories, reverseCategories)(player)
 }
 
 // Scores a player outside a ranking's referencePool against that same pool,
@@ -201,6 +231,65 @@ export function scoreAgainstPool(player: Player, referencePool: Player[], calcMo
                                  reverseCategories: Set<RankingCategory> = EMPTY_REVERSE): number {
   const zScores = categoryZAgainstPool(player, referencePool, calcMode, categories, reverseCategories)
   return categories.reduce((sum, cat) => sum + zScores[cat] * weights[cat], 0) / categories.length
+}
+
+export interface CategoryZBreakdown {
+  category: RankingCategory
+  /** Category z with the same sign scoreAgainstPool uses. Positive is better. */
+  z: number
+  reversed: boolean
+  kind: 'counting' | 'percentage'
+  /** Counting: the per-game number. Percentage: the rate, 0 to 1. */
+  playerValue: number
+  /** Season per-game average, or the season percentage. */
+  poolMean: number
+  made: number | null
+  attempts: number | null
+}
+
+export interface ScoreExplanation {
+  totalZ: number
+  categories: CategoryZBreakdown[]
+}
+
+/** The category lines behind scoreAgainstPool, so a breakdown adds up to that total. */
+export function explainScoreAgainstPool(player: Player, referencePool: Player[], calcMode: 'totals' | 'per_game', weights: Record<RankingCategory, number>, categories: RankingCategory[] = DEFAULT_CATEGORIES,
+                                        reverseCategories: Set<RankingCategory> = EMPTY_REVERSE): ScoreExplanation | null {
+  if (referencePool.length === 0 || categories.length === 0) return null
+  const zScores = categoryZAgainstPool(player, referencePool, calcMode, categories, reverseCategories)
+  const weightOf = (cat: RankingCategory) => weights[cat] ?? 1
+  const lines = categories.map(cat => {
+    const reversed = reverseCategories.has(cat)
+    const z = (zScores[cat] ?? 0) * weightOf(cat)
+    if (PERCENTAGE_CATEGORIES.has(cat)) {
+      const attemptKey = ATTEMPT_KEY[cat] ?? 'fga'
+      const madeKey = attemptKey === 'fga' ? 'fgm' : 'ftm'
+      const poolMean = referencePool.reduce((sum, entry) => sum + rawCatValue(entry, cat), 0) / referencePool.length
+      return {
+        category: cat,
+        z,
+        reversed,
+        kind: 'percentage' as const,
+        playerValue: rawCatValue(player, cat),
+        poolMean,
+        made: player.stats[madeKey] ?? 0,
+        attempts: player.stats[attemptKey] ?? 0,
+      }
+    }
+    const poolMean = referencePool.reduce((sum, entry) => sum + getCatValue(entry, cat, calcMode), 0) / referencePool.length
+    return {
+      category: cat,
+      z,
+      reversed,
+      kind: 'counting' as const,
+      playerValue: getCatValue(player, cat, calcMode),
+      poolMean,
+      made: null,
+      attempts: null,
+    }
+  })
+  const totalZ = lines.reduce((sum, line) => sum + line.z, 0) / categories.length
+  return { totalZ, categories: lines }
 }
 
 /** Per-game value ranks for everyone with GP > 0 — same baseline as Player Rankings (minGp 0). */
@@ -290,4 +379,34 @@ export function partitionByDataAvailability(players: Player[]): DataAvailability
     else available.push(p)
   }
   return { available, excluded }
+}
+
+const seasonPoolCache = new WeakMap<Player[], Map<string, Player[]>>()
+
+/**
+ * The pool one game's line is scored against wherever a single night is shown
+ * (box scores, the game log, the Daily Recap): the top of the season's per-game
+ * ranking (equal weights, no filters) among players who have played. A night's
+ * Z then does not depend on who else played that night.
+ *
+ * Empty while fewer than two players have played: there is nothing to measure
+ * against yet. Worked out once per loaded list and reused.
+ */
+export function seasonReferencePool(seasonPlayers: Player[], categories: RankingCategory[] = DEFAULT_CATEGORIES,
+                                    reverseCategories: Set<RankingCategory> = EMPTY_REVERSE): Player[] {
+  const key = JSON.stringify([categories, [...reverseCategories]])
+  let byKey = seasonPoolCache.get(seasonPlayers)
+  if (!byKey) seasonPoolCache.set(seasonPlayers, byKey = new Map())
+  let pool = byKey.get(key)
+  if (!pool) {
+    const played = partitionByDataAvailability(seasonPlayers).available.filter(p => p.stats.gp > 0)
+    if (played.length < 2) pool = []
+    else {
+      const weights = Object.fromEntries(categories.map(cat => [cat, 1])) as Record<RankingCategory, number>
+      const config: RankingsConfig = { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }
+      pool = computePlayerRankings(played, config, categories, reverseCategories).map(r => r.player)
+    }
+    byKey.set(key, pool)
+  }
+  return pool
 }

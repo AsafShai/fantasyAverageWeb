@@ -1,7 +1,8 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
-import type { PlayerGameLogGame, PlayerGameLogResponse } from '../../types/api'
+import type { Player, PlayerGameLogGame, PlayerGameLogResponse } from '../../types/api'
 import PlayerGameLog from '../PlayerGameLog'
 
 function game(overrides: Partial<PlayerGameLogGame>): PlayerGameLogGame {
@@ -39,13 +40,6 @@ function log(games: PlayerGameLogGame[]): PlayerGameLogResponse {
     games,
     categories: ['PTS'],
     reverse_categories: [],
-    nights: [{
-      date: '2026-10-28',
-      players: [
-        { player_id: '3975', game_id: '401', name: 'Test', position: 'G', stats: { MIN: 20, PTS: 10 } },
-        { player_id: '2', game_id: '999', name: 'Other', position: 'F', stats: { MIN: 30, PTS: 30 } },
-      ],
-    }],
   }
 }
 
@@ -131,5 +125,47 @@ describe('PlayerGameLog', () => {
     expect(screen.getByLabelText('active lineup')).toBeInTheDocument()
     expect(screen.getByText('FA')).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Fantasy' })).toBeInTheDocument()
+  })
+
+  it('opens the same category breakdown as the box score', async () => {
+    const user = userEvent.setup()
+    const seasonPlayer = (id: number, pts: number): Player => {
+      const gp = 10
+      return {
+        player_name: id === 3975 ? 'Stephen Curry' : `P${id}`,
+        pro_team: 'GSW', positions: ['G'], team_id: 1, status: 'FREEAGENT', player_id: id,
+        stats: {
+          pts: pts * gp, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, ftm: 0, fta: 0,
+          fg_percentage: 0, ft_percentage: 0, three_pm: 0, minutes: 30 * gp, gp,
+          stats: { PTS: pts * gp },
+        },
+      }
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = requestUrl(input)
+        if (url.includes('/nba-players/3975/games')) {
+          return new Response(JSON.stringify(log([game({})])), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        }
+        if (url.includes('/players/')) {
+          return new Response(JSON.stringify({
+            players: [seasonPlayer(1, 10), seasonPlayer(2, 20)],
+            total_count: 2, page: 1, limit: 1200, has_more: false,
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        }
+        return new Response('not found', { status: 404 })
+      }),
+    )
+    renderWithProviders(<PlayerGameLog playerId="3975" playerName="Stephen Curry" />)
+    const zButton = await screen.findByRole('button', { name: /Stephen Curry z-score/ })
+    await user.click(zButton)
+    const dialog = screen.getByRole('dialog', { name: 'Stephen Curry' })
+    expect(dialog).toHaveTextContent('PTS')
+    expect(dialog).toHaveTextContent('28')
+    expect(dialog).toHaveTextContent('This game vs the league average')
+    expect(dialog).toHaveTextContent('league avg')
+    expect(dialog).toHaveTextContent(zButton.textContent ?? '')
+    expect(dialog.querySelector('ul')?.className).toContain('grid-cols-4')
   })
 })

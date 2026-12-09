@@ -10,6 +10,9 @@ import { useMyTeam } from '../../../context/MyTeamContext';
 import { useIsDarkTheme } from '../../../hooks/useIsDarkTheme';
 import { ShareCardButton } from '../../../components/share/ShareCardButton';
 import { TradeShareCard, type TradeShareSide } from '../../../components/share/TradeShareCard';
+import { MultiTeamShareCard } from '../../../components/share/MultiTeamShareCard';
+import { buildTeamLedgers, type DealSide } from '../utils/multiTeam';
+import { TradeLedger } from './TradeLedger';
 import { formatAsOf } from '../../../components/share/shareCardFormat';
 import type { PlayerValueLookup, TradeRankingContext } from '../utils/playerValues';
 import { tradeShareRows } from '../utils/tradeShare';
@@ -32,11 +35,22 @@ interface TradeSummaryPanelProps {
   tradeMode: TradeMode;
   /** Time window of the stats, e.g. "Season" or "Last 30 days"; shown on the share card. */
   periodLabel?: string;
-  /** Rank and z-score of each player, shown on the share card and averaged per side in the table. */
+  /** Rank and z-score of each player with the current category weights. */
   playerValue?: PlayerValueLookup;
+  /** The same lookup with every category at weight 1, for the share card. */
+  equalPlayerValue?: PlayerValueLookup;
+  /** True when any category weight is not 1. Shows the share-card choice. */
+  weightsAdjusted?: boolean;
+  /** Stable fingerprint of the weights, so the share image refreshes with them. */
+  weightKey?: string;
+  /** Current slider values. The share card lists the ones that are not 1. */
+  weights?: Record<string, number>;
   tradeRanking?: TradeRankingContext;
   /** When set, totals / per-game pills render in the comparison toolbar. */
   onViewModeChange?: (mode: 'totals' | 'averages') => void;
+  /** Set when the deal has a third team. Replaces the two-team versus board. */
+  extraSides?: DealSide[];
+  destinations?: Record<string, number>;
 }
 
 const NeutralStat: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -84,7 +98,13 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
   tradeMode,
   periodLabel = 'Season',
   playerValue,
+  equalPlayerValue,
+  weightsAdjusted = false,
+  weightKey = '',
+  weights,
   tradeRanking,
+  extraSides = [],
+  destinations = {},
 }) => {
   const { myTeamId } = useMyTeam();
   const dark = useIsDarkTheme();
@@ -94,14 +114,19 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
 
   // League categories beyond the fixed fields (e.g. TO) get their own rows.
   // None for a league on the standard 8 categories.
-  const extraCategories = extraCountingCategories([...playersA, ...playersB]);
+  const extraCategories = extraCountingCategories([
+    ...playersA,
+    ...playersB,
+    ...extraSides.flatMap(side => side.players),
+  ]);
   const scoringColumns = categoryOnlyColumns(extraCategories);
   const neutralColumns = contextShown
     ? ['minutes', 'gp'].map(columnFromKey).filter((c): c is DisplayColumn => c != null)
     : [];
 
-  // Nothing to compare until both sides have someone.
-  if (playersA.length === 0 || playersB.length === 0) {
+  const multi = extraSides.length > 0 && tradeMode === 'team';
+  // Nothing to compare until both sides have someone. A 3+ deal always has a ledger.
+  if (!multi && (playersA.length === 0 || playersB.length === 0)) {
     const emptyMessage = tradeMode === 'freeAgent'
       ? 'Select players from your team and free agents to see comparison'
       : 'Select players from both teams to see trade analysis';
@@ -139,23 +164,35 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
   const shareRows = isTeamTrade
     ? tradeShareRows(playersB, playersA, viewMode, tradeRanking)
     : tradeShareRows(playersA, playersB, viewMode, tradeRanking);
-  const sharePlayers = (players: Player[]) => players.map(p => ({
+  const sharePlayers = (players: Player[], lookup?: PlayerValueLookup) => players.map(p => ({
     name: p.player_name,
     playerId: p.player_id,
-    value: playerValue?.(p),
+    value: lookup?.(p),
   }));
-  const shareSides: [TradeShareSide, TradeShareSide] = isTeamTrade
+  const shareSides = (lookup?: PlayerValueLookup): [TradeShareSide, TradeShareSide] => isTeamTrade
     ? [
-      { heading: `${teamAName} gets`, players: sharePlayers(playersB) },
-      { heading: `${teamBName} gets`, players: sharePlayers(playersA) },
+      { heading: `${teamAName} gets`, players: sharePlayers(playersB, lookup) },
+      { heading: `${teamBName} gets`, players: sharePlayers(playersA, lookup) },
     ]
     : [
-      { heading: `${teamAName} drops`, players: sharePlayers(playersA) },
-      { heading: `${teamAName} adds`, players: sharePlayers(playersB) },
+      { heading: `${teamAName} drops`, players: sharePlayers(playersA, lookup) },
+      { heading: `${teamAName} adds`, players: sharePlayers(playersB, lookup) },
     ];
   const mySide = !isTeamTrade || myTeamId === null ? null
     : teamA?.team_id === myTeamId ? 0 : teamB?.team_id === myTeamId ? 1 : null;
-  const shareTitle = isTeamTrade ? `${teamAName} ⇄ ${teamBName}` : `${teamAName} pickup check`;
+  const ledgerSides: DealSide[] = multi
+    ? [
+      ...(teamA ? [{ team: teamA, players: playersA }] : []),
+      ...(teamB ? [{ team: teamB, players: playersB }] : []),
+      ...extraSides,
+    ]
+    : [];
+  const ledgers = multi
+    ? buildTeamLedgers(ledgerSides, destinations, tradeRanking, viewMode, weights ?? {}, myTeamId)
+    : [];
+  const shareTitle = multi
+    ? `${ledgerSides.length}-team trade`
+    : isTeamTrade ? `${teamAName} ⇄ ${teamBName}` : `${teamAName} pickup check`;
 
   const viewModeLabel = viewMode === 'averages' ? 'per game, averaged per player' : 'totals';
   const hasValues = playerValue !== undefined;
@@ -163,7 +200,7 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
 
   return (
     <div className="space-y-6">
-      {playersA.length > 0 && playersB.length > 0 && (
+      {(multi || (playersA.length > 0 && playersB.length > 0)) && (
         <div className={`tc-shell tc-shell--pro${dark ? '' : ' tc-shell--light'}`}>
           <div className="tc-shell__head">
             <div className="tc-shell__brand">
@@ -175,21 +212,42 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
                 <div className="tc-shell__title">{shareTitle}</div>
                 <div className="tc-shell__subtitle">
                   {periodLabel} · {viewModeLabel} · as of {formatAsOf()}
+                  {weightsAdjusted ? ' · your weights' : ''}
                 </div>
               </div>
               <ShareCardButton
                 title={isTeamTrade ? 'Trade Analysis' : 'Pickup Check'}
-                highlightOption={mySide !== null}
-                renderCard={({ dark, highlightMyTeam }) => (
+                highlightOption={multi ? ledgers.some(ledger => ledger.team.team_id === myTeamId) : mySide !== null}
+                adjustedWeightsOption={weightsAdjusted}
+                contentKey={`${periodLabel}|${viewMode}|${playersA.map(p => p.player_id).join(',')}|${playersB.map(p => p.player_id).join(',')}|${extraSides.map(side => side.team.team_id).join(',')}|${weightKey}`}
+                renderCard={({ dark, highlightMyTeam, adjustedWeights }) => (
+                  multi ? (
+                    <MultiTeamShareCard
+                      dark={dark}
+                      title={shareTitle}
+                      subtitle={`${periodLabel} · ${viewModeLabel} · as of ${formatAsOf()}${adjustedWeights ? ' · your weights' : ''}`}
+                      ledgers={ledgers}
+                      teams={ledgerSides.map(side => side.team)}
+                      viewMode={viewMode}
+                      tradeRanking={tradeRanking}
+                      playerValue={adjustedWeights ? playerValue : (equalPlayerValue ?? playerValue)}
+                      myTeamId={highlightMyTeam ? myTeamId : null}
+                      adjustedWeights={adjustedWeights}
+                      weights={weights}
+                    />
+                  ) : (
                   <TradeShareCard
                     dark={dark}
                     title={shareTitle}
-                    subtitle={`${periodLabel} · ${viewModeLabel} · as of ${formatAsOf()}`}
-                    sides={shareSides}
+                    subtitle={`${periodLabel} · ${viewModeLabel} · as of ${formatAsOf()}${adjustedWeights ? ' · your weights' : ''}`}
+                    sides={shareSides(adjustedWeights ? playerValue : (equalPlayerValue ?? playerValue))}
                     rows={shareRows}
                     mode={viewMode}
                     highlightSide={highlightMyTeam ? mySide : null}
+                    adjustedWeights={adjustedWeights}
+                    weights={weights}
                   />
+                  )
                 )}
               />
             </div>
@@ -216,6 +274,7 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
                 </button>
               </div>
             )}
+            {!multi && (
             <button
               type="button"
               onClick={() => setContextShown(shown => !shown)}
@@ -226,8 +285,18 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
             >
               MIN &amp; GP
             </button>
+            )}
           </div>
-          {scoringColumns.length > 0 && (
+          {multi ? (
+            <TradeLedger
+              ledgers={ledgers}
+              teams={ledgerSides.map(side => side.team)}
+              viewMode={viewMode}
+              playerValue={playerValue}
+              tradeRanking={tradeRanking}
+              scoringColumns={scoringColumns}
+            />
+          ) : scoringColumns.length > 0 && (
             <TradeVersusComparison
               embedded
               teamA={teamA}
@@ -243,7 +312,7 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
               proLayout
             />
           )}
-          {neutralColumns.length > 0 && (
+          {!multi && neutralColumns.length > 0 && (
             <TradeDetailGrid
               neutralColumns={neutralColumns}
               teamAName={teamA?.team_name || (tradeMode === 'freeAgent' ? 'Your Team' : 'Team A')}

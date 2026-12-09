@@ -26,12 +26,13 @@ from app.models.trend_models import (
     UsageResponse,
     UsageRoleItem,
 )
+from app.services import player_box_store
 from app.services import shooting_breakdown as sbd
 from app.services.db_service import DBService
 from app.services.player_service import espn_season_string, get_season_anchor_date
 from app.services.shooting_luck import NORMAL_RANGE_SIGMA, luck_sigma, mix_adjusted_fg_baseline
 from app.services.shot_store import ShotStore
-from app.utils import pdcompat
+from app.utils import data_generation, pdcompat
 from app.utils.name_matching import resolve_join_key
 
 logger = logging.getLogger(__name__)
@@ -59,7 +60,12 @@ DEFAULT_RECENCY_WINDOW_DAYS = 15
 VALID_RECENCY_WINDOWS_DAYS = (7, 15, 30)
 MIN_RECENCY_WINDOW_DAYS = 5
 MAX_RECENCY_WINDOW_DAYS = 60
+# Responses built with ESPN's player list (team, fantasy owner, status) keep
+# their 6h cadence. What is read from the database (box scores) is kept until
+# the next box-score write, or the data generations' safety cap: a read after
+# five idle minutes wakes the scale-to-zero database.
 _TREND_CACHE_TTL = timedelta(hours=6)
+_TREND_DATA_MAX_AGE = timedelta(seconds=data_generation.MAX_AGE_S)
 
 # current_min_att / baseline_min_att: sample-size gates below which a pct is
 # too noisy to trust (plan's volume gates), independent of drift_score.
@@ -783,7 +789,8 @@ class TrendService:
         self._usage_inflight: dict[int, asyncio.Future] = {}
         self._category_cache: dict[int, dict] = {}
         self._category_inflight: dict[int, asyncio.Future] = {}
-        self._game_log_cache = _TTLLRUCache(maxsize=_GAME_LOG_CACHE_MAXSIZE, ttl=_TREND_CACHE_TTL)
+        # Box scores only (no ESPN player list): kept as long as the data.
+        self._game_log_cache = _TTLLRUCache(maxsize=_GAME_LOG_CACHE_MAXSIZE, ttl=_TREND_DATA_MAX_AGE)
         self._game_log_inflight: dict[tuple, asyncio.Future] = {}
         self._league_cache: dict[str, dict] = {}
         self._league_inflight: dict[str, asyncio.Future] = {}
@@ -793,14 +800,25 @@ class TrendService:
         self._season_usage_inflight: dict[str, asyncio.Future] = {}
         self._baseline_cache: dict[int, pl.DataFrame] = {}
         self._baseline_inflight: dict[int, asyncio.Future] = {}
+        # Per-window reads, keyed by the window's first day.
+        self._window_shooting_cache: dict[date, pl.DataFrame] = {}
+        self._window_shooting_inflight: dict[date, asyncio.Future] = {}
+        self._games_since_cache: dict[date, dict[int, int]] = {}
+        self._games_since_inflight: dict[date, asyncio.Future] = {}
+        # (anchor, box-score generation) the caches above were filled under,
+        # and since when: see _sync_anchor.
+        self._data_stamp: Optional[tuple] = None
+        self._data_since: Optional[datetime] = None
         # ESPN shot layer (Shooting Breakdown). A None read (tables not created
         # yet) is not cached, so the layer appears as soon as the migration runs.
         self._shot_quality_cache = _TTLLRUCache(maxsize=4, ttl=_TREND_CACHE_TTL)
         self._shot_league_cache = _TTLLRUCache(maxsize=4, ttl=_TREND_CACHE_TTL)
         self._breakdown_cache = _TTLLRUCache(maxsize=_BREAKDOWN_CACHE_MAXSIZE, ttl=_TREND_CACHE_TTL)
         self._breakdown_inflight: dict[tuple, asyncio.Future] = {}
-        # every player's makes/attempts per time-frame window (player page time frames)
-        self._window_shooting_cache = _TTLLRUCache(maxsize=8, ttl=_TREND_CACHE_TTL)
+        # every player's makes/attempts over a player-page time frame that
+        # doesn't end on the anchor (custom dates); keyed by (season, start, end)
+        self._period_shooting_cache = _TTLLRUCache(maxsize=8, ttl=_TREND_CACHE_TTL)
+        self._period_shooting_inflight: dict[tuple, asyncio.Future] = {}
 
     @property
     def _shots(self) -> ShotStore:
@@ -847,11 +865,25 @@ class TrendService:
         most once/day, so keying by it would mint a fresh entry every day and
         orphan the previous one instead of ever being reused. Detecting the
         change here and clearing everything anchor-derived in one move gets
-        the same correctness without that churn."""
-        if self._anchor == anchor:
+        the same correctness without that churn.
+
+        A box-score write that leaves the anchor where it was (a correction)
+        clears them the same way, through its data generation, and so does
+        the safety cap: everything read from the database is kept until one
+        of the three, not on a timer."""
+        stamp = (anchor, data_generation.current(data_generation.BOX_SCORES))
+        now = datetime.now()
+        if (self._data_stamp == stamp and self._data_since is not None
+                and now - self._data_since < _TREND_DATA_MAX_AGE):
             return
-        if self._anchor is not None:
+        if self._anchor is not None and self._anchor != anchor:
             logger.info(f"Trend anchor date moved {self._anchor} -> {anchor}; clearing trend caches")
+        elif self._data_stamp is not None and self._data_stamp != stamp:
+            logger.info("Box scores written; clearing trend caches")
+        self._data_stamp = stamp
+        self._data_since = now
+        self._window_shooting_cache.clear()
+        self._games_since_cache.clear()
         self._season_shooting_cache.clear()
         self._season_usage_cache.clear()
         self._baseline_cache.clear()
@@ -864,18 +896,31 @@ class TrendService:
         self._shot_quality_cache.clear()
         self._shot_league_cache.clear()
         self._breakdown_cache.clear()
-        self._window_shooting_cache.clear()
+        self._period_shooting_cache.clear()
         self._anchor = anchor
+
+    def _unchanged(self, stamp) -> bool:
+        """No box-score write and no clearing since ``stamp`` (the
+        _data_stamp a computation started under) was taken."""
+        return (stamp is not None and stamp == self._data_stamp
+                and stamp[1] == data_generation.current(data_generation.BOX_SCORES))
+
+    def _keep(self, cache: dict, key, value, stamp) -> None:
+        """Store a database read, unless the data changed while it ran: that
+        read may predate the write."""
+        if self._unchanged(stamp):
+            cache[key] = value
 
     async def _get_season_shooting(self, season: str, anchor: date) -> pl.DataFrame:
         if season in self._season_shooting_cache:
             return self._season_shooting_cache[season]
 
         async def _compute():
+            stamp = self._data_stamp
             df = await self._db.aggregate_shooting_by_player(
                 [season], start=settings.season_start, end=anchor
             )
-            self._season_shooting_cache[season] = df
+            self._keep(self._season_shooting_cache, season, df, stamp)
             return df
 
         return await self._coalesced(self._season_shooting_inflight, season, _compute)
@@ -885,11 +930,42 @@ class TrendService:
             return self._season_usage_cache[season]
 
         async def _compute():
+            stamp = self._data_stamp
             df = await self._db.get_usage_components(season, settings.season_start, anchor)
-            self._season_usage_cache[season] = df
+            self._keep(self._season_usage_cache, season, df, stamp)
             return df
 
         return await self._coalesced(self._season_usage_inflight, season, _compute)
+
+    async def _get_window_shooting(self, season: str, start: date, end: date) -> pl.DataFrame:
+        """The current season's shooting from ``start`` to the anchor. An empty
+        frame (a failed read, or no games yet) is not kept."""
+        if start in self._window_shooting_cache:
+            return self._window_shooting_cache[start]
+
+        async def _compute():
+            stamp = self._data_stamp
+            df = await self._db.aggregate_shooting_by_player([season], start=start, end=end)
+            if not df.is_empty():
+                self._keep(self._window_shooting_cache, start, df, stamp)
+            return df
+
+        return await self._coalesced(self._window_shooting_inflight, start, _compute)
+
+    async def _get_games_since(self, start: date) -> dict[int, int]:
+        """Games played per player since ``start``; an empty result (a failed
+        read, or no games) is not kept."""
+        if start in self._games_since_cache:
+            return self._games_since_cache[start]
+
+        async def _compute():
+            stamp = self._data_stamp
+            games = await self._db.get_games_since(start)
+            if games:
+                self._keep(self._games_since_cache, start, games, stamp)
+            return games
+
+        return await self._coalesced(self._games_since_inflight, start, _compute)
 
     async def get_shooting_regression(
         self,
@@ -912,11 +988,9 @@ class TrendService:
         async def _compute():
             window_start = anchor_date - timedelta(days=window_days)
             current_df = await self._get_season_shooting(current_season, anchor_date)
-            window_df = await self._db.aggregate_shooting_by_player(
-                [current_season], start=window_start, end=anchor_date
-            )
+            window_df = await self._get_window_shooting(current_season, window_start, anchor_date)
             baseline_df = await self._prior_shooting(baseline_seasons)
-            games_last_15d = await self._db.get_games_since(window_start)
+            games_last_15d = await self._get_games_since(window_start)
             shot_making: dict[int, dict] = {}
             if mode == 'season':
                 seasons = _shot_seasons()
@@ -956,10 +1030,8 @@ class TrendService:
         async def _compute():
             window_start = anchor_date - timedelta(days=window_days)
             season_df = await self._get_season_shooting(current_season, anchor_date)
-            window_df = await self._db.aggregate_shooting_by_player(
-                [current_season], start=window_start, end=anchor_date
-            )
-            games_last_15d = await self._db.get_games_since(window_start)
+            window_df = await self._get_window_shooting(current_season, window_start, anchor_date)
+            games_last_15d = await self._get_games_since(window_start)
 
             items = compute_minutes_movers(
                 season_df, window_df, games_last_15d, players_df, settings.trends_min_season_gp
@@ -989,7 +1061,7 @@ class TrendService:
         async def _compute():
             window_start = anchor_date - timedelta(days=window_days)
             games_df = await self._get_season_usage(current_season, anchor_date)
-            games_last_15d = await self._db.get_games_since(window_start)
+            games_last_15d = await self._get_games_since(window_start)
 
             items = compute_usage_role(
                 games_df, games_last_15d, players_df, window_start, settings.trends_min_season_gp
@@ -1025,7 +1097,7 @@ class TrendService:
         async def _compute():
             window_start = anchor_date - timedelta(days=window_days)
             games_df = await self._get_season_usage(current_season, anchor_date)
-            games_last_15d = await self._db.get_games_since(window_start)
+            games_last_15d = await self._get_games_since(window_start)
             items = compute_category_movers(
                 games_df, games_last_15d, players_df, window_start, settings.trends_min_season_gp
             )
@@ -1056,9 +1128,10 @@ class TrendService:
             return self._baseline_cache[baseline_seasons]
 
         async def _compute():
+            stamp = self._data_stamp
             seasons = prior_season_strings(baseline_seasons)
             df = await self._db.aggregate_shooting_by_player(seasons) if seasons else pl.DataFrame()
-            self._baseline_cache[baseline_seasons] = df
+            self._keep(self._baseline_cache, baseline_seasons, df, stamp)
             return df
 
         return await self._coalesced(self._baseline_inflight, baseline_seasons, _compute)
@@ -1077,6 +1150,7 @@ class TrendService:
             return entry['pct'], entry['usg']
 
         async def _compute():
+            stamp = self._data_stamp
             shooting_df = await self._get_season_shooting(season, end)
             usage_df = await self._get_season_usage(season, end)
             league_usg = None
@@ -1088,7 +1162,7 @@ class TrendService:
                     league_usg = float(pdcompat.nansum(usg * p_min) / total_min)
 
             data = {'pct': _league_pct_map(shooting_df), 'usg': league_usg}
-            self._league_cache[season] = data
+            self._keep(self._league_cache, season, data, stamp)
             return data
 
         data = await self._coalesced(self._league_inflight, season, _compute)
@@ -1114,10 +1188,13 @@ class TrendService:
             return cached
 
         async def _compute():
+            stamp = self._data_stamp
             window_start = anchor_date - timedelta(days=window_days)
 
-            games_df = await self._db.get_player_game_log(
-                player_id, current_season, settings.season_start, anchor_date
+            # From the in-memory season (player_box_store) when it can be:
+            # each player opened was a database read, and a wake.
+            games_df = await player_box_store.player_game_log(
+                player_id, current_season, settings.season_start, anchor_date, self._db
             )
             if games_df.is_empty():
                 return None
@@ -1135,10 +1212,22 @@ class TrendService:
                 games_df, player_id, current_season, window_days, window_start,
                 baseline_pct, baseline_seasons, league_pct, league_usg,
             )
-            self._game_log_cache.set(cache_key, response)
+            if self._unchanged(stamp):
+                self._game_log_cache.set(cache_key, response)
             return response
 
         return await self._coalesced(self._game_log_inflight, cache_key, _compute)
+
+    async def prewarm_game_log_inputs(self) -> None:
+        """Read what every player's game log shares (the league's shooting and
+        usage, the default baseline of prior seasons) into the caches above.
+        Run by read_prewarm right after a box-score write, while the database
+        is awake, so the first game log opened after it wakes nothing."""
+        season = espn_season_string(settings.season_id)
+        anchor = await get_season_anchor_date(season, self._db)
+        self._sync_anchor(anchor)
+        await self._prior_shooting(DEFAULT_BASELINE_SEASONS)
+        await self._get_league_refs(season, anchor)
 
     # --- Shooting Breakdown (player page) ------------------------------------
 
@@ -1161,17 +1250,27 @@ class TrendService:
             self._shot_league_cache.set(season, df)
         return df
 
-    async def _window_shooting(self, season: str, start: date, end: date) -> pl.DataFrame:
+    async def _period_shooting(self, season: str, start: date, end: date, anchor: date) -> pl.DataFrame:
         """Every player's makes and attempts over [start, end] of the season (a
         time frame on the player page). One aggregate serves every player who
-        opens the same time frame; cleared with the anchor."""
+        opens the same time frame. A stretch ending on the anchor (last night,
+        last 7/15/30 days) shares the board's window cache; custom dates have
+        their own. Both are cleared with the anchor and on box-score writes."""
+        if end >= anchor:
+            return await self._get_window_shooting(season, start, anchor)
         key = (season, start, end)
-        cached = self._window_shooting_cache.get(key)
+        cached = self._period_shooting_cache.get(key)
         if cached is not None:
             return cached
-        df = await self._db.aggregate_shooting_by_player([season], start=start, end=end)
-        self._window_shooting_cache.set(key, df)
-        return df
+
+        async def _compute():
+            stamp = self._data_stamp
+            df = await self._db.aggregate_shooting_by_player([season], start=start, end=end)
+            if not df.is_empty() and self._unchanged(stamp):
+                self._period_shooting_cache.set(key, df)
+            return df
+
+        return await self._coalesced(self._period_shooting_inflight, key, _compute)
 
     async def get_shooting_breakdown(
         self,
@@ -1198,13 +1297,16 @@ class TrendService:
             return cached
 
         async def _compute():
+            stamp = self._data_stamp
             season_row = _player_row(await self._get_season_shooting(current_season, anchor_date), player_id)
             if season_row is None:
                 return None
             if whole_season:
                 current = season_row
             else:
-                current = _player_row(await self._window_shooting(current_season, w_start, w_end), player_id)
+                current = _player_row(
+                    await self._period_shooting(current_season, w_start, w_end, anchor_date), player_id
+                )
             priors = {n: _player_row(await self._prior_shooting(n), player_id) for n in (2, 1)}
             seasons = _shot_seasons()
             last = priors[1]
@@ -1246,7 +1348,20 @@ class TrendService:
                 period_start=str(w_start),
                 period_end=str(w_end),
             )
-            self._breakdown_cache.set(key, response)
+            if self._unchanged(stamp):
+                self._breakdown_cache.set(key, response)
             return response
 
         return await self._coalesced(self._breakdown_inflight, key, _compute)
+
+
+_shared_trend_service: Optional[TrendService] = None
+
+
+def get_shared_trend_service() -> TrendService:
+    """The process's TrendService: the routes' and read_prewarm's, so what one
+    reads into its caches the other finds."""
+    global _shared_trend_service
+    if _shared_trend_service is None:
+        _shared_trend_service = TrendService()
+    return _shared_trend_service

@@ -280,8 +280,9 @@ async def test_get_shooting_regression_recomputes_after_ttl_expires(service):
         await service.get_shooting_regression(players_df)
 
         # season + baseline shooting are hoisted (keyed by season/baseline_seasons,
-        # unaffected by the regression cache's own TTL), so only the per-window
-        # aggregate recomputes on the second call: 3 calls, then 1 more.
+        # unaffected by the regression cache's own TTL). The per-window read is
+        # kept too, but not when it came back empty (a failed read looks the
+        # same), so here it alone is read again: 3 calls, then 1 more.
         assert mock_db.aggregate_shooting_by_player.call_count == 4
 
 
@@ -1280,6 +1281,122 @@ def test_category_change_gate_is_the_minimum_either_direction():
 
 
 
+class _CountingTrendDB:
+    """Non-empty box-score reads, counted per method."""
+
+    def __init__(self):
+        self.calls: list[str] = []
+
+    async def aggregate_shooting_by_player(self, seasons, start=None, end=None):
+        self.calls.append("shooting")
+        return pl.DataFrame([_current_row(1, "Klay Thompson", 20, fg3m=40, fg3a=100, fgm=90, fga=200)])
+
+    async def get_games_since(self, since):
+        self.calls.append("games_since")
+        return {1: 5}
+
+    async def get_usage_components(self, season, start, end):
+        self.calls.append("usage")
+        return pl.DataFrame()
+
+    async def load_season_box_rows(self, season, since=None):
+        return None   # the in-memory season unavailable: the game log reads the SQL below
+
+    async def get_player_game_log(self, player_id, season, start, end):
+        self.calls.append("game_log")
+        return pl.DataFrame([{
+            "player_name": "Klay Thompson", "game_date": date(2026, 1, 14), "matchup": "DAL vs. LAL",
+            "p_min": 30.0, "fgm": 5.0, "fga": 10.0, "ftm": 2.0, "fta": 2.0, "fg3m": 3.0, "fg3a": 7.0,
+            "pts": 15.0, "reb": 3.0, "ast": 2.0, "stl": 1.0, "blk": 0.0,
+            "p_fga": 10.0, "p_fta": 2.0, "p_tov": 1.0, "t_fga": 88.0, "t_fta": 20.0, "t_tov": 12.0, "t_min": 240.0,
+        }])
+
+
+@pytest.mark.asyncio
+class TestStoredDataCaches:
+    """Box-score reads are kept until a box-score write (its data generation)
+    or the 24h safety cap; the responses keep their 6h cadence."""
+
+    @pytest.fixture
+    def svc(self, monkeypatch):
+        svc = TrendService()
+        svc._db = _CountingTrendDB()
+        monkeypatch.setattr(trend_service, 'get_season_anchor_date', AsyncMock(return_value=date(2026, 1, 15)))
+        return svc
+
+    async def test_an_expired_response_is_rebuilt_without_reading_the_database(self, svc):
+        players = _empty_players_df()
+        await svc.get_minutes_movers(players, 15)
+        await svc.get_shooting_regression(players, 15)
+        assert svc._db.calls.count("shooting") == 3   # season, the 15-day window, the baseline
+        assert svc._db.calls.count("games_since") == 1
+
+        svc._db.calls.clear()
+        for cache, key in ((svc._minutes_cache, 15), (svc._regression_cache, (15, 2, 'season'))):
+            cache[key]['ts'] = datetime.now() - timedelta(hours=7)
+        await svc.get_minutes_movers(players, 15)
+        await svc.get_shooting_regression(players, 15)
+        assert svc._db.calls == []
+
+    async def test_a_box_score_write_reads_again_with_the_same_anchor(self, svc):
+        from app.utils import data_generation
+
+        players = _empty_players_df()
+        await svc.get_minutes_movers(players, 15)
+        await svc.get_minutes_movers(players, 15)
+        assert svc._db.calls == ["shooting", "shooting", "games_since"]
+
+        data_generation.bump(data_generation.ESTIMATOR, data_generation.STANDINGS)   # other tables
+        await svc.get_minutes_movers(players, 15)
+        assert len(svc._db.calls) == 3
+
+        data_generation.bump(data_generation.BOX_SCORES)   # e.g. a correction to an old night
+        await svc.get_minutes_movers(players, 15)
+        assert svc._db.calls[3:] == ["shooting", "shooting", "games_since"]
+
+    async def test_the_safety_cap_reads_again(self, svc):
+        players = _empty_players_df()
+        await svc.get_minutes_movers(players, 15)
+        svc._data_since = datetime.now() - trend_service._TREND_DATA_MAX_AGE - timedelta(minutes=1)
+        await svc.get_minutes_movers(players, 15)
+        assert svc._db.calls.count("shooting") == 4
+
+    async def test_the_game_log_is_kept_past_six_hours_until_a_write(self, svc):
+        from app.utils import data_generation
+
+        assert trend_service._TREND_DATA_MAX_AGE >= timedelta(hours=12)
+        first = await svc.get_player_game_log(1)
+        reads = list(svc._db.calls)
+        assert "game_log" in reads
+        expires = svc._game_log_cache._data[(1, 15, 2, 'season')][1]
+        assert expires - datetime.now() > timedelta(hours=12)
+        assert await svc.get_player_game_log(1) is first
+        assert svc._db.calls == reads
+
+        data_generation.bump(data_generation.BOX_SCORES)
+        again = await svc.get_player_game_log(1)
+        assert again is not first and svc._db.calls.count("game_log") == 2
+
+    async def test_a_read_that_straddles_a_write_is_not_kept(self, svc):
+        from app.utils import data_generation
+
+        real = svc._db.aggregate_shooting_by_player
+
+        async def written_meanwhile(seasons, start=None, end=None):
+            df = await real(seasons, start=start, end=end)
+            data_generation.bump(data_generation.BOX_SCORES)   # the nightly lands mid-read
+            return df
+
+        svc._db.aggregate_shooting_by_player = written_meanwhile
+        svc._sync_anchor(date(2026, 1, 15))
+        await svc._get_window_shooting("2025-26", date(2026, 1, 1), date(2026, 1, 15))
+        assert svc._window_shooting_cache == {}
+        svc._db.aggregate_shooting_by_player = real
+        svc._sync_anchor(date(2026, 1, 15))   # sees the write
+        await svc._get_window_shooting("2025-26", date(2026, 1, 1), date(2026, 1, 15))
+        assert list(svc._window_shooting_cache) == [date(2026, 1, 1)]
+
+
 # --- Shooting Breakdown: luck test, FG% on this season's mix, shot-making ----------
 
 def _two_stat_rows():
@@ -1473,3 +1590,28 @@ async def test_shooting_breakdown_time_frame_without_games(service, monkeypatch)
     assert all(s.attempts == 0 and s.pct is None for s in response.stats)
     assert all(b.sigma is None for s in response.stats for b in s.baselines)
     assert response.shots is None
+
+
+@pytest.mark.asyncio
+async def test_time_frames_share_the_board_window_and_custom_dates_keep_their_own():
+    """A stretch ending on the anchor (last 7/15/30 days) reuses the board's
+    window read; custom dates ending earlier get one read, kept until a
+    box-score write."""
+    from app.utils import data_generation
+
+    svc = TrendService()
+    svc._db = _CountingTrendDB()
+    anchor = date(2026, 1, 15)
+    svc._sync_anchor(anchor)
+    await svc._period_shooting("2025-26", date(2026, 1, 1), anchor, anchor)
+    await svc._get_window_shooting("2025-26", date(2026, 1, 1), anchor)
+    assert svc._db.calls == ["shooting"]
+
+    for _ in range(2):
+        await svc._period_shooting("2025-26", date(2026, 1, 1), date(2026, 1, 10), anchor)
+    assert svc._db.calls == ["shooting", "shooting"]
+
+    data_generation.bump(data_generation.BOX_SCORES)
+    svc._sync_anchor(anchor)
+    await svc._period_shooting("2025-26", date(2026, 1, 1), date(2026, 1, 10), anchor)
+    assert svc._db.calls.count("shooting") == 3

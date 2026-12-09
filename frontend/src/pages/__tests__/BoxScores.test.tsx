@@ -111,6 +111,10 @@ function requestUrl(input: RequestInfo | URL): string {
   return input.url
 }
 
+// The season's players list: nobody has played yet, so each night is scored
+// against its own players.
+const seasonList = { players: [], total_count: 0, page: 1, limit: 1200, has_more: false }
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -170,6 +174,7 @@ describe('BoxScores', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = requestUrl(input)
       if (url.includes('/nba/season')) return json({ start: '2026-10-20', end: '2027-04-11' })
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) {
         const date = new URL(url, 'http://localhost').searchParams.get('date')
         return json({ ...values, date })
@@ -202,6 +207,7 @@ describe('BoxScores', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = requestUrl(input)
       if (url.includes('/nba/season')) return json({ start: '2026-10-20', end: '2027-04-11' })
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) return json(values)
       if (url.includes('/nba/scoreboard') && !url.includes('/values')) return json(board)
       if (url.includes('/boxscore')) return json(withPlays)
@@ -256,6 +262,7 @@ describe('BoxScores', () => {
       if (rosterDay) return rosterDay
       if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
       if (url.includes('/nba/season')) return json({ start: '2026-10-20', end: '2027-04-11' })
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) return json(values)
       if (url.includes('/nba/scoreboard') && !url.includes('/values')) return json(board)
       if (url.includes('/boxscore')) return json(withPlays)
@@ -388,6 +395,7 @@ describe('BoxScores', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = requestUrl(input)
       const date = new URL(url, 'http://localhost').searchParams.get('date')
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) {
         return json({
           ...values,
@@ -440,6 +448,7 @@ describe('BoxScores', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = requestUrl(input)
       const date = new URL(url, 'http://localhost').searchParams.get('date')
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) return json({ ...values, date, complete: false })
       if (url.includes('/nba/scoreboard')) {
         return json({ ...board, date, games: [{ ...board.games[0], status: 'live', status_detail: 'Q3 4:12' }] })
@@ -474,8 +483,12 @@ describe('BoxScores', () => {
     expect(within(table).getByRole('link', { name: 'Austin Reaves' }).parentElement?.previousElementSibling).toHaveTextContent('15')
     expect(nameCell).not.toHaveTextContent('Started')
     expect(nameCell).toHaveClass('bg-white')
-    expect(nameCell?.previousElementSibling).not.toHaveClass('sticky')
-    expect(nameCell?.previousElementSibling?.querySelector('[title="On court"]')).toBeTruthy()
+    const photoCell = nameCell?.previousElementSibling
+    expect(photoCell).not.toHaveClass('sticky')
+    expect(photoCell?.querySelector('img')).toBeTruthy()
+    const onCourtCell = photoCell?.previousElementSibling
+    expect(onCourtCell).not.toHaveClass('sticky')
+    expect(onCourtCell?.querySelector('[title="On court"]')).toBeTruthy()
     expect(nameCell?.nextElementSibling).not.toHaveClass('sticky')
     expect(nameCell?.nextElementSibling).toHaveTextContent('Started')
     const started = within(table).getAllByTitle('Starting five').map(mark => mark.closest('tr')?.querySelector('a')?.textContent)
@@ -554,6 +567,7 @@ describe('BoxScores', () => {
       if (url.includes('/teams')) {
         return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
       }
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) return json({ ...emptySlateValues, date })
       if (url.includes('/nba/scoreboard')) return json({ date, games: [scheduled] })
       if (url.includes('/boxscore')) {
@@ -629,6 +643,7 @@ describe('BoxScores', () => {
         })
       }
       if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) return json({ ...emptySlateValues, date })
       if (url.includes('/nba/scoreboard')) return json({ date, games: [scheduled] })
       if (url.includes('/boxscore')) return json({ ...scheduled, periods: [], away: { ...scheduled.away, ...blank }, home: { ...scheduled.home, ...blank } })
@@ -700,6 +715,7 @@ describe('BoxScores', () => {
         return json({ players: roster, total_count: roster.length, page: 1, limit: 1200, has_more: false })
       }
       if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) return json({ ...emptySlateValues, date })
       if (url.includes('/nba/scoreboard')) return json({ date, games: [scheduled] })
       if (url.includes('/boxscore')) return json({ ...scheduled, periods: [], away: { ...scheduled.away, ...blank }, home: { ...scheduled.home, ...blank } })
@@ -725,6 +741,7 @@ describe('BoxScores', () => {
       const rosterDay = rosterDayResponse(url, finishedLalRosterDay)
       if (rosterDay) return rosterDay
       if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) return json({ ...values, date })
       if (url.includes('/nba/scoreboard') && !url.includes('/values')) return json({ ...board, date })
       if (url.includes('/boxscore')) return json(box)
@@ -750,6 +767,7 @@ describe('BoxScores', () => {
       const rosterDay = rosterDayResponse(url, finishedLalRosterDay)
       if (rosterDay) return rosterDay
       if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
+      if (url.includes('/players/')) return json(seasonList)
       if (url.includes('/nba/scoreboard/values')) return json({ ...values, date })
       if (url.includes('/nba/scoreboard') && !url.includes('/values')) return json({ ...board, date })
       if (url.includes('/boxscore')) return json(box)

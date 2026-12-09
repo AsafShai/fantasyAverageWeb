@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from app.services import injury_service
+from app.services import injury_service, player_box_store
 from app.services.db_service import get_db_service
 from app.services.depth_chart_service import DepthChartService
 from app.services.roster_stints.service import current_season, eastern_today
@@ -344,8 +344,10 @@ async def _build_team_b2b_rest_payload(team_id: int) -> dict[str, Any]:
 
     minutes_by_player: dict[int, dict[date, float]] = {}
     if pair_dates:
-        db = get_db_service()
-        rows = await db.fetch_team_player_b2b_minutes(team_id, season, pair_dates)
+        # From the in-memory season (player_box_store) when it is this season:
+        # the page is rebuilt every 10 minutes for ESPN's depth charts and
+        # injuries, and the minutes only change when box scores are written.
+        rows = await player_box_store.team_b2b_minutes(team_id, season, pair_dates, get_db_service())
         for row in rows:
             pid = int(row["player_id"])
             minutes_by_player.setdefault(pid, {})[row["game_date"]] = float(row["min"])

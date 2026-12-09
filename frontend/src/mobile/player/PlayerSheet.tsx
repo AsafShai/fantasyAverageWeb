@@ -7,9 +7,11 @@ import { useGetAllPlayersQuery, useGetNbaPlayerQuery, useGetTeamPlayersQuery } f
 import type { CustomDateRange, Player, TimePeriod } from '../../types/api'
 import { DEFAULT_CATEGORIES, getPlayerRankSummary } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
-import { BottomSheet, PeriodChips } from '../ui'
+import { BottomSheet, PeriodChips, StatusPill } from '../ui'
 import { usePlayerSheet } from './usePlayerSheet'
 import { tradeLinkForPlayer } from './tradePreset'
+import { PlayerHeadshot } from '../../components/PlayerHeadshot'
+import { usePlayerInjuryStatus } from '../../hooks/usePlayerInjuryStatus'
 
 /*
  * Player sheet (step 3): a quick look at a player from any player name on a
@@ -110,6 +112,7 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
     : HEADINGS[period] ?? 'SEASON'
 
   const name = player?.player_name ?? bio?.display_name ?? (listLoading ? 'Loading…' : 'Player')
+  const injury = usePlayerInjuryStatus(player?.player_name ?? bio?.display_name)
   const sub = player
     ? [player.pro_team, player.positions.join('/'), slot, `${player.stats.gp} GP`].filter(Boolean).join(' · ')
     : bio
@@ -123,9 +126,13 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
   return (
     <BottomSheet open onClose={sheet.close} title={name} hideTitle className="mr-ps-sheet">
       <div className="mr-card-head mr-ps-head">
-        <div className="mr-ps-who">
-          <h2 className="mr-h1">{name}</h2>
-          {sub && <span className="mr-meta">{sub}</span>}
+        <div className="mr-ps-id">
+          <PlayerHeadshot playerId={playerId} size={52} />
+          <div className="mr-ps-who">
+            <h2 className="mr-h1">{name}</h2>
+            {injury && <StatusPill status={injury} />}
+            {sub && <span className="mr-meta">{sub}</span>}
+          </div>
         </div>
         {player && <OwnerBadge player={player} onGo={(path) => sheet.leaveTo(path)} />}
       </div>
