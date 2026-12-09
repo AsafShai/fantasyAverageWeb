@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../../test/helpers'
 import LinesOfTheNight from '../LinesOfTheNight'
+import { ZScoreButton } from '../ZScoreBreakdown'
 import { explainGameLine, slatePlayerValues, slateReferencePool } from '../slateValues'
 import { signedZ } from '../linesOfTheNightFormat'
 import type { SlateLine, SlatePlayerValue, SlateValues } from '../../../types/boxScore'
@@ -76,5 +77,22 @@ describe('z-score breakdown', () => {
 
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: 'Cam Spencer' })).not.toBeInTheDocument()
+  })
+
+  it('colours the z on an inner span, so the mobile button colour reset cannot hide it', () => {
+    const source = { pool: [seasonPlayer('A', 20, 4, 0.4), seasonPlayer('B', 10, 2, 0.5)], categories: ['PTS'], reverseCategories: [] }
+    const stats = { PTS: 20 }
+    renderWithProviders(
+      <>
+        <ZScoreButton z={1.72} name="Up" stats={stats} source={source} />
+        <ZScoreButton z={-1.83} name="Down" stats={stats} source={source} />
+        <ZScoreButton z={0.2} name="Flat" stats={stats} source={source} />
+      </>,
+    )
+    const tone = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name} z-score`) }).querySelector('span')?.className ?? ''
+    expect(tone('Up')).toContain('text-emerald-600')
+    expect(tone('Up')).toContain('font-semibold')
+    expect(tone('Down')).toContain('text-rose-600')
+    expect(tone('Flat')).toContain('text-gray-700')
   })
 })
