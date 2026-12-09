@@ -47,12 +47,23 @@ describe('Shooting tab', () => {
     expect(screen.getByText('Layup')).toBeInTheDocument()
   })
 
-  it('splits the FG% change into which shots he took and how many went in', () => {
+  it('splits the FG% change into shot choice and shot making, and says which in words', () => {
     renderTab()
     expect(screen.getByText(/Why his FG% dropped: 45\.9% → 39\.7%/)).toBeInTheDocument()
-    expect(screen.getByText('Which shots he took')).toBeInTheDocument()
-    expect(screen.getByText('How many went in')).toBeInTheDocument()
+    expect(screen.getByText('Shot choice')).toBeInTheDocument()
+    expect(screen.getByText('Shot making')).toBeInTheDocument()
+    // −0.3 from shot choice, −5.9 from shot making
+    expect(screen.getByText('Almost all of it is misses: he took the same kinds of shots, and fewer went in.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Shot making: −5.9 FG% points')).toBeInTheDocument()
     expect(screen.queryByText(/diet/i)).toBeNull()
+  })
+
+  it('shows threes by type as numbers against the league, and names the one that moved', () => {
+    renderTab()
+    expect(screen.getByText('The drop is in his catch-and-shoot threes: 42.4% → 32.9%, 3.2 below the league.')).toBeInTheDocument()
+    const row = screen.getByLabelText(/^Catch-and-shoot: 42\.4% last season, 32\.9% this season, league 36\.1%/)
+    expect(within(row).getByText('3.2 below')).toBeInTheDocument()
+    expect(within(screen.getByLabelText(/^Off the dribble:/)).getByText('1.4 above')).toBeInTheDocument()
   })
 
   it('without stored shots: box-score part only, and says so', () => {

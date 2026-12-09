@@ -8,7 +8,7 @@ import type { ShootingStatLine, ShotLayer, ShotTypeLine, ShotZoneKey, ShotZoneLi
 import { BASELINE_OPTIONS } from '../../utils/trendsShared'
 import { RangeStrip } from './RangeStrip'
 import { usePeriod } from './period'
-import { NORMAL_SIGMA, SAME_SHOTS, ZONES, fmtPct, pctOf, signed, verdict, vsLeague } from './format'
+import { NORMAL_SIGMA, SAME_SHOTS, ZONES, fgSplitSummary, fmtPct, pctOf, signed, threesSummary, verdict, vsLeague } from './format'
 
 const TILE_BOX = 'rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5'
 const MUTED = 'text-gray-500 dark:text-gray-400'
@@ -126,33 +126,41 @@ export function QualitySummary({ layer, chipClassName }: { layer: ShotLayer; chi
   )
 }
 
-/** FG% last season → this season, split into which shots he took (the area mix) and how many went in. */
+/** FG% last season → this season, split into shot choice (which areas he shot from) and
+ *  shot making (how many went in, in the same areas), led by one plain sentence. */
 export function FgChangeSplit({ layer, headingClassName }: { layer: ShotLayer; headingClassName: string }) {
   const period = usePeriod()
   const { fg_last: last, fg_now: now, mix_effect: mix } = layer
   if (last == null || now == null || mix == null) return null
   const total = now - last
-  const parts: [string, number, string][] = [
-    ['Which shots he took', mix, `His mix of areas ${period.when} at last season’s FG% in each area, minus last season’s FG%. In FG% points.`],
-    ['How many went in', total - mix, 'The rest of the change: his FG% inside the areas.'],
+  const rest = total - mix
+  const parts: [string, string, number][] = [
+    ['Shot choice', 'which areas he shot from', mix],
+    ['Shot making', 'how many went in', rest],
   ]
-  const scale = Math.max(1, ...parts.map(([, v]) => Math.abs(v)))
+  const scale = Math.max(1, ...parts.map(([, , v]) => Math.abs(v)))
   return (
     <div>
-      <h3 className={`${headingClassName} inline-flex items-center gap-1`}>
+      <h3 className={`${headingClassName} inline-flex flex-wrap items-center gap-1`}>
         Why his FG% {total < 0 ? 'dropped' : 'rose'}: {last.toFixed(1)}% → {now.toFixed(1)}%
-        <InfoTip title="Which shots vs how many went in" body={`Which shots he took: his mix of areas (rim, mid-range, threes) ${period.when} at last season's FG% in each area. How many went in: the rest. Fantasy scores FG%, so this is the split that counts. Areas from ESPN play-by-play, totals from our box scores (${layer.seasons[0]} vs ${period.key}).`} />
+        <span className={`font-normal ${MUTED}`}>({signed(total, 1)})</span>
+        <InfoTip title="Shot choice vs shot making" body={`Shot choice: his FG% if he had made each area's shots at last season's rate, with his mix of areas (rim, mid-range, threes) ${period.when}, minus last season's FG%. Shot making: the rest of the change, i.e. how many went in from the same areas. The two add up to the change. Areas from ESPN play-by-play, totals from our box scores (${layer.seasons[0]} vs ${period.key}).`} />
       </h3>
-      <div className="space-y-1.5">
-        {parts.map(([label, v, tip]) => (
-          <div key={label} className="grid grid-cols-[8.5rem_minmax(0,1fr)_4rem] items-center gap-2 text-xs" title={tip}>
-            <span className="text-gray-700 dark:text-gray-200">{label}</span>
+      <p className="mb-2 text-xs text-gray-700 dark:text-gray-200">{fgSplitSummary(mix, rest)}</p>
+      <div className={`mb-1 text-right text-[10px] uppercase tracking-wide ${FAINT}`}>FG% points</div>
+      <div className="space-y-2">
+        {parts.map(([label, sub, v]) => (
+          <div key={label} className="grid grid-cols-[8.5rem_minmax(0,1fr)_3rem] items-center gap-2 text-xs">
+            <span>
+              <span className="block font-medium text-gray-700 dark:text-gray-200">{label}</span>
+              <span className={`block text-[10px] ${FAINT}`}>{sub}</span>
+            </span>
             <div className="relative h-3 rounded-full bg-gray-100 dark:bg-gray-800" aria-hidden="true">
               <div className="absolute inset-y-0 left-1/2 w-px bg-gray-400 dark:bg-gray-500" />
               <div className={`absolute inset-y-0 rounded-full ${v < 0 ? 'bg-red-500/80' : 'bg-emerald-500/80'}`}
                 style={v < 0 ? { right: '50%', width: `${(Math.abs(v) / scale) * 50}%` } : { left: '50%', width: `${(v / scale) * 50}%` }} />
             </div>
-            <span className="text-right tabular-nums font-semibold text-gray-900 dark:text-gray-100">{signed(v, 1)} FG%</span>
+            <span className="text-right tabular-nums font-semibold text-gray-900 dark:text-gray-100" aria-label={`${label}: ${signed(v, 1)} FG% points`}>{signed(v, 1)}</span>
           </div>
         ))}
       </div>
@@ -172,7 +180,7 @@ export function SeasonKey({ seasons, extra }: { seasons: string[]; extra?: strin
 }
 
 // label | share of shots | FG% | league | made/att | makes/game (from sm up)
-const ZONE_GRID = 'grid grid-cols-[4.25rem_minmax(0,1fr)_2.75rem_2.75rem_3.75rem] sm:grid-cols-[6rem_minmax(0,1fr)_3.25rem_3.25rem_4.5rem_4.25rem] gap-x-2 sm:gap-x-3 items-center'
+const ZONE_GRID = 'grid grid-cols-[4.25rem_minmax(0,1fr)_2.75rem_2.75rem_3.75rem] sm:grid-cols-[7rem_minmax(0,1fr)_3.25rem_3.25rem_4.5rem_4.25rem] gap-x-2 sm:gap-x-3 items-center'
 const LEAGUE_TIP = 'The league’s FG% in this area this season (ESPN play-by-play).'
 
 /** Column names for the area list. */
@@ -181,8 +189,8 @@ function ZoneHeader() {
   return (
     <div className={`${ZONE_GRID} px-1 pb-1 border-b border-gray-200 dark:border-gray-700`}>
       <span />
-      {/* the long name only where the list has the card's full width (beside the chart from lg up) */}
-      <span className={h}><span className="sm:hidden lg:inline">Share</span><span className="hidden sm:inline lg:hidden">Share of shots</span></span>
+      {/* the long name only where the list has the card's full width (beside the chart from xl up) */}
+      <span className={h}><span className="sm:hidden xl:inline">Share</span><span className="hidden sm:inline xl:hidden">Share of shots</span></span>
       <span className={`${h} text-right`}>FG%</span>
       <span className={`${h} text-right`} title={LEAGUE_TIP}>League</span>
       <span className={`${h} text-right`}>Made/att</span>
@@ -297,45 +305,57 @@ export function ZoneList({ layer, zone, onPick }: { layer: ShotLayer; zone: Shot
   )
 }
 
-/** Last season (grey) and this season (blue) as bars on one scale, with the league's 3P% as a tick. */
+// type | last season | now | league | now vs league
+const THREES_GRID = 'grid grid-cols-[minmax(0,1fr)_2.75rem_3.5rem_2.75rem_4.25rem] sm:grid-cols-[minmax(0,1fr)_3.25rem_3.75rem_3.25rem_4.75rem] items-center gap-x-2'
+
+/** One kind of three: his 3P% last season and now, the league's, and how far from the league he is now. */
 function ThreeTypeRow({ t, games }: { t: ShotTypeLine; games: number }) {
   const period = usePeriod()
-  const lo = 15
-  const hi = 55
-  const w = (v: number) => `${((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * 100}%`
   const last = pctOf(t.made[0], t.attempts[0])
   const now = pctOf(t.made[1], t.attempts[1])
+  const few = t.attempts[1] < FEW
+  const d = last != null && now != null ? now - last : null
+  const gap = now != null && t.league_pct != null ? now - t.league_pct : null
   return (
-    <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-3 py-1.5 border-b border-gray-100 dark:border-gray-800">
-      <div className="text-xs">
+    <div className={`${THREES_GRID} py-1.5 border-b border-gray-100 dark:border-gray-800`}
+      aria-label={`${t.kind}: ${fmtPct(last)}% last season, ${fmtPct(now)}% ${period.when}, league ${fmtPct(t.league_pct)}%`}>
+      <div className="min-w-0 text-xs">
         <div className="font-semibold text-gray-700 dark:text-gray-200">{t.kind}</div>
         <div className={`text-[10px] tabular-nums ${FAINT}`}>{games ? (t.attempts[1] / games).toFixed(1) : '–'} a game · {t.made[1]}/{t.attempts[1]}</div>
       </div>
-      {/* bars and the league tick share one track; the % labels sit in their own column so the tick never crosses them */}
-      <div className="grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-x-2 gap-y-1" aria-label={`${t.kind}: ${fmtPct(last)}% last season, ${fmtPct(now)}% ${period.when}, league ${fmtPct(t.league_pct)}%`}>
-        <div className="relative row-span-2 flex flex-col justify-center gap-1 self-stretch">
-          <div className="h-2 rounded-sm bg-gray-300 dark:bg-gray-600" style={{ width: last == null ? 0 : w(last) }} />
-          <div className="h-2 rounded-sm bg-blue-500" style={{ width: now == null ? 0 : w(now) }} />
-          {t.league_pct != null && <div className="absolute -top-0.5 -bottom-0.5 w-0.5 -ml-px rounded bg-gray-500/70 dark:bg-gray-400/70" style={{ left: w(t.league_pct) }} />}
-        </div>
-        <span className={`text-right text-[10px] tabular-nums ${FAINT}`}>{last == null ? '–' : `${last.toFixed(1)}%`}</span>
-        <span className="text-right text-[10px] font-semibold tabular-nums text-gray-700 dark:text-gray-200">{now == null ? '–' : `${now.toFixed(1)}%`}</span>
-      </div>
+      <span className={`text-right text-xs tabular-nums ${FAINT}`}>{last == null ? '–' : `${last.toFixed(1)}%`}</span>
+      <span className={`text-right text-xs font-semibold tabular-nums ${few ? FAINT : 'text-gray-900 dark:text-gray-100'}`} title={few ? `Only ${t.attempts[1]} shots` : undefined}>
+        {now == null ? '–' : `${now.toFixed(1)}%`}
+        {d != null && Math.abs(d) >= 0.05 && <span className={`ml-0.5 text-[9px] ${d < 0 ? 'text-red-500' : 'text-emerald-500'}`} aria-hidden="true">{d < 0 ? '▼' : '▲'}</span>}
+      </span>
+      <span className={`text-right text-xs tabular-nums ${FAINT}`}>{fmtPct(t.league_pct)}</span>
+      <span className={`text-right text-xs font-semibold tabular-nums ${gap == null || Math.abs(gap) < 0.05 ? MUTED : gap < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+        {gap == null ? '–' : vsLeague(gap)}
+      </span>
     </div>
   )
 }
 
-/** Threes as catch-and-shoot vs off the dribble, both seasons, with the league's 3P% as a tick. */
+/** Threes as catch-and-shoot vs off the dribble: his 3P% last season and now, against the league's, led by one plain sentence. */
 export function ThreesByType({ layer, headingClassName }: { layer: ShotLayer; headingClassName: string }) {
   const period = usePeriod()
   if (!layer.threes.some(t => t.attempts[0] + t.attempts[1] > 0)) return null
+  const line = threesSummary(layer.threes)
+  const h = `text-[10px] font-semibold uppercase tracking-wide text-right ${FAINT}`
   return (
     <div>
       <h3 className={`${headingClassName} inline-flex items-center gap-1`}>
         Threes by type
-        <InfoTip title="Threes by type" body="From ESPN's play descriptions: pull-up, step-back, fade or turnaround = off the dribble; the rest = catch-and-shoot. Not NBA tracking data, but close to it when checked." />
+        <InfoTip title="Threes by type" body={`His 3P% on each kind of three, last season and ${period.when}, and the league's this season. From ESPN's play descriptions: pull-up, step-back, fade or turnaround = off the dribble; the rest = catch-and-shoot. Not NBA tracking data, but close to it when checked.`} />
       </h3>
-      <SeasonKey seasons={[layer.seasons[0], period.key]} extra="tick = league 3P%" />
+      {line && <p className="mb-2 text-xs text-gray-700 dark:text-gray-200">{line}</p>}
+      <div className={`${THREES_GRID} pb-1 border-b border-gray-200 dark:border-gray-700`}>
+        <span />
+        <span className={h}>{layer.seasons[0]}</span>
+        <span className={h}>{period.season ? layer.seasons[1] : 'Now'}</span>
+        <span className={h} title="The league's 3P% on this kind of three, this season">League</span>
+        <span className={h}>vs league</span>
+      </div>
       {layer.threes.map(t => <ThreeTypeRow key={t.kind} t={t} games={layer.games[1]} />)}
     </div>
   )

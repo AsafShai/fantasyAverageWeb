@@ -65,3 +65,43 @@ export function shotsWord(dq: number | null | undefined): string {
   if (dq == null) return ''
   return Math.abs(dq) < SAME_SHOTS ? 'same shots' : dq > 0 ? 'easier shots' : 'harder shots'
 }
+
+/** The FG% change in one plain sentence, from its two parts (FG% points):
+ *  shot choice (which areas) and shot making (how many went in, same areas). */
+export function fgSplitSummary(mix: number, rest: number): string {
+  const a = Math.abs(mix)
+  const b = Math.abs(rest)
+  if (a < 1 && b < 1) return 'About the same as last season: same kinds of shots, about as many went in.'
+  if (a <= 0.25 * (a + b)) {
+    return rest < 0
+      ? 'Almost all of it is misses: he took the same kinds of shots, and fewer went in.'
+      : 'Almost all of it is makes: he took the same kinds of shots, and more went in.'
+  }
+  if (b <= 0.25 * (a + b)) {
+    return mix < 0
+      ? 'Almost all of it is shot choice: more of his shots came from areas where he makes fewer.'
+      : 'Almost all of it is shot choice: more of his shots came from areas where he makes more.'
+  }
+  return `Both: ${signed(mix, 1)} from shot choice, ${signed(rest, 1)} from how many went in.`
+}
+
+/** Threes by type need this many attempts in both seasons before the summary names one. */
+export const THREES_SUMMARY_MIN = 25
+
+/** The threes change in one plain sentence: the type that moved most, and where it sits against the league. */
+export function threesSummary(rows: { kind: string; made: number[]; attempts: number[]; league_pct: number | null }[]): string | null {
+  const moves = rows
+    .filter(t => t.attempts[0] >= THREES_SUMMARY_MIN && t.attempts[1] >= THREES_SUMMARY_MIN)
+    .map(t => {
+      const last = (t.made[0] / t.attempts[0]) * 100
+      const now = (t.made[1] / t.attempts[1]) * 100
+      return { t, last, now, d: now - last }
+    })
+    .sort((x, y) => Math.abs(y.d) - Math.abs(x.d))
+  if (!moves.length) return null
+  const top = moves[0]
+  if (Math.abs(top.d) < 3) return 'About the same as last season on both kinds of threes.'
+  const gap = top.t.league_pct != null ? top.now - top.t.league_pct : null
+  const league = gap == null ? '' : Math.abs(gap) < 0.05 ? ', even with the league' : `, ${vsLeague(gap)} the league`
+  return `The ${top.d < 0 ? 'drop' : 'rise'} is in his ${top.t.kind.toLowerCase()} threes: ${top.last.toFixed(1)}% → ${top.now.toFixed(1)}%${league}.`
+}
