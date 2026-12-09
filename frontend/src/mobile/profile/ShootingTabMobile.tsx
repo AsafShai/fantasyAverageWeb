@@ -10,6 +10,7 @@ import ShotChart from '../../components/shooting/ShotChart'
 import { BreakdownTile, FgChangeSplit, QualitySummary, ThreesByType, ZoneList } from '../../components/shooting/ShootingParts'
 import { ShootingFootnote } from '../../components/shooting/ShootingTab'
 import { BOARD_LINK, isNoGames, useShootingTab } from '../../components/shooting/useShootingTab'
+import { ShootingShareButton } from '../../components/share/ShootingShareButton'
 import { headline } from '../../components/shooting/format'
 import { PeriodContext, normalRangeTip, periodOf, qualityNote } from '../../components/shooting/period'
 import type { CustomDateRange, ShootingBreakdownResponse, ShotZoneKey, TimePeriod } from '../../types/api'
@@ -38,6 +39,7 @@ export function ShootingTabMobileContent({ data, baselineSeasons, onBaselineChan
           <p className="mr-meta m-0">No games {p.when}. Pick another time frame above.</p>
         ) : (
           <>
+            <div className="flex justify-end"><ShootingShareButton playerId={String(data.player_id)} data={data} baselineSeasons={baselineSeasons} sheet /></div>
             {!p.season && p.range && p.range !== p.title && <p className="mr-meta m-0">{p.range}</p>}
             {line && <p className="m-0 text-[15px] font-bold">{line}</p>}
             {layer?.quality[1]?.xefg != null && <div className="mr-pp-tiles mr-c2"><QualitySummary layer={layer} chipClassName="mr-pp-tile" /></div>}

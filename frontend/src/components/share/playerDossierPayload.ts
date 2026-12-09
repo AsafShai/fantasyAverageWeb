@@ -194,7 +194,7 @@ export function madeAttDetail(stats: PlayerStats | undefined, cat: string): stri
 /** "Jr.", "III": a suffix belongs to the surname, it is not one. */
 const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v)\.?$/i
 
-function splitName(name: string): { lead: string; tail: string } {
+export function splitName(name: string): { lead: string; tail: string } {
   const parts = name.trim().split(/\s+/)
   if (parts.length < 2) return { lead: name, tail: '' }
   const surname = parts.length > 2 && NAME_SUFFIX.test(parts[parts.length - 1]) ? 2 : 1

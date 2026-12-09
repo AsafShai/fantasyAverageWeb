@@ -16,6 +16,7 @@ import { BaselineSwitch, BreakdownTile, FgChangeSplit, QualitySummary, ThreesByT
 import { fmtDay, headline } from './format'
 import { PeriodContext, normalRangeTip, periodOf, qualityNote } from './period'
 import { BOARD_LINK, isNoGames, useShootingTab } from './useShootingTab'
+import { ShootingShareButton } from '../share/ShootingShareButton'
 
 const CARD = 'mb-6 bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4 sm:p-6'
 const H2 = 'text-xl font-bold text-gray-900 dark:text-gray-100'
@@ -51,7 +52,10 @@ export function ShootingTabContent({ data, baselineSeasons, onBaselineChange }: 
               · {p.season ? data.season : p.range && p.range !== p.title ? p.range : data.season}, {data.games} {data.games === 1 ? 'game' : 'games'}
             </span>
           </h2>
-          <Link to={BOARD_LINK} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Compare on Trends →</Link>
+          <div className="flex items-center gap-3">
+            <Link to={BOARD_LINK} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Compare on Trends →</Link>
+            {data.games > 0 && <ShootingShareButton playerId={String(data.player_id)} data={data} baselineSeasons={baselineSeasons} />}
+          </div>
         </div>
         {data.games === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">No games {p.when}. Pick another time frame above.</p>
