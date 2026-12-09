@@ -55,6 +55,7 @@ def player_service():
     svc.data_provider.db_service.aggregate_player_games = AsyncMock(
         return_value=(pl.DataFrame(), None, None)
     )
+    svc.data_provider.db_service.get_usage_components = AsyncMock(return_value=pl.DataFrame())
     from app.utils.constants import RANKING_CATEGORIES
     svc.data_provider.get_ranking_categories = AsyncMock(return_value=list(RANKING_CATEGORIES))
     svc.data_provider.get_reverse_categories = AsyncMock(return_value=set())
@@ -190,6 +191,7 @@ class TestBuildWindowedPlayersDf:
         db.aggregate_player_games = AsyncMock(
             return_value=(agg_df if agg_df is not None else pl.DataFrame(), date(2026, 1, 2), date(2026, 1, 9))
         )
+        db.get_usage_components = AsyncMock(return_value=pl.DataFrame())
         return db
 
     @pytest.mark.asyncio

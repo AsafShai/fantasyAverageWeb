@@ -44,6 +44,9 @@ class MockDBService:
     async def get_latest_game_date(self, season):
         return None
 
+    async def get_usage_components(self, season, start, end):
+        return pl.DataFrame()
+
 
 # Create a mock DataProvider class that behaves properly with the singleton pattern
 class MockDataProvider:

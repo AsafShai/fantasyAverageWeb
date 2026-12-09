@@ -327,7 +327,8 @@ const TeamDetail = () => {
       return aggregatePlayerAverages(playersForAverage)
     }
 
-    const totals = playersForAverage.reduce((acc, player) => ({
+    const totals = playersForAverage.reduce<typeof EMPTY_TEAM_AVERAGE>((acc, player) => ({
+      ...acc,
       minutes: acc.minutes + player.stats.minutes,
       three_pm: acc.three_pm + player.stats.three_pm,
       reb: acc.reb + player.stats.reb,
