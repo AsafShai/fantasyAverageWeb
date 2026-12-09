@@ -1,0 +1,292 @@
+import type { Player, Team } from '../../types/api'
+import type { SlateLine, SlateValues } from '../../types/boxScore'
+import { orderCategories } from '../../utils/statOrder'
+import { CATEGORY_LABELS } from '../../utils/playerRankings'
+import { explainGameLine, slateReferencePool } from '../boxScores/slateValues'
+import { fantasyLineupState, type FantasyLineupState } from '../boxScores/fantasyLineupMark'
+
+/** One fantasy category under a player's line: the stat, and its share of the Night Z. */
+export interface NightStatCell {
+  category: string
+  label: string
+  /** "53%", "4", or "—" for a percentage with no attempts. */
+  value: string
+  /** Makes-attempts under a shooting category ("8-15"); null for counting stats. */
+  sub: string | null
+  /** Nothing to show: no attempts, or a count of zero. Drawn in grey. */
+  empty: boolean
+  /** The category's Z against the season pool; their mean is the Night Z. */
+  z: number | null
+}
+
+export type NightLineup = FantasyLineupState | 'unknown'
+
+export interface NightPlayer {
+  line: SlateLine
+  /** Night Z: the mean of the category Z's, the number Box Scores gives the line. */
+  z: number
+  lineup: NightLineup
+  minutes: number
+  stats: NightStatCell[]
+}
+
+export interface NightTeam {
+  /** Stable key for the filter: `t<team_id>` when the league list knows the team. */
+  key: string
+  name: string
+  teamId: number | null
+  /** 1 = best starters' average. Null for a team whose only players were on the bench. */
+  rank: number | null
+  /** Shares its rank with another team. */
+  tied: boolean
+  /** Lowest rank of the night (and not also the best). */
+  last: boolean
+  /** Mean Night Z of the players it started, rounded to 2 places. */
+  avg: number | null
+  benchAvg: number | null
+  starters: NightPlayer[]
+  /** Bench and IR players who played: not in the average. */
+  bench: NightPlayer[]
+}
+
+export interface NightTeamRef {
+  key: string
+  name: string
+  teamId: number | null
+}
+
+export interface FantasyNightBoard {
+  /** Ranked teams first, then teams whose only players sat on the bench. */
+  teams: NightTeam[]
+  /** League teams with no player on the floor. */
+  idle: NightTeamRef[]
+  /** Every league team, for the filter: the list's order, then any team only the slate names. */
+  allTeams: NightTeamRef[]
+  rankedCount: number
+  playerCount: number
+  categories: string[]
+}
+
+const PERCENT_SOURCE: Record<string, keyof Pick<SlateLine, 'fg' | 'ft' | 'fg3'>> = { 'FG%': 'fg', 'FT%': 'ft', '3P%': 'fg3' }
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+function mean(values: number[]): number | null {
+  return values.length ? round2(values.reduce((sum, v) => sum + v, 0) / values.length) : null
+}
+
+/** "8-15" → [8, 15]. */
+function madeAttempts(text: string | undefined): [number, number] {
+  const [made, attempts] = (text ?? '').split('-').map(Number)
+  return [Number.isFinite(made) ? made : 0, Number.isFinite(attempts) ? attempts : 0]
+}
+
+function statCell(line: SlateLine, category: string, z: number | null): NightStatCell {
+  const label = CATEGORY_LABELS[category] ?? category
+  const source = PERCENT_SOURCE[category]
+  if (source) {
+    const [made, attempts] = madeAttempts(line[source])
+    return {
+      category,
+      label,
+      value: attempts > 0 ? `${Math.round((made / attempts) * 100)}%` : '—',
+      sub: `${made}-${attempts}`,
+      empty: attempts === 0,
+      z,
+    }
+  }
+  const raw = line.stats[category] ?? 0
+  return {
+    category,
+    label,
+    value: String(raw),
+    sub: category === '3PM' ? line.fg3 || null : null,
+    empty: raw === 0,
+    z,
+  }
+}
+
+function lineupOf(line: SlateLine): NightLineup {
+  return fantasyLineupState(line) ?? 'unknown'
+}
+
+function byZ(a: NightPlayer, b: NightPlayer) {
+  return b.z - a.z || a.line.name.localeCompare(b.line.name)
+}
+
+/**
+ * Resolves a slate line's fantasy team to the league list: by ESPN's short
+ * code first, then by name. A team the list does not know keeps the line's own.
+ */
+function teamResolver(teams: Team[]) {
+  const byAbbrev = new Map<string, Team>()
+  const byName = new Map<string, Team>()
+  for (const team of teams) {
+    if (team.abbrev) byAbbrev.set(team.abbrev, team)
+    byName.set(team.team_name, team)
+  }
+  return (line: SlateLine): NightTeamRef => {
+    const team = (line.fantasy_team ? byAbbrev.get(line.fantasy_team) : undefined)
+      ?? (line.fantasy_team_name ? byName.get(line.fantasy_team_name) : undefined)
+    if (team) return { key: `t${team.team_id}`, name: team.team_name, teamId: team.team_id }
+    const name = line.fantasy_team_name || line.fantasy_team || 'Unknown team'
+    return { key: `a${line.fantasy_team ?? name}`, name, teamId: null }
+  }
+}
+
+/**
+ * The night by fantasy team: every rostered player who logged minutes, with
+ * the Night Z the Box Scores page gives the line and its category Z's, and the
+ * teams ranked by the mean Night Z of the players they started.
+ */
+export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], teams: Team[]): FantasyNightBoard {
+  const categories = orderCategories(values.categories)
+  const pool = slateReferencePool(values, seasonPlayers)
+  const resolve = teamResolver(teams)
+
+  const groups = new Map<string, { ref: NightTeamRef; players: NightPlayer[] }>()
+  let playerCount = 0
+  for (const line of values.players) {
+    if (!line.fantasy_team && !line.fantasy_team_name) continue
+    const minutes = line.stats.MIN ?? 0
+    if (!(minutes > 0)) continue
+    const explained = explainGameLine(line.stats, pool, values.categories, values.reverse_categories)
+    const zOf = new Map(explained?.categories.map(c => [c.category, c.z]) ?? [])
+    const player: NightPlayer = {
+      line,
+      z: explained?.totalZ ?? 0,
+      lineup: lineupOf(line),
+      minutes,
+      stats: categories.map(category => statCell(line, category, zOf.get(category) ?? null)),
+    }
+    const ref = resolve(line)
+    const group = groups.get(ref.key) ?? { ref, players: [] }
+    group.players.push(player)
+    groups.set(ref.key, group)
+    playerCount += 1
+  }
+
+  const built: NightTeam[] = [...groups.values()].map(({ ref, players }) => {
+    const starters = players.filter(p => p.lineup === 'started').sort(byZ)
+    const bench = players.filter(p => p.lineup !== 'started').sort(byZ)
+    return {
+      ...ref,
+      rank: null,
+      tied: false,
+      last: false,
+      avg: mean(starters.map(p => p.z)),
+      benchAvg: mean(bench.map(p => p.z)),
+      starters,
+      bench,
+    }
+  })
+
+  const ranked = built
+    .filter(team => team.avg != null)
+    .sort((a, b) => (b.avg as number) - (a.avg as number) || b.starters.length - a.starters.length || a.name.localeCompare(b.name))
+  for (const team of ranked) {
+    team.rank = 1 + ranked.filter(other => (other.avg as number) > (team.avg as number)).length
+  }
+  const lowest = ranked.length ? ranked[ranked.length - 1].rank : null
+  for (const team of ranked) {
+    team.tied = ranked.some(other => other !== team && other.rank === team.rank)
+    team.last = lowest != null && lowest > 1 && team.rank === lowest
+  }
+  const benchOnly = built
+    .filter(team => team.avg == null)
+    .sort((a, b) => (b.benchAvg ?? 0) - (a.benchAvg ?? 0) || a.name.localeCompare(b.name))
+
+  const allTeams: NightTeamRef[] = teams.map(team => ({ key: `t${team.team_id}`, name: team.team_name, teamId: team.team_id }))
+  for (const { ref } of groups.values()) {
+    if (!allTeams.some(team => team.key === ref.key)) allTeams.push(ref)
+  }
+  const idle = allTeams.filter(team => !groups.has(team.key))
+
+  return {
+    teams: [...ranked, ...benchOnly],
+    idle,
+    allTeams,
+    rankedCount: ranked.length,
+    playerCount,
+    categories,
+  }
+}
+
+/** "+1.23", "−0.40", "0.00" (a true minus sign, as the design sets it). */
+export function formatNightZ(z: number): string {
+  const text = Math.abs(z).toFixed(2)
+  if (Number(text) === 0) return '0.00'
+  return `${z > 0 ? '+' : '−'}${text}`
+}
+
+/** A category Z in a narrow cell: one decimal from ±10. */
+export function formatCategoryZ(z: number): string {
+  const size = Math.abs(z)
+  const text = size >= 10 ? size.toFixed(1) : size.toFixed(2)
+  if (Number(text) === 0) return '0.00'
+  return `${z > 0 ? '+' : '−'}${text}`
+}
+
+export type NightTone = 'great' | 'good' | 'even' | 'poor' | 'awful'
+
+/** Night Z in five steps: ≥ +2, ≥ +0.5, within 0.5, > −2, the rest. */
+export function nightTone(z: number): NightTone {
+  if (z >= 2) return 'great'
+  if (z >= 0.5) return 'good'
+  if (z > -0.5) return 'even'
+  if (z > -2) return 'poor'
+  return 'awful'
+}
+
+/** A category cell's shade: green from +0.5, red from −0.5. */
+export function categoryTone(z: number | null): 'up' | 'down' | 'flat' {
+  if (z == null) return 'flat'
+  if (z >= 0.5) return 'up'
+  if (z <= -0.5) return 'down'
+  return 'flat'
+}
+
+/** Teams the filter keeps. `hidden` holds the keys the user unticked. */
+export function visibleTeams(board: FantasyNightBoard, hidden: readonly string[], startersOnly: boolean): NightTeam[] {
+  const off = new Set(hidden)
+  return board.teams.filter(team => !off.has(team.key) && (!startersOnly || team.starters.length > 0))
+}
+
+/** The message that goes with the poster: the night, best and worst starters, the link. */
+export function fantasyNightMessage(dateLabel: string, teams: NightTeam[], url: string): string {
+  const ranked = teams.filter(team => team.avg != null)
+  const best = ranked[0]
+  const worst = ranked.length > 1 ? ranked[ranked.length - 1] : undefined
+  return [
+    `🌙 *Fantasy Night* · ${dateLabel}`,
+    best ? `🏆 Best starters: *${best.name}* (${formatNightZ(best.avg as number)})` : null,
+    worst ? `🧊 Worst starters: *${worst.name}* (${formatNightZ(worst.avg as number)})` : null,
+    `🔗 ${url}`,
+  ].filter(Boolean).join('\n')
+}
+
+/** "All teams", one team's name, or "5 of 12 teams". */
+export function teamFilterLabel(options: NightTeamRef[], hidden: readonly string[]): string {
+  const off = new Set(hidden)
+  const shown = options.filter(option => !off.has(option.key))
+  if (shown.length === options.length) return 'All teams'
+  if (shown.length === 0) return 'No teams'
+  if (shown.length === 1) return shown[0].name
+  return `${shown.length} of ${options.length} teams`
+}
+
+/** Ticks or unticks one team. `hidden` holds the unticked keys, so a new team starts ticked. */
+export function toggleHiddenTeam(hidden: readonly string[], key: string): string[] {
+  return hidden.includes(key) ? hidden.filter(k => k !== key) : [...hidden, key]
+}
+
+/** "N. Jokić": short enough for a chip, and two Williamses stay apart. */
+export function chipName(name: string): string {
+  const parts = name.trim().split(/\s+/)
+  if (parts.length < 2) return name
+  const suffix = /^(jr\.?|sr\.?|ii|iii|iv|v)$/i
+  const last = parts.length > 2 && suffix.test(parts[parts.length - 1]) ? parts.slice(-2).join(' ') : parts[parts.length - 1]
+  return `${parts[0][0]}. ${last}`
+}

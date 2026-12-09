@@ -15,6 +15,7 @@ const PAGES: { path: string; heading: RegExp }[] = [
   { path: '/schedule', heading: /Season schedule/ },
   { path: '/player-rankings', heading: /Player Rankings/ },
   { path: '/trends', heading: /Trends/ },
+  { path: '/fantasy-night', heading: /^Fantasy Night$/ },
   { path: '/minigames', heading: /^Minigames$/ },
   { path: '/does-not-exist', heading: /404/ },
 ]
