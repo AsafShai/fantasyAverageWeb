@@ -431,6 +431,17 @@ in a quiet stretch is served from memory, so that saving is a guess (perhaps
   attempts). Under 50 shots, the tab says why shot difficulty is missing ("he
   has 31 in the last 7 days"). The footnote names the stretch and says last
   season is the comparison.
+- **Share shooting (Dec 9)**: a "Share shooting" button on the Shooting tab
+  (desktop: the first card's header, next to "Compare on Trends"; phone: under
+  the first card's title) makes the tab a poster in the Player Report's style
+  (`components/share/ShootingShareCard.tsx`): name and time frame, the plain-
+  words line with makes vs the league and shot difficulty, FG%/3P%/FT% against
+  the Baseline with the normal range drawn, the court beside the area table,
+  and why FG% moved beside threes by type. It follows the tab's time frame and
+  Baseline choice; while a new time frame loads, nothing can be shared. The
+  message with it names the player, the stretch, the line and FG% against the
+  Baseline, with a link to the tab. Shown where share cards are on
+  (`VITE_FF_SHARE_CARDS`), like every other share button.
 - **Trends → Shooting · Season**, upgraded in place: Season% with
   made/attempted, Baseline (header shortened to "Baseline"; the switch above
   names the choice) and "vs Baseline" (was "Δ vs baseline"); new "How unusual"

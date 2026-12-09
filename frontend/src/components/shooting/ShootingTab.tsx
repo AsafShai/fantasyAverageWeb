@@ -32,10 +32,12 @@ export function ShootingFootnote({ data, className }: { data: ShootingBreakdownR
   )
 }
 
-export function ShootingTabContent({ data, baselineSeasons, onBaselineChange }: {
+export function ShootingTabContent({ data, baselineSeasons, onBaselineChange, refreshing = false }: {
   data: ShootingBreakdownResponse
   baselineSeasons: number
   onBaselineChange: (n: number) => void
+  /** a new time frame is loading: what shows is the previous one, so it can't be shared yet */
+  refreshing?: boolean
 }) {
   const [zone, setZone] = useState<ShotZoneKey | null>(null)
   const p = periodOf(data)
@@ -54,7 +56,7 @@ export function ShootingTabContent({ data, baselineSeasons, onBaselineChange }: 
           </h2>
           <div className="flex items-center gap-3">
             <Link to={BOARD_LINK} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">Compare on Trends →</Link>
-            {data.games > 0 && <ShootingShareButton playerId={String(data.player_id)} data={data} baselineSeasons={baselineSeasons} />}
+            {data.games > 0 && <ShootingShareButton playerId={String(data.player_id)} data={data} baselineSeasons={baselineSeasons} refreshing={refreshing} />}
           </div>
         </div>
         {data.games === 0 ? (
@@ -124,7 +126,7 @@ export default function ShootingTab({ playerId, timePeriod = 'season', customRan
   if (error || !data) return <ErrorMessage message={getErrorMessage(error, 'Failed to load shooting')} />
   return (
     <div className={isFetching ? 'opacity-60 transition-opacity' : undefined} aria-busy={isFetching}>
-      <ShootingTabContent data={data} baselineSeasons={choice} onBaselineChange={setChoice} />
+      <ShootingTabContent data={data} baselineSeasons={choice} onBaselineChange={setChoice} refreshing={isFetching} />
     </div>
   )
 }

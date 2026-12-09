@@ -1,6 +1,7 @@
 // "Share shooting" on the player page's Shooting tab: the tab as it stands (time
 // frame and Baseline choice included) as a poster. The data is already on the
-// page; only the poster's fonts load when the menu opens.
+// page; only the poster's fonts load when the menu opens. A new pick makes the
+// image again; while a new time frame loads, nothing can be shared.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useGetNbaPlayerQuery } from '../../store/api/fantasyApi'
 import type { ShootingBreakdownResponse } from '../../types/api'
@@ -38,10 +39,12 @@ function ShootingShareLoader({ playerId, data, baselineSeasons, onReady }: Share
   return <ShootingShareCard share={share} fontCss={fontCss ?? undefined} />
 }
 
-export function ShootingShareButton({ playerId, data, baselineSeasons, sheet = false }: {
+export function ShootingShareButton({ playerId, data, baselineSeasons, refreshing = false, sheet = false }: {
   playerId: string
   data: ShootingBreakdownResponse
   baselineSeasons: number
+  /** the tab is loading a new time frame: hold the image until it lands */
+  refreshing?: boolean
   sheet?: boolean
 }) {
   const [contentKey, setContentKey] = useState('loading')
@@ -56,7 +59,7 @@ export function ShootingShareButton({ playerId, data, baselineSeasons, sheet = f
       title={`${data.player_name} Shooting`}
       label="Share shooting"
       contentKey={contentKey}
-      pending={contentKey === 'loading'}
+      pending={contentKey === 'loading' || refreshing}
       shareText={shareText}
       sheet={sheet}
       variant="neutral"
