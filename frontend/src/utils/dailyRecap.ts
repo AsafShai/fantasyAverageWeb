@@ -3,6 +3,7 @@ import { markLevel } from '../components/boomOrBust/marks'
 import { driverColumns } from '../components/share/boomOrBustMessage'
 import type { ActivityMove, ActivityTeam } from '../types/activity'
 import type { SlatePlayerValue } from '../types/boxScore'
+import { signedZ } from '../components/boxScores/linesOfTheNightFormat'
 import { formatAsOf, formatPoints } from '../components/share/shareCardFormat'
 import { orderCategories } from './statOrder'
 
@@ -22,21 +23,20 @@ export interface RecapStat {
   mark?: { sign: 'good' | 'bad'; level: 1 | 2 | 3 }
 }
 
-export interface RecapCategory {
-  category: string
-  /** Roto points that night. Higher is better, same number the rankings table shows. */
-  points: number
+export interface RecapStarter {
+  id: string
+  name: string
+  z: number
 }
 
 export interface RecapTeam {
-  teamId: number
+  /** Fantasy team abbreviation, the key the slate uses. */
+  teamId: string
   name: string
-  /** Place by total points that night. Ties share a place. */
-  rank: number
-  total: number
-  gp: number
-  /** Every scoring category, in the app's column order. */
-  categories: RecapCategory[]
+  /** Mean game Z of the players who started. */
+  averageZ: number
+  /** Starters that night, highest Z first. */
+  starters: RecapStarter[]
 }
 
 export interface RecapMove {
@@ -119,58 +119,34 @@ export interface DailyRecap {
   bust: RecapSurpriseSide
 }
 
-/** Standings sort for Total: the number first, and a tie breaks on the name
- * the same way the standings page does (desc puts the later name on top). */
-function compareTotal(a: RankingStats, b: RankingStats, order: 'asc' | 'desc'): number {
-  const diff = a.total_points - b.total_points
-  if (diff !== 0) return order === 'asc' ? diff : -diff
-  const an = a.team.team_name.toLowerCase()
-  const bn = b.team.team_name.toLowerCase()
-  if (an < bn) return order === 'asc' ? -1 : 1
-  if (an > bn) return order === 'asc' ? 1 : -1
-  return 0
-}
-
-function nightRanks(rows: RankingStats[]): Map<number, number> {
-  const sorted = [...rows].sort((a, b) => compareTotal(a, b, 'desc'))
-  const places = new Map<number, number>()
-  sorted.forEach((team, index) => {
-    const prev = sorted[index - 1]
-    const shared = prev != null && prev.total_points === team.total_points
-    places.set(team.team.team_id, shared ? places.get(prev.team.team_id)! : index + 1)
-  })
-  return places
-}
-
-function categoryPoints(team: RankingStats, categories: string[]): RecapCategory[] {
-  return orderCategories(categories)
-    .filter(category => typeof team.category_ranks?.[category] === 'number')
-    .map(category => ({
-      category,
-      points: team.category_ranks![category],
-    }))
-}
-
-function asTeam(team: RankingStats, categories: string[], teamCount: number, places: Map<number, number>): RecapTeam {
-  return {
-    teamId: team.team.team_id,
-    name: team.team.team_name,
-    rank: places.get(team.team.team_id) ?? teamCount,
-    total: team.total_points,
-    gp: team.gp,
-    categories: categoryPoints(team, categories),
+/** Highest and lowest mean game Z among teams that started at least one player. */
+export function pickNightTeams(players: SlatePlayerValue[]): { best: RecapTeam | null; worst: RecapTeam | null } {
+  const groups = new Map<string, RecapTeam>()
+  for (const player of players) {
+    if (player.started !== true || !player.fantasy_team) continue
+    const existing = groups.get(player.fantasy_team)
+    const starter: RecapStarter = { id: player.player_id, name: player.name, z: player.z }
+    if (existing) {
+      existing.starters.push(starter)
+    } else {
+      groups.set(player.fantasy_team, {
+        teamId: player.fantasy_team,
+        name: player.fantasy_team_name || player.fantasy_team,
+        averageZ: 0,
+        starters: [starter],
+      })
+    }
   }
-}
-
-/** Top and bottom row of Last 1 day, averages, rankings, sorted by Total. */
-export function pickNightTeams(rows: RankingStats[], categories: string[]): { best: RecapTeam | null; worst: RecapTeam | null } {
-  if (rows.length === 0) return { best: null, worst: null }
-  const places = nightRanks(rows)
-  const best = [...rows].sort((a, b) => compareTotal(a, b, 'desc'))[0]
-  const worst = [...rows].sort((a, b) => compareTotal(a, b, 'asc'))[0]
+  const teams = [...groups.values()].map(team => {
+    const starters = [...team.starters].sort((a, b) => b.z - a.z || a.name.localeCompare(b.name))
+    const averageZ = starters.reduce((sum, starter) => sum + starter.z, 0) / starters.length
+    return { ...team, starters, averageZ }
+  })
+  if (teams.length === 0) return { best: null, worst: null }
+  teams.sort((a, b) => b.averageZ - a.averageZ || a.name.localeCompare(b.name))
   return {
-    best: asTeam(best, categories, rows.length, places),
-    worst: asTeam(worst, categories, rows.length, places),
+    best: teams[0],
+    worst: teams.length > 1 ? teams[teams.length - 1] : null,
   }
 }
 
@@ -418,7 +394,7 @@ export function buildDailyRecap(input: {
   night?: string | null
 }): DailyRecap {
   return {
-    ...pickNightTeams(input.rankings, input.categories),
+    ...pickNightTeams(input.players),
     ...pickMoves(input.moves, input.categories),
     ...pickLines(input.players),
     ...pickStartBench(input.players),
@@ -479,6 +455,6 @@ export function placesMoved(delta: number | null): string {
 }
 
 export function dailyRecapMessage(headline: string, best: RecapTeam | null, url: string): string {
-  const night = best ? `Best night: *${best.name}* (${formatPoints(best.total)})` : 'Best night: —'
+  const night = best ? `Best night: *${best.name}* (${signedZ(best.averageZ)})` : 'Best night: —'
   return [`*Fantasy Daily Recap* · ${headline}`, night, `🔗 ${url}`].join('\n')
 }

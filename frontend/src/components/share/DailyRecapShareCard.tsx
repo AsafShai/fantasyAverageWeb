@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { DailyRecap, RecapMove, RecapPlayer, RecapStat, RecapSurpriseSide, RecapTeam } from '../../utils/dailyRecap'
 import { placesMoved, signedPoints } from '../../utils/dailyRecap'
 import { signedZ } from '../boxScores/linesOfTheNightFormat'
-import { formatPoints } from './shareCardFormat'
+import { getTextColor, zScoreHeatColor } from '../../utils/colorUtils'
 import './ShareCard.css'
 import './DailyRecapShareCard.css'
 
@@ -94,35 +94,44 @@ function Strip({ stats, variant, signed = false }: { stats: RecapStat[]; variant
   )
 }
 
-function TeamHalf({ side, team }: { side: 'best' | 'worst'; team: RecapTeam | null }) {
+const Z_CAP = 2.5
+
+/** Heatmap chip for a game Z: dark red at −2.5, white at 0, green at +2.5. */
+function zChipStyle(z: number): CSSProperties {
+  const clamped = Math.max(-Z_CAP, Math.min(Z_CAP, z))
+  const normalized = (clamped + Z_CAP) / (2 * Z_CAP)
+  return { backgroundColor: zScoreHeatColor(z), color: getTextColor(normalized) }
+}
+
+function TeamHalf({ side, team, empty }: { side: 'best' | 'worst'; team: RecapTeam | null; empty: string }) {
   const best = side === 'best'
   const id = (
     <div className="drc-half-id">
-      <Kicker icon={best ? 'trophy' : 'frost'} iconLast={!best}>{best ? 'Best team of the night' : 'Worst team of the night'}</Kicker>
-      {team ? (
-        <>
-          <div className="drc-team">{team.name}</div>
-          <div className="drc-place">#{team.rank}</div>
-        </>
-      ) : <p className="drc-empty">No standings for this night</p>}
+      {team ? <div className="drc-team">{team.name}</div> : <p className="drc-empty">{empty}</p>}
     </div>
   )
   const figure = team && (
     <div className="drc-figure">
-      <div className="drc-total">{formatPoints(team.total)}</div>
-      <div className="drc-units"><span>Total</span><span>{team.gp} GP</span></div>
+      <div className="drc-total">{signedNight(team.averageZ)}</div>
+      <div className="drc-units"><span>Avg Z</span><span>Starters</span></div>
     </div>
   )
   return (
     <div className={`drc-half drc-half--${side}`}>
+      <Kicker icon={best ? 'trophy' : 'frost'} iconLast={!best}>{best ? 'Best team of the night' : 'Worst team of the night'}</Kicker>
       <div className="drc-half-top">
         {best ? <>{id}{figure}</> : <>{figure}{id}</>}
       </div>
       {team && (
-        <Strip
-          variant="drc-strip--cats"
-          stats={team.categories.map(category => ({ label: category.category, value: formatPoints(category.points) }))}
-        />
+        <ul className="drc-starters">
+          {team.starters.map((starter, index) => (
+            <li key={`${starter.id}-${index}`}>
+              <img className="drc-avatar" src={headshot(starter.id)} alt="" />
+              <span className="drc-starter-name">{starter.name}</span>
+              <span className="drc-z" style={zChipStyle(starter.z)}>{signedNight(starter.z)}</span>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )
@@ -340,8 +349,8 @@ export const DailyRecapShareCard = ({ subtitle, note, teamsLeftOut, recap, fontC
       {fontCss && <style>{fontCss}</style>}
       <ReportHead subtitle={subtitle} note={note} />
       <section className="drc-duel">
-        <TeamHalf side="best" team={recap.best} />
-        <TeamHalf side="worst" team={recap.worst} />
+        <TeamHalf side="best" team={recap.best} empty="No team started a player" />
+        <TeamHalf side="worst" team={recap.worst} empty={recap.best ? 'Only one team started players' : 'No team started a player'} />
       </section>
       <section className="drc-pair">
         <MoveCard dir="up" move={recap.rise} empty="No team gained points" />

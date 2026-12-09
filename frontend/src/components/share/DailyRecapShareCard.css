@@ -56,25 +56,35 @@
 
 /* Best against worst: one band, split on a diagonal */
 .drc-duel {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto; row-gap: 8px;
   background: linear-gradient(100deg, #2563eb 0%, #1d4ed8 28%, #6d28d9 52%, var(--drc-panel) 52%, var(--drc-panel) 100%);
 }
-.drc-half { padding: 26px 40px 22px 44px; display: flex; flex-direction: column; gap: 12px; color: #ffffff; }
+/* Title, name, and starters are three shared rows, so a wrapped name cannot shift the other side. */
+.drc-half { padding: 26px 40px 22px 44px; display: grid; grid-template-rows: subgrid; grid-row: span 3; align-content: start; color: #ffffff; }
 .drc-half--worst { padding: 26px 44px 22px 76px; color: var(--drc-paper); text-align: right; }
 .drc-half--best .drc-empty { color: #ffffff; }
 .drc-half-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center; }
 .drc-half--worst .drc-half-top { grid-template-columns: auto minmax(0, 1fr); }
 .drc-half-id { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .drc-half--worst .drc-half-id { align-items: flex-end; }
-.drc-half--worst .drc-kicker { color: var(--drc-down); }
+.drc-half--worst > .drc-kicker { justify-content: flex-end; color: var(--drc-down); }
 .drc-team { font-family: var(--drc-display); font-size: 44px; line-height: 1.05; text-transform: uppercase; overflow-wrap: anywhere; }
 .drc-place { font-family: var(--drc-display); font-size: 48px; line-height: 1; }
 .drc-figure { display: flex; align-items: flex-end; gap: 12px; }
 .drc-total { font-family: var(--drc-display); font-size: 132px; line-height: 1; white-space: nowrap; }
+.drc-half .drc-total { font-size: 96px; }
 .drc-half--worst .drc-total { color: var(--drc-down-fill); }
 .drc-units { display: flex; flex-direction: column; gap: 2px; padding-bottom: 14px; text-align: left; font-size: 21px; font-weight: 700; letter-spacing: 0.12em; white-space: nowrap; }
+.drc-half .drc-units { padding-bottom: 8px; font-size: 18px; }
 .drc-units span:first-child { text-transform: uppercase; }
 .drc-half--worst .drc-units { color: var(--drc-mute); }
+/* Starters wrap, so ten of them stay two rows instead of a tall stack. */
+.drc-starters { list-style: none; margin: 0; padding: 12px 0 0; border-top: 2px solid rgba(255, 255, 255, 0.6); display: flex; flex-wrap: wrap; gap: 12px 8px; justify-content: flex-start; }
+.drc-half--worst .drc-starters { border-top-color: #4b5563; justify-content: flex-end; }
+.drc-starters li { width: 112px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+.drc-starters .drc-avatar { width: 56px; height: 56px; flex-shrink: 0; }
+.drc-starter-name { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; line-height: 18px; }
+.drc-z { width: 100%; min-width: 0; padding: 3px 4px; border-radius: 6px; text-align: center; font-size: 18px; font-weight: 800; line-height: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* A row of label over value: categories, deltas and box lines all use it. */
 .drc-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); white-space: nowrap; }
