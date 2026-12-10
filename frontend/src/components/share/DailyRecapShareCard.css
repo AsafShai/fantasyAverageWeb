@@ -84,9 +84,8 @@
 .drc-starters { list-style: none; margin: 0; padding: 16px 0 0; border-top: 2px solid rgba(255, 255, 255, 0.45); display: flex; flex-wrap: wrap; gap: 14px 10px; justify-content: flex-start; }
 .drc-half--worst .drc-starters { border-top-color: #4b5563; justify-content: flex-end; }
 .drc-starters li { width: 114px; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
-/* The photo on a light veil of the poster's ink: the band's color shows through it. */
-.drc-starters .drc-avatar { width: 64px; height: 64px; flex-shrink: 0; background: rgba(11, 17, 32, 0.22); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3); }
-.drc-starter-name { width: 100%; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 600; line-height: 20px; }
+.drc-starters .drc-avatar { width: 92px; height: 70px; flex-shrink: 0; border-bottom: 0; }
+.drc-starter-name { width: 100%; margin-top: 6px; padding-top: 6px; border-top: 2px solid rgba(255, 255, 255, 0.4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 600; line-height: 20px; }
 .drc-z { width: 100%; min-width: 0; margin-top: 5px; padding: 5px 4px 4px; box-sizing: border-box; text-align: center; font-family: var(--drc-display); font-size: 22px; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }
 
 /* A row of label over value: categories, deltas and box lines all use it. */
@@ -188,10 +187,10 @@
 
 .drc-row { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 12px 0; border-top: 1px solid var(--drc-line); }
 .drc-strip--hero + .drc-row { margin-top: 12px; }
-.drc-row-top { display: grid; grid-template-columns: 26px 64px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 74px; }
+.drc-row-top { display: grid; grid-template-columns: 26px 84px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 74px; }
 .drc-n { font-family: var(--drc-display); font-size: 26px; color: var(--drc-mute); text-align: center; }
-.drc-avatar { display: block; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, 0.06); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16); object-fit: cover; object-position: top center; }
-.drc-panel--paper .drc-avatar { background: rgba(11, 17, 32, 0.05); box-shadow: 0 0 0 2px rgba(11, 17, 32, 0.16); }
+.drc-avatar { display: block; width: 84px; height: 64px; border-bottom: 3px solid var(--drc-line); box-sizing: border-box; object-fit: cover; object-position: top center; }
+.drc-panel--paper .drc-avatar { border-bottom-color: #9ca3af; }
 
 /* Worst starter and best bench */
 .drc-solo { background: var(--drc-panel); display: flex; flex-direction: column; }
