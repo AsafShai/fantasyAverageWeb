@@ -486,7 +486,9 @@ export function placesMoved(delta: number | null): string {
   return delta > 0 ? `up ${delta} ${places}` : `down ${Math.abs(delta)} ${places}`
 }
 
-export function dailyRecapMessage(headline: string, best: RecapTeam | null, url: string): string {
-  const night = best ? `Best night: *${best.name}* (${signedZ(best.averageZ)})` : 'Best night: —'
+export function dailyRecapMessage(headline: string, best: RecapTeam | null, url: string, offNight = false): string {
+  const night = offNight
+    ? 'No NBA games'
+    : best ? `Best night: *${best.name}* (${signedZ(best.averageZ)})` : 'Best night: —'
   return [`*Fantasy Daily Recap* · ${headline}`, night, `🔗 ${url}`].join('\n')
 }

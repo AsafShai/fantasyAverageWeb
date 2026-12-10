@@ -211,6 +211,21 @@ describe('DailyRecapShareCard', () => {
     expect([...document.querySelectorAll('.drc-band-count')].map(count => count.textContent)).toEqual(['0', '0'])
   })
 
+  it('says "No NBA games" instead of empty sections on a night without games', () => {
+    const empty: DailyRecap = {
+      best: null, worst: null, rise: null, fall: null,
+      lines: [], freeAgents: [], started: null, benched: null, pickup: null,
+      boom: { shown: [], more: [], total: 0, threshold: 2 },
+      bust: { shown: [], more: [], total: 0, threshold: 2 },
+    }
+    render(<DailyRecapShareCard dark subtitle="Dec 9, 2026" recap={empty} offNight />)
+    expect(screen.getByText('Dec 9, 2026')).toBeInTheDocument()
+    expect(screen.getByTestId('recap-off-night')).toHaveTextContent('No NBA games')
+    expect(screen.queryByText('No lines yet')).toBeNull()
+    expect(screen.queryByText('No team started a player')).toBeNull()
+    expect(document.querySelector('.drc-band')).toBeNull()
+  })
+
   it('carries its typefaces inside the card, so the exported image has them', () => {
     const css = "@font-face{font-family:'Anton';src:url(data:font/woff2;base64,AAAA) format('woff2')}"
     const { container, rerender } = render(<DailyRecapLoadingCard dark={false} fontCss={css} />)
