@@ -198,3 +198,40 @@ test('shares the night as a poster', async ({ page }) => {
   // The poster (1400px, the Daily Recap's width) with its 12px margin, at 3x.
   expect(bytes.readUInt32BE(16)).toBe((1400 + 24) * 3)
 })
+
+test('category weights re-score the page, are saved with Player Rankings, and leave the poster even', async ({ page }) => {
+  await page.goto(url(page))
+  await expect(teamCards(page)).toHaveCount(2)
+  const topAvg = page.getByTestId('night-team-avg').first()
+  const evenAvg = (await topAvg.textContent())!
+  const weights = page.getByRole('button', { name: /^Category weights/ })
+  await expect(weights).toContainText('Even')
+  await expect(weights).toHaveAttribute('aria-expanded', 'false')
+
+  await weights.click()
+  const pointsRow = page.locator('div').filter({ has: page.getByRole('slider', { name: 'PTS weight' }) }).last()
+  await pointsRow.getByRole('button', { name: 'punt' }).click()
+  await expect(weights).toContainText('Adjusted')
+  await expect(weights).toContainText('PTS punt')
+  await expect(topAvg).not.toHaveText(evenAvg)
+  // Each player's PTS cell keeps its Z, greyed out.
+  await expect(page.locator('[data-testid="night-stat"][data-punted]')).toHaveCount(4)
+  await expect(page.getByText(/each times your category weight/)).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('fw:playerRankings.weights') ?? '{}').PTS)).toBe(0)
+
+  // The poster and its message stay on equal weights.
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share as image' })
+  await expect(dialog.getByTestId('share-notice')).toHaveText('The image ranks with equal weights, not your category weights.')
+  await expect(page.locator('.fnp-avg').first()).toHaveText(evenAvg)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+
+  // A saved build opens the panel on the next visit.
+  await page.reload()
+  await expect(weights).toHaveAttribute('aria-expanded', 'true')
+  await expect(topAvg).not.toHaveText(evenAvg)
+  await page.getByRole('button', { name: 'Reset to even' }).click()
+  await expect(topAvg).toHaveText(evenAvg)
+  await expect(page.locator('[data-punted]')).toHaveCount(0)
+  await expectNoHorizontalScroll(page)
+})

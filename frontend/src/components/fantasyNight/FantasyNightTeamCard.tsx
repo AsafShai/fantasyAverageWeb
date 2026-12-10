@@ -91,10 +91,24 @@ function NightHeadshot({ playerId }: { playerId: string }) {
   )
 }
 
+/** What a cell's tooltip says of its weight: nothing at 1. */
+function weightNote(cell: NightStatCell): string | undefined {
+  if (cell.weight === 1) return undefined
+  if (cell.weight === 0) return `${cell.label} punted: not in the Night Z`
+  return `${cell.label} weight ${cell.weight.toFixed(1)}`
+}
+
 function StatCell({ cell }: { cell: NightStatCell }) {
-  const tone = CELL_CLASS[categoryTone(cell.z)]
+  const punted = cell.weight === 0
+  // A punted category keeps its own Z, in grey: it does not count tonight.
+  const tone = CELL_CLASS[punted ? 'flat' : categoryTone(cell.z)]
   return (
-    <div className={`flex min-w-0 flex-col items-center gap-px rounded-md pt-[3px] pb-1 text-center ${tone.wash}`} data-testid="night-stat">
+    <div
+      className={`flex min-w-0 flex-col items-center gap-px rounded-md pt-[3px] pb-1 text-center ${tone.wash} ${punted ? 'opacity-45' : ''}`.trim()}
+      title={weightNote(cell)}
+      data-testid="night-stat"
+      data-punted={punted || undefined}
+    >
       <span className="whitespace-nowrap text-[10px] leading-3 font-semibold tracking-[0.02em] text-gray-500 dark:text-gray-400">{cell.label}</span>
       <span className={`whitespace-nowrap text-[13px] leading-4 font-bold tabular-nums ${cell.empty ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-50'}`}>
         {cell.value}
