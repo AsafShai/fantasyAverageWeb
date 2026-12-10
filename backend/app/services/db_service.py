@@ -582,12 +582,15 @@ class DBService:
             return []
 
     async def get_latest_two_periods_rankings(
-        self, league_id: int, season_id: int, table: str = 'team_rankings_averages'
+        self, league_id: int, season_id: int, table: str = 'team_rankings_averages',
+        through_period: Optional[int] = None,
     ) -> list[dict]:
         """Rows for the two highest scoring periods that actually exist — the
         pair the Today hub diffs. Picks the top two present rather than
         (max, max-1) so a gap in the ledger still yields a comparable pair.
-        `table` is team_rankings_averages or team_rankings_totals."""
+        `table` is team_rankings_averages or team_rankings_totals.
+        ``through_period`` keeps the pair at or below that period: the daily
+        recap's night, when ESPN has already moved past it."""
         if table not in ('team_rankings_averages', 'team_rankings_totals'):
             raise ValueError(f"Not a rankings table: {table}")
         pool = await self._get_pool()
@@ -602,6 +605,7 @@ class DBService:
                         SELECT DISTINCT scoring_period_id
                         FROM {table}
                         WHERE league_id = $1 AND season_id = $2
+                          AND ($3::int IS NULL OR scoring_period_id <= $3::int)
                         ORDER BY scoring_period_id DESC
                         LIMIT 2
                     )
@@ -614,7 +618,7 @@ class DBService:
                     WHERE r.league_id = $1 AND r.season_id = $2
                     ORDER BY r.scoring_period_id, r.team_id
                     """,
-                    league_id, season_id,
+                    league_id, season_id, through_period,
                 )
                 return [dict(r) for r in rows]
         except Exception as e:
@@ -2135,6 +2139,39 @@ class DBService:
                 return dict(row) if row else None
         except Exception as e:
             logger.error(f"Failed to fetch latest model nightly run: {type(e).__name__}: {e}")
+            return None
+
+    async def get_latest_recap_ready_run(self, require_surprises: bool,
+                                         before: Optional[date] = None) -> Optional[dict]:
+        """The newest ledger row whose night is finished for the daily recap:
+        a night without games, or an ingested night that (with
+        ``require_surprises``) has its Boom or Bust rows too. The nightly
+        writes the ledger row before it scores the surprises, so between the
+        two the newest ledger night is not finished yet and this is the one
+        before it. ``before``: only nights before that date."""
+        pool = await self._get_pool()
+        if pool is None:
+            return None
+        try:
+            async with pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    """
+                    SELECT r.*
+                    FROM model_nightly_runs r
+                    WHERE ($2::date IS NULL OR r.game_date < $2::date)
+                      AND (r.status = 'no_games'
+                           OR (r.status IN ('processed', 'store_already_ingested')
+                               AND (NOT $1 OR EXISTS (
+                                   SELECT 1 FROM model_surprise_results s WHERE s.game_date = r.game_date
+                               ))))
+                    ORDER BY r.game_date DESC
+                    LIMIT 1
+                    """,
+                    require_surprises, before,
+                )
+                return dict(row) if row else None
+        except Exception as e:
+            logger.error(f"Failed to fetch the latest recap-ready night: {type(e).__name__}: {e}")
             return None
 
     @_bumps(data_generation.NIGHTLY)

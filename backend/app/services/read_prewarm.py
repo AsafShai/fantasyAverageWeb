@@ -97,6 +97,7 @@ def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
         ("surprises", surprises),
         ("trends game logs", get_shared_trend_service().prewarm_game_log_inputs),
         ("today nightly run", TodayService()._latest_nightly_run),
+        ("recap night", TodayService()._recap_night_run),
         *_standings_steps(),
     ]
 

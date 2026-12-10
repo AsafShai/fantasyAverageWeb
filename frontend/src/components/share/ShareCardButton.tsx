@@ -39,6 +39,9 @@ interface ShareCardButtonProps {
   sheet?: boolean
   /** The button's text, when "Share" alone would be ambiguous on the page. */
   label?: string
+  /** A line under the menu's title, before anything is sent: what the card
+   * is about (e.g. which night a recap is for). */
+  notice?: ReactNode
 }
 
 const BUTTON_STYLES = {
@@ -72,7 +75,7 @@ const ShareIcon = () => (
 export const ShareCardButton = (props: ShareCardButtonProps) =>
   FF_SHARE_CARDS ? <ShareCardMenu {...props} /> : null
 
-export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false, label = 'Share' }: ShareCardButtonProps) => {
+export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false, label = 'Share', notice }: ShareCardButtonProps) => {
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(false)
   const [highlightMyTeam, setHighlightMyTeam] = usePersistedState('share.highlightMyTeam', false)
@@ -213,6 +216,12 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
             <span className="text-sm font-semibold">Share as image</span>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="-mr-2 flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">✕</button>
           </div>
+
+          {notice != null && (
+            <div data-testid="share-notice" className="mb-3 text-sm">
+              {notice}
+            </div>
+          )}
 
           {/* Compact preview: a thumbnail to confirm the card, full size on tap. */}
           <div className="mb-3 flex items-center gap-3">

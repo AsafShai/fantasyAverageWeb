@@ -5,7 +5,7 @@ from datetime import date
 from typing import Any, Optional
 
 from app.config import settings
-from app.models import NightlyRun, RankChanges, RankMover, TeamRosterHealth, TodayHub, with_live
+from app.models import NightlyRun, RankChanges, RankMover, RecapNight, TeamRosterHealth, TodayHub, with_live
 from app.services.data_provider import DataProvider
 from app.services.db_service import DBService
 from app.services.nba_matchup_service import get_shared_matchup_service
@@ -215,15 +215,17 @@ class TodayService:
 
         return movers_between(by_period[previous_period], by_period[latest_period], names)
 
-    async def get_rank_changes(self, mode: str = 'averages', settled: bool = False) -> RankChanges:
+    async def get_rank_changes(self, mode: str = 'averages', settled: bool = False,
+                               night: Optional[date] = None) -> RankChanges:
         """Each team's move in places, roto points and games played, for the
         Rankings table: between the two latest stored scoring periods, or,
         while tonight is live, tonight against this morning's official
         standings (plan decision 7). With LIVE_STANDINGS_ENABLED off the
         response is exactly as before. ``settled`` is the daily recap's: the
-        moves of the night the nightly job recorded (_settled_rank_changes)."""
+        moves of one night (_settled_rank_changes): ``night`` when the caller
+        names it (the night get_recap_night gave it)."""
         if settled:
-            return await self._settled_rank_changes(mode)
+            return await self._settled_rank_changes(mode, night)
         provider = DataProvider()
         state = await provider.get_live_state(include_finals=True)
         if state is not None and state.active:
@@ -234,26 +236,29 @@ class TodayService:
             return await self._stored_rank_changes(mode)
         return with_live(await self._stored_rank_changes(mode), state)
 
-    async def _settled_rank_changes(self, mode: str) -> RankChanges:
-        """The moves of the newest night in the nightly ledger: the daily
-        recap's night, never a slate in progress.
+    async def _settled_rank_changes(self, mode: str, night: Optional[date] = None) -> RankChanges:
+        """The moves of one night, never a slate in progress: ``night`` when
+        given (the daily recap names the night get_recap_night gave it), else
+        the newest night in the nightly ledger.
 
-        Stored periods once ESPN has rolled that night over. Before then the
-        stored periods end the night before, so while the live overlay is that
-        night with every game final, its moves come from it (official
-        standings through the night before against the same plus the night);
-        and in the minutes after the rollover, before anything wrote the new
-        snapshot, the snapshot is synced first. Failing both it is the stored
-        periods, as before."""
+        Stored periods once ESPN has rolled that night over; when ESPN has
+        already moved past it, the stored pair that ends at that night, not a
+        later night's (the riser and faller of the night on the poster). Before the
+        rollover the stored periods end the night before, so while the live
+        overlay is that night with every game final, its moves come from it
+        (official standings through the night before against the same plus
+        the night); and in the minutes after the rollover, before anything
+        wrote the new snapshot, the snapshot is synced first. Failing both it
+        is the stored periods, as before."""
         provider = DataProvider()
-        night = None
-        try:
-            run = await self._latest_nightly_run()
-            night = run.get('game_date') if run else None
-            if isinstance(night, str):
-                night = date.fromisoformat(night)
-        except Exception as e:
-            logger.warning(f"Settled rank changes: nightly ledger unavailable: {type(e).__name__}: {e}")
+        if night is None:
+            try:
+                run = await self._latest_nightly_run()
+                night = run.get('game_date') if run else None
+                if isinstance(night, str):
+                    night = date.fromisoformat(night)
+            except Exception as e:
+                logger.warning(f"Settled rank changes: nightly ledger unavailable: {type(e).__name__}: {e}")
         if night is not None:
             state = await provider.get_live_state(include_finals=True)
             if tonight_changes.is_finished_night(state, night):
@@ -261,7 +266,13 @@ class TodayService:
                 if moves is not None:
                     return moves
         changes = await self._stored_rank_changes(mode)
-        if night is not None and (changes.latest_period or 0) < tonight_changes.period_of(night):
+        if night is None:
+            return changes
+        period = tonight_changes.period_of(night)
+        if (changes.latest_period or 0) > period:
+            # ESPN is past the recap's night: the latest pair is a later night's.
+            return await self._stored_rank_changes(mode, through=period)
+        if (changes.latest_period or 0) < period:
             if await provider.sync_db_now():
                 changes = await self._stored_rank_changes(mode)
         return changes
@@ -271,16 +282,105 @@ class TodayService:
             'nightly_run', self.db_service.get_latest_model_nightly_run, (data_generation.NIGHTLY,),
         )
 
-    async def _stored_rank_changes(self, mode: str) -> RankChanges:
+    async def get_recap_night(self) -> RecapNight:
+        """The night the daily recap is about: the newest night whose every
+        part is in, so the poster never mixes a finished night with one still
+        being written. A night is ready when
+
+          * it is in the nightly ledger: every game of it was final and its
+            box scores are stored (the nightly records nothing before that);
+          * it had no games, or its Boom or Bust is scored (the nightly writes
+            the ledger row first and scores the surprises after it);
+          * the standings hold it, which the night's ranking and its biggest
+            riser and faller are read from: ESPN's stored standings reach the
+            night, or the live overlay is that night with every game final.
+
+        Until the newest ledger night is ready the recap stays on the night
+        before it. ``newest`` is the newest ledger night either way, so the
+        page can say a newer night is still being finished."""
+        newest = await self._latest_nightly_run()
+        run = await self._recap_night_run()
+        if run is not None and not await self._standings_hold_safely(run):
+            logger.info(f"Daily recap: standings don't hold {run.get('game_date')} yet; "
+                        f"the recap stays on the night before it")
+            run = await self._recap_night_run(before=run['game_date'])
+        return RecapNight(night=self._nightly_run_model(run), newest=self._nightly_run_model(newest))
+
+    async def _recap_night_run(self, before: Optional[date] = None) -> Optional[dict]:
+        """The ledger row of the newest night that is in and, when it had
+        games, has its Boom or Bust scored (with SURPRISE_NIGHTLY_ENABLED off,
+        the ledger row alone); ``before`` only nights before that date.
+
+        Usually the newest ledger row, and then no other read is made. While
+        the newest night is still being scored the answer is not cached, so
+        it moves on as soon as the night's last write lands, even one made by
+        another process (a backfill run by hand)."""
+        require = settings.surprise_nightly_enabled
+        if before is not None:
+            return await _cached_db_read(
+                ('recap_night', before),
+                lambda: self.db_service.get_latest_recap_ready_run(require, before=before),
+                (data_generation.NIGHTLY,),
+            )
+        latest = await self._latest_nightly_run()
+        if not latest or latest.get('game_date') is None:
+            return None
+        if str(latest.get('status') or '') == 'no_games' or not require:
+            return latest
+        newest = latest['game_date']
         return await _cached_db_read(
-            ('rank_changes', mode), lambda: self._read_rank_changes(mode), (data_generation.STANDINGS,),
+            'recap_night',
+            lambda: self.db_service.get_latest_recap_ready_run(require),
+            (data_generation.NIGHTLY,),
+            keep=lambda run: bool(run) and run.get('game_date') == newest,
+        )
+
+    async def _standings_hold_safely(self, run: dict) -> bool:
+        try:
+            return await self._standings_hold(run)
+        except Exception as e:
+            logger.warning(f"Daily recap: standings check failed, keeping {run.get('game_date')}: "
+                           f"{type(e).__name__}: {e}")
+            return True
+
+    async def _standings_hold(self, run: dict) -> bool:
+        """Whether the recap can read ``run``'s night from the standings: the
+        night's ranking and its riser and faller, the same sources
+        _settled_rank_changes and the settled date range use. A night without
+        games has nothing to read. An unreadable store says yes: the night is
+        not held back for a database error, as before."""
+        if str(run.get('status') or '') == 'no_games':
+            return True
+        night = run['game_date']
+        if isinstance(night, str):
+            night = date.fromisoformat(night)
+        period = tonight_changes.period_of(night)
+        stored = await self._stored_rank_changes('averages')
+        if stored.latest_period is None or stored.latest_period >= period:
+            return True
+        provider = DataProvider()
+        if tonight_changes.is_finished_night(await provider.get_live_state(include_finals=True), night):
+            return True
+        # ESPN may have rolled the night over minutes ago, before anything
+        # wrote it: the same sync the recap's own reads would run.
+        if await provider.sync_db_now():
+            stored = await self._stored_rank_changes('averages')
+            return stored.latest_period is None or stored.latest_period >= period
+        return False
+
+    async def _stored_rank_changes(self, mode: str, through: Optional[int] = None) -> RankChanges:
+        """The two latest stored periods' moves; ``through`` the two latest at
+        or below that scoring period (the recap's night once ESPN is past it)."""
+        key = ('rank_changes', mode) if through is None else ('rank_changes', mode, through)
+        return await _cached_db_read(
+            key, lambda: self._read_rank_changes(mode, through), (data_generation.STANDINGS,),
             keep=lambda changes: changes.latest_period is not None,
         )
 
-    async def _read_rank_changes(self, mode: str) -> RankChanges:
+    async def _read_rank_changes(self, mode: str, through: Optional[int] = None) -> RankChanges:
         table = 'team_rankings_totals' if mode == 'totals' else 'team_rankings_averages'
         rows = await self.db_service.get_latest_two_periods_rankings(
-            settings.league_id, settings.season_id, table
+            settings.league_id, settings.season_id, table, through_period=through,
         )
         periods = sorted({int(r['scoring_period_id']) for r in rows})
         snapshot_rows = await self.db_service.get_team_snapshots_for_periods(
@@ -424,7 +524,10 @@ class TodayService:
         return health
 
     async def _get_last_nightly(self) -> Optional[NightlyRun]:
-        run = await self._latest_nightly_run()
+        return self._nightly_run_model(await self._latest_nightly_run())
+
+    @staticmethod
+    def _nightly_run_model(run: Optional[dict]) -> Optional[NightlyRun]:
         if not run or run.get('game_date') is None:
             return None
         return NightlyRun(

@@ -162,6 +162,16 @@ class NightlyRun(BaseModel):
     status: str = ''
 
 
+class RecapNight(BaseModel):
+    """The daily recap's night (GET /league/recap-night)."""
+    # The newest night with every part in: its games, its Boom or Bust and the
+    # standings with it. None before the first night is.
+    night: Optional[NightlyRun] = None
+    # The newest night in the nightly ledger. Newer than ``night`` while that
+    # night is still being finished.
+    newest: Optional[NightlyRun] = None
+
+
 class TodayHub(LiveAware):
     slate_date: Optional[date] = None
     games_count: int = 0
