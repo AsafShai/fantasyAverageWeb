@@ -49,6 +49,19 @@ def test_skips_games_not_played_or_without_a_score(payload):
     assert parse_team_results({"events": [upcoming, no_score]}, CLE) == []
 
 
+def test_skips_the_nba_cup_final(payload):
+    # ESPN lists the Cup final among a team's regular-season games, but it is
+    # not in the NBA standings, so it must not change the team's record.
+    event = payload["events"][0]
+    final = json.loads(json.dumps(event))
+    final["id"] = "401909456"
+    final["competitions"][0]["notes"] = [{"type": "event", "headline": "NBA Cup Championship"}]
+    semi = json.loads(json.dumps(event))
+    semi["competitions"][0]["notes"] = [{"type": "event", "headline": "NBA Cup - Semifinals"}]
+    results = parse_team_results({"events": [final, semi]}, CLE)
+    assert [r["game_id"] for r in results] == [event["id"]]
+
+
 def test_reads_plain_string_scores(payload):
     event = json.loads(json.dumps(payload["events"][0]))
     for competitor in event["competitions"][0]["competitors"]:

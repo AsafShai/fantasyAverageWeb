@@ -170,6 +170,9 @@ async def slate_values(day: date) -> dict:
 
     board = await scoreboard_for(day)
     games = board["games"]
+    # The NBA Cup final is on the scoreboard but not in fantasy scoring: its
+    # lines are no fantasy team's night and stay out of the slate's values.
+    games = [game for game in games if game.get("counts", True)]
     started = [game for game in games if game["status"] != "scheduled"]
     boxes = await asyncio.gather(*(boxscore_for(game["game_id"]) for game in started), return_exceptions=True)
 

@@ -150,6 +150,24 @@ def test_scoreboard_orders_away_first_and_hides_scheduled_scores():
     assert scheduled["away"]["score"] is None
     assert scheduled["broadcast"] == "NBA TV"
     assert scheduled["home"]["color"] == "002B5C"
+    assert live["counts"] is True and scheduled["counts"] is True
+
+
+def test_scoreboard_flags_the_nba_cup_final_as_not_counting():
+    payload = {"events": [{
+        "id": "401909456",
+        "date": "2026-12-12T01:00Z",
+        "status": {"type": {"state": "pre", "shortDetail": "8:00 PM EST"}},
+        "competitions": [{
+            "notes": [{"type": "event", "headline": "NBA Cup Championship"}],
+            "competitors": [
+                _team("24", "SA", "San Antonio Spurs", "Spurs", "away"),
+                _team("2", "BOS", "Boston Celtics", "Celtics", "home"),
+            ],
+        }],
+    }]}
+    board = parse_scoreboard(payload, date(2026, 12, 11))
+    assert board["games"][0]["counts"] is False
 
 
 def test_boxscore_splits_lineup_and_labels_overtime():
