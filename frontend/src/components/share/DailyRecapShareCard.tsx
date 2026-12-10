@@ -1,8 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { familyName, zChipStyle } from './recapStarters'
 import type { DailyRecap, RecapMove, RecapPlayer, RecapStat, RecapSurpriseSide, RecapTeam } from '../../utils/dailyRecap'
 import { placesMoved, signedPoints } from '../../utils/dailyRecap'
 import { signedZ } from '../boxScores/linesOfTheNightFormat'
-import { getTextColor, zScoreHeatColor } from '../../utils/colorUtils'
 import './ShareCard.css'
 import './DailyRecapShareCard.css'
 
@@ -41,6 +41,8 @@ function signedValue(value: string): number {
 
 /** Night Z with a true minus, like every other negative on the poster. */
 function signedNight(z: number): string {
+  // A night that rounds to zero is "0.00", never "−0.00".
+  if (Number(Math.abs(z).toFixed(2)) === 0) return '0.00'
   return signedZ(z).replace('-', '−')
 }
 
@@ -96,15 +98,6 @@ function Strip({ stats, variant, signed = false }: { stats: RecapStat[]; variant
   )
 }
 
-const Z_CAP = 2.5
-
-/** Heatmap chip for a game Z: dark red at −2.5, white at 0, green at +2.5. */
-function zChipStyle(z: number): CSSProperties {
-  const clamped = Math.max(-Z_CAP, Math.min(Z_CAP, z))
-  const normalized = (clamped + Z_CAP) / (2 * Z_CAP)
-  return { backgroundColor: zScoreHeatColor(z), color: getTextColor(normalized) }
-}
-
 function TeamHalf({ side, team, empty }: { side: 'best' | 'worst'; team: RecapTeam | null; empty: string }) {
   const best = side === 'best'
   const id = (
@@ -129,7 +122,7 @@ function TeamHalf({ side, team, empty }: { side: 'best' | 'worst'; team: RecapTe
           {team.starters.map((starter, index) => (
             <li key={`${starter.id}-${index}`}>
               <img className="drc-avatar" src={headshot(starter.id)} alt="" />
-              <span className="drc-starter-name">{starter.name}</span>
+              <span className="drc-starter-name">{familyName(starter.name)}</span>
               <span className="drc-z" style={zChipStyle(starter.z)}>{signedNight(starter.z)}</span>
             </li>
           ))}

@@ -63,7 +63,7 @@
 .drc-half { padding: 26px 40px 22px 44px; display: grid; grid-template-rows: subgrid; grid-row: span 3; align-content: start; color: #ffffff; }
 .drc-half--worst { padding: 26px 44px 22px 76px; color: var(--drc-paper); text-align: right; }
 .drc-half--best .drc-empty { color: #ffffff; }
-.drc-half-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center; }
+.drc-half-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; }
 .drc-half--worst .drc-half-top { grid-template-columns: auto minmax(0, 1fr); }
 .drc-half-id { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .drc-half--worst .drc-half-id { align-items: flex-end; }
@@ -75,16 +75,19 @@
 .drc-half .drc-total { font-size: 96px; }
 .drc-half--worst .drc-total { color: var(--drc-down-fill); }
 .drc-units { display: flex; flex-direction: column; gap: 2px; padding-bottom: 14px; text-align: left; font-size: 21px; font-weight: 700; letter-spacing: 0.12em; white-space: nowrap; }
-.drc-half .drc-units { padding-bottom: 8px; font-size: 18px; }
+.drc-half .drc-units { padding-bottom: 10px; font-size: 16px; letter-spacing: 0.1em; }
+.drc-half .drc-units span { text-transform: uppercase; }
+.drc-half--best .drc-units span + span { opacity: 0.8; }
 .drc-units span:first-child { text-transform: uppercase; }
 .drc-half--worst .drc-units { color: var(--drc-mute); }
 /* Starters wrap, so ten of them stay two rows instead of a tall stack. */
-.drc-starters { list-style: none; margin: 0; padding: 12px 0 0; border-top: 2px solid rgba(255, 255, 255, 0.6); display: flex; flex-wrap: wrap; gap: 12px 8px; justify-content: flex-start; }
+.drc-starters { list-style: none; margin: 0; padding: 16px 0 0; border-top: 2px solid rgba(255, 255, 255, 0.45); display: flex; flex-wrap: wrap; gap: 14px 10px; justify-content: flex-start; }
 .drc-half--worst .drc-starters { border-top-color: #4b5563; justify-content: flex-end; }
-.drc-starters li { width: 112px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
-.drc-starters .drc-avatar { width: 56px; height: 56px; flex-shrink: 0; }
-.drc-starter-name { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; line-height: 18px; }
-.drc-z { width: 100%; min-width: 0; padding: 3px 4px; border-radius: 6px; text-align: center; font-size: 18px; font-weight: 800; line-height: 22px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drc-starters li { width: 114px; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+/* The photo on a light veil of the poster's ink: the band's color shows through it. */
+.drc-starters .drc-avatar { width: 64px; height: 64px; flex-shrink: 0; background: rgba(11, 17, 32, 0.22); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3); }
+.drc-starter-name { width: 100%; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 600; line-height: 20px; }
+.drc-z { width: 100%; min-width: 0; margin-top: 5px; padding: 5px 4px 4px; box-sizing: border-box; text-align: center; font-family: var(--drc-display); font-size: 22px; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }
 
 /* A row of label over value: categories, deltas and box lines all use it. */
 .drc-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); white-space: nowrap; }
@@ -168,8 +171,10 @@
 .drc-panel--paper .drc-score span { background: var(--drc-ink); font-size: 32px; padding: 5px 9px; }
 
 .drc-hero { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; column-gap: 16px; align-items: center; min-height: 120px; }
-.drc-hero-face { position: relative; width: 120px; height: 120px; background: linear-gradient(135deg, var(--drc-brand-stops)); }
-.drc-panel--paper .drc-hero-face { background: var(--drc-ink); }
+/* Photos are ESPN's cutouts and stand on the panel itself, no box behind
+   them: a rule under the square ones is what they stand on. */
+.drc-hero-face { position: relative; width: 120px; height: 120px; border-bottom: 4px solid var(--drc-brand-hi); box-sizing: border-box; }
+.drc-panel--paper .drc-hero-face { border-bottom-color: var(--drc-ink); }
 .drc-hero-face img, .drc-face img, .drc-solo-face { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
 .drc-hero-n { position: absolute; top: 0; left: 0; width: 36px; height: 36px; background: var(--drc-ink); color: var(--drc-paper); font-family: var(--drc-display); font-size: 24px; line-height: 36px; text-align: center; }
 .drc-panel--paper .drc-hero-n { background: var(--drc-brand); color: #ffffff; }
@@ -185,8 +190,8 @@
 .drc-strip--hero + .drc-row { margin-top: 12px; }
 .drc-row-top { display: grid; grid-template-columns: 26px 64px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 74px; }
 .drc-n { font-family: var(--drc-display); font-size: 26px; color: var(--drc-mute); text-align: center; }
-.drc-avatar { display: block; width: 64px; height: 64px; border-radius: 50%; background: var(--drc-strip); object-fit: cover; object-position: top center; }
-.drc-panel--paper .drc-avatar { background: #d1d5db; }
+.drc-avatar { display: block; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, 0.06); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16); object-fit: cover; object-position: top center; }
+.drc-panel--paper .drc-avatar { background: rgba(11, 17, 32, 0.05); box-shadow: 0 0 0 2px rgba(11, 17, 32, 0.16); }
 
 /* Worst starter and best bench */
 .drc-solo { background: var(--drc-panel); display: flex; flex-direction: column; }
@@ -195,7 +200,7 @@
 .drc-solo-head .drc-kicker { font-size: 18px; letter-spacing: 0.12em; }
 .drc-solo-body { padding: 16px 20px 14px; display: flex; flex-direction: column; gap: 12px; }
 .drc-solo-top { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
-.drc-solo-face { width: 96px; height: 96px; background: var(--drc-strip); }
+.drc-solo-face { width: 96px; height: 96px; border-bottom: 3px solid var(--drc-line); box-sizing: border-box; }
 .drc-solo .drc-who { gap: 6px; }
 .drc-solo .drc-name { font-size: 36px; }
 .drc-solo .drc-meta { font-size: 18px; line-height: 22px; font-weight: 600; }
@@ -226,7 +231,7 @@
 .drc-brow { display: flex; flex-direction: column; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--drc-line); }
 .drc-band + .drc-brow { border-top: 0; }
 .drc-brow-top { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; column-gap: 14px; align-items: center; min-height: 80px; }
-.drc-face { width: 80px; height: 80px; background: var(--drc-tone); }
+.drc-face { width: 80px; height: 80px; border-bottom: 3px solid var(--drc-tone); box-sizing: border-box; }
 .drc-brow .drc-name { font-size: 32px; }
 .drc-brow .drc-score { gap: 4px; }
 .drc-brow .drc-score span { background: var(--drc-tone); color: var(--drc-ink); font-size: 40px; padding: 7px 12px; }

@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DailyRecap } from '../../../utils/dailyRecap'
-import { zScoreHeatColor } from '../../../utils/colorUtils'
 import { DailyRecapLoadingCard, DailyRecapShareCard } from '../DailyRecapShareCard'
+import { familyName, zChipStyle } from '../recapStarters'
 
 const line = [
   { label: 'MIN', value: '36' }, { label: 'FG', value: '12-20' }, { label: '3PT', value: '4-8' },
@@ -115,16 +115,22 @@ describe('DailyRecapShareCard', () => {
 
     const [best, worst, rise, fall, lines, freeAgents, started, benched, boom, bust] = tiles
     expect(best).toHaveTextContent('Beta Squad')
-    expect(best).toHaveTextContent('Donovan Mitchell')
+    // Under a photo, the family name.
+    expect(best.querySelector('.drc-starter-name')).toHaveTextContent(/^Mitchell$/)
     expect(best.querySelector('.drc-starters img')).toHaveAttribute('src', expect.stringContaining('/1.png'))
     expect(worst.querySelector('.drc-starters img')).toHaveAttribute('src', expect.stringContaining('/9.png'))
     expect(best.querySelector('.drc-total')).toHaveTextContent('+1.20')
     expect(best).toHaveTextContent('Avg Z')
     const mitchell = best.querySelector('.drc-z')
     expect(mitchell).toHaveTextContent('+2.41')
-    expect(mitchell).toHaveStyle({ backgroundColor: zScoreHeatColor(2.41), color: 'rgb(255, 255, 255)' })
+    // The poster's green, nearly full at +2.41, with the number in ink.
+    expect(mitchell).toHaveStyle({ ...zChipStyle(2.41) })
+    expect(zChipStyle(2.5)).toEqual({ backgroundColor: 'rgb(74, 222, 128)', color: 'rgb(11, 17, 32)' })
+    expect(zChipStyle(-2.5)).toEqual({ backgroundColor: 'rgb(239, 68, 68)', color: 'rgb(255, 255, 255)' })
+    expect(zChipStyle(0)).toEqual({ backgroundColor: 'rgb(11, 17, 32)', color: 'rgb(255, 255, 255)' })
+    expect(familyName('Trey Murphy III')).toBe('Murphy III')
     expect(worst.querySelector('.drc-total')).toHaveTextContent('−1.10')
-    expect(worst).toHaveTextContent('Cold Night')
+    expect(worst.querySelector('.drc-starter-name')).toHaveTextContent(/^Night$/)
 
     expect(rise.querySelector('.drc-team')).toHaveTextContent('Beta Squad')
     expect(rise.querySelector('.drc-delta')).toHaveTextContent('+4')
