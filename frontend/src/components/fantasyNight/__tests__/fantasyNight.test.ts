@@ -157,6 +157,45 @@ describe('stat cells', () => {
   })
 })
 
+describe('category weights', () => {
+  // Half the league at 10 points and 4 boards a game, half at 20 and 8:
+  // points are mean 15, spread 5; boards mean 6, spread 2.
+  const seasonTwo = (name: string, high: boolean, gp = 10): Player => {
+    const pts = high ? 20 : 10
+    const reb = high ? 8 : 4
+    return {
+      player_name: name, pro_team: 'LAL', positions: ['G'], team_id: 0, status: 'FREEAGENT',
+      stats: { pts: pts * gp, reb: reb * gp, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, fg_percentage: 0, ft_percentage: 0, three_pm: 0, minutes: 30 * gp, gp, stats: { PTS: pts * gp, REB: reb * gp } },
+    }
+  }
+  const season = Array.from({ length: 300 }, (_, i) => seasonTwo(`s${i}`, i % 2 === 1))
+  // a: PTS +3, REB 0. d: PTS 0, REB +2.
+  const values = slate([
+    line('a', { MIN: 30, PTS: 30, REB: 6 }),
+    line('d', { MIN: 30, PTS: 15, REB: 10 }, two),
+  ], ['PTS', 'REB'])
+
+  const avgs = (weights?: Record<string, number>) =>
+    buildFantasyNight(values, season, TEAMS, weights).teams.map(team => [team.name, team.rank, team.avg])
+
+  it('scores each category Z times its weight, over the category count', () => {
+    expect(avgs()).toEqual([['Team One', 1, 1.5], ['Team Two', 2, 1]])
+    expect(avgs({ PTS: 1, REB: 1 })).toEqual(avgs())
+    expect(avgs({ PTS: 0, REB: 1 })).toEqual([['Team Two', 1, 1], ['Team One', 2, 0]])
+    expect(avgs({ PTS: 1, REB: 2 })).toEqual([['Team Two', 1, 2], ['Team One', 2, 1.5]])
+  })
+
+  it('counts a category the weights leave out at 1', () => {
+    expect(avgs({ REB: 2 })).toEqual(avgs({ PTS: 1, REB: 2 }))
+  })
+
+  it('keeps each stat cell on its own Z and carries its weight', () => {
+    const player = buildFantasyNight(values, season, TEAMS, { PTS: 0, REB: 1.5 }).teams[1].starters[0]
+    expect(player.stats.map(c => [c.category, c.z, c.weight])).toEqual([['REB', 0, 1.5], ['PTS', 3, 0]])
+    expect(player.z).toBe(0)
+  })
+})
+
 describe('visibleTeams', () => {
   const night = buildFantasyNight(slate([
     line('a', { MIN: 30, PTS: 30 }),

@@ -24,6 +24,10 @@ interface MobileFantasyNightProps {
   myTeamId: number | null
   share: ReactNode
   summary: ReactNode
+  /** The category weights panel, or null on a night with nothing played. */
+  weights: ReactNode
+  /** Added to the lede when the weights are not even. */
+  ledeWeights: string
   body: ReactNode
 }
 
@@ -74,13 +78,14 @@ function TeamSheet({ options, hidden, onChange, myTeamId }: { options: NightTeam
 
 /**
  * Fantasy Night on a phone: All players / Starters only on top, the date
- * stepper, the team filter, then the same team cards as the desktop page.
+ * stepper, the team filter and category weights, then the same team cards as
+ * the desktop page.
  * Data, URL and filters stay in pages/FantasyNight.
  */
 export default function MobileFantasyNight(props: MobileFantasyNightProps) {
   const {
     date, dateLabel, min, max, prevDate, nextDate, showLastNight, onGoTo, onLastNight,
-    startersOnly, onStartersOnly, teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, body,
+    startersOnly, onStartersOnly, teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, weights, ledeWeights, body,
   } = props
   return (
     <div className="mr-root mr-nba mr-fn" data-testid="mobile-fantasy-night">
@@ -89,7 +94,7 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
           <h1 className="mr-nba-title">Fantasy Night</h1>
           {share}
         </div>
-        <p className="mr-nba-lede">Every fantasy team that played, and each player’s Night Z: the average of the category Z’s under each stat.</p>
+        <p className="mr-nba-lede">Every fantasy team that played, and each player’s Night Z: the average of the category Z’s under each stat{ledeWeights}.</p>
       </div>
 
       <Segmented
@@ -108,6 +113,7 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
       </div>
 
       <TeamSheet options={teamOptions} hidden={hiddenTeams} onChange={onHiddenTeams} myTeamId={myTeamId} />
+      {weights}
 
       <FantasyNightLegend className="mr-fn-legend" />
       {summary}

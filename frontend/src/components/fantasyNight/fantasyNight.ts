@@ -1,7 +1,7 @@
 import type { Player, Team } from '../../types/api'
 import type { SlateLine, SlateValues } from '../../types/boxScore'
 import { orderCategories } from '../../utils/statOrder'
-import { CATEGORY_LABELS } from '../../utils/playerRankings'
+import { CATEGORY_LABELS, type ScoreExplanation } from '../../utils/playerRankings'
 import { explainGameLine, slateReferencePool } from '../boxScores/slateValues'
 import { fantasyLineupState, type FantasyLineupState } from '../boxScores/fantasyLineupMark'
 
@@ -15,15 +15,18 @@ export interface NightStatCell {
   sub: string | null
   /** Nothing to show: no attempts, or a count of zero. Drawn in grey. */
   empty: boolean
-  /** The category's Z against the season pool; their mean is the Night Z. */
+  /** The category's own Z against the season pool, before its weight. */
   z: number | null
+  /** The category's weight in the Night Z: 1 by default, 0 when punted. */
+  weight: number
 }
 
 export type NightLineup = FantasyLineupState | 'unknown'
 
 export interface NightPlayer {
   line: SlateLine
-  /** Night Z: the mean of the category Z's, the number Box Scores gives the line. */
+  /** Night Z: the mean of the category Z's, each times its weight. With every
+   * weight at 1 it is the number Box Scores gives the line. */
   z: number
   lineup: NightLineup
   minutes: number
@@ -83,7 +86,23 @@ function madeAttempts(text: string | undefined): [number, number] {
   return [Number.isFinite(made) ? made : 0, Number.isFinite(attempts) ? attempts : 0]
 }
 
-function statCell(line: SlateLine, category: string, z: number | null): NightStatCell {
+/** Category weights for the Night Z: a category the record leaves out counts at 1. */
+export type NightWeights = Readonly<Record<string, number>>
+
+function weightOf(weights: NightWeights | undefined, category: string): number {
+  return weights?.[category] ?? 1
+}
+
+/**
+ * The line's Night Z under the weights: each category Z times its weight, over
+ * the number of categories, as Player Rankings scores a player.
+ */
+function weightedNightZ(explained: ScoreExplanation, weights: NightWeights | undefined): number {
+  if (!weights || explained.categories.length === 0) return explained.totalZ
+  return explained.categories.reduce((sum, c) => sum + c.z * weightOf(weights, c.category), 0) / explained.categories.length
+}
+
+function statCell(line: SlateLine, category: string, z: number | null, weight: number): NightStatCell {
   const label = CATEGORY_LABELS[category] ?? category
   const source = PERCENT_SOURCE[category]
   if (source) {
@@ -95,6 +114,7 @@ function statCell(line: SlateLine, category: string, z: number | null): NightSta
       sub: `${made}-${attempts}`,
       empty: attempts === 0,
       z,
+      weight,
     }
   }
   const raw = line.stats[category] ?? 0
@@ -105,6 +125,7 @@ function statCell(line: SlateLine, category: string, z: number | null): NightSta
     sub: category === '3PM' ? line.fg3 || null : null,
     empty: raw === 0,
     z,
+    weight,
   }
 }
 
@@ -140,8 +161,12 @@ function teamResolver(teams: Team[]) {
  * The night by fantasy team: every rostered player who logged minutes, with
  * the Night Z the Box Scores page gives the line and its category Z's, and the
  * teams ranked by the mean Night Z of the players they started.
+ *
+ * `weights` are the Player Rankings category weights: the Night Z, the team
+ * averages and the ranks follow them, and each stat keeps its own Z. Left
+ * out, every category counts at 1.
  */
-export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], teams: Team[]): FantasyNightBoard {
+export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], teams: Team[], weights?: NightWeights): FantasyNightBoard {
   const categories = orderCategories(values.categories)
   const pool = slateReferencePool(values, seasonPlayers)
   const resolve = teamResolver(teams)
@@ -156,10 +181,10 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
     const zOf = new Map(explained?.categories.map(c => [c.category, c.z]) ?? [])
     const player: NightPlayer = {
       line,
-      z: explained?.totalZ ?? 0,
+      z: explained ? weightedNightZ(explained, weights) : 0,
       lineup: lineupOf(line),
       minutes,
-      stats: categories.map(category => statCell(line, category, zOf.get(category) ?? null)),
+      stats: categories.map(category => statCell(line, category, zOf.get(category) ?? null, weightOf(weights, category))),
     }
     const ref = resolve(line)
     const group = groups.get(ref.key) ?? { ref, players: [] }

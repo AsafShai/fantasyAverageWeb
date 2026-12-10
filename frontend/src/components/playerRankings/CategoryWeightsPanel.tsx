@@ -1,12 +1,12 @@
-import { useState } from 'react'
-import { WeightSliders } from '../../../components/playerRankings/WeightSliders'
+import { useState, type ReactNode } from 'react'
+import { WeightSliders } from './WeightSliders'
 import {
   CATEGORY_LABELS,
   effectiveRankingWeights,
   weightsDifferFromEven,
   type RankingCategory,
-} from '../../../utils/playerRankings'
-import { orderCategories } from '../../../utils/statOrder'
+} from '../../utils/playerRankings'
+import { orderCategories } from '../../utils/statOrder'
 
 function weightSummary(categories: RankingCategory[], weights: Record<RankingCategory, number>): string {
   const changed = categories.filter(cat => (weights[cat] ?? 1) !== 1)
@@ -21,19 +21,22 @@ function weightSummary(categories: RankingCategory[], weights: Record<RankingCat
 }
 
 /**
- * The Player Rankings weight sliders, on the trade page. Collapsed while every
- * category is 1 so the comparison stays in view; open when a build is already
- * saved. The choice is the same record Player Rankings stores.
+ * The Player Rankings weight sliders, on another page (Trade, Fantasy Night).
+ * Collapsed while every category is 1 so the page stays in view; open when a
+ * build is already saved. The choice is the same record Player Rankings stores.
+ * `note` says what on the page follows the sliders.
  */
-export function TradeCategoryWeights({
+export function CategoryWeightsPanel({
   categories,
   weights,
   onChange,
+  note,
   className = '',
 }: {
   categories: RankingCategory[]
   weights: Record<RankingCategory, number>
   onChange: (weights: Record<RankingCategory, number>) => void
+  note: ReactNode
   className?: string
 }) {
   const ordered = orderCategories(categories)
@@ -85,9 +88,7 @@ export function TradeCategoryWeights({
       </button>
       {shown && (
         <div className="space-y-3 border-t border-gray-100 px-3 py-3 dark:border-gray-700">
-          <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-            Same sliders as Player Rankings, saved together. Rank and total Z on this page follow them. Set a category to 0 to punt it. Each category row keeps its own Z.
-          </p>
+          <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">{note}</p>
           <WeightSliders
             key={`${ordered.join(',')}:${resetKey}`}
             categories={ordered}

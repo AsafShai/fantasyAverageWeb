@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import ErrorMessage from '../components/ErrorMessage'
+import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { FantasyNightLegend, FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
 import { StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
@@ -21,6 +22,7 @@ import {
 } from '../store/api/fantasyApi'
 import type { BoxScoreGame } from '../types/boxScore'
 import { getErrorMessage } from '../utils/errorMessage'
+import { DEFAULT_CATEGORIES, weightsDifferFromEven, type RankingCategory } from '../utils/playerRankings'
 import { addDays, easternToday, nbaSlateToday } from '../utils/slateWindow'
 
 function formatNightLabel(iso: string): string {
@@ -49,6 +51,11 @@ function leadWithMine(options: NightTeamRef[], myTeamId: number | null): NightTe
   return mine.length ? [...mine, ...options.filter(option => option.teamId !== myTeamId)] : options
 }
 
+const EVEN_WEIGHTS = Object.fromEntries(DEFAULT_CATEGORIES.map(cat => [cat, 1])) as Record<RankingCategory, number>
+const NO_CATEGORIES: string[] = []
+
+const WEIGHTS_NOTE = 'Same sliders as Player Rankings, saved together. Night Z, the starters’ averages and the ranks on this page follow them; each stat keeps its own Z. Set a category to 0 to punt it. The share image stays on equal weights.'
+
 const EMPTY_BOX = 'rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400'
 
 const NAV_BUTTON = 'grid h-10 w-10 place-items-center rounded-lg border border-gray-200 bg-white text-lg text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:disabled:text-gray-600 dark:disabled:hover:bg-gray-900'
@@ -67,6 +74,8 @@ export default function FantasyNight() {
   const mobileRedesign = useMobileRedesign()
   const [startersOnly, setStartersOnly] = usePersistedState('fantasyNight.startersOnly', false)
   const [hiddenTeams, setHiddenTeams] = usePersistedState<string[]>('fantasyNight.hiddenTeams', [])
+  // The Player Rankings category weights, the record Trade also reads.
+  const [savedWeights, setSavedWeights] = usePersistedState<Record<RankingCategory, number>>('playerRankings.weights', EVEN_WEIGHTS)
 
   const season = useGetNbaSeasonWindowQuery()
   const seasonStart = season.data?.start
@@ -90,12 +99,27 @@ export default function FantasyNight() {
   const teamsList = useGetTeamsListQuery()
   const teamsSettled = teamsList.data != null || teamsList.isError
 
+  // The league's categories, from the season list until the night's arrive,
+  // so the weights stay in place while another night loads.
+  const weightCategories = values?.categories ?? seasonList.data?.categories ?? NO_CATEGORIES
+  const weighted = weightsDifferFromEven(weightCategories, savedWeights)
+  const pageWeights = weighted ? savedWeights : undefined
+
   const night = useMemo(
-    () => (values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? []) : null),
-    [values, seasonPlayers, teamsSettled, teamsList.data],
+    () => (values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? [], pageWeights) : null),
+    [values, seasonPlayers, teamsSettled, teamsList.data, pageWeights],
+  )
+  // The share image stays on equal weights; the page follows the sliders.
+  const evenNight = useMemo(
+    () => (pageWeights && values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? []) : night),
+    [pageWeights, values, seasonPlayers, teamsSettled, teamsList.data, night],
   )
   const teamOptions = useMemo(() => leadWithMine(night?.allTeams ?? [], myTeamId), [night, myTeamId])
   const shown = useMemo(() => (night ? visibleTeams(night, hiddenTeams, startersOnly) : []), [night, hiddenTeams, startersOnly])
+  const shareTeams = useMemo(
+    () => (evenNight === night ? shown : evenNight ? visibleTeams(evenNight, hiddenTeams, startersOnly) : []),
+    [evenNight, night, shown, hiddenTeams, startersOnly],
+  )
   const filterActive = teamOptions.some(option => hiddenTeams.includes(option.key))
   const idle = night?.idle.filter(team => !hiddenTeams.includes(team.key)) ?? []
   const playedHidden = night ? night.teams.filter(team => hiddenTeams.includes(team.key)).length : 0
@@ -137,15 +161,18 @@ export default function FantasyNight() {
       sheet={mobileRedesign}
       highlightOption
       pending={!night || !posterFonts}
-      contentKey={[posterFonts ? 'type' : 'no-type', date, startersOnly, shown.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
-      shareText={night ? fantasyNightMessage(label, shown, `${window.location.origin}/fantasy-night?date=${date}`) : undefined}
+      contentKey={[posterFonts ? 'type' : 'no-type', date, startersOnly, shareTeams.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
+      shareText={evenNight ? fantasyNightMessage(label, shareTeams, `${window.location.origin}/fantasy-night?date=${date}`) : undefined}
+      notice={weighted ? (
+        <p className="text-xs text-gray-500 dark:text-gray-400">The image ranks with equal weights, not your category weights.</p>
+      ) : undefined}
       renderCard={({ dark, highlightMyTeam }) => (
         <FantasyNightPoster
           onFonts={onPosterFonts}
           dark={dark}
           dateLabel={label}
           games={gameCount}
-          teams={shown}
+          teams={shareTeams}
           rankedCount={night?.rankedCount ?? 0}
           leagueTeamCount={leagueTeamCount}
           startersOnly={startersOnly}
@@ -155,6 +182,17 @@ export default function FantasyNight() {
       )}
     />
   )
+
+  // Hidden on a night with nothing played yet; kept while a night loads.
+  const weightsPanel = !games || started ? (
+    <CategoryWeightsPanel
+      categories={weightCategories}
+      weights={savedWeights}
+      onChange={setSavedWeights}
+      note={WEIGHTS_NOTE}
+    />
+  ) : null
+  const ledeWeights = weighted ? ', each times your category weight' : ''
 
   let body: ReactNode
   if (board.isError) {
@@ -226,6 +264,8 @@ export default function FantasyNight() {
         myTeamId={myTeamId}
         share={share}
         summary={summary}
+        weights={weightsPanel}
+        ledeWeights={ledeWeights}
         body={body}
       />
     )
@@ -239,7 +279,7 @@ export default function FantasyNight() {
             Fantasy Night
           </h1>
           <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">
-            Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat.
+            Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat{ledeWeights}.
           </p>
           <FantasyNightLegend className="mt-2" />
         </div>
@@ -269,6 +309,7 @@ export default function FantasyNight() {
         )}
       </div>
       <div className="mb-5">{summary}</div>
+      {weightsPanel && <div className="mb-4">{weightsPanel}</div>}
 
       {body}
     </div>
