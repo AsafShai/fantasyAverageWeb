@@ -16,6 +16,8 @@ interface FantasyNightShareCardProps extends ShareCardTheme {
   rankedCount: number
   leagueTeamCount: number
   /** Some teams are unticked in the page's team filter. */
+  /** Leaves the bench line out, as the page's "Starters only" does. */
+  startersOnly: boolean
   filtered: boolean
   highlightTeamId: number | null
   /** The poster's typefaces, embedded (see recapFonts.ts). Without them the
@@ -80,7 +82,8 @@ function rankFill(rank: number | null, places: number): CSSProperties | undefine
 /**
  * The night as one poster, in the Daily Recap's look: every team in the
  * page's order with its rank, the starters' average as the headline number
- * and a chip per starter. One look whatever the theme, like the recap.
+ * a chip per starter and the bench as small names and scores beside the
+ * team's name, unless the page shows starters only. One look whatever the theme, like the recap.
  */
 export const FantasyNightShareCard = ({
   dateLabel,
@@ -88,12 +91,13 @@ export const FantasyNightShareCard = ({
   teams,
   rankedCount,
   leagueTeamCount,
+  startersOnly,
   filtered,
   highlightTeamId,
   fontCss,
 }: FantasyNightShareCardProps) => {
-  // Starters only: the bench stays on the page, so the image is short enough
-  // to survive WhatsApp's resizing. A team with no starter has nothing to show.
+  // The starters carry the poster; the bench is a few small words beside the
+  // team's name, so it adds nothing to the image's height. A team with no starter is left out.
   const played = teams.filter(team => team.starters.length > 0)
   const shown = played.length
   // The places the night has, whatever the page's filter shows of them.
@@ -126,6 +130,17 @@ export const FantasyNightShareCard = ({
               <div className="fnp-body">
                 <div className="fnp-head">
                   <span className="fnp-team-name">{team.name}</span>
+                  {!startersOnly && team.bench.length > 0 && (
+                    <p className="fnp-bench">
+                      <span className="fnp-bench-label">Bench</span>
+                      {team.bench.map((player, index) => (
+                        <span key={player.line.player_id || player.line.name} className="fnp-bench-player">
+                          {chipName(player.line.name)} <b className={signClass(player.z)}>{formatNightZ(player.z)}</b>
+                          {index < team.bench.length - 1 && ','}
+                        </span>
+                      ))}
+                    </p>
+                  )}
                   <span className="fnp-avg-label">Starters<br />avg Z</span>
                   <span className={`fnp-avg ${signClass(team.avg)}`}>{team.avg == null ? '—' : formatNightZ(team.avg)}</span>
                 </div>
@@ -140,7 +155,7 @@ export const FantasyNightShareCard = ({
         })}
       </ol>
       <footer className="drc-foot">
-        <span>Night Z: mean category Z against the season · ranked by the starters' average · starters only</span>
+        <span>Night Z: mean category Z against the season · ranked by the starters' average{startersOnly ? ' · starters only' : ''}</span>
         <span>{filtered ? `${shown} of ${leagueTeamCount} teams shown` : `${shown} team${shown === 1 ? '' : 's'}`}</span>
       </footer>
     </div>
