@@ -388,7 +388,7 @@ export function recapNightName(iso: string): string {
 export interface RecapNotice {
   /** Which night the recap is about, shown before anything is sent. */
   headline: string
-  /** Why it is not the newest night, while that one is still being finished. */
+  /** Why it is not the newest night, while that one is not ready yet. */
   detail: string | null
 }
 
@@ -407,7 +407,7 @@ export function recapNightNotice(input: {
   return {
     headline,
     detail: newer
-      ? `${recapNightName(newer.game_date)} is still being finished. The recap moves to it once its games, Boom or Bust and standings are all in.`
+      ? `${recapNightName(newer.game_date)} not ready yet`
       : null,
   }
 }

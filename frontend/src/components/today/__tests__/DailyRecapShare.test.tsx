@@ -94,7 +94,7 @@ describe('DailyRecapShare', () => {
     expect(seen.some(url => url.includes('/nba/scoreboard/values?date=2026-12-08'))).toBe(true)
   })
 
-  it('stays on the finished night while the newest one is still being finished, and says so', async () => {
+  it('stays on the finished night while the newest one is not ready yet, and says so', async () => {
     const seen = stubApi({
       night: { game_date: '2026-12-08', rows: 240, status: 'processed' },
       newest: { game_date: '2026-12-09', rows: 240, status: 'processed' },
@@ -104,7 +104,7 @@ describe('DailyRecapShare', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download PNG' })).toBeEnabled())
     const notice = screen.getByTestId('share-notice')
     expect(notice).toHaveTextContent('Night of Tue, Dec 8')
-    expect(notice).toHaveTextContent('Wed, Dec 9 is still being finished')
+    expect(notice).toHaveTextContent('Wed, Dec 9 not ready yet')
     // Every part is Dec 8's (the rankings range ends the day after, exclusive).
     expect(seen.some(url => /surprises\/2026-12-09|[?&]date=2026-12-09|night=2026-12-09|start_date=2026-12-09/.test(url))).toBe(false)
     expect(seen.some(url => url.includes('night=2026-12-08'))).toBe(true)
