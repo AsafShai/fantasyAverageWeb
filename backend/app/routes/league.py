@@ -1,12 +1,13 @@
 from fastapi import APIRouter, HTTPException, Depends, Query
-from app.models import LeagueSummary, LeagueShotsData, DraftReport, RankChanges, TodayHub
+from app.models import LeagueSummary, LeagueShotsData, DraftReport, RankChanges, RecapNight, TodayHub
 from app.models.activity_models import LeagueActivity, LatestMoves, PlayerLeagueHistory
 from app.services.league_service import LeagueService
 from app.services.draft_report_service import DraftReportService
 from app.services.today_service import TodayService
 from app.services.league_activity_service import get_league_activity_service
 from app.exceptions import ResourceNotFoundError, DataSourceError
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Optional
 import logging
 
 router = APIRouter()
@@ -28,15 +29,28 @@ async def get_today_hub() -> TodayHub:
     return await _today_service.get_today_hub()
 
 
+@router.get("/recap-night", response_model=RecapNight)
+async def get_recap_night() -> RecapNight:
+    """The daily recap's night: the newest night whose games, Boom or Bust
+    and standings are all in, and the newest night in the nightly ledger."""
+    try:
+        return await _today_service.get_recap_night()
+    except Exception as e:
+        logger.exception(f"Error resolving the recap night: {e}")
+        raise HTTPException(status_code=500, detail="Failed to resolve the recap night") from e
+
+
 @router.get("/rank-changes", response_model=RankChanges)
 async def get_rank_changes(
     mode: Annotated[str, Query(pattern="^(averages|totals)$")] = "averages",
     settled: bool = Query(False, description="Stored periods only, ignoring a live slate"),
+    night: Optional[date] = Query(
+        None, description="With settled: that night's moves (the recap-night's night). Default: the newest ledger night"),
 ) -> RankChanges:
     """Each team's move since the previous stored scoring period: places,
     roto points per category and in total, and games played."""
     try:
-        return await _today_service.get_rank_changes(mode, settled=settled)
+        return await _today_service.get_rank_changes(mode, settled=settled, night=night)
     except Exception as e:
         logger.exception(f"Error building rank changes: {e}")
         raise HTTPException(status_code=500, detail="Failed to retrieve rank changes") from e

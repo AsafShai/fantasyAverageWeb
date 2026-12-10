@@ -1235,6 +1235,16 @@ export interface NightlyRun {
   status?: string;
 }
 
+/** GET /league/recap-night: the night the daily recap is about. */
+export interface RecapNight {
+  /** The newest night with every part in: all its games final and stored, its
+   * Boom or Bust scored and the standings (ranking, riser, faller) holding it. */
+  night: NightlyRun | null;
+  /** The newest night in the nightly ledger: newer than `night` while that
+   * night is still being finished. */
+  newest: NightlyRun | null;
+}
+
 export interface TodayHub {
   slate_date: string | null;
   games_count: number;

@@ -69,6 +69,7 @@ async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
          patch.object(surprise_service.SurpriseService, "night", AsyncMock()) as night, \
          patch.object(trend_service, "get_shared_trend_service", lambda: trends), \
          patch.object(today_service.TodayService, "_latest_nightly_run", AsyncMock()) as nightly_run, \
+         patch.object(today_service.TodayService, "_recap_night_run", AsyncMock()) as recap_night, \
          patch.object(today_service.TodayService, "_get_movers", AsyncMock()) as movers, \
          patch.object(today_service.TodayService, "_stored_rank_changes", AsyncMock()) as rank_changes:
         assert await read_prewarm.after_nightly() == []
@@ -85,6 +86,7 @@ async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
     night.assert_awaited_once_with(latest)
     trends.prewarm_game_log_inputs.assert_awaited_once_with()
     nightly_run.assert_awaited_once_with()
+    recap_night.assert_awaited_once_with()
     movers.assert_awaited_once_with()
     assert [c.args for c in rank_changes.await_args_list] == [("averages",), ("totals",)]
 

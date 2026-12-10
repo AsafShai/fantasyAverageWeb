@@ -1,4 +1,4 @@
-import type { RankingStats, SurpriseRow, TeamRankChange } from '../types/api'
+import type { NightlyRun, RankingStats, SurpriseRow, TeamRankChange } from '../types/api'
 import { markLevel } from '../components/boomOrBust/marks'
 import { driverColumns } from '../components/share/boomOrBustMessage'
 import type { ActivityMove, ActivityTeam } from '../types/activity'
@@ -378,6 +378,38 @@ export function pickPickup(
 /** A night the nightly job sealed because the scoreboard had no games. */
 export function isOffNight(status: string | null | undefined): boolean {
   return status === 'no_games'
+}
+
+/** "Tue, Dec 9": an NBA night (a US date) by its own calendar day. */
+export function recapNightName(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+}
+
+export interface RecapNotice {
+  /** Which night the recap is about, shown before anything is sent. */
+  headline: string
+  /** Why it is not the newest night, while that one is not ready yet. */
+  detail: string | null
+}
+
+/** What the Share menu says about the recap's night. `night` is the newest
+ * night the backend calls finished; `newest` the newest night it has at all. */
+export function recapNightNotice(input: {
+  resolving: boolean
+  night: NightlyRun | null
+  newest: NightlyRun | null
+}): RecapNotice {
+  if (input.resolving) return { headline: 'Checking which night is ready…', detail: null }
+  if (!input.night) return { headline: 'No finished night yet', detail: null }
+  const name = recapNightName(input.night.game_date)
+  const headline = isOffNight(input.night.status) ? `Night of ${name} · no NBA games` : `Night of ${name}`
+  const newer = input.newest && input.newest.game_date > input.night.game_date ? input.newest : null
+  return {
+    headline,
+    detail: newer
+      ? `${recapNightName(newer.game_date)} not ready yet`
+      : null,
+  }
 }
 
 export function buildDailyRecap(input: {
