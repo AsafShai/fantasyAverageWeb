@@ -81,9 +81,10 @@
 .drc-units span:first-child { text-transform: uppercase; }
 .drc-half--worst .drc-units { color: var(--drc-mute); }
 /* Starters wrap, so ten of them stay two rows instead of a tall stack. */
-.drc-starters { list-style: none; margin: 0; padding: 16px 0 0; border-top: 2px solid rgba(255, 255, 255, 0.45); display: flex; flex-wrap: wrap; gap: 14px 10px; justify-content: flex-start; }
+.drc-starters { list-style: none; margin: 0; padding: 16px 0 0; border-top: 2px solid rgba(255, 255, 255, 0.45); display: flex; flex-wrap: wrap; align-content: flex-start; gap: 14px 10px; justify-content: flex-start; }
 .drc-half--worst .drc-starters { border-top-color: #4b5563; justify-content: flex-end; }
-.drc-starters li { width: 114px; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+/* Five to a row on both sides: the worst side is the narrower one (580px). */
+.drc-starters li { width: 108px; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
 .drc-starters .drc-avatar { width: 92px; height: 70px; flex-shrink: 0; border-bottom: 0; }
 .drc-starter-name { width: 100%; margin-top: 6px; padding-top: 6px; border-top: 2px solid rgba(255, 255, 255, 0.4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 600; line-height: 20px; }
 .drc-z { width: 100%; min-width: 0; margin-top: 5px; padding: 5px 4px 4px; box-sizing: border-box; text-align: center; font-family: var(--drc-display); font-size: 22px; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }
