@@ -137,7 +137,7 @@ export default function FantasyNight() {
       sheet={mobileRedesign}
       highlightOption
       pending={!night || !posterFonts}
-      contentKey={[posterFonts ? 'type' : 'no-type', date, startersOnly, shown.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
+      contentKey={[posterFonts ? 'type' : 'no-type', date, shown.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
       shareText={night ? fantasyNightMessage(label, shown, `${window.location.origin}/fantasy-night?date=${date}`) : undefined}
       renderCard={({ dark, highlightMyTeam }) => (
         <FantasyNightPoster
@@ -148,7 +148,6 @@ export default function FantasyNight() {
           teams={shown}
           rankedCount={night?.rankedCount ?? 0}
           leagueTeamCount={leagueTeamCount}
-          startersOnly={startersOnly}
           filtered={filterActive}
           highlightTeamId={highlightMyTeam ? myTeamId : null}
         />

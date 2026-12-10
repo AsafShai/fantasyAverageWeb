@@ -2,6 +2,8 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import type { ShareCardTheme } from './ShareCard'
 import { chipName, formatNightZ, type NightPlayer, type NightTeam } from '../fantasyNight/fantasyNight'
 import { familyName, zChipStyle } from './recapStarters'
+// The base card rules first: the poster's own must come after to win.
+import './ShareCard.css'
 import './DailyRecapShareCard.css'
 import './FantasyNightShareCard.css'
 
@@ -13,8 +15,6 @@ interface FantasyNightShareCardProps extends ShareCardTheme {
   teams: NightTeam[]
   rankedCount: number
   leagueTeamCount: number
-  /** Leaves the bench out, as the page's "Starters only" does. */
-  startersOnly: boolean
   /** Some teams are unticked in the page's team filter. */
   filtered: boolean
   highlightTeamId: number | null
@@ -25,10 +25,9 @@ interface FantasyNightShareCardProps extends ShareCardTheme {
 
 /** ESPN's resizer: a small photo, so the export stays light with a hundred players. */
 // Fetched well above the size drawn, so a face stays sharp when the image is
-// zoomed. Starters use the size the Daily Recap poster asks for (one cache).
-function headshot(id: string, bench: boolean): string {
-  const size = bench ? 'w=192&h=140' : 'w=240&h=174'
-  return `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&${size}`
+// zoomed: the size the Daily Recap poster asks for (one cache).
+function headshot(id: string): string {
+  return `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=240&h=174`
 }
 
 function signClass(value: number | null): string {
@@ -42,13 +41,13 @@ function signClass(value: number | null): string {
  * with the night, as on the Daily Recap: the poster's ink at zero, its green
  * by +2.5 and its red by −2.5, so the nights that made the team's average are
  * the ones the eye lands on. */
-function Chip({ player, bench = false }: { player: NightPlayer; bench?: boolean }) {
+function Chip({ player }: { player: NightPlayer }) {
   // "S. Gilgeous-Alexander" does not fit a chip: the family name alone does.
   const short = chipName(player.line.name)
   const name = short.length > 17 ? familyName(player.line.name) : short
   return (
-    <span className={`fnp-chip${bench ? ' fnp-chip--bench' : ''}`}>
-      <img className="fnp-face" src={headshot(player.line.player_id, bench)} alt="" />
+    <span className="fnp-chip">
+      <img className="fnp-face" src={headshot(player.line.player_id)} alt="" />
       <span className={`fnp-name${name.length > 15 ? ' fnp-name--long' : ''}`}>{name}</span>
       <b className="fnp-z" style={zChipStyle(player.z)}>{formatNightZ(player.z)}</b>
     </span>
@@ -81,8 +80,7 @@ function rankFill(rank: number | null, places: number): CSSProperties | undefine
 /**
  * The night as one poster, in the Daily Recap's look: every team in the
  * page's order with its rank, the starters' average as the headline number
- * and a chip per player. The bench sits on its own line unless the page
- * shows starters only. One look whatever the theme, like the recap.
+ * and a chip per starter. One look whatever the theme, like the recap.
  */
 export const FantasyNightShareCard = ({
   dateLabel,
@@ -90,12 +88,14 @@ export const FantasyNightShareCard = ({
   teams,
   rankedCount,
   leagueTeamCount,
-  startersOnly,
   filtered,
   highlightTeamId,
   fontCss,
 }: FantasyNightShareCardProps) => {
-  const shown = teams.length
+  // Starters only: the bench stays on the page, so the image is short enough
+  // to survive WhatsApp's resizing. A team with no starter has nothing to show.
+  const played = teams.filter(team => team.starters.length > 0)
+  const shown = played.length
   // The places the night has, whatever the page's filter shows of them.
   const places = Math.max(rankedCount, ...teams.map(team => team.rank ?? 0))
   return (
@@ -115,9 +115,7 @@ export const FantasyNightShareCard = ({
         <div className="drc-hazard" aria-hidden="true" />
       </header>
       <ol className="fnp-teams">
-        {teams.map(team => {
-          const benchOnly = team.starters.length === 0
-          const showBench = !startersOnly && !benchOnly && team.bench.length > 0
+        {played.map(team => {
           const mine = highlightTeamId != null && team.teamId === highlightTeamId
           return (
             <li key={team.key} className={`fnp-team${mine ? ' fnp-team--me' : ''}`}>
@@ -132,28 +130,17 @@ export const FantasyNightShareCard = ({
                   <span className={`fnp-avg ${signClass(team.avg)}`}>{team.avg == null ? '—' : formatNightZ(team.avg)}</span>
                 </div>
                 <div className="fnp-chips">
-                  {(benchOnly ? team.bench : team.starters).map(player => (
-                    <Chip key={player.line.player_id || player.line.name} player={player} bench={benchOnly} />
+                  {team.starters.map(player => (
+                    <Chip key={player.line.player_id || player.line.name} player={player} />
                   ))}
                 </div>
-                {showBench && (
-                  <div className="fnp-chips fnp-bench">
-                    <span className="fnp-bench-label">
-                      <span>Bench avg</span>
-                      <b className={signClass(team.benchAvg)}>{team.benchAvg == null ? '—' : formatNightZ(team.benchAvg)}</b>
-                    </span>
-                    {team.bench.map(player => (
-                      <Chip key={player.line.player_id || player.line.name} player={player} bench />
-                    ))}
-                  </div>
-                )}
               </div>
             </li>
           )
         })}
       </ol>
       <footer className="drc-foot">
-        <span>Night Z: mean category Z against the season · ranked by the starters' average{startersOnly ? ' · starters only' : ''}</span>
+        <span>Night Z: mean category Z against the season · ranked by the starters' average · starters only</span>
         <span>{filtered ? `${shown} of ${leagueTeamCount} teams shown` : `${shown} team${shown === 1 ? '' : 's'}`}</span>
       </footer>
     </div>
