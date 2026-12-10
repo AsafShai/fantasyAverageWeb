@@ -15,11 +15,12 @@
 .fnp-rank small { font-size: 14px; line-height: 16px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--drc-mute); }
 .fnp-rank--placed small { color: inherit; opacity: 0.8; }
 
-.fnp-body { min-width: 0; padding: 16px 22px 18px 22px; }
+.fnp-body { min-width: 0; padding: 14px 22px 18px 22px; }
 .fnp-head { display: flex; align-items: center; gap: 14px; }
 .fnp-team-name { flex: 1; min-width: 0; font-family: var(--drc-display); font-size: 36px; line-height: 1.08; text-transform: uppercase; overflow-wrap: anywhere; }
-.fnp-avg-label { flex-shrink: 0; text-align: right; font-size: 15px; line-height: 17px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
-.fnp-avg { flex-shrink: 0; min-width: 150px; text-align: right; font-family: var(--drc-display); font-size: 56px; line-height: 1; white-space: nowrap; }
+.fnp-avg-label { flex-shrink: 0; text-align: right; font-size: 16px; line-height: 18px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #cbd5e1; white-space: nowrap; }
+/* The headline of the row: the number the teams are ranked by. */
+.fnp-avg { flex-shrink: 0; min-width: 176px; text-align: right; font-family: var(--drc-display); font-size: 68px; line-height: 1; white-space: nowrap; }
 
 .fnp-up { color: var(--drc-up); }
 .fnp-down { color: var(--drc-down-fill); }
