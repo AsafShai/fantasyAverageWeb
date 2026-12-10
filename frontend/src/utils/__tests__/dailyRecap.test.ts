@@ -365,4 +365,10 @@ describe('dailyRecapMessage', () => {
       '*Fantasy Daily Recap* · Nov 18, 2026\nBest night: *Beta* (+1.50)\n🔗 https://app.example/',
     )
   })
+
+  it('says there were no games on an off night', () => {
+    expect(dailyRecapMessage('Dec 9, 2026', null, 'https://app.example/', true)).toBe(
+      '*Fantasy Daily Recap* · Dec 9, 2026\nNo NBA games\n🔗 https://app.example/',
+    )
+  })
 })

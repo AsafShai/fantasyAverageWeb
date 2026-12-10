@@ -150,6 +150,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     offNight ? null : rankings.data?.league_team_count,
   )
   const key = waiting ? 'loading' : [
+    offNight ? 'off' : '',
     label.headline,
     label.linesNote ?? '',
     nightNote.note ?? '',
@@ -167,7 +168,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     recap.boom.more.map(row => row.id).join(','),
     recap.bust.more.map(row => row.id).join(','),
   ].join('|')
-  const text = waiting ? undefined : dailyRecapMessage(label.headline, recap.best, `${window.location.origin}/`)
+  const text = waiting ? undefined : dailyRecapMessage(label.headline, recap.best, `${window.location.origin}/`, offNight)
   const notice = useMemo(
     () => recapNightNotice({ resolving: nightWaiting, night: nightly, newest }),
     [nightWaiting, nightly, newest],
@@ -182,6 +183,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
       subtitle={subtitle}
       note={nightNote.note ?? undefined}
       teamsLeftOut={nightNote.teamsLeftOut}
+      offNight={offNight}
       recap={recap}
       fontCss={fontCss ?? undefined}
     />

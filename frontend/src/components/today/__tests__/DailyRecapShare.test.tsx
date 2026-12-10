@@ -74,6 +74,7 @@ describe('DailyRecapShare', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Download PNG' })).toBeEnabled())
     expect(screen.getByTestId('share-notice')).toHaveTextContent('Night of Wed, Dec 9 · no NBA games')
+    expect(screen.getByTestId('recap-off-night')).toHaveTextContent('No NBA games')
     // Nothing of a slate is asked for on an off night, so nothing is waited for.
     expect(seen.some(url => /rank-changes|surprises|scoreboard|activity|\/players\//.test(url))).toBe(false)
   })

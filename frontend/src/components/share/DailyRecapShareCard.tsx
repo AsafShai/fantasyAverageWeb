@@ -15,6 +15,8 @@ interface DailyRecapShareCardProps {
   note?: string
   /** Some teams had no games and are out of the night's ranking. */
   teamsLeftOut?: boolean
+  /** The night had no NBA games: one block says so instead of the sections. */
+  offNight?: boolean
   recap: DailyRecap
   /** `@font-face` rules for the poster's typefaces (recapFonts.ts). Without
    * them the card falls back to the system's condensed faces. */
@@ -342,8 +344,21 @@ function ReportHead({ subtitle, note }: { subtitle: string; note?: string }) {
   )
 }
 
-/** One poster: five rows, two sections each. */
-export const DailyRecapShareCard = ({ subtitle, note, teamsLeftOut, recap, fontCss }: DailyRecapShareCardProps) => {
+/** One poster: five rows, two sections each. A night without NBA games has
+ * nothing to rank or list, so it is the masthead and one block. */
+export const DailyRecapShareCard = ({ subtitle, note, teamsLeftOut, offNight, recap, fontCss }: DailyRecapShareCardProps) => {
+  if (offNight) {
+    return (
+      <div className="share-card share-card--recap">
+        {fontCss && <style>{fontCss}</style>}
+        <ReportHead subtitle={subtitle} note={note} />
+        <section className="drc-offnight" data-testid="recap-off-night">
+          <div className="drc-offnight-word">No NBA games</div>
+          <p className="drc-offnight-line">Nothing was played this night, so there is nothing to recap.</p>
+        </section>
+      </div>
+    )
+  }
   return (
     <div className="share-card share-card--recap">
       {fontCss && <style>{fontCss}</style>}

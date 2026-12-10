@@ -240,4 +240,8 @@
 
 .drc-foot { margin-top: 24px; padding: 20px 44px 24px; border-top: 2px solid var(--drc-line); display: flex; justify-content: space-between; gap: 24px; font-size: 19px; font-weight: 600; color: var(--drc-mute); }
 .drc-foot > span { white-space: nowrap; }
+/* A night without NBA games: one block in place of the sections. */
+.drc-offnight { margin: 8px 44px 44px; padding: 64px 48px; background: var(--drc-panel); display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
+.drc-offnight-word { font-family: var(--drc-display); font-size: 128px; line-height: 1; text-transform: uppercase; color: var(--drc-brand-hi); white-space: nowrap; }
+.drc-offnight-line { margin: 0; font-size: 28px; font-weight: 600; color: var(--drc-mute); }
 .drc-loading { padding: 8px 44px 40px; font-size: 23px; font-weight: 600; color: var(--drc-mute); }
