@@ -177,7 +177,9 @@ class NbaMatchupService:
             if hit is not None and datetime.now() - hit[0] < _EXPLICIT_DATE_TTL:
                 return dict(hit[1])
             resp = await espn_client.scoreboard_async(self._client, date)
-            games = self._games_from(resp.get('events', []))
+            # The same countability filter as the default slate: no NBA Cup
+            # final or All-Star game, which count in no fantasy matchup.
+            games = self._games_from([e for e in resp.get('events', []) if is_countable(e)])
             if len(self._explicit_cache) >= _EXPLICIT_DATE_MAX_ENTRIES:
                 self._explicit_cache.clear()
             self._explicit_cache[date] = (datetime.now(), games)
