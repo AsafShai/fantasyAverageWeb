@@ -24,8 +24,11 @@ interface FantasyNightShareCardProps extends ShareCardTheme {
 }
 
 /** ESPN's resizer: a small photo, so the export stays light with a hundred players. */
-function headshot(id: string): string {
-  return `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=96&h=70`
+// Fetched well above the size drawn, so a face stays sharp when the image is
+// zoomed. Starters use the size the Daily Recap poster asks for (one cache).
+function headshot(id: string, bench: boolean): string {
+  const size = bench ? 'w=192&h=140' : 'w=240&h=174'
+  return `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&${size}`
 }
 
 function signClass(value: number | null): string {
@@ -45,7 +48,7 @@ function Chip({ player, bench = false }: { player: NightPlayer; bench?: boolean 
   const name = short.length > 17 ? familyName(player.line.name) : short
   return (
     <span className={`fnp-chip${bench ? ' fnp-chip--bench' : ''}`}>
-      <img className="fnp-face" src={headshot(player.line.player_id)} alt="" />
+      <img className="fnp-face" src={headshot(player.line.player_id, bench)} alt="" />
       <span className={`fnp-name${name.length > 15 ? ' fnp-name--long' : ''}`}>{name}</span>
       <b className="fnp-z" style={zChipStyle(player.z)}>{formatNightZ(player.z)}</b>
     </span>
@@ -96,7 +99,7 @@ export const FantasyNightShareCard = ({
   // The places the night has, whatever the page's filter shows of them.
   const places = Math.max(rankedCount, ...teams.map(team => team.rank ?? 0))
   return (
-    <div className="share-card share-card--recap share-card--night">
+    <div className="share-card share-card--recap share-card--night" data-share-scale="3">
       {fontCss && <style>{fontCss}</style>}
       <header className="drc-head">
         <div className="drc-headline">

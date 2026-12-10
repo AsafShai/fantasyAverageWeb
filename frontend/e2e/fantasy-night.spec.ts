@@ -195,6 +195,6 @@ test('shares the night as a poster', async ({ page }) => {
   expect(download.suggestedFilename()).toBe('fantasy-night-2026-10-19.png')
   const bytes = readFileSync((await download.path())!)
   expect(bytes.subarray(1, 4).toString()).toBe('PNG')
-  // The poster (1400px, the Daily Recap's width) with its 12px margin, at 2x.
-  expect(bytes.readUInt32BE(16)).toBe((1400 + 24) * 2)
+  // The poster (1400px, the Daily Recap's width) with its 12px margin, at 3x.
+  expect(bytes.readUInt32BE(16)).toBe((1400 + 24) * 3)
 })

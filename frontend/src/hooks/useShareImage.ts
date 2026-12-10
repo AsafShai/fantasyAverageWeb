@@ -5,6 +5,30 @@ export type ShareImageResult = 'shared' | 'cancelled' | 'copied' | 'downloaded';
 
 // 2x keeps text crisp once WhatsApp scales the image to the phone's width.
 const PIXEL_RATIO = 2;
+// A canvas larger than this comes back blank: iOS allows 4096 x 4096 in
+// total, other browsers far more but no side past 16384.
+const IOS_CANVAS_AREA = 4096 * 4096;
+const CANVAS_AREA = 16384 * 8192;
+const CANVAS_SIDE = 16384;
+
+function isIOS(): boolean {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
+/** The scale the image is drawn at. A card that people zoom into asks for
+ * more with `data-share-scale`; a tall card gets less where the full size
+ * would not fit the browser's canvas. */
+export function exportScale(node: HTMLElement): number {
+  const marked = node.matches('[data-share-scale]') ? node : node.querySelector<HTMLElement>('[data-share-scale]');
+  const asked = Number(marked?.dataset.shareScale);
+  const wanted = asked > 0 ? asked : PIXEL_RATIO;
+  const width = node.offsetWidth;
+  const height = node.offsetHeight;
+  if (!width || !height) return wanted;
+  const area = isIOS() ? IOS_CANVAS_AREA : CANVAS_AREA;
+  return Math.min(wanted, Math.sqrt(area / (width * height)), CANVAS_SIDE / Math.max(width, height));
+}
 
 /** Renders a DOM node to a PNG blob. The card uses the system font stack, so
  * web-font embedding is skipped: it's slow and can trip over cross-origin
@@ -242,7 +266,7 @@ export async function renderNodeToPng(node: HTMLElement): Promise<Blob> {
   htmlToImage ??= import('html-to-image');
   const { toBlob } = await htmlToImage;
   const options = {
-    pixelRatio: PIXEL_RATIO, cacheBust: false, skipFonts: true, includeQueryParams: true,
+    pixelRatio: exportScale(node), cacheBust: false, skipFonts: true, includeQueryParams: true,
     includeStyleProperties: collectStyleProps(node),
   };
   if (isWebKit() && node.querySelector('img')) await toBlob(node, options);

@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toBlob } from 'html-to-image';
-import { canCopyImage, canShareFile, countLines, pinSingleLines,
+import { exportScale, canCopyImage, canShareFile, countLines, pinSingleLines,
   renderNodeToPng, shareFileName, useShareImage } from '../useShareImage';
 
 vi.mock('html-to-image', () => ({ toBlob: vi.fn() }));
@@ -263,3 +263,33 @@ describe('collectStyleProps', () => {
     card.remove()
   })
 })
+
+describe('exportScale', () => {
+  const sized = (width: number, height: number, scale?: string) => {
+    const node = document.createElement('div');
+    const card = document.createElement('div');
+    if (scale) card.dataset.shareScale = scale;
+    node.appendChild(card);
+    Object.defineProperty(node, 'offsetWidth', { value: width });
+    Object.defineProperty(node, 'offsetHeight', { value: height });
+    return node;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('draws at 2x unless the card asks for more', () => {
+    expect(exportScale(sized(1100, 900))).toBe(2);
+    expect(exportScale(sized(1424, 4750, '3'))).toBe(3);
+  });
+
+  it('keeps a very tall card inside the canvas', () => {
+    expect(exportScale(sized(1424, 8192, '3'))).toBe(2);
+  });
+
+  it('shrinks a card that would not fit an iPhone canvas', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15', maxTouchPoints: 5 });
+    const scale = exportScale(sized(1424, 4750, '3'));
+    expect(scale).toBeLessThan(2);
+    expect(1424 * 4750 * scale * scale).toBeLessThanOrEqual(4096 * 4096 + 1);
+    expect(exportScale(sized(1100, 900))).toBe(2);
+  });
+});
