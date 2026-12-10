@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import ErrorMessage from '../components/ErrorMessage'
@@ -6,7 +6,7 @@ import LoadingSpinner from '../components/LoadingSpinner'
 import { FantasyNightLegend, FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
 import { StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
 import { buildFantasyNight, fantasyNightMessage, visibleTeams, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
-import { FantasyNightShareCard } from '../components/share/FantasyNightShareCard'
+import { FantasyNightPoster } from '../components/share/FantasyNightShareCard'
 import { ShareCardButton } from '../components/share/ShareCardButton'
 import { useMyTeam } from '../context/MyTeamContext'
 import { usePersistedState } from '../hooks/usePersistedState'
@@ -127,23 +127,27 @@ export default function FantasyNight() {
     </p>
   ) : null
 
+  // The poster's typefaces load when Share opens; the image waits for them.
+  const [posterFonts, setPosterFonts] = useState(false)
+  const onPosterFonts = useCallback(() => setPosterFonts(true), [])
+
   const share = (
     <ShareCardButton
       title="Fantasy Night"
       sheet={mobileRedesign}
       highlightOption
-      pending={!night}
-      contentKey={[date, startersOnly, shown.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
+      pending={!night || !posterFonts}
+      contentKey={[posterFonts ? 'type' : 'no-type', date, shown.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
       shareText={night ? fantasyNightMessage(label, shown, `${window.location.origin}/fantasy-night?date=${date}`) : undefined}
       renderCard={({ dark, highlightMyTeam }) => (
-        <FantasyNightShareCard
+        <FantasyNightPoster
+          onFonts={onPosterFonts}
           dark={dark}
           dateLabel={label}
           games={gameCount}
           teams={shown}
           rankedCount={night?.rankedCount ?? 0}
           leagueTeamCount={leagueTeamCount}
-          startersOnly={startersOnly}
           filtered={filterActive}
           highlightTeamId={highlightMyTeam ? myTeamId : null}
         />
