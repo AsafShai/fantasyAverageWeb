@@ -86,7 +86,10 @@ export default function FantasyNight() {
 
   const [poll, setPoll] = useState(0)
   const board = useGetBoxScoreboardQuery(date, { pollingInterval: poll })
-  const games = board.data?.date === date ? board.data.games : undefined
+  const boardGames = board.data?.date === date ? board.data.games : undefined
+  // The NBA Cup final is on the scoreboard but counts in no fantasy matchup.
+  const games = useMemo(() => boardGames?.filter(game => game.counts !== false), [boardGames])
+  const uncountedOnly = !!boardGames?.length && games?.length === 0
   const nextPoll = nightPoll(games, date)
   if (nextPoll !== poll) setPoll(nextPoll)
   const started = !!games?.some(game => game.status !== 'scheduled')
@@ -199,6 +202,8 @@ export default function FantasyNight() {
     body = <ErrorMessage message={getErrorMessage(board.error, 'Could not load this night')} />
   } else if (!games) {
     body = <LoadingSpinner />
+  } else if (uncountedOnly) {
+    body = <div className={EMPTY_BOX}>The only game on {label} is the NBA Cup final, which doesn’t count in fantasy, so no fantasy team played.</div>
   } else if (games.length === 0) {
     body = <div className={EMPTY_BOX}>No NBA games on {label}.</div>
   } else if (!started) {

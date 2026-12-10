@@ -121,13 +121,22 @@ def is_countable(event: dict) -> bool:
         return False
     if any(int(c["team"]["id"]) not in TEAM_IDS for c in competitors):
         return False
-    for note in comp.get("notes", []):
-        headline = note.get("headline", "")
+    return not is_excluded_by_notes(comp)
+
+
+def is_excluded_by_notes(competition: dict) -> bool:
+    """True when a competition's notes mark it as a game the NBA leaves out of
+    regular-season stats and standings even though ESPN files it under the
+    regular season: the NBA Cup / In-Season Tournament championship and
+    All-Star games. Shared by ``is_countable`` (scoreboard events) and the
+    team-schedule results, whose events carry the season type elsewhere."""
+    for note in competition.get("notes") or []:
+        headline = note.get("headline") or ""
         if "Championship" in headline and ("Cup" in headline or "In-Season Tournament" in headline):
-            return False
+            return True
         if "All-Star" in headline:
-            return False
-    return True
+            return True
+    return False
 
 
 def is_final(event: dict) -> bool:

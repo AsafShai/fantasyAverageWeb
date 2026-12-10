@@ -624,3 +624,19 @@ async def test_no_defense_rows_are_tried_again_after_five_minutes(service, mock_
         read.return_value = mock_agg_rows
         data = await service.get_all_def_data()
         assert read.await_count == 2 and data['ranks']
+
+
+@pytest.mark.asyncio
+async def test_explicit_date_leaves_out_the_nba_cup_final(service):
+    """A pinned date gets the same countability filter as the default slate:
+    the Cup final is on ESPN's scoreboard as a regular-season game but counts
+    in no fantasy matchup."""
+    day = date(2026, 12, 11)
+    final = _scoreboard_event(2, 24, 'BOS', 'SA', completed=False, game_date=day)
+    final['competitions'][0]['notes'] = [{'type': 'event', 'headline': 'NBA Cup Championship'}]
+    with patch.object(
+        service._client, 'get', new_callable=AsyncMock, side_effect=_client_get_by_day({day: [final]}),
+    ):
+        games = await service.get_games_today(date='20261211')
+
+    assert games == {}

@@ -21,6 +21,8 @@ export interface BoxScoreGame {
   venue: string
   away: BoxTeamSide
   home: BoxTeamSide
+  /** False for the NBA Cup final (and All-Star games): not in fantasy scoring. */
+  counts?: boolean
 }
 
 export interface BoxScoreboard {
