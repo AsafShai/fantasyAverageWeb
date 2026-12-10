@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import type { ShareCardTheme } from './ShareCard'
 import { chipName, formatNightZ, type NightPlayer, type NightTeam } from '../fantasyNight/fantasyNight'
 import { familyName, zChipStyle } from './recapStarters'
@@ -56,10 +56,23 @@ function rankLabel(team: NightTeam): string {
   return team.rank == null ? '–' : `${team.rank}`
 }
 
-function rankClass(team: NightTeam): string {
-  if (team.rank === 1) return 'fnp-rank fnp-rank--top'
-  if (team.last) return 'fnp-rank fnp-rank--last'
-  return 'fnp-rank'
+const RANK_STOPS = [[37, 99, 235], [109, 40, 217], [239, 68, 68]]   // the brand's blue, its purple, the poster's red
+
+function rankColor(at: number): string {
+  const spot = Math.max(0, Math.min(1, at)) * (RANK_STOPS.length - 1)
+  const from = RANK_STOPS[Math.min(RANK_STOPS.length - 2, Math.floor(spot))]
+  const to = RANK_STOPS[Math.min(RANK_STOPS.length - 1, Math.floor(spot) + 1)]
+  const part = spot - Math.min(RANK_STOPS.length - 2, Math.floor(spot))
+  return `rgb(${from.map((value, index) => Math.round(value + (to[index] - value) * part)).join(', ')})`
+}
+
+/** The rank column's fill: the brand's full blue for the best night, turning
+ * through its purple to the poster's red for the last, a step a place. A
+ * team with no starter on the floor has no rank and keeps the plain column. */
+function rankFill(rank: number | null, places: number): CSSProperties | undefined {
+  if (rank == null) return undefined
+  const at = places > 1 ? (rank - 1) / (places - 1) : 0
+  return { background: `linear-gradient(160deg, ${rankColor(at)}, ${rankColor(at + 0.14)})`, color: '#ffffff' }
 }
 
 /**
@@ -80,6 +93,8 @@ export const FantasyNightShareCard = ({
   fontCss,
 }: FantasyNightShareCardProps) => {
   const shown = teams.length
+  // The places the night has, whatever the page's filter shows of them.
+  const places = Math.max(rankedCount, ...teams.map(team => team.rank ?? 0))
   return (
     <div className="share-card share-card--recap share-card--night">
       {fontCss && <style>{fontCss}</style>}
@@ -103,7 +118,7 @@ export const FantasyNightShareCard = ({
           const mine = highlightTeamId != null && team.teamId === highlightTeamId
           return (
             <li key={team.key} className={`fnp-team${mine ? ' fnp-team--me' : ''}`}>
-              <div className={rankClass(team)}>
+              <div className={team.rank == null ? 'fnp-rank' : 'fnp-rank fnp-rank--placed'} style={rankFill(team.rank, places)}>
                 {team.tied && <small>Tied</small>}
                 <span>{rankLabel(team)}</span>
               </div>

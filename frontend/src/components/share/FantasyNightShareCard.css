@@ -8,13 +8,12 @@
 .fnp-team--me { box-shadow: 0 0 0 3px var(--drc-brand-hi); }
 .fnp-team--me .fnp-team-name { color: var(--drc-brand-hi); }
 
-/* The rank: a column the height of the row. First on the brand, last on red. */
+/* The rank: a column the height of the row. Its fill is set per place (see
+   rankFill): the brand's blue for first, turning to red by last. */
 .fnp-rank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--drc-strip); color: var(--drc-paper); }
 .fnp-rank span { font-family: var(--drc-display); font-size: 68px; line-height: 1; white-space: nowrap; }
 .fnp-rank small { font-size: 14px; line-height: 16px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--drc-mute); }
-.fnp-rank--top { background: linear-gradient(160deg, var(--drc-brand-stops)); color: #ffffff; }
-.fnp-rank--last { background: var(--drc-down-fill); color: var(--drc-ink); }
-.fnp-rank--top small, .fnp-rank--last small { color: inherit; opacity: 0.8; }
+.fnp-rank--placed small { color: inherit; opacity: 0.8; }
 
 .fnp-body { min-width: 0; padding: 16px 22px 18px 22px; }
 .fnp-head { display: flex; align-items: center; gap: 14px; }
