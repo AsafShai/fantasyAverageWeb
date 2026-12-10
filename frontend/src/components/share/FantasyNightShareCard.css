@@ -17,8 +17,8 @@
 
 .fnp-body { min-width: 0; padding: 14px 22px 18px 22px; }
 .fnp-head { display: flex; align-items: center; gap: 14px; }
-.fnp-team-name { flex: 1; min-width: 0; font-family: var(--drc-display); font-size: 36px; line-height: 1.08; text-transform: uppercase; overflow-wrap: anywhere; }
-.fnp-avg-label { flex-shrink: 0; text-align: right; font-size: 16px; line-height: 18px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #cbd5e1; white-space: nowrap; }
+.fnp-team-name { flex: 0 1 auto; max-width: 46%; min-width: 0; font-family: var(--drc-display); font-size: 36px; line-height: 1.08; text-transform: uppercase; overflow-wrap: anywhere; }
+.fnp-avg-label { flex-shrink: 0; margin-left: auto; text-align: right; font-size: 23px; line-height: 25px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #e2e8f0; white-space: nowrap; }
 /* The headline of the row: the number the teams are ranked by. */
 .fnp-avg { flex-shrink: 0; min-width: 176px; text-align: right; font-family: var(--drc-display); font-size: 68px; line-height: 1; white-space: nowrap; }
 
@@ -40,3 +40,11 @@
   font-family: var(--drc-display); font-weight: 400; font-size: 32px; line-height: 1; letter-spacing: 0.02em;
 }
 
+
+/* The bench: out of the average, so no photos and no chips. Small names,
+   each with his score beside him, in the room beside the team's name: it
+   adds nothing to the poster's height. */
+.fnp-bench { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 0 6px 0 14px; font-size: 19px; font-weight: 500; line-height: 22px; color: #cbd5e1; }
+.fnp-bench-label { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--drc-mute); }
+.fnp-bench-player { white-space: nowrap; }
+.fnp-bench-player b { font-weight: 700; }
