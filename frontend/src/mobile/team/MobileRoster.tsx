@@ -15,17 +15,21 @@ import type { MobileTeamDetailProps } from './types'
 import HeatmapStatsSwitch from '../../components/team/HeatmapStatsSwitch'
 import { rosterStatHeatEligible, rosterStatHeatStyle, type RosterStatColumnKey } from '../../utils/teamRosterStatMeta'
 
+import { useInjuryBadges } from '../../hooks/useInjuryBadges'
+import { injuryBadgeFor, injuryBadgeTitle } from '../../utils/injuryBadges'
+import type { InjuryBadgeInfo } from '../../types/injury'
+
 const MATCHUP_SHEET_ID = 'team-matchup'
 
 // ── shared bits ────────────────────────────────────────────────────────────
 
-function NameCell({ name, id, status, tags }: { name: string; id?: number | null; status?: string | null; tags?: ReactNode }) {
+function NameCell({ name, id, injury, tags }: { name: string; id?: number | null; injury?: InjuryBadgeInfo | null; tags?: ReactNode }) {
   return (
     <span className="mr-tm-namecell">
       <span className="mr-tm-face">
         <PlayerHeadshot playerId={id} size={26} />
         <PlayerNameLink name={name} playerId={id} />
-        <InjuryMark status={status} />
+        {injury && <InjuryMark status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />}
       </span>
       {tags && <span className="mr-tm-tags">{tags}</span>}
     </span>
@@ -127,6 +131,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
   const atStart = !!first && date <= first
   const atToday = date >= p.rosterDayLast
   const litId = day && lit?.date === day.date ? lit.id : null
+  const injuryBadges = useInjuryBadges(day?.date ?? date)
   const pick = (id: number) => day && setLit((prev) => (prev?.id === id && prev.date === day.date ? null : { date: day.date, id }))
   const note = day && !fetching ? rosterDayNote(day, undefined, noSpoilers) : fetching ? 'Loading this day…' : ''
 
@@ -188,7 +193,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
           <NameCell
             name={pl.player_name}
             id={pl.player_id}
-            status={matchup?.injury_status}
+            injury={injuryBadgeFor(injuryBadges, pl.player_name)}
             tags={
               <>
                 {pl.added && <span className="mr-pill mr-square mr-pill-added" title="First day on this roster">Added</span>}
@@ -331,7 +336,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
       </Card>
       <span className="mr-meta">
         {day.is_today
-          ? '🩹 = out · Q/D/P = questionable, doubtful, probable · “—” in OPP = no game. Tap an opponent for the matchup and projection.'
+          ? '🩹 = out · Q/D/P = questionable, doubtful, probable (NBA injury report) · pill tagged ESPN = ESPN status, when his team has no NBA report that day · “—” in OPP = no game. Tap an opponent for the matchup and projection.'
           : 'Box lines for the day; bench and IR are greyed and not in the starters total. Tags mark first/last day on this roster.'}
       </span>
       {matchupSheet.node}
@@ -352,6 +357,7 @@ const fmtRange = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en
 
 function StatsRoster(p: MobileTeamDetailProps) {
   const [customOpen, setCustomOpen] = useState(false)
+  const injuryBadges = useInjuryBadges(p.coverageDate)
   const isPct = (k: string) => k === 'fg_percentage' || k === 'ft_percentage'
   const avg = p.teamAverage
   const sortProps = { sortBy: p.sortBy, sortOrder: p.sortOrder, onSort: p.onSort }
@@ -460,12 +466,11 @@ function StatsRoster(p: MobileTeamDetailProps) {
               <tbody>
                 {p.players.map((pl, i) => {
                   const noData = pl.has_data === false
-                  const matchup = p.matchupsPending ? undefined : p.matchups.get(pl.player_name)
                   return (
                     <tr key={`${pl.player_id ?? pl.player_name}-${i}`}>
                       <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
                       <th scope="row" className="mr-pin">
-                        <NameCell name={pl.player_name} id={pl.player_id} status={matchup?.injury_status} />
+                        <NameCell name={pl.player_name} id={pl.player_id} injury={injuryBadgeFor(injuryBadges, pl.player_name)} />
                       </th>
                       <td className="mr-c">
                         <input

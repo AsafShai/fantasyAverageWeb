@@ -89,6 +89,17 @@ class TestParseInjuryReport:
     def test_team_submitted_today_but_pending_tomorrow_is_reported(self, report):
         assert "Cleveland Cavaliers" in report.reported_teams
 
+    def test_submission_is_per_game_date(self, report):
+        today, tomorrow = date(2026, 11, 13), date(2026, 11, 14)
+        # Cleveland submitted for today's game but not yet for tomorrow's.
+        assert "Cleveland Cavaliers" in report.submitted_by_date[today]
+        assert "Cleveland Cavaliers" in report.teams_playing_by_date[tomorrow]
+        assert "Cleveland Cavaliers" not in report.submitted_by_date.get(tomorrow, set())
+        # Milwaukee listed nobody but its game is in: submitted.
+        assert "Milwaukee Bucks" in report.submitted_by_date[today]
+        assert "Denver Nuggets" in report.teams_playing_by_date[tomorrow]
+        assert "Denver Nuggets" not in report.submitted_by_date.get(tomorrow, set())
+
     def test_listed_teams_are_reported(self, report):
         assert {r.team for r in report.records} <= report.reported_teams
         assert any(r.team == "Orlando Magic" and r.player == "Paolo Banchero" for r in report.records)
@@ -110,16 +121,26 @@ class TestParseInjuryReportGolden:
     verification ran on 512 reports from 2021-2026.
     """
 
+    # game_date was added after the golden file; it is checked on its own below.
     @pytest.mark.parametrize("name", sorted(_GOLDEN))
     def test_matches_pdfplumber_output(self, name):
         report = inj.parse_injury_report((_FIXTURES / name).read_bytes())
-        assert [r.model_dump() for r in report.records] == _GOLDEN[name]["records"]
+        assert [r.model_dump(exclude={"game_date"}) for r in report.records] == _GOLDEN[name]["records"]
         assert sorted(report.reported_teams) == _GOLDEN[name]["reported_teams"]
 
     def test_parse_and_trim_returns_the_same_report(self):
         name = "injury_report_2024-10-24_08AM.pdf"
         report = inj._parse_and_trim((_FIXTURES / name).read_bytes())
-        assert [r.model_dump() for r in report.records] == _GOLDEN[name]["records"]
+        assert [r.model_dump(exclude={"game_date"}) for r in report.records] == _GOLDEN[name]["records"]
+
+    @pytest.mark.parametrize("name", sorted(_GOLDEN))
+    def test_game_date_is_the_et_date_of_the_game(self, name):
+        report = inj.parse_injury_report((_FIXTURES / name).read_bytes())
+        for rec in report.records:
+            assert rec.game_date is not None
+            if rec.game_time_utc:
+                tip = datetime.fromisoformat(rec.game_time_utc).astimezone(ZoneInfo("America/New_York"))
+                assert tip.date().isoformat() == rec.game_date
 
 
 class TestClearsTeamWithNobodyListed:
@@ -687,3 +708,97 @@ class TestReadOnlyDatabase:
         await inj.initialize()
 
         db.rename_injury_team.assert_not_awaited()
+
+
+class TestInjuryBadges:
+    """Report when the player's team has submitted for that day, else ESPN."""
+
+    TODAY = date(2026, 12, 11)
+
+    def _report(self, records=(), playing=(), submitted=()):
+        from app.utils.name_matching import normalize_player_name
+        return inj.DateReport(
+            report_time="2026-12-11T19:15+00:00",
+            teams_playing=set(playing) | set(submitted),
+            submitted=set(submitted),
+            records={normalize_player_name(r.player): r for r in records},
+        )
+
+    def _badges(self, report, players, day=None):
+        return {b.player: b for b in inj.build_injury_badges(day or self.TODAY, self.TODAY, report, players)}
+
+    def test_submitted_team_uses_report_even_when_espn_disagrees(self):
+        rec = _rec(team="New York Knicks", player="Jalen Brunson", status="Questionable")
+        rec = rec.model_copy(update={"game": "07:30 (ET) BOS@NYK"})
+        report = self._report([rec], submitted={"New York Knicks", "Boston Celtics"})
+        badges = self._badges(report, [("Jalen Brunson", "NYK", "OUT")])
+        assert badges["Jalen Brunson"].status == "Questionable"
+        assert badges["Jalen Brunson"].source == "report"
+        assert badges["Jalen Brunson"].matchup == "BOS@NYK"
+        assert badges["Jalen Brunson"].report_time == "2026-12-11T19:15+00:00"
+
+    def test_submitted_team_player_not_listed_has_no_badge(self):
+        report = self._report(submitted={"Dallas Mavericks"})
+        assert self._badges(report, [("Anthony Davis", "DAL", "DAY_TO_DAY")]) == {}
+
+    def test_listed_available_has_no_badge(self):
+        report = self._report([_rec(team="Dallas Mavericks", player="Anthony Davis", status="Available")],
+                              submitted={"Dallas Mavericks"})
+        assert self._badges(report, [("Anthony Davis", "DAL", "OUT")]) == {}
+
+    def test_team_without_a_game_falls_back_to_espn(self):
+        report = self._report(submitted={"Boston Celtics"})
+        badge = self._badges(report, [("Kawhi Leonard", "TOR", "OUT")])["Kawhi Leonard"]
+        assert (badge.status, badge.source, badge.reason, badge.team) == ("Out", "espn", "no_game", "TOR")
+
+    def test_report_not_submitted_yet_falls_back_to_espn(self):
+        report = self._report(playing={"Memphis Grizzlies"}, submitted={"LA Clippers"})
+        badge = self._badges(report, [("Ja Morant", "MEM", "DAY_TO_DAY")])["Ja Morant"]
+        assert (badge.status, badge.reason) == ("Day-To-Day", "not_submitted")
+
+    def test_no_report_for_the_day_falls_back_to_espn(self):
+        badge = self._badges(None, [("Kawhi Leonard", "TOR", "SUSPENSION")])["Kawhi Leonard"]
+        assert (badge.status, badge.reason) == ("Suspended", "no_report")
+
+    def test_espn_active_has_no_badge(self):
+        assert self._badges(self._report(), [("A", "SAS", "ACTIVE"), ("B", "SAS", None), ("C", "SAS", 0)]) == {}
+
+    def test_past_day_has_no_badges(self):
+        report = self._report([_rec(team="Boston Celtics", player="X")], submitted={"Boston Celtics"})
+        assert self._badges(report, [("Kawhi Leonard", "TOR", "OUT")], day=date(2026, 12, 10)) == {}
+
+    def test_report_name_match_wins_over_espn_team(self):
+        # Traded: ESPN still has him on his old team, which has no game.
+        report = self._report([_rec(team="Toronto Raptors", player="Traded Guy", status="Out")],
+                              submitted={"Toronto Raptors"})
+        badges = self._badges(report, [("Traded Guy", "MEM", "DAY_TO_DAY")])
+        assert badges["Traded Guy"].source == "report"
+        assert len(badges) == 1
+
+    def test_espn_team_names_match_report_team_names(self):
+        from app.utils.constants import NBA_TEAM_NAMES
+        assert set(NBA_TEAM_NAMES.values()) == set(inj.NBA_TRICODE_TEAM_NAMES.values())
+
+
+class TestReportsByDate:
+    def test_late_report_does_not_drop_today(self, monkeypatch):
+        monkeypatch.setattr(inj, "_reports_by_date", {})
+        monkeypatch.setattr(inj, "today_et", lambda: date(2026, 12, 11))
+        today = inj.InjuryReport(
+            [_rec(team="Boston Celtics", player="A").model_copy(update={"game_date": "2026-12-11"})],
+            teams_playing_by_date={date(2026, 12, 11): {"Boston Celtics"}},
+            submitted_by_date={date(2026, 12, 11): {"Boston Celtics"}},
+        )
+        inj._store_report_dates(today, "t1")
+        tomorrow_only = inj.InjuryReport(
+            [], teams_playing_by_date={date(2026, 12, 12): {"Toronto Raptors"}},
+        )
+        inj._store_report_dates(tomorrow_only, "t2")
+        assert inj.date_report(date(2026, 12, 11)).submitted == {"Boston Celtics"}
+        assert inj.date_report(date(2026, 12, 12)).teams_playing == {"Toronto Raptors"}
+
+    def test_past_dates_are_pruned(self, monkeypatch):
+        monkeypatch.setattr(inj, "_reports_by_date", {"2026-12-10": inj.DateReport(None, set(), set(), {})})
+        monkeypatch.setattr(inj, "today_et", lambda: date(2026, 12, 11))
+        inj._store_report_dates(inj.InjuryReport([]), None)
+        assert inj.date_report(date(2026, 12, 10)) is None

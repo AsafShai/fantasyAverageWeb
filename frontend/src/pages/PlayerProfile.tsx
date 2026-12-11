@@ -19,7 +19,7 @@ import { backLabel, usePlayerProfileData } from '../hooks/usePlayerProfileData'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { FoldTitle } from '../components/FoldTitle'
 import InjuryBadge from '../components/InjuryBadge'
-import { usePlayerInjuryStatus } from '../hooks/usePlayerInjuryStatus'
+import { usePlayerInjuryBadge } from '../hooks/useInjuryBadges'
 import { useMobileRedesign } from '../mobile/flag'
 import { useMyTeam } from '../context/MyTeamContext'
 import { tradeLinkForPlayer } from '../mobile/player/tradePreset'
@@ -86,7 +86,7 @@ const PlayerProfileDesktop = () => {
     allPlayers, allPlayersLoading, fantasyEntry, nbaTeamId, periodPlayersFetching,
     apiCategories, rankCategories, rankSummary, periodLabel,
   } = usePlayerProfileData(playerId, timePeriod, customRange)
-  const injury = usePlayerInjuryStatus(bio?.display_name)
+  const injury = usePlayerInjuryBadge(bio?.display_name)
 
   if (!playerId) return <ErrorMessage message="Missing player id" />
   if (bioLoading) return <LoadingSpinner />
@@ -143,7 +143,7 @@ const PlayerProfileDesktop = () => {
             {fantasyEntry?.positions?.length ? fantasyEntry.positions.join('/') : bio.position}
           </p>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            {injury && <InjuryBadge status={injury} className="px-2 py-0.5 text-xs" />}
+            {injury && <InjuryBadge info={injury} className="px-2 py-0.5 text-xs" />}
             {fantasyEntry && (<>
               {fantasyEntry.status === 'ONTEAM' && fantasyEntry.fantasy_team_name ? (
                 <Link

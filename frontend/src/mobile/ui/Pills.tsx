@@ -7,6 +7,7 @@ export type InjuryStatus = 'OUT' | 'DOUBTFUL' | 'QUESTIONABLE' | 'PROBABLE' | 'D
 const STATUS: Record<string, { cls: string; label: string }> = {
   OUT: { cls: 'mr-pill-out', label: 'Out' },
   INJURY_RESERVE: { cls: 'mr-pill-out', label: 'Out' },
+  SUSPENDED: { cls: 'mr-pill-out', label: 'Suspended' },
   SUSPENSION: { cls: 'mr-pill-out', label: 'Suspended' },
   DOUBTFUL: { cls: 'mr-pill-doubt', label: 'Doubtful' },
   QUESTIONABLE: { cls: 'mr-pill-quest', label: 'Questionable' },
@@ -17,9 +18,15 @@ const STATUS: Record<string, { cls: string; label: string }> = {
 }
 
 /** Out red · Doubtful orange · Questionable amber · Probable blue · Available green. */
-export function StatusPill({ status, children }: { status: InjuryStatus; children?: ReactNode }) {
+export function StatusPill({ status, source, title, children }: { status: InjuryStatus; source?: 'report' | 'espn'; title?: string; children?: ReactNode }) {
   const s = STATUS[statusKey(status)] ?? { cls: 'mr-pill-bench', label: status }
-  return <span className={`mr-pill ${s.cls}`}>{children ?? s.label}</span>
+  // ESPN's status (the NBA report doesn't cover him that day): hollow, tagged "ESPN".
+  const espn = source === 'espn'
+  return (
+    <span className={`mr-pill ${s.cls}${espn ? ' mr-pill-espn' : ''}`} title={title} aria-label={espn ? `${s.label} (ESPN status)` : undefined}>
+      {children ?? s.label}
+    </span>
+  )
 }
 
 /** Roster slot: starters green, Bench grey, IR orange. */

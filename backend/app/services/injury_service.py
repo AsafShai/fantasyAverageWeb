@@ -11,7 +11,7 @@ import httpx
 import pypdfium2 as pdfium
 
 from app.config import settings
-from app.models.injury_models import InjuryRecord, InjuryNotification
+from app.models.injury_models import InjuryBadge, InjuryRecord, InjuryNotification
 from app.services.db_service import get_db_service, seconds_since_db_use
 from app.utils.pdf_words import extract_words
 from app.utils.request_context import start_job_run
@@ -82,6 +82,14 @@ def _load_table_rows(rows: list[dict]) -> None:
 
 def get_utc_now_str() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _floored_report_time_utc() -> str:
+    """The time of the report for the current 15-minute mark, as UTC ISO."""
+    now_ny = datetime.now(NY_TZ)
+    floored_minute = (now_ny.minute // 15) * 15
+    report_dt = now_ny.replace(minute=floored_minute, second=0, microsecond=0)
+    return report_dt.astimezone(timezone.utc).isoformat(timespec="minutes")
 
 
 def get_current_pdf_url() -> str:
@@ -173,6 +181,11 @@ class InjuryReport:
     # listed (the NBA omits them from the Team column entirely). A player of
     # one of these teams who is missing from the report is no longer injured.
     reported_teams: set[str] = field(default_factory=set)
+    # Per game date: every team with a game in the report, and the subset that
+    # has submitted its list for that game (a team can be submitted for today
+    # and NOT YET SUBMITTED for tomorrow).
+    teams_playing_by_date: dict[date, set[str]] = field(default_factory=dict)
+    submitted_by_date: dict[date, set[str]] = field(default_factory=dict)
 
 
 def parse_injury_pdf(pdf_bytes: bytes) -> list[InjuryRecord]:
@@ -407,19 +420,37 @@ def parse_injury_report(pdf_bytes: bytes) -> InjuryReport:
             injury=format_injury(raw_reason),
             last_update="",
             game_time_utc=parse_game_time_utc(row["game"], row["game_date"]),
+            game_date=row["game_date"].isoformat(),
         )))
 
     records = [rec for _, _, rec in raw_records]
 
     reported_teams = {rec.team for rec in records}
+    teams_playing_by_date: dict[date, set[str]] = {}
+    submitted_by_date: dict[date, set[str]] = {}
+    for _, _, rec in raw_records:
+        if rec.game_date:
+            submitted_by_date.setdefault(date.fromisoformat(rec.game_date), set()).add(rec.team)
     for game_key in games:
+        game_date = game_key[0]
         m = _MATCHUP_RE.fullmatch(game_key[1])
         for code in m.groups():
             name = NBA_TRICODE_TEAM_NAMES.get(code)
-            if name and (name, game_key) not in not_submitted:
+            if not name:
+                continue
+            teams_playing_by_date.setdefault(game_date, set()).add(name)
+            if (name, game_key) not in not_submitted:
                 reported_teams.add(name)
+                submitted_by_date.setdefault(game_date, set()).add(name)
+    for game_date, teams in submitted_by_date.items():
+        teams_playing_by_date.setdefault(game_date, set()).update(teams)
 
-    return InjuryReport(records=records, reported_teams=reported_teams)
+    return InjuryReport(
+        records=records,
+        reported_teams=reported_teams,
+        teams_playing_by_date=teams_playing_by_date,
+        submitted_by_date=submitted_by_date,
+    )
 
 
 def _parse_and_trim(pdf_bytes: bytes) -> InjuryReport:
@@ -562,6 +593,142 @@ def _patch_cached_matchups(
     apply_injury_changes(changes)
 
 
+# The latest report's view of each game date it covers, keyed by ISO date. A
+# report lists today's games (and often tomorrow's); a date is replaced only by
+# a report that covers it, so a late report that already moved on to tomorrow
+# does not drop today's statuses. Dates before today are pruned.
+@dataclass
+class DateReport:
+    report_time: str | None
+    # Full team names with a game that date, and those that have submitted.
+    teams_playing: set[str]
+    submitted: set[str]
+    # normalized player name -> record, Available included (listed = healthy).
+    records: dict[str, InjuryRecord]
+
+
+_reports_by_date: dict[str, DateReport] = {}
+
+
+def today_et() -> date:
+    return datetime.now(NY_TZ).date()
+
+
+def _store_report_dates(report: InjuryReport, report_time: str | None) -> None:
+    from app.utils.name_matching import normalize_player_name
+
+    dates = set(report.teams_playing_by_date) | set(report.submitted_by_date)
+    for game_date in dates:
+        records = {
+            normalize_player_name(rec.player): rec
+            for rec in report.records
+            if rec.game_date == game_date.isoformat()
+        }
+        _reports_by_date[game_date.isoformat()] = DateReport(
+            report_time=report_time,
+            teams_playing=set(report.teams_playing_by_date.get(game_date, ())),
+            submitted=set(report.submitted_by_date.get(game_date, ())),
+            records=records,
+        )
+    cutoff = today_et().isoformat()
+    for key in [k for k in _reports_by_date if k < cutoff]:
+        del _reports_by_date[key]
+
+
+def date_report(day: date) -> DateReport | None:
+    return _reports_by_date.get(day.isoformat())
+
+
+# ESPN fantasy basketball injuryStatus -> the label shown. ESPN's NBA statuses
+# are OUT, DAY_TO_DAY and SUSPENSION (Questionable/Doubtful/Probable are its
+# football ones); anything else is title-cased rather than hidden. ACTIVE (and
+# anything empty) shows no badge.
+_ESPN_STATUS_LABELS = {
+    "OUT": "Out",
+    "DAY_TO_DAY": "Day-To-Day",
+    # IR is a fantasy roster slot, not an NBA status; should ESPN ever send it, he is out.
+    "INJURY_RESERVE": "Out",
+    "SUSPENSION": "Suspended",
+}
+_ESPN_HEALTHY = {"", "ACTIVE", "NORMAL", "AVAILABLE"}
+
+
+def espn_status_label(raw: str | None) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    key = raw.strip().upper()
+    if key in _ESPN_HEALTHY:
+        return None
+    return _ESPN_STATUS_LABELS.get(key) or key.replace("_", " ").title()
+
+
+def _matchup_of(game: str) -> str | None:
+    m = _MATCHUP_RE.search(game or "")
+    return m.group(0) if m else None
+
+
+def build_injury_badges(
+    day: date,
+    today: date,
+    report: DateReport | None,
+    players: list[tuple[str, str | None, str | None]],
+) -> list[InjuryBadge]:
+    """One badge per player for `day`, by this rule:
+
+    1. His team has submitted its NBA report for that day's game: the report
+       decides. His listed status, or no badge if he is listed Available or not
+       listed at all. ESPN is not consulted.
+    2. Otherwise (no game that day, report not submitted yet, or no report for
+       that day): ESPN's injuryStatus, marked source="espn".
+    3. A day before today: no badges; neither source says what his status was.
+
+    players: (name, ESPN pro-team abbreviation, ESPN injuryStatus) for every
+    player ESPN knows.
+    """
+    from app.utils.constants import NBA_TEAM_NAMES
+    from app.utils.name_matching import normalize_player_name
+
+    if day < today:
+        return []
+    badges: list[InjuryBadge] = []
+    listed = report.records if report else {}
+    for rec in listed.values():
+        if rec.status == "Available":
+            continue
+        badges.append(InjuryBadge(
+            player=rec.player, team=rec.team, team_name=rec.team, status=rec.status, source="report",
+            injury=rec.injury, matchup=_matchup_of(rec.game),
+            game_time_utc=rec.game_time_utc,
+            report_time=report.report_time if report else None,
+        ))
+    submitted = report.submitted if report else set()
+    playing = report.teams_playing if report else set()
+    seen: set[str] = set()
+    for name, abbr, espn_status in players:
+        key = normalize_player_name(name)
+        if key in listed or key in seen:
+            continue
+        seen.add(key)
+        team_name = NBA_TEAM_NAMES.get(abbr or "")
+        if team_name is not None and team_name in submitted:
+            continue  # his team's report is in and he is not on it: healthy
+        label = espn_status_label(espn_status)
+        if label is None:
+            continue
+        if team_name is None:
+            reason = None  # free agent
+        elif report is None:
+            reason = "no_report"
+        elif team_name in playing:
+            reason = "not_submitted"
+        else:
+            reason = "no_game"
+        badges.append(InjuryBadge(
+            player=name, team=abbr or "", team_name=team_name, status=label, source="espn", reason=reason,
+        ))
+    return badges
+
+
 def _report_name(url: str) -> str:
     return url.rsplit("Injury-Report_", 1)[-1].removesuffix(".pdf")
 
@@ -582,6 +749,8 @@ async def _try_update_injury_data(attempt_note: str = "") -> bool:
     old_store = dict(injury_store)
     injury_store.clear()
     injury_store.update(new_store)
+    report_time_utc = _floored_report_time_utc()
+    _store_report_dates(report, report_time_utc)
     if notifications:
         # The Dashboard hub counts injuries from this store — recount its cached panel.
         from app.services.today_service import refresh_roster_health
@@ -644,10 +813,6 @@ async def _try_update_injury_data(attempt_note: str = "") -> bool:
         _patch_cached_matchups(notifications, new_store)
         await broadcast_notifications(notifications)
 
-    now_ny = datetime.now(NY_TZ)
-    floored_minute = (now_ny.minute // 15) * 15
-    report_dt = now_ny.replace(minute=floored_minute, second=0, microsecond=0)
-    report_time_utc = report_dt.astimezone(timezone.utc).isoformat(timespec="minutes")
     await broadcast_fetch_update(report_time_utc)
     return True
 
@@ -814,10 +979,8 @@ async def initialize() -> None:
     )
 
     global last_report_time
-    now_ny = datetime.now(NY_TZ)
-    floored_minute = (now_ny.minute // 15) * 15
-    report_dt = now_ny.replace(minute=floored_minute, second=0, microsecond=0)
-    last_report_time = report_dt.astimezone(timezone.utc).isoformat(timespec="minutes")
+    last_report_time = _floored_report_time_utc()
+    _store_report_dates(report, last_report_time)
 
 
 # Seconds after each mark; each retry sleeps the gap to the next offset.

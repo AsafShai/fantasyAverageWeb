@@ -107,6 +107,9 @@
 .mr-pill-trade   { --mr-bg: var(--mr-pill-trade-bg);   --mr-fg: var(--mr-pill-trade-fg); }
 .mr-pill-dropped { --mr-bg: var(--mr-pill-dropped-bg); --mr-fg: var(--mr-pill-dropped-fg); }
 .mr-pill-fa      { --mr-bg: var(--mr-pill-fa-bg);      --mr-fg: var(--mr-pill-fa-fg);      --mr-bd: var(--mr-pill-fa-bd); }
+/* ESPN's injury status (no NBA report for him that day): hollow, tagged "ESPN". */
+.mr-pill.mr-pill-espn { background: transparent; border-color: currentColor; border-radius: 6px; gap: 3px; flex-shrink: 0; }
+.mr-pill.mr-pill-espn::before { content: "ESPN"; font-size: 8px; font-weight: 600; letter-spacing: 0.03em; color: var(--mr-muted, #6b7280); }
 
 /* ── deltas ── */
 .mr-delta { font-size: 10px; font-weight: 700; margin-left: 3px; white-space: nowrap; }

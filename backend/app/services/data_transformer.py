@@ -222,6 +222,9 @@ class DataTransformer:
                 pro_team_id = player.get('proTeamId', 0)
                 pro_team = PRO_TEAM_MAP.get(pro_team_id, 'Unknown')
                 injured = bool(player.get('injured', False))
+                # ESPN's own status (ACTIVE, OUT, DAY_TO_DAY, INJURY_RESERVE, ...):
+                # the injury badge's fallback when the NBA report does not cover him.
+                injury_status = player.get('injuryStatus') or None
                 fantasy_team_name = (fantasy_team_map or {}).get(team_id)
                 # ESPN sets waiverProcessDate (epoch ms) on a player who is on
                 # waivers: the moment he clears and becomes a free agent.
@@ -270,6 +273,7 @@ class DataTransformer:
                         'Positions': positions,
                         'status': status,
                         'injured': injured,
+                        'injury_status': injury_status,
                         'fantasy_team_name': fantasy_team_name,
                         'season_rating': season_rating,
                         'last7_rating': last7_rating,
@@ -463,7 +467,7 @@ class DataTransformer:
     
     def _organize_player_columns(self, df: pl.DataFrame) -> pl.DataFrame:
         """Organize player DataFrame columns in logical order"""
-        info_cols = ['Name', 'player_id', 'team_id', 'Pro Team', 'Positions', 'status', 'injured', 'fantasy_team_name', 'season_rating', 'last7_rating', 'last15_rating', 'last30_rating', 'waiver_clears_at']
+        info_cols = ['Name', 'player_id', 'team_id', 'Pro Team', 'Positions', 'status', 'injured', 'injury_status', 'fantasy_team_name', 'season_rating', 'last7_rating', 'last15_rating', 'last30_rating', 'waiver_clears_at']
         stat_cols = [col for col in df.columns if col not in info_cols]
         available_info_cols = [col for col in info_cols if col in df.columns]
         return df.select(available_info_cols + stat_cols)
