@@ -46,6 +46,7 @@ class FakeDB:
         self.latest_fs_date = GAME_DATE - timedelta(days=1)
         self.vector_rows = ([{"player_id": 1}], [{"team_id": 10}], [{"team_id": 10}])
         self.players_asked = None         # player ids the incremental history load got
+        self.latest_run = None            # newest ledger row (the outside-write check)
 
     async def get_vectors_as_of(self):
         return self.vectors_as_of
@@ -66,6 +67,9 @@ class FakeDB:
 
     async def get_model_nightly_run(self, d):
         return self.run
+
+    async def get_latest_model_nightly_run(self):
+        return self.latest_run
 
     async def fs_has_date(self, d):
         return self.has_date
@@ -128,6 +132,7 @@ _DUMMY_VECTORS = ([("pv",)], [("tav",)], [("tov",)])
 @pytest.fixture
 def service(monkeypatch):
     ModelNightlyService._instance = None
+    monkeypatch.setattr(mns, "_ledger_head_seen", None)
     svc = ModelNightlyService()
     svc._db = FakeDB()
     # The surprise step has its own tests; here it would only hit the fake DB.
@@ -1543,3 +1548,113 @@ async def test_shots_not_rebuilt_when_upsert_fails_or_db_read_only(service, monk
     monkeypatch.setattr(mns.settings, "db_read_only", True)
     await service._store_shots("t", [_SHOT], GAME_DATE)
     assert shot_store.calls == []
+
+
+# ---- A night recorded by another process (the daily recap showing late) ----
+
+def _ledger_row(day, ran_at):
+    return {"game_date": day, "status": "processed", "num_games": 13, "ran_at": ran_at}
+
+
+def _count_adoptions(monkeypatch):
+    calls = []
+    monkeypatch.setattr(mns, "_adopt_external_night_writes", lambda: calls.append(1))
+    return calls
+
+
+@pytest.mark.asyncio
+async def test_catchup_drops_night_caches_when_another_process_recorded_the_night(service, monkeypatch):
+    """Dec 11: the night was recorded by another process at 06:04; the server's
+    catch-up at 06:15 found it "already_processed" and kept serving the night
+    before until a restart. Now the catch-up notices the ledger moved."""
+    calls = _count_adoptions(monkeypatch)
+    monkeypatch.setattr(mns, "_ledger_head_seen", mns._ledger_key(_ledger_row(GAME_DATE - timedelta(days=1), "t0")))
+    service._db.run = _ledger_row(GAME_DATE, "t1")
+    service._db.latest_run = _ledger_row(GAME_DATE, "t1")
+
+    statuses = await service.run_catchup(through=GAME_DATE)
+
+    assert statuses[GAME_DATE.isoformat()] == "already_processed"
+    assert statuses["ledger"] == "written_elsewhere"
+    assert calls == [1]
+    assert mns._ledger_head_seen == mns._ledger_key(_ledger_row(GAME_DATE, "t1"))
+
+
+@pytest.mark.asyncio
+async def test_catchup_keeps_caches_when_the_ledger_did_not_move(service, monkeypatch):
+    calls = _count_adoptions(monkeypatch)
+    row = _ledger_row(GAME_DATE, "t1")
+    monkeypatch.setattr(mns, "_ledger_head_seen", mns._ledger_key(row))
+    service._db.run = row
+    service._db.latest_run = row
+
+    statuses = await service.run_catchup(through=GAME_DATE)
+
+    assert "ledger" not in statuses
+    assert calls == []
+
+
+@pytest.mark.asyncio
+async def test_first_catchup_compares_with_the_cached_today_read(service, monkeypatch):
+    """Just after a start nothing is remembered yet: what the Today reads hold
+    decides, and an empty cache has nothing stale in it."""
+    from app.services import today_service
+
+    calls = _count_adoptions(monkeypatch)
+    service._db.run = _ledger_row(GAME_DATE, "t1")
+    service._db.latest_run = _ledger_row(GAME_DATE, "t1")
+
+    monkeypatch.setattr(today_service, "peek_latest_nightly_run", lambda: None)
+    await service.run_catchup(through=GAME_DATE)
+    assert calls == []
+
+    monkeypatch.setattr(mns, "_ledger_head_seen", None)
+    monkeypatch.setattr(today_service, "peek_latest_nightly_run",
+                        lambda: _ledger_row(GAME_DATE - timedelta(days=1), "t0"))
+    statuses = await service.run_catchup(through=GAME_DATE)
+    assert calls == [1]
+    assert statuses["ledger"] == "written_elsewhere"
+
+
+@pytest.mark.asyncio
+async def test_own_recording_is_not_taken_for_an_outside_write(service, monkeypatch):
+    """A night this run recorded already dropped the caches in _record_run."""
+    calls = _count_adoptions(monkeypatch)
+    monkeypatch.setattr(mns, "_ledger_head_seen", mns._ledger_key(_ledger_row(GAME_DATE - timedelta(days=1), "t0")))
+    _allow_fetch(monkeypatch, _night(expected_games=0))
+    service._db.latest_run = {"game_date": GAME_DATE, "status": "no_games", "ran_at": "t1"}
+
+    statuses = await service.run_catchup(through=GAME_DATE)
+
+    assert statuses[GAME_DATE.isoformat()] == "no_games"
+    assert "ledger" not in statuses
+    assert calls == []
+    assert mns._ledger_head_seen == mns._ledger_key(service._db.latest_run)
+
+
+@pytest.mark.asyncio
+async def test_outside_write_check_never_fails_the_catchup(service, monkeypatch):
+    async def boom():
+        raise RuntimeError("db down")
+    service._db.run = _ledger_row(GAME_DATE, "t1")
+    service._db.get_latest_model_nightly_run = boom
+
+    statuses = await service.run_catchup(through=GAME_DATE)
+
+    assert statuses[GAME_DATE.isoformat()] == "already_processed"
+
+
+def test_adopting_an_outside_write_bumps_the_night_generations(monkeypatch):
+    from app.services import surprise_service
+    from app.utils import data_generation
+
+    cleared = []
+    monkeypatch.setattr(mns, "_clear_night_read_caches", lambda: cleared.append("night"))
+    monkeypatch.setattr(surprise_service, "clear_surprise_read_cache", lambda: cleared.append("surprises"))
+    before = data_generation.current(data_generation.NIGHTLY, data_generation.BOX_SCORES)
+
+    mns._adopt_external_night_writes()
+
+    after = data_generation.current(data_generation.NIGHTLY, data_generation.BOX_SCORES)
+    assert all(a == b + 1 for a, b in zip(after, before))
+    assert sorted(cleared) == ["night", "surprises"]
