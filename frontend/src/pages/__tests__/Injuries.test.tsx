@@ -134,6 +134,7 @@ describe('Injuries page', () => {
       mockUseInjuryData.mockReturnValue({ records: [], loading: false, error: null, notifications: [], lastReportTime: null });
       renderWithProviders(<Injuries />);
       const section = await screen.findByTestId('espn-status-section');
+      expect(section).toHaveAttribute('open');
       expect(section).toHaveTextContent('Kawhi Leonard');
       expect(section).not.toHaveTextContent('Free Guy');
     } finally {

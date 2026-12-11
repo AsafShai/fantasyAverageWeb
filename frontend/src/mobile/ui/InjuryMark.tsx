@@ -22,7 +22,7 @@ const STATUS_CLASS: Record<string, string> = {
   INJURY_RESERVE: 'mr-pill-out',
 }
 
-/** Injury status next to a name: 🩹 for Out, a short colored pill otherwise (mobile roster + hints).
+/** Injury status as a short colored pill (mobile roster + hints).
  *  source "espn" (ESPN's status, used when the NBA report doesn't cover the
  *  player that day) is always a hollow pill tagged "ESPN", never the solid look. */
 export function InjuryMark({ status, source, title }: { status?: string | null; source?: 'report' | 'espn'; title?: string }) {
@@ -37,13 +37,6 @@ export function InjuryMark({ status, source, title }: { status?: string | null; 
         aria-label={`${status} (ESPN status)`}
       >
         {SHORT_STATUS[key] ?? status}
-      </span>
-    )
-  }
-  if (key === 'OUT' || key === 'INJURY_RESERVE') {
-    return (
-      <span className="mr-tm-inj" title={title ?? status} role="img" aria-label={status}>
-        🩹
       </span>
     )
   }

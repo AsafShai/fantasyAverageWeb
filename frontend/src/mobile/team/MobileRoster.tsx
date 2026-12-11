@@ -23,16 +23,25 @@ const MATCHUP_SHEET_ID = 'team-matchup'
 
 // ── shared bits ────────────────────────────────────────────────────────────
 
-function NameCell({ name, id, injury, tags }: { name: string; id?: number | null; injury?: InjuryBadgeInfo | null; tags?: ReactNode }) {
+function NameCell({ name, id, tags }: { name: string; id?: number | null; tags?: ReactNode }) {
   return (
     <span className="mr-tm-namecell">
       <span className="mr-tm-face">
         <PlayerHeadshot playerId={id} size={26} />
         <PlayerNameLink name={name} playerId={id} />
-        {injury && <InjuryMark status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />}
       </span>
       {tags && <span className="mr-tm-tags">{tags}</span>}
     </span>
+  )
+}
+
+/** Injury status in its own column, so it scrolls with the stats rather than
+ *  staying pinned with the name. */
+function StatusCell({ injury }: { injury?: InjuryBadgeInfo | null }) {
+  return (
+    <td className="mr-l mr-tm-status">
+      {injury && <InjuryMark status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />}
+    </td>
   )
 }
 
@@ -180,6 +189,8 @@ function DailyRoster(p: MobileTeamDetailProps) {
 
   // Today: stat columns once tonight's games are counted live.
   const showStats = !day.is_today || liveRosterMoment(day, noSpoilers) !== null
+  // Injury statuses are only known from today on (none for past days).
+  const showStatus = day.is_today
 
   const renderDailyRow = (pl: (typeof players)[number]) => {
     const matchup = rosterDayMatchup(day, pl, p.matchups)
@@ -193,7 +204,6 @@ function DailyRoster(p: MobileTeamDetailProps) {
           <NameCell
             name={pl.player_name}
             id={pl.player_id}
-            injury={injuryBadgeFor(injuryBadges, pl.player_name)}
             tags={
               <>
                 {pl.added && <span className="mr-pill mr-square mr-pill-added" title="First day on this roster">Added</span>}
@@ -202,6 +212,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
             }
           />
         </th>
+        {showStatus && <StatusCell injury={injuryBadgeFor(injuryBadges, pl.player_name)} />}
         <td className="mr-l">{pl.positions.join('/')}</td>
         <td className="mr-l">{pl.pro_team}</td>
         <td className="mr-l">
@@ -303,6 +314,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
                 <tr>
                   <Th label="SLOT" className="mr-l" />
                   <Th label="PLAYER" pinned />
+                  {showStatus && <Th label="STATUS" className="mr-l" />}
                   <Th label="POS" className="mr-l" />
                   <Th label="PRO" className="mr-l" />
                   <Th label="OPP" className="mr-l" />
@@ -314,7 +326,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
                 {showStats && (
                   <tr className="mr-sum" data-testid="roster-day-totals">
                     <th scope="row" className="mr-pin" colSpan={2}>Starters ({startersDayLabel(day)})</th>
-                    <td className="mr-l" colSpan={3}>
+                    <td className="mr-l" colSpan={showStatus ? 4 : 3}>
                       {totals.games} {totals.games === 1 ? 'game' : 'games'}
                     </td>
                     {(totals.games
@@ -336,7 +348,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
       </Card>
       <span className="mr-meta">
         {day.is_today
-          ? '🩹 = out · Q/D/P = questionable, doubtful, probable (NBA injury report) · pill tagged ESPN = ESPN status, when his team has no NBA report that day · “—” in OPP = no game. Tap an opponent for the matchup and projection.'
+          ? 'STATUS: OUT/Q/D/P = out, questionable, doubtful, probable (NBA injury report) · pill tagged ESPN = ESPN status, when his team has no NBA report that day · “—” in OPP = no game. Tap an opponent for the matchup and projection.'
           : 'Box lines for the day; bench and IR are greyed and not in the starters total. Tags mark first/last day on this roster.'}
       </span>
       {matchupSheet.node}
@@ -450,6 +462,7 @@ function StatsRoster(p: MobileTeamDetailProps) {
                 <tr>
                   <Th label="SLOT" sortKey="lineup_slot" className="mr-l" {...sortProps} />
                   <Th label="PLAYER" sortKey="player_name" pinned {...sortProps} />
+                  <Th label="STATUS" className="mr-l" />
                   <th scope="col" className="mr-c">
                     <label className="mr-th-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       INCL
@@ -470,8 +483,9 @@ function StatsRoster(p: MobileTeamDetailProps) {
                     <tr key={`${pl.player_id ?? pl.player_name}-${i}`}>
                       <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
                       <th scope="row" className="mr-pin">
-                        <NameCell name={pl.player_name} id={pl.player_id} injury={injuryBadgeFor(injuryBadges, pl.player_name)} />
+                        <NameCell name={pl.player_name} id={pl.player_id} />
                       </th>
+                      <StatusCell injury={injuryBadgeFor(injuryBadges, pl.player_name)} />
                       <td className="mr-c">
                         <input
                           type="checkbox"
@@ -503,7 +517,7 @@ function StatsRoster(p: MobileTeamDetailProps) {
                   <th scope="row" className="mr-pin" colSpan={2}>
                     {p.showAverages ? 'Avg' : 'Total'} ({p.periodLabel})
                   </th>
-                  <td className="mr-l" colSpan={3}>
+                  <td className="mr-l" colSpan={4}>
                     {p.includedCount} players
                   </td>
                   {p.statColumns.map((c) => (

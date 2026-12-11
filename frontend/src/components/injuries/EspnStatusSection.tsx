@@ -9,7 +9,7 @@ import { sortEspnBadges } from '../../utils/injuryBadges'
 export default function EspnStatusSection({ badges }: { badges: InjuryBadgeInfo[] }) {
   if (badges.length === 0) return null
   return (
-    <details className="mt-4 rounded-lg border border-dashed border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800" data-testid="espn-status-section">
+    <details open className="mt-4 rounded-lg border border-dashed border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800" data-testid="espn-status-section">
       <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-gray-800 dark:text-gray-100">
         Not on today's NBA report · ESPN status ({badges.length})
         <span className="mt-0.5 block text-xs font-normal text-gray-500 dark:text-gray-400">
