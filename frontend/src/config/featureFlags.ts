@@ -20,6 +20,3 @@ export const FF_MOBILE_REDESIGN = import.meta.env.VITE_FF_MOBILE_REDESIGN === 't
 // Personalized lineup / roster coaching hints on your Team page (my team only).
 export const FF_MANAGER_HINTS =
   import.meta.env.VITE_FF_MANAGER_HINTS === 'false' ? false : true;
-// Static mockups for the shot-quality / shooting-regression proposal at
-// /mockups/shot-quality (plans/shot_quality_regression_plan.md). Sample data only.
-export const FF_SHOT_QUALITY_MOCKUPS = import.meta.env.VITE_FF_SHOT_QUALITY_MOCKUPS === 'true';
