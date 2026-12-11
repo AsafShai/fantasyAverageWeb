@@ -1,32 +1,32 @@
 import { describe, expect, it } from 'vitest'
+import type { InjuryBadgeInfo } from '../../types/injury'
 import {
-  buildInjuryReportTeamKeys,
+  buildInjurySourceByPlayerName,
   buildInjuryStatusByPlayerName,
   isPlayerInjuryReportUnhealthy,
-  isProTeamOnInjuryReport,
+  isPlayerOutOnInjuryReport,
 } from '../playerInjury'
 
-describe('playerInjury (injuries page only)', () => {
-  it('uses injury report Out, not ESPN injured flag', () => {
-    const map = buildInjuryStatusByPlayerName([
-      { game: '', team: 'SAC', player: 'Maxime Raynaud', status: 'Out', injury: '', last_update: '' },
-    ])
-    expect(isPlayerInjuryReportUnhealthy({ player_name: 'Maxime Raynaud' }, map)).toBe(true)
+const badge = (player: string, status: string, source: 'report' | 'espn' = 'report'): InjuryBadgeInfo =>
+  ({ player, team: '', status, source, injury: '' })
+
+describe('playerInjury (shared injury badges)', () => {
+  it('reads statuses from the badges, report or ESPN', () => {
+    const map = buildInjuryStatusByPlayerName([badge('Maxime Raynaud', 'Out'), badge('Kawhi Leonard', 'Out', 'espn')])
+    expect(isPlayerOutOnInjuryReport({ player_name: 'Maxime Raynaud' }, map)).toBe(true)
+    expect(isPlayerOutOnInjuryReport({ player_name: 'Kawhi Leonard' }, map)).toBe(true)
     expect(isPlayerInjuryReportUnhealthy({ player_name: 'Nobody' }, map)).toBe(false)
   })
 
-  it('matches pro_team abbr to full team name on the injury report', () => {
-    const keys = buildInjuryReportTeamKeys([
-      { game: '', team: 'Los Angeles Lakers', player: 'A', status: 'Out', injury: '', last_update: '' },
-    ])
-    expect(isProTeamOnInjuryReport('LAL', keys, [{ abbreviation: 'LAL', team_name: 'Los Angeles Lakers' }])).toBe(true)
-    expect(isProTeamOnInjuryReport('SAC', keys, [{ abbreviation: 'SAC', team_name: 'Sacramento Kings' }])).toBe(false)
+  it("counts ESPN's Day-To-Day and Suspended as unhealthy", () => {
+    const map = buildInjuryStatusByPlayerName([badge('A', 'Day-To-Day', 'espn'), badge('B', 'Suspended', 'espn')])
+    expect(isPlayerInjuryReportUnhealthy({ player_name: 'A' }, map)).toBe(true)
+    expect(isPlayerInjuryReportUnhealthy({ player_name: 'B' }, map)).toBe(true)
   })
 
-  it('does not treat Available on the report as unhealthy', () => {
-    const map = buildInjuryStatusByPlayerName([
-      { game: '', team: 'LAL', player: 'LeBron James', status: 'Available', injury: '', last_update: '' },
-    ])
-    expect(isPlayerInjuryReportUnhealthy({ player_name: 'LeBron James' }, map)).toBe(false)
+  it('keeps where each status came from', () => {
+    const sources = buildInjurySourceByPlayerName([badge('A', 'Out'), badge('B', 'Out', 'espn')])
+    expect(sources.get('a')).toBe('report')
+    expect(sources.get('b')).toBe('espn')
   })
 })

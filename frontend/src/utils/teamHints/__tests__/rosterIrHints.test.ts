@@ -27,25 +27,34 @@ function player(id: number, name: string, slot: string): Player {
 }
 
 describe('detectRosterHints (IR)', () => {
-  it('suggests clearing IR when occupant is not Out and their NBA team is on the report', () => {
+  it('suggests clearing IR when occupant is not Out', () => {
     const hints = detectRosterHints({
       teamDetail: minimalTeamDetail([player(1, 'Returner', 'IR')]),
       ranks,
       injuryStatusByPlayerName: new Map([[normalizePlayerName('Returner'), 'Probable']]),
-      injuryReportTeamKeys: new Set(['losangeleslakers']),
-      nbaTeams: [{ abbreviation: 'LAL', team_name: 'Los Angeles Lakers' }],
+      injuryStatusesKnown: true,
     })
     expect(hints.some((h) => h.id === 'roster-ir-not-out')).toBe(true)
     expect(hints.some((h) => h.id === 'roster-ir-fill-empty')).toBe(false)
   })
 
-  it('does not suggest review IR when the player NBA team is missing from the injury report', () => {
+  it('does not suggest review IR before injury statuses have loaded', () => {
     const hints = detectRosterHints({
       teamDetail: minimalTeamDetail([player(1, 'Returner', 'IR')]),
       ranks,
       injuryStatusByPlayerName: new Map(),
-      injuryReportTeamKeys: new Set(['sacramentokings']),
-      nbaTeams: [{ abbreviation: 'LAL', team_name: 'Los Angeles Lakers' }],
+      injuryStatusesKnown: false,
+    })
+    expect(hints.some((h) => h.id === 'roster-ir-not-out')).toBe(false)
+  })
+
+  it('does not flag an IR occupant ESPN lists Out (no report for his team)', () => {
+    const hints = detectRosterHints({
+      teamDetail: minimalTeamDetail([player(1, 'Hurt', 'IR')]),
+      ranks,
+      injuryStatusByPlayerName: new Map([[normalizePlayerName('Hurt'), 'Out']]),
+      injurySourceByPlayerName: new Map([[normalizePlayerName('Hurt'), 'espn']]),
+      injuryStatusesKnown: true,
     })
     expect(hints.some((h) => h.id === 'roster-ir-not-out')).toBe(false)
   })

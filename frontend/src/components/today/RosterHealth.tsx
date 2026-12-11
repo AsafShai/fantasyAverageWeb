@@ -176,6 +176,9 @@ export default function RosterHealth({ slateDate, gamesCount, teams }: RosterHea
       {slateDate && (
         <p className="mt-2 text-[11px] text-gray-400 dark:text-gray-500">Slate {slateDate}</p>
       )}
+      <p className="mt-1 text-[11px] text-gray-400 dark:text-gray-500" data-testid="roster-health-source">
+        NBA injury report only. Teams without a report yet count as available.
+      </p>
     </div>
   )
 }

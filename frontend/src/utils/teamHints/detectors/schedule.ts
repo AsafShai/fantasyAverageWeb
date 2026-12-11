@@ -37,7 +37,7 @@ export function detectScheduleHints(input: TeamHintsInput): TeamHint[] {
   for (const { p, roster } of ranked) {
     const notes: string[] = []
     if (p.opponent) notes.push(`Tonight vs ${p.opponent}`)
-    players.push(buildHintPlayerLine(roster, input.ranks, injuryMap, notes))
+    players.push(buildHintPlayerLine(roster, input.ranks, injuryMap, notes, input.injurySourceByPlayerName))
     if (players.length >= MAX_PLAYERS) break
   }
 

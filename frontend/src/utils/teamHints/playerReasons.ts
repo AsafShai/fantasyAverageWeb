@@ -1,4 +1,5 @@
 import { injuryStatusForPlayer } from '../playerInjury'
+import { normalizePlayerName } from '../playerName'
 import { formatRankShort, rankForPlayer } from './ranks'
 import type { HintPlayerLine, HintPlayerRankChip, PlayerRankRef, RankLookups, RosterPlayer } from './types'
 
@@ -12,12 +13,15 @@ export function buildHintPlayerLine(
   ranks: RankLookups,
   injuryByPlayerName?: Map<string, string>,
   notes: string[] = [],
+  injurySourceByPlayerName?: Map<string, 'report' | 'espn'>,
 ): HintPlayerLine {
+  const injuryStatus = injuryStatusForPlayer(player, injuryByPlayerName) ?? null
   return {
     playerId: player.player_id,
     name: player.player_name,
     lineupSlot: player.lineup_slot ?? null,
-    injuryStatus: injuryStatusForPlayer(player, injuryByPlayerName) ?? null,
+    injuryStatus,
+    injurySource: injuryStatus ? injurySourceByPlayerName?.get(normalizePlayerName(player.player_name)) ?? null : null,
     ranks: {
       season: chipFromRef(rankForPlayer(ranks, player, 'season')),
       last15: chipFromRef(rankForPlayer(ranks, player, 'last_15')),

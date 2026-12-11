@@ -8,11 +8,9 @@ from fastapi.responses import StreamingResponse
 
 from app.models.injury_models import InjuryBadgesResponse, InjuryRecord, InjuryNotification
 from app.services import injury_service
-from app.services.data_provider import DataProvider
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
-_data_provider = DataProvider()
 
 
 @router.get("/", response_model=list[InjuryRecord])
@@ -34,16 +32,7 @@ async def get_injury_badges(date: Optional[str] = Query(None, description="YYYY-
             day = date_cls.fromisoformat(date)
         except ValueError:
             raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
-    players: list[tuple[str, str | None, str | None]] = []
-    if day >= today:
-        try:
-            df = await _data_provider.get_players_df(stat_split_type_id=0)
-            if 'injury_status' in df.columns:
-                players = list(df.select(['Name', 'Pro Team', 'injury_status']).iter_rows())
-        except Exception as e:
-            # The report's statuses still apply; only the ESPN fallback is lost.
-            logger.warning(f"ESPN players unavailable for injury badges: {type(e).__name__}: {e}")
-    badges = injury_service.build_injury_badges(day, today, injury_service.date_report(day), players)
+    badges = await injury_service.injury_badges(day) if day >= today else []
     return InjuryBadgesResponse(date=day.isoformat(), badges=badges)
 
 

@@ -14,6 +14,17 @@ def reset_depth_chart_service_singleton():
     DepthChartService._initialized = False
 
 
+@pytest.fixture(autouse=True)
+def espn_players(monkeypatch):
+    """The ESPN players frame injury statuses fall back to; empty unless a test fills it."""
+    import polars as pl
+    from app.services.data_provider import DataProvider
+
+    frame = {"df": pl.DataFrame({"Name": [], "Pro Team": [], "injury_status": []}, schema={"Name": pl.Utf8, "Pro Team": pl.Utf8, "injury_status": pl.Utf8})}
+    monkeypatch.setattr(DataProvider(), "get_players_df", AsyncMock(side_effect=lambda **_: frame["df"]))
+    return frame
+
+
 def _depthchart_json():
     return {
         "team": {
@@ -139,3 +150,37 @@ def test_results_503_when_espn_is_down(mock_results, test_client):
     from model_stats_inference.espn.client import EspnUnavailableError
     mock_results.side_effect = EspnUnavailableError("down")
     assert test_client.get("/api/nba-teams/5/results").status_code == 503
+
+
+@patch("app.services.injury_service.get_db_service")
+@patch("app.routes.nba_teams._depth_chart_service.get_depth_chart_raw")
+def test_depthchart_injury_follows_the_shared_rule(mock_get_raw, mock_get_db, test_client, espn_players, monkeypatch):
+    """Same rule as every other page: the NBA report when his team submitted it
+    for today, otherwise ESPN's status marked as such."""
+    from datetime import date
+    import polars as pl
+    from app.models.injury_models import InjuryRecord
+    from app.services import injury_service
+
+    mock_get_raw.return_value = _depthchart_json()
+    mock_get_db.return_value = MagicMock(load_all_injury_statuses=AsyncMock(return_value=[]))
+    monkeypatch.setattr(injury_service, "today_et", lambda: date(2026, 12, 11))
+    espn_players["df"] = pl.DataFrame({"Name": ["Test Player"], "Pro Team": ["LAL"], "injury_status": ["OUT"]})
+
+    # No report covers the Lakers today: ESPN's Out.
+    player = test_client.get("/api/nba-teams/13/depthchart").json()["positions"][0]["players"][0]
+    assert player["injury"] == {"status": "Out", "source": "espn"}
+
+    # The Lakers submitted and list him Questionable: the report wins.
+    injury_service._reports_by_date["2026-12-11"] = injury_service.DateReport(
+        report_time=None, teams_playing={"Los Angeles Lakers"}, submitted={"Los Angeles Lakers"},
+        records={"testplayer": InjuryRecord(game="LAL@BOS", team="Los Angeles Lakers", player="Test Player",
+                                             status="Questionable", injury="", last_update="", game_date="2026-12-11")},
+    )
+    player = test_client.get("/api/nba-teams/13/depthchart").json()["positions"][0]["players"][0]
+    assert player["injury"] == {"status": "Questionable", "source": "report"}
+
+    # Submitted without him: healthy, ESPN is not consulted.
+    injury_service._reports_by_date["2026-12-11"].records = {}
+    player = test_client.get("/api/nba-teams/13/depthchart").json()["positions"][0]["players"][0]
+    assert player["injury"] is None

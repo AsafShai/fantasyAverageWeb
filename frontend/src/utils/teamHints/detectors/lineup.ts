@@ -15,7 +15,7 @@ import { lineupHintsDayActive, playsTonight, tonightGameNoteForPlayer } from '..
 const MAX_PLAYERS_PER_GROUP = 6
 
 function playerLine(player: RosterPlayer, notes: string[], input: TeamHintsInput): HintPlayerLine {
-  return buildHintPlayerLine(player, input.ranks, input.injuryStatusByPlayerName, notes)
+  return buildHintPlayerLine(player, input.ranks, input.injuryStatusByPlayerName, notes, input.injurySourceByPlayerName)
 }
 
 function groupedHint(

@@ -517,30 +517,8 @@ class TestBatchedDbWrites:
 
 
 class TestInjuryStatusRows:
-    """The status-tagging pages read a mirror of player_injury_status, which
-    keeps teams the latest report does not cover (injury_store does not)."""
-
-    @pytest.mark.asyncio
-    async def test_table_is_read_once_then_served_from_memory(self, monkeypatch):
-        from unittest.mock import AsyncMock, MagicMock
-
-        rows = [{"team": "LAL", "player": "A", "status": "Out", "injury_reason": "Knee", "last_updated": None}]
-        db = MagicMock(load_all_injury_statuses=AsyncMock(return_value=rows))
-        monkeypatch.setattr(inj, "get_db_service", lambda: db)
-        expected = [{"team": "LAL", "player": "A", "status": "Out"}]
-        assert await inj.load_injury_status_rows() == expected
-        assert await inj.load_injury_status_rows() == expected
-        db.load_all_injury_statuses.assert_awaited_once()
-
-    @pytest.mark.asyncio
-    async def test_failed_read_is_not_kept(self, monkeypatch):
-        from unittest.mock import AsyncMock, MagicMock
-
-        db = MagicMock(load_all_injury_statuses=AsyncMock(return_value=[]))
-        monkeypatch.setattr(inj, "get_db_service", lambda: db)
-        await inj.load_injury_status_rows()
-        await inj.load_injury_status_rows()
-        assert db.load_all_injury_statuses.await_count == 2
+    """The in-memory mirror of player_injury_status, which keeps teams the
+    latest report does not cover (injury_store does not)."""
 
     @pytest.mark.asyncio
     async def test_teams_outside_the_report_keep_their_statuses(self, monkeypatch):

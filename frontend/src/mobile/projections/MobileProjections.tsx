@@ -237,7 +237,7 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId }: {
     <div className="mr-pj-head">
       <span className={`mr-pj-dot mr-pj-${status}`} role="img" aria-label={`Projection status: ${status}`} title={proj?.reason || undefined} />
       <PlayerNameLink name={matchup.player_name} playerId={playerId} className="mr-pj-name" />
-      {matchup.injury_status && <StatusPill status={matchup.injury_status}>{matchup.injury_status}</StatusPill>}
+      {matchup.injury_status && <StatusPill status={matchup.injury_status} source={matchup.injury_source ?? undefined}>{matchup.injury_status}</StatusPill>}
       <span className="mr-meta mr-pj-mu">{mu}</span>
     </div>
   )
