@@ -29,7 +29,12 @@ function formatSlate(slateDate: string | null): string {
 const DesktopToday = () => {
   const { data: summary, error: summaryError, isLoading: summaryLoading } = useLiveQuery(useGetLeagueSummaryQuery, undefined)
   const { data: rankings, error: rankingsError, isLoading: rankingsLoading } = useLiveQuery(useGetRankingsQuery, {})
-  const { data: hub, isLoading: hubLoading, isError: hubError } = useLiveQuery(useGetTodayHubQuery, undefined)
+  const { data: hub, isLoading: hubLoading, isError: hubError } = useLiveQuery(useGetTodayHubQuery, undefined, {
+    // Polling stops with the last live game, before the nightly records the
+    // night: coming back to the app asks again (the backend answers from memory).
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  })
   // Top 5's "change tonight": only fetched while tonight is live (the page showed no deltas before).
   const tonight = !!liveMoment(rankings?.live)
   const { data: changes } = useLiveQuery(useGetRankChangesQuery, 'averages' as const, { skip: !tonight })

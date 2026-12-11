@@ -181,7 +181,12 @@ function LeagueAveragesCard({ summary }: { summary: LeagueSummary }) {
 export default function MobileToday() {
   const { data: summary, error: summaryError, isLoading: summaryLoading } = useLiveQuery(useGetLeagueSummaryQuery, undefined)
   const { data: rankings, error: rankingsError, isLoading: rankingsLoading } = useLiveQuery(useGetRankingsQuery, {})
-  const { data: hub, isLoading: hubLoading, isError: hubError } = useLiveQuery(useGetTodayHubQuery, undefined)
+  const { data: hub, isLoading: hubLoading, isError: hubError } = useLiveQuery(useGetTodayHubQuery, undefined, {
+    // Polling stops with the last live game, before the nightly records the
+    // night: coming back to the app asks again (the backend answers from memory).
+    refetchOnFocus: true,
+    refetchOnReconnect: true,
+  })
 
   if (summaryLoading || rankingsLoading) return <LoadingSpinner />
   if (summaryError || rankingsError) {

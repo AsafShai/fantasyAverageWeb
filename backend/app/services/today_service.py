@@ -86,6 +86,13 @@ async def _cached_db_read(key, read, families: tuple[str, ...], keep=bool):
     return value
 
 
+def peek_latest_nightly_run() -> Optional[dict]:
+    """The newest ledger row the Today reads currently hold, without reading
+    the database; None when nothing is cached."""
+    hit = _db_reads.get('nightly_run')
+    return hit[2] if hit is not None else None
+
+
 def clear_today_hub_cache() -> None:
     _hub_cache.update({'ts': None, 'value': None, 'inputs': None})
     _db_reads.clear()
