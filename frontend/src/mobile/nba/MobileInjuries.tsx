@@ -228,7 +228,7 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
             <span className="mr-meta">Showing {filteredRecords.length} of {records.length} player(s)</span>
           )}
           {espnBadges.length > 0 && (
-            <details className="mr-card mr-nba-notes" data-testid="espn-status-section">
+            <details open className="mr-card mr-nba-notes" data-testid="espn-status-section">
               <summary>
                 <span className="mr-h2">Not on today's report · ESPN status</span>
                 <span className="mr-count">{espnBadges.length}</span>
