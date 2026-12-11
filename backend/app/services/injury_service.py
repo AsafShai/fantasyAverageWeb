@@ -757,10 +757,12 @@ async def injury_badges(day: date | None = None, players_df=None) -> list[Injury
     return injury_badges_from_frame(day, players_df)
 
 
-def injury_badges_from_frame(day: date, players_df) -> list[InjuryBadge]:
+def injury_badges_from_frame(day: date, players_df, *, espn_fallback: bool = True) -> list[InjuryBadge]:
     """injury_badges for a caller that already holds the ESPN players frame and
-    cannot await (it reads only memory)."""
-    return build_injury_badges(day, today_et(), date_report(day), espn_players(players_df))
+    cannot await (it reads only memory). espn_fallback=False keeps the NBA
+    report's statuses only: a team without a report for the day has none."""
+    players = espn_players(players_df) if espn_fallback else []
+    return build_injury_badges(day, today_et(), date_report(day), players)
 
 
 def badges_by_player(badges: list[InjuryBadge]) -> dict[str, InjuryBadge]:

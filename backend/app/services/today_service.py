@@ -49,8 +49,6 @@ STATUS_BUCKETS = (AVAILABLE, PROBABLE, QUESTIONABLE, DOUBTFUL, OUT)
 # "Game Time Decision" is the NBA report's own wording for Questionable.
 _STATUS_ALIASES = {
     'game time decision': QUESTIONABLE, 'gtd': QUESTIONABLE,
-    # ESPN's statuses, used when a team has no NBA report for the night.
-    'day-to-day': QUESTIONABLE, 'suspended': OUT,
 }
 
 _CACHE_TTL_S = 300
@@ -484,13 +482,14 @@ class TodayService:
 
     @staticmethod
     def _injury_lookup(players_df, slate_date: Optional[date]) -> dict[str, str]:
-        """Each player's status bucket for the slate, by the shared injury rule
-        (injury_service.injury_badges): the NBA report when his team submitted
-        it, otherwise ESPN. A player with no status is not in the map (Available)."""
+        """Each player's status bucket for the slate from the NBA injury report
+        only (the shared rule without its ESPN fallback: ESPN's statuses are too
+        loose to count). A team that has not submitted yet counts as available,
+        and the panel says so. A player with no status is not in the map."""
         from app.services import injury_service
 
         day = slate_date or injury_service.today_et()
-        badges = injury_service.injury_badges_from_frame(day, players_df)
+        badges = injury_service.injury_badges_from_frame(day, players_df, espn_fallback=False)
         return {
             name: classify_status(badge.status)
             for name, badge in injury_service.badges_by_player(badges).items()

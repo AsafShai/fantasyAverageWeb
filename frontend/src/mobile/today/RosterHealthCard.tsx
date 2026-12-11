@@ -118,6 +118,7 @@ export function RosterHealthCard({ slateDate, gamesCount, teams }: RosterHealthC
       )}
 
       {slateDate && <span className="mr-meta">Slate {slateDate}</span>}
+      <span className="mr-meta" data-testid="roster-health-source">NBA injury report only. Teams without a report yet count as available.</span>
       <Link to="/injuries" className="mr-btn">
         Injury report
       </Link>

@@ -505,9 +505,10 @@ class TestRosterHealth:
     def test_empty_frame_is_no_rows(self):
         assert TodayService.build_roster_health(pl.DataFrame(), {'LAL'}, {}) == []
 
-    def test_injury_lookup_follows_the_shared_injury_rule(self, monkeypatch):
-        """Report statuses where the team submitted (Available = no entry), ESPN
-        elsewhere; every status lands in one of the five buckets."""
+    def test_injury_lookup_uses_the_nba_report_only(self, monkeypatch):
+        """Report statuses where the team submitted (Available = no entry); ESPN
+        is not used, so a team without a report counts as available. Every
+        status lands in one of the five buckets."""
         set_report(monkeypatch, date(2026, 11, 1), [
             injury('James, LeBron', 'Out', team='Los Angeles Lakers'),
             injury('Reaves, Austin', 'Game Time Decision', team='Los Angeles Lakers'),
@@ -524,9 +525,8 @@ class TestRosterHealth:
             'jameslebron': 'out',
             'reavesaustin': 'questionable',
             'hachimurarui': 'doubtful',
-            'jaysontatum': 'questionable',  # Boston has no report: ESPN
-            'jaylenbrown': 'out',
-            # Knecht: the Lakers' report lists him Available, so ESPN's OUT is not used.
+            # Tatum, Brown: Boston has no report, and ESPN is not used here.
+            # Knecht: the Lakers' report lists him Available.
         }
 
 
