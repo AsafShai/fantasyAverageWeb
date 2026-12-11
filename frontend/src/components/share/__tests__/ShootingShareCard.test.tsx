@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { SAMPLE_BREAKDOWN } from '../../../mockups/shotQuality/sampleBreakdown'
+import { SAMPLE_BREAKDOWN } from '../../../test/fixtures/sampleBreakdown'
 import { ShootingShareCard, ShootingShareLoadingCard } from '../ShootingShareCard'
 import { buildShootingShare } from '../shootingSharePayload'
 

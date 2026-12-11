@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SAMPLE_BREAKDOWN } from '../../../mockups/shotQuality/sampleBreakdown'
+import { SAMPLE_BREAKDOWN } from '../../../test/fixtures/sampleBreakdown'
 import type { NbaPlayerBio, ShootingBreakdownResponse } from '../../../types/api'
 import { buildShootingShare, shootingShareKey, shootingShareMessage } from '../shootingSharePayload'
 

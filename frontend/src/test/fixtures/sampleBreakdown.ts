@@ -1,4 +1,4 @@
-// STATIC SAMPLE for the mockups: the Shooting tab's API response for Nickeil Alexander-Walker,
+// STATIC SAMPLE for tests: the Shooting tab's API response for Nickeil Alexander-Walker,
 // as of Dec 4, 2026, built by the real backend builders (app/services/shooting_breakdown.py).
 // Box totals: this season 21 games; Baseline from his 2024-25 and 2025-26 box scores.
 // Areas, shot types, shot quality and the chart: ESPN play-by-play, 2025-26 and 2026-27.
