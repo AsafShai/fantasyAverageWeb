@@ -57,6 +57,13 @@ _INVALIDATING_STATUSES = {"processed", "store_already_ingested"}
 # A night that reached the ledger in this run (not one found there already).
 _NEWLY_RECORDED_STATUSES = {"processed", "no_games", "store_already_ingested"}
 
+# The newest ledger row (game date, status, ran_at) this process's read caches
+# are known to reflect. Another process that writes the ledger (a nightly run
+# by hand, a backfill, a second server on the same database) bumps none of this
+# process's data generations, so without this its caches would keep the night
+# before for up to data_generation.MAX_AGE_S.
+_ledger_head_seen: Optional[tuple] = None
+
 _EVAL_STATS = ["PTS", "REB", "AST", "FG3M", "STL", "BLK", "FGM", "FGA", "FTM", "FTA"]
 
 # Column orders must match DBService.insert_fs_rows.
@@ -291,6 +298,25 @@ def _clear_night_read_caches() -> None:
         logger.warning(f"Refreshing the box-score store after the nightly failed: {type(e).__name__}: {e}")
 
 
+def _ledger_key(run: Optional[dict]) -> Optional[tuple]:
+    if not run or run.get("game_date") is None:
+        return None
+    return (str(run.get("game_date")), str(run.get("status") or ""), str(run.get("ran_at") or ""))
+
+
+def _adopt_external_night_writes() -> None:
+    """The ledger moved under this process: every read cache of the nightly's
+    tables is stale. The other process may also have written the night's box
+    scores and Boom or Bust, so those generations go too (dates unknown, so a
+    full re-read; this happens only on such a write)."""
+    from app.services.surprise_service import clear_surprise_read_cache
+    from app.utils import data_generation
+
+    data_generation.bump(data_generation.NIGHTLY, data_generation.BOX_SCORES)
+    clear_surprise_read_cache()
+    _clear_night_read_caches()
+
+
 class ModelNightlyService:
     _instance = None
 
@@ -365,6 +391,9 @@ class ModelNightlyService:
             release_memory("nightly catch-up: inference store prewarmed", logger)
         if final or _NEWLY_RECORDED_STATUSES.intersection(statuses.values()):
             await RosterStintsService().rebuild()
+        # Before the refill: a night another process recorded must not be
+        # refilled from (or kept in) the caches of the night before.
+        await self._check_ledger_written_elsewhere(statuses)
         # Last: everything this run writes is written, and the database is
         # still awake from it. Never fails the run.
         try:
@@ -373,6 +402,37 @@ class ModelNightlyService:
         except Exception as e:
             logger.warning(f"Refilling the read caches after the nightly failed: {type(e).__name__}: {e}")
         return statuses
+
+    async def _check_ledger_written_elsewhere(self, statuses: dict[str, str]) -> None:
+        """Drop the night read caches when the newest ledger row is not the one
+        they reflect: another process recorded or re-marked a night since this
+        process last looked (today's run here found it "already_processed").
+        One small read, made while the catch-up has the database awake. Never
+        fails the run."""
+        global _ledger_head_seen
+        try:
+            head = _ledger_key(await self._db.get_latest_model_nightly_run())
+            if head is None:
+                return
+            previous, _ledger_head_seen = _ledger_head_seen, head
+            if _NEWLY_RECORDED_STATUSES.intersection(statuses.values()):
+                return      # this run wrote the ledger and already dropped the caches
+            if previous is None:
+                # First look since start: compare with what the Today reads hold.
+                from app.services.today_service import peek_latest_nightly_run
+                cached = peek_latest_nightly_run()
+                if cached is None or _ledger_key(cached) == head:
+                    return
+            elif previous == head:
+                return
+            logger.info(
+                f"Nightly ledger moved outside this process (newest now {head[0]}, {head[1]}, "
+                f"marked at {head[2]}); dropping the night read caches"
+            )
+            _adopt_external_night_writes()
+            statuses["ledger"] = "written_elsewhere"
+        except Exception as e:
+            logger.warning(f"Checking the nightly ledger for outside writes failed: {type(e).__name__}: {e}")
 
     async def _retry_unscored_surprises(self, statuses: dict[str, str], oldest: date) -> None:
         """Score every ingested night in the catch-up window (``oldest`` ..

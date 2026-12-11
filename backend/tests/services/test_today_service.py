@@ -963,3 +963,12 @@ class TestDbReadCache:
         await service._get_movers()
         assert service.db_service.get_latest_model_nightly_run.await_count == 2
         assert service.db_service.get_latest_two_periods_rankings.await_count == 2
+
+
+def test_peek_latest_nightly_run_reads_only_the_cache(monkeypatch):
+    from app.services import today_service
+    monkeypatch.setattr(today_service, "_db_reads", {})
+    assert today_service.peek_latest_nightly_run() is None
+    row = {"game_date": "2026-12-10", "status": "processed"}
+    today_service._db_reads["nightly_run"] = (0.0, (), row)
+    assert today_service.peek_latest_nightly_run() is row
