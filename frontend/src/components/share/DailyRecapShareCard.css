@@ -56,18 +56,26 @@
 
 /* Best against worst: one band, split on a diagonal */
 .drc-duel {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto; row-gap: 8px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto auto; row-gap: 8px;
   background: linear-gradient(100deg, #2563eb 0%, #1d4ed8 28%, #6d28d9 52%, var(--drc-panel) 52%, var(--drc-panel) 100%);
 }
-/* Title, name, and starters are three shared rows, so a wrapped name cannot shift the other side. */
-.drc-half { padding: 26px 40px 22px 44px; display: grid; grid-template-rows: subgrid; grid-row: span 3; align-content: start; color: #ffffff; }
-.drc-half--worst { padding: 26px 44px 22px 76px; color: var(--drc-paper); text-align: right; }
+/* Title, name, starters and category Z's are four shared rows, so a wrapped name cannot shift the other side. */
+.drc-half { padding: 11px 40px 10px 44px; display: grid; grid-template-rows: subgrid; grid-row: span 4; align-content: start; color: #ffffff; }
+.drc-half--worst { padding: 11px 44px 10px 76px; color: var(--drc-paper); text-align: right; }
 .drc-half--best .drc-empty { color: #ffffff; }
 .drc-half-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; }
 .drc-half--worst .drc-half-top { grid-template-columns: auto minmax(0, 1fr); }
 .drc-half-id { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .drc-half--worst .drc-half-id { align-items: flex-end; }
 .drc-half--worst > .drc-kicker { justify-content: flex-end; color: var(--drc-down); }
+/* The team's category Z's under its starters. The half gave up padding, gaps
+   and a little of each headshot for it, so the poster is no taller. */
+.drc-strip--teamz { padding-top: 5px; border-top: 2px solid #4b5563; text-align: center; font-size: 21px; font-weight: 700; line-height: 22px; }
+.drc-strip--teamz b { font-size: 12px; line-height: 13px; }
+.drc-half--best .drc-strip--teamz { border-top-color: rgba(255, 255, 255, 0.45); }
+.drc-half--best .drc-strip--teamz b { color: rgba(255, 255, 255, 0.8); }
+.drc-half--best .drc-strip--teamz .drc-up { color: #bbf7d0; }
+.drc-half--best .drc-strip--teamz .drc-down { color: #fecaca; }
 .drc-team { font-family: var(--drc-display); font-size: 44px; line-height: 1.05; text-transform: uppercase; overflow-wrap: anywhere; }
 .drc-place { font-family: var(--drc-display); font-size: 48px; line-height: 1; }
 .drc-figure { display: flex; align-items: flex-end; gap: 12px; }
@@ -81,11 +89,11 @@
 .drc-units span:first-child { text-transform: uppercase; }
 .drc-half--worst .drc-units { color: var(--drc-mute); }
 /* Starters wrap, so ten of them stay two rows instead of a tall stack. */
-.drc-starters { list-style: none; margin: 0; padding: 16px 0 0; border-top: 2px solid rgba(255, 255, 255, 0.45); display: flex; flex-wrap: wrap; align-content: flex-start; gap: 14px 10px; justify-content: flex-start; }
+.drc-starters { list-style: none; margin: 0; padding: 10px 0 0; border-top: 2px solid rgba(255, 255, 255, 0.45); display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px 10px; justify-content: flex-start; }
 .drc-half--worst .drc-starters { border-top-color: #4b5563; justify-content: flex-end; }
 /* Five to a row on both sides: the worst side is the narrower one (580px). */
 .drc-starters li { width: 108px; display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
-.drc-starters .drc-avatar { width: 92px; height: 70px; flex-shrink: 0; border-bottom: 0; }
+.drc-starters .drc-avatar { width: 82px; height: 62px; flex-shrink: 0; border-bottom: 0; }
 .drc-starter-name { width: 100%; margin-top: 6px; padding-top: 6px; border-top: 2px solid rgba(255, 255, 255, 0.4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 600; line-height: 20px; }
 .drc-z { width: 100%; min-width: 0; margin-top: 5px; padding: 5px 4px 4px; box-sizing: border-box; text-align: center; font-family: var(--drc-display); font-size: 22px; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }
 

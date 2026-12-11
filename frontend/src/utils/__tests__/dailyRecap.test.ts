@@ -101,6 +101,17 @@ describe('pickNightTeams', () => {
     expect(worst).toMatchObject({ name: 'Zulu', averageZ: -1, starters: [{ name: 'Z1' }, { name: 'Z2' }] })
   })
 
+  it('averages the starters in each category, in the app order, bench left out', () => {
+    const { best, worst } = pickNightTeams([
+      { ...starter('A1', 'ALP', 'Alpha', 2), categoryZ: { PTS: 3, REB: 1 } },
+      { ...starter('A2', 'ALP', 'Alpha', 0), categoryZ: { PTS: -1, REB: 0 } },
+      { ...starter('Bench', 'ALP', 'Alpha', 9, false), categoryZ: { PTS: 9, REB: 9 } },
+      starter('Z1', 'ZUL', 'Zulu', -1),
+    ])
+    expect(best?.categories).toEqual([{ label: 'REB', value: '+0.50' }, { label: 'PTS', value: '+1.00' }])
+    expect(worst?.categories).toEqual([])
+  })
+
   it('leaves worst empty when only one team started', () => {
     const { best, worst } = pickNightTeams([starter('A1', 'ALP', 'Alpha', 1)])
     expect(best?.name).toBe('Alpha')

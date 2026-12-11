@@ -2,6 +2,7 @@ import { useState } from 'react'
 import PlayerNameLink from '../PlayerNameLink'
 import { playerHeadshotUrl } from '../../utils/nbaImages'
 import { FANTASY_LINEUP_DOT_CLASS } from '../boxScores/fantasyLineupMark'
+import { BreakdownButton } from '../boxScores/ZScoreBreakdown'
 import {
   categoryTone,
   formatCategoryZ,
@@ -11,6 +12,7 @@ import {
   type NightPlayer,
   type NightStatCell,
   type NightTeam,
+  type NightTeamStat,
   type NightTone,
 } from './fantasyNight'
 
@@ -162,6 +164,58 @@ export function NightPlayerTile({ player }: { player: NightPlayer }) {
   )
 }
 
+function TeamBreakdownHeading({ team, nameId, heading = false }: { team: NightTeam; nameId?: string; heading?: boolean }) {
+  const Name = heading ? 'h2' : 'p'
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <Name id={nameId} className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{team.name}</Name>
+      <p className={`shrink-0 text-base font-extrabold tabular-nums ${averageInk(team.avg)}`}>{team.avg == null ? '—' : formatNightZ(team.avg)}</p>
+    </div>
+  )
+}
+
+function TeamStatTile({ stat, scale }: { stat: NightTeamStat; scale: number }) {
+  const punted = stat.weight === 0
+  const tone = CELL_CLASS[punted ? 'flat' : categoryTone(stat.z)]
+  const z = stat.z ?? 0
+  const reach = Math.min(50, (Math.abs(z) / scale) * 50)
+  return (
+    <li
+      className={`min-w-0 rounded-lg px-2 py-1.5 text-center ${tone.wash} ${punted ? 'opacity-45' : ''}`.trim()}
+      title={punted ? `${stat.label} punted: not in the average` : undefined}
+      data-testid="night-team-stat"
+    >
+      <div className="text-[11px] leading-4 font-semibold text-gray-600 dark:text-gray-300">{stat.label}</div>
+      <div className={`text-[15px] leading-5 font-bold tabular-nums ${tone.ink}`}>{stat.z == null ? '—' : formatCategoryZ(stat.z)}</div>
+      <span className="relative mt-1 block h-1 overflow-hidden rounded-full bg-gray-200/80 dark:bg-gray-600/80" aria-hidden="true">
+        {stat.z != null && (
+          <span
+            className={`absolute top-0 h-full rounded-full ${punted ? 'bg-gray-400' : z >= 0 ? 'bg-emerald-500' : 'bg-rose-500'}`}
+            style={z >= 0 ? { left: '50%', width: `${reach}%` } : { right: '50%', width: `${reach}%` }}
+          />
+        )}
+        <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-gray-400/80 dark:bg-gray-300/70" />
+      </span>
+    </li>
+  )
+}
+
+/** The starters' average, a category at a time. */
+function TeamBreakdownBody({ team }: { team: NightTeam }) {
+  const scale = Math.max(1.5, ...team.stats.map(stat => Math.abs(stat.z ?? 0)))
+  const started = team.starters.length
+  return (
+    <div>
+      <p className="text-[11px] leading-snug text-gray-500 dark:text-gray-400">
+        Average Z per category · {started} {started === 1 ? 'starter' : 'starters'}
+      </p>
+      <ul className="mt-2 grid grid-cols-4 gap-1.5">
+        {team.stats.map(stat => <TeamStatTile key={stat.category} stat={stat} scale={scale} />)}
+      </ul>
+    </div>
+  )
+}
+
 const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-1.5 md:gap-2'
 
 function TileGrid({ players, label }: { players: NightPlayer[]; label: string }) {
@@ -207,9 +261,21 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false }: { tea
         </div>
         <div className="flex shrink-0 flex-col items-end">
           <div className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">Starters avg</div>
-          <div className={`text-2xl leading-tight font-extrabold tabular-nums ${averageInk(team.avg)}`} data-testid="night-team-avg">
-            {team.avg == null ? '—' : formatNightZ(team.avg)}
-          </div>
+          {team.avg == null ? (
+            <div className={`text-2xl leading-tight font-extrabold tabular-nums ${averageInk(team.avg)}`} data-testid="night-team-avg">—</div>
+          ) : (
+            <BreakdownButton
+              title={team.name}
+              ariaLabel={`${team.name} starters average ${formatNightZ(team.avg)}, show the breakdown by category`}
+              className="cursor-pointer rounded px-0.5 text-2xl leading-tight font-extrabold tabular-nums underline decoration-dotted decoration-gray-300 decoration-2 underline-offset-4 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:decoration-gray-600"
+              testId="night-team-avg"
+              heading={props => <TeamBreakdownHeading team={team} {...props} />}
+              body={() => <TeamBreakdownBody team={team} />}
+            >
+              {/* On a span: the mobile shell's `.mr-root button { color: inherit }` beats a colour on the button. */}
+              <span className={averageInk(team.avg)}>{formatNightZ(team.avg)}</span>
+            </BreakdownButton>
+          )}
         </div>
       </div>
 

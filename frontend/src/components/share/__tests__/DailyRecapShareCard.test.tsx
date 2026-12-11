@@ -14,10 +14,12 @@ const recap: DailyRecap = {
   best: {
     teamId: 'BET', name: 'Beta Squad', averageZ: 1.2,
     starters: [{ id: '1', name: 'Donovan Mitchell', z: 2.41 }, { id: '8', name: 'Second Starter', z: -0.01 }],
+    categories: [{ label: 'REB', value: '+1.80' }, { label: 'PTS', value: '-0.35' }],
   },
   worst: {
     teamId: 'CEL', name: 'Cellar Dwellers', averageZ: -1.1,
     starters: [{ id: '9', name: 'Cold Night', z: -1.1 }],
+    categories: [],
   },
   rise: { teamId: 1, name: 'Beta Squad', totalDelta: 4, rankDelta: 2, categories: [{ category: 'PTS', delta: 2 }, { category: 'REB', delta: -1 }] },
   fall: { teamId: 3, name: 'Sliding', totalDelta: -3.5, rankDelta: -1, categories: [{ category: 'AST', delta: -2 }] },
@@ -188,6 +190,16 @@ describe('DailyRecapShareCard', () => {
     expect(freeAgents.querySelector('.drc-pill')).toBeNull()
     expect(started.querySelector('.drc-pill')).toBeNull()
     expect(benched.querySelector('.drc-pill')).toBeNull()
+  })
+
+  it('breaks the best and worst team average down by category, under its starters', () => {
+    render(<DailyRecapShareCard dark={false} subtitle="Nov 18, 2026" recap={recap} />)
+    const strip = document.querySelector('.drc-half--best .drc-strip--teamz')
+    expect(strip).toHaveTextContent('REB+1.80PTS-0.35')
+    expect(strip?.querySelector('.drc-up')).toHaveTextContent('+1.80')
+    expect(strip?.querySelector('.drc-down')).toHaveTextContent('-0.35')
+    // A team with no category Z keeps its half as it was.
+    expect(document.querySelector('.drc-half--worst .drc-strip--teamz')).toBeNull()
   })
 
   it('shrinks a date that carries a second night', () => {
