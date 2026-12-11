@@ -67,7 +67,12 @@ export function slatePlayerValues(values: SlateValues, seasonPlayers: Player[]):
   const pool = slateReferencePool(values, seasonPlayers)
 
   return values.players
-    .map((line, i) => ({ ...line, z: pool.length > 0 ? scoreAgainstPool(players[i], pool, 'per_game', weights, categories, reverse) : 0 }))
+    .map((line, i): SlatePlayerValue => {
+      const scored = { ...line, z: pool.length > 0 ? scoreAgainstPool(players[i], pool, 'per_game', weights, categories, reverse) : 0 }
+      if (line.started !== true || !line.fantasy_team) return scored
+      const explained = explainGameLine(line.stats, pool, categories, values.reverse_categories)
+      return explained ? { ...scored, categoryZ: Object.fromEntries(explained.categories.map(c => [c.category, c.z])) } : scored
+    })
     .sort((a, b) => b.z - a.z)
 }
 

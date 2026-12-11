@@ -28,6 +28,12 @@ const splitHeading = (heading: string) => {
 
 const signedZ = (z: number) => `${z >= 0 ? '+' : ''}${z.toFixed(2)}`
 
+/** Mean Z of the players a side gets, as the page's "Avg Z" under each card. */
+function sideAverageZ(players: { value?: { z: number } | null }[]): number | null {
+  const scores = players.flatMap(player => (player.value ? [player.value.z] : []))
+  return scores.length === 0 ? null : scores.reduce((sum, z) => sum + z, 0) / scores.length
+}
+
 interface TradeShareCardProps extends ShareCardTheme {
   /** Top-right label in the brand row. */
   kicker?: string
@@ -107,6 +113,9 @@ export const TradeShareCard = ({ kicker = 'Trade Analyzer', title, subtitle, sid
                   </li>
                 ))}
               </ul>
+              {sideAverageZ(side.players) != null && (
+                <div className="tc-team-card__avg-meta">Avg Z {signedZ(sideAverageZ(side.players) as number)}</div>
+              )}
             </div>
           ))}
         </div>

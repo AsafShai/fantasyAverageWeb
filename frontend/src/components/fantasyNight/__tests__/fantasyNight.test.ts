@@ -189,6 +189,21 @@ describe('category weights', () => {
     expect(avgs({ REB: 2 })).toEqual(avgs({ PTS: 1, REB: 2 }))
   })
 
+  it('breaks a team average down by category: the starters\' mean Z, before the weight', () => {
+    const board = buildFantasyNight(slate([
+      line('a', { MIN: 30, PTS: 30, REB: 6 }),
+      line('b', { MIN: 30, PTS: 20, REB: 10 }),
+      line('c', { MIN: 30, PTS: 10, REB: 2 }, { started: false }),
+      line('g', { MIN: 30, PTS: 30, REB: 6 }, { ...four, started: false }),
+    ], ['PTS', 'REB']), season, TEAMS, { PTS: 0, REB: 1.5 })
+    expect(board.teams[0].stats).toEqual([
+      { category: 'REB', label: 'REB', z: 1, weight: 1.5 },
+      { category: 'PTS', label: 'PTS', z: 2, weight: 0 },
+    ])
+    // No starter: nothing to average.
+    expect(board.teams[1].stats.map(stat => stat.z)).toEqual([null, null])
+  })
+
   it('keeps each stat cell on its own Z and carries its weight', () => {
     const player = buildFantasyNight(values, season, TEAMS, { PTS: 0, REB: 1.5 }).teams[1].starters[0]
     expect(player.stats.map(c => [c.category, c.z, c.weight])).toEqual([['REB', 0, 1.5], ['PTS', 3, 0]])

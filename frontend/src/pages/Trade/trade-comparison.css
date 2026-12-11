@@ -915,17 +915,18 @@
   align-content: start;
 }
 .tc-share-teams {
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   row-gap: 0;
 }
 .tc-share-teams > .tc-team-card {
   display: grid;
-  grid-row: span 2;
+  grid-row: span 3;
   grid-template-rows: subgrid;
 }
 .tc-versus__teams--duo .tc-team-card__head,
 .tc-share-teams .tc-team-card__head { align-items: flex-start; }
-.tc-versus__teams--duo .tc-team-card__avg-meta { align-self: end; }
+.tc-versus__teams--duo .tc-team-card__avg-meta,
+.tc-share-teams .tc-team-card__avg-meta { align-self: end; }
 
 @media (max-width: 480px) {
   .tc-versus__teams--duo { column-gap: 0.5rem; }

@@ -37,6 +37,8 @@ export interface RecapTeam {
   averageZ: number
   /** Starters that night, highest Z first. */
   starters: RecapStarter[]
+  /** The average again, a category at a time: the starters' mean Z in each. */
+  categories: RecapStat[]
 }
 
 export interface RecapMove {
@@ -120,10 +122,21 @@ export interface DailyRecap {
 }
 
 /** Highest and lowest mean game Z among teams that started at least one player. */
+/** The starters' mean Z in each category, in the app's category order. */
+function teamCategoryZ(lines: SlatePlayerValue[]): RecapStat[] {
+  const names = orderCategories([...new Set(lines.flatMap(line => Object.keys(line.categoryZ ?? {})))])
+  return names.flatMap(category => {
+    const scores = lines.flatMap(line => (line.categoryZ?.[category] == null ? [] : [line.categoryZ[category]]))
+    return scores.length === 0 ? [] : [{ label: category, value: signedZ(scores.reduce((sum, z) => sum + z, 0) / scores.length) }]
+  })
+}
+
 export function pickNightTeams(players: SlatePlayerValue[]): { best: RecapTeam | null; worst: RecapTeam | null } {
   const groups = new Map<string, RecapTeam>()
+  const lines = new Map<string, SlatePlayerValue[]>()
   for (const player of players) {
     if (player.started !== true || !player.fantasy_team) continue
+    lines.set(player.fantasy_team, [...(lines.get(player.fantasy_team) ?? []), player])
     const existing = groups.get(player.fantasy_team)
     const starter: RecapStarter = { id: player.player_id, name: player.name, z: player.z }
     if (existing) {
@@ -134,13 +147,14 @@ export function pickNightTeams(players: SlatePlayerValue[]): { best: RecapTeam |
         name: player.fantasy_team_name || player.fantasy_team,
         averageZ: 0,
         starters: [starter],
+        categories: [],
       })
     }
   }
   const teams = [...groups.values()].map(team => {
     const starters = [...team.starters].sort((a, b) => b.z - a.z || a.name.localeCompare(b.name))
     const averageZ = starters.reduce((sum, starter) => sum + starter.z, 0) / starters.length
-    return { ...team, starters, averageZ }
+    return { ...team, starters, averageZ, categories: teamCategoryZ(lines.get(team.teamId) ?? []) }
   })
   if (teams.length === 0) return { best: null, worst: null }
   teams.sort((a, b) => b.averageZ - a.averageZ || a.name.localeCompare(b.name))

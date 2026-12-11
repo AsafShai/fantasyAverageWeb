@@ -33,6 +33,16 @@ export interface NightPlayer {
   stats: NightStatCell[]
 }
 
+/** One category of a team's night: the mean of its starters' Z there. */
+export interface NightTeamStat {
+  category: string
+  label: string
+  /** Null when no starter has a Z in the category. */
+  z: number | null
+  /** The category's weight in the Night Z: 0 when punted. */
+  weight: number
+}
+
 export interface NightTeam {
   /** Stable key for the filter: `t<team_id>` when the league list knows the team. */
   key: string
@@ -47,6 +57,8 @@ export interface NightTeam {
   /** Mean Night Z of the players it started, rounded to 2 places. */
   avg: number | null
   benchAvg: number | null
+  /** The starters' average a category at a time, in the board's order. */
+  stats: NightTeamStat[]
   starters: NightPlayer[]
   /** Bench and IR players who played: not in the average. */
   bench: NightPlayer[]
@@ -157,6 +169,22 @@ function teamResolver(teams: Team[]) {
   }
 }
 
+/** The starters' mean Z in each category, before its weight. */
+function teamStats(starters: NightPlayer[], categories: string[], weights?: NightWeights): NightTeamStat[] {
+  return categories.map((category, index) => {
+    const scores = starters.flatMap(player => {
+      const z = player.stats[index]?.z
+      return z == null ? [] : [z]
+    })
+    return {
+      category,
+      label: CATEGORY_LABELS[category] ?? category,
+      z: scores.length === 0 ? null : scores.reduce((sum, z) => sum + z, 0) / scores.length,
+      weight: weightOf(weights, category),
+    }
+  })
+}
+
 /**
  * The night by fantasy team: every rostered player who logged minutes, with
  * the Night Z the Box Scores page gives the line and its category Z's, and the
@@ -203,6 +231,7 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
       last: false,
       avg: mean(starters.map(p => p.z)),
       benchAvg: mean(bench.map(p => p.z)),
+      stats: teamStats(starters, categories, weights),
       starters,
       bench,
     }

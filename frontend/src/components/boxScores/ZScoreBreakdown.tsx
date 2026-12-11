@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { BottomSheet } from '../../mobile/ui/BottomSheet'
 import { useMobileRedesign } from '../../mobile/flag'
@@ -138,16 +138,19 @@ function placePopover(anchor: HTMLElement, popover: HTMLElement) {
 }
 
 /**
- * The box-score z number. Desktop hover previews the category breakdown and a
- * click pins it. A phone tap opens the same breakdown in a bottom sheet.
+ * A number that opens its own breakdown. Desktop hover previews it and a click
+ * pins it. A phone tap opens the same content in a bottom sheet.
  */
-export function ZScoreButton({ z, name, playerId, live = false, stats, source }: {
-  z: number
-  name: string
-  playerId?: string
-  live?: boolean
-  stats: Record<string, number>
-  source: ZScoreSource
+export function BreakdownButton({ title, ariaLabel, className, children, heading, body, testId }: {
+  /** The sheet's accessible title. */
+  title: string
+  ariaLabel: string
+  className: string
+  children: ReactNode
+  heading: (props: { nameId?: string; heading?: boolean }) => ReactNode
+  /** Null when there is nothing to break down: the popover stays shut. */
+  body: (mobile: boolean) => ReactNode
+  testId?: string
 }) {
   const mobile = useMobileRedesign()
   const [open, setOpen] = useState(false)
@@ -158,7 +161,7 @@ export function ZScoreButton({ z, name, playerId, live = false, stats, source }:
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const titleId = useId()
-  const explanation = explainGameLine(stats, source.pool, source.categories, source.reverseCategories)
+  const content = body(mobile)
   const canHover = () => !mobile && window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
   const clearTimers = () => {
@@ -173,7 +176,7 @@ export function ZScoreButton({ z, name, playerId, live = false, stats, source }:
   useLayoutEffect(() => {
     if (!open || !popoverRef.current || !buttonRef.current) return
     placePopover(buttonRef.current, popoverRef.current)
-  }, [open, explanation])
+  })
 
   useEffect(() => {
     if (!open) return
@@ -224,8 +227,6 @@ export function ZScoreButton({ z, name, playerId, live = false, stats, source }:
     setOpen(true)
   }
 
-  const body = explanation && <ZBreakdownBody explanation={explanation} live={live} columns={mobile ? 2 : 4} />
-
   return (
     <>
       <button
@@ -236,19 +237,19 @@ export function ZScoreButton({ z, name, playerId, live = false, stats, source }:
         onPointerLeave={hideSoon}
         aria-expanded={mobile ? sheet : open}
         aria-haspopup="dialog"
-        aria-label={`${name} z-score ${signedZ(z)}, show breakdown`}
-        className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-gray-300 underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${zTone(z)}`}
+        aria-label={ariaLabel}
+        className={className}
+        data-testid={testId}
       >
-        {/* The colour sits on a span: the mobile shell's unlayered `.mr-root button { color: inherit }` beats Tailwind colours on the button itself. */}
-        <span className={`${zTone(z)}${z >= 0.5 ? ' font-semibold' : ''}`}>{signedZ(z)}</span>
+        {children}
       </button>
       {mobile && (
-        <BottomSheet open={sheet} onClose={() => setSheet(false)} title={name} hideTitle>
-          <BreakdownHeading name={name} playerId={playerId} z={z} heading />
-          {body}
+        <BottomSheet open={sheet} onClose={() => setSheet(false)} title={title} hideTitle>
+          {heading({ heading: true })}
+          {content}
         </BottomSheet>
       )}
-      {!mobile && open && explanation && createPortal(
+      {!mobile && open && content && createPortal(
         <div
           ref={popoverRef}
           role="dialog"
@@ -257,13 +258,35 @@ export function ZScoreButton({ z, name, playerId, live = false, stats, source }:
           onPointerLeave={hideSoon}
           className="fixed z-50 w-[34rem] max-w-[calc(100vw-1rem)] rounded-xl border border-gray-200 bg-white p-2.5 text-left shadow-xl dark:border-gray-700 dark:bg-gray-800"
         >
-          <div className="mb-1">
-            <BreakdownHeading name={name} playerId={playerId} z={z} nameId={titleId} />
-          </div>
-          {body}
+          <div className="mb-1">{heading({ nameId: titleId })}</div>
+          {content}
         </div>,
         document.body,
       )}
     </>
+  )
+}
+
+/** The box-score z number, opening the category breakdown of the line. */
+export function ZScoreButton({ z, name, playerId, live = false, stats, source }: {
+  z: number
+  name: string
+  playerId?: string
+  live?: boolean
+  stats: Record<string, number>
+  source: ZScoreSource
+}) {
+  const explanation = explainGameLine(stats, source.pool, source.categories, source.reverseCategories)
+  return (
+    <BreakdownButton
+      title={name}
+      ariaLabel={`${name} z-score ${signedZ(z)}, show breakdown`}
+      className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-gray-300 underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${zTone(z)}`}
+      heading={props => <BreakdownHeading name={name} playerId={playerId} z={z} {...props} />}
+      body={mobile => explanation && <ZBreakdownBody explanation={explanation} live={live} columns={mobile ? 2 : 4} />}
+    >
+      {/* The colour sits on a span: the mobile shell's unlayered `.mr-root button { color: inherit }` beats Tailwind colours on the button itself. */}
+      <span className={`${zTone(z)}${z >= 0.5 ? ' font-semibold' : ''}`}>{signedZ(z)}</span>
+    </BreakdownButton>
   )
 }
