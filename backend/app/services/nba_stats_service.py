@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 import logging
 
 from app.utils.ssl_context import shared_ssl_context
+from model_stats_inference.espn import site_host
 
 _CACHE_TTL = timedelta(minutes=30)
 # After a failed fetch, try ESPN again this soon rather than waiting a full TTL.
@@ -84,7 +85,7 @@ class NBAStatsService:
             # whichever phase is current, so during preseason the W-L records
             # (and thus the pace) count preseason games.
             url = f"https://site.api.espn.com/apis/v2/sports/basketball/nba/standings?season={season_id}&seasontype=2"
-            response = await self._client.get(url)
+            response = await site_host.get(self._client, url)
             response.raise_for_status()
             data = response.json()
 
@@ -202,7 +203,7 @@ class NBAStatsService:
         or None if the fetch fails / no events that day."""
         try:
             url = f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={day.strftime('%Y%m%d')}"
-            response = await self._client.get(url)
+            response = await site_host.get(self._client, url)
             response.raise_for_status()
             events = response.json().get('events', [])
             return events[0].get('season', {}).get('type') if events else None
@@ -238,7 +239,7 @@ class NBAStatsService:
         anchor = datetime(season_id - 1, 11, 1).strftime('%Y%m%d')
         url = f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?calendartype=whitelist&dates={anchor}"
         response, boundaries = await asyncio.gather(
-            self._client.get(url),
+            site_host.get(self._client, url),
             self._fetch_season_type_boundaries(season_id),
         )
         response.raise_for_status()

@@ -33,8 +33,10 @@ import polars as pl
 from app.config import settings
 from app.services.db_service import DBService
 from app.services.roster_stints.service import RosterStintsService
+from app.services.shot_store import ShotStore
 from app.utils.frames import dicts_frame
 from app.utils.memory import log_memory, release_memory
+from model_stats_inference.espn import shots as espn_shots
 from model_stats_inference.research import config as rconfig
 from model_stats_inference.serving import config as sconfig
 from model_stats_inference.serving import featurize, nightly
@@ -431,6 +433,8 @@ class ModelNightlyService:
         notes: list[str] = []
         committed: list[date] = []
         vanished = 0
+        sweep_shots: list[dict] = []
+        shots_through: Optional[date] = None
         for offset in range(CATCHUP_DAYS - 1, -1, -1):
             d = newest - timedelta(days=offset)
             run = await db.get_model_nightly_run(d)
@@ -444,6 +448,10 @@ class ModelNightlyService:
                 if not fresh.complete or fresh.expected_games == 0:
                     logger.warning(f"Correction sweep {d}: ESPN does not serve the night complete now; left as stored")
                     continue
+                # Shots are refreshed for every complete night in the window, so
+                # a game whose plays were missing on its night fills in here.
+                sweep_shots.extend(fresh.shots or [])
+                shots_through = d
                 stored_players, stored_teams = await db.get_fs_rows_on(d)
                 if stored_players is None:
                     return "; ".join(notes + ["db_unavailable"])
@@ -461,6 +469,8 @@ class ModelNightlyService:
             notes.append(note)
             if ok:
                 committed.append(d)
+        if shots_through is not None:
+            await self._store_shots(f"correction sweep through {shots_through}", sweep_shots, shots_through)
         if vanished:
             # Never deleted (likelier a feed hiccup than a correction); one
             # line a morning while such a night is in the window.
@@ -773,6 +783,9 @@ class ModelNightlyService:
         )
         del vectors, night_players, eval_rows, evals
         release_memory(f"nightly {game_date}: done", logger)
+        # Shots of the same summaries (Shooting Breakdown). After the night is
+        # recorded, and never raises: shots can't cost the night its box scores.
+        await self._store_shots(f"nightly {game_date}", night.shots, game_date)
         # Surprises of the night need the raw rows and eval rows just written.
         # Runs after the night's memory is released; a failure here is logged,
         # not fatal: the night itself is processed, and
@@ -799,6 +812,23 @@ class ModelNightlyService:
         else:
             logger.warning(f"Nightly {game_date}: surprises skipped (SURPRISE_NIGHTLY_ENABLED=false)")
         return "processed"
+
+    async def _store_shots(self, label: str, shots: list, game_date: date) -> None:
+        """Upsert ESPN shots, then rebuild the area and shot-quality tables inside
+        the database (this season and last). Best effort and never raises: with
+        the shot tables not created yet (migrations/create_espn_shot_tables.sql)
+        or a read-only database, it logs and returns."""
+        if not shots or settings.db_read_only:
+            return
+        try:
+            store = ShotStore(self._db)
+            if not await store.upsert_shots(espn_shots.shot_tuples(shots)):
+                return
+            seasons = espn_shots.pooled_seasons(nightly.season_for(game_date))
+            if await store.rebuild_summaries(seasons):
+                logger.info(f"Shots {label}: {len(shots)} stored; area and shot-quality tables rebuilt for {seasons}")
+        except Exception as e:
+            logger.error(f"Shots {label} failed: {type(e).__name__}: {e}", exc_info=True)
 
     async def _refresh_vectors_through(self, game_date: date) -> Optional[bool]:
         """Rebuild and upsert vectors from all rows up to and including game_date.

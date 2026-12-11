@@ -1,0 +1,97 @@
+/* Shooting report poster. Tokens, type, masthead and sections come from the
+   Daily Recap and the Player Report (share-card--recap, pds-*); these rules
+   only add the shooting parts. Numbers never wrap or ellipsize. */
+.ssc .pds-foot { justify-content: space-between; }
+.ssc-up { color: var(--drc-up); }
+.ssc-down { color: var(--drc-down); }
+.ssc .pds-figure strong.ssc-down { color: var(--drc-down-fill); }
+.ssc .pds-figure strong.ssc-up { color: var(--drc-up); }
+
+/* Hero: the plain-words line on the brand diagonal, then the two shot-quality figures */
+.ssc-hero {
+  display: grid; grid-template-columns: 40% minmax(0, 1fr) 430px;
+  background: linear-gradient(100deg, #2563eb 0%, #1d4ed8 24%, #6d28d9 41%, var(--drc-panel) 41%, var(--drc-panel) 100%);
+  color: #ffffff;
+}
+.ssc-hero > div { padding: 24px 28px 22px 44px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ssc-hero > div:nth-child(2) { padding-left: 76px; padding-right: 24px; }
+.ssc-hero > .ssc-hero-diff { padding-left: 36px; padding-right: 44px; border-left: 2px solid var(--drc-line); }
+.ssc-hero small { font-size: 19px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.ssc-hero > div:not(.ssc-hero-line) small { color: var(--drc-mute); }
+.ssc-hero-line strong { font-family: var(--drc-display); font-weight: 400; font-size: 58px; line-height: 1.04; text-transform: uppercase; }
+.ssc-hero .pds-figure strong { font-size: 112px; }
+.ssc-hero strong.ssc-word { font-family: var(--drc-display); font-weight: 400; font-size: 96px; line-height: 1; }
+.ssc-diff-note { display: flex; flex-direction: column; gap: 2px; font-size: 21px; font-weight: 600; color: var(--drc-mute); white-space: nowrap; }
+.ssc-diff-note b { color: var(--drc-paper); }
+.ssc-hero .pds-units i.ssc-sigma { text-transform: none; }
+.ssc-hero .pds-units { color: var(--drc-mute); padding-bottom: 10px; font-size: 19px; }
+
+/* Vs his Baseline: one panel a stat */
+.ssc-tiles { margin: 0 44px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ssc-tile { background: var(--drc-panel); padding: 16px 22px 14px; min-width: 0; }
+.ssc-tile-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ssc-tile-top small { font-size: 20px; font-weight: 700; letter-spacing: 0.14em; color: var(--drc-mute); }
+.ssc-chip { font-style: normal; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 10px; background: var(--drc-strip); color: var(--drc-mute); white-space: nowrap; }
+.ssc-chip--out { background: var(--drc-paper); color: var(--drc-ink); }
+.ssc-tile-fig { margin-top: 6px; display: flex; align-items: baseline; gap: 16px; white-space: nowrap; }
+.ssc-tile-fig strong { font-family: var(--drc-display); font-weight: 400; font-size: 76px; line-height: 1; }
+.ssc-tile-fig span { font-size: 22px; font-weight: 600; color: var(--drc-mute); }
+.ssc-tile-fig b { color: var(--drc-paper); }
+.ssc-strip { position: relative; height: 34px; margin-top: 14px; }
+.ssc-strip i { position: absolute; display: block; }
+.ssc-strip-track { left: 0; right: 0; top: 50%; height: 8px; margin-top: -4px; background: var(--drc-strip); border-radius: 4px; }
+.ssc-strip-band { top: 50%; height: 16px; margin-top: -8px; background: #4b5563; border-radius: 8px; }
+.ssc-strip-base { top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #d1d5db; border-radius: 2px; }
+.ssc-strip-dot { top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: #9ca3af; border: 4px solid var(--drc-panel); }
+.ssc-strip-dot--out { background: var(--drc-paper); }
+.ssc-tile-scale { margin-top: 6px; display: flex; justify-content: space-between; font-size: 17px; font-weight: 600; color: var(--drc-mute); white-space: nowrap; }
+
+/* Where he shoots: the court beside the area table */
+.ssc-where { margin: 0 44px; display: grid; grid-template-columns: 540px minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.ssc-panel { background: var(--drc-panel); padding: 16px 22px; min-width: 0; }
+.ssc-court-box { display: flex; align-items: center; padding: 14px 10px; }
+.ssc-court { display: block; width: 100%; height: auto; }
+
+/* Tables: a head row, then rows; numbers right-aligned */
+.ssc-table { background: var(--drc-panel); padding: 8px 22px 8px; }
+.ssc-panel .ssc-table { padding: 0; }
+.ssc-row { display: grid; align-items: center; column-gap: 14px; padding: 9px 0; border-top: 2px solid var(--drc-ink); white-space: nowrap; }
+.ssc-row > span { text-align: right; font-size: 25px; font-weight: 600; }
+.ssc-row > span:first-child { text-align: left; }
+.ssc-head { border-top: 0; padding: 6px 0 8px; }
+.ssc-head > span { font-size: 16px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--drc-mute); }
+.ssc-areas .ssc-row { grid-template-columns: 168px minmax(0, 1fr) 76px 92px 76px 124px; column-gap: 12px; }
+.ssc-threes .ssc-row { grid-template-columns: minmax(0, 1fr) 96px 110px 92px 132px; }
+.ssc-name { display: flex; flex-direction: column; min-width: 0; }
+.ssc-name b { font-size: 24px; font-weight: 700; line-height: 1.1; }
+.ssc-name small { font-size: 16px; font-weight: 600; color: var(--drc-mute); line-height: 1.2; }
+.ssc-row > .ssc-mute { color: var(--drc-mute); }
+.ssc-row > .ssc-strong { font-weight: 700; }
+.ssc-row > .ssc-strong i { font-style: normal; font-size: 16px; margin-left: 4px; }
+.ssc-head > span:nth-child(2) { text-align: left; }
+.ssc-threes .ssc-head > span:nth-child(2) { text-align: right; }
+.ssc-bars { display: flex; flex-direction: column; gap: 5px; text-align: left !important; }
+.ssc-bar { display: flex; align-items: center; gap: 8px; }
+.ssc-bar i { display: block; height: 11px; background: #4b5563; border-radius: 2px; }
+.ssc-bar--now i { background: var(--drc-brand-hi); }
+.ssc-bar em { font-style: normal; font-size: 16px; font-weight: 600; color: var(--drc-mute); }
+.ssc-bar--now em { color: var(--drc-paper); }
+.ssc-key { margin: 10px 44px 0; display: flex; gap: 24px; justify-content: flex-end; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
+
+/* Why his FG% moved: the split beside threes by type */
+.ssc-why { margin: 0 44px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.ssc-why > div { display: flex; flex-direction: column; min-width: 0; }
+.ssc-why > div > .ssc-panel { flex: 1; }
+.ssc-sub { font-family: var(--drc-display); font-size: 26px; line-height: 1; text-transform: uppercase; background: var(--drc-strip); padding: 10px 22px 8px; }
+.ssc-say { margin: 0 0 12px; font-size: 25px; font-weight: 600; line-height: 1.25; color: var(--drc-paper); }
+.ssc-unit { text-align: right; font-size: 15px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--drc-mute); }
+.ssc-split { display: grid; grid-template-columns: 230px minmax(0, 1fr) 90px; align-items: center; gap: 16px; padding: 10px 0; }
+.ssc-split strong { text-align: right; font-family: var(--drc-display); font-weight: 400; font-size: 40px; line-height: 1; white-space: nowrap; }
+.ssc-split-track { position: relative; height: 18px; background: var(--drc-strip); border-radius: 9px; }
+.ssc-split-track i { position: absolute; display: block; top: 0; bottom: 0; }
+.ssc-split-zero { left: 50%; width: 2px; margin-left: -1px; background: #9ca3af; top: -4px !important; bottom: -4px !important; }
+.ssc-split-bar { border-radius: 9px; }
+.ssc-split-bar--down { background: var(--drc-down-fill); }
+.ssc-split-bar--up { background: var(--drc-up); }
+.ssc-swatch { display: inline-block; width: 14px; height: 9px; margin-right: 6px; background: #4b5563; border-radius: 2px; }
+.ssc-swatch--now { background: var(--drc-brand-hi); }

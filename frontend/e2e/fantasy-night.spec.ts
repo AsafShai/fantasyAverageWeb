@@ -1,0 +1,237 @@
+import { readFileSync } from 'node:fs'
+import type { Page, Route } from '@playwright/test'
+import { test, expect, expectNoHorizontalScroll, isMobile } from './support/test'
+import { mockApi } from './support/mockApi'
+
+// Fantasy Night: every fantasy team that played last night, ranked by its
+// starters' mean Night Z, with a team filter, Starters only and a share poster.
+// "Now" is 2026-10-19 (support/test.ts), so last night is Sunday, Oct 18.
+
+const NIGHT = '2026-10-18'
+const CATEGORIES = ['PTS', 'REB', 'FG%']
+
+const TEAMS = [
+  { team_id: 1, team_name: 'Fantasy One', abbrev: 'ONE' },
+  { team_id: 2, team_name: 'Second Team', abbrev: 'TWO' },
+  { team_id: 3, team_name: 'Third Wheel', abbrev: 'THR' },
+]
+
+const side = (abbreviation: string, score: number, winner: boolean) => ({
+  team_id: abbreviation, name: abbreviation, short_name: abbreviation, abbreviation, logo: '', color: '000000',
+  record: '1-0', score, winner,
+})
+
+const GAME = {
+  game_id: '401', status: 'final', status_detail: 'Final', start_time: '2026-10-18T23:30Z', broadcast: '', venue: '',
+  away: side('LAL', 110, true), home: side('BOS', 100, false),
+}
+
+function line(id: string, name: string, team: (typeof TEAMS)[number], started: boolean, pts: number, reb: number, fgm: number, fga: number) {
+  return {
+    player_id: id, name, position: 'G', team_abbr: 'LAL', team_logo: '', opponent_abbr: 'BOS', is_home: false,
+    game_id: GAME.game_id, game_status: 'final', min: '30', pts: String(pts), reb: String(reb), ast: '0', stl: '0',
+    blk: '0', tov: '0', fg: `${fgm}-${fga}`, fg3: '0-0', ft: '0-0',
+    stats: { MIN: 30, PTS: pts, REB: reb, 'FG%': fga ? fgm / fga : 0, FGM: fgm, FGA: fga },
+    fantasy_team: team.abbrev, fantasy_team_name: team.team_name,
+    lineup_slot: started ? 'PG' : 'BE', started,
+  }
+}
+
+const VALUES = {
+  date: NIGHT,
+  complete: true,
+  games_counted: 1,
+  categories: CATEGORIES,
+  reverse_categories: [],
+  players: [
+    line('1', 'Ace Starter', TEAMS[0], true, 30, 8, 12, 20),
+    line('2', 'Cold Starter', TEAMS[0], true, 6, 2, 2, 10),
+    line('3', 'Bench Spark', TEAMS[0], false, 22, 6, 9, 15),
+    line('4', 'Big Night', TEAMS[1], true, 34, 12, 13, 20),
+    // Unrostered: never on the page.
+    { ...line('5', 'Free Agent', TEAMS[0], true, 40, 10, 15, 20), fantasy_team: null, fantasy_team_name: null, lineup_slot: null, started: null },
+  ],
+}
+
+// The season pool Night Z is measured against: half the league at 10 / 4 /
+// 45%, half at 20 / 8 / 50%.
+const seasonPlayer = (i: number) => {
+  const high = i % 2 === 1
+  const gp = 10
+  const pts = high ? 20 : 10
+  const reb = high ? 8 : 4
+  const fga = 15
+  const fgm = high ? 7.5 : 6.75
+  return {
+    player_name: `Season ${i}`, pro_team: 'LAL', positions: ['G'], team_id: 0, status: 'FREEAGENT',
+    stats: {
+      pts: pts * gp, reb: reb * gp, ast: 0, stl: 0, blk: 0, fgm: fgm * gp, fga: fga * gp, ftm: 0, fta: 0,
+      fg_percentage: fgm / fga, ft_percentage: 0, three_pm: 0, minutes: 30 * gp, gp,
+      stats: { PTS: pts * gp, REB: reb * gp, 'FG%': fgm / fga },
+    },
+  }
+}
+const PLAYERS = { players: Array.from({ length: 40 }, (_, i) => seasonPlayer(i)), total_count: 40, page: 1, limit: 1200, has_more: false }
+
+// A 1x1 transparent PNG.
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+
+async function scoreboard(route: Route) {
+  const date = new URL(route.request().url()).searchParams.get('date')
+  await route.fulfill({ json: { date, games: date === NIGHT ? [GAME] : [] } })
+}
+
+async function values(route: Route) {
+  const date = new URL(route.request().url()).searchParams.get('date')
+  await route.fulfill({ json: date === NIGHT ? VALUES : { ...VALUES, date, players: [] } })
+}
+
+test.beforeEach(async ({ page }) => {
+  // Headshots stay on this machine, so the poster exports the same everywhere.
+  await page.route('https://a.espncdn.com/**', (route) => route.fulfill({ contentType: 'image/png', body: PIXEL }))
+  await mockApi(page, {
+    '/nba/season': { start: '2026-10-01', end: '2027-04-30' },
+    '/nba/scoreboard': scoreboard,
+    '/nba/scoreboard/values': values,
+    '/players/': PLAYERS,
+    '/teams/': TEAMS,
+  })
+})
+
+const url = (page: Page, path = '/fantasy-night') => (isMobile(page) ? `${path}${path.includes('?') ? '&' : '?'}ff=mobile` : path)
+
+const teamCards = (page: Page) => page.getByTestId('night-team')
+
+async function setStartersOnly(page: Page, on: boolean) {
+  const name = on ? 'Starters only' : 'All players'
+  if (isMobile(page)) await page.getByRole('radio', { name }).click()
+  else await page.getByRole('button', { name }).click()
+}
+
+async function untickTeam(page: Page, team: string) {
+  await page.getByRole('button', { name: /^Fantasy teams:/ }).click()
+  await page.getByRole('group', { name: 'Fantasy teams' }).getByRole('checkbox', { name: team }).uncheck()
+  if (isMobile(page)) await page.getByRole('button', { name: 'Done' }).click()
+  else await page.keyboard.press('Escape')
+}
+
+test('ranks last night by starters, keeps the bench apart, lists the teams that sat out', async ({ page }) => {
+  await page.goto(url(page))
+  if (isMobile(page)) await expect(page.getByTestId('mobile-fantasy-night')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Fantasy Night' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Choose a date' })).toHaveText('Sunday, Oct 18')
+
+  await expect(teamCards(page)).toHaveCount(2)
+  await expect(teamCards(page).nth(0)).toHaveAccessibleName('Second Team, rank 1')
+  await expect(teamCards(page).nth(1)).toHaveAccessibleName('Fantasy One, rank 2')
+  await expect(page.getByTestId('night-summary')).toHaveText(
+    '1 game · 2 of 3 teams had a starter play · 4 rostered players on the floor',
+  )
+  await expect(page.getByText('No player on the floor: Third Wheel')).toBeVisible()
+
+  const one = teamCards(page).nth(1)
+  await expect(one.getByText('2 started · 1 bench')).toBeVisible()
+  await expect(one.getByRole('list', { name: 'Fantasy One starters' }).getByTestId('night-player')).toHaveCount(2)
+  await expect(one.getByText('Bench, not in the average')).toBeVisible()
+  await expect(one.getByRole('list', { name: 'Fantasy One bench' }).getByText('Bench Spark')).toBeVisible()
+
+  // Every category under each player, with makes-attempts for shooting.
+  const ace = one.getByTestId('night-player').filter({ hasText: 'Ace Starter' })
+  await expect(ace.getByTestId('night-stat')).toHaveCount(3)
+  await expect(ace.getByTestId('night-stat').first()).toContainText('FG%60%12-20')
+  await expect(page.getByText('Free Agent')).toHaveCount(0)
+  await expectNoHorizontalScroll(page)
+})
+
+test('Starters only and the team filter hide what they say, and stay after a reload', async ({ page }) => {
+  await page.goto(url(page))
+  await expect(teamCards(page)).toHaveCount(2)
+  await expect(page.getByTestId('night-player')).toHaveCount(4)
+
+  await setStartersOnly(page, true)
+  await expect(page.getByTestId('night-player')).toHaveCount(3)
+  await expect(page.getByText('Bench, not in the average')).toHaveCount(0)
+
+  await untickTeam(page, 'Second Team')
+  await expect(teamCards(page)).toHaveCount(1)
+  await expect(teamCards(page).first()).toHaveAccessibleName('Fantasy One, rank 2')
+  await expect(page.getByRole('button', { name: 'Fantasy teams: 2 of 3 teams' })).toBeVisible()
+  await expect(page.getByText('1 team hidden by the team filter')).toBeVisible()
+
+  await page.reload()
+  await expect(teamCards(page)).toHaveCount(1)
+  await expect(page.getByTestId('night-player')).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'Show all' }).click()
+  await setStartersOnly(page, false)
+  await expect(teamCards(page)).toHaveCount(2)
+  await expect(page.getByTestId('night-player')).toHaveCount(4)
+  await expect(page.getByRole('button', { name: 'Fantasy teams: All teams' })).toBeVisible()
+  await expectNoHorizontalScroll(page)
+})
+
+test('steps back a night and returns with Last night', async ({ page }) => {
+  await page.goto(url(page))
+  await expect(teamCards(page)).toHaveCount(2)
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page).toHaveURL(/date=2026-10-17/)
+  await expect(page.getByText('No NBA games on Saturday, Oct 17.')).toBeVisible()
+  await page.getByRole('button', { name: 'Last night' }).click()
+  await expect(teamCards(page)).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Last night' })).toHaveCount(0)
+})
+
+test('shares the night as a poster', async ({ page }) => {
+  await page.goto(url(page))
+  await expect(teamCards(page)).toHaveCount(2)
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share as image' })
+  await expect(dialog.getByRole('button', { name: 'Download PNG' })).toBeEnabled({ timeout: 15_000 })
+  await expect(dialog.getByRole('checkbox', { name: 'Highlight my team' })).toBeVisible()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Download PNG' }).click(),
+  ])
+  expect(download.suggestedFilename()).toBe('fantasy-night-2026-10-19.png')
+  const bytes = readFileSync((await download.path())!)
+  expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+  // The poster (1400px, the Daily Recap's width) with its 12px margin, at 3x.
+  expect(bytes.readUInt32BE(16)).toBe((1400 + 24) * 3)
+})
+
+test('category weights re-score the page, are saved with Player Rankings, and leave the poster even', async ({ page }) => {
+  await page.goto(url(page))
+  await expect(teamCards(page)).toHaveCount(2)
+  const topAvg = page.getByTestId('night-team-avg').first()
+  const evenAvg = (await topAvg.textContent())!
+  const weights = page.getByRole('button', { name: /^Category weights/ })
+  await expect(weights).toContainText('Even')
+  await expect(weights).toHaveAttribute('aria-expanded', 'false')
+
+  await weights.click()
+  const pointsRow = page.locator('div').filter({ has: page.getByRole('slider', { name: 'PTS weight' }) }).last()
+  await pointsRow.getByRole('button', { name: 'punt' }).click()
+  await expect(weights).toContainText('Adjusted')
+  await expect(weights).toContainText('PTS punt')
+  await expect(topAvg).not.toHaveText(evenAvg)
+  // Each player's PTS cell keeps its Z, greyed out.
+  await expect(page.locator('[data-testid="night-stat"][data-punted]')).toHaveCount(4)
+  await expect(page.getByText(/each times your category weight/)).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('fw:playerRankings.weights') ?? '{}').PTS)).toBe(0)
+
+  // The poster and its message stay on equal weights.
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share as image' })
+  await expect(dialog.getByTestId('share-notice')).toHaveText('The image ranks with equal weights, not your category weights.')
+  await expect(page.locator('.fnp-avg').first()).toHaveText(evenAvg)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+
+  // A saved build opens the panel on the next visit.
+  await page.reload()
+  await expect(weights).toHaveAttribute('aria-expanded', 'true')
+  await expect(topAvg).not.toHaveText(evenAvg)
+  await page.getByRole('button', { name: 'Reset to even' }).click()
+  await expect(topAvg).toHaveText(evenAvg)
+  await expect(page.locator('[data-punted]')).toHaveCount(0)
+  await expectNoHorizontalScroll(page)
+})

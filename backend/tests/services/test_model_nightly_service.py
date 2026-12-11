@@ -1473,3 +1473,73 @@ async def test_a_failed_refill_does_not_fail_the_run(service, monkeypatch):
     monkeypatch.setattr(read_prewarm, "after_nightly", AsyncMock(side_effect=RuntimeError("boom")))
     statuses = await service.run_catchup()
     assert statuses and all(v != "failed" for v in statuses.values())
+
+
+# --- ESPN shots step (Shooting Breakdown) ---------------------------------------
+
+_SHOT = {
+    "game_id": "401", "play_id": "7", "season": "2025-26", "game_date": GAME_DATE, "espn_player_id": 1,
+    "team_id": 10, "period": 1, "x": 25, "y": 10, "distance": 9, "points": 2, "made": True,
+    "shot_type": "Jump Shot", "type_group": "jump", "zone": "smr", "assisted": False,
+}
+
+
+class _FakeShotStore:
+    calls: list = []
+    upsert_ok = True
+    boom = False
+
+    def __init__(self, db):
+        pass
+
+    async def upsert_shots(self, rows):
+        if _FakeShotStore.boom:
+            raise RuntimeError("shots table locked")
+        _FakeShotStore.calls.append(("upsert", len(rows)))
+        return _FakeShotStore.upsert_ok
+
+    async def rebuild_summaries(self, seasons):
+        _FakeShotStore.calls.append(("rebuild", seasons))
+        return True
+
+
+@pytest.fixture
+def shot_store(monkeypatch):
+    _FakeShotStore.calls, _FakeShotStore.upsert_ok, _FakeShotStore.boom = [], True, False
+    monkeypatch.setattr(mns, "ShotStore", _FakeShotStore)
+    monkeypatch.setattr(mns.settings, "db_read_only", False)
+    return _FakeShotStore
+
+
+def _night_with_shots():
+    night = _night()
+    night.shots = [_SHOT, {**_SHOT, "play_id": "8"}]
+    return night
+
+
+@pytest.mark.asyncio
+async def test_nightly_stores_shots_and_rebuilds_both_seasons(service, monkeypatch, shot_store):
+    _allow_fetch(monkeypatch, _night_with_shots())
+    _allow_predict(monkeypatch, [_eval_row()])
+    assert await service.run_for_date(GAME_DATE) == "processed"
+    assert shot_store.calls == [("upsert", 2), ("rebuild", ["2024-25", "2025-26"])]
+
+
+@pytest.mark.asyncio
+async def test_a_failing_shots_step_never_costs_the_night(service, monkeypatch, shot_store):
+    shot_store.boom = True
+    _allow_fetch(monkeypatch, _night_with_shots())
+    _allow_predict(monkeypatch, [_eval_row()])
+    assert await service.run_for_date(GAME_DATE) == "processed"
+    assert service._db.marked == [(GAME_DATE, "processed", 2, 1)]
+
+
+@pytest.mark.asyncio
+async def test_shots_not_rebuilt_when_upsert_fails_or_db_read_only(service, monkeypatch, shot_store):
+    shot_store.upsert_ok = False  # e.g. the migration isn't applied yet
+    await service._store_shots("t", [_SHOT], GAME_DATE)
+    assert shot_store.calls == [("upsert", 1)]
+    shot_store.calls.clear()
+    monkeypatch.setattr(mns.settings, "db_read_only", True)
+    await service._store_shots("t", [_SHOT], GAME_DATE)
+    assert shot_store.calls == []

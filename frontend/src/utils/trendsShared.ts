@@ -115,10 +115,20 @@ export const REG_SORT_VAL: Record<string, (s: RegressionStatItem) => number | st
   base: s => s.baseline_pct,
   dev: s => s.dev,
   att: s => s.attempts_per_game,
-  drift: s => s.drift_score,
   z: s => Math.abs(s.z ?? 0),  // magnitude, so an ice-cold stretch ranks with a red-hot one
-  impact: s => normalizeDelta(s),
+  impact: s => normalizeDelta(s),  // the signed value "If it normalizes" shows: gains first, losses last
+  // Shooting · Season only; a row without a value (NaN) always sorts last
+  sigma: s => s.sigma ?? NaN,  // "How unusual": the luck test, signed (hot first)
+  making: s => s.shot_making ?? NaN,  // "Makes vs league": FG% rows with ESPN shots
 }
+
+/** Shooting · Season: |σ| under the board's normal range (luck alone, about 7 times in 8). */
+export function isNormalSwing(s: RegressionStatItem, k = 1.5): boolean {
+  return s.sigma != null && Math.abs(s.sigma) < k
+}
+
+/** Sort key of the "If it normalizes" column on both shooting tabs (desktop and phone). */
+export const NORMALIZES_COL = 'impact'
 
 export const MAKES_LABEL: Record<RegressionStat, string> = { '3P%': '3PM', 'FT%': 'FTM', 'FG%': 'FGM' }
 
@@ -144,10 +154,15 @@ export function sortRegressionGroups(
   sortCol: string,
   sortAsc: boolean,
   isForm: boolean,
+  hideNormalBelow: number | null = null,
 ): { group: RegressionPlayerGroup; stats: RegressionStatItem[]; key: number | string }[] {
   const filtered = items
     .filter(g => passesShared(g, filters))
-    .map(g => ({ ...g, stats: statFilter === 'all' ? g.stats : g.stats.filter(s => s.stat === statFilter) }))
+    .map(g => ({
+      ...g,
+      stats: g.stats.filter(s => (statFilter === 'all' || s.stat === statFilter)
+        && (hideNormalBelow == null || !isNormalSwing(s, hideNormalBelow))),
+    }))
     .filter(g => g.stats.length > 0)
 
   const getVal = REG_SORT_VAL[sortCol] ?? REG_SORT_VAL.dev
@@ -161,13 +176,17 @@ export function sortRegressionGroups(
     if (identityCol) {
       key = sortCol === 'player' ? g.player_name : sortCol === 'team' ? g.pro_team : g.games_last_15d
     } else {
-      const extreme = sortedStats.reduce((best, s) => (Math.abs(getVal(s) as number) > Math.abs(getVal(best) as number) ? s : best), sortedStats[0])
+      const mag = (s: RegressionStatItem) => { const v = Math.abs(getVal(s) as number); return Number.isNaN(v) ? -1 : v }
+      const extreme = sortedStats.reduce((best, s) => (mag(s) > mag(best) ? s : best), sortedStats[0])
       key = getVal(extreme)
     }
     return { group: g, stats: sortedStats, key }
   })
 
   withKey.sort((a, b) => {
+    const an = typeof a.key === 'number' && Number.isNaN(a.key)
+    const bn = typeof b.key === 'number' && Number.isNaN(b.key)
+    if (an || bn) return an === bn ? 0 : an ? 1 : -1  // no value: last either way
     const cmp = typeof a.key === 'string' ? a.key.localeCompare(b.key as string) : (a.key as number) - (b.key as number)
     return sortAsc ? cmp : -cmp
   })

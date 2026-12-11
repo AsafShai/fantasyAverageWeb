@@ -53,6 +53,7 @@ export const MIN_TABS = 3
 const PAGES: TabDef[] = [
   page('home', 'Home', 'League', '/', 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z'),
   page('standings', 'Standings', 'League', '/rankings', 'M5 20V10M12 20V4M19 20v-7'),
+  page('fantasy-night', 'Fantasy Night', 'League', '/fantasy-night', 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z'),
   // The team page belongs to Teams, unless the My Team shortcut claims it.
   page('teams', 'Teams', 'League', '/teams', 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6', (p) => p === '/teams' || p.startsWith('/team/')),
   ...(FF_LEAGUE_ACTIVITY ? [page('activity', 'Activity', 'League', '/activity', 'M3 12h4l3-7 4 14 3-7h4')] : []),

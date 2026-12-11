@@ -13,6 +13,8 @@ import time
 
 import httpx
 
+from . import site_host
+
 logger = logging.getLogger(__name__)
 
 BASE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
@@ -64,7 +66,7 @@ def get_json(path: str, params: dict | None = None) -> dict:
         if delay:
             time.sleep(delay)
         try:
-            resp = _session.get(url, params=params, timeout=REQUEST_TIMEOUT)
+            resp = site_host.get_sync(_session, url, params=params, timeout=REQUEST_TIMEOUT)
             resp.raise_for_status()
             data = resp.json()
             time.sleep(SLEEP_BETWEEN_CALLS)
@@ -91,7 +93,7 @@ async def async_get_json(client: httpx.AsyncClient, path: str, params: dict | No
         if delay:
             await asyncio.sleep(delay)
         try:
-            resp = await client.get(url, params=params, timeout=REQUEST_TIMEOUT)
+            resp = await site_host.get(client, url, params=params, timeout=REQUEST_TIMEOUT)
             resp.raise_for_status()
             return resp.json()
         except (httpx.HTTPError, ValueError) as e:

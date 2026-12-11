@@ -3,8 +3,8 @@ import { useState, useMemo, useEffect } from 'react'
 import React from 'react'
 import { usePersistedState } from '../hooks/usePersistedState'
 import { useUrlState, enumParam, isoDateParam, stringParam } from '../hooks/useUrlState'
-import { useGetTeamDetailQuery, useGetLeagueSummaryQuery, useGetMatchupsTodayQuery, useGetScheduleQuery, useGetTeamRosterDayQuery } from '../store/api/fantasyApi'
-import type { TimePeriod, PlayerMatchup, CustomDateRange, PlayerStatKey } from '../types/api'
+import { useGetAllPlayersQuery, useGetTeamDetailQuery, useGetLeagueSummaryQuery, useGetMatchupsTodayQuery, useGetScheduleQuery, useGetTeamRosterDayQuery } from '../store/api/fantasyApi'
+import type { TimePeriod, PlayerMatchup, CustomDateRange, PlayerStatKey, Player } from '../types/api'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
@@ -30,12 +30,22 @@ import { lineupSlotOrder, rosterDayCanFilterPlayed, rosterDayNote } from '../uti
 import { easternToday, formatSlateDate, isBackToBackGameDay, opponentsByTeamDate, weekGameCount, weekOpponent, weekScheduleDays, type WeekScheduleDay } from '../utils/slateWindow'
 import { rosterScheduleCellClass } from '../utils/rosterScheduleTone'
 import BackToBackMark from '../components/BackToBackMark'
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileTeamDetail from '../mobile/team/MobileTeamDetail'
 import { TEAM_TABS, type TeamTab } from '../mobile/team/types'
 import { ManagerHintsTeamSection } from '../components/hints/ManagerHintsCard'
 import { TeamScoreboard } from '../components/team/TeamScoreboard'
 import TeamTrades from '../components/team/TeamTrades'
+import HeatmapStatsSwitch from '../components/team/HeatmapStatsSwitch'
+import { DEFAULT_CATEGORIES } from '../utils/playerRankings'
+import {
+  buildTeamRosterStatMeta,
+  playerUsgPct,
+  rosterStatHeatEligible,
+  rosterStatHeatStyle,
+  type RosterStatColumnKey,
+} from '../utils/teamRosterStatMeta'
 import '../mobile/team/team.css'
 
 // FG%/FT% are shown in the Shot Chart Stats block instead (fixed shooting
@@ -53,6 +63,23 @@ const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
 }
 
 const TIME_PERIODS: readonly TimePeriod[] = ['season', 'last_7', 'last_15', 'last_30', 'custom']
+
+const EMPTY_TEAM_AVERAGE = {
+  minutes: 0,
+  fg_percentage: 0,
+  ft_percentage: 0,
+  three_pm: 0,
+  reb: 0,
+  ast: 0,
+  stl: 0,
+  blk: 0,
+  pts: 0,
+  gp: 0,
+  fgm: 0,
+  fga: 0,
+  ftm: 0,
+  fta: 0,
+}
 
 const TEAM_DETAIL_URL_SCHEMA = {
   period: enumParam<TimePeriod>(TIME_PERIODS, 'season'),
@@ -73,6 +100,7 @@ const TeamDetail = () => {
   const { teamId } = useParams<{ teamId: string }>()
   const teamIdNumber = teamId ? parseInt(teamId, 10) : 0
   const mobileRedesign = useMobileRedesign()
+  const isDarkTheme = useIsDarkTheme()
   const [urlState, setUrlState] = useUrlState(TEAM_DETAIL_URL_SCHEMA)
   const [timePeriod, setTimePeriod] = useState<TimePeriod>(urlState.period)
   const [customRange, setCustomRange] = useState<CustomDateRange | null>(() =>
@@ -116,6 +144,41 @@ const TeamDetail = () => {
     })
   }, [setUrlState, timePeriod, isCustom, customRange, sortBy, sortOrder, tableMode, rosterDate, mobileRedesign, mobileTab])
   const [showAverages, setShowAverages] = usePersistedState('teamDetail.showAverages', true)
+  const [statHeatmap, setStatHeatmap] = usePersistedState('teamDetail.statHeatmap', false)
+  const { data: leaguePlayersData } = useGetAllPlayersQuery(
+    {
+      page: 1,
+      limit: 1200,
+      time_period: timePeriod,
+      ...(timePeriod === 'custom' && customRange ? { start: customRange.start, end: customRange.end } : {}),
+    },
+    { skip: tableMode !== 'stats' },
+  )
+  const rosterCategories = useMemo(
+    () => orderCategories(leaguePlayersData?.categories?.length ? leaguePlayersData.categories : DEFAULT_CATEGORIES),
+    [leaguePlayersData?.categories],
+  )
+  const rosterReverseCategories = useMemo(
+    () => new Set(leaguePlayersData?.reverse_categories ?? []),
+    [leaguePlayersData?.reverse_categories],
+  )
+  const rosterStatMeta = useMemo(
+    () => buildTeamRosterStatMeta(
+      leaguePlayersData?.players ?? [],
+      rosterCategories,
+      rosterReverseCategories,
+      showAverages ? 'per_game' : 'totals',
+    ),
+    [leaguePlayersData?.players, rosterCategories, rosterReverseCategories, showAverages],
+  )
+  const usgFromLeague = useMemo(() => {
+    const map = new Map<number, number>()
+    for (const p of leaguePlayersData?.players ?? []) {
+      const usg = playerUsgPct(p)
+      if (p.player_id != null && usg != null) map.set(p.player_id, usg)
+    }
+    return map
+  }, [leaguePlayersData?.players])
   const [rosterDayOnlyPlayed, setRosterDayOnlyPlayed] = usePersistedState('teamDetail.rosterDayOnlyPlayed', false)
   const [scheduleHorizon, setScheduleHorizon] = useState<ScheduleHorizon>(7)
   const [coverageDate, setCoverageDate] = useState<string | null>(null)
@@ -196,6 +259,11 @@ const TeamDetail = () => {
     [team_detail]
   )
 
+  const playersForAverage = useMemo(
+    () => visiblePlayers.filter(p => isPlayerIncluded(p.player_name) && p.stats.gp > 0),
+    [visiblePlayers, includedPlayers],
+  )
+
   const scheduleSpotlightRows = useMemo(() => {
     const rosterPlayers = team_detail?.players ?? []
     if (!showSchedule || !scheduleSpotlightDate || rosterPlayers.length === 0) return []
@@ -229,6 +297,19 @@ const TeamDetail = () => {
 
   const formatNumber = (num: number) => num.toFixed(2)
 
+  const rosterStatCellStyle = (player: Player, statKey: RosterStatColumnKey) => {
+    if (!showStats || !statHeatmap || !rosterStatHeatEligible(statKey) || player.player_id == null) return undefined
+    const z = rosterStatMeta.zByPlayerId.get(player.player_id)?.[statKey]
+    return rosterStatHeatStyle(z, isDarkTheme)
+  }
+
+  const formatUsg = (player: Player) => {
+    const usg =
+      playerUsgPct(player) ??
+      (player.player_id != null ? usgFromLeague.get(player.player_id) ?? null : null)
+    return usg == null ? '—' : `${usg.toFixed(1)}%`
+  }
+
   const formatStat = (value: number, gp: number, isPercentage: boolean = false) => {
     if (isPercentage) {
       return formatNumber(value * 100) + '%'
@@ -238,6 +319,36 @@ const TeamDetail = () => {
     }
     return formatNumber(value)
   }
+
+  const teamAverage = useMemo(() => {
+    if (playersForAverage.length === 0) return EMPTY_TEAM_AVERAGE
+
+    if (showAverages) {
+      return aggregatePlayerAverages(playersForAverage)
+    }
+
+    const totals = playersForAverage.reduce<typeof EMPTY_TEAM_AVERAGE>((acc, player) => ({
+      ...acc,
+      minutes: acc.minutes + player.stats.minutes,
+      three_pm: acc.three_pm + player.stats.three_pm,
+      reb: acc.reb + player.stats.reb,
+      ast: acc.ast + player.stats.ast,
+      stl: acc.stl + player.stats.stl,
+      blk: acc.blk + player.stats.blk,
+      pts: acc.pts + player.stats.pts,
+      gp: acc.gp + player.stats.gp,
+      fgm: acc.fgm + player.stats.fgm,
+      fga: acc.fga + player.stats.fga,
+      ftm: acc.ftm + player.stats.ftm,
+      fta: acc.fta + player.stats.fta,
+    }), { ...EMPTY_TEAM_AVERAGE })
+
+    return {
+      ...totals,
+      fg_percentage: totals.fga > 0 ? totals.fgm / totals.fga : 0,
+      ft_percentage: totals.fta > 0 ? totals.ftm / totals.fta : 0,
+    }
+  }, [playersForAverage, showAverages])
 
   if (isLoading) return <LoadingSpinner />
   if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load team details')} />
@@ -250,6 +361,8 @@ const TeamDetail = () => {
     .filter(key => !PERCENTAGE_CATEGORIES.has(key)))
 
   const statColumns = [
+    { key: 'rank', label: '#', align: 'right', sortable: true },
+    { key: 'usg_pct', label: 'USG%', align: 'right', sortable: true },
     { key: 'minutes', label: showAverages ? 'MPG' : 'Min', align: 'right', sortable: true },
     { key: 'fg_percentage', label: 'FG%', align: 'right', sortable: true },
     { key: 'ft_percentage', label: 'FT%', align: 'right', sortable: true },
@@ -318,6 +431,16 @@ const TeamDetail = () => {
         } else if (sortBy === 'week_games') {
           aVal = weekGameCount(opponents, a.pro_team, weekDays)
           bVal = weekGameCount(opponents, b.pro_team, weekDays)
+        } else if (sortBy === 'rank') {
+          const rankOf = (p: typeof a) =>
+            p.player_id != null ? rosterStatMeta.rankByPlayerId.get(p.player_id) ?? 9999 : 9999
+          aVal = rankOf(a)
+          bVal = rankOf(b)
+        } else if (sortBy === 'usg_pct') {
+          const usgOf = (p: typeof a) =>
+            playerUsgPct(p) ?? (p.player_id != null ? usgFromLeague.get(p.player_id) ?? -1 : -1)
+          aVal = usgOf(a)
+          bVal = usgOf(b)
         } else {
           const aStat = a.stats[sortBy as PlayerStatKey] ?? -1
           const bStat = b.stats[sortBy as PlayerStatKey] ?? -1
@@ -345,71 +468,6 @@ const TeamDetail = () => {
         const bNum = bVal as number
         return sortOrder === 'asc' ? aNum - bNum : bNum - aNum
       })
-
-  const calculateTeamAverage = () => {
-    const includedPlayers = visiblePlayers.filter(p => isPlayerIncluded(p.player_name))
-
-    if (includedPlayers.length === 0) {
-      return {
-        minutes: 0,
-        fg_percentage: 0,
-        ft_percentage: 0,
-        three_pm: 0,
-        reb: 0,
-        ast: 0,
-        stl: 0,
-        blk: 0,
-        pts: 0,
-        gp: 0,
-        fgm: 0,
-        fga: 0,
-        ftm: 0,
-        fta: 0,
-      }
-    }
-
-    const totals = includedPlayers.reduce((acc, player) => {
-      return {
-        minutes: acc.minutes + player.stats.minutes,
-        three_pm: acc.three_pm + player.stats.three_pm,
-        reb: acc.reb + player.stats.reb,
-        ast: acc.ast + player.stats.ast,
-        stl: acc.stl + player.stats.stl,
-        blk: acc.blk + player.stats.blk,
-        pts: acc.pts + player.stats.pts,
-        gp: acc.gp + player.stats.gp,
-        fgm: acc.fgm + player.stats.fgm,
-        fga: acc.fga + player.stats.fga,
-        ftm: acc.ftm + player.stats.ftm,
-        fta: acc.fta + player.stats.fta,
-      }
-    }, {
-      minutes: 0,
-      three_pm: 0,
-      reb: 0,
-      ast: 0,
-      stl: 0,
-      blk: 0,
-      pts: 0,
-      gp: 0,
-      fgm: 0,
-      fga: 0,
-      ftm: 0,
-      fta: 0,
-    })
-
-    if (showAverages) {
-      return aggregatePlayerAverages(includedPlayers)
-    }
-
-    return {
-      ...totals,
-      fg_percentage: totals.fga > 0 ? totals.fgm / totals.fga : 0,
-      ft_percentage: totals.fta > 0 ? totals.ftm / totals.fta : 0,
-    }
-  }
-
-  const teamAverage = calculateTeamAverage()
 
   const statsNoDataColSpan = statColumns.length
 
@@ -490,6 +548,11 @@ const TeamDetail = () => {
         periodLabel={getTimePeriodLabel()}
         showAverages={showAverages}
         onShowAverages={setShowAverages}
+        statHeatmap={statHeatmap}
+        onStatHeatmap={setStatHeatmap}
+        rosterStatMeta={rosterStatMeta}
+        isDarkTheme={isDarkTheme}
+        formatUsg={formatUsg}
         sortBy={sortBy}
         sortOrder={sortOrder}
         onSort={handleSort}
@@ -502,7 +565,7 @@ const TeamDetail = () => {
         onToggleIncluded={togglePlayerInclusion}
         allIncluded={includedPlayers === null || includedPlayers.size === visiblePlayers.length}
         onToggleAll={toggleAllPlayers}
-        includedCount={includedPlayers === null ? visiblePlayers.length : includedPlayers.size}
+        includedCount={playersForAverage.length}
         teamAverage={teamAverage as unknown as Record<string, number>}
         weekDays={weekDays}
         horizon={scheduleHorizon}
@@ -644,6 +707,7 @@ const TeamDetail = () => {
                 <button type="button" className="mr-seg-btn" aria-pressed={showAverages} onClick={() => setShowAverages(true)}>Per Game</button>
                 <button type="button" className="mr-seg-btn" aria-pressed={!showAverages} onClick={() => setShowAverages(false)}>Totals</button>
               </div>
+              <HeatmapStatsSwitch on={statHeatmap} onChange={setStatHeatmap} />
               <TimePeriodSelector
                 value={timePeriod}
                 onChange={setTimePeriod}
@@ -849,16 +913,77 @@ const TeamDetail = () => {
                         </td>
                       ) : (
                         <>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{formatStat(player.stats.minutes, player.stats.gp)}</td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{formatStat(player.stats.fg_percentage, player.stats.gp, true)}</td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{formatStat(player.stats.ft_percentage, player.stats.gp, true)}</td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{formatStat(player.stats.three_pm, player.stats.gp)}</td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{formatStat(player.stats.reb, player.stats.gp)}</td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{formatStat(player.stats.ast, player.stats.gp)}</td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{formatStat(player.stats.stl, player.stats.gp)}</td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{formatStat(player.stats.blk, player.stats.gp)}</td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{formatStat(player.stats.pts, player.stats.gp)}</td>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900">{player.stats.gp}</td>
+                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-500 dark:text-gray-400 font-mono text-xs">
+                            {player.player_id != null
+                              ? rosterStatMeta.rankByPlayerId.get(player.player_id) ?? '—'
+                              : '—'}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'usg_pct')}
+                          >
+                            {formatUsg(player)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'minutes')}
+                          >
+                            {formatStat(player.stats.minutes, player.stats.gp)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'fg_percentage')}
+                          >
+                            {formatStat(player.stats.fg_percentage, player.stats.gp, true)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'ft_percentage')}
+                          >
+                            {formatStat(player.stats.ft_percentage, player.stats.gp, true)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'three_pm')}
+                          >
+                            {formatStat(player.stats.three_pm, player.stats.gp)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'reb')}
+                          >
+                            {formatStat(player.stats.reb, player.stats.gp)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'ast')}
+                          >
+                            {formatStat(player.stats.ast, player.stats.gp)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'stl')}
+                          >
+                            {formatStat(player.stats.stl, player.stats.gp)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'blk')}
+                          >
+                            {formatStat(player.stats.blk, player.stats.gp)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'pts')}
+                          >
+                            {formatStat(player.stats.pts, player.stats.gp)}
+                          </td>
+                          <td
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            style={rosterStatCellStyle(player, 'gp')}
+                          >
+                            {player.stats.gp}
+                          </td>
                         </>
                       )}
                     </tr>
@@ -879,7 +1004,9 @@ const TeamDetail = () => {
                   <td className="px-4 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">—</td>
                 )}
                 <td className="px-4 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">
-                  {showSchedule || includedPlayers === null ? visiblePlayers.length : includedPlayers.size} players
+                  {showStats
+                    ? `${playersForAverage.length} players`
+                    : `${includedPlayers === null ? visiblePlayers.length : includedPlayers.size} players`}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">-</td>
                 {showSchedule ? (
@@ -891,6 +1018,8 @@ const TeamDetail = () => {
                   </>
                 ) : (
                   <>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-700 dark:text-blue-300">—</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-700 dark:text-blue-300">—</td>
                     <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatStat(teamAverage.minutes, showAverages ? 1 : teamAverage.gp)}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatNumber(teamAverage.fg_percentage * 100)}%</td>
                     <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatNumber(teamAverage.ft_percentage * 100)}%</td>

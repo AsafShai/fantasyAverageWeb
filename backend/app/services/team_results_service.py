@@ -16,7 +16,7 @@ import httpx
 
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn import client as espn_client
-from model_stats_inference.espn.games import event_game_date
+from model_stats_inference.espn.games import event_game_date, is_excluded_by_notes
 from model_stats_inference.espn.teams import TEAM_ID_TO_ABBR, TEAM_IDS
 
 CACHE_TTL_SECONDS = 10 * 60
@@ -48,6 +48,10 @@ def parse_team_results(payload: dict[str, Any], team_id: int) -> list[dict[str, 
             competition = event["competitions"][0]
             status = (competition.get("status") or {}).get("type") or {}
             if not (status.get("completed") or status.get("state") == "post"):
+                continue
+            # ESPN files the NBA Cup final under the regular season; the NBA
+            # leaves it out of the standings, so it stays out of the record.
+            if is_excluded_by_notes(competition):
                 continue
             competitors = competition.get("competitors") or []
             mine = next(c for c in competitors if int(c["team"]["id"]) == team_id)

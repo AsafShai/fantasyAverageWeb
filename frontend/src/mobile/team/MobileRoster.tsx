@@ -12,6 +12,8 @@ import { RosterDayOnlyPlayedToggle } from '../../components/RosterDayView'
 import { dayLabel, gameLabel, isBench, lineupSlotOrder, liveRosterMoment, moveNote, moveTime, pct, rosterDayCanFilterPlayed, rosterDayNote, rosterDayMatchup, rosterDayPlayerPlayed, startersDayLabel, starterTotals } from '../../utils/rosterDay'
 import { BottomSheet, Button, Card, Chip, ChipRow, InjuryMark, Segmented, SlotPill, useSheetHistory } from '../ui'
 import type { MobileTeamDetailProps } from './types'
+import HeatmapStatsSwitch from '../../components/team/HeatmapStatsSwitch'
+import { rosterStatHeatEligible, rosterStatHeatStyle, type RosterStatColumnKey } from '../../utils/teamRosterStatMeta'
 
 const MATCHUP_SHEET_ID = 'team-matchup'
 
@@ -353,10 +355,24 @@ function StatsRoster(p: MobileTeamDetailProps) {
   const isPct = (k: string) => k === 'fg_percentage' || k === 'ft_percentage'
   const avg = p.teamAverage
   const sortProps = { sortBy: p.sortBy, sortOrder: p.sortOrder, onSort: p.onSort }
+  const cellStyle = (playerId: number | null | undefined, statKey: RosterStatColumnKey) => {
+    if (!p.statHeatmap || !rosterStatHeatEligible(statKey) || playerId == null) return undefined
+    const z = p.rosterStatMeta.zByPlayerId.get(playerId)?.[statKey]
+    return rosterStatHeatStyle(z, p.isDarkTheme)
+  }
+  const formatStatCell = (pl: (typeof p.players)[number], key: string) => {
+    if (key === 'rank') {
+      return pl.player_id != null ? p.rosterStatMeta.rankByPlayerId.get(pl.player_id) ?? '—' : '—'
+    }
+    if (key === 'usg_pct') return p.formatUsg(pl)
+    if (key === 'gp') return pl.stats.gp
+    return p.formatStat(pl.stats[key as keyof typeof pl.stats] as number, pl.stats.gp, isPct(key))
+  }
 
   return (
     <>
       <div className="mr-row">
+        <HeatmapStatsSwitch on={p.statHeatmap} onChange={p.onStatHeatmap} />
         <Segmented
           label="Values"
           size="sm"
@@ -470,8 +486,8 @@ function StatsRoster(p: MobileTeamDetailProps) {
                         </td>
                       ) : (
                         p.statColumns.map((c) => (
-                          <td key={c.key}>
-                            {c.key === 'gp' ? pl.stats.gp : p.formatStat(pl.stats[c.key as keyof typeof pl.stats] as number, pl.stats.gp, isPct(c.key))}
+                          <td key={c.key} style={cellStyle(pl.player_id, c.key as RosterStatColumnKey)}>
+                            {formatStatCell(pl, c.key)}
                           </td>
                         ))
                       )}
@@ -487,11 +503,13 @@ function StatsRoster(p: MobileTeamDetailProps) {
                   </td>
                   {p.statColumns.map((c) => (
                     <td key={c.key}>
-                      {c.key === 'gp'
-                        ? avg.gp
-                        : isPct(c.key)
-                          ? `${(avg[c.key] * 100).toFixed(2)}%`
-                          : p.formatStat(avg[c.key], p.showAverages ? 1 : avg.gp)}
+                      {c.key === 'rank' || c.key === 'usg_pct'
+                        ? '—'
+                        : c.key === 'gp'
+                          ? avg.gp
+                          : isPct(c.key)
+                            ? `${(avg[c.key] * 100).toFixed(2)}%`
+                            : p.formatStat(avg[c.key], p.showAverages ? 1 : avg.gp)}
                     </td>
                   ))}
                 </tr>

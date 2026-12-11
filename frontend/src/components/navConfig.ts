@@ -24,6 +24,7 @@ export interface NavGroupDef {
 }
 
 const prefetchMap: Record<string, () => Promise<unknown>> = {
+  '/fantasy-night': () => import('../pages/FantasyNight'),
   '/trends': () => import('../pages/Trends'),
   '/with-without': () => import('../pages/WithWithout'),
   '/projections': () => import('../pages/Projections'),
@@ -87,6 +88,7 @@ export function getNavGroups(): NavGroupDef[] {
       icon: '👥',
       items: [
         { path: '/', label: 'Today', icon: '📊' },
+        { path: '/fantasy-night', label: 'Fantasy Night', icon: '🌙' },
         { path: '/rankings', label: 'Standings & Rankings', icon: '🏆' },
         { path: '/teams', label: 'Teams', icon: '👥' },
         ...(FF_LEAGUE_ACTIVITY ? [{ path: '/activity', label: 'Activity', icon: '🔁' }] : []),

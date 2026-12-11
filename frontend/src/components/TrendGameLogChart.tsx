@@ -324,7 +324,7 @@ export default function TrendGameLogChart({
               : `${windowShooting.pct.toFixed(1)}% on ${windowShooting.attPerGame.toFixed(1)} att/g`],
             [`Baseline (${priorLabel})`,
               baselineRef === undefined ? 'no prior data' : `${baselineRef.toFixed(1)}%`],
-            ['Δ vs baseline',
+            ['vs Baseline',
               baselineRef === undefined || seasonRef === undefined
                 ? '—'
                 : `${seasonRef - baselineRef >= 0 ? '+' : ''}${(seasonRef - baselineRef).toFixed(1)}%`],

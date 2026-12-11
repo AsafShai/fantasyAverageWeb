@@ -9,6 +9,7 @@ import type {
 } from '../../types/api'
 import type { PlayerTableMode, ScheduleHorizon } from '../../components/PlayerWeekColumns'
 import type { WeekScheduleDay } from '../../utils/slateWindow'
+import type { TeamRosterStatMeta } from '../../utils/teamRosterStatMeta'
 
 export type TeamTab = 'roster' | 'slots' | 'trades' | 'stats'
 export const TEAM_TABS: readonly TeamTab[] = ['roster', 'slots', 'trades', 'stats']
@@ -64,6 +65,11 @@ export interface MobileTeamDetailProps {
   periodLabel: string
   showAverages: boolean
   onShowAverages: (value: boolean) => void
+  statHeatmap: boolean
+  onStatHeatmap: (value: boolean) => void
+  rosterStatMeta: TeamRosterStatMeta
+  isDarkTheme: boolean
+  formatUsg: (player: Player) => string
   sortBy: string | null
   sortOrder: 'asc' | 'desc'
   onSort: (key: string) => void

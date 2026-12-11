@@ -19,7 +19,9 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.utils import ttl_dict
+from model_stats_inference.espn import site_host
 from app.utils.ssl_context import shared_ssl_context
+from model_stats_inference.espn.games import is_excluded_by_notes
 
 logger = logging.getLogger(__name__)
 
@@ -132,7 +134,7 @@ async def _single_flight(key: str, fetch):
 
 async def _get_json(url: str, params: dict[str, str]) -> dict:
     try:
-        response = await _http().get(url, params=params)
+        response = await site_host.get(_http(), url, params=params)
         if response.status_code == 404:
             raise BoxScoreNotFound(url)
         response.raise_for_status()
@@ -297,6 +299,9 @@ def _game_card(event: dict) -> dict | None:
         "venue": str((competition.get("venue") or {}).get("fullName") or ""),
         "away": _side(away_comp, status),
         "home": _side(home_comp, status),
+        # False for the NBA Cup final (and All-Star games): shown like any
+        # game, but outside regular-season stats and ESPN fantasy scoring.
+        "counts": not is_excluded_by_notes(competition),
     }
 
 

@@ -119,6 +119,21 @@ async def test_slate_values_marks_bench_and_ir_slots():
 
 
 @pytest.mark.asyncio
+async def test_slate_values_leave_out_the_nba_cup_final():
+    # The Cup final is on the scoreboard but counts in no fantasy matchup.
+    svc.clear_box_score_value_cache()
+    board = {"date": "2026-12-11", "games": [{"game_id": "401909456", "status": "final", "counts": False}]}
+    with patch.object(svc, "scoreboard_for", AsyncMock(return_value=board)), \
+         patch.object(svc, "boxscore_for", AsyncMock(return_value=_box("401909456", "final", [_player("1", "A")], []))) as box, \
+         patch.object(svc, "fantasy_roster_for", AsyncMock(return_value={1: {"team_id": 7, "slot": "PG"}})), \
+         patch.object(svc, "_league_categories", AsyncMock(return_value=(["PTS"], set()))), \
+         patch.object(svc, "_fantasy_teams", AsyncMock(return_value=({7: "TTP"}, {7: "Trust the process"}))):
+        result = await slate_values(date(2026, 12, 11))
+    assert result["players"] == [] and result["games_counted"] == 0
+    box.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_slate_values_marks_a_live_player_on_the_court():
     svc.clear_box_score_value_cache()
     board = {"date": "2026-10-25", "games": [{"game_id": "100", "status": "live"}]}

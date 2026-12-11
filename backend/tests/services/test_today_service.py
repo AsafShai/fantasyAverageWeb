@@ -207,8 +207,9 @@ class TestRankChanges:
 
 
 class TestSettledRankChanges:
-    """settled=True is the daily recap: the moves of the newest night in the
-    nightly ledger, never a slate in progress."""
+    """settled=True is the daily recap: the moves of the recap's night (named
+    by the caller, else the newest night in the nightly ledger), never a slate
+    in progress."""
 
     NIGHT = date(2026, 11, 19)
 
@@ -235,14 +236,14 @@ class TestSettledRankChanges:
                          games_total=total, games_live=total - final, games_final=final,
                          official_updated_at=None)
 
-    async def _run(self, service, state, tonight=None, synced=False):
+    async def _run(self, service, state, tonight=None, synced=False, night=None):
         from unittest.mock import AsyncMock, MagicMock, patch
         provider = MagicMock(get_live_state=AsyncMock(return_value=state),
                              sync_db_now=AsyncMock(return_value=synced))
         with patch('app.services.today_service.DataProvider', return_value=provider), \
              patch('app.services.today_service.tonight_changes.tonight_rank_changes',
                    AsyncMock(return_value=tonight)) as live_moves:
-            result = await service.get_rank_changes('averages', settled=True)
+            result = await service.get_rank_changes('averages', settled=True, night=night)
         return result, live_moves, provider
 
     @pytest.mark.asyncio
@@ -304,6 +305,39 @@ class TestSettledRankChanges:
         result, live_moves, provider = await self._run(service, None)
         assert result is stored
         provider.sync_db_now.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_espn_past_the_recap_night_reads_the_pair_that_ends_at_it(self):
+        """The next night is in the ledger but not finished, and ESPN has rolled
+        past the recap's night: the latest stored pair is the next night's
+        riser and faller, so the pair that ends at the recap's night is read."""
+        from unittest.mock import AsyncMock
+        from app.models import RankChanges
+        from app.services import tonight_changes
+        period = tonight_changes.period_of(self.NIGHT)
+        service, _ = self._service(stored_period=period + 1)
+        pinned = RankChanges(previous_period=period - 1, latest_period=period)
+        latest = RankChanges(previous_period=period, latest_period=period + 1)
+        service._stored_rank_changes = AsyncMock(side_effect=[latest, pinned])
+        result, _, provider = await self._run(service, None)
+        assert result is pinned
+        assert service._stored_rank_changes.await_args_list[1].kwargs == {'through': period}
+        provider.sync_db_now.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_a_named_night_wins_over_the_ledger(self):
+        """The recap names the night recap-night gave it, so a night that
+        finishes between the two requests does not change the poster mid-load."""
+        from app.services import tonight_changes
+        from datetime import timedelta
+        earlier = self.NIGHT - timedelta(days=1)
+        service, _ = self._service()
+        tonight = object()
+        result, live_moves, _ = await self._run(service, self._state(earlier, final=4, total=4), tonight,
+                                                night=earlier)
+        assert result is tonight
+        assert live_moves.await_args.args[2] == tonight_changes.period_of(earlier)
+        service.db_service.get_latest_model_nightly_run.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_unreadable_ledger_serves_the_stored_periods(self):
@@ -644,6 +678,159 @@ class TestInjuryReportRefreshesCachedHub:
     def test_refresh_without_a_cached_hub_is_a_no_op(self):
         today_module.refresh_roster_health()
         assert today_module._hub_cache['value'] is None
+
+
+class TestRecapNight:
+    """GET /league/recap-night: the newest night whose every part is in. The
+    nightly writes the ledger row before it scores Boom or Bust, and ESPN's
+    standings (the night's ranking, riser and faller) can reach the night
+    later still: until both are in, the recap stays on the night before."""
+
+    NIGHT = date(2026, 11, 19)
+    BEFORE = date(2026, 11, 18)
+
+    def _service(self, latest, ready, before=None, stored_period=None):
+        from unittest.mock import AsyncMock, MagicMock
+        from app.models import RankChanges
+        from app.services import tonight_changes
+
+        async def ready_run(require, before=None):
+            return before_run if before is not None else ready
+
+        before_run = before
+        service = TodayService()
+        service.db_service = MagicMock(
+            get_latest_model_nightly_run=AsyncMock(return_value=latest),
+            get_latest_recap_ready_run=AsyncMock(side_effect=ready_run),
+        )
+        if stored_period is None:
+            stored_period = tonight_changes.period_of(self.NIGHT)        # the standings hold the night
+        service._stored_rank_changes = AsyncMock(
+            return_value=RankChanges(previous_period=stored_period - 1, latest_period=stored_period))
+        return service
+
+    async def _recap(self, service, state=None, synced=False):
+        from unittest.mock import AsyncMock, MagicMock, patch
+        provider = MagicMock(get_live_state=AsyncMock(return_value=state),
+                             sync_db_now=AsyncMock(return_value=synced))
+        with patch('app.services.today_service.DataProvider', return_value=provider):
+            recap = await service.get_recap_night()
+        return recap, provider
+
+    @staticmethod
+    def _finished(night):
+        from app.services import tonight_changes
+        from app.services.live_overlay_service import LiveState
+        return LiveState(active=True, period=tonight_changes.period_of(night), as_of=None,
+                         games_total=4, games_live=0, games_final=4, official_updated_at=None)
+
+    @pytest.mark.asyncio
+    async def test_a_finished_newest_night_is_the_recap_night(self):
+        run = {'game_date': self.NIGHT, 'status': 'processed', 'num_rows': 240}
+        service = self._service(run, run)
+        recap, provider = await self._recap(service)
+        assert recap.night.game_date == self.NIGHT
+        assert recap.newest.game_date == self.NIGHT
+        service.db_service.get_latest_recap_ready_run.assert_awaited_once_with(True)
+        provider.sync_db_now.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_a_night_still_being_scored_keeps_the_night_before(self):
+        latest = {'game_date': self.NIGHT, 'status': 'processed', 'num_rows': 240}
+        before = {'game_date': self.BEFORE, 'status': 'processed', 'num_rows': 200}
+        service = self._service(latest, before)
+        recap, _ = await self._recap(service)
+        assert recap.night.game_date == self.BEFORE
+        assert recap.newest.game_date == self.NIGHT
+
+    @pytest.mark.asyncio
+    async def test_standings_without_the_night_keep_the_night_before(self):
+        """The bug on the poster: Boom or Bust of the new night with the riser
+        and faller of the night before. Until the standings hold the night
+        (stored, live and final, or after a sync), the whole recap waits."""
+        from app.services import tonight_changes
+        latest = {'game_date': self.NIGHT, 'status': 'processed'}
+        before = {'game_date': self.BEFORE, 'status': 'processed'}
+        service = self._service(latest, latest, before=before,
+                                stored_period=tonight_changes.period_of(self.NIGHT) - 1)
+        recap, provider = await self._recap(service, state=None, synced=False)
+        assert recap.night.game_date == self.BEFORE
+        assert recap.newest.game_date == self.NIGHT
+        provider.sync_db_now.assert_awaited_once()
+        assert service.db_service.get_latest_recap_ready_run.await_args.kwargs == {'before': self.NIGHT}
+
+    @pytest.mark.asyncio
+    async def test_the_live_overlay_with_the_night_final_holds_it(self):
+        from app.services import tonight_changes
+        run = {'game_date': self.NIGHT, 'status': 'processed'}
+        service = self._service(run, run, stored_period=tonight_changes.period_of(self.NIGHT) - 1)
+        recap, provider = await self._recap(service, state=self._finished(self.NIGHT))
+        assert recap.night.game_date == self.NIGHT
+        provider.sync_db_now.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_a_sync_that_writes_the_night_holds_it(self):
+        from unittest.mock import AsyncMock
+        from app.models import RankChanges
+        from app.services import tonight_changes
+        period = tonight_changes.period_of(self.NIGHT)
+        run = {'game_date': self.NIGHT, 'status': 'processed'}
+        service = self._service(run, run)
+        service._stored_rank_changes = AsyncMock(side_effect=[
+            RankChanges(previous_period=period - 2, latest_period=period - 1),
+            RankChanges(previous_period=period - 1, latest_period=period),
+        ])
+        recap, _ = await self._recap(service, synced=True)
+        assert recap.night.game_date == self.NIGHT
+
+    @pytest.mark.asyncio
+    async def test_an_off_night_needs_no_surprises_or_standings(self):
+        """The night with no games is ready as soon as the ledger says so."""
+        from app.services import tonight_changes
+        run = {'game_date': self.NIGHT, 'status': 'no_games'}
+        service = self._service(run, None, stored_period=tonight_changes.period_of(self.NIGHT) - 1)
+        recap, provider = await self._recap(service)
+        assert recap.night.status == 'no_games'
+        service.db_service.get_latest_recap_ready_run.assert_not_awaited()
+        provider.sync_db_now.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_with_surprises_off_the_ledger_row_is_enough(self, monkeypatch):
+        monkeypatch.setattr(today_module.settings, 'surprise_nightly_enabled', False)
+        run = {'game_date': self.NIGHT, 'status': 'processed'}
+        service = self._service(run, None)
+        recap, _ = await self._recap(service)
+        assert recap.night.game_date == self.NIGHT
+        service.db_service.get_latest_recap_ready_run.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_an_empty_ledger_has_no_recap_night(self):
+        service = self._service(None, None)
+        recap, _ = await self._recap(service)
+        assert recap.night is None and recap.newest is None
+
+    @pytest.mark.asyncio
+    async def test_a_failing_standings_check_keeps_the_night(self):
+        from unittest.mock import AsyncMock
+        run = {'game_date': self.NIGHT, 'status': 'processed'}
+        service = self._service(run, run)
+        service._stored_rank_changes = AsyncMock(side_effect=RuntimeError('db down'))
+        recap, _ = await self._recap(service)
+        assert recap.night.game_date == self.NIGHT
+
+    @pytest.mark.asyncio
+    async def test_a_lagging_answer_is_read_again_until_the_night_is_scored(self):
+        """Not cached while it lags, so a backfill by another process (no
+        generation bump here) still moves the recap on at the next look."""
+        latest = {'game_date': self.NIGHT, 'status': 'processed'}
+        before = {'game_date': self.BEFORE, 'status': 'processed'}
+        service = self._service(latest, before)
+        await service._recap_night_run()
+        service.db_service.get_latest_recap_ready_run.side_effect = None
+        service.db_service.get_latest_recap_ready_run.return_value = latest
+        assert (await service._recap_night_run())['game_date'] == self.NIGHT
+        await service._recap_night_run()
+        assert service.db_service.get_latest_recap_ready_run.await_count == 2   # then cached
 
 
 @pytest.mark.asyncio

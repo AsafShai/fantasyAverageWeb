@@ -16,8 +16,6 @@ import {
   recapNightLabel,
 } from '../dailyRecap'
 
-const CATS = ['PTS', 'REB', 'AST', 'STL']
-
 function team(id: number, name: string, total: number, ranks: Record<string, number>): RankingStats {
   return {
     team: { team_id: id, team_name: name },
@@ -83,34 +81,39 @@ function surprise(name: string, score: number): SurpriseRow {
 }
 
 describe('pickNightTeams', () => {
-  const rows = [
-    team(1, 'Alpha', 40, { PTS: 4, REB: 1, AST: 2, STL: 3 }),
-    team(2, 'Zulu', 40, { PTS: 1, REB: 4, AST: 3, STL: 2 }),
-    team(3, 'Middle', 28, { PTS: 2, REB: 2, AST: 4, STL: 1 }),
-    team(4, 'Cellar', 12, { PTS: 3, REB: 3, AST: 1, STL: 4 }),
-  ]
+  const starter = (name: string, teamId: string, teamName: string, z: number, started = true) =>
+    player({ name, z, fantasy_team: teamId, fantasy_team_name: teamName, started })
 
-  it('takes the top and bottom Total rows, with the standings tie break', () => {
-    const { best, worst } = pickNightTeams(rows, CATS)
-    expect(best).toMatchObject({ name: 'Zulu', total: 40, rank: 1 })
-    expect(worst).toMatchObject({ name: 'Cellar', total: 12, rank: 4 })
+  it('averages the starters and ignores a team that did not start anyone', () => {
+    const { best, worst } = pickNightTeams([
+      starter('A1', 'ALP', 'Alpha', 2),
+      starter('A2', 'ALP', 'Alpha', 0),
+      starter('Bench', 'ALP', 'Alpha', 9, false),
+      starter('Z1', 'ZUL', 'Zulu', -1),
+      starter('Z2', 'ZUL', 'Zulu', -1),
+      starter('Only bench', 'BEN', 'Bench Club', 5, false),
+    ])
+    expect(best).toMatchObject({
+      name: 'Alpha',
+      averageZ: 1,
+      starters: [{ name: 'A1', z: 2 }, { name: 'A2', z: 0 }],
+    })
+    expect(worst).toMatchObject({ name: 'Zulu', averageZ: -1, starters: [{ name: 'Z1' }, { name: 'Z2' }] })
   })
 
-  it('shares a place when totals tie, and lists every category in display order', () => {
-    const { best, worst } = pickNightTeams(rows, CATS)
-    // Zulu's category_ranks are the roto points, not the place.
-    expect(best?.categories).toEqual([
-      { category: 'REB', points: 4 },
-      { category: 'AST', points: 3 },
-      { category: 'STL', points: 2 },
-      { category: 'PTS', points: 1 },
+  it('leaves worst empty when only one team started', () => {
+    const { best, worst } = pickNightTeams([starter('A1', 'ALP', 'Alpha', 1)])
+    expect(best?.name).toBe('Alpha')
+    expect(worst).toBeNull()
+  })
+
+  it('breaks a tied average on the team name', () => {
+    const { best, worst } = pickNightTeams([
+      starter('A', 'ZUL', 'Zulu', 1),
+      starter('B', 'ALP', 'Alpha', 1),
     ])
-    expect(worst?.categories.map(category => category.category)).toEqual(['REB', 'AST', 'STL', 'PTS'])
-    expect(worst?.categories.find(category => category.category === 'AST')).toEqual({ category: 'AST', points: 1 })
-    const tied = pickNightTeams(rows.filter(row => row.total_points === 40), CATS)
-    expect(tied.best?.rank).toBe(1)
-    expect(tied.worst?.rank).toBe(1)
-    expect(tied.worst?.name).toBe('Alpha')
+    expect(best?.name).toBe('Alpha')
+    expect(worst?.name).toBe('Zulu')
   })
 })
 
@@ -309,7 +312,10 @@ describe('buildDailyRecap', () => {
       rankings: [team(1, 'Alpha', 10, { PTS: 2 }), team(2, 'Beta', 20, { PTS: 1 })],
       categories: ['PTS'],
       moves: [move(1, 'Alpha', -1, -1), move(2, 'Beta', 2, 1)],
-      players: [player({ name: 'Star', z: 2 }), player({ name: 'Cold', z: -1 })],
+      players: [
+        player({ name: 'Star', z: 2, fantasy_team: 'BET', fantasy_team_name: 'Beta', started: true }),
+        player({ name: 'Cold', z: -1, fantasy_team: 'ALP', fantasy_team_name: 'Alpha', started: true }),
+      ],
       good: [surprise('Boom', 3)],
       bad: [surprise('Bust', -3)],
       thresholds: { good: 2.1, bad: 2.2 },
@@ -352,9 +358,17 @@ describe('buildDailyRecap', () => {
 
 describe('dailyRecapMessage', () => {
   it('names the night and the best team', () => {
-    const { best } = pickNightTeams([team(1, 'Beta', 92.5, {})], [])
+    const { best } = pickNightTeams([
+      player({ name: 'Star', z: 1.5, fantasy_team: 'BET', fantasy_team_name: 'Beta', started: true }),
+    ])
     expect(dailyRecapMessage('Nov 18, 2026', best, 'https://app.example/')).toBe(
-      '*Fantasy Daily Recap* · Nov 18, 2026\nBest night: *Beta* (92.5)\n🔗 https://app.example/',
+      '*Fantasy Daily Recap* · Nov 18, 2026\nBest night: *Beta* (+1.50)\n🔗 https://app.example/',
+    )
+  })
+
+  it('says there were no games on an off night', () => {
+    expect(dailyRecapMessage('Dec 9, 2026', null, 'https://app.example/', true)).toBe(
+      '*Fantasy Daily Recap* · Dec 9, 2026\nNo NBA games\n🔗 https://app.example/',
     )
   })
 })

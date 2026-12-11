@@ -15,7 +15,7 @@ import TimePeriodSelector from '../../components/TimePeriodSelector';
 import { formatShort } from '../../utils/dateRange';
 import { useMobileRedesign } from '../../mobile/flag';
 import { TradeMobile } from './mobile/TradeMobile';
-import { TradeCategoryWeights } from './components/TradeCategoryWeights';
+import { CategoryWeightsPanel } from '../../components/playerRankings/CategoryWeightsPanel';
 import { TradeSelectedBoard } from './components/TradeSelectedBoard';
 import { AddTeamControl } from './components/AddTeamControl';
 import { ExtraTeamColumn } from './components/ExtraTeamColumn';
@@ -159,10 +159,11 @@ export const Trade: React.FC = () => {
     : PERIOD_LABELS[timePeriod];
 
   const weightsPanel = (
-    <TradeCategoryWeights
+    <CategoryWeightsPanel
       categories={tradeRanking.categories}
       weights={savedWeights}
       onChange={setSavedWeights}
+      note="Same sliders as Player Rankings, saved together. Rank and total Z on this page follow them. Set a category to 0 to punt it. Each category row keeps its own Z."
     />
   );
   const weightKey = weightsAdjusted ? JSON.stringify(savedWeights) : '';

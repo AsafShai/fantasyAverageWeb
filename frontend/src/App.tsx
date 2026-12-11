@@ -6,6 +6,7 @@ import LoadingSpinner from './components/LoadingSpinner'
 import ErrorBoundary from './components/ErrorBoundary'
 import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST } from './config/featureFlags'
 import { FF_LEAGUE_ACTIVITY, FF_WITH_WITHOUT } from './config/featureFlags'
+import { FF_SHOT_QUALITY_MOCKUPS } from './config/featureFlags'
 import { MyTeamProvider } from './context/MyTeamContext'
 
 const Today = lazy(() => import('./pages/Today'))
@@ -20,6 +21,7 @@ const WithWithout = lazy(() => import('./pages/WithWithout'))
 const Injuries = lazy(() => import('./pages/Injuries'))
 const NbaTeams = lazy(() => import('./pages/NbaTeams'))
 const BoxScores = lazy(() => import('./pages/BoxScores'))
+const FantasyNight = lazy(() => import('./pages/FantasyNight'))
 const Schedule = lazy(() => import('./pages/Schedule'))
 const FeatureStore = lazy(() => import('./pages/FeatureStore'))
 const NotFound = lazy(() => import('./pages/NotFound'))
@@ -43,6 +45,8 @@ const MockDraftPage = lazy(() => import('./pages/draft/MockDraftPage'))
 const MoversPage = lazy(() => import('./pages/draft/MoversPage'))
 const LeagueActivity = lazy(() => import('./pages/LeagueActivity'))
 const Settings = lazy(() => import('./pages/Settings'))
+const ShotQualityMockups = lazy(() => import('./mockups/shotQuality/ShotQualityMockups'))
+const ShotQualityPhone = lazy(() => import('./mockups/shotQuality/phone/ShotQualityPhone'))
 
 /** The Scatter Map's old address: links to it keep working, team filters included. */
 function ShootingMapRedirect() {
@@ -58,6 +62,8 @@ function App() {
         <Suspense fallback={<LoadingSpinner />}>
           <MyTeamProvider>
           <Routes>
+            {/* phone mockups render without the site's nav: the mockups page shows them in a phone frame */}
+            {FF_SHOT_QUALITY_MOCKUPS && <Route path="/mockups/shot-quality/phone/:view" element={<ShotQualityPhone />} />}
             <Route path="/" element={<Layout />}>
               <Route index element={<Today />} />
               <Route path="rankings" element={<Rankings />} />
@@ -71,6 +77,7 @@ function App() {
               <Route path="injuries" element={<Injuries />} />
               <Route path="nba-teams" element={<NbaTeams />} />
               <Route path="box-scores" element={<BoxScores />} />
+              <Route path="fantasy-night" element={<FantasyNight />} />
               <Route path="schedule" element={<Schedule />} />
               <Route path="player/:playerId" element={<PlayerProfile />} />
               {FF_FEATURE_STORE && <Route path="feature-store" element={<FeatureStore />} />}
@@ -91,6 +98,7 @@ function App() {
               <Route path="shooting-map" element={<ShootingMapRedirect />} />
               {FF_LEAGUE_ACTIVITY && <Route path="activity" element={<LeagueActivity />} />}
               {FF_WITH_WITHOUT && <Route path="with-without" element={<WithWithout />} />}
+              {FF_SHOT_QUALITY_MOCKUPS && <Route path="mockups/shot-quality" element={<ShotQualityMockups />} />}
               <Route path="settings" element={<Settings />} />
               <Route path="minigames" element={<Minigames />} />
               <Route path="minigames/hangman" element={<HangmanGame />} />

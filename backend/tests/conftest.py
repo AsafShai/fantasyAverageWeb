@@ -44,6 +44,9 @@ class MockDBService:
     async def get_latest_game_date(self, season):
         return None
 
+    async def get_usage_components(self, season, start, end):
+        return pl.DataFrame()
+
 
 # Create a mock DataProvider class that behaves properly with the singleton pattern
 class MockDataProvider:
@@ -245,6 +248,15 @@ def reset_season_anchor_cache():
     yield
     _season_anchor_cache.clear()
     _season_anchor_cache.update({'season': None, 'date': None, 'ts': None})
+
+@pytest.fixture(autouse=True)
+def reset_espn_site_host():
+    """A test that gets a 403 from site.api.espn.com switches every later ESPN
+    request to the mirror host for half an hour: start each test on the first host."""
+    from model_stats_inference.espn import site_host
+    site_host.reset()
+    yield
+    site_host.reset()
 
 @pytest.fixture(autouse=True)
 def reset_windowed_players_cache():

@@ -129,3 +129,36 @@ def test_sync_get_json_recovers_after_a_failed_attempt(monkeypatch):
     monkeypatch.setattr(client, '_session', _transport(handler))
     monkeypatch.setattr(client.time, 'sleep', lambda _s: None)
     assert client.get_json('x') == {'n': 2}
+
+
+def _refusing_espn(asked: list[str]) -> httpx.MockTransport:
+    """site.api.espn.com refuses (403); site.web.api.espn.com answers."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        if request.url.host == 'site.api.espn.com':
+            return httpx.Response(403)
+        return httpx.Response(200, json={'events': [], 'from': request.url.path})
+    return httpx.MockTransport(handler)
+
+
+@pytest.mark.asyncio
+async def test_async_get_json_takes_a_403_to_the_mirror_without_spending_retries(monkeypatch):
+    monkeypatch.setattr(client, 'RETRY_DELAYS', [60.0])  # a retry would hang the test
+    asked: list[str] = []
+    async with httpx.AsyncClient(transport=_refusing_espn(asked)) as http:
+        data = await client.async_get_json(http, 'scoreboard', {'dates': '20261210'})
+
+    assert data == {'events': [], 'from': '/apis/site/v2/sports/basketball/nba/scoreboard'}
+    assert asked == ['site.api.espn.com', 'site.web.api.espn.com']
+
+
+def test_get_json_takes_a_403_to_the_mirror(monkeypatch):
+    monkeypatch.setattr(client, 'RETRY_DELAYS', [60.0])
+    monkeypatch.setattr(client, 'SLEEP_BETWEEN_CALLS', 0)
+    asked: list[str] = []
+    monkeypatch.setattr(client, '_session', httpx.Client(transport=_refusing_espn(asked)))
+
+    data = client.game_summary('401')
+
+    assert data['from'] == '/apis/site/v2/sports/basketball/nba/summary'
+    assert asked == ['site.api.espn.com', 'site.web.api.espn.com']

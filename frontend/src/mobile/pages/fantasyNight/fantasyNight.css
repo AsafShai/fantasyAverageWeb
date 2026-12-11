@@ -1,0 +1,11 @@
+/* Fantasy Night on a phone. The header, segmented control and date stepper
+   come from the NBA pages (nba.css); the team cards are the desktop ones. */
+.mr-fn { padding-bottom: 16px; }
+.mr-fn-titlerow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mr-fn-legend { padding: 0 2px; }
+.mr-select.mr-fn-sel-on { border-color: var(--mr-primary); color: var(--mr-primary); }
+.mr-fn-sheet-actions { display: inline-flex; gap: 14px; }
+.mr-fn-check { display: flex; align-items: center; gap: 10px; }
+.mr-fn-check input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--mr-primary); }
+.mr-fn-check-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-fn-mine { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--mr-primary); }
