@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InjuryBadgeInfo } from '../../types/injury'
-import { buildInjuryBadgeMap, injuryBadgeFor, injuryBadgeSourceLine, sortEspnBadges } from '../injuryBadges'
+import { buildInjuryBadgeMap, injuryBadgeFor, injuryBadgeSourceLine, isNbaFreeAgent, sortEspnBadges } from '../injuryBadges'
 
 const badge = (partial: Partial<InjuryBadgeInfo>): InjuryBadgeInfo => ({
   player: 'Kawhi Leonard', team: 'TOR', status: 'Out', source: 'espn', injury: '', ...partial,
@@ -36,5 +36,13 @@ describe('injury badges', () => {
       badge({ player: 'D', status: 'Suspended' }),
     ])
     expect(sorted.map(b => b.player)).toEqual(['A', 'C', 'D', 'B'])
+  })
+})
+
+describe('isNbaFreeAgent', () => {
+  it('is true only for players on no NBA team', () => {
+    expect(isNbaFreeAgent(badge({ team: 'FA', team_name: null }))).toBe(true)
+    expect(isNbaFreeAgent(badge({ team: '', team_name: null }))).toBe(true)
+    expect(isNbaFreeAgent(badge({ team: 'TOR', team_name: 'Toronto Raptors' }))).toBe(false)
   })
 })

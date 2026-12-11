@@ -52,3 +52,9 @@ const SEVERITY: Record<string, number> = { Out: 0, Suspended: 1, 'Day-To-Day': 2
 export function sortEspnBadges(badges: InjuryBadgeInfo[]): InjuryBadgeInfo[] {
   return [...badges].sort((a, b) => (SEVERITY[a.status] ?? 5) - (SEVERITY[b.status] ?? 5) || a.player.localeCompare(b.player))
 }
+
+/** ESPN lists him on no NBA team (pro team FA). */
+export function isNbaFreeAgent(b: InjuryBadgeInfo): boolean {
+  const team = (b.team || '').trim().toUpperCase()
+  return team === '' || team === 'FA' || !b.team_name
+}
