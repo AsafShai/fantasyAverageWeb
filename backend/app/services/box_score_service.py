@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.utils import ttl_dict
+from model_stats_inference.espn import site_host
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn.games import is_excluded_by_notes
 
@@ -133,7 +134,7 @@ async def _single_flight(key: str, fetch):
 
 async def _get_json(url: str, params: dict[str, str]) -> dict:
     try:
-        response = await _http().get(url, params=params)
+        response = await site_host.get(_http(), url, params=params)
         if response.status_code == 404:
             raise BoxScoreNotFound(url)
         response.raise_for_status()
