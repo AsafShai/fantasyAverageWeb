@@ -74,6 +74,13 @@ _GAME_LOG_COLS = (
     ("p_fga", "fga"), ("p_fta", "fta"), ("p_tov", "tov"),
     ("t_fga", "t_fga"), ("t_fta", "t_fta"), ("t_tov", "t_tov"), ("t_min", "t_min"),
 )
+# get_usage_components' columns, in its SELECT order: (output name, source column).
+_USAGE_COLS = (
+    ("player_id", "player_id"), ("player_name", "player_name"), ("game_id", "game_id"),
+    ("game_date", "game_date"), ("p_min", "min"), ("p_fga", "fga"), ("p_fta", "fta"), ("p_tov", "tov"),
+    ("pts", "pts"), ("reb", "reb"), ("ast", "ast"), ("stl", "stl"), ("blk", "blk"), ("fg3m", "fg3m"),
+    ("t_fga", "t_fga"), ("t_fta", "t_fta"), ("t_tov", "t_tov"), ("t_min", "t_min"),
+)
 
 # After a failed read, the callers use the per-player SQL for this long before
 # the store is tried again, rather than every request retrying a season load.
@@ -251,6 +258,23 @@ class SeasonBoxStore:
         records = [{out: r[src] for out, src in _GAME_LOG_COLS} for r in rows.iter_rows(named=True)]
         return records_frame(records)
 
+    def usage_components(self, start: date, end: date) -> pl.DataFrame:
+        """DBService.get_usage_components from memory: every player's games from
+        ``start`` to ``end`` with minutes, each with its team's fs_team_games
+        FGA/FTA/TOV (a game without that row is left out, as the SQL's inner
+        join does) and the team's minutes summed over all its players' rows of
+        the game. The same rows game_log gives one player, for the whole league,
+        in primary-key order (the SQL's order is unspecified; callers average)."""
+        if self.players.is_empty():
+            return pl.DataFrame()
+        rows = (self.players
+                .filter(pl.col("game_date").is_between(start, end, closed="both") & (pl.col("min") > 0))
+                .join(self._context, on=["team_id", "game_id"], how="inner")
+                .filter(pl.col("_has_team")))
+        if rows.is_empty():
+            return pl.DataFrame()
+        return _as_floats(rows).select([pl.col(src).alias(out) for out, src in _USAGE_COLS])
+
     def team_minutes(self, team_id: int, dates: list[date]) -> list[dict]:
         """DBService.fetch_team_player_b2b_minutes from memory: every row of the
         team on those dates, DNPs (0 minutes) included. Unordered, like the SQL."""
@@ -325,14 +349,22 @@ async def _sync(season: str, db: DBService) -> Optional[SeasonBoxStore]:
             # (a night recorded by another process, e.g. a manual nightly run).
             since = min([old.max_date + timedelta(days=1), *written])
     started = time.perf_counter()
-    loaded = await db.load_season_box_rows(season, since)
-    if loaded is None:
+    store = None
+    try:
+        loaded = await db.load_season_box_rows(season, since)
+        if loaded is not None:
+            players, teams = loaded
+            store = (old.merged(since, players, teams, generation) if since is not None and old is not None
+                     else SeasonBoxStore(season, players, teams, generation))
+    except Exception as e:
+        # load_season_box_rows logs and returns None on a database error; anything
+        # else (reading or building) must not fail the page either, now that the
+        # players list reads through here: the callers use the SQL instead.
+        logger.warning(f"Box-score store: building {season} raised {type(e).__name__}: {e}")
+    if store is None:
         _failed_at = time.monotonic()
         logger.warning(f"Box-score store: reading {season} failed; per-player SQL for {RETRY_AFTER_FAILURE_S:.0f}s")
         return None
-    players, teams = loaded
-    store = (old.merged(since, players, teams, generation) if since is not None and old is not None
-             else SeasonBoxStore(season, players, teams, generation))
     _store, _failed_at = store, None
     what = f"nights from {since}" if since is not None else "full season"
     logger.info(
@@ -388,6 +420,17 @@ async def player_game_log(player_id: int, season: str, start: date, end: date, d
     if store is not None:
         return store.game_log(player_id, start, end)
     return await db.get_player_game_log(player_id, season, start, end)
+
+
+async def usage_components(season: str, start: date, end: date, db: DBService) -> pl.DataFrame:
+    """get_usage_components, from the store when it can be. The players list
+    reads this on every rebuild (each time ESPN's player data is refreshed, about
+    every 15 minutes while someone browses), so from the database each rebuild
+    after a quiet stretch woke the compute although no box score had changed."""
+    store = await get_store(season, db)
+    if store is not None:
+        return store.usage_components(start, end)
+    return await db.get_usage_components(season, start, end)
 
 
 async def team_b2b_minutes(team_id: int, season: str, dates: list[date], db: DBService) -> list[dict]:
