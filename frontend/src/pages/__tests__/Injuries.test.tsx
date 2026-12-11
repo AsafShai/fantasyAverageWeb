@@ -118,4 +118,26 @@ describe('Injuries page', () => {
     renderWithProviders(<Injuries />);
     expect(screen.getByText('boom')).toBeInTheDocument();
   });
+
+  it('ESPN section leaves out players on no NBA team', async () => {
+    const espn = (player: string, team: string, team_name: string | null) =>
+      ({ player, team, team_name, status: 'Out', source: 'espn', injury: '', matchup: null, game_time_utc: null, report_time: null, reason: 'no_game' });
+    const fetchMock = vi.fn(async (input: Request | string) => {
+      const url = typeof input === 'string' ? input : input.url;
+      const body = url.includes('/injuries/badges')
+        ? { date: '', badges: [espn('Kawhi Leonard', 'TOR', 'Toronto Raptors'), espn('Free Guy', 'FA', null)] }
+        : [];
+      return new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      mockUseInjuryData.mockReturnValue({ records: [], loading: false, error: null, notifications: [], lastReportTime: null });
+      renderWithProviders(<Injuries />);
+      const section = await screen.findByTestId('espn-status-section');
+      expect(section).toHaveTextContent('Kawhi Leonard');
+      expect(section).not.toHaveTextContent('Free Guy');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

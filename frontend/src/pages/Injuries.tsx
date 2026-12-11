@@ -5,6 +5,7 @@ import InjuryFilters from '../components/injuries/InjuryFilters';
 import InjuryTable from '../components/injuries/InjuryTable';
 import NotificationsPanel from '../components/injuries/NotificationsPanel';
 import EspnStatusSection from '../components/injuries/EspnStatusSection';
+import { isNbaFreeAgent } from '../utils/injuryBadges';
 import { useGetInjuryBadgesQuery } from '../store/api/fantasyApi';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
@@ -147,6 +148,8 @@ export default function Injuries() {
   const { data: badgeData } = useGetInjuryBadgesQuery(undefined, { pollingInterval: 5 * 60 * 1000 });
   const espnInScope = useMemo(() => (badgeData?.badges ?? []).filter(b => {
     if (b.source !== 'espn') return false;
+    // Not on any NBA team: not an injury-report concern (other pages still show his ESPN status).
+    if (isNbaFreeAgent(b)) return false;
     if (rosterFilterOn && !rosterNames.has(normalizePlayerName(b.player))) return false;
     if (nbaTeamsFilterOn && !myNbaTeamKeys.has(injuryTeamKey(b.team))) return false;
     return true;
