@@ -7,6 +7,7 @@ import httpx
 from app.utils.constants import PRO_TEAM_MAP
 from app.utils.name_matching import normalize_player_name
 from app.utils.ssl_context import shared_ssl_context
+from model_stats_inference.espn import site_host
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +66,7 @@ class DepthChartService:
             return cached[1]
 
         try:
-            resp = await self._client.get(_DEPTHCHART_URL.format(team_id=team_id))
+            resp = await site_host.get(self._client, _DEPTHCHART_URL.format(team_id=team_id))
         except httpx.HTTPError as e:
             logger.error(f"ESPN depth chart fetch failed for team {team_id}: {type(e).__name__}: {e}")
             raise DepthChartFetchError(team_id, is_network_error=True) from e

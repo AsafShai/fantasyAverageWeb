@@ -353,3 +353,47 @@ async def test_concurrent_box_fetches_share_one_espn_call(monkeypatch):
     assert calls["n"] == 1
     assert first["game_id"] == second["game_id"] == "100"
     svc.clear_box_score_cache()
+
+
+@pytest.mark.asyncio
+async def test_the_scoreboard_and_a_box_come_from_the_mirror_when_espn_refuses_this_server(monkeypatch):
+    """Staging, Dec 2026: site.api.espn.com answered every request with 403,
+    while site.web.api.espn.com served the same scoreboard and summary."""
+    import httpx
+
+    from app.services import box_score_service as svc
+
+    board_payload = {"events": [{
+        "id": "100",
+        "date": "2026-12-10T00:00Z",
+        "status": {"type": {"state": "post", "completed": True, "shortDetail": "Final"}},
+        "competitions": [{"competitors": [
+            _team("2", "BOS", "Boston Celtics", "Celtics", "away", "110", winner=True),
+            _team("1", "ATL", "Atlanta Hawks", "Hawks", "home", "100"),
+        ]}],
+    }]}
+    asked: list[str] = []
+
+    def espn(request: httpx.Request) -> httpx.Response:
+        asked.append(f"{request.url.host}{request.url.path}")
+        if request.url.host == "site.api.espn.com":
+            return httpx.Response(403)
+        if request.url.path.endswith("/scoreboard"):
+            return httpx.Response(200, json=board_payload)
+        return httpx.Response(200, json=_summary())
+
+    svc.clear_box_score_cache()
+    monkeypatch.setattr(svc, "_client", httpx.AsyncClient(transport=httpx.MockTransport(espn)))
+
+    board = await svc.scoreboard_for(date(2026, 12, 9))
+    box = await svc.boxscore_for("100")
+
+    assert [game["game_id"] for game in board["games"]] == ["100"]
+    assert box["away"]["abbreviation"] and box["home"]["abbreviation"]
+    # One refusal, then the mirror for the scoreboard and straight to it for the box.
+    assert asked == [
+        "site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+        "site.web.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+        "site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary",
+    ]
+    svc.clear_box_score_cache()

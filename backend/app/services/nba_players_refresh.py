@@ -10,6 +10,7 @@ import httpx
 
 from app.services import nba_player_catalog
 from app.utils.ssl_context import shared_ssl_context
+from model_stats_inference.espn import site_host
 
 logger = logging.getLogger(__name__)
 
@@ -149,7 +150,7 @@ async def refresh_nba_players_catalog() -> int:
     Refuses to replace the catalog if ESPN returns fewer than ``MIN_PLAYERS``.
     """
     async with httpx.AsyncClient(timeout=60.0, headers={"Accept": "application/json"}, verify=shared_ssl_context()) as client:
-        teams_data = (await client.get(TEAMS_URL)).raise_for_status().json()
+        teams_data = (await site_host.get(client, TEAMS_URL)).raise_for_status().json()
         teams = teams_data.get("sports", [{}])[0].get("leagues", [{}])[0].get("teams", [])
         players: list[dict] = []
         for entry in teams:
@@ -162,7 +163,7 @@ async def refresh_nba_players_catalog() -> int:
             if not tid or not abbr_raw:
                 continue
             abbr = normalize_team_abbr(abbr_raw)
-            roster = (await client.get(ROSTER_URL.format(tid=tid))).raise_for_status().json()
+            roster = (await site_host.get(client, ROSTER_URL.format(tid=tid))).raise_for_status().json()
             for athlete in roster.get("athletes") or []:
                 row = _player_from_athlete(athlete, team_name, abbr)
                 if row:
