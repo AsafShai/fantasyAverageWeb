@@ -385,3 +385,82 @@ async def test_the_b2b_rest_minutes_come_from_memory():
     assert seen[0] == seen[1] and seen[0]
     assert any(0.0 in by_date.values() for by_date in seen[0].values())   # a DNP leg is kept
 
+
+
+# --- usage components (players list USG%, trends usage) -------------------------
+
+_USAGE_FROM_GAME_LOG = (
+    ("player_name", "player_name"), ("game_date", "game_date"), ("p_min", "p_min"),
+    ("p_fga", "p_fga"), ("p_fta", "p_fta"), ("p_tov", "p_tov"),
+    ("pts", "pts"), ("reb", "reb"), ("ast", "ast"), ("stl", "stl"), ("blk", "blk"), ("fg3m", "fg3m"),
+    ("t_fga", "t_fga"), ("t_fta", "t_fta"), ("t_tov", "t_tov"), ("t_min", "t_min"),
+)
+
+
+def test_usage_components_match_the_recorded_sql_game_logs():
+    """get_usage_components and get_player_game_log are the same join (player row,
+    its team's fs_team_games row, the team's summed minutes) over one player or
+    all of them, so each recorded game log is that player's slice of the usage rows."""
+    store = _store()
+    found = 0
+    for pid, start, end, schema, rows in GOLDEN["game_logs"]:
+        usage = store.usage_components(date.fromisoformat(start), date.fromisoformat(end))
+        mine = usage.filter(pl.col("player_id") == pid).sort(["game_date", "game_id"]) if not usage.is_empty() else usage
+        recorded = _recorded_game_log(schema, rows)
+        if recorded.is_empty():
+            assert mine.is_empty(), (pid, start, end)
+            continue
+        got = mine.select([pl.col(u).alias(g) for u, g in _USAGE_FROM_GAME_LOG])
+        expected = recorded.select([pl.col(g) for _, g in _USAGE_FROM_GAME_LOG])
+        assert _same_frame(got, expected), (pid, start, end)
+        found += 1
+    assert found > 40
+
+
+def test_usage_components_columns_are_the_sqls():
+    usage = _store().usage_components(date.fromisoformat(GOLDEN["season_start"]), ANCHOR)
+    assert usage.columns == [
+        "player_id", "player_name", "game_id", "game_date", "p_min", "p_fga", "p_fta", "p_tov",
+        "pts", "reb", "ast", "stl", "blk", "fg3m", "t_fga", "t_fta", "t_tov", "t_min",
+    ]
+    assert usage.height > 0 and (usage["p_min"] > 0).all()
+    assert usage.filter(pl.col("t_min").is_null()).is_empty()
+
+
+def test_usage_components_of_an_empty_window_is_empty():
+    assert _store().usage_components(ANCHOR + timedelta(days=30), ANCHOR + timedelta(days=40)).is_empty()
+
+
+@pytest.mark.asyncio
+async def test_the_players_list_usage_comes_from_memory(monkeypatch):
+    from app.services import player_service
+    db = FakeDB()
+    db.get_usage_components = AsyncMock(return_value=pl.DataFrame())
+    monkeypatch.setattr(player_service, "espn_season_string", lambda _: SEASON)
+    start = date.fromisoformat(GOLDEN["season_start"])
+    by_name, by_id = await player_service._window_usg_lookup(db, start, ANCHOR)
+    db.get_usage_components.assert_not_awaited()
+    assert by_id and by_name
+    # A second rebuild (the next ESPN refresh) reads nothing more.
+    await player_service._window_usg_lookup(db, start, ANCHOR)
+    assert db.loads == [None]
+    db.get_usage_components.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_the_usage_falls_back_to_the_sql_when_the_store_is_unavailable(monkeypatch):
+    db = FakeDB()
+    db.fail = True
+    db.get_usage_components = AsyncMock(return_value=pl.DataFrame({"player_id": [1]}))
+    got = await player_box_store.usage_components(SEASON, ANCHOR - timedelta(days=7), ANCHOR, db)
+    db.get_usage_components.assert_awaited_once_with(SEASON, ANCHOR - timedelta(days=7), ANCHOR)
+    assert got.height == 1
+
+
+@pytest.mark.asyncio
+async def test_a_read_that_raises_falls_back_to_the_sql():
+    db = FakeDB()
+    db.load_season_box_rows = AsyncMock(side_effect=RuntimeError("boom"))
+    db.get_usage_components = AsyncMock(return_value=pl.DataFrame())
+    await player_box_store.usage_components(SEASON, ANCHOR - timedelta(days=7), ANCHOR, db)
+    db.get_usage_components.assert_awaited_once()

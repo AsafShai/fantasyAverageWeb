@@ -206,10 +206,13 @@ async def _window_usg_lookup(
     """Mean per-game USG% over [start, end], by name join key and ESPN player_id."""
     if start is None or end is None:
         return {}, {}
+    from app.services import player_box_store
     from app.services.trend_service import _usg_per_game
 
     season = espn_season_string(settings.season_id)
-    usage_df = await db_service.get_usage_components(season, start, end)
+    # From the in-memory box scores: a players-list rebuild (every ESPN refresh)
+    # then reads nothing from the database unless box scores were written.
+    usage_df = await player_box_store.usage_components(season, start, end, db_service)
     if usage_df.is_empty():
         return {}, {}
     by_name: dict[str, list[float]] = {}

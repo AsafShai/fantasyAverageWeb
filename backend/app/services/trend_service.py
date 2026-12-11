@@ -931,7 +931,7 @@ class TrendService:
 
         async def _compute():
             stamp = self._data_stamp
-            df = await self._db.get_usage_components(season, settings.season_start, anchor)
+            df = await player_box_store.usage_components(season, settings.season_start, anchor, self._db)
             self._keep(self._season_usage_cache, season, df, stamp)
             return df
 
