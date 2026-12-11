@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import type { InjuryBadgeInfo } from '../../types/injury'
+import { buildInjuryBadgeMap, injuryBadgeFor, injuryBadgeSourceLine, sortEspnBadges } from '../injuryBadges'
+
+const badge = (partial: Partial<InjuryBadgeInfo>): InjuryBadgeInfo => ({
+  player: 'Kawhi Leonard', team: 'TOR', status: 'Out', source: 'espn', injury: '', ...partial,
+})
+
+describe('injury badges', () => {
+  it('looks players up by normalized name', () => {
+    const map = buildInjuryBadgeMap([badge({ player: 'Nikola Jokić' }), badge({ player: 'Jaren Jackson Jr.' })])
+    expect(injuryBadgeFor(map, 'Nikola Jokic')?.player).toBe('Nikola Jokić')
+    expect(injuryBadgeFor(map, 'Jaren Jackson')?.player).toBe('Jaren Jackson Jr.')
+    expect(injuryBadgeFor(map, 'Someone Else')).toBeNull()
+    expect(injuryBadgeFor(map, null)).toBeNull()
+  })
+
+  it('names the report time and game for a report badge', () => {
+    const line = injuryBadgeSourceLine(badge({
+      source: 'report', matchup: 'BOS@NYK', report_time: '2026-12-11T19:15+00:00',
+    }))
+    expect(line).toBe('NBA report 2:15 PM ET · BOS@NYK')
+  })
+
+  it('says why ESPN was used', () => {
+    expect(injuryBadgeSourceLine(badge({ reason: 'no_game' }))).toBe('ESPN status · no game, so no NBA report')
+    expect(injuryBadgeSourceLine(badge({ reason: 'not_submitted' }))).toBe("ESPN status · team's NBA report not in yet")
+    expect(injuryBadgeSourceLine(badge({ reason: null }))).toBe('ESPN status')
+  })
+
+  it('sorts the most serious first, then by name', () => {
+    const sorted = sortEspnBadges([
+      badge({ player: 'B', status: 'Day-To-Day' }),
+      badge({ player: 'C', status: 'Out' }),
+      badge({ player: 'A', status: 'Out' }),
+      badge({ player: 'D', status: 'Suspended' }),
+    ])
+    expect(sorted.map(b => b.player)).toEqual(['A', 'C', 'D', 'B'])
+  })
+})

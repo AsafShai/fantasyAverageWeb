@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import type { InjuryRecord, StoredNotification } from '../../types/injury'
+import type { InjuryBadgeInfo, InjuryRecord, StoredNotification } from '../../types/injury'
+import { injuryBadgeTitle, sortEspnBadges } from '../../utils/injuryBadges'
 import {
   fmtTimestamp, formatNotification, notificationIcon, parseGameParts, sortInjuries, useDepthChartTeamId,
   type InjurySortDir, type InjurySortKey,
@@ -22,7 +23,8 @@ export interface InjuryFiltersState {
   statuses: string[]
 }
 
-const STATUSES = ['Out', 'Questionable', 'Doubtful', 'Probable', 'Available']
+// The last two are ESPN's statuses, for players today's NBA report does not cover.
+const STATUSES = ['Out', 'Questionable', 'Doubtful', 'Probable', 'Available', 'Day-To-Day', 'Suspended']
 
 const SORTS: { value: InjurySortKey; label: string }[] = [
   { value: 'last_update', label: 'Last Update' },
@@ -50,6 +52,8 @@ interface MobileInjuriesProps {
   rosterError: boolean
   teamsError: boolean
   rosterLoading: boolean
+  /** Today's players the NBA report does not cover, with ESPN's status. */
+  espnBadges?: InjuryBadgeInfo[]
 }
 
 /**
@@ -59,7 +63,7 @@ interface MobileInjuriesProps {
  * player with the status pill and the Roster link. State stays in pages/Injuries.
  */
 export default function MobileInjuries(props: MobileInjuriesProps) {
-  const { loading, error, records, filteredRecords, notifications, lastReportTime, filters, onFilters, teamOptions, teamsDisabled, teamsPlaceholder, scopes, scope, onScope, rosterError, teamsError, rosterLoading } = props
+  const { loading, error, records, filteredRecords, notifications, lastReportTime, filters, onFilters, teamOptions, teamsDisabled, teamsPlaceholder, scopes, scope, onScope, rosterError, teamsError, rosterLoading, espnBadges = [] } = props
   const [sortKey, setSortKey] = useState<InjurySortKey>('last_update')
   const [sortDir, setSortDir] = useState<InjurySortDir>('desc')
   const depthChartTeamId = useDepthChartTeamId()
@@ -222,6 +226,25 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
           )}
           {records.length > 0 && (
             <span className="mr-meta">Showing {filteredRecords.length} of {records.length} player(s)</span>
+          )}
+          {espnBadges.length > 0 && (
+            <details className="mr-card mr-nba-notes" data-testid="espn-status-section">
+              <summary>
+                <span className="mr-h2">Not on today's report · ESPN status</span>
+                <span className="mr-count">{espnBadges.length}</span>
+              </summary>
+              <p className="mr-meta">Their team has no game today or hasn't submitted its report yet, so these come from ESPN.</p>
+              <ul className="mr-nba-note-list mr-nba-espn-list">
+                {sortEspnBadges(espnBadges).map((b) => (
+                  <li key={`${b.team}|${b.player}`}>
+                    <span className="mr-nba-note-text">
+                      <b>{b.player}</b> <span className="mr-meta">{b.team_name || b.team || 'FA'}</span>
+                    </span>
+                    <StatusPill status={b.status} source="espn" title={injuryBadgeTitle(b)} />
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </>
       )}

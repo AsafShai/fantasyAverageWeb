@@ -4,6 +4,8 @@ import { useDebounce } from '../hooks/useDebounce';
 import InjuryFilters from '../components/injuries/InjuryFilters';
 import InjuryTable from '../components/injuries/InjuryTable';
 import NotificationsPanel from '../components/injuries/NotificationsPanel';
+import EspnStatusSection from '../components/injuries/EspnStatusSection';
+import { useGetInjuryBadgesQuery } from '../store/api/fantasyApi';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 import { useMyTeam } from '../context/MyTeamContext';
@@ -139,10 +141,31 @@ export default function Injuries() {
     return records;
   }, [records, scope, myTeamId, rosterFilterOn, rosterNames, nbaTeamsFilterOn, myNbaTeamKeys]);
 
+
+  // Today's players the NBA report does not cover, with ESPN's status. The same
+  // scope, search, team and status filters apply to them as to the table.
+  const { data: badgeData } = useGetInjuryBadgesQuery(undefined, { pollingInterval: 5 * 60 * 1000 });
+  const espnInScope = useMemo(() => (badgeData?.badges ?? []).filter(b => {
+    if (b.source !== 'espn') return false;
+    if (rosterFilterOn && !rosterNames.has(normalizePlayerName(b.player))) return false;
+    if (nbaTeamsFilterOn && !myNbaTeamKeys.has(injuryTeamKey(b.team))) return false;
+    return true;
+  }), [badgeData, rosterFilterOn, rosterNames, nbaTeamsFilterOn, myNbaTeamKeys]);
+
   const teamOptions = useMemo(
-    () => Array.from(new Set(recordsInScope.map(r => r.team))).sort(),
-    [recordsInScope],
+    () => Array.from(new Set([
+      ...recordsInScope.map(r => r.team),
+      ...espnInScope.flatMap(b => (b.team_name ? [b.team_name] : [])),
+    ])).sort(),
+    [recordsInScope, espnInScope],
   );
+
+  const espnBadges = useMemo(() => espnInScope.filter(b => {
+    if (debouncedSearch && !b.player.toLowerCase().includes(debouncedSearch.toLowerCase())) return false;
+    if (filters.teams.length > 0 && !(b.team_name && filters.teams.includes(b.team_name))) return false;
+    if (filters.statuses.length > 0 && !filters.statuses.includes(b.status)) return false;
+    return true;
+  }), [espnInScope, debouncedSearch, filters.teams, filters.statuses]);
 
   useEffect(() => {
     const allowed = new Set(teamOptions);
@@ -168,9 +191,11 @@ export default function Injuries() {
       })
   }, [records, debouncedSearch, filters.teams, filters.statuses, rosterFilterOn, rosterNames, nbaTeamsFilterOn, myNbaTeamKeys]);
 
+
   if (mobileRedesign) {
     return (
       <MobileInjuries
+        espnBadges={espnBadges}
         loading={loading}
         error={error}
         records={records}
@@ -289,6 +314,7 @@ export default function Injuries() {
                   Showing {filteredRecords.length} of {records.length} player(s)
                 </p>
               )}
+              <EspnStatusSection badges={espnBadges} />
             </div>
 
             {/* Desktop sidebar — notifications */}

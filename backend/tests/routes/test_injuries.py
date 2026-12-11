@@ -60,3 +60,57 @@ def test_get_status(test_client):
     response = test_client.get("/api/injuries/status")
     assert response.status_code == 200
     assert response.json() == {"last_report_time": "2025-02-02T12:00:00Z"}
+
+
+def test_badges_merge_report_and_espn(test_client, monkeypatch):
+    from datetime import date
+    from unittest.mock import AsyncMock
+    import polars as pl
+    from app.routes import injuries as route
+    from app.services import injury_service
+
+    monkeypatch.setattr(injury_service, "today_et", lambda: date(2026, 12, 11))
+    injury_service._reports_by_date["2026-12-11"] = injury_service.DateReport(
+        report_time="2026-12-11T19:15+00:00",
+        teams_playing={"New York Knicks", "Boston Celtics"},
+        submitted={"New York Knicks", "Boston Celtics"},
+        records={"jalenbrunson": InjuryRecord(
+            game="07:30 (ET) BOS@NYK", team="New York Knicks", player="Jalen Brunson",
+            status="Questionable", injury="Ankle", last_update="", game_date="2026-12-11",
+        )},
+    )
+    df = pl.DataFrame({
+        "Name": ["Jalen Brunson", "Kawhi Leonard", "Jayson Tatum"],
+        "Pro Team": ["NYK", "TOR", "BOS"],
+        "injury_status": ["OUT", "OUT", "DAY_TO_DAY"],
+    })
+    monkeypatch.setattr(route._data_provider, "get_players_df", AsyncMock(return_value=df))
+
+    data = test_client.get("/api/injuries/badges").json()
+    assert data["date"] == "2026-12-11"
+    by_player = {b["player"]: b for b in data["badges"]}
+    assert by_player["Jalen Brunson"]["source"] == "report"
+    assert by_player["Jalen Brunson"]["status"] == "Questionable"
+    assert by_player["Kawhi Leonard"]["source"] == "espn"
+    assert by_player["Kawhi Leonard"]["reason"] == "no_game"
+    assert "Jayson Tatum" not in by_player  # Boston submitted, he is not listed
+
+    assert test_client.get("/api/injuries/badges?date=2026-12-10").json()["badges"] == []
+    assert test_client.get("/api/injuries/badges?date=bad").status_code == 400
+
+
+def test_badges_keep_report_when_espn_fails(test_client, monkeypatch):
+    from datetime import date
+    from unittest.mock import AsyncMock
+    from app.routes import injuries as route
+    from app.services import injury_service
+
+    monkeypatch.setattr(injury_service, "today_et", lambda: date(2026, 12, 11))
+    injury_service._reports_by_date["2026-12-11"] = injury_service.DateReport(
+        report_time=None, teams_playing={"Boston Celtics"}, submitted={"Boston Celtics"},
+        records={"x": InjuryRecord(game="BOS@NYK", team="Boston Celtics", player="X",
+                                   status="Out", injury="", last_update="", game_date="2026-12-11")},
+    )
+    monkeypatch.setattr(route._data_provider, "get_players_df", AsyncMock(side_effect=RuntimeError("espn down")))
+    data = test_client.get("/api/injuries/badges").json()
+    assert [b["player"] for b in data["badges"]] == ["X"]

@@ -4,6 +4,9 @@ import type { PlayerMatchup, PlayerStats, RosterDay, RosterDayGame, RosterDayPla
 import PlayerNameLink from './PlayerNameLink'
 import { PlayerHeadshot } from './PlayerHeadshot'
 import InjuryBadge from './InjuryBadge'
+import { useInjuryBadges } from '../hooks/useInjuryBadges'
+import { injuryBadgeFor } from '../utils/injuryBadges'
+import type { InjuryBadgeInfo } from '../types/injury'
 import LoadingSpinner from './LoadingSpinner'
 import { MatchupCell, MatchupExpandPanel, MatchupExpandRow } from './MatchupDisplay'
 import { nameCellWrapClass, wrapFriendlyName } from '../utils/wrapName'
@@ -423,6 +426,7 @@ function RosterDayMobilePlayerCard({
   player,
   day,
   matchup,
+  injury,
   lit,
   isExpanded,
   onToggleMatchup,
@@ -432,6 +436,7 @@ function RosterDayMobilePlayerCard({
   player: RosterDayPlayer
   day: RosterDay
   matchup: PlayerMatchup | undefined
+  injury: InjuryBadgeInfo | null
   lit: boolean
   isExpanded: boolean
   onToggleMatchup: () => void
@@ -481,9 +486,9 @@ function RosterDayMobilePlayerCard({
             {metaLine}
             {player.game && <GameTag game={player.game} noSpoilers={noSpoilers} className="ml-1.5" />}
           </p>
-          {day.is_today && matchup?.injury_status && (
+          {day.is_today && injury && (
             <div className="mt-1">
-              <InjuryBadge status={matchup.injury_status} />
+              <InjuryBadge info={injury} />
             </div>
           )}
           {day.is_today && (
@@ -572,7 +577,7 @@ export function RosterDayContent({
 }: {
   day: RosterDay | undefined
   loading: boolean
-  /** Today's matchups by player name, for the injury badge (today only). */
+  /** Today's matchups by player name. */
   matchups?: Map<string, PlayerMatchup>
   /** Hide players who did not play: past days, and today once games are counted live. */
   onlyPlayed?: boolean
@@ -583,6 +588,7 @@ export function RosterDayContent({
   const [highlightDate, setHighlightDate] = useState<string | null>(null)
   const [expandedMatchupNames, setExpandedMatchupNames] = useState<Set<string>>(new Set())
   const activeHighlight = day && highlightDate === day.date ? highlight : null
+  const injuryBadges = useInjuryBadges(day?.date)
   const players = useMemo(() => {
     if (!day) return []
     const sorted = [...day.players].sort((a, b) => lineupSlotOrder(a.lineup_slot) - lineupSlotOrder(b.lineup_slot))
@@ -653,7 +659,7 @@ export function RosterDayContent({
           </td>
           {day.is_today && (
             <td className="px-3 py-3 whitespace-nowrap align-top text-sm">
-              <InjuryBadge status={matchup?.injury_status} />
+              <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} />
             </td>
           )}
           {day.is_today && (
@@ -721,6 +727,7 @@ export function RosterDayContent({
                         player={player}
                         day={day}
                         matchup={matchup}
+                        injury={injuryBadgeFor(injuryBadges, player.player_name)}
                         lit={lit}
                         isExpanded={isExpanded}
                         onToggleMatchup={() => toggleMatchupExpand(player.player_name)}
@@ -748,6 +755,7 @@ export function RosterDayContent({
                         player={player}
                         day={day}
                         matchup={matchup}
+                        injury={injuryBadgeFor(injuryBadges, player.player_name)}
                         lit={lit}
                         isExpanded={isExpanded}
                         onToggleMatchup={() => toggleMatchupExpand(player.player_name)}

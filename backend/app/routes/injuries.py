@@ -1,20 +1,50 @@
 import asyncio
 import logging
+from datetime import date as date_cls
+from typing import Optional
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-from app.models.injury_models import InjuryRecord, InjuryNotification
+from app.models.injury_models import InjuryBadgesResponse, InjuryRecord, InjuryNotification
 from app.services import injury_service
+from app.services.data_provider import DataProvider
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+_data_provider = DataProvider()
 
 
 @router.get("/", response_model=list[InjuryRecord])
 async def get_injuries():
     """Return the current in-memory injury report."""
     return list(injury_service.injury_store.values())
+
+
+@router.get("/badges", response_model=InjuryBadgesResponse)
+async def get_injury_badges(date: Optional[str] = Query(None, description="YYYY-MM-DD (ET); default today")):
+    """Every player's injury badge for one day: the NBA report's status when his
+    team has submitted it for that day's game, otherwise ESPN's status (marked
+    source="espn"). Days before today have no badges."""
+    today = injury_service.today_et()
+    if date is None:
+        day = today
+    else:
+        try:
+            day = date_cls.fromisoformat(date)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
+    players: list[tuple[str, str | None, str | None]] = []
+    if day >= today:
+        try:
+            df = await _data_provider.get_players_df(stat_split_type_id=0)
+            if 'injury_status' in df.columns:
+                players = list(df.select(['Name', 'Pro Team', 'injury_status']).iter_rows())
+        except Exception as e:
+            # The report's statuses still apply; only the ESPN fallback is lost.
+            logger.warning(f"ESPN players unavailable for injury badges: {type(e).__name__}: {e}")
+    badges = injury_service.build_injury_badges(day, today, injury_service.date_report(day), players)
+    return InjuryBadgesResponse(date=day.isoformat(), badges=badges)
 
 
 @router.get("/notifications", response_model=list[InjuryNotification])

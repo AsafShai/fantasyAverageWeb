@@ -1,6 +1,6 @@
 import { createApi, defaultSerializeQueryArgs, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import type { LeagueRankings, TeamDetail, LeagueSummary, HeatmapData, LeagueShotsData, TeamPlayers, Team, TradeSuggestionsResponse, PaginatedPlayers, TimePeriod, RankingsOverTimeResponse, OverTimeSource, NbaTeamInfo, TeamDepthChart, TeamB2bRestResponse, NbaPlayerBio, NbaPlayerStatsResponse, PlayerMatchup, ProjectionStats, PlayerNextGameProjection, PlayersListResponse, PlayerStoreState, TeamsListResponse, TeamStoreState, DraftReport, MinutesResponse, UsageResponse, RegressionResponse, RegressionMode, ShootingBreakdownResponse, GameLogResponse, ScheduleResponse, TeamGameResult, AdpResponse, AdpIndexResponse, AdpQueryArgs, AdpIndexQueryArgs, AdpMoversResponse, AdpMoversQueryArgs, TodayHub, RecapNight, RankChanges, NightSurprises, PeriodSurprises, PlayerGameLogResponse, PlayerSeasonHistoryResponse, CategoryResponse, RosterDay } from '../../types/api';
-import type { InjuryRecord } from '../../types/injury';
+import type { InjuryBadgesResponse, InjuryRecord } from '../../types/injury';
 import type { GameSlug, LeaderboardRow, MinigamePlayerBundle } from '../../minigames/types';
 import type { EstimatorResults } from '../../types/estimator';
 import type { LeagueActivity, LatestMoves, PlayerLeagueHistory } from '../../types/activity';
@@ -195,6 +195,11 @@ export const fantasyApi = createApi({
     }),
     getInjuryRecords: builder.query<InjuryRecord[], void>({
       query: () => '/injuries/',
+      keepUnusedDataFor: 120,
+    }),
+    /** Badges for one ET day (YYYY-MM-DD; today when omitted). */
+    getInjuryBadges: builder.query<InjuryBadgesResponse, string | void>({
+      query: (date) => (date ? `/injuries/badges?date=${date}` : '/injuries/badges'),
       keepUnusedDataFor: 120,
     }),
     getMatchupDates: builder.query<string[], void>({
@@ -419,6 +424,7 @@ export const {
   useGetNbaPlayerStatsQuery,
   useGetMatchupsTodayQuery,
   useGetInjuryRecordsQuery,
+  useGetInjuryBadgesQuery,
   useGetMatchupDatesQuery,
   useGetUpcomingDatesQuery,
   useGetCurrentSlateDateQuery,

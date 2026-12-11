@@ -17,7 +17,8 @@ interface Props {
   teamsPlaceholder?: string;
 }
 
-const STATUSES = ['Out', 'Questionable', 'Doubtful', 'Probable', 'Available'];
+// The last two are ESPN's statuses, for players today's NBA report does not cover.
+const STATUSES = ['Out', 'Questionable', 'Doubtful', 'Probable', 'Available', 'Day-To-Day', 'Suspended'];
 
 function MultiSelectDropdown({
   options,
