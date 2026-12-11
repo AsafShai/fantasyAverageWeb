@@ -10,6 +10,7 @@ import { coherentInts } from '../utils/coherentRound';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 import InjuryBadge from '../components/InjuryBadge';
+import { badgeFromStatus } from '../utils/injuryBadges';
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../myTeam/display';
 import { useMyTeam } from '../context/MyTeamContext';
 import { useFollowMyTeamValue } from '../hooks/useFollowMyTeam';
@@ -42,7 +43,7 @@ function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integ
     return (
       <tr className="border-t border-gray-100 dark:border-gray-800">
         <td className="px-3 py-2 whitespace-nowrap font-medium text-gray-900 dark:text-gray-100 sticky left-0 z-10 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700">
-          <StatusDot status="red" reason={proj?.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge status={matchup.injury_status} />
+          <StatusDot status="red" reason={proj?.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
         </td>
         <td className="px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400">
           {matchup.pro_team} {matchup.is_home ? 'vs' : '@'} {matchup.opponent}
@@ -61,7 +62,7 @@ function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integ
   return (
     <tr className="border-t border-gray-100 dark:border-gray-800 hover:bg-blue-50/40 dark:hover:bg-gray-800/40">
       <td className="px-3 py-2 whitespace-nowrap font-medium text-gray-900 dark:text-gray-100 sticky left-0 z-10 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700">
-        <StatusDot status={proj.status} reason={proj.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge status={matchup.injury_status} />
+        <StatusDot status={proj.status} reason={proj.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
       </td>
       <td className="px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400">
         {matchup.pro_team} {matchup.is_home ? 'vs' : '@'} {matchup.opponent}
@@ -135,7 +136,7 @@ export default function Projections() {
 
   const withGames = useMemo(() => matchups.filter((m) => {
     if (!m.on_depth_chart) return false;
-    if (isLiveSlate && m.injury_status === 'Out') return false;
+    if (isLiveSlate && (m.injury_status === 'Out' || m.injury_status === 'Suspended')) return false;
     return true;
   }), [matchups, isLiveSlate]);
 

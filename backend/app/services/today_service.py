@@ -47,10 +47,14 @@ OUT = 'out'
 STATUS_BUCKETS = (AVAILABLE, PROBABLE, QUESTIONABLE, DOUBTFUL, OUT)
 
 # "Game Time Decision" is the NBA report's own wording for Questionable.
-_STATUS_ALIASES = {'game time decision': QUESTIONABLE, 'gtd': QUESTIONABLE}
+_STATUS_ALIASES = {
+    'game time decision': QUESTIONABLE, 'gtd': QUESTIONABLE,
+    # ESPN's statuses, used when a team has no NBA report for the night.
+    'day-to-day': QUESTIONABLE, 'suspended': OUT,
+}
 
 _CACHE_TTL_S = 300
-# 'inputs' = (players_df, teams playing) the cached roster_health was built from,
+# 'inputs' = (players_df, teams playing, slate date) the cached roster_health was built from,
 # kept so an injury report can recount just that panel.
 _hub_cache: dict[str, Any] = {'ts': None, 'value': None, 'inputs': None}
 # Bumped on every injury-report change so a hub composed across a report (from
@@ -107,8 +111,10 @@ def refresh_roster_health() -> None:
     hub, inputs = _hub_cache.get('value'), _hub_cache.get('inputs')
     if hub is None or inputs is None:
         return
-    players_df, teams_playing = inputs
-    health = TodayService.build_roster_health(players_df, teams_playing, TodayService._injury_lookup())
+    players_df, teams_playing, slate_date = inputs
+    health = TodayService.build_roster_health(
+        players_df, teams_playing, TodayService._injury_lookup(players_df, slate_date)
+    )
     _hub_cache['value'] = hub.model_copy(update={'roster_health': health})
 
 
@@ -469,20 +475,25 @@ class TodayService:
         )
         resolved = self.matchup_service.get_schedule_date()
         slate_date = date.fromisoformat(resolved) if resolved else None
-        injuries = self._injury_lookup()
+        injuries = self._injury_lookup(players_df, slate_date)
         teams_playing = set(games.keys())
         health = self.build_roster_health(players_df, teams_playing, injuries)
-        self._tonight_inputs = (players_df, teams_playing)
+        self._tonight_inputs = (players_df, teams_playing, slate_date)
         # `games` is keyed per team (both sides of each matchup), so halve it.
         return slate_date, len(games) // 2, health
 
     @staticmethod
-    def _injury_lookup() -> dict[str, str]:
-        from app.services.injury_service import injury_store
+    def _injury_lookup(players_df, slate_date: Optional[date]) -> dict[str, str]:
+        """Each player's status bucket for the slate, by the shared injury rule
+        (injury_service.injury_badges): the NBA report when his team submitted
+        it, otherwise ESPN. A player with no status is not in the map (Available)."""
+        from app.services import injury_service
 
+        day = slate_date or injury_service.today_et()
+        badges = injury_service.injury_badges_from_frame(day, players_df)
         return {
-            normalize_player_name(record.player): classify_status(record.status)
-            for record in injury_store.values()
+            name: classify_status(badge.status)
+            for name, badge in injury_service.badges_by_player(badges).items()
         }
 
     @staticmethod

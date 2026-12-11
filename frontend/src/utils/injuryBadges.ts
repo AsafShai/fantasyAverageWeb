@@ -58,3 +58,14 @@ export function isNbaFreeAgent(b: InjuryBadgeInfo): boolean {
   const team = (b.team || '').trim().toUpperCase()
   return team === '' || team === 'FA' || !b.team_name
 }
+
+/** A badge from a status and its source as other endpoints carry them (depth
+ *  chart, matchups, B2B rest), so they render the same as everywhere else. */
+export function badgeFromStatus(
+  player: string,
+  status: string | null | undefined,
+  source: 'report' | 'espn' | null | undefined,
+): InjuryBadgeInfo | null {
+  if (!status) return null
+  return { player, team: '', status, source: source ?? 'report', injury: '' }
+}

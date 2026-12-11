@@ -729,6 +729,55 @@ def build_injury_badges(
     return badges
 
 
+def espn_players(players_df) -> list[tuple[str, str | None, str | None]]:
+    """(name, pro-team abbreviation, ESPN injuryStatus) from the ESPN players frame."""
+    if players_df is None or "injury_status" not in getattr(players_df, "columns", []):
+        return []
+    return list(players_df.select(["Name", "Pro Team", "injury_status"]).iter_rows())
+
+
+async def injury_badges(day: date | None = None, players_df=None) -> list[InjuryBadge]:
+    """THE injury status of every player for an ET day (today when omitted).
+    Every reader (badges endpoint, depth chart, box score, matchups, B2B rest,
+    Today hub) goes through this, so the rule in build_injury_badges is applied
+    the same way everywhere. Pass players_df when the caller already has the
+    ESPN players frame; otherwise it is read here (cached by DataProvider). If
+    ESPN is unavailable the report's statuses still apply."""
+    day = day or today_et()
+    if day < today_et():
+        return []
+    if players_df is None:
+        try:
+            from app.services.data_provider import DataProvider
+
+            players_df = await DataProvider().get_players_df(stat_split_type_id=0)
+        except Exception as e:
+            logger.warning(f"ESPN players unavailable for injury statuses: {type(e).__name__}: {e}")
+            players_df = None
+    return injury_badges_from_frame(day, players_df)
+
+
+def injury_badges_from_frame(day: date, players_df) -> list[InjuryBadge]:
+    """injury_badges for a caller that already holds the ESPN players frame and
+    cannot await (it reads only memory)."""
+    return build_injury_badges(day, today_et(), date_report(day), espn_players(players_df))
+
+
+def badges_by_player(badges: list[InjuryBadge]) -> dict[str, InjuryBadge]:
+    """Normalized player name -> badge (the first one wins, as in the endpoint)."""
+    from app.utils.name_matching import normalize_player_name
+
+    out: dict[str, InjuryBadge] = {}
+    for badge in badges:
+        out.setdefault(normalize_player_name(badge.player), badge)
+    return out
+
+
+async def injury_badge_lookup(day: date | None = None, players_df=None) -> dict[str, InjuryBadge]:
+    """injury_badges keyed by normalized player name."""
+    return badges_by_player(await injury_badges(day, players_df))
+
+
 def _report_name(url: str) -> str:
     return url.rsplit("Injury-Report_", 1)[-1].removesuffix(".pdf")
 
@@ -881,18 +930,6 @@ def injury_status_rows() -> list[dict] | None:
     if _table_rows is None:
         return None
     return list(_table_rows.values())
-
-
-async def load_injury_status_rows() -> list[dict]:
-    """The table's rows, read from it once and from memory after that."""
-    rows = injury_status_rows()
-    if rows is not None:
-        return rows
-    rows = await get_db_service().load_all_injury_statuses()
-    if rows:  # [] is also what a failed read returns: try again next time
-        _load_table_rows(rows)
-        return injury_status_rows()
-    return rows
 
 
 # Team names the parser used to produce, mapped to what it produces now. Stored

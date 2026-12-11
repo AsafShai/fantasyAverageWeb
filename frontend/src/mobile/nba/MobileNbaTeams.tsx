@@ -148,7 +148,7 @@ function DepthChartCard({ teamId }: { teamId: string }) {
                             <span className="mr-nba-depth-cell">
                               {freeAgentIds.has(player.id) && <FaMark />}
                               <PlayerNameLink name={player.display_name} playerId={player.id} />
-                              {player.injury && <StatusPill status={player.injury.status}>{player.injury.status}</StatusPill>}
+                              {player.injury && <StatusPill status={player.injury.status} source={player.injury.source}>{player.injury.status}</StatusPill>}
                             </span>
                           ) : (
                             <span className="mr-nba-faint">—</span>

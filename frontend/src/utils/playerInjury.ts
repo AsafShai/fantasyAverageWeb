@@ -1,49 +1,31 @@
 import type { Player } from '../types/api'
-import type { InjuryRecord } from '../types/injury'
+import type { InjuryBadgeInfo } from '../types/injury'
 import { normalizePlayerName } from './playerName'
 
 /**
- * Injury semantics for hints match the Injuries page: `GET /injuries/` only.
- * Do not use ESPN `player.injured` or matchup injury_status.
+ * Injury semantics for hints match every other page: the shared injury badges
+ * (`GET /injuries/badges`): the NBA report when the team submitted it for the
+ * day, otherwise ESPN's status.
  */
 
-/** Same unhealthy statuses as the Injuries page filters (excludes Available). */
-const INJURY_REPORT_UNHEALTHY = new Set(['out', 'doubtful', 'questionable', 'probable'])
+/** Unhealthy statuses (excludes Available), the NBA report's and ESPN's. */
+const INJURY_REPORT_UNHEALTHY = new Set(['out', 'doubtful', 'questionable', 'probable', 'day-to-day', 'suspended'])
 
-/** Same normalization as the Injuries page team filter (full name or abbr). */
-export function injuryReportTeamKey(team: string): string {
-  return team.toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
-export function buildInjuryReportTeamKeys(records: InjuryRecord[]): Set<string> {
-  const keys = new Set<string>()
-  for (const row of records) {
-    const team = row.team?.trim()
-    if (team) keys.add(injuryReportTeamKey(team))
-  }
-  return keys
-}
-
-/** True when the injury PDF includes at least one row for this NBA team (by abbr or full name). */
-export function isProTeamOnInjuryReport(
-  proTeam: string | null | undefined,
-  reportTeamKeys: Set<string>,
-  nbaTeams?: readonly { abbreviation: string; team_name: string }[],
-): boolean {
-  const abbr = proTeam?.trim()
-  if (!abbr || abbr === 'FA' || reportTeamKeys.size === 0) return false
-  const candidates = [injuryReportTeamKey(abbr)]
-  const meta = nbaTeams?.find((t) => t.abbreviation === abbr)
-  if (meta?.team_name) candidates.push(injuryReportTeamKey(meta.team_name))
-  return candidates.some((k) => reportTeamKeys.has(k))
-}
-
-export function buildInjuryStatusByPlayerName(records: InjuryRecord[]): Map<string, string> {
+/** Status by normalized player name, from the shared injury badges
+ *  (NBA report when the team submitted it, otherwise ESPN). */
+export function buildInjuryStatusByPlayerName(badges: Iterable<InjuryBadgeInfo>): Map<string, string> {
   const map = new Map<string, string>()
-  for (const row of records) {
-    if (!row.status?.trim()) continue
-    map.set(normalizePlayerName(row.player), row.status.trim())
+  for (const badge of badges) {
+    if (!badge.status?.trim()) continue
+    map.set(normalizePlayerName(badge.player), badge.status.trim())
   }
+  return map
+}
+
+/** Where each status came from, by normalized player name. */
+export function buildInjurySourceByPlayerName(badges: Iterable<InjuryBadgeInfo>): Map<string, 'report' | 'espn'> {
+  const map = new Map<string, 'report' | 'espn'>()
+  for (const badge of badges) map.set(normalizePlayerName(badge.player), badge.source)
   return map
 }
 

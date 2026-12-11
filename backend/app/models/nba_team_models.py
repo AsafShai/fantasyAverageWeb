@@ -1,8 +1,12 @@
+from typing import Literal
 from pydantic import BaseModel
 
 
 class InjuryInfo(BaseModel):
     status: str
+    # "report": today's NBA injury report; "espn": ESPN's status, used when his
+    # team has not submitted a report for today (see injury_service.injury_badges).
+    source: Literal["report", "espn"] = "report"
 
 
 class DepthChartPlayer(BaseModel):
@@ -65,6 +69,7 @@ class TeamB2bRestPlayer(BaseModel):
     sat_once: int
     participated: int
     injury_status: str | None = None
+    injury_source: Literal["report", "espn"] | None = None
     detail: str = ""
     b2b_pattern: list[bool] = []
     b2b_team_indices: list[int] = []

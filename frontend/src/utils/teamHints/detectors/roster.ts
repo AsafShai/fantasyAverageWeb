@@ -1,4 +1,4 @@
-import { isPlayerOutOnInjuryReport, isProTeamOnInjuryReport } from '../../playerInjury'
+import { isPlayerOutOnInjuryReport } from '../../playerInjury'
 import type { HintPlayerLine, TeamHint, TeamHintsInput } from '../types'
 import { buildHintPlayerLine } from '../playerReasons'
 
@@ -10,7 +10,7 @@ function playerLines(
 ): HintPlayerLine[] {
   const injuryMap = input.injuryStatusByPlayerName
   return (rosterPlayers ?? []).slice(0, MAX_IR_PLAYERS).map((p) =>
-    buildHintPlayerLine(p, input.ranks, injuryMap),
+    buildHintPlayerLine(p, input.ranks, injuryMap, [], input.injurySourceByPlayerName),
   )
 }
 
@@ -19,13 +19,14 @@ export function detectRosterHints(input: TeamHintsInput): TeamHint[] {
   if (players.length === 0) return []
   const hints: TeamHint[] = []
   const injuryMap = input.injuryStatusByPlayerName
-  const reportTeamKeys = input.injuryReportTeamKeys ?? new Set<string>()
-  const nbaTeams = input.nbaTeams
+  // Only when statuses are loaded (a player missing from them is then healthy)
+  // and the player is on an NBA team.
   const irNoLongerOut = players.filter(
     (p) =>
       p.lineup_slot === 'IR' &&
-      !isPlayerOutOnInjuryReport(p, injuryMap) &&
-      isProTeamOnInjuryReport(p.pro_team, reportTeamKeys, nbaTeams),
+      input.injuryStatusesKnown === true &&
+      !!p.pro_team && p.pro_team !== 'FA' &&
+      !isPlayerOutOnInjuryReport(p, injuryMap),
   )
   if (irNoLongerOut.length > 0) {
     const lines = playerLines(irNoLongerOut, input)
@@ -37,8 +38,8 @@ export function detectRosterHints(input: TeamHintsInput): TeamHint[] {
       title: 'Review IR slot',
       body:
         lines.length === 1
-          ? 'This player is on IR but is not Out on the injury report — they may play soon; consider moving them off IR.'
-          : 'These players are on IR but are not Out on the injury report — they may play soon; consider moving them off IR.',
+          ? 'This player is on IR but is not Out — they may play soon; consider moving them off IR.'
+          : 'These players are on IR but are not Out — they may play soon; consider moving them off IR.',
       players: lines,
       playerIds: lines.map((l) => l.playerId).filter((id): id is number => id != null),
     })

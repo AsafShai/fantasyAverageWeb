@@ -66,7 +66,7 @@ def test_badges_merge_report_and_espn(test_client, monkeypatch):
     from datetime import date
     from unittest.mock import AsyncMock
     import polars as pl
-    from app.routes import injuries as route
+    from app.services.data_provider import DataProvider
     from app.services import injury_service
 
     monkeypatch.setattr(injury_service, "today_et", lambda: date(2026, 12, 11))
@@ -84,7 +84,7 @@ def test_badges_merge_report_and_espn(test_client, monkeypatch):
         "Pro Team": ["NYK", "TOR", "BOS"],
         "injury_status": ["OUT", "OUT", "DAY_TO_DAY"],
     })
-    monkeypatch.setattr(route._data_provider, "get_players_df", AsyncMock(return_value=df))
+    monkeypatch.setattr(DataProvider(), "get_players_df", AsyncMock(return_value=df))
 
     data = test_client.get("/api/injuries/badges").json()
     assert data["date"] == "2026-12-11"
@@ -102,7 +102,7 @@ def test_badges_merge_report_and_espn(test_client, monkeypatch):
 def test_badges_keep_report_when_espn_fails(test_client, monkeypatch):
     from datetime import date
     from unittest.mock import AsyncMock
-    from app.routes import injuries as route
+    from app.services.data_provider import DataProvider
     from app.services import injury_service
 
     monkeypatch.setattr(injury_service, "today_et", lambda: date(2026, 12, 11))
@@ -111,6 +111,6 @@ def test_badges_keep_report_when_espn_fails(test_client, monkeypatch):
         records={"x": InjuryRecord(game="BOS@NYK", team="Boston Celtics", player="X",
                                    status="Out", injury="", last_update="", game_date="2026-12-11")},
     )
-    monkeypatch.setattr(route._data_provider, "get_players_df", AsyncMock(side_effect=RuntimeError("espn down")))
+    monkeypatch.setattr(DataProvider(), "get_players_df", AsyncMock(side_effect=RuntimeError("espn down")))
     data = test_client.get("/api/injuries/badges").json()
     assert [b["player"] for b in data["badges"]] == ["X"]
