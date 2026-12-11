@@ -128,6 +128,8 @@ function TeamHalf({ side, team, empty }: { side: 'best' | 'worst'; team: RecapTe
           ))}
         </ul>
       )}
+      {/* The average again, a category at a time. */}
+      {team && <Strip variant="drc-strip--teamz" stats={team.categories} signed />}
     </div>
   )
 }

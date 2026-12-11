@@ -195,6 +195,9 @@ describe('TradeShareCard', () => {
     expect(screen.getByText('#140 · Z -0.50')).toBeInTheDocument();
     expect(screen.getByText('No Data Guy').closest('.tc-player-chip')).toHaveTextContent('No Data Guy');
     expect(screen.getByText('#rank · Z among all players, per game')).toBeInTheDocument();
+    // Each side's average, as the page shows it: only the players with a value count.
+    expect(screen.getByText('Avg Z +1.23')).toBeInTheDocument();
+    expect(screen.getByText('Avg Z -0.50')).toBeInTheDocument();
   });
 
   it('says the ranks follow the sliders when adjusted weights are on', () => {
