@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from datetime import datetime
+from datetime import date as date_cls, datetime
 
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional
@@ -94,7 +94,10 @@ def apply_injury_changes(changes: dict[str, Optional[str]]) -> None:
         return
     for key, (cached_at, rows) in list(_response_cache.items()):
         patched = [
-            row.model_copy(update={'injury_status': changes[name]})
+            row.model_copy(update={
+                'injury_status': changes[name],
+                'injury_source': 'report' if changes[name] else None,
+            })
             if (name := normalize_player_name(row.player_name)) in changes
             and row.injury_status != changes[name]
             else row
@@ -184,20 +187,18 @@ async def _build_matchups(
     # overlap rather than queue. return_exceptions keeps each failure's
     # original handling — a slate/defense failure yields an empty response,
     # anything else still propagates.
-    games_today, all_def, players_df, injury_rows = await asyncio.gather(
+    games_today, all_def, players_df = await asyncio.gather(
         _matchup_service.get_games_today(date=date),
         _matchup_service.get_all_def_data(),
         _data_provider.get_players_df(stat_split_type_id=0),
-        injury_service.load_injury_status_rows(),
         return_exceptions=True,
     )
     if isinstance(games_today, BaseException) or isinstance(all_def, BaseException):
         failed = games_today if isinstance(games_today, BaseException) else all_def
         logger.error(f'Matchup data fetch failed, serving empty slate (date={date}): {type(failed).__name__}: {failed}', exc_info=failed)
         return []
-    for result in (players_df, injury_rows):
-        if isinstance(result, BaseException):
-            raise result
+    if isinstance(players_df, BaseException):
+        raise players_df
 
     # The date the slate actually resolved to — explicit for a pinned date,
     # otherwise whatever get_games_today's default view landed on (None in
@@ -228,7 +229,12 @@ async def _build_matchups(
         fg_pct=league_avg_raw.get('fg_pct', 0.0),
     )
 
-    injury_lookup = {normalize_player_name(row['player']): row['status'] for row in injury_rows}
+    # The shared injury rule for the slate's day: NBA report where the team
+    # submitted it, otherwise ESPN; none for a past slate.
+    injury_lookup = injury_service.badges_by_player(injury_service.injury_badges_from_frame(
+        date_cls.fromisoformat(resolved_date) if resolved_date else injury_service.today_et(),
+        players_df,
+    ))
 
     # Both need the slate, neither needs the other.
     depth_chart_names, projections = await asyncio.gather(
@@ -309,7 +315,8 @@ async def _build_matchups(
             projection=projection,
             game_date=resolved_date,
             on_depth_chart=on_depth_chart,
-            injury_status=injury_lookup.get(normalize_player_name(row['Name'])),
+            injury_status=(badge := injury_lookup.get(normalize_player_name(row['Name']))) and badge.status,
+            injury_source=badge.source if badge else None,
         ))
 
     logger.info(

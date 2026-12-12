@@ -1,4 +1,5 @@
 import type { Player } from '../types/api'
+import { playerUsgPct } from './teamRosterStatMeta'
 import { inScope, isScoped, playerKey, rankIn, type ShotPool, type ShotScope, type ShotUnit } from './shootingMap'
 
 /*
@@ -12,7 +13,7 @@ import { inScope, isScoped, playerKey, rankIn, type ShotPool, type ShotScope, ty
  * words, axis formats and guide curves. components/shootingMap draws it.
  */
 
-export type StatId = 'PTS' | 'REB' | 'AST' | 'STL' | 'BLK' | '3PM' | 'FG%' | 'FT%' | 'FG Imp' | 'FT Imp' | 'FGA' | 'FTA' | 'TS%' | 'MIN'
+export type StatId = 'PTS' | 'REB' | 'AST' | 'STL' | 'BLK' | '3PM' | 'FG%' | 'FT%' | 'FG Imp' | 'FT Imp' | 'FGA' | 'FTA' | 'TS%' | 'USG%' | 'MIN'
 export type ChartMode = 'shooting' | 'minute' | 'custom'
 export type ScatterFilter = 'all' | 'x' | 'y' | 'both' | 'good'
 
@@ -23,11 +24,12 @@ export const EXTRA_MIN_FTA = 0.5
 
 export interface StatDef {
   name: string
-  /** count: a per-game number; pct: makes / attempts; impact: makes above the pool's percentage, per game. */
-  kind: 'count' | 'pct' | 'impact'
+  /** count: a per-game number; pct: makes / attempts; impact: makes above the pool's percentage, per game;
+   *  rate: a percentage the server already averaged over the games (USG%), as a 0-1 fraction. */
+  kind: 'count' | 'pct' | 'impact' | 'rate'
   /** How much a player plays or shoots. It can be an axis, but more of it is not better, so it never colors a dot. */
   volume: boolean
-  /** Period total of a counting stat. */
+  /** Period total of a counting stat; a rate's value as is (null when the player has none). */
   v(p: Player): number
   /** Period makes and attempts behind a percentage or an impact. */
   m(p: Player): number
@@ -42,6 +44,10 @@ const count = (name: string, v: (p: Player) => number, volume = false): StatDef 
   ({ name, kind: 'count', volume, v, m: none, a: none, att: '', minAtt: 0 })
 const shot = (name: string, kind: 'pct' | 'impact', m: (p: Player) => number, a: (p: Player) => number, att: string, minAtt: number): StatDef =>
   ({ name, kind, volume: false, v: none, m, a, att, minAtt })
+const rate = (name: string, v: (p: Player) => number | null): StatDef =>
+  ({ name, kind: 'rate', volume: true, v: p => v(p) ?? NaN, m: none, a: none, att: '', minAtt: 0 })
+/** Shown like a percentage: makes / attempts, or a rate. */
+export const pctLike = (S: StatDef) => S.kind === 'pct' || S.kind === 'rate'
 const tsAttempts = (p: Player) => p.stats.fga + 0.44 * p.stats.fta
 
 /** Everything an axis can show: the league's counting categories and percentages, plus impact, volume and TS%. */
@@ -59,9 +65,13 @@ export const STATS: Record<StatId, StatDef> = {
   FGA: count('Field goal attempts', p => p.stats.fga, true),
   FTA: count('Free throw attempts', p => p.stats.fta, true),
   'TS%': shot('True shooting %', 'pct', p => p.stats.pts / 2, tsAttempts, 'TSA', 1),
+  'USG%': rate('Usage rate: share of team plays he ends with a shot, free throws or a turnover', p => {
+    const u = playerUsgPct(p)
+    return u === null ? null : u / 100
+  }),
   MIN: count('Minutes', p => p.stats.minutes, true),
 }
-export const AXIS_ORDER: StatId[] = ['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%', 'FG Imp', 'FT Imp', 'FGA', 'FTA', 'TS%', 'MIN']
+export const AXIS_ORDER: StatId[] = ['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%', 'FG Imp', 'FT Imp', 'FGA', 'FTA', 'TS%', 'USG%', 'MIN']
 export const isStatId = (v: unknown): v is StatId => typeof v === 'string' && v in STATS
 
 /** A shooting pair: the percentage on one axis, its volume on the other. */
@@ -283,6 +293,10 @@ export function deriveCustom(pool: Player[], extra: Player[], frank: Map<string,
   const val = (S: StatDef, p: Player, pct: number): number | null => {
     if (S.kind === 'pct') return S.a(p) > 0 ? S.m(p) / S.a(p) : null
     if (S.kind === 'impact') return (S.m(p) - pct * S.a(p)) / games(p)
+    if (S.kind === 'rate') {
+      const v = S.v(p)
+      return Number.isFinite(v) ? v : null
+    }
     return S.v(p) / games(p)
   }
   const toRow = (p: Player, inPool: boolean): ScatterRow | null => {
@@ -291,7 +305,7 @@ export function deriveCustom(pool: Player[], extra: Player[], frank: Map<string,
   }
   const present = (r: ScatterRow | null): r is ScatterRow => r !== null
   // A team's deep bench (1-for-1 in garbage time) would stretch a percentage axis, so extras need a real sample of attempts.
-  const sample = (S: StatDef, p: Player) => S.kind === 'count' || S.a(p) / games(p) >= S.minAtt
+  const sample = (S: StatDef, p: Player) => S.kind === 'count' || S.kind === 'rate' || S.a(p) / games(p) >= S.minAtt
   const poolRows = pool.map(p => toRow(p, true)).filter(present)
   const extraRows = extra.filter(p => sample(SX, p) && sample(SY, p)).map(p => toRow(p, false)).filter(present)
   const rows = [...poolRows, ...extraRows]
@@ -535,12 +549,12 @@ export function rateMeta(data: ScatterData, stat: StatId): ChartMeta {
 /** The words, formats and guide lines of a custom chart (stat ix on the X axis, iy on the Y axis). */
 export function customMeta(data: ScatterData, ix: StatId, iy: StatId): ChartMeta {
   const SX = STATS[ix], SY = STATS[iy]
-  const num = (S: StatDef, v: number) => (S.kind === 'pct' ? fmtPct(v) : S.kind === 'impact' ? signed(v, 1) : v.toFixed(1))
-  const val = (S: StatDef, id: StatId, v: number) => num(S, v) + ' ' + (S.kind === 'pct' ? id.slice(0, -1) : id)
-  const tick = (S: StatDef) => (S.kind === 'pct' ? tickPct : tickNum)
-  const title = (S: StatDef, id: StatId) => (S.kind === 'pct' ? id : id + ' / GAME') + '  →'
+  const num = (S: StatDef, v: number) => (pctLike(S) ? fmtPct(v) : S.kind === 'impact' ? signed(v, 1) : v.toFixed(1))
+  const val = (S: StatDef, id: StatId, v: number) => num(S, v) + ' ' + (pctLike(S) ? id.slice(0, -1) : id)
+  const tick = (S: StatDef) => (pctLike(S) ? tickPct : tickNum)
+  const title = (S: StatDef, id: StatId) => (pctLike(S) ? id : id + ' / GAME') + '  →'
   const scored = [SX.volume ? null : ix, SY.volume ? null : iy].filter((id): id is StatId => id !== null), two = scored.length === 2
-  const both = scored.join(' + '), lines = two && SX.kind !== 'pct' && SY.kind !== 'pct'
+  const both = scored.join(' + '), lines = two && !pctLike(SX) && !pctLike(SY)
   const plain = (d: ScatterRow) => val(SX, ix, d.x) + ' · ' + val(SY, iy, d.y)
   // The percentage and attempts per game behind an impact value.
   const raw = (S: StatDef, d: ScatterRow) => {
@@ -549,7 +563,7 @@ export function customMeta(data: ScatterData, ix: StatId, iy: StatId): ChartMeta
   }
   const pinLine = (S: StatDef, id: StatId, v: number, r: number, d: ScatterRow) => val(S, id, v) + rank(d, r) + (S.kind === 'impact' ? ' · ' + raw(S, d) : '')
   const values = (d: ScatterRow) => val(SX, ix, d.x) + rank(d, d.rX) + ' · ' + val(SY, iy, d.y) + rank(d, d.rY)
-  const th = (S: StatDef, id: StatId): ThresholdDef => (S.kind === 'pct' ? { label: id, suffix: '%', scale: 0.01, step: 1 } : { label: id, suffix: '/g', scale: 1, step: 0.5 })
+  const th = (S: StatDef, id: StatId): ThresholdDef => (pctLike(S) ? { label: id, suffix: '%', scale: 0.01, step: 1 } : { label: id, suffix: '/g', scale: 1, step: 0.5 })
   return {
     xTitle: title(SX, ix), yTitle: title(SY, iy), tickX: tick(SX), tickY: tick(SY), minStepX: 0, minStepY: 0,
     signedX: SX.kind === 'impact', signedY: SY.kind === 'impact',
@@ -578,8 +592,8 @@ export function customMeta(data: ScatterData, ix: StatId, iy: StatId): ChartMeta
     pin: d => (SX.kind === 'impact' || SY.kind === 'impact' ? [pinLine(SX, ix, d.x, d.rX, d), pinLine(SY, iy, d.y, d.rY, d)] : [values(d)]),
     tipRows: d => {
       const rows: TipRow[] = [
-        { k: SX.kind === 'pct' ? ix : ix + ' / game', v: num(SX, d.x) + ' · z ' + signed(d.zx, 1) },
-        { k: SY.kind === 'pct' ? iy : iy + ' / game', v: num(SY, d.y) + ' · z ' + signed(d.zy, 1) },
+        { k: pctLike(SX) ? ix : ix + ' / game', v: num(SX, d.x) + ' · z ' + signed(d.zx, 1) },
+        { k: pctLike(SY) ? iy : iy + ' / game', v: num(SY, d.y) + ' · z ' + signed(d.zy, 1) },
       ]
       if (SX.kind === 'impact') rows.push({ k: 'Behind ' + ix, v: raw(SX, d) })
       if (SY.kind === 'impact') rows.push({ k: 'Behind ' + iy, v: raw(SY, d) })

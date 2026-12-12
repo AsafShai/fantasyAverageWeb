@@ -87,6 +87,8 @@ class DepthChartPlayerRef:
     player_id: int
     player_name: str
     injury_status: str | None = None
+    # "report" or "espn": see injury_service.injury_badges.
+    injury_source: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +104,7 @@ class PlayerB2bRestStats:
     # Team B2B # for each pattern entry (same order as b2b_pattern / b2b_sets).
     b2b_team_indices: tuple[int, ...] = ()
     b2b_sets: tuple[dict[str, Any], ...] = ()
+    injury_source: str | None = None
 
 
 def _leg_minutes(minutes_on_date: dict[date, float], day: date) -> float | None:
@@ -257,6 +260,7 @@ def aggregate_team_b2b_rest(
                     pattern,
                     tuple(b2b_team_indices),
                     tuple(b2b_sets),
+                    injury_source=ref.injury_source,
                 )
             )
     out.sort(key=lambda row: (-row.sat_once, -row.sat_once / max(row.participated, 1), row.player_name))
@@ -278,10 +282,7 @@ async def _depth_chart_players(team_id: int) -> list[DepthChartPlayerRef]:
     depthcharts = raw.get("depthchart") or []
     if not depthcharts:
         return []
-    injury_lookup = {
-        normalize_player_name(row["player"]): row["status"]
-        for row in await injury_service.load_injury_status_rows()
-    }
+    injury_lookup = await injury_service.injury_badge_lookup()
     pos_map = depthcharts[0].get("positions") or {}
     seen: set[int] = set()
     players: list[DepthChartPlayerRef] = []
@@ -295,8 +296,10 @@ async def _depth_chart_players(team_id: int) -> list[DepthChartPlayerRef]:
                 continue
             seen.add(pid)
             name = str(athlete.get("displayName") or "")
-            status = injury_lookup.get(normalize_player_name(name))
-            players.append(DepthChartPlayerRef(pid, name, status))
+            badge = injury_lookup.get(normalize_player_name(name))
+            players.append(DepthChartPlayerRef(
+                pid, name, badge.status if badge else None, badge.source if badge else None,
+            ))
     return players
 
 
@@ -370,6 +373,7 @@ async def _build_team_b2b_rest_payload(team_id: int) -> dict[str, Any]:
                 "sat_once": p.sat_once,
                 "participated": p.participated,
                 "injury_status": p.injury_status,
+                "injury_source": p.injury_source,
                 "detail": p.detail,
                 "b2b_pattern": list(p.b2b_pattern),
                 "b2b_team_indices": list(p.b2b_team_indices),

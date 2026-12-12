@@ -11,7 +11,8 @@ import { BottomSheet, PeriodChips, StatusPill } from '../ui'
 import { usePlayerSheet } from './usePlayerSheet'
 import { tradeLinkForPlayer } from './tradePreset'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
-import { usePlayerInjuryStatus } from '../../hooks/usePlayerInjuryStatus'
+import { usePlayerInjuryBadge } from '../../hooks/useInjuryBadges'
+import { injuryBadgeTitle } from '../../utils/injuryBadges'
 
 /*
  * Player sheet (step 3): a quick look at a player from any player name on a
@@ -112,7 +113,7 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
     : HEADINGS[period] ?? 'SEASON'
 
   const name = player?.player_name ?? bio?.display_name ?? (listLoading ? 'Loading…' : 'Player')
-  const injury = usePlayerInjuryStatus(player?.player_name ?? bio?.display_name)
+  const injury = usePlayerInjuryBadge(player?.player_name ?? bio?.display_name)
   const sub = player
     ? [player.pro_team, player.positions.join('/'), slot, `${player.stats.gp} GP`].filter(Boolean).join(' · ')
     : bio
@@ -130,7 +131,7 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
           <PlayerHeadshot playerId={playerId} size={52} />
           <div className="mr-ps-who">
             <h2 className="mr-h1">{name}</h2>
-            {injury && <StatusPill status={injury} />}
+            {injury && <StatusPill status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />}
             {sub && <span className="mr-meta">{sub}</span>}
           </div>
         </div>

@@ -35,6 +35,7 @@ export interface HintPlayerLine {
   name: string
   lineupSlot?: string | null
   injuryStatus?: string | null
+  injurySource?: 'report' | 'espn' | null
   ranks?: HintPlayerRanks
   notes?: string[]
 }
@@ -46,7 +47,10 @@ export interface TeamHintsInput {
   last15GpByPlayerId?: Map<number, number>
   rosterDay?: RosterDay | null
   injuryStatusByPlayerName?: Map<string, string>
-  injuryReportTeamKeys?: Set<string>
+  /** "report" or "espn" per player, for showing where a status comes from. */
+  injurySourceByPlayerName?: Map<string, 'report' | 'espn'>
+  /** Statuses are loaded: a player missing from the map is healthy, not unknown. */
+  injuryStatusesKnown?: boolean
   nbaTeams?: readonly { abbreviation: string; team_name: string }[]
 }
 

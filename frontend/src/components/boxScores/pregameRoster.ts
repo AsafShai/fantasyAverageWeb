@@ -12,11 +12,14 @@ export interface PregamePlayer {
   rostered: boolean
   /** Questionable, Doubtful, and the like. Out players are omitted instead. */
   injury: string | null
+  /** Where `injury` comes from: the NBA report, or ESPN when his team has none today. */
+  injurySource?: 'report' | 'espn' | null
 }
 
-/** The official report uses "Out". Anything else, including Available, stays. */
+/** Not playing: "Out" (NBA report or ESPN) or ESPN's "Suspended". Anything else, including Available, stays. */
 export function isOutStatus(status: string | null | undefined): boolean {
-  return (status ?? '').trim().toLowerCase() === 'out'
+  const value = (status ?? '').trim().toLowerCase()
+  return value === 'out' || value === 'suspended'
 }
 
 /** A status worth showing next to a name. Out is filtered earlier; Available is not an injury. */
@@ -67,6 +70,7 @@ export function rosterSide(
         fantasyTeamName: owned && match ? match.fantasy_team_name || names.get(match.team_id) || code : null,
         rostered: owned,
         injury: visibleInjury(athlete.injury?.status),
+        injurySource: visibleInjury(athlete.injury?.status) ? athlete.injury?.source ?? 'report' : null,
       })
     }
   }

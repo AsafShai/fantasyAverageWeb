@@ -45,6 +45,9 @@ const fetchMock = vi.fn(async (input: Request | string) => {
     return json(PLAYERS)
   }
   if (path === '/teams/1/players') return json(ROSTER)
+  if (path.startsWith('/injuries/badges')) {
+    return json({ date: '', badges: [{ player: 'Alpha Star', team: 'LAL', team_name: 'Los Angeles Lakers', status: 'Questionable', source: 'report', injury: 'Knee', matchup: 'LAL@BOS', game_time_utc: null, report_time: null, reason: null }] })
+  }
   if (path.startsWith('/injuries')) {
     return json([{ game: '', team: 'LAL', player: 'Alpha Star', status: 'Questionable', injury: 'Knee', last_update: '' }])
   }

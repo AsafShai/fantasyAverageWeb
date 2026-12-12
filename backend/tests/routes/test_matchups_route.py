@@ -125,34 +125,39 @@ def test_tags_player_not_on_depth_chart(mock_services, monkeypatch):
     assert data[0]['on_depth_chart'] is False
 
 
-def test_tags_injury_status_from_memory_without_db(mock_services, monkeypatch):
+def test_injury_status_follows_the_shared_rule(mock_services, monkeypatch):
+    """The slate's day decides, as on every page: the Lakers' NBA report when
+    they submitted it, otherwise ESPN's status; nothing for a past slate."""
+    from datetime import date
+    from app.models.injury_models import InjuryRecord
     from app.services import injury_service
 
-    monkeypatch.setattr(injury_service, '_table_rows', {
-        'LAL|Anthony Davis': {'team': 'LAL', 'player': 'Anthony Davis', 'status': 'Out'},
-    })
-    db = MagicMock(load_all_injury_statuses=AsyncMock(return_value=[]))
-    monkeypatch.setattr(injury_service, 'get_db_service', lambda: db)
+    _, provider = mock_services
+    provider.get_players_df = AsyncMock(return_value=_MOCK_PLAYERS.with_columns(
+        pl.Series('injury_status', ['DAY_TO_DAY', None]),
+    ))
+    monkeypatch.setattr(injury_service, 'today_et', lambda: date(2026, 1, 15))
     client = TestClient(app)
+
+    # No report for the day: ESPN.
     data = client.get('/api/matchups/today').json()
-    assert data[0]['injury_status'] == 'Out'
-    db.load_all_injury_statuses.assert_not_awaited()
+    assert (data[0]['injury_status'], data[0]['injury_source']) == ('Day-To-Day', 'espn')
 
-
-def test_tags_injury_status_from_db_before_first_report(mock_services, monkeypatch):
-    from app.services import injury_service
-
-    monkeypatch.setattr(
-        injury_service, 'get_db_service',
-        lambda: MagicMock(
-            load_all_injury_statuses=AsyncMock(return_value=[
-                {'team': 'LAL', 'player': 'Anthony Davis', 'status': 'Out'},
-            ]),
-        ),
+    # The Lakers submitted and list him Out: the report wins.
+    monkeypatch.setattr('app.routes.matchups._response_cache', {})
+    injury_service._reports_by_date['2026-01-15'] = injury_service.DateReport(
+        report_time=None, teams_playing={'Los Angeles Lakers', 'Charlotte Hornets'}, submitted={'Los Angeles Lakers'},
+        records={'anthonydavis': InjuryRecord(game='CHA@LAL', team='Los Angeles Lakers', player='Anthony Davis',
+                                              status='Out', injury='', last_update='', game_date='2026-01-15')},
     )
-    client = TestClient(app)
     data = client.get('/api/matchups/today').json()
-    assert data[0]['injury_status'] == 'Out'
+    assert (data[0]['injury_status'], data[0]['injury_source']) == ('Out', 'report')
+
+    # A slate before today: no statuses.
+    monkeypatch.setattr('app.routes.matchups._response_cache', {})
+    monkeypatch.setattr(injury_service, 'today_et', lambda: date(2026, 1, 16))
+    data = client.get('/api/matchups/today').json()
+    assert data[0]['injury_status'] is None
 
 
 def test_game_date_reflects_explicit_date_param(mock_services, monkeypatch):

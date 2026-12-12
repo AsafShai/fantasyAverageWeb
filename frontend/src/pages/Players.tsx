@@ -24,6 +24,9 @@ import { useMyTeam } from '../context/MyTeamContext';
 import { formatShort } from '../utils/dateRange';
 import { easternToday, opponentsByTeamDate, weekGameCount, weekOpponent, weekScheduleDays } from '../utils/slateWindow';
 import InjuryBadge from '../components/InjuryBadge';
+import { useInjuryBadges } from '../hooks/useInjuryBadges';
+import { injuryBadgeFor } from '../utils/injuryBadges';
+import type { InjuryBadgeInfo } from '../types/injury';
 import WaiverClearTag from '../components/WaiverClearTag';
 import PlayerNameLink from '../components/PlayerNameLink';
 import { parseStatFilterValue, passesStatFilter } from '../utils/statFilter';
@@ -162,6 +165,9 @@ const Players = () => {
     () => new Map(matchups.map((m: PlayerMatchup) => [m.player_name, m])),
     [matchups]
   );
+  // Badges for the picked slate (today when none is picked): NBA report when
+  // the player's team has submitted it for that day, else ESPN's status.
+  const injuryBadges = useInjuryBadges(slateDate || null);
 
   const teamMap = useMemo(() => {
     if (!teams) return new Map();
@@ -277,6 +283,7 @@ const Players = () => {
         playingOnSlateOnly={playingOnSlateOnly}
         setPlayingOnSlateOnly={setPlayingOnSlateOnly}
         matchupMap={matchupMap}
+        injuryBadges={injuryBadges}
         schedule={schedule}
       />
     );
@@ -334,6 +341,7 @@ const Players = () => {
           teamMap={teamMap}
           showAverages={showAverages}
           matchupMap={matchupMap}
+          injuryBadges={injuryBadges}
           integerMode={integerMode}
           tableMode={tableMode}
           scheduleHorizon={scheduleHorizon}
@@ -695,6 +703,7 @@ const PlayerTable = ({
   teamMap,
   showAverages,
   matchupMap,
+  injuryBadges,
   integerMode,
   tableMode,
   scheduleHorizon,
@@ -705,6 +714,7 @@ const PlayerTable = ({
   teamMap: Map<number, string>;
   showAverages: boolean;
   matchupMap: Map<string, PlayerMatchup>;
+  injuryBadges: Map<string, InjuryBadgeInfo>;
   integerMode: boolean;
   tableMode: PlayerTableMode;
   scheduleHorizon: ScheduleHorizon;
@@ -854,7 +864,7 @@ const PlayerTable = ({
           return (
             <React.Fragment key={player.player_id ?? player.player_name}>
               <tr>
-                <td><PlayerNameLink name={player.player_name} playerId={player.player_id} /> <InjuryBadge status={matchup?.injury_status} /></td>
+                <td><PlayerNameLink name={player.player_name} playerId={player.player_id} /> <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} /></td>
                 <td>{player.pro_team}</td>
                 <td>{player.positions.join(', ')}</td>
                 <td>

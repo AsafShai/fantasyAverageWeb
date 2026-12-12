@@ -12,6 +12,8 @@ import TeamScheduleView from '../components/TeamScheduleView';
 import { DEPTH_LABELS, DEPTH_MAX as MAX_DEPTH, useNbaDepthChart } from '../hooks/useNbaDepthChart';
 import DepthChartExcludeFilters from '../components/nba/DepthChartExcludeFilters';
 import { DEPTH_CHART_INJURY_BADGE, depthChartInjuryClass } from '../components/nba/depthChartInjuryStyle';
+import InjuryBadge from '../components/InjuryBadge';
+import { badgeFromStatus } from '../utils/injuryBadges';
 import { useMobileRedesign } from '../mobile/flag';
 import MobileNbaTeams from '../mobile/nba/MobileNbaTeams';
 
@@ -57,11 +59,13 @@ function DepthChartTable({ positions, freeAgentIds }: { positions: DepthChartPos
                       <div className="flex items-center gap-2">
                         <PlayerNameLink name={player.display_name} playerId={player.id} />
                         {freeAgentIds.has(player.id) && <FaMark />}
-                        {player.injury && (
+                        {player.injury && (player.injury.source === 'espn' ? (
+                          <InjuryBadge info={badgeFromStatus(player.display_name, player.injury.status, 'espn')} />
+                        ) : (
                           <span className={`${DEPTH_CHART_INJURY_BADGE} ${depthChartInjuryClass(player.injury.status)}`}>
                             {player.injury.status}
                           </span>
-                        )}
+                        ))}
                       </div>
                     ) : (
                       <span className="text-gray-300">—</span>

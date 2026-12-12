@@ -307,6 +307,10 @@
 .mr-nba-note-list { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
 .mr-nba-note-list li { display: flex; gap: 8px; padding: 8px 0; border-top: 1px solid var(--mr-divider); font-size: 13px; }
 .mr-nba-note-list li > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+/* ESPN statuses on the Injury Report: name left, status pill right. */
+.mr-nba-espn-list { max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
+.mr-nba-espn-list li { align-items: center; justify-content: space-between; }
+.mr-nba-espn-list li > .mr-pill:last-child { display: inline-flex; flex-direction: row; flex-shrink: 0; }
 .mr-nba-search {
   flex: 1 1 180px; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--mr-border);
   border-radius: var(--mr-radius-ctl); background: var(--mr-card); color: var(--mr-text); font: inherit; font-size: 16px;

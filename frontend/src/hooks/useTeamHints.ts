@@ -1,14 +1,14 @@
 import { useCallback, useMemo } from 'react'
 import {
   useGetAllPlayersQuery,
-  useGetInjuryRecordsQuery,
   useGetNbaTeamsListQuery,
   useGetTeamDetailQuery,
   useGetTeamRosterDayQuery,
   useGetTodayHubQuery,
 } from '../store/api/fantasyApi'
 import type { RosterDay, TeamDetail } from '../types/api'
-import { buildInjuryReportTeamKeys, buildInjuryStatusByPlayerName } from '../utils/playerInjury'
+import { buildInjurySourceByPlayerName, buildInjuryStatusByPlayerName } from '../utils/playerInjury'
+import { useInjuryBadges } from './useInjuryBadges'
 import { buildTeamHints } from '../utils/teamHints/buildTeamHints'
 import { buildRankLookups } from '../utils/teamHints/ranks'
 import type { TeamHint } from '../utils/teamHints/types'
@@ -43,19 +43,18 @@ export function useTeamHints(teamId: number | null, options?: UseTeamHintsOption
     { page: 1, limit: 1200, time_period: 'last_15' },
     { skip: teamId == null },
   )
-  const { data: injuries, isLoading: injuriesLoading } = useGetInjuryRecordsQuery(undefined, { skip: teamId == null })
   const { data: nbaTeams } = useGetNbaTeamsListQuery(undefined, { skip: teamId == null })
-
-  const injuryStatusByPlayerName = useMemo(
-    () => buildInjuryStatusByPlayerName(injuries ?? []),
-    [injuries],
-  )
-  const injuryReportTeamKeys = useMemo(() => buildInjuryReportTeamKeys(injuries ?? []), [injuries])
 
   const { data: todayHub } = useGetTodayHubQuery(undefined, {
     skip: teamId == null || !includeSchedule || options?.slateDate != null,
   })
   const slateDate = options?.slateDate ?? todayHub?.slate_date ?? null
+
+  // The shared injury rule for the slate's day (report, else ESPN); none for a past day.
+  const injuryBadges = useInjuryBadges(teamId == null ? null : slateDate)
+  const injuryStatusByPlayerName = useMemo(() => buildInjuryStatusByPlayerName(injuryBadges.values()), [injuryBadges])
+  const injurySourceByPlayerName = useMemo(() => buildInjurySourceByPlayerName(injuryBadges.values()), [injuryBadges])
+  const injuryStatusesKnown = injuryBadges.size > 0
 
   const { data: rosterDayFetched } = useGetTeamRosterDayQuery(
     { teamId: teamId ?? 0, ...(slateDate ? { date: slateDate } : {}) },
@@ -97,12 +96,13 @@ export function useTeamHints(teamId: number | null, options?: UseTeamHintsOption
         last15GpByPlayerId,
         rosterDay: rosterDay ?? null,
         injuryStatusByPlayerName,
-        injuryReportTeamKeys,
+        injurySourceByPlayerName,
+        injuryStatusesKnown,
         nbaTeams,
       },
       dismissedSet,
     )
-  }, [teamDetail, ranks, last15GpByPlayerId, rosterDay, dismissedSet, injuryStatusByPlayerName, injuryReportTeamKeys, nbaTeams])
+  }, [teamDetail, ranks, last15GpByPlayerId, rosterDay, dismissedSet, injuryStatusByPlayerName, injurySourceByPlayerName, injuryStatusesKnown, nbaTeams])
 
   const dismiss = useCallback(
     (hint: TeamHint) => {
@@ -113,7 +113,7 @@ export function useTeamHints(teamId: number | null, options?: UseTeamHintsOption
 
   const waitingOnTeam = teamId != null && !teamDetailFromParent && teamLoading
   const isLoading =
-    teamId != null && (waitingOnTeam || seasonLoading || last15Loading || injuriesLoading)
+    teamId != null && (waitingOnTeam || seasonLoading || last15Loading)
   const isReady = teamId != null && !!hintsResult && !isLoading
 
   return {

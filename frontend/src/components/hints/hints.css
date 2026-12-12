@@ -326,7 +326,6 @@
   color: rgb(209 213 219);
 }
 
-.mgr-hint-player-name-wrap .mr-tm-inj,
 .mgr-hint-player-name-wrap .mr-pill,
 .mgr-hint-player-name-wrap > span[class*='inline-block'] {
   flex: 0 0 auto;

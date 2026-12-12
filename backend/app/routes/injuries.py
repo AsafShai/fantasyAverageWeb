@@ -1,10 +1,12 @@
 import asyncio
 import logging
+from datetime import date as date_cls
+from typing import Optional
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-from app.models.injury_models import InjuryRecord, InjuryNotification
+from app.models.injury_models import InjuryBadgesResponse, InjuryRecord, InjuryNotification
 from app.services import injury_service
 
 router = APIRouter()
@@ -15,6 +17,23 @@ logger = logging.getLogger(__name__)
 async def get_injuries():
     """Return the current in-memory injury report."""
     return list(injury_service.injury_store.values())
+
+
+@router.get("/badges", response_model=InjuryBadgesResponse)
+async def get_injury_badges(date: Optional[str] = Query(None, description="YYYY-MM-DD (ET); default today")):
+    """Every player's injury badge for one day: the NBA report's status when his
+    team has submitted it for that day's game, otherwise ESPN's status (marked
+    source="espn"). Days before today have no badges."""
+    today = injury_service.today_et()
+    if date is None:
+        day = today
+    else:
+        try:
+            day = date_cls.fromisoformat(date)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
+    badges = await injury_service.injury_badges(day) if day >= today else []
+    return InjuryBadgesResponse(date=day.isoformat(), badges=badges)
 
 
 @router.get("/notifications", response_model=list[InjuryNotification])

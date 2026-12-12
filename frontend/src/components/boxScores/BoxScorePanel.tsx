@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components -- exports helpers next to components; only affects dev hot reload */
 import { useEffect, useState } from 'react'
 import InjuryBadge from '../InjuryBadge'
+import { badgeFromStatus } from '../../utils/injuryBadges'
 import PlayerNameLink from '../PlayerNameLink'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import type { PregamePlayer } from './pregameRoster'
@@ -543,7 +544,7 @@ function PregameSide({ team, players, mineIds, hideUnrostered, fantasyPlayers }:
               <span className="min-w-0 flex-1">
                 <PlayerNameLink name={player.name} playerId={player.playerId ?? undefined} />
                 {player.position && <span className="ml-1.5 text-[11px] text-gray-400">{player.position}</span>}
-                {player.injury && <span className="ml-1.5 align-middle"><InjuryBadge status={player.injury} /></span>}
+                {player.injury && <span className="ml-1.5 align-middle"><InjuryBadge info={badgeFromStatus(player.name, player.injury, player.injurySource)} /></span>}
               </span>
               <FantasyTeamTag
                 value={

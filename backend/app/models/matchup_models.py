@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel
 
@@ -40,3 +40,5 @@ class PlayerMatchupResponse(BaseModel):
     game_date: Optional[str] = None  # ISO date this slate resolved to (None if unknown)
     on_depth_chart: bool = True
     injury_status: Optional[str] = None
+    # "report" (NBA injury report) or "espn" (his team has no report for the day).
+    injury_source: Optional[Literal['report', 'espn']] = None

@@ -385,6 +385,7 @@ export interface TeamB2bRestPlayer {
   sat_once: number;
   participated: number;
   injury_status?: string | null;
+  injury_source?: 'report' | 'espn' | null;
   detail?: string;
   /** True = split night (rested one game); false = played both legs. Chronological. */
   b2b_pattern?: boolean[];
@@ -425,6 +426,8 @@ export interface ScheduleResponse {
 
 export interface NbaInjury {
   status: string;
+  /** "report": today's NBA injury report; "espn": ESPN's status (no report for his team today). */
+  source?: 'report' | 'espn';
 }
 
 export interface DepthChartPlayer {
@@ -880,6 +883,7 @@ export interface PlayerMatchup {
   game_date: string | null;
   on_depth_chart: boolean;
   injury_status: string | null;
+  injury_source?: 'report' | 'espn' | null;
 }
 
 export interface PlayerStoreSummary {

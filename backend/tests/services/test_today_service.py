@@ -35,6 +35,19 @@ def injury(player, status, team='LAL'):
     )
 
 
+def set_report(monkeypatch, day, records):
+    """Today's NBA report for `day` (today in ET for the test), every listed team submitted."""
+    from app.services import injury_service
+    from app.utils.name_matching import normalize_player_name
+
+    monkeypatch.setattr(injury_service, 'today_et', lambda: day)
+    teams = {r.team for r in records} or {'Los Angeles Lakers'}
+    injury_service._reports_by_date[day.isoformat()] = injury_service.DateReport(
+        report_time=None, teams_playing=set(teams), submitted=set(teams),
+        records={normalize_player_name(r.player): r for r in records},
+    )
+
+
 @pytest.fixture(autouse=True)
 def clear_cache():
     today_module.clear_today_hub_cache()
@@ -492,20 +505,28 @@ class TestRosterHealth:
     def test_empty_frame_is_no_rows(self):
         assert TodayService.build_roster_health(pl.DataFrame(), {'LAL'}, {}) == []
 
-    def test_injury_lookup_maps_every_record_to_one_of_the_five(self, monkeypatch):
-        store = {
-            'LAL|James, LeBron': injury('James, LeBron', 'Out'),
-            'LAL|Reaves, Austin': injury('Reaves, Austin', 'Game Time Decision'),
-            'LAL|Hachimura, Rui': injury('Hachimura, Rui', 'Doubtful'),
-            'LAL|Knecht, Dalton': injury('Knecht, Dalton', 'Available'),
-        }
-        monkeypatch.setattr('app.services.injury_service.injury_store', store)
+    def test_injury_lookup_uses_the_nba_report_only(self, monkeypatch):
+        """Report statuses where the team submitted (Available = no entry); ESPN
+        is not used, so a team without a report counts as available. Every
+        status lands in one of the five buckets."""
+        set_report(monkeypatch, date(2026, 11, 1), [
+            injury('James, LeBron', 'Out', team='Los Angeles Lakers'),
+            injury('Reaves, Austin', 'Game Time Decision', team='Los Angeles Lakers'),
+            injury('Hachimura, Rui', 'Doubtful', team='Los Angeles Lakers'),
+            injury('Knecht, Dalton', 'Available', team='Los Angeles Lakers'),
+        ])
+        frame = pl.DataFrame({
+            'Name': ['Jayson Tatum', 'Jaylen Brown', 'Dalton Knecht'],
+            'Pro Team': ['BOS', 'BOS', 'LAL'],
+            'injury_status': ['DAY_TO_DAY', 'SUSPENSION', 'OUT'],
+        })
 
-        assert TodayService._injury_lookup() == {
+        assert TodayService._injury_lookup(frame, date(2026, 11, 1)) == {
             'jameslebron': 'out',
             'reavesaustin': 'questionable',
             'hachimurarui': 'doubtful',
-            'knechtdalton': 'available',
+            # Tatum, Brown: Boston has no report, and ESPN is not used here.
+            # Knecht: the Lakers' report lists him Available.
         }
 
 
@@ -596,7 +617,7 @@ class TestGamesCount:
         service.data_provider = MagicMock(get_players_df=AsyncMock(return_value=players_df([
             {'Name': 'LeBron James', 'Pro Team': 'LAL', 'team_id': 1, 'fantasy_team_name': 'Alpha'},
         ])))
-        monkeypatch.setattr(service, '_injury_lookup', lambda: {})
+        monkeypatch.setattr(service, '_injury_lookup', lambda *_: {})
 
         _, games_count, _ = await service._get_tonight()
         assert games_count == 2
@@ -607,11 +628,11 @@ class TestInjuryReportRefreshesCachedHub:
     without re-fetching the slate or resetting the hub's age."""
 
     @staticmethod
-    def _service(monkeypatch, store):
+    def _service(monkeypatch, records):
         from unittest.mock import AsyncMock, MagicMock
         from app.services.nba_matchup_service import GameInfo
 
-        monkeypatch.setattr('app.services.injury_service.injury_store', store)
+        set_report(monkeypatch, date(2026, 11, 1), records)
         service = TodayService()
         service.matchup_service = MagicMock(
             get_games_today=AsyncMock(return_value={'LAL': GameInfo(opponent='BOS', is_home=True)}),
@@ -634,15 +655,16 @@ class TestInjuryReportRefreshesCachedHub:
 
     @pytest.mark.asyncio
     async def test_report_recounts_cached_roster_health(self, monkeypatch):
-        store = {'LAL|LeBron James': injury('LeBron James', 'Questionable')}
-        service = self._service(monkeypatch, store)
+        service = self._service(monkeypatch, [injury('LeBron James', 'Questionable', team='Los Angeles Lakers')])
 
         first = await service.get_today_hub()
         assert (first.roster_health[0].questionable, first.roster_health[0].out) == (1, 0)
         cached_at = today_module._hub_cache['ts']
 
-        store['LAL|LeBron James'] = injury('LeBron James', 'Out')
-        store['LAL|Austin Reaves'] = injury('Austin Reaves', 'Doubtful')
+        set_report(monkeypatch, date(2026, 11, 1), [
+            injury('LeBron James', 'Out', team='Los Angeles Lakers'),
+            injury('Austin Reaves', 'Doubtful', team='Los Angeles Lakers'),
+        ])
         today_module.refresh_roster_health()
 
         hub = await service.get_today_hub()
@@ -659,7 +681,7 @@ class TestInjuryReportRefreshesCachedHub:
         from unittest.mock import AsyncMock
         from app.services.nba_matchup_service import GameInfo
 
-        service = self._service(monkeypatch, {})
+        service = self._service(monkeypatch, [])
         release = asyncio.Event()
 
         async def slow_games():

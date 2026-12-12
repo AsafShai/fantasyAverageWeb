@@ -1,5 +1,6 @@
 import PlayerNameLink from '../PlayerNameLink'
 import InjuryBadge from '../InjuryBadge'
+import { badgeFromStatus } from '../../utils/injuryBadges'
 import { SlotPill as DesktopSlotPill } from '../RosterDayView'
 import { InjuryMark } from '../../mobile/ui'
 import type { HintPlayerLine, HintPlayerRanks } from '../../utils/teamHints/types'
@@ -99,9 +100,9 @@ export function HintPlayerRow({ player, layout }: { player: HintPlayerLine; layo
               />
               {hasInjury ? (
                 mobile ? (
-                  <InjuryMark status={player.injuryStatus} />
+                  <InjuryMark status={player.injuryStatus} source={player.injurySource ?? undefined} />
                 ) : (
-                  <InjuryBadge status={player.injuryStatus} />
+                  <InjuryBadge info={badgeFromStatus(player.name, player.injuryStatus, player.injurySource)} />
                 )
               ) : null}
             </span>

@@ -5,7 +5,7 @@ import { applyDepthChartFilters } from '../utils/depthChartFilters'
 
 export const DEPTH_MAX = 5
 export const DEPTH_LABELS = ['Starter', '2nd', '3rd', '4th', '5th']
-export const DEPTH_EXCLUDE_STATUSES = ['Out', 'Doubtful', 'Questionable', 'Probable'] as const
+export const DEPTH_EXCLUDE_STATUSES = ['Out', 'Doubtful', 'Questionable', 'Probable', 'Day-To-Day', 'Suspended'] as const
 
 /**
  * NBA Teams depth chart: data, the free-agent set and the Exclude filters

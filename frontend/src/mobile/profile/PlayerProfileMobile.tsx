@@ -9,7 +9,8 @@ import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { backLabel, usePlayerProfileData } from '../../hooks/usePlayerProfileData'
-import { usePlayerInjuryStatus } from '../../hooks/usePlayerInjuryStatus'
+import { usePlayerInjuryBadge } from '../../hooks/useInjuryBadges'
+import { injuryBadgeTitle } from '../../utils/injuryBadges'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { tradeLinkForPlayer } from '../player/tradePreset'
@@ -68,7 +69,7 @@ export default function PlayerProfileMobile() {
 
   const { teams, myTeamId } = useMyTeam()
   const d = usePlayerProfileData(playerId, timePeriod, customRange)
-  const injury = usePlayerInjuryStatus(d.bio?.display_name)
+  const injury = usePlayerInjuryBadge(d.bio?.display_name)
 
   const handleBack = () => {
     if (from) navigate(from)
@@ -130,7 +131,7 @@ export default function PlayerProfileMobile() {
             {' · '}
             {fantasyEntry?.positions?.length ? fantasyEntry.positions.join('/') : bio.position}
           </span>
-          {injury && <StatusPill status={injury} />}
+          {injury && <StatusPill status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />}
           {fantasyEntry &&
             (fantasyEntry.status === 'ONTEAM' && fantasyEntry.fantasy_team_name ? (
               <Link to={`/team/${fantasyEntry.team_id}`} className="mr-pp-badge mr-pp-owner">

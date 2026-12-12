@@ -197,7 +197,7 @@ describe('ShootingMap page', () => {
     await user.click(within(chart).getByRole('button', { name: 'Custom' }))
     expect(await screen.findByRole('heading', { name: 'Best STL + BLK' })).toBeInTheDocument()
     const x = screen.getByRole('group', { name: 'X axis' }), y = screen.getByRole('group', { name: 'Y axis' })
-    expect(within(x).getAllByRole('button')).toHaveLength(14)
+    expect(within(x).getAllByRole('button')).toHaveLength(15)
     expect(within(x).getByRole('button', { name: 'STL' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(/average of the two z-scores \(greener/)).toBeInTheDocument()
 

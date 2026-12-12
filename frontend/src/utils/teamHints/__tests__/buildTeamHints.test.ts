@@ -93,8 +93,7 @@ describe('buildTeamHints', () => {
       teamDetail: minimalTeamDetail([healthy]),
       ranks: emptyRanks(),
       injuryStatusByPlayerName: new Map(),
-      injuryReportTeamKeys: new Set(['losangeleslakers']),
-      nbaTeams: [{ abbreviation: 'LAL', team_name: 'Los Angeles Lakers' }],
+      injuryStatusesKnown: true,
     })
     expect(all.some((h) => h.id === 'roster-ir-not-out')).toBe(true)
   })

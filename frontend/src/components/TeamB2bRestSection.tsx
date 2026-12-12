@@ -1,5 +1,7 @@
 import { useGetNbaTeamB2bRestQuery } from '../store/api/fantasyApi'
 import PlayerNameLink from './PlayerNameLink'
+import InjuryBadge from './InjuryBadge'
+import { badgeFromStatus } from '../utils/injuryBadges'
 import ErrorMessage from './ErrorMessage'
 import InfoTip from './InfoTip'
 import { METRIC_GLOSSARY } from '../constants/metricGlossary'
@@ -122,9 +124,16 @@ const DESKTOP_INJURY_STYLES: Record<string, string> = {
   Probable: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200',
 }
 
-function injuryBadge(status: string, mobile: boolean) {
+function injuryBadge(status: string, mobile: boolean, source?: 'report' | 'espn' | null) {
   const key = statusKey(status)
   if (key === 'ACTIVE' || key === 'AVAILABLE') return null
+  if (source === 'espn') {
+    return (
+      <span className={`inline-flex shrink-0${mobile ? ' b2b-rest-mobile-injury' : ''}`}>
+        <InjuryBadge info={badgeFromStatus('', status, 'espn')} />
+      </span>
+    )
+  }
   const cls = DESKTOP_INJURY_STYLES[status] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
   const size = mobile ? 'text-[11px]' : 'text-[10px]'
   return (
@@ -393,6 +402,7 @@ function B2bRestRow({
   satOnce,
   participated,
   injuryStatus,
+  injurySource,
   detail,
   sets,
   mobile,
@@ -403,6 +413,7 @@ function B2bRestRow({
   satOnce: number
   participated: number
   injuryStatus?: string | null
+  injurySource?: 'report' | 'espn' | null
   detail?: string
   sets: B2bSetSummary[]
   mobile: boolean
@@ -429,7 +440,7 @@ function B2bRestRow({
               playerId={playerId}
               className="b2b-rest-mobile-name-link text-blue-700 dark:text-blue-300 hover:underline"
             />
-            {injuryStatus ? injuryBadge(injuryStatus, mobile) : null}
+            {injuryStatus ? injuryBadge(injuryStatus, mobile, injurySource) : null}
           </div>
           <B2bFrac satOnce={satOnce} participated={participated} />
         </div>
@@ -446,7 +457,7 @@ function B2bRestRow({
           playerId={playerId}
           className="b2b-rest-player-link text-blue-700 dark:text-blue-300 hover:underline font-medium"
         />
-        {injuryStatus ? injuryBadge(injuryStatus, mobile) : null}
+        {injuryStatus ? injuryBadge(injuryStatus, mobile, injurySource) : null}
       </div>
       <B2bFrac satOnce={satOnce} participated={participated} />
       {track}
@@ -536,6 +547,7 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
                 satOnce={row.sat_once}
                 participated={row.participated}
                 injuryStatus={row.injury_status}
+                injurySource={row.injury_source}
                 detail={row.detail}
                 sets={playerB2bSets(row)}
                 mobile
@@ -562,6 +574,7 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
                   satOnce={row.sat_once}
                   participated={row.participated}
                   injuryStatus={row.injury_status}
+                injurySource={row.injury_source}
                   detail={row.detail}
                   sets={playerB2bSets(row)}
                   mobile={false}

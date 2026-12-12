@@ -2,7 +2,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import type { RosterDay } from '../../types/api'
+import type { InjuryBadgeInfo } from '../../types/injury'
+import { buildInjuryBadgeMap } from '../../utils/injuryBadges'
 import { RosterDayContent, RosterDayStepper } from '../RosterDayView'
+
+// Badges come from /injuries/badges; the hook already drops past days.
+const badges = vi.hoisted(() => ({ list: [] as InjuryBadgeInfo[] }))
+vi.mock('../../hooks/useInjuryBadges', () => ({
+  useInjuryBadges: () => buildInjuryBadgeMap(badges.list),
+}))
 
 const line = { minutes: 45, fgm: 6, fga: 15, ftm: 2, fta: 3, three_pm: 1, reb: 7, ast: 3, stl: 1, blk: 1, pts: 15, to: 2 }
 
@@ -126,6 +134,16 @@ describe('RosterDayContent', () => {
     const past: RosterDay = { ...DAY, players: [{ ...DAY.players[1], game: { status: 'final', detail: 'Final/OT', start_time: null, team_score: 99, opp_score: 101, won: false } }] }
     renderDay(past)
     expect(within(screen.getByTestId('roster-day-row')).getByText('L 99–101 OT')).toBeInTheDocument()
+  })
+
+  it("shows today's injury badge, ESPN ones marked, even with no game", () => {
+    badges.list = [{ player: 'Kawhi Leonard', team: 'TOR', team_name: 'Toronto Raptors', status: 'Out', source: 'espn', injury: '', matchup: null, game_time_utc: null, report_time: null, reason: 'no_game' }]
+    try {
+      renderDay({ ...DAY, is_today: true, date: '2026-11-05' })
+      expect(screen.getAllByLabelText('Out (ESPN status)').length).toBeGreaterThan(0)
+    } finally {
+      badges.list = []
+    }
   })
 
   it('no spoilers: today shows opponents only, as before live data', () => {

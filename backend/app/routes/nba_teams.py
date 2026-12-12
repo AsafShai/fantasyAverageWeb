@@ -53,8 +53,7 @@ async def get_depth_chart(team_id: int):
     team_data = data.get("team", {})
     depthcharts = data.get("depthchart", [])
 
-    all_statuses = await injury_service.load_injury_status_rows()
-    injury_lookup = {normalize_player_name(row['player']): row['status'] for row in all_statuses}
+    injury_lookup = await injury_service.injury_badge_lookup()
 
     positions: list[DepthChartPosition] = []
     if depthcharts:
@@ -73,13 +72,13 @@ async def get_depth_chart(team_id: int):
 
                 display_name = athlete.get("displayName", "")
                 normalized = normalize_player_name(display_name)
-                injury_status = injury_lookup.get(normalized)
+                badge = injury_lookup.get(normalized)
 
                 players.append(DepthChartPlayer(
                     id=athlete_id,
                     display_name=display_name,
                     short_name=athlete.get("shortName", ""),
-                    injury=InjuryInfo(status=injury_status) if injury_status else None,
+                    injury=InjuryInfo(status=badge.status, source=badge.source) if badge else None,
                 ))
 
             positions.append(DepthChartPosition(

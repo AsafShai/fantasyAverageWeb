@@ -16,6 +16,8 @@ import { useLiveQuery } from '../hooks/useLiveQuery'
 import { liveSectionNote, slotTonightNote, startersNote, tonightGp, tonightPoints } from '../utils/live'
 import { aggregatePlayerAverages } from '../utils/statsUtils'
 import InjuryBadge from '../components/InjuryBadge'
+import { useInjuryBadges } from '../hooks/useInjuryBadges'
+import { injuryBadgeFor } from '../utils/injuryBadges'
 import SlotUsageTable from '../components/SlotUsageTable'
 import PlayerNameLink from '../components/PlayerNameLink'
 import { PlayerHeadshot } from '../components/PlayerHeadshot'
@@ -230,6 +232,9 @@ const TeamDetail = () => {
     skip: !coverageSlate,
   })
   const datedMatchupReady = datedMatchups !== undefined
+  // Injury badges for the day the stats table shows (today when none is picked):
+  // NBA report when the player's team has submitted it, else ESPN's status.
+  const injuryBadges = useInjuryBadges(coverageSlate ? coverageDate : null)
   const matchupMap = useMemo(() => {
     const matchupRows = coverageSlate && datedMatchupReady ? datedMatchups ?? [] : liveMatchups
     return new Map(matchupRows.map((m: PlayerMatchup) => [m.player_name, m]))
@@ -852,8 +857,6 @@ const TeamDetail = () => {
             </thead>
             <tbody className="bg-white dark:bg-gray-800">
               {sortedPlayers.map((player, idx) => {
-                const awaitingCoverageMatchup = !!coverageSlate && !datedMatchupReady
-                const matchup = awaitingCoverageMatchup ? undefined : matchupMap.get(player.player_name)
                 const noData = player.has_data === false
                 return (
                   <React.Fragment key={idx}>
@@ -881,7 +884,7 @@ const TeamDetail = () => {
                       </td>
                       {!showSchedule && (
                         <td className="px-4 py-3 whitespace-nowrap text-sm align-top text-gray-600 dark:text-gray-300">
-                          <InjuryBadge status={matchup?.injury_status} />
+                          <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} />
                         </td>
                       )}
                       <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{player.positions.join(', ')}</td>
