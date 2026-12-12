@@ -348,8 +348,8 @@ export default function ShootingMap() {
   const ruleText = rule.kind === 'rate' ? `${rule.stat} per minute (greener = more per minute)`
     : rule.kind === 'shot' ? (scouting ? 'points above or below an average scorer on the same shots' : `${rule.chart.made} above or below average on the player's own attempts`)
     : scoredIds.length === 2 ? 'average of the two z-scores (greener = higher across the two)'
-    : scoredIds.length === 1 ? `${scoredIds[0]} only (attempts and minutes are volume, they do not change the color)`
-    : 'none (attempts and minutes are volume, so every dot is gray)'
+    : scoredIds.length === 1 ? `${scoredIds[0]} only (attempts, minutes and usage are volume, they do not change the color)`
+    : 'none (attempts, minutes and usage are volume, so every dot is gray)'
   const subtitle = rule.kind === 'rate'
     ? `${rule.stat} against minutes per game for the ${data.rows.length} players with at least ${minMin} minutes per game and ${gamesText}${when}. Greener means more ${rule.stat} per minute.`
     : rule.kind === 'shot'
@@ -359,7 +359,7 @@ export default function ShootingMap() {
       : `${cx} against ${cy}, per game, for the top ${POOL_SIZE} fantasy players${hasMin ? ` with at least ${minMin} minutes per game` : ''}${when}. ${scoredIds.length === 2
         ? 'Greener means a better average of the two z-scores.'
         : scoredIds.length === 1 ? `Greener means more ${scoredIds[0]}; ${cx === scoredIds[0] ? cy : cx} is volume and does not change the color.`
-        : 'Both are volume (how much a player plays or shoots), so the dots have no color.'}`
+        : 'Both are volume (how much a player plays, shoots or uses the ball), so the dots have no color.'}`
   const emptyText = hasMin
     ? `No players with at least ${gamesText} and ${minMin} minutes per game in this period.`
     : `No players with at least ${gamesText} in this period yet.`
