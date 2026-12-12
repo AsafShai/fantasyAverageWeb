@@ -303,3 +303,26 @@ describe('signed', () => {
     expect(signed(-2.6, 0)).toBe('−3')
   })
 })
+
+describe('USG% axis', () => {
+  const withUsg = (name: string, stl: number, usg: number | null) => {
+    const p = line(name, { stl })
+    p.stats.usg_pct = usg
+    return p
+  }
+  it('plots usage as a percentage, colors by the other stat and leaves out players with no usage', () => {
+    const pool = [withUsg('High', 3, 31.2), withUsg('Low', 1, 14.8), withUsg('None', 2, null)]
+    const d = deriveCustom(pool, [], frank, STATS['USG%'], STATS.STL)
+    expect(d.rows.map(r => r.name)).toEqual(['High', 'Low'])
+    const high = d.rows.find(r => r.name === 'High')!
+    expect(high.x).toBeCloseTo(0.312)
+    // usage is volume: the color is the steals z-score alone
+    expect(high.z).toBeCloseTo(high.zy)
+    const meta = customMeta(d, 'USG%', 'STL')
+    expect(meta.xTitle).toBe('USG%  →')
+    expect(meta.values(high)).toBe('31.2% USG (#1) · 3.0 STL (#1)')
+    expect(meta.th1).toMatchObject({ suffix: '%', scale: 0.01 })
+    expect(ruleOf('USG%', 'MIN').kind).toBe('z')
+    expect(ruleOf('TS%', 'USG%').kind).toBe('z')
+  })
+})

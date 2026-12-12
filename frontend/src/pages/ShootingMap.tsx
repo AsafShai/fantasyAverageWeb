@@ -16,7 +16,7 @@ import ShootingMapChart, { type ShootingMapChartRef } from '../components/shooti
 import type { DragMode } from '../components/shootingMap/chartEngine'
 import { buildShotPool, POOL_SIZE, DEFAULT_MIN_GP, type FantasyScope, type ShotScope, type ShotUnit } from '../utils/shootingMap'
 import {
-  AXIS_ORDER, buildChart, DEFAULT_MIN_MIN, isStatId, MODES, passesFilter, ruleOf, scoreLists, STATS,
+  AXIS_ORDER, buildChart, DEFAULT_MIN_MIN, isStatId, MODES, passesFilter, pctLike, ruleOf, scoreLists, STATS,
   type ChartMeta, type ChartMode, type ChartOption, type ScatterFilter, type ScatterRow, type ScatterThresholds, type StatId,
 } from '../utils/scatterMap'
 import type { CustomDateRange, TimePeriod } from '../types/api'
@@ -401,7 +401,7 @@ export default function ShootingMap() {
                         className={`shrink-0 min-w-[52px] px-3 py-[7px] whitespace-nowrap font-semibold ${value === id ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600'}`}>{id}</button>
                     ))}
                   </div>
-                  <span className="text-sm text-gray-600 dark:text-gray-300">{STATS[value].name}{STATS[value].kind === 'pct' ? '' : ' per game'}</span>
+                  <span className="text-sm text-gray-600 dark:text-gray-300">{STATS[value].name}{pctLike(STATS[value]) ? '' : ' per game'}</span>
                 </div>
               ))}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -557,12 +557,14 @@ export default function ShootingMap() {
                   Each stat becomes a z-score: how many standard deviations a player is above or below the average of the top {POOL_SIZE}.
                   {scoredIds.length === 2
                     ? ' The color is the average of the two z-scores, so a player strong in both is the greenest.'
-                    : ' Attempts and minutes are volume: more of them is not better, so they are on the chart but not in the color.'}
+                    : ' Attempts, minutes and usage are volume: more of them is not better, so they are on the chart but not in the color.'}
                   {M.lines && ' Every player on one dashed line has the same average z-score: the gray line is the pool average, green is above it and red below.'}
                   {(STATS[cx].kind === 'pct' || STATS[cy].kind === 'pct')
                     && ' A percentage is scored as in Player Rankings: makes above the pool percentage on the player\'s own attempts, so a good percentage on many attempts counts more than on few.'}
                   {(STATS[cx].kind === 'impact' || STATS[cy].kind === 'impact')
                     && ' FG Imp / FT Imp = makes minus (average % × attempts), per game: the shooting charts\' impact as a stat of its own.'}
+                  {(cx === 'USG%' || cy === 'USG%')
+                    && ' USG% = the share of his team\'s plays he ends with a shot, free throws or a turnover while on the floor, averaged over his games. A player with no box scores in the period has no usage and is left off.'}
                 </p>
               ) : shot && (
                 <p>
