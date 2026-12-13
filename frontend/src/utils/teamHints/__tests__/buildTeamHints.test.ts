@@ -86,6 +86,26 @@ describe('buildTeamHints', () => {
     expect(all.some((h) => h.id === 'lineup-consider-starting' && h.players?.some((pl) => pl.name === 'Hot Bench'))).toBe(true)
   })
 
+  it('surfaces slot usage vs NBA pace when slots diverge', () => {
+    const { all } = buildTeamHints({
+      teamDetail: {
+        ...minimalTeamDetail([]),
+        slot_usage: {
+          PG: { games_used: 44, cap: 82, remaining: 38 },
+          SF: { games_used: 56, cap: 82, remaining: 26 },
+        },
+      },
+      ranks: emptyRanks(),
+      slotPace: { avgPace: 50, gameDaysLeft: 40, gameDaysElapsed: 40 },
+    })
+    const hint = all.find(h => h.id === 'schedule-slot-usage-gaps')
+    expect(hint).toBeDefined()
+    expect(hint!.evidence?.guidance).toBeDefined()
+    const guidance = hint!.evidence!.guidance as { fillFirst: { slot: string }[]; avoidIfPossible: { slot: string }[] }
+    expect(guidance.fillFirst.some(c => c.slot === 'PG')).toBe(true)
+    expect(guidance.avoidIfPossible.some(c => c.slot === 'SF')).toBe(true)
+  })
+
   it('flags wasted IR slot when healthy and not on injury report', () => {
     const healthy = player(3, 'Healthy IR', 'IR', ['PG'])
     healthy.injured = false

@@ -2,10 +2,25 @@ import { useState } from 'react'
 import { FF_MANAGER_HINTS } from '../../config/featureFlags'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { useTeamHints, type UseTeamHintsOptions } from '../../hooks/useTeamHints'
+import type { PaceContext } from '../../utils/slotProjection'
 import type { TeamHint } from '../../utils/teamHints/types'
 import type { RosterDay, TeamDetail } from '../../types/api'
 import { HintPlayerRow } from './HintPlayerRow'
+import SlotUsageGuidanceBlock, { hasSlotUsageGuidance } from '../SlotUsageGuidanceBlock'
+import type { SlotBalancePresentation, SlotUsageGuidancePlan } from '../../utils/slotUsageAnalysis'
+import { SLOT_BALANCE_PANEL_CLASS, slotBalanceBadgeClass } from '../slotBalanceStyles'
 import './hints.css'
+
+function slotHintPayload(hint: TeamHint): {
+  plan: SlotUsageGuidancePlan
+  balance: SlotBalancePresentation | null
+} | null {
+  if (hint.id !== 'schedule-slot-usage-gaps') return null
+  const plan = hint.evidence?.guidance as SlotUsageGuidancePlan | undefined
+  const balance = (hint.evidence?.balance as SlotBalancePresentation | undefined) ?? null
+  if (!plan || (!balance && !hasSlotUsageGuidance(plan))) return null
+  return { plan, balance }
+}
 
 const SEVERITY_BORDER: Record<TeamHint['severity'], string> = {
   opportunity: 'border-l-emerald-500',
@@ -24,14 +39,36 @@ function HintRow({
   onDismiss?: (h: TeamHint) => void
   layout: HintsLayout
 }) {
+  const slotPayload = slotHintPayload(hint)
+  const slotBalance = slotPayload?.balance ?? null
+
   return (
     <li
-      className={`mgr-hint-row border-l-[3px] ${SEVERITY_BORDER[hint.severity]} ${layout === 'mobile' ? 'mgr-hint-row--mobile' : ''}`}
+      className={
+        slotBalance
+          ? `mgr-hint-row mgr-hint-row--slot-balance rounded-lg border px-2.5 py-2 sm:px-3 ${SLOT_BALANCE_PANEL_CLASS[slotBalance.level]} ${layout === 'mobile' ? 'mgr-hint-row--mobile' : ''}`
+          : `mgr-hint-row border-l-[3px] ${SEVERITY_BORDER[hint.severity]} ${layout === 'mobile' ? 'mgr-hint-row--mobile' : ''}`
+      }
     >
       <div className="mgr-hint-row-head">
         <div className="min-w-0 flex-1">
-          <p className="mgr-hint-title">{hint.title}</p>
-          <p className="mgr-hint-body">{hint.body}</p>
+          {slotBalance ? (
+            <span className={`${slotBalanceBadgeClass(slotBalance.level)} mb-1`}>{hint.title}</span>
+          ) : (
+            <p className="mgr-hint-title">{hint.title}</p>
+          )}
+          {slotPayload ? (
+            <div className="mgr-hint-body mgr-hint-body--slot-balance">
+              <SlotUsageGuidanceBlock
+                balance={slotPayload.balance}
+                plan={slotPayload.plan}
+                footnote={(hint.evidence?.footnote as string | null) ?? null}
+                variant="hint"
+              />
+            </div>
+          ) : (
+            <p className="mgr-hint-body whitespace-pre-line">{hint.body}</p>
+          )}
           {hint.players && hint.players.length > 0 && (
             <ul
               className={`mgr-hint-players${layout === 'mobile' ? ' mgr-hint-players--mobile' : ''}`}
@@ -72,6 +109,7 @@ export default function ManagerHintsCard({
   teamDetail,
   rosterDay,
   slateDate,
+  slotPace,
   includeSchedule = true,
   className = '',
   layout = 'desktop',
@@ -81,6 +119,7 @@ export default function ManagerHintsCard({
     teamDetail,
     rosterDay,
     slateDate,
+    slotPace,
     includeSchedule,
   })
   const [expanded, setExpanded] = useState(false)
@@ -142,12 +181,14 @@ export function ManagerHintsTeamSection({
   teamDetail,
   rosterDay,
   slateDate,
+  slotPace,
 }: {
   teamId: number
   layout?: HintsLayout
   teamDetail?: TeamDetail | null
   rosterDay?: RosterDay | null
   slateDate?: string | null
+  slotPace?: PaceContext
 }) {
   const { myTeamId, myTeam, isMyTeam } = useMyTeam()
   if (!FF_MANAGER_HINTS || !isMyTeam(teamId)) return null
@@ -158,6 +199,7 @@ export function ManagerHintsTeamSection({
       teamDetail={teamDetail}
       rosterDay={rosterDay}
       slateDate={slateDate}
+      slotPace={slotPace}
       layout={layout}
       embedded={layout === 'mobile'}
     />

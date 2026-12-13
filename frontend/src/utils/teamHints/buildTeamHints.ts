@@ -3,6 +3,7 @@ import type { TeamHint, TeamHintsInput } from './types'
 import { detectLineupHints } from './detectors/lineup'
 import { detectRosterHints } from './detectors/roster'
 import { detectScheduleHints } from './detectors/schedule'
+import { detectSlotUsageHints } from './detectors/slotUsage'
 
 function dedupeHints(hints: TeamHint[]): TeamHint[] {
   const seen = new Set<string>()
@@ -23,6 +24,7 @@ export function buildTeamHints(input: TeamHintsInput, dismissedIds: Set<string> 
   const raw = [
     ...detectLineupHints(input),
     ...detectScheduleHints(input),
+    ...detectSlotUsageHints(input),
     ...detectRosterHints(input),
   ]
 

@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import type { SlotUsage } from '../types/api'
 import {
   SLOT_NAMES,
@@ -9,6 +10,9 @@ import {
   type PaceContext,
   type SlotName,
 } from '../utils/slotProjection'
+import { analyzeSlotUsage, paceBarLevel, projectedShortBarLevel } from '../utils/slotUsageAnalysis'
+import SlotUsageGuidanceBlock from './SlotUsageGuidanceBlock'
+import { SLOT_BALANCE_PANEL_CLASS } from './slotBalanceStyles'
 
 interface SlotUsageTableProps {
   slotUsage: Record<string, SlotUsage>
@@ -41,11 +45,28 @@ const VALUE_TONE: Record<GapTone, string> = {
   lost: 'text-rose-600 dark:text-rose-400',
 }
 
+/** High contrast on orange/red pace bars — not the same hue as the fill. */
+const PACE_NOTE_ON_BAR = 'text-gray-950 dark:text-gray-50'
+
+const FILL_CLASS = {
+  default: 'bg-blue-200 dark:bg-blue-800',
+  warn: 'bg-orange-400 dark:bg-orange-600',
+  red: 'bg-rose-500 dark:bg-rose-600',
+} as const
+
+const TRACK_PACE: Record<'warn' | 'red', string> = {
+  warn: 'bg-orange-100 dark:bg-orange-950',
+  red: 'bg-rose-100 dark:bg-rose-950',
+}
+
 interface ValueCellProps {
   value: number | null
   cap: number
   tone: GapTone
   note: string | null
+  noteClassName?: string
+  /** Tint fill/track (Used = pace; Projected = games short of cap). */
+  paceBar?: 'on' | 'warn' | 'red'
   /** Small green marker before the number (tonight's games). */
   delta?: string | null
 }
@@ -55,12 +76,18 @@ interface ValueCellProps {
  * the gap — tinted by what kind of gap it is. The number sits at the end of the track
  * rather than beside it, which is what keeps the two reading as one object.
  */
-function ValueCell({ value, cap, tone, note, delta }: ValueCellProps) {
+function ValueCell({ value, cap, tone, note, noteClassName, paceBar, delta }: ValueCellProps) {
   const width = value === null ? 0 : Math.max(0, Math.min(100, (value / cap) * 100))
+  const trackClass =
+    paceBar === 'red' || paceBar === 'warn'
+      ? TRACK_PACE[paceBar]
+      : TRACK_TONE[tone]
+  const fillClass =
+    paceBar === 'red' ? FILL_CLASS.red : paceBar === 'warn' ? FILL_CLASS.warn : FILL_CLASS.default
   return (
     <td className="relative px-1.5 py-1.5 text-right align-middle sm:px-2 sm:py-2">
-      <span className={`absolute inset-y-1 left-1 right-1 overflow-hidden rounded ${TRACK_TONE[tone]}`}>
-        <span className="absolute inset-y-0 left-0 rounded-l bg-blue-200 dark:bg-blue-800" style={{ width: `${width}%` }} />
+      <span className={`absolute inset-y-1 left-1 right-1 overflow-hidden rounded ${trackClass}`}>
+        <span className={`absolute inset-y-0 left-0 rounded-l ${fillClass}`} style={{ width: `${width}%` }} />
       </span>
       <span className={`relative block text-[13px] font-extrabold tabular-nums sm:text-[14.5px] ${VALUE_TONE[tone]}`}>
         {delta && (
@@ -68,7 +95,11 @@ function ValueCell({ value, cap, tone, note, delta }: ValueCellProps) {
         )}
         {formatSlotNumber(value)}
       </span>
-      <span className={`relative block text-[9px] font-semibold leading-tight sm:text-[9.5px] ${note ? NOTE_TONE[tone] : 'text-transparent'}`}>
+      <span
+        className={`relative block text-[9px] font-semibold leading-tight sm:text-[9.5px] ${
+          note ? (noteClassName ?? NOTE_TONE[tone]) : 'text-transparent'
+        }`}
+      >
         {note ?? ' '}
       </span>
     </td>
@@ -95,10 +126,16 @@ export default function SlotUsageTable({
   tonightNote,
 }: SlotUsageTableProps) {
   const pace: PaceContext = { avgPace, gameDaysLeft, gameDaysElapsed }
+  const analysis = useMemo(() => analyzeSlotUsage(slotUsage, pace), [slotUsage, pace])
+  const analysisBySlot = useMemo(() => new Map(analysis.rows.map(r => [r.slot, r])), [analysis.rows])
   const rows = SLOT_NAMES.map(slot => {
     const usage = slotUsage[slot]
-    const projection = usage ? projectSlot(usage.games_used, slot, pace) : null
-    return { slot, projection, status: projection ? slotStatus(projection, slot, pace) : null }
+    const analyzed = analysisBySlot.get(slot as SlotName)
+    const projection =
+      analyzed?.projection ?? (usage ? projectSlot(usage.games_used, slot as SlotName, pace) : null)
+    const status =
+      analyzed?.status ?? (projection ? slotStatus(projection, slot as SlotName, pace) : null)
+    return { slot, projection, status, analyzed }
   })
   const numericPace = typeof avgPace === 'number' && avgPace > 0 ? avgPace : null
 
@@ -127,6 +164,20 @@ export default function SlotUsageTable({
         </div>
       )}
 
+      {analysis.balance && (
+        <div
+          role="status"
+          data-testid="slot-usage-alert"
+          className={`mb-3 rounded-lg border px-3 py-2.5 ${SLOT_BALANCE_PANEL_CLASS[analysis.balance.level]}`}
+        >
+          <SlotUsageGuidanceBlock
+            balance={analysis.balance}
+            plan={analysis.guidance}
+            variant="alert"
+          />
+        </div>
+      )}
+
       <table className="w-full border-collapse">
         <thead>
           <tr className="border-b border-gray-200 dark:border-gray-600">
@@ -139,13 +190,41 @@ export default function SlotUsageTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ slot, projection, status }) => {
+          {rows.map(({ slot, projection, status, analyzed }) => {
             const cap = SLOT_CAPS[slot as SlotName]
             const lost = status?.lost ?? null
             const short = status?.short ?? null
-            const behind = status?.behindPace ?? null
+            const behind = analyzed?.behindGames ?? status?.behindPace ?? null
+            const ahead = analyzed?.aheadGames ?? null
+            const usedNote =
+              behind != null
+                ? `${formatSlotNumber(behind)} behind pace`
+                : ahead != null
+                  ? `${formatSlotNumber(ahead)} ahead of pace`
+                  : null
+            const usedBar = paceBarLevel(behind, ahead)
+            const projectedBar = projectedShortBarLevel(short, slot as SlotName)
+            const projectedNote = short === null ? null : `${formatSlotNumber(short)} short`
+            const projectedNoteClass =
+              projectedNote == null
+                ? undefined
+                : projectedBar !== 'on'
+                  ? PACE_NOTE_ON_BAR
+                  : NOTE_TONE.short
+            const usedNoteClass =
+              usedBar !== 'on'
+                ? PACE_NOTE_ON_BAR
+                : behind != null
+                  ? NOTE_TONE.neutral
+                  : ahead != null
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-transparent'
+            const rowHighlight =
+              analysis.level !== 'none' && analyzed && analyzed.severity > 0
+                ? 'bg-orange-50/80 dark:bg-orange-950/25'
+                : ''
             return (
-              <tr key={slot} className="border-b border-gray-100 last:border-0 dark:border-gray-700/70">
+              <tr key={slot} className={`border-b border-gray-100 last:border-0 dark:border-gray-700/70 ${rowHighlight}`}>
                 <th scope="row" className="py-1.5 pr-1 text-left align-middle sm:py-2">
                   <span className="block text-[12.5px] font-extrabold tracking-wide text-gray-600 dark:text-gray-300">{slot}</span>
                   <span className="block text-[9.5px] font-semibold tabular-nums text-gray-400 dark:text-gray-500">
@@ -156,14 +235,18 @@ export default function SlotUsageTable({
                   value={projection?.usedTotal ?? null}
                   cap={cap}
                   tone="neutral"
-                  note={behind === null ? null : `${formatSlotNumber(behind)} behind pace`}
+                  note={usedNote}
+                  noteClassName={usedNote ? usedNoteClass : undefined}
+                  paceBar={usedBar}
                   delta={tonightNote?.(slot) ?? null}
                 />
                 <ValueCell
                   value={projection?.estimatedRounded ?? null}
                   cap={cap}
-                  tone={short === null ? 'neutral' : 'short'}
-                  note={short === null ? null : `${formatSlotNumber(short)} short`}
+                  tone="neutral"
+                  note={projectedNote}
+                  noteClassName={projectedNoteClass}
+                  paceBar={projectedBar}
                 />
                 <ValueCell
                   value={projection?.maxGamesTotal ?? null}
