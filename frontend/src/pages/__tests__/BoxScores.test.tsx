@@ -665,6 +665,45 @@ describe('BoxScores', () => {
     expect(screen.getAllByTitle('Free agent that night').length).toBeGreaterThan(0)
   })
 
+  it("asks for depth charts only for my players' teams", async () => {
+    localStorage.setItem('fw:myTeam.id', '8')
+    const scheduled = {
+      ...board.games[0],
+      game_id: '200',
+      status: 'scheduled' as const,
+      status_detail: '7:00 PM EDT',
+      start_time: '2099-01-01T00:00:00Z',
+      away: { ...board.games[0].away, score: null, winner: false },
+      home: { ...board.games[0].home, score: null, winner: false },
+    }
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      const date = new URL(url, 'http://localhost').searchParams.get('date')
+      const rosterDay = rosterDayResponse(url, [
+        { player_id: 23, player_name: 'LeBron James', pro_team: 'LAL', positions: ['SF'], status: 'scheduled' },
+      ])
+      if (rosterDay) return rosterDay
+      if (url.includes('/depthchart')) {
+        const teamId = url.match(/nba-teams\/(\d+)/)?.[1]
+        return json({
+          team_id: teamId, team_name: '', team_abbreviation: '', team_logo: '', record: '',
+          positions: [{ abbreviation: 'SF', display_name: 'SF', players: [{ id: '23', display_name: 'LeBron James', short_name: 'L. James' }] }],
+        })
+      }
+      if (url.includes('/players')) return json({ players: [], total_count: 0, page: 1, limit: 1200, has_more: false })
+      if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
+      if (url.includes('/nba/scoreboard/values')) return json({ ...emptySlateValues, date })
+      if (url.includes('/nba/scoreboard')) return json({ date, games: [scheduled] })
+      return json({}, 404)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    renderWithProviders(<MyTeamProvider><BoxScores /></MyTeamProvider>, { route: '/box-scores?date=2026-10-25' })
+    await screen.findByRole('button', { name: /1 from your team/ })
+    const charts = () => fetchMock.mock.calls.map(([input]) => requestUrl(input)).filter(url => url.includes('/depthchart'))
+    await waitFor(() => expect(charts().some(url => url.includes('nba-teams/13/'))).toBe(true))
+    expect(charts().some(url => url.includes('nba-teams/26/'))).toBe(false)
+  })
+
   it('hides players who are out before tip and shows a lesser injury', async () => {
     localStorage.setItem('fw:myTeam.id', '8')
     const user = userEvent.setup()

@@ -42,6 +42,7 @@ from app.services.roster_day_service import get_roster_day_service
 from app.services.live_projection_service import LiveProjectionService
 from app.services import schedule_service
 from app.services import injury_service
+from app.services import team_results_service
 from app.services import estimator_scheduler
 from app.services import model_nightly_scheduler
 from app.services import nba_players_scheduler
@@ -194,6 +195,7 @@ async def lifespan(app: FastAPI):
         await get_shared_matchup_service().close()
         await get_league_activity_service().close()
         await get_roster_day_service().close()
+        await team_results_service.close()
         logger.info("Closed httpx client connections")
     except Exception as e:
         logger.error(f"Error during shutdown cleanup: {e}")

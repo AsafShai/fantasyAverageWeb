@@ -8,7 +8,7 @@ import FantasyLineupLegend from '../components/boxScores/FantasyLineupLegend'
 import NoSpoilersSwitch from '../components/boxScores/NoSpoilersSwitch'
 import { filterMineAppearances, groupAppearances, minePlayersFromRosterDay, myAppearances } from '../components/boxScores/myPlayerGroups'
 import { mineCount, outPlayerIds, rosterSide } from '../components/boxScores/pregameRoster'
-import { nbaTeamId } from '../components/boxScores/proTeam'
+import { fantasyProTeam, nbaTeamId } from '../components/boxScores/proTeam'
 import { slatePlayerValues, slateReferencePool } from '../components/boxScores/slateValues'
 import type { ZScoreSource } from '../components/boxScores/ZScoreBreakdown'
 import { gameClockLabel } from '../components/boxScores/tipTime'
@@ -211,18 +211,23 @@ export default function BoxScores() {
     }
     return ids
   }, [slateRoster])
+  // The depth charts are read only to drop my players listed Out (mineSlate,
+  // mineCount), so only the teams my players are on are asked for: a handful
+  // of requests instead of every team on a full slate.
   const scheduledTeamIds = useMemo(() => {
-    if (myTeamId == null || !games) return []
+    if (myTeamId == null || !games || !slateRoster) return []
+    const myProTeams = new Set(slateRoster.map(player => player.pro_team).filter(Boolean))
     const ids = new Set<string>()
     for (const game of games) {
       if (game.status !== 'scheduled') continue
       for (const abbreviation of [game.away.abbreviation, game.home.abbreviation]) {
+        if (!myProTeams.has(fantasyProTeam(abbreviation))) continue
         const id = nbaTeamId(abbreviation)
         if (id) ids.add(id)
       }
     }
     return [...ids].sort()
-  }, [games, myTeamId])
+  }, [games, myTeamId, slateRoster])
   const outKey = useAppSelector(state => {
     const charts = scheduledTeamIds.map(teamId => fantasyApi.endpoints.getNbaTeamDepthChart.select(teamId)(state).data)
     return [...outPlayerIds(charts)].sort().join(',')

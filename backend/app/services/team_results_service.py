@@ -77,6 +77,25 @@ def parse_team_results(payload: dict[str, Any], team_id: int) -> list[dict[str, 
     return results
 
 
+_client: httpx.AsyncClient | None = None
+
+
+def _http() -> httpx.AsyncClient:
+    """One client for every team's results, so a request reuses an open
+    connection to ESPN instead of paying a new one each time."""
+    global _client
+    if _client is None:
+        _client = httpx.AsyncClient(verify=shared_ssl_context())
+    return _client
+
+
+async def close() -> None:
+    global _client
+    if _client is not None:
+        await _client.aclose()
+        _client = None
+
+
 async def get_team_results(team_id: int) -> list[dict[str, Any]]:
     """This season's finished games for one team (ESPN pro team id)."""
     if team_id not in TEAM_IDS:
@@ -88,8 +107,7 @@ async def get_team_results(team_id: int) -> list[dict[str, Any]]:
         cached = _cache.get(team_id)
         if cached and time.monotonic() - cached[0] < CACHE_TTL_SECONDS:
             return cached[1]
-        async with httpx.AsyncClient(verify=shared_ssl_context()) as client:
-            payload = await espn_client.async_get_json(client, f"teams/{team_id}/schedule", {"seasontype": REGULAR_SEASON})
+        payload = await espn_client.async_get_json(_http(), f"teams/{team_id}/schedule", {"seasontype": REGULAR_SEASON})
         results = parse_team_results(payload, team_id)
         _cache[team_id] = (time.monotonic(), results)
         return results
