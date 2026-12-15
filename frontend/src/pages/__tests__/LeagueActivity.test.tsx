@@ -6,7 +6,6 @@ import { MyTeamProvider } from '../../context/MyTeamContext'
 import fixture from '../../test/fixtures/leagueActivity2026.json'
 import { Route, Routes, useLocation } from 'react-router'
 import LeagueActivity from '../LeagueActivity'
-import { myTeamRowClass } from '../../myTeam/display'
 
 // The fixture is the backend's own output for the trimmed real 2025-26 data:
 // the 2026-03-17 trade between teams 1 and 8 (ASAF and DOR).
@@ -52,11 +51,16 @@ describe('League Activity page', () => {
   it('lists every move with counts and highlights my team', async () => {
     renderPage()
     await waitFor(() => expect(screen.getByText(new RegExp(`^${fixture.moves.length} moves`))).toBeInTheDocument())
-    expect(screen.getByText(/1 trades/)).toBeInTheDocument()
+    expect(screen.getByText(/· 1 trade$/)).toBeInTheDocument()
 
-    const tradeRow = screen.getByText('ASAF ⇄ DOR').closest('li') as HTMLElement
+    const tradeRow = screen.getByRole('link', { name: 'View trade' }).closest('li') as HTMLElement
     await waitFor(() => expect(tradeRow).toHaveAttribute('data-mine', 'true'))
-    expect(within(tradeRow).getByText(/got Bam Adebayo, John Collins/)).toBeInTheDocument()
+    const asaf = within(tradeRow).getByRole('group', { name: /Asaf's Astounding Team received/ })
+    expect(within(asaf).getByRole('link', { name: 'Bam Adebayo' })).toBeInTheDocument()
+    expect(within(asaf).getByRole('link', { name: 'John Collins' })).toBeInTheDocument()
+    const dor = within(tradeRow).getByRole('group', { name: '50 Shades of Shai received' })
+    expect(within(dor).getByRole('link', { name: 'Evan Mobley' })).toBeInTheDocument()
+    expect(within(tradeRow).queryByRole('group', { name: 'Released' })).not.toBeInTheDocument()
   })
 
   it('filters the feed by type', async () => {
@@ -65,7 +69,7 @@ describe('League Activity page', () => {
     await waitFor(() => expect(screen.getByText(new RegExp(`^${fixture.moves.length} moves`))).toBeInTheDocument())
 
     await user.selectOptions(screen.getByLabelText('Type'), 'trade')
-    expect(screen.getAllByRole('listitem').filter(li => li.textContent?.includes('⇄'))).toHaveLength(1)
+    expect(screen.getAllByRole('link', { name: 'View trade' })).toHaveLength(1)
     expect(screen.queryByText(/^Added$/)).not.toBeInTheDocument()
   })
 
@@ -175,11 +179,11 @@ describe('League Activity page', () => {
     renderPage()
     const tab = await screen.findByRole('tab', { name: 'Pending trades (1)' })
     await user.click(tab)
-    const card = (await screen.findByRole('heading', { name: 'ASAF ⇄ DOR' })).closest('li') as HTMLElement
+    const card = (await screen.findByRole('heading', { name: /Pending trade:/ })).closest('li') as HTMLElement
     expect(within(card).getByRole('link', { name: 'Payton Pritchard' })).toBeInTheDocument()
     expect(within(card).getByText('Processes in 22h')).toBeInTheDocument()
     expect(within(card).getByText('1 approve · 0 veto')).toBeInTheDocument()
-    await waitFor(() => expect(card).toHaveClass(myTeamRowClass(true)))
+    await waitFor(() => expect(card).toHaveAttribute('data-mine', 'true'))
 
     // The preview opens the analyzer with each team giving up what the other receives.
     await user.click(within(card).getByRole('link', { name: 'Preview in Trade Analyzer' }))

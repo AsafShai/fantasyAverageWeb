@@ -61,6 +61,7 @@ export default function LeagueActivity() {
     <ErrorMessage message={getErrorMessage(error, 'Failed to load league activity')} />
   ) : (
     <div
+      className="min-w-0 space-y-3"
       role={mobileRedesign ? 'region' : 'tabpanel'}
       aria-labelledby={mobileRedesign ? undefined : `activity-tab-${url.tab}`}
       aria-label={mobileRedesign ? TAB_LABEL[url.tab] : undefined}
@@ -115,8 +116,7 @@ export default function LeagueActivity() {
       <div>
         <h1 className="text-xl font-bold text-gray-900 sm:text-2xl dark:text-gray-50">League Activity</h1>
         <p className="mt-1 max-w-prose text-sm text-gray-600 dark:text-gray-300">
-          Every add, drop, waiver claim and trade this season. The Trades tab shows what each side of a trade
-          actually got while the players were on its roster.
+          Follow roster moves, pending trades, and how completed deals worked out.
         </p>
       </div>
 
