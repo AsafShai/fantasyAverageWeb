@@ -10,6 +10,7 @@ import type {
 import type { PlayerTableMode, ScheduleHorizon } from '../../components/PlayerWeekColumns'
 import type { WeekScheduleDay } from '../../utils/slateWindow'
 import type { TeamRosterStatMeta } from '../../utils/teamRosterStatMeta'
+import type { PaceContext } from '../../utils/slotProjection'
 
 export type TeamTab = 'roster' | 'slots' | 'trades' | 'stats'
 export const TEAM_TABS: readonly TeamTab[] = ['roster', 'slots', 'trades', 'stats']
@@ -98,6 +99,7 @@ export interface MobileTeamDetailProps {
   whoPlaysHeading: string
 
   // Slots & coverage
+  slotPace?: PaceContext
   slotUsageNode: ReactNode
   slotMeta: ReactNode
   coverageDate: string | null

@@ -6,6 +6,7 @@ import httpx
 
 from app.utils.constants import PRO_TEAM_MAP
 from app.utils.name_matching import normalize_player_name
+from app.utils.single_flight import coalesced
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn import site_host
 
@@ -42,6 +43,9 @@ class DepthChartService:
         if not DepthChartService._initialized:
             self._client = httpx.AsyncClient(timeout=15.0, verify=shared_ssl_context())
             self._cache: dict[int, tuple[float, dict]] = {}
+            # Running fetches by team: a second request for a team whose chart
+            # is already being fetched waits for that one.
+            self._inflight: dict[int, asyncio.Future] = {}
             DepthChartService._initialized = True
 
     async def get_on_depth_chart_names(self, pro_teams: set[str]) -> dict[str, set[str]]:
@@ -64,7 +68,9 @@ class DepthChartService:
         cached = self._cache.get(team_id)
         if cached is not None and time.monotonic() - cached[0] < _DEPTH_CHART_TTL_S:
             return cached[1]
+        return await coalesced(self._inflight, team_id, lambda: self._fetch_depth_chart(team_id))
 
+    async def _fetch_depth_chart(self, team_id: int) -> dict:
         try:
             resp = await site_host.get(self._client, _DEPTHCHART_URL.format(team_id=team_id))
         except httpx.HTTPError as e:

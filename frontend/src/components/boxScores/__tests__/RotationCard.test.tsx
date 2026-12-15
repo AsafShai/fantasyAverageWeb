@@ -1,13 +1,22 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../../test/helpers'
 import BoxScorePanel from '../BoxScorePanel'
 import RotationCard from '../RotationCard'
 import type { GameBoxScore } from '../../../types/boxScore'
 import fixture from './fixtures/boxscore-401910007.json'
+import fouledFixture from './fixtures/boxscore-401910100.json'
 
 const game = fixture as unknown as GameBoxScore
+// DET @ IND, Dec 13 2026: two ejections, nine technicals, a flagrant.
+const fouled = fouledFixture as unknown as GameBoxScore
+
+// The setup's desktop matchMedia, put back after a test switches to a phone.
+const desktopMedia = vi.mocked(window.matchMedia).getMockImplementation()!
+afterEach(() => {
+  vi.mocked(window.matchMedia).mockImplementation(desktopMedia)
+})
 
 function phoneWidth() {
   vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
@@ -124,5 +133,106 @@ describe('RotationCard', () => {
     expect(screen.getAllByTestId('rotation-now').length).toBeGreaterThan(0)
     expect(screen.getAllByTestId('rotation-future').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: /^Compare Donovan Mitchell, on the court/ })).toBeInTheDocument()
+  })
+})
+
+const callsOf = (name: string) =>
+  screen.getAllByTestId('rotation-call').filter(mark => mark.getAttribute('aria-label')!.startsWith(`${name},`))
+
+describe('RotationCard fouls', () => {
+  it('puts every call on the timeline, in order, and a marker shows the call', async () => {
+    localStorage.setItem('fw:box-rotation-open', '1')
+    const user = userEvent.setup()
+    renderWithProviders(<RotationCard game={fouled} side="away" />)
+    expect(screen.getByRole('button', { name: 'Fouls on the timeline' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/DET: 19 personal fouls · 6 technicals · 2 ejected/)).toBeInTheDocument()
+    // Close calls share a marker ("4·T2·EJ"), so compare the run of marks.
+    const thompson = callsOf('Ausar Thompson')
+    expect(thompson.map(mark => mark.textContent).join('·')).toBe('1·T·2·3·T2·EJ')
+    expect(callsOf('Duncan Robinson').map(mark => mark.textContent).join('·')).toBe('1·2·T·T2·EJ')
+
+    await user.hover(thompson.find(mark => /Ejected/.test(mark.getAttribute('aria-label')!))!)
+    const detail = screen.getByTestId('rotation-detail')
+    expect(detail).toHaveTextContent('Ausar Thompson')
+    expect(detail).toHaveTextContent('Second technical: automatic ejection')
+
+    // The name carries EJ; the PF column is the official box.
+    const row = screen.getByRole('button', { name: 'Compare Ausar Thompson' }).closest('[data-testid="rotation-row"]')!
+    expect(within(row as HTMLElement).getByText('EJ')).toBeInTheDocument()
+    expect(row).toHaveTextContent(/3$/)
+  })
+
+  it('shows a pick\'s fouls in the summary and in the stint table', async () => {
+    localStorage.setItem('fw:box-rotation-open', '1')
+    const user = userEvent.setup()
+    renderWithProviders(<RotationCard game={fouled} side="away" />)
+    await user.click(screen.getByRole('button', { name: 'Compare Ausar Thompson' }))
+    expect(screen.getByText(/3 PF · 2 technicals/)).toBeInTheDocument()
+    expect(screen.getByText(/^Ejected Q4/)).toBeInTheDocument()
+    const stints = screen.getByRole('table', { name: 'Stints' })
+    expect(within(stints).getByRole('columnheader', { name: 'Fouls' })).toBeInTheDocument()
+    expect(within(stints).getAllByText('EJ')).toHaveLength(1)
+  })
+
+  it('turns the markers off, and remembers it', async () => {
+    localStorage.setItem('fw:box-rotation-open', '1')
+    const user = userEvent.setup()
+    renderWithProviders(<RotationCard game={fouled} side="away" />)
+    const toggle = screen.getByRole('button', { name: 'Fouls on the timeline' })
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryAllByTestId('rotation-call')).toHaveLength(0)
+    expect(localStorage.getItem('fw:box-rotation-fouls')).toBe('0')
+    // Bars stay, and so does the PF column.
+    expect(screen.getAllByTestId('rotation-row')).toHaveLength(12)
+    expect(screen.getByText('PF')).toBeInTheDocument()
+  })
+
+  it('puts calls on no player on a team row', async () => {
+    localStorage.setItem('fw:box-rotation-open', '1')
+    const user = userEvent.setup()
+    renderWithProviders(<RotationCard game={fouled} side="home" />)
+    const team = screen.getByTestId('rotation-team-row')
+    expect(team).toHaveTextContent('IND team')
+    const [delay] = within(team).getAllByTestId('rotation-call')
+    expect(delay).toHaveTextContent('T')
+    await user.hover(delay)
+    expect(screen.getByTestId('rotation-detail')).toHaveTextContent(/Delay of game technical.*Q4 7:11/)
+  })
+
+  it('notes the official +/- when the stints add up to another number', async () => {
+    localStorage.setItem('fw:box-rotation-open', '1')
+    const user = userEvent.setup()
+    renderWithProviders(<RotationCard game={fouled} side="away" />)
+    // Collins: -13 both ways, so no note.
+    await user.click(screen.getByRole('button', { name: 'Compare John Collins' }))
+    expect(screen.queryByRole('button', { name: 'Why two +/- numbers?' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    // Robinson: the stints add up to -12, the box score says -10.
+    await user.click(screen.getByRole('button', { name: 'Compare Duncan Robinson' }))
+    expect(screen.getByTestId('rotation-detail').previousElementSibling).toHaveTextContent('+/- -12 · box score -10')
+    const why = screen.getByRole('button', { name: 'Why two +/- numbers?' })
+    expect(screen.queryByTestId('rotation-pm-note')).not.toBeInTheDocument()
+    await user.click(why)
+    expect(why).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('rotation-pm-note')).toHaveTextContent("ESPN's official number")
+  })
+
+  it('opens a tapped call under its row on a phone, without picking the player', async () => {
+    phoneWidth()
+    localStorage.setItem('fw:box-rotation-open', '1')
+    const user = userEvent.setup()
+    renderWithProviders(<RotationCard game={fouled} side="away" />)
+    const robinson = screen.getByRole('button', { name: /^Compare Duncan Robinson/ })
+    expect(robinson).toHaveTextContent('2 PF')
+    expect(robinson).toHaveTextContent('EJ')
+    expect(robinson).toHaveAccessibleName(/, ejected$/)
+    const marks = callsOf('Duncan Robinson')
+    await user.click(marks[marks.length - 1])
+    const callout = screen.getByTestId('rotation-callout')
+    expect(callout).toHaveTextContent('Second technical: automatic ejection')
+    expect(screen.getByRole('button', { name: /^Compare Duncan Robinson/ })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(within(callout).getByRole('button', { name: 'Close call details' }))
+    expect(screen.queryByTestId('rotation-callout')).not.toBeInTheDocument()
   })
 })

@@ -14,6 +14,7 @@ import DataDateBadge from '../components/DataDateBadge'
 import LiveBadge from '../components/live/LiveBadge'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { liveSectionNote, slotTonightNote, startersNote, tonightGp, tonightPoints } from '../utils/live'
+import type { PaceContext } from '../utils/slotProjection'
 import { aggregatePlayerAverages } from '../utils/statsUtils'
 import InjuryBadge from '../components/InjuryBadge'
 import { useInjuryBadges } from '../hooks/useInjuryBadges'
@@ -114,6 +115,14 @@ const TeamDetail = () => {
     ...(timePeriod === 'custom' && customRange ? { start: customRange.start, end: customRange.end } : {}),
   })
   const { data: leagueSummary } = useGetLeagueSummaryQuery()
+  const slotPace = useMemo((): PaceContext | undefined => {
+    if (leagueSummary == null) return undefined
+    return {
+      avgPace: leagueSummary.nba_avg_pace,
+      gameDaysLeft: leagueSummary.nba_game_days_left,
+      gameDaysElapsed: leagueSummary.nba_game_days_elapsed,
+    }
+  }, [leagueSummary])
 
   useEffect(() => {
     if (timePeriod !== 'custom' || !customRange || !team_detail?.players) return
@@ -265,7 +274,10 @@ const TeamDetail = () => {
   )
 
   const playersForAverage = useMemo(
-    () => visiblePlayers.filter(p => isPlayerIncluded(p.player_name) && p.stats.gp > 0),
+    () =>
+      visiblePlayers.filter(
+        p => (includedPlayers === null || includedPlayers.has(p.player_name)) && p.stats.gp > 0,
+      ),
     [visiblePlayers, includedPlayers],
   )
 
@@ -582,6 +594,7 @@ const TeamDetail = () => {
         gamesIn={proTeam => weekGameCount(opponents, proTeam, weekDays)}
         whoPlays={scheduleSpotlightRows}
         whoPlaysHeading={scheduleSummaryHeading}
+        slotPace={slotPace}
         slotMeta={slotUsageSubtitle && <span className="mr-meta">{slotUsageSubtitle}</span>}
         slotUsageNode={
           <SlotUsageTable
@@ -623,7 +636,12 @@ const TeamDetail = () => {
         playingNote={playingNote}
         liveNote={statsLive}
       />
-      <ManagerHintsTeamSection teamId={teamIdNumber} layout="desktop" teamDetail={team_detail} />
+      <ManagerHintsTeamSection
+        teamId={teamIdNumber}
+        layout="desktop"
+        teamDetail={team_detail}
+        slotPace={slotPace}
+      />
       <div className="mr-tm-context">
         <section className="mr-tm-panel mr-tm-shoot" aria-label="Team statistics">
           <h2>Shooting and averages</h2>

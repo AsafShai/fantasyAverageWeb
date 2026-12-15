@@ -5,6 +5,7 @@ import { FANTASY_LINEUP_DOT_CLASS } from '../boxScores/fantasyLineupMark'
 import { BreakdownButton } from '../boxScores/ZScoreBreakdown'
 import {
   categoryTone,
+  type CategoryTone,
   formatCategoryZ,
   formatNightZ,
   nightTone,
@@ -50,10 +51,16 @@ const NIGHT_TONE_CLASS: Record<NightTone, { tile: string; border: string; ink: s
   },
 }
 
-const CELL_CLASS = {
-  up: { wash: 'bg-emerald-50 dark:bg-emerald-950/50', ink: 'text-emerald-700 dark:text-emerald-300' },
-  down: { wash: 'bg-rose-50 dark:bg-rose-950/50', ink: 'text-rose-700 dark:text-rose-300' },
-  flat: { wash: 'bg-gray-50 dark:bg-gray-800/70', ink: 'text-gray-600 dark:text-gray-300' },
+/**
+ * Category cell wash and Z ink for each step of category Z. Opacity variants
+ * on purpose: index.css repaints plain bg-*-50/100 classes grey in dark mode.
+ */
+const CELL_CLASS: Record<CategoryTone, { wash: string; ink: string }> = {
+  great: { wash: 'bg-emerald-200/70 dark:bg-emerald-700/55', ink: 'text-emerald-800 dark:text-emerald-200' },
+  up: { wash: 'bg-emerald-100/70 dark:bg-emerald-800/40', ink: 'text-emerald-700 dark:text-emerald-300' },
+  flat: { wash: 'bg-gray-100/70 dark:bg-white/[0.04]', ink: 'text-gray-600 dark:text-gray-300' },
+  down: { wash: 'bg-rose-100/70 dark:bg-rose-800/35', ink: 'text-rose-700 dark:text-rose-300' },
+  awful: { wash: 'bg-rose-200/70 dark:bg-rose-700/55', ink: 'text-rose-800 dark:text-rose-200' },
 }
 
 const LINEUP_LABEL: Record<NightLineup, string> = { started: 'Started', bench: 'Bench', ir: 'IR', unknown: 'Slot unknown' }
