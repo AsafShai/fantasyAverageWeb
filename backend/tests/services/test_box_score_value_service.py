@@ -50,6 +50,9 @@ async def test_slate_values_tags_owner_on_that_night_and_free_agents():
         "100": _box("100", "final", [_player("1", "Luka", pts="52", fg="17-30")], [_player("2", "Bench Guy", pts="2")]),
         "200": _box("200", "final", [_player("3", "Quiet", minutes="0", pts="0", fg="0-0", fg3="0-0", ft="0-0", reb="0", ast="0", stl="0", tov="0")], []),
     }
+    boxes["200"]["plays"] = [
+        {"kind": "sub", "period": 4, "clock": "0:01.5", "athlete_ids": ["3", "4"]},
+    ]
     with patch.object(svc, "scoreboard_for", AsyncMock(return_value=board)), \
          patch.object(svc, "boxscore_for", AsyncMock(side_effect=lambda gid: boxes[gid])), \
          patch.object(svc, "fantasy_roster_for", AsyncMock(return_value={1: {"team_id": 7, "slot": "PG"}})), \
@@ -63,6 +66,7 @@ async def test_slate_values_tags_owner_on_that_night_and_free_agents():
     assert [luka["name"], bench["name"], quiet["name"]] == ["Luka", "Bench Guy", "Quiet"]
     assert "z" not in luka
     assert luka["stats"]["PTS"] == 52 and quiet["stats"]["MIN"] == 0
+    assert quiet["played_seconds"] == 1.5
     assert luka["fantasy_team"] == "TTP" and luka["fantasy_team_name"] == "Trust the process"
     assert luka["lineup_slot"] == "PG" and luka["started"] is True
     assert bench["fantasy_team"] is None
@@ -76,6 +80,15 @@ async def test_slate_values_tags_owner_on_that_night_and_free_agents():
             "started": True,
         },
     }
+
+
+def test_rounded_zero_seconds_does_not_count_substitutions_without_elapsed_time():
+    box = {"plays": [
+        {"kind": "sub", "period": 4, "clock": "0:02", "athlete_ids": ["1", "3"]},
+        {"kind": "sub", "period": 4, "clock": "0:02", "athlete_ids": ["2", "1"]},
+        {"kind": "sub", "period": 4, "clock": "0:01", "athlete_ids": ["3", "2"]},
+    ]}
+    assert svc._rounded_zero_seconds(box, {"1", "2", "4"}) == {"1": 0.0, "2": 1.0}
 
 
 @pytest.mark.asyncio

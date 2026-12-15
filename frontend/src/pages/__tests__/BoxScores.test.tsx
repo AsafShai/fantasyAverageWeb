@@ -170,6 +170,7 @@ const finishedLalRosterDay: RosterDayStubPlayer[] = [
 
 describe('BoxScores', () => {
   beforeEach(() => {
+    vi.setSystemTime(new Date('2026-10-25T18:00:00Z'))
     localStorage.clear()
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = requestUrl(input)
@@ -189,6 +190,7 @@ describe('BoxScores', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
     localStorage.clear()
   })
@@ -389,6 +391,36 @@ describe('BoxScores', () => {
     expect((await screen.findAllByText('129')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Show this game' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hide this game again' })).not.toBeInTheDocument()
+  })
+
+  it('counts available players during a live game, including the bench at zero minutes, but not DNPs', async () => {
+    localStorage.setItem('fw:myTeam.id', '8')
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      const rosterDay = rosterDayResponse(url, [
+        ...finishedLalRosterDay,
+        { player_id: 2, player_name: 'Bench Guy', pro_team: 'LAL', positions: ['G'] },
+      ])
+      if (rosterDay) return rosterDay
+      if (url.includes('/players/')) return json(seasonList)
+      if (url.includes('/nba/scoreboard/values')) {
+        return json({
+          ...values, complete: false,
+          players: [
+            { ...valuePlayer, game_status: 'live' },
+            { ...otherPlayer, game_status: 'live', on_court: false, min: '0', stats: { MIN: 0 } },
+          ],
+        })
+      }
+      if (url.includes('/nba/scoreboard')) {
+        return json({ ...board, games: [{ ...board.games[0], status: 'live', status_detail: 'Q3 4:12' }] })
+      }
+      if (url.includes('/teams')) return json([{ team_id: 8, team_name: 'My team' }])
+      return json({}, 404)
+    }))
+    renderWithProviders(<MyTeamProvider><BoxScores /></MyTeamProvider>, { route: '/box-scores?date=2026-10-25' })
+    await screen.findByRole('button', { name: /2 from your team/ })
+    expect(screen.queryByRole('button', { name: /3 from your team/ })).not.toBeInTheDocument()
   })
 
   it('shows lines of the night from the first started game, on the lines so far', async () => {
@@ -665,7 +697,7 @@ describe('BoxScores', () => {
     expect(screen.getAllByTitle('Free agent that night').length).toBeGreaterThan(0)
   })
 
-  it("asks for depth charts only for my players' teams", async () => {
+  it('counts everyone on a future slate without an official report, using the current roster', async () => {
     localStorage.setItem('fw:myTeam.id', '8')
     const scheduled = {
       ...board.games[0],
@@ -680,15 +712,14 @@ describe('BoxScores', () => {
       const url = requestUrl(input)
       const date = new URL(url, 'http://localhost').searchParams.get('date')
       const rosterDay = rosterDayResponse(url, [
-        { player_id: 23, player_name: 'LeBron James', pro_team: 'LAL', positions: ['SF'], status: 'scheduled' },
+        { player_id: 23, player_name: 'LeBron James', pro_team: 'LAL', positions: ['SF'], status: 'no_game' },
+        { player_id: 24, player_name: 'Lauri Markkanen', pro_team: 'UTA', positions: ['PF'], status: 'no_game' },
       ])
-      if (rosterDay) return rosterDay
-      if (url.includes('/depthchart')) {
-        const teamId = url.match(/nba-teams\/(\d+)/)?.[1]
-        return json({
-          team_id: teamId, team_name: '', team_abbreviation: '', team_logo: '', record: '',
-          positions: [{ abbreviation: 'SF', display_name: 'SF', players: [{ id: '23', display_name: 'LeBron James', short_name: 'L. James' }] }],
-        })
+      if (rosterDay) return date ? json({}, 400) : rosterDay
+      if (url.includes('/injuries/badges')) {
+        return json({ date, badges: [
+          { player: 'LeBron James', team: 'LAL', status: 'Out', source: 'espn', reason: 'no_report' },
+        ] })
       }
       if (url.includes('/players')) return json({ players: [], total_count: 0, page: 1, limit: 1200, has_more: false })
       if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
@@ -697,11 +728,11 @@ describe('BoxScores', () => {
       return json({}, 404)
     })
     vi.stubGlobal('fetch', fetchMock)
-    renderWithProviders(<MyTeamProvider><BoxScores /></MyTeamProvider>, { route: '/box-scores?date=2026-10-25' })
-    await screen.findByRole('button', { name: /1 from your team/ })
-    const charts = () => fetchMock.mock.calls.map(([input]) => requestUrl(input)).filter(url => url.includes('/depthchart'))
-    await waitFor(() => expect(charts().some(url => url.includes('nba-teams/13/'))).toBe(true))
-    expect(charts().some(url => url.includes('nba-teams/26/'))).toBe(false)
+    renderWithProviders(<MyTeamProvider><BoxScores /></MyTeamProvider>, { route: '/box-scores?date=2026-10-26' })
+    await screen.findByRole('button', { name: /2 from your team/ })
+    const requests = fetchMock.mock.calls.map(([input]) => requestUrl(input))
+    expect(requests.some(url => url.includes('/injuries/badges?date=2026-10-26'))).toBe(true)
+    expect(requests.some(url => url.includes('/depthchart'))).toBe(false)
   })
 
   it('hides players who are out before tip and shows a lesser injury', async () => {
@@ -737,6 +768,12 @@ describe('BoxScores', () => {
         status: 'scheduled' as const,
       })))
       if (rosterDay) return rosterDay
+      if (url.includes('/injuries/badges')) {
+        return json({ date, badges: [
+          { player: 'LeBron James', team: 'Los Angeles Lakers', status: 'Questionable', source: 'report' },
+          { player: 'Anthony Davis', team: 'Los Angeles Lakers', status: 'Out', source: 'report' },
+        ] })
+      }
       if (url.includes('/depthchart')) {
         const teamId = url.match(/nba-teams\/(\d+)/)?.[1]
         const athletes = teamId === '13'
@@ -787,7 +824,8 @@ describe('BoxScores', () => {
       return json({}, 404)
     }))
     renderWithProviders(<MyTeamProvider><BoxScores /></MyTeamProvider>, { route: '/box-scores?date=2026-10-25' })
-    const card = await screen.findByRole('button', { name: /2 from your team/ })
+    const card = await screen.findByRole('button', { name: /1 from your team/ })
+    expect(screen.queryByRole('button', { name: /2 from your team/ })).not.toBeInTheDocument()
     await user.click(card)
     const table = await screen.findByRole('table', { name: /box score/ })
     expect(within(table).getByRole('link', { name: 'Austin Reaves' }).closest('tr')).toHaveClass('bg-blue-50')
