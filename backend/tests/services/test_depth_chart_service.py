@@ -135,3 +135,19 @@ async def test_singleton_shares_cache_across_instances(monkeypatch):
 
     assert data == _depthchart_json()
     first._client.get.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_concurrent_requests_for_one_team_share_one_fetch(service):
+    import asyncio
+
+    async def slow_get(*args, **kwargs):
+        await asyncio.sleep(0.01)
+        return _mock_resp()
+
+    service._client.get = AsyncMock(side_effect=slow_get)
+
+    first, second = await asyncio.gather(service.get_depth_chart_raw(13), service.get_depth_chart_raw(13))
+
+    assert first == second == _depthchart_json()
+    service._client.get.assert_called_once()

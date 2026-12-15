@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 import logging
 
 from app.utils.ssl_context import shared_ssl_context
+from app.utils.single_flight import coalesced
 from model_stats_inference.espn import site_host
 
 _CACHE_TTL = timedelta(minutes=30)
@@ -43,6 +44,9 @@ class NBAStatsService:
         self._pace_cache: dict = {'season_id': None, 'value': None, 'ts': None}
         self._game_days_cache: dict = {'season_id': None, 'value': None, 'ts': None}
         self._calendar_cache: dict = {'season_id': None, 'value': None, 'ts': None}
+        # Running calendar / game-days fetches, so concurrent callers (the league
+        # summary asks for days left and days played at the same moment) share one.
+        self._inflight: dict = {}
         NBAStatsService._initialized = True
 
     async def get_nba_average_pace(self, season_id: int) -> Optional[float]:
@@ -168,9 +172,12 @@ class NBAStatsService:
         ):
             return cache['value']
 
-        value = await self._fetch_nba_game_days(season_id)
-        self._game_days_cache = {'season_id': season_id, 'value': value, 'ts': datetime.now()}
-        return value
+        async def _compute():
+            value = await self._fetch_nba_game_days(season_id)
+            self._game_days_cache = {'season_id': season_id, 'value': value, 'ts': datetime.now()}
+            return value
+
+        return await coalesced(self._inflight, ('game_days', season_id), _compute)
 
     async def get_regular_season_start_date(self, season_id: int):
         """The actual first regular-season game date for `season_id` (skips
@@ -194,9 +201,12 @@ class NBAStatsService:
         ):
             return cache['value']
 
-        value = await self._get_regular_season_calendar(season_id)
-        self._calendar_cache = {'season_id': season_id, 'value': value, 'ts': datetime.now()}
-        return value
+        async def _compute():
+            value = await self._get_regular_season_calendar(season_id)
+            self._calendar_cache = {'season_id': season_id, 'value': value, 'ts': datetime.now()}
+            return value
+
+        return await coalesced(self._inflight, ('calendar', season_id), _compute)
 
     async def _get_event_season_type(self, day) -> Optional[int]:
         """season.type for the first event on `day` (1=preseason, 2=regular, 3+=postseason/play-in),
