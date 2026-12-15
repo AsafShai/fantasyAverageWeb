@@ -34,6 +34,7 @@ class TestDraftReportService:
         result = await draft_report_service.get_draft_report()
 
         assert [p.pick for p in result.picks] == [1, 2]
+        assert [p.player_id for p in result.picks] == [101, 201]
         assert result.picks[0].player_name == 'Player A1'
         assert result.picks[0].team_name == 'Team Alpha'
 

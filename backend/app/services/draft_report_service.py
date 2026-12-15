@@ -32,6 +32,7 @@ class DraftReportService:
                 team_id=pick['teamId'],
                 team_name=team_names.get(pick['teamId'], 'Unknown Team'),
                 player_name=player_name,
+                player_id=pick['playerId'],
             ))
 
         picks.sort(key=lambda p: p.pick)

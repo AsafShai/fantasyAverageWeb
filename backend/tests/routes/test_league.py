@@ -34,7 +34,7 @@ def test_draft_report(test_client):
     assert isinstance(DraftReport(**data), DraftReport), f"Response is not a DraftReport object: {data}"
     assert len(data["picks"]) == 2
     assert data["picks"][0] == {
-        "pick": 1, "round": 1, "team_id": 1, "team_name": "Team Alpha", "player_name": "Player A1"
+        "pick": 1, "round": 1, "team_id": 1, "team_name": "Team Alpha", "player_name": "Player A1", "player_id": 101
     }
 
 @patch('app.services.draft_report_service.DraftReportService.get_draft_report')

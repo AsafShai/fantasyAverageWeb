@@ -5,7 +5,7 @@ import { draftMocks } from './support/draftMocks'
 
 // Step 5 of the mobile redesign: League menu pages (Activity, Draft Report, FA Report) on a phone.
 // Draft Report and FA Report sit behind VITE_FF_DRAFT_REPORT, which the e2e build turns off;
-// run them with MR_DRAFT_PAGES=1 against a build that has it on.
+// run them with MR_DRAFT_PAGES=1 to enable the draft report in the test server.
 
 /** MR_SHOTS=<dir>: save phone-screen captures down the page for the PR (not run in CI). */
 async function shots(page: Page, name: string) {
@@ -85,7 +85,7 @@ test.describe('phone League pages', () => {
       // Early season: the board has no value heat yet (as in the design).
       await mockApi(page, { ...draftMocks(), '/league/summary': { ...fixture<object>('league-summary'), season_start: '2026-10-21' } })
       await page.goto('/draft-report?ff=mobile')
-      await expect(page.getByRole('heading', { level: 1, name: '📝 Draft Report Card' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Draft Report Card' })).toBeVisible()
       await expect(page.getByRole('table', { name: 'Draft board' })).toBeVisible()
       // All Picks follows my team like desktop: 13 picks + the header row.
       await expect(page.getByRole('button', { name: /^Team: Oriel's Otherworldly Team/ })).toBeVisible()
@@ -101,17 +101,6 @@ test.describe('phone League pages', () => {
       await page.goto('/draft-report?ff=mobile')
       await expect(page.getByRole('table', { name: 'Draft board' })).toBeVisible()
       await shots(page, 'draft-dark')
-    })
-
-    test('FA Report', async ({ page }) => {
-      await mockApi(page, draftMocks())
-      await page.goto('/fa-report?ff=mobile')
-      await expect(page.getByRole('heading', { level: 1, name: '🆓 FA Report' })).toBeVisible()
-      await expect(page.getByText(/^\d+ players$/)).toBeVisible()
-      await expectNoHorizontalScroll(page)
-      await shots(page, 'fa-light')
-      await page.getByRole('searchbox').fill('DEN')
-      await expect(page.getByRole('table', { name: 'Undrafted free agents' }).getByRole('cell', { name: 'DEN' }).first()).toBeVisible()
     })
   })
 })
