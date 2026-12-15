@@ -9,7 +9,6 @@ import {
   type SlotProjection,
   type SlotStatus,
   canColor,
-  formatSlotNumber,
 } from './slotProjection'
 
 /** Min spread (games per slot vs NBA pace) before calling it a two-sided imbalance. */
@@ -156,7 +155,7 @@ function chipsLine(label: string, chips: SlotGuidanceChip[], sign: '−' | '+'):
   return `${label}: ${items}`
 }
 
-function hasGuidance(plan: SlotUsageGuidancePlan): boolean {
+export function hasSlotUsageGuidance(plan: SlotUsageGuidancePlan): boolean {
   return plan.fillFirst.length > 0 || plan.avoidIfPossible.length > 0
 }
 
@@ -166,7 +165,7 @@ export function computeSlotBalancePresentation(
   rebalance: boolean,
   guidance: SlotUsageGuidancePlan,
 ): SlotBalancePresentation | null {
-  if (!hasGuidance(guidance)) return null
+  if (!hasSlotUsageGuidance(guidance)) return null
 
   const maxBehind = Math.max(0, ...guidance.fillFirst.map(c => c.games))
   const maxAhead = Math.max(0, ...guidance.avoidIfPossible.map(c => c.games))

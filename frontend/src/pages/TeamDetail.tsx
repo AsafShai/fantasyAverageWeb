@@ -274,7 +274,10 @@ const TeamDetail = () => {
   )
 
   const playersForAverage = useMemo(
-    () => visiblePlayers.filter(p => isPlayerIncluded(p.player_name) && p.stats.gp > 0),
+    () =>
+      visiblePlayers.filter(
+        p => (includedPlayers === null || includedPlayers.has(p.player_name)) && p.stats.gp > 0,
+      ),
     [visiblePlayers, includedPlayers],
   )
 

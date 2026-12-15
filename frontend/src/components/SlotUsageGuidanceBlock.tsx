@@ -1,7 +1,6 @@
 import type { SlotBalancePresentation, SlotUsageGuidancePlan } from '../utils/slotUsageAnalysis'
+import { hasSlotUsageGuidance } from '../utils/slotUsageAnalysis'
 import { slotBalanceBadgeClass } from './slotBalanceStyles'
-
-export type { SlotGuidanceChip, SlotUsageGuidancePlan } from '../utils/slotUsageAnalysis'
 
 interface SlotUsageGuidanceBlockProps {
   balance?: SlotBalancePresentation | null
@@ -36,10 +35,6 @@ function Chip({
       </span>
     </span>
   )
-}
-
-export function hasSlotUsageGuidance(plan: SlotUsageGuidancePlan): boolean {
-  return plan.fillFirst.length > 0 || plan.avoidIfPossible.length > 0
 }
 
 export default function SlotUsageGuidanceBlock({

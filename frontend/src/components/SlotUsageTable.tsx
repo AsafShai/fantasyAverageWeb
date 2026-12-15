@@ -125,7 +125,10 @@ export default function SlotUsageTable({
   embedded = false,
   tonightNote,
 }: SlotUsageTableProps) {
-  const pace: PaceContext = { avgPace, gameDaysLeft, gameDaysElapsed }
+  const pace = useMemo(
+    (): PaceContext => ({ avgPace, gameDaysLeft, gameDaysElapsed }),
+    [avgPace, gameDaysLeft, gameDaysElapsed],
+  )
   const analysis = useMemo(() => analyzeSlotUsage(slotUsage, pace), [slotUsage, pace])
   const analysisBySlot = useMemo(() => new Map(analysis.rows.map(r => [r.slot, r])), [analysis.rows])
   const rows = SLOT_NAMES.map(slot => {
