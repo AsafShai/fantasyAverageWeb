@@ -294,10 +294,14 @@ export function nightTone(z: number): NightTone {
   return 'awful'
 }
 
-/** A category cell's shade: green from +0.5, red from −0.5. */
-export function categoryTone(z: number | null): 'up' | 'down' | 'flat' {
+export type CategoryTone = 'great' | 'up' | 'flat' | 'down' | 'awful'
+
+/** A category cell's shade: green from +0.5, deeper from +2; red likewise below zero. */
+export function categoryTone(z: number | null): CategoryTone {
   if (z == null) return 'flat'
+  if (z >= 2) return 'great'
   if (z >= 0.5) return 'up'
+  if (z <= -2) return 'awful'
   if (z <= -0.5) return 'down'
   return 'flat'
 }
