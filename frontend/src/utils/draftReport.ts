@@ -30,6 +30,7 @@ export interface TeamGrade {
 
 export interface UnrankedPick {
   player_name: string
+  player_id?: number | null
   badge: DraftBadge
   gp: number | null
   pick: number
@@ -179,6 +180,9 @@ export function buildScoredPicks(
   options: PlayerRankingsRankOptions = {},
 ): ScoredPick[] {
   const { rankByName, playerByName } = rankingsValueByName(allPlayers, calcMode, options)
+  // Cached draft responses may predate player_id. Use the full season pool,
+  // including unranked players, for photo identity without changing scoring.
+  const idsByName = new Map(allPlayers.map(player => [player.player_name, player.player_id]))
 
   const dnpPick = (pick: DraftPick, gp: number | null): ScoredPick => ({
     ...pick,
@@ -200,7 +204,8 @@ export function buildScoredPicks(
     badge: 'Low GP',
   })
 
-  return picks.map(pick => {
+  return picks.map(draftPick => {
+    const pick = { ...draftPick, player_id: draftPick.player_id ?? idsByName.get(draftPick.player_name) }
     const player = playerByName.get(pick.player_name)
     if (!player) return dnpPick(pick, null)
     // Under 10 GP still sits in the rank pool above, so everyone else's number
@@ -316,14 +321,9 @@ export function buildTeamDiffRanking(scoredPicks: ScoredPick[], topN: number | n
   for (const p of scoredPicks) {
     if (!byTeam.has(p.team_id)) byTeam.set(p.team_id, { team_name: p.team_name, diffs: [], total: 0, unranked: [] })
     const e = byTeam.get(p.team_id)!
-    if (isExcludedFromValuePick(p)) {
-      e.total++
-      e.unranked.push({ player_name: p.player_name, badge: p.badge, gp: p.gp, pick: p.pick })
-      continue
-    }
     e.total++
-    if (p.valueRank !== null && p.diff !== null) e.diffs.push(p.diff)
-    else e.unranked.push({ player_name: p.player_name, badge: p.badge, gp: p.gp, pick: p.pick })
+    if (!isExcludedFromValuePick(p) && p.valueRank !== null && p.diff !== null) e.diffs.push(p.diff)
+    else e.unranked.push({ player_name: p.player_name, player_id: p.player_id, badge: p.badge, gp: p.gp, pick: p.pick })
   }
   return [...byTeam.entries()]
     .filter(([, { diffs }]) => diffs.length > 0)
@@ -368,12 +368,28 @@ export function valueTag(p: ScoredPick): string {
   return `INJ ${p.gp}gp`
 }
 
-export function heatColor(p: ScoredPick): string {
-  if (p.badge === 'INJ' || p.badge === 'DNP' || p.badge === 'Low GP') return 'rgba(220,38,38,0.35)'
-  const d = Math.max(-60, Math.min(60, p.diff ?? 0))
-  if (d > 8) return `rgba(37,99,235,${(0.08 + (d / 60) * 0.38).toFixed(2)})`
-  if (d < -8) return `rgba(220,38,38,${(0.08 - (d / 60) * 0.38).toFixed(2)})`
-  return 'rgba(156,163,175,0.10)'
+export function draftBoardTone(p: ScoredPick): 'above' | 'below' | 'near' | 'unranked' {
+  if (p.diff === null) return 'unranked'
+  if (p.diff > 8) return 'above'
+  if (p.diff < -8) return 'below'
+  return 'near'
+}
+
+export function buildDraftBoard(picks: ScoredPick[]) {
+  const teams = new Map<number, { team_id: number; team_name: string }>()
+  const rounds = new Map<number, Map<number, ScoredPick[]>>()
+  for (const pick of [...picks].sort((a, b) => a.pick - b.pick)) {
+    if (!teams.has(pick.team_id)) teams.set(pick.team_id, { team_id: pick.team_id, team_name: pick.team_name })
+    const round = rounds.get(pick.round) ?? new Map<number, ScoredPick[]>()
+    const cell = round.get(pick.team_id) ?? []
+    cell.push(pick)
+    round.set(pick.team_id, cell)
+    rounds.set(pick.round, round)
+  }
+  return {
+    teams: [...teams.values()],
+    rounds: [...rounds.entries()].sort(([a], [b]) => a - b).map(([number, picksByTeam]) => ({ number, picksByTeam })),
+  }
 }
 
 // Board heat is noise early on — sample sizes are too small to judge picks.

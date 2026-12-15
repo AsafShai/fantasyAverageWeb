@@ -321,6 +321,7 @@ export interface DraftPick {
   team_id: number;
   team_name: string;
   player_name: string;
+  player_id?: number | null;
 }
 
 export interface DraftReport {
