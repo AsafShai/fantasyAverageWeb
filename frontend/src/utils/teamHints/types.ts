@@ -1,4 +1,5 @@
 import type { Player, RosterDay, TeamDetail } from '../../types/api'
+import type { PaceContext } from '../slotProjection'
 
 export type HintCategory = 'lineup' | 'schedule' | 'roster'
 
@@ -52,6 +53,8 @@ export interface TeamHintsInput {
   /** Statuses are loaded: a player missing from the map is healthy, not unknown. */
   injuryStatusesKnown?: boolean
   nbaTeams?: readonly { abbreviation: string; team_name: string }[]
+  /** League summary pace fields — same benchmark as Rankings / slot usage table. */
+  slotPace?: PaceContext
 }
 
 export interface TeamHint {

@@ -60,7 +60,7 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
         liveNote={liveSectionNote(t.live, 'stats')}
       />
 
-      <ManagerHintsTeamSection teamId={t.team.team_id} layout="desktop" teamDetail={t} />
+      <ManagerHintsTeamSection teamId={t.team.team_id} layout="desktop" teamDetail={t} slotPace={p.slotPace} />
 
       <Segmented label="Team page section" options={tabs} value={showTrades || p.tab !== 'trades' ? p.tab : 'roster'} onChange={p.onTab} />
 

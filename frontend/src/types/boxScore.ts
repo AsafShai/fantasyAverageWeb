@@ -154,6 +154,8 @@ export interface SlateLine {
   /** True only while this player's game is live and he is on the floor. */
   on_court?: boolean
   min: string
+  /** Confirmed playing time for a final line whose displayed MIN rounds to 0. */
+  played_seconds?: number
   pts: string
   reb: string
   ast: string

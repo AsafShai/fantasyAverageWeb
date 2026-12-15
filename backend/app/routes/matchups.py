@@ -16,6 +16,7 @@ from app.services.live_projection_service import LiveProjectionService
 from app.services.nba_matchup_service import get_shared_matchup_service
 from app.utils import background_tasks
 from app.utils.name_matching import normalize_player_name
+from app.utils.single_flight import coalesced
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -66,6 +67,8 @@ _RESPONSE_CACHE_TTL_S = 300
 _RESPONSE_STALE_WINDOW_S = 15 * 60
 _response_cache: dict[str, tuple[float, list[PlayerMatchupResponse]]] = {}
 _rebuilding: set[str] = set()
+# Foreground slate builds running now, by cache key.
+_building: dict = {}
 # Bumped by clear_matchup_response_cache so a rebuild that started before the
 # nightly invalidation never writes its pre-fold-in result back.
 _cache_generation = 0
@@ -146,7 +149,9 @@ async def get_matchups_today(
 
     if date is not None and not await _is_known_slate_date(date):
         raise HTTPException(status_code=404, detail=f'Unknown slate date: {date}')
-    return await _build_matchups(date, cache_key)
+    # Two visitors arriving while this slate is being built share that build
+    # instead of each running the whole pipeline (and its ESPN calls).
+    return await coalesced(_building, cache_key, lambda: _build_matchups(date, cache_key))
 
 
 async def _rebuild_in_background(date: Optional[str], cache_key: str) -> None:

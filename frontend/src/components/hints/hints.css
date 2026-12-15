@@ -69,6 +69,50 @@
   color: rgb(107 114 128);
 }
 
+.slot-guidance-headline {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgb(55 65 81);
+}
+
+.dark .slot-guidance-headline {
+  color: rgb(229 231 235);
+}
+
+.slot-guidance-label--hint {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgb(75 85 99);
+}
+
+.dark .slot-guidance-label--hint {
+  color: rgb(156 163 175);
+}
+
+.slot-guidance-note--hint {
+  font-size: 0.625rem;
+  line-height: 1.35;
+  color: rgb(107 114 128);
+}
+
+.dark .slot-guidance-note--hint {
+  color: rgb(156 163 175);
+}
+
+.slot-guidance-footnote {
+  font-size: 0.625rem;
+  font-weight: 500;
+  opacity: 0.85;
+  color: rgb(107 114 128);
+}
+
+.dark .slot-guidance-footnote {
+  color: rgb(156 163 175);
+}
+
 .dark .mgr-hints-sub {
   color: rgb(156 163 175);
 }
@@ -111,6 +155,24 @@
 
 .dark .mgr-hint-row .mgr-hint-title {
   color: rgb(156 163 175);
+}
+
+.mgr-hint-row--slot-balance {
+  border-color: transparent;
+  background: transparent;
+}
+
+.mgr-hint-row--slot-balance .mgr-hint-body--slot-balance,
+.mgr-hint-row--slot-balance .slot-guidance-headline,
+.mgr-hint-row--slot-balance .slot-guidance-label--hint,
+.mgr-hint-row--slot-balance .slot-guidance-note--hint,
+.mgr-hint-row--slot-balance .slot-guidance-footnote {
+  color: inherit;
+}
+
+.mgr-hint-row--slot-balance .mgr-hint-body--slot-balance {
+  margin-top: 0.25rem;
+  opacity: 0.95;
 }
 
 .mgr-hint-row .mgr-hint-body {

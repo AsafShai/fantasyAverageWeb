@@ -263,7 +263,7 @@ describe('formatting', () => {
 
   it('steps Night Z and category Z the way the page colours them', () => {
     expect([2, 0.5, 0.49, -0.49, -0.5, -2].map(nightTone)).toEqual(['great', 'good', 'even', 'even', 'poor', 'awful'])
-    expect([0.5, 0.2, -0.5, null].map(categoryTone)).toEqual(['up', 'flat', 'down', 'flat'])
+    expect([2, 0.5, 0.2, -0.5, -2, null].map(categoryTone)).toEqual(['great', 'up', 'flat', 'down', 'awful', 'flat'])
   })
 
   it('shortens a name for a poster chip', () => {

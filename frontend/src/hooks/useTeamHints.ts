@@ -1,11 +1,13 @@
 import { useCallback, useMemo } from 'react'
 import {
   useGetAllPlayersQuery,
+  useGetLeagueSummaryQuery,
   useGetNbaTeamsListQuery,
   useGetTeamDetailQuery,
   useGetTeamRosterDayQuery,
   useGetTodayHubQuery,
 } from '../store/api/fantasyApi'
+import type { PaceContext } from '../utils/slotProjection'
 import type { RosterDay, TeamDetail } from '../types/api'
 import { buildInjurySourceByPlayerName, buildInjuryStatusByPlayerName } from '../utils/playerInjury'
 import { useInjuryBadges } from './useInjuryBadges'
@@ -25,6 +27,8 @@ export interface UseTeamHintsOptions {
   rosterDay?: RosterDay | null
   slateDate?: string | null
   includeSchedule?: boolean
+  /** When set, avoids a league-summary fetch for slot-usage hints. */
+  slotPace?: PaceContext
 }
 
 export function useTeamHints(teamId: number | null, options?: UseTeamHintsOptions) {
@@ -44,6 +48,18 @@ export function useTeamHints(teamId: number | null, options?: UseTeamHintsOption
     { skip: teamId == null },
   )
   const { data: nbaTeams } = useGetNbaTeamsListQuery(undefined, { skip: teamId == null })
+  const { data: leagueSummary } = useGetLeagueSummaryQuery(undefined, {
+    skip: teamId == null || options?.slotPace != null,
+  })
+  const slotPace = useMemo((): PaceContext | undefined => {
+    if (options?.slotPace) return options.slotPace
+    if (leagueSummary == null) return undefined
+    return {
+      avgPace: leagueSummary.nba_avg_pace,
+      gameDaysLeft: leagueSummary.nba_game_days_left,
+      gameDaysElapsed: leagueSummary.nba_game_days_elapsed,
+    }
+  }, [options?.slotPace, leagueSummary])
 
   const { data: todayHub } = useGetTodayHubQuery(undefined, {
     skip: teamId == null || !includeSchedule || options?.slateDate != null,
@@ -99,10 +115,11 @@ export function useTeamHints(teamId: number | null, options?: UseTeamHintsOption
         injurySourceByPlayerName,
         injuryStatusesKnown,
         nbaTeams,
+        slotPace,
       },
       dismissedSet,
     )
-  }, [teamDetail, ranks, last15GpByPlayerId, rosterDay, dismissedSet, injuryStatusByPlayerName, injurySourceByPlayerName, injuryStatusesKnown, nbaTeams])
+  }, [teamDetail, ranks, last15GpByPlayerId, rosterDay, dismissedSet, injuryStatusByPlayerName, injurySourceByPlayerName, injuryStatusesKnown, nbaTeams, slotPace])
 
   const dismiss = useCallback(
     (hint: TeamHint) => {

@@ -19,7 +19,7 @@ import time
 from datetime import date
 
 from app.exceptions import DataSourceError
-from app.services.box_score_service import _eastern_today, boxscore_for, scoreboard_for
+from app.services.box_score_service import _eastern_today, _minutes as _clock_minutes, boxscore_for, scoreboard_for
 from app.services.data_provider import get_data_provider
 from app.services.surprise_service import NOT_STARTED_SLOTS, fantasy_roster_for
 from app.utils import ttl_dict
@@ -68,6 +68,39 @@ def _pair(raw: str) -> tuple[float, float] | None:
 
 def _minutes(raw: str) -> float:
     return _number(str(raw).split(":")[0]) or 0.0
+
+
+def _rounded_zero_seconds(box: dict, candidates: set[str]) -> dict[str, float]:
+    """Confirm clock time for non-DNP players whose final MIN is rounded to 0."""
+    seconds: dict[str, float] = {}
+    for (period, pid), changes in _substitutions_for(box, candidates).items():
+        # A first sub out means the player opened the period.
+        entered = None if changes[0][0] else (720.0 if period <= 4 else 300.0)
+        total = 0.0
+        for is_entering, clock in changes:
+            if is_entering:
+                if entered is None:
+                    entered = clock
+            elif entered is not None:
+                total += max(0.0, entered - clock)
+                entered = None
+        seconds[pid] = seconds.get(pid, 0.0) + total + (entered or 0.0)
+    return {pid: round(total, 3) for pid, total in seconds.items()}
+
+
+def _substitutions_for(box: dict, candidates: set[str]) -> dict[tuple[int, str], list[tuple[bool, float]]]:
+    subs: dict[tuple[int, str], list[tuple[bool, float]]] = {}
+    if not candidates:
+        return subs
+    for play in box.get("plays") or []:
+        ids = play.get("athlete_ids") or []
+        if play["kind"] != "sub" or len(ids) < 2 or not play["clock"]:
+            continue
+        clock = _clock_minutes(play["clock"]) * 60
+        for pid, is_entering in zip(ids, (True, False)):
+            if pid in candidates:
+                subs.setdefault((play["period"], pid), []).append((is_entering, clock))
+    return subs
 
 
 def stat_line(player: dict) -> dict[str, float]:
@@ -181,6 +214,12 @@ async def slate_values(day: date) -> dict:
         if isinstance(box, Exception):
             logger.warning(f"Slate values {day}: box {game['game_id']} unavailable: {type(box).__name__}: {box}")
             continue
+        rounded_zero = _rounded_zero_seconds(box, {
+            player["player_id"]
+            for side in ("away", "home")
+            for player in box[side]["starters"] + box[side]["bench"]
+            if box["status"] == "final" and player["min"].strip() == "0"
+        })
         for side, other in (("away", "home"), ("home", "away")):
             team = box[side]
             for player in team["starters"] + team["bench"]:
@@ -196,6 +235,7 @@ async def slate_values(day: date) -> dict:
                     "game_status": box["status"],
                     "on_court": bool(player.get("on_court")) and box["status"] == "live",
                     "min": player["min"],
+                    **({"played_seconds": rounded_zero[player["player_id"]]} if player["player_id"] in rounded_zero else {}),
                     "pts": player["pts"],
                     "reb": player["reb"],
                     "ast": player["ast"],

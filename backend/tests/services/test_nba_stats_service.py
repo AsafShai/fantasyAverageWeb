@@ -373,6 +373,30 @@ class TestNBAStatsServiceGameDaysRemaining:
             del nba_stats_service._get_regular_season_calendar
 
     @pytest.mark.asyncio
+    async def test_days_left_and_played_asked_together_fetch_the_calendar_once(self, nba_stats_service):
+        """The league summary asks for both counts at the same moment: one
+        calendar fetch serves both instead of each running its own."""
+        import asyncio
+
+        async def slow_calendar(season_id):
+            await asyncio.sleep(0.01)
+            return ([date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)], 0, 2)
+
+        calendar = AsyncMock(side_effect=slow_calendar)
+        nba_stats_service._get_regular_season_calendar = calendar
+        nba_stats_service._game_days_cache = {'season_id': None, 'value': None, 'ts': None}
+        nba_stats_service._calendar_cache = {'season_id': None, 'value': None, 'ts': None}
+        try:
+            left, played = await asyncio.gather(
+                nba_stats_service.get_nba_game_days_remaining(2026),
+                nba_stats_service.get_nba_game_days_elapsed(2026),
+            )
+            assert left is not None and played is not None
+            assert calendar.await_count == 1
+        finally:
+            del nba_stats_service._get_regular_season_calendar
+
+    @pytest.mark.asyncio
     async def test_failed_calendar_fetch_is_not_cached(self, nba_stats_service):
         calendar = AsyncMock(side_effect=[httpx.RequestError('down'), ([date(2026, 3, 1)], 0, 0)])
         nba_stats_service._get_regular_season_calendar = calendar
