@@ -190,9 +190,10 @@ export function slotStatus(
   const short = projection.estimatedRounded === null ? 0 : cap - projection.estimatedRounded
   const lost = projection.maxGamesTotal === null ? 0 : cap - projection.maxGamesTotal
 
+  const behindWhole = Math.round(behind)
   return {
     // A fractional game (69.3 vs 69) is not a real gap — round before flagging it.
-    behindPace: Math.round(behind) > 0 ? behind : null,
+    behindPace: behindWhole > 0 ? behindWhole : null,
     short: short > 0 ? short : null,
     lost: lost > 0 ? lost : null,
   }
