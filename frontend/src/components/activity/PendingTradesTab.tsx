@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import type { LeagueActivity, PendingTrade } from '../../types/activity'
 import { useMyTeam } from '../../context/MyTeamContext'
-import { myTeamRowClass } from '../../myTeam/display'
-import PlayerNameLink from '../PlayerNameLink'
+import { MyTeamMark } from '../MyTeamMark'
 import { formatCountdown } from '../../utils/leagueActivity'
 import type { TradePreset } from '../../hooks/useTradeState'
 import PendingTradeShareButton from './PendingTradeShareButton'
-import { Pill, SIDE_PANEL, SideDot } from './shared'
+import TransactionBadge from './TransactionBadge'
+import TransactionPackage from './TransactionPackage'
 import { teamAbbrev, teamLookup, teamName, type TeamLookup } from './teams'
 
 const WEEK_MS = 6 * 24 * 3600_000
@@ -65,12 +65,13 @@ function PendingTradeCard({ trade, teams, now }: { trade: PendingTrade; teams: T
   const preset = tradePreset(trade, teams)
 
   return (
-    <li className={`space-y-4 rounded-lg bg-white p-4 shadow-md dark:bg-gray-800 ${myTeamRowClass(mine)}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-          {trade.sides.map(s => teamAbbrev(teams, s.team_id)).join(' ⇄ ')}
+    <li className="la-event la-surface" data-mine={mine || undefined}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="flex items-center">
+          <TransactionBadge kind="pending" />
+          <span className="sr-only">: {trade.sides.map(s => teamName(teams, s.team_id)).join(' and ')}</span>
         </h2>
-        {left !== null && <Pill tone="warn">Processes {formatCountdown(left)}</Pill>}
+        <span className="la-meta">{left !== null ? `Processes ${formatCountdown(left)}` : 'Waiting for league review'}</span>
         {preset && (
           <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
             <Link
@@ -88,25 +89,14 @@ function PendingTradeCard({ trade, teams, now }: { trade: PendingTrade; teams: T
         )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="la-packages" data-paired={trade.sides.length > 1 || undefined}>
         {trade.sides.map((s, i) => (
-          <div key={s.team_id} className={`rounded-lg p-3 ${SIDE_PANEL[i % 2]}`}>
-            <div className="text-xs text-gray-600 dark:text-gray-300">
-              <SideDot side={(i % 2) as 0 | 1} />
-              {teamName(teams, s.team_id)} ({teamAbbrev(teams, s.team_id)}) gets
-            </div>
-            <ul className="mt-1 space-y-0.5">
-              {s.received.length === 0 ? (
-                <li className="text-sm text-gray-500 dark:text-gray-400">Nothing</li>
-              ) : (
-                s.received.map(p => (
-                  <li key={p.player_id} className="text-base font-semibold text-gray-900 dark:text-gray-100">
-                    <PlayerNameLink name={p.name} playerId={p.player_id} className="hover:underline" />
-                  </li>
-                ))
-              )}
-            </ul>
-          </div>
+          <TransactionPackage
+            key={s.team_id}
+            label={<>{teamName(teams, s.team_id)} would receive<MyTeamMark teamId={s.team_id} /></>}
+            players={s.received}
+            tone={i % 2 === 0 ? 'side-a' : 'side-b'}
+          />
         ))}
       </div>
 
@@ -140,10 +130,7 @@ const PendingTradesTab = ({ activity }: { activity: LeagueActivity }) => {
 
   return (
     <div className="space-y-3">
-      <p className="max-w-prose text-sm text-gray-600 dark:text-gray-300">
-        Accepted trades waiting out the league&apos;s review period. Nothing has moved yet: values and the trade tree
-        appear in the Trades tab once a trade processes.
-      </p>
+      <p className="text-sm text-gray-600 dark:text-gray-300">Accepted trades awaiting league review. Rosters update once they process.</p>
       <ul className="space-y-3">
         {pending.map(t => (
           <PendingTradeCard key={t.id} trade={t} teams={teams} now={now} />

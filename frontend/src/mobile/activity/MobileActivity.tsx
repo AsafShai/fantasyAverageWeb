@@ -24,8 +24,7 @@ export default function MobileActivity<T extends string>({ tabs, labels, tab, on
       <div className="mr-page-head">
         <h1 className="mr-h1">League Activity</h1>
         <span className="mr-meta">
-          Every add, drop, waiver claim and trade this season. The Trades tab shows what each side of a trade actually
-          got while the players were on its roster.
+          Follow roster moves, pending trades, and how completed deals worked out.
         </span>
       </div>
       <ChipRow label="League activity views" className="mr-act-tabs">
