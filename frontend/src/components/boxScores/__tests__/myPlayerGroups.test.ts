@@ -87,14 +87,25 @@ describe('playedMinutesByGame', () => {
     }
   }
 
-  it('keeps only finished games with minutes', () => {
+  it('counts exact seconds and confirmed appearances rounded down to zero minutes', () => {
     const values: SlateValues = {
       date: 'x', complete: true, games_counted: 1, categories: [], reverse_categories: [],
-      players: [line('1', 'g', 20), line('2', 'g', 0), line('3', 'g2', 5)],
+      players: [
+        line('1', 'g', 20),
+        line('2', 'g', 0),
+        line('3', 'g2', 5),
+        { ...line('4', 'g', 0), min: '0:01' },
+        { ...line('5', 'g', 0), played_seconds: 1.5 },
+        { ...line('6', 'g', 0), min: '0:00.8' },
+        { ...line('7', 'g', 0), played_seconds: 0.9 },
+        { ...line('8', 'g', 20), game_status: 'live' },
+        line('9', 'g3', 0),
+      ],
     }
     const map = playedMinutesByGame(values)
-    expect([...map.get('g')!]).toEqual(['1'])
+    expect(map.get('g')).toEqual(new Set(['1', '4', '5']))
     expect(map.get('g2')).toEqual(new Set(['3']))
+    expect(map.get('g3')).toEqual(new Set())
   })
 })
 

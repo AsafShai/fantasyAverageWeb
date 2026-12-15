@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import BoxScorePanel from '../components/boxScores/BoxScorePanel'
 import SlateDatePicker from '../components/boxScores/SlateDatePicker'
@@ -6,9 +6,9 @@ import LinesOfTheNight from '../components/boxScores/LinesOfTheNight'
 import MyPlayers from '../components/boxScores/MyPlayers'
 import FantasyLineupLegend from '../components/boxScores/FantasyLineupLegend'
 import NoSpoilersSwitch from '../components/boxScores/NoSpoilersSwitch'
-import { filterMineAppearances, groupAppearances, minePlayersFromRosterDay, myAppearances } from '../components/boxScores/myPlayerGroups'
-import { mineCount, outPlayerIds, rosterSide } from '../components/boxScores/pregameRoster'
-import { fantasyProTeam, nbaTeamId } from '../components/boxScores/proTeam'
+import { filterMineAppearances, groupAppearances, livePlayersByGame, minePlayersFromRosterDay, myAppearances, playedMinutesByGame } from '../components/boxScores/myPlayerGroups'
+import { mineCount, rosterSide } from '../components/boxScores/pregameRoster'
+import { nbaTeamId } from '../components/boxScores/proTeam'
 import { slatePlayerValues, slateReferencePool } from '../components/boxScores/slateValues'
 import type { ZScoreSource } from '../components/boxScores/ZScoreBreakdown'
 import { gameClockLabel } from '../components/boxScores/tipTime'
@@ -16,13 +16,13 @@ import ErrorMessage from '../components/ErrorMessage'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { useMyTeam } from '../context/MyTeamContext'
 import { usePersistedState } from '../hooks/usePersistedState'
-import { fantasyApi, useGetAllPlayersQuery, useGetBoxScoreboardQuery, useGetBoxSlateValuesQuery, useGetGameBoxScoreQuery, useGetNbaSeasonWindowQuery, useGetNbaTeamDepthChartQuery, useGetTeamRosterDayQuery, useGetTeamsListQuery } from '../store/api/fantasyApi'
-import { useAppSelector } from '../store/hooks'
+import { useGetAllPlayersQuery, useGetBoxScoreboardQuery, useGetBoxSlateValuesQuery, useGetGameBoxScoreQuery, useGetInjuryBadgesQuery, useGetNbaSeasonWindowQuery, useGetNbaTeamDepthChartQuery, useGetTeamRosterDayQuery, useGetTeamsListQuery } from '../store/api/fantasyApi'
 import type { BoxScoreGame, BoxTeamSide, SlatePlayerValue } from '../types/boxScore'
 import { getErrorMessage } from '../utils/errorMessage'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileBoxScores from '../mobile/nba/MobileBoxScores'
-import { nbaSlateToday } from '../utils/slateWindow'
+import { buildInjuryBadgeMap, injuryBadgeFor } from '../utils/injuryBadges'
+import { easternToday, nbaSlateToday } from '../utils/slateWindow'
 
 function shiftDate(iso: string, days: number): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -54,10 +54,10 @@ function slatePoll(games: BoxScoreGame[] | undefined, date: string): number {
 
 // Z-scores and lines of the night read every started box. Refresh them much
 // more slowly than the open game so a live slate is not fetched in full.
-function valuesPoll(games: BoxScoreGame[] | undefined, date: string): number {
+function valuesPoll(games: BoxScoreGame[] | undefined, date: string, valuesComplete: boolean | undefined): number {
   if (!games || !games.some(game => game.status !== 'scheduled')) return 0
   if (games.some(game => game.status === 'live')) return 120_000
-  if (date === nbaSlateToday() && games.some(game => game.status === 'scheduled')) return 120_000
+  if (date === nbaSlateToday() && (valuesComplete === false || games.some(game => game.status === 'scheduled'))) return 120_000
   return 0
 }
 
@@ -128,15 +128,6 @@ function SideRow({ team, hide }: { team: BoxTeamSide; hide: boolean }) {
   )
 }
 
-function ScheduledDepthCharts({ teamIds }: { teamIds: string[] }) {
-  return teamIds.map(teamId => <DepthChartRequest key={teamId} teamId={teamId} />)
-}
-
-function DepthChartRequest({ teamId }: { teamId: string }) {
-  useGetNbaTeamDepthChartQuery(teamId)
-  return null
-}
-
 export default function BoxScores() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { myTeamId } = useMyTeam()
@@ -165,10 +156,25 @@ export default function BoxScores() {
   const boxReady = boxScore.data?.game_id === selectedId ? boxScore.data : undefined
   const nextBoxPoll = boxReady?.status === 'live' ? 60_000 : 0
   if (nextBoxPoll !== boxPoll) setBoxPoll(nextBoxPoll)
-  const nextValuesPoll = valuesPoll(games, date)
-  if (nextValuesPoll !== slateValuesPoll) setSlateValuesPoll(nextValuesPoll)
   const slateValues = useGetBoxSlateValuesQuery(date, { skip: !games?.length, pollingInterval: slateValuesPoll })
-  const values = slateValues.data?.date === date ? slateValues.data : undefined
+  const values = slateValues.currentData?.date === date ? slateValues.currentData : undefined
+  const nextValuesPoll = valuesPoll(games, date, values?.complete)
+  if (nextValuesPoll !== slateValuesPoll) setSlateValuesPoll(nextValuesPoll)
+  const { refetch: refetchSlateValues } = slateValues
+  const previousGames = useRef<{ date: string; games: BoxScoreGame[] } | null>(null)
+  useEffect(() => {
+    if (!games) return
+    const previous = previousGames.current
+    previousGames.current = { date, games }
+    if (previous?.date !== date) return
+    const previousStatuses = new Map(previous.games.map(game => [game.game_id, game.status]))
+    // The scoreboard sees tipoff and the final whistle before the slower stats feed.
+    if (games.some(game => game.status !== 'scheduled' && previousStatuses.get(game.game_id) !== game.status)) {
+      refetchSlateValues()
+    }
+  }, [date, games, refetchSlateValues])
+  const playedByGame = useMemo(() => values ? playedMinutesByGame(values) : undefined, [values])
+  const liveByGame = useMemo(() => livePlayersByGame(values, boxReady), [values, boxReady])
   const fantasyPlayers = values?.fantasy_players
   // Z comes from the Player Rankings page's own code, against the season's pool.
   // No Z shows until that list has loaded, and none if it fails: a number
@@ -196,14 +202,16 @@ export default function BoxScores() {
   const homeTeamId = awaitingRoster && selected ? nbaTeamId(selected.home.abbreviation) : ''
   const awayChart = useGetNbaTeamDepthChartQuery(awayTeamId, { skip: !awayTeamId })
   const homeChart = useGetNbaTeamDepthChartQuery(homeTeamId, { skip: !homeTeamId })
-  const rosterDay = useGetTeamRosterDayQuery(
-    { teamId: myTeamId ?? 0, date },
+  const injuryToday = easternToday()
+  const futureSlate = date > today
+  const { currentData: rosterDay } = useGetTeamRosterDayQuery(
+    { teamId: myTeamId ?? 0, date: futureSlate ? undefined : date },
     { skip: myTeamId == null },
   )
   const slateRoster = useMemo(() => {
-    if (rosterDay.data?.date !== date) return undefined
-    return minePlayersFromRosterDay(rosterDay.data.players)
-  }, [rosterDay.data, date])
+    if (!rosterDay || (!futureSlate && rosterDay.date !== date)) return undefined
+    return minePlayersFromRosterDay(rosterDay.players, futureSlate)
+  }, [rosterDay, date, futureSlate])
   const mineIds = useMemo(() => {
     const ids = new Set<string>()
     for (const player of slateRoster ?? []) {
@@ -211,28 +219,21 @@ export default function BoxScores() {
     }
     return ids
   }, [slateRoster])
-  // The depth charts are read only to drop my players listed Out (mineSlate,
-  // mineCount), so only the teams my players are on are asked for: a handful
-  // of requests instead of every team on a full slate.
-  const scheduledTeamIds = useMemo(() => {
-    if (myTeamId == null || !games || !slateRoster) return []
-    const myProTeams = new Set(slateRoster.map(player => player.pro_team).filter(Boolean))
-    const ids = new Set<string>()
-    for (const game of games) {
-      if (game.status !== 'scheduled') continue
-      for (const abbreviation of [game.away.abbreviation, game.home.abbreviation]) {
-        if (!myProTeams.has(fantasyProTeam(abbreviation))) continue
-        const id = nbaTeamId(abbreviation)
-        if (id) ids.add(id)
-      }
-    }
-    return [...ids].sort()
-  }, [games, myTeamId, slateRoster])
-  const outKey = useAppSelector(state => {
-    const charts = scheduledTeamIds.map(teamId => fantasyApi.endpoints.getNbaTeamDepthChart.select(teamId)(state).data)
-    return [...outPlayerIds(charts)].sort().join(',')
+  const { currentData: injuries } = useGetInjuryBadgesQuery(date, {
+    skip: myTeamId == null || date < injuryToday || date > shiftDate(injuryToday, 1)
+      || !games?.some(game => game.status === 'scheduled'),
+    pollingInterval: 5 * 60_000,
   })
-  const outIds = useMemo(() => new Set(outKey ? outKey.split(',') : []), [outKey])
+  const outIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (injuries?.date !== date) return ids
+    const badges = buildInjuryBadgeMap(injuries.badges.filter(badge => badge.source === 'report'))
+    for (const player of slateRoster ?? []) {
+      const badge = injuryBadgeFor(badges, player.player_name)
+      if (player.player_id != null && badge?.status.trim().toLowerCase() === 'out') ids.add(String(player.player_id))
+    }
+    return ids
+  }, [date, injuries, slateRoster])
   const mineSlate = useMemo(() => {
     if (myTeamId == null || !slateRoster || !games) return null
     const rows = filterMineAppearances(myAppearances(slateRoster, games), outIds)
@@ -319,7 +320,6 @@ export default function BoxScores() {
             {games && games.length > 0 && (
               <>
                 <FantasyLineupLegend className="mb-2 px-1" />
-                <ScheduledDepthCharts teamIds={scheduledTeamIds} />
               </>
             )}
           </>
@@ -328,7 +328,7 @@ export default function BoxScores() {
           game,
           selected: game.game_id === selectedId,
           hideScores: noSpoilers && !revealed.includes(game.game_id),
-          mineCount: myTeamId != null && slateRoster ? mineCount(game, slateRoster, outIds) : null,
+          mineCount: slateRoster ? mineCount(game, slateRoster, outIds, playedByGame, liveByGame) : null,
         })) : null}
         onToggleGame={toggleGame}
         panel={
@@ -448,7 +448,6 @@ export default function BoxScores() {
 
       {games && games.length > 0 && (
         <>
-          <ScheduledDepthCharts teamIds={scheduledTeamIds} />
           {ranked.length > 0 && (
             <LinesOfTheNight
               key={`${date}-${noSpoilers}`}
@@ -480,7 +479,7 @@ export default function BoxScores() {
                 game={game}
                 selected={game.game_id === selectedId}
                 hideScores={noSpoilers && !revealed.includes(game.game_id)}
-                mineCount={myTeamId != null && slateRoster ? mineCount(game, slateRoster, outIds) : null}
+                mineCount={slateRoster ? mineCount(game, slateRoster, outIds, playedByGame, liveByGame) : null}
                 onSelect={() => toggleGame(game.game_id)}
               />
             ))}

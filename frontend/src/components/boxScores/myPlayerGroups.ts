@@ -30,10 +30,10 @@ export interface MineRosterPlayer {
   positions: string[]
 }
 
-/** Roster as of the slate date — anyone except `no_game` can appear when their NBA team plays. */
-export function minePlayersFromRosterDay(players: RosterDayPlayer[]): MineRosterPlayer[] {
+/** On future slates the roster snapshot is from today, so today's `no_game` does not apply. */
+export function minePlayersFromRosterDay(players: RosterDayPlayer[], useCurrentRoster = false): MineRosterPlayer[] {
   return players
-    .filter(player => player.status !== 'no_game')
+    .filter(player => useCurrentRoster || player.status !== 'no_game')
     .map(player => ({
       player_id: player.player_id,
       player_name: player.player_name,
@@ -77,18 +77,44 @@ export function myAppearances(players: MineRosterPlayer[], games: BoxScoreGame[]
     || a.name.localeCompare(b.name))
 }
 
-/** Who logged minutes in each finished game, from the slate-values payload. */
+function hasOneSecond(line: SlateValues['players'][number]): boolean {
+  if (line.played_seconds != null) return line.played_seconds >= 1
+  const [minutes, seconds = '0'] = line.min.split(':')
+  return Number(minutes) * 60 + Number(seconds) >= 1 || (line.stats?.MIN ?? 0) >= 1 / 60
+}
+
+/** Who logged at least one second in each finished game. */
 export function playedMinutesByGame(values: SlateValues): Map<string, Set<string>> {
   const map = new Map<string, Set<string>>()
   for (const line of values.players) {
     if (line.game_status !== 'final') continue
-    if ((line.stats?.MIN ?? 0) <= 0) continue
     let set = map.get(line.game_id)
     if (!set) {
       set = new Set()
       map.set(line.game_id, set)
     }
-    set.add(line.player_id)
+    if (hasOneSecond(line)) set.add(line.player_id)
+  }
+  return map
+}
+
+/** Live box rows include available bench players even at 0 minutes, but not DNPs. */
+export function livePlayersByGame(
+  values: SlateValues | undefined,
+  openBox?: GameBoxScore,
+): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>()
+  for (const line of values?.players ?? []) {
+    if (line.game_status !== 'live' || !line.player_id) continue
+    const ids = map.get(line.game_id) ?? new Set<string>()
+    ids.add(line.player_id)
+    map.set(line.game_id, ids)
+  }
+  if (openBox?.status === 'live') {
+    const ids = new Set([openBox.away, openBox.home]
+      .flatMap(side => [...side.starters, ...side.bench])
+      .map(line => line.player_id).filter(Boolean))
+    if (ids.size) map.set(openBox.game_id, ids)
   }
   return map
 }
