@@ -79,13 +79,22 @@ describe('mineCount', () => {
     expect(mineCount(game, roster, new Set(['2']))).toBe(1)
   })
 
-  it('still counts an out player once the game has started', () => {
-    expect(mineCount({ ...game, status: 'live' }, roster, new Set(['2']))).toBe(2)
+  it('counts only players listed as available by the live box, even if a pregame report is stale', () => {
+    const live = { ...game, game_id: '99', status: 'live' as const }
+    expect(mineCount(live, roster, new Set(), undefined)).toBeNull()
+    const available = new Map([['99', new Set(['1', '8'])]])
+    expect(mineCount(live, roster, new Set(['1']), undefined, available)).toBe(1)
   })
 
   it('on a final game only counts roster players who logged minutes that night', () => {
     const final = { ...game, game_id: '99', status: 'final' as const }
     const played = new Map([['99', new Set(['1'])]])
     expect(mineCount(final, roster, new Set(), played)).toBe(1)
+  })
+
+  it('does not show an unverified roster count for a finished game', () => {
+    const final = { ...game, game_id: '99', status: 'final' as const }
+    expect(mineCount(final, roster, new Set(), new Map())).toBeNull()
+    expect(mineCount(final, roster, new Set(), new Map([['99', new Set()]]))).toBe(0)
   })
 })
