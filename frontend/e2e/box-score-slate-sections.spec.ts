@@ -320,7 +320,7 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   if (mobile) {
     const benchmarkRows = average.locator('.bxs-stat-benchmark')
     await expect(benchmarkRows).toHaveCount(CATEGORY_LABELS.length * 2)
-    const layoutIssues = await benchmarkRows.evaluateAll(rows => rows.flatMap(row => {
+    const layoutIssues = () => benchmarkRows.evaluateAll(rows => rows.flatMap(row => {
       const label = row.querySelector('span')!.getBoundingClientRect()
       const value = row.querySelector('strong')!.getBoundingClientRect()
       const stacked = label.top < value.top
@@ -332,7 +332,10 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
         overflow,
       }]
     }))
-    expect(layoutIssues).toEqual([])
+    expect(await layoutIssues()).toEqual([])
+    const largerText = await page.addStyleTag({ content: 'html { font-size: 150%; }' })
+    expect(await layoutIssues(), 'benchmark layout with larger text').toEqual([])
+    await largerText.evaluate(style => style.remove())
   }
   await comparison.getByRole('button', { name: 'My team' }).click()
   await expect(pointsCell).toHaveAttribute('data-comparison', 'below')

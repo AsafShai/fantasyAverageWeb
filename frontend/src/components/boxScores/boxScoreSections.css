@@ -220,7 +220,7 @@ a.bxs-player-name:hover { color: var(--bxs-accent); text-decoration: underline; 
 .bxs-stat-with-benchmarks .bxs-stat-main { font-size: .875rem; line-height: 1.35; }
 .bxs-stat .bxs-stat-benchmark {
   display: grid;
-  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
   color: var(--bxs-muted);
   font-size: .625rem;
   font-weight: 500;
@@ -228,7 +228,6 @@ a.bxs-player-name:hover { color: var(--bxs-accent); text-decoration: underline; 
 }
 .bxs-stat-main + .bxs-stat-benchmark { margin-block-start: .25rem; border-top: 1px solid var(--bxs-border); padding-block-start: .25rem; }
 .bxs-stat-benchmark + .bxs-stat-benchmark { margin-block-start: .1875rem; }
-.bxs-stat-benchmark span { white-space: nowrap; }
 .bxs-stat-benchmark strong { color: var(--bxs-ink); font-weight: 650; }
 .bxs-slate-total { display: grid; gap: .5rem; padding: .75rem var(--bxs-gutter); border-top: 1px solid var(--bxs-border); }
 .bxs-slate-total-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
@@ -297,7 +296,7 @@ a.bxs-player-name:hover { color: var(--bxs-accent); text-decoration: underline; 
   .bxs-slate-total .bxs-stat-grid:has(.bxs-stat-with-benchmarks) { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 @container box-extra (30rem <= width < 52rem) or (width >= 60rem) {
-  .bxs-stat .bxs-stat-benchmark { grid-template-columns: 1fr auto; justify-items: start; gap: .25rem; padding-inline: .25rem; }
+  .bxs-stat .bxs-stat-benchmark { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; text-align: start; gap: .25rem; padding-inline: .25rem; }
 }
 
 @media (width < 48rem) {
