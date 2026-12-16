@@ -130,6 +130,7 @@
     flex-basis: calc((100% + var(--bxs-rail-gutter) - 2 * var(--bxs-game-gap)) / 2.35);
     padding: .1875rem .125rem;
   }
+  .bxs-game-rail:not(:has(> .bxs-game-tile:nth-child(3))) > .bxs-game-tile { flex: 1 1 0; }
   .bxs-game-matchup { gap: .125rem; }
   .bxs-game-logo { width: min(100%, 1.5rem); height: 1.5rem; }
   .bxs-game-logo img { width: min(100%, 1.375rem); height: 1.375rem; }

@@ -258,7 +258,18 @@ test('desktop game rows align with the centered first row while mobile keeps one
     for (const count of [2, 1]) {
       await page.getByRole('button', { name: 'Next day' }).click()
       await expect(tiles).toHaveCount(count)
-      expect(await games.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+      const { overflow, widths, expectedWidth } = await games.evaluate(el => {
+        const { paddingLeft, paddingRight, columnGap } = getComputedStyle(el)
+        const widths = Array.from(el.children, tile => tile.getBoundingClientRect().width)
+        const available = el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+        return {
+          overflow: el.scrollWidth - el.clientWidth,
+          widths,
+          expectedWidth: (available - parseFloat(columnGap) * (widths.length - 1)) / widths.length,
+        }
+      })
+      expect(overflow).toBe(0)
+      for (const width of widths) expect(Math.abs(width - expectedWidth)).toBeLessThan(1)
       await expect(guide).toHaveCount(0)
     }
     await expectNoHorizontalScroll(page)
