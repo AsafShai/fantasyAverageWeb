@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import SlateDatePicker from '../../components/boxScores/SlateDatePicker'
-import ScoreboardGameTile, { type ScoreboardGameTileData } from '../../components/boxScores/ScoreboardGameTile'
+import { ScoreboardGames, type ScoreboardGameTileData } from '../../components/boxScores/ScoreboardGameTile'
 import { Segmented } from '../ui'
 import './nba.css'
 
@@ -62,11 +62,7 @@ export default function MobileBoxScores(props: MobileBoxScoresProps) {
 
       {cards && cards.length > 0 && (
         <>
-          <div className="bxs-game-rail mr-noscroll" role="group" aria-label="Games">
-            {cards.map(card => (
-              <ScoreboardGameTile key={card.game.game_id} {...card} onSelect={() => onToggleGame(card.game.game_id)} />
-            ))}
-          </div>
+          <ScoreboardGames key={date} cards={cards} onToggleGame={onToggleGame} swipeOnly />
           {extras}
           {panel}
         </>

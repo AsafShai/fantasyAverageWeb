@@ -22,7 +22,7 @@ function TileTeam({ team, won }: { team: BoxTeamSide; won: boolean }) {
   )
 }
 
-export default function ScoreboardGameTile({ game, selected, hideScores, mineCount, startsRow, onSelect }: ScoreboardGameTileData & {
+function ScoreboardGameTile({ game, selected, hideScores, mineCount, startsRow, onSelect }: ScoreboardGameTileData & {
   startsRow?: boolean
   onSelect: () => void
 }) {
@@ -86,43 +86,88 @@ function balancedRows(tileCount: number, columns: number | null) {
   return { starts, offset: (columns - firstRowSize) / 2 }
 }
 
-export function ScoreboardGameGrid({ cards, onToggleGame }: {
+function nextClippedGame(rail: HTMLDivElement) {
+  const { right } = rail.getBoundingClientRect()
+  return Array.from(rail.querySelectorAll<HTMLButtonElement>('.bxs-game-tile'))
+    .find(tile => tile.getBoundingClientRect().right > right + 1)
+}
+
+export function ScoreboardGames({ cards, onToggleGame, swipeOnly = false }: {
   cards: ScoreboardGameTileData[]
   onToggleGame: (gameId: string) => void
+  swipeOnly?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [columns, setColumns] = useState<number | null>(null)
+  const [canSwipe, setCanSwipe] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
 
   useEffect(() => {
-    const grid = ref.current
-    if (!grid || typeof ResizeObserver === 'undefined') return
+    const rail = ref.current
+    if (!rail || typeof ResizeObserver === 'undefined') return
 
     // Read the resolved auto-fill tracks so CSS owns tile size and spacing.
     const observer = new ResizeObserver(() => {
-      const style = getComputedStyle(grid)
-      setColumns(style.display === 'grid' ? style.gridTemplateColumns.split(/\s+/).length : null)
+      const style = getComputedStyle(rail)
+      const grid = style.display === 'grid'
+      const overflowing = !grid && rail.scrollWidth > rail.clientWidth + 1
+      setColumns(grid ? style.gridTemplateColumns.split(/\s+/).length : null)
+      setCanSwipe(overflowing)
+      setHasMore(overflowing && Boolean(nextClippedGame(rail)))
     })
-    observer.observe(grid)
+    observer.observe(rail)
+    if (rail.firstElementChild) observer.observe(rail.firstElementChild)
     return () => observer.disconnect()
-  }, [])
+  }, [cards.length])
+
+  function scrollToNextGame() {
+    const rail = ref.current
+    if (!rail) return
+    const next = nextClippedGame(rail)
+    if (!next) return
+
+    const inset = Number.parseFloat(getComputedStyle(rail).scrollPaddingLeft) || 0
+    const tile = next.getBoundingClientRect()
+    const bounds = rail.getBoundingClientRect()
+    rail.scrollBy({
+      left: Math.max(tile.left - bounds.left - inset, tile.right - bounds.right),
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    })
+  }
 
   const { starts, offset } = balancedRows(cards.length, columns)
   return (
-    <div
-      ref={ref}
-      className="bxs-game-rail bxs-game-grid"
-      style={{ '--bxs-game-offset': offset } as CSSProperties}
-      role="group"
-      aria-label="Games"
-    >
-      {cards.map((card, index) => (
-        <ScoreboardGameTile
-          key={card.game.game_id}
-          {...card}
-          startsRow={starts.has(index)}
-          onSelect={() => onToggleGame(card.game.game_id)}
-        />
-      ))}
+    <div className="bxs-game-frame">
+      {canSwipe && (
+        <div className="bxs-game-guide">
+          <span>{cards.length} {cards.length === 1 ? 'game' : 'games'}</span>
+          {hasMore && (
+            <button type="button" className="bxs-game-more" aria-label="Swipe for more games: scroll to next game" onClick={scrollToNextGame}>
+              Swipe for more
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m6 4 4 4-4 4" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
+      <div
+        ref={ref}
+        className={`bxs-game-rail ${swipeOnly ? 'mr-noscroll' : 'bxs-game-grid'}`}
+        style={{ '--bxs-game-offset': offset } as CSSProperties}
+        role="group"
+        aria-label="Games"
+        onScroll={canSwipe ? event => setHasMore(Boolean(nextClippedGame(event.currentTarget))) : undefined}
+      >
+        {cards.map((card, index) => (
+          <ScoreboardGameTile
+            key={card.game.game_id}
+            {...card}
+            startsRow={starts.has(index)}
+            onSelect={() => onToggleGame(card.game.game_id)}
+          />
+        ))}
+      </div>
     </div>
   )
 }
