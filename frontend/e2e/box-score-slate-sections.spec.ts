@@ -335,7 +335,9 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
     expect(await layoutIssues()).toEqual([])
     const largerText = await page.addStyleTag({ content: 'html { font-size: 150%; }' })
     expect(await layoutIssues(), 'benchmark layout with larger text').toEqual([])
-    await largerText.evaluate(style => style.remove())
+    await largerText.evaluate(style => {
+      style.parentNode?.removeChild(style)
+    })
   }
   await comparison.getByRole('button', { name: 'My team' }).click()
   await expect(pointsCell).toHaveAttribute('data-comparison', 'below')
