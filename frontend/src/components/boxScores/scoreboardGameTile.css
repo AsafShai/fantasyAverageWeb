@@ -1,3 +1,26 @@
+.bxs-game-frame { min-width: 0; }
+.bxs-game-guide {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .625rem;
+  min-height: 36px;
+  color: var(--mr-muted);
+  font-size: .75rem;
+  font-weight: 600;
+}
+.bxs-game-more {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: .1875rem;
+  border-radius: .25rem;
+  color: var(--mr-primary);
+  text-align: start;
+  cursor: pointer;
+}
+.bxs-game-more:focus-visible { outline: 2px solid var(--mr-primary); outline-offset: 2px; }
+.bxs-game-more svg { flex: none; width: .875rem; height: .875rem; }
 .bxs-game-rail {
   --bxs-rail-gutter: .75rem;
   --bxs-game-gap: .5rem;

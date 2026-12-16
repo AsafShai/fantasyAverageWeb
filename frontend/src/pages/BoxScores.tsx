@@ -4,7 +4,7 @@ import BoxScorePanel from '../components/boxScores/BoxScorePanel'
 import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import LinesOfTheNight from '../components/boxScores/LinesOfTheNight'
 import MyPlayers from '../components/boxScores/MyPlayers'
-import { ScoreboardGameGrid } from '../components/boxScores/ScoreboardGameTile'
+import { ScoreboardGames } from '../components/boxScores/ScoreboardGameTile'
 import FantasyLineupLegend from '../components/boxScores/FantasyLineupLegend'
 import NoSpoilersSwitch from '../components/boxScores/NoSpoilersSwitch'
 import { filterMineAppearances, groupAppearances, livePlayersByGame, minePlayersFromRosterDay, myAppearances, playedMinutesByGame } from '../components/boxScores/myPlayerGroups'
@@ -407,7 +407,7 @@ export default function BoxScores() {
               onOpenGame={openFromMyPlayers}
             />
           )}
-          <ScoreboardGameGrid cards={cards} onToggleGame={toggleGame} />
+          <ScoreboardGames key={date} cards={cards} onToggleGame={toggleGame} />
 
           <div id="box-score-game-panel" className="mt-4 scroll-mt-20">
             {selectedId && !boxReady && (boxScore.isLoading || boxScore.isFetching) && <LoadingSpinner />}

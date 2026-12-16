@@ -197,15 +197,49 @@ test('desktop game rows align with the centered first row while mobile keeps one
   await page.goto(`/box-scores?date=${DATE}&ff=mobile`)
   const games = page.getByRole('group', { name: 'Games' })
   const tiles = games.getByRole('button')
+  const guide = page.locator('.bxs-game-guide')
+  const more = guide.getByRole('button', { name: /Swipe for more games/ })
   await expect(tiles).toHaveCount(10)
 
   if (isMobile(page)) {
     expect(await rowCounts(tiles)).toEqual([10])
     expect(await games.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+    await expect(guide.getByText('10 games', { exact: true })).toBeVisible()
+    await expect(more).toBeVisible()
+    const hintBounds = (await more.boundingBox())!
+    const railBounds = (await games.boundingBox())!
+    expect(hintBounds.y + hintBounds.height).toBeLessThanOrEqual(railBounds.y)
+    expect(hintBounds.x).toBeGreaterThan(railBounds.x + railBounds.width / 2)
+
+    await more.tap()
+    await expect.poll(() => games.evaluate(rail => {
+      const bounds = rail.getBoundingClientRect()
+      const next = rail.children[1].getBoundingClientRect()
+      return next.left >= bounds.left && next.right <= bounds.right
+    })).toBe(true)
+    await expect(games.getByRole('button', { pressed: true })).toHaveCount(0)
+    await expect(page).not.toHaveURL(/[?&]game=/)
+
+    await games.evaluate(rail => rail.scrollTo({ left: rail.scrollWidth, behavior: 'instant' }))
+    await expect(more).toHaveCount(0)
+    await expect(guide.getByText('10 games', { exact: true })).toBeVisible()
+    await games.evaluate(rail => rail.scrollTo({ left: 0, behavior: 'instant' }))
+    await expect(more).toBeVisible()
+    await games.evaluate(rail => rail.scrollTo({ left: rail.scrollWidth, behavior: 'instant' }))
+    await page.getByRole('button', { name: 'Next day' }).click()
+    await expect(tiles).toHaveCount(9)
+    await expect(guide.getByText('9 games', { exact: true })).toBeVisible()
+    await expect(more).toBeVisible()
+    await page.getByRole('button', { name: 'Next day' }).click()
+    await expect(tiles).toHaveCount(3)
+    await expect(guide.getByText('3 games', { exact: true })).toBeVisible()
+    await page.setViewportSize({ width: 600, height: 740 })
+    await expect(guide).toHaveCount(0)
     await expectNoHorizontalScroll(page)
     return
   }
 
+  await expect(guide).toHaveCount(0)
   await expectAlignedGameRows(games, [5, 5])
   await page.setViewportSize({ width: 900, height: 800 })
   await expectAlignedGameRows(games, [4, 3, 3])
