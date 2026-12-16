@@ -126,19 +126,52 @@
 
 .drc-pair { padding: 24px 44px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
 
-/* Biggest rise and fall */
-.drc-move { background: var(--drc-panel); border-top: 6px solid var(--drc-up); padding: 18px 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: center; }
+/* Biggest rise and fall. The two blocks of the pair are as tall as the taller
+   one: the title stays at the top of both, so the two read as one row, and
+   what is under it sits in the middle of the room that is left. */
+.drc-move { background: var(--drc-panel); border-top: 6px solid var(--drc-up); padding: 18px 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-items: stretch; }
 .drc-move--down { border-top-color: var(--drc-down); }
 .drc-move-id { display: flex; flex-direction: column; min-width: 0; }
+.drc-move-head { display: flex; align-items: center; gap: 14px; min-height: 26px; }
+.drc-move-body { margin: auto 0; display: flex; flex-direction: column; min-width: 0; }
 .drc-move .drc-kicker { font-size: 18px; color: var(--drc-up); }
 .drc-move--down .drc-kicker { color: var(--drc-down); }
 .drc-move .drc-team { margin-top: 8px; font-size: 36px; line-height: 1.08; }
 .drc-places { margin-top: 4px; font-size: 23px; line-height: 28px; font-weight: 700; }
 .drc-move .drc-empty { margin-top: 10px; }
-.drc-delta { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.drc-delta { align-self: center; display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
 .drc-delta strong { font-family: var(--drc-display); font-weight: 400; font-size: 150px; line-height: 1; color: var(--drc-up); }
 .drc-move--down .drc-delta strong { color: var(--drc-down-fill); }
 .drc-delta span { font-size: 21px; font-weight: 700; letter-spacing: 0.12em; color: var(--drc-mute); }
+/* "−2.5" is twice as wide as "+2", "+10.5" wider still: each a size down, so
+   the categories beside it keep their columns. A half point in a category
+   takes the width it needs, never its neighbor's. */
+.drc-delta--long strong { font-size: 108px; }
+.drc-delta--xlong strong { font-size: 84px; }
+.drc-strip--deltas { grid-auto-columns: minmax(max-content, 1fr); column-gap: 10px; }
+/* Teams tied on the points share the block: a row each under the one figure,
+   with only the categories that moved. Two or three teams are set a size up
+   from four or more, which stand about as tall as one team with its strip. */
+.drc-tied { font-size: 16px; line-height: 1; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; padding: 4px 8px 3px; color: var(--drc-ink); background: var(--drc-up); }
+.drc-move--down .drc-tied { background: var(--drc-down-fill); color: #ffffff; }
+.drc-tie { list-style: none; margin: 8px 0 0; padding: 0; }
+.drc-tie li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; padding: 9px 0 8px; border-top: 2px solid var(--drc-line); }
+.drc-tie li:first-child { border-top: 0; }
+.drc-tie--many li { padding: 7px 0 6px; }
+.drc-tie--stack li { flex-direction: column; align-items: stretch; }
+/* The places a team moved follow its name, and drop under it before the name would break. */
+.drc-tie-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; min-width: 0; }
+.drc-move .drc-tie .drc-team { margin-top: 0; min-width: 0; font-size: 29px; line-height: 1.15; }
+.drc-move .drc-tie--many .drc-team { font-size: 25px; }
+.drc-tie-places { font-size: 20px; line-height: 26px; font-weight: 700; white-space: nowrap; color: var(--drc-paper); }
+.drc-tie-cats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-size: 24px; line-height: 30px; font-weight: 700; white-space: nowrap; }
+.drc-tie-cats b { font-size: 16px; letter-spacing: 0.06em; color: var(--drc-mute); }
+.drc-tie-cats i { font-style: normal; }
+/* "PTS" over "each", so the rows keep the width. */
+.drc-move--shared .drc-delta { align-items: flex-end; text-transform: uppercase; }
+.drc-move--shared .drc-delta span { padding-bottom: 20px; line-height: 1.15; }
+.drc-move--shared .drc-delta--long span { padding-bottom: 14px; }
+.drc-move--shared .drc-delta--xlong span { padding-bottom: 10px; }
 
 /* Lines of the night (dark) and free agents (paper) */
 .drc-panel { background: var(--drc-panel); padding: 20px 20px 8px; display: flex; flex-direction: column; }
