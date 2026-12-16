@@ -134,28 +134,68 @@ function TeamHalf({ side, team, empty }: { side: 'best' | 'worst'; team: RecapTe
   )
 }
 
-function MoveCard({ dir, move, empty }: { dir: 'up' | 'down'; move: RecapMove | null; empty: string }) {
+/** The biggest move of the night. One team has the block to itself, with its
+ * category strip. Teams tied on the points share it: a row each, with only
+ * the categories that moved, under the one figure they have in common. */
+function MoveCard({ dir, moves, empty }: { dir: 'up' | 'down'; moves: RecapMove[]; empty: string }) {
+  const [move] = moves
+  const shared = moves.length > 1
   const places = move ? placesMoved(move.rankDelta) : ''
+  const rows = moves.map(team => ({
+    team,
+    moved: team.rankDelta ? placesMoved(team.rankDelta) : '',
+    categories: team.categories.filter(category => category.delta !== 0),
+  }))
+  // While every team has one category and kept its place, the category follows
+  // the name on its line. Otherwise every row puts the categories under the
+  // name, so the block reads as one list.
+  const stacked = rows.some(row => row.moved || row.categories.length > 1)
+  const figure = move ? signedPoints(move.totalDelta) : ''
+  // "+2" is the figure at full size; "−2.5" and "+10.5" each step down.
+  const figureSize = figure.length >= 5 ? ' drc-delta--xlong' : figure.length > 2 ? ' drc-delta--long' : ''
   return (
-    <div className={`drc-move drc-move--${dir}`}>
+    <div className={`drc-move drc-move--${dir}${shared ? ' drc-move--shared' : ''}`}>
       <div className="drc-move-id">
-        <Kicker icon={dir === 'up' ? 'rise' : 'fall'}>{dir === 'up' ? 'Biggest rise' : 'Biggest fall'}</Kicker>
-        {move ? (
-          <>
-            <div className="drc-team">{move.name}</div>
-            {places && <div className="drc-places">{places}</div>}
-            <Strip
-              signed
-              variant="drc-strip--deltas"
-              stats={move.categories.map(category => ({ label: category.category, value: signedPoints(category.delta) }))}
-            />
-          </>
-        ) : <p className="drc-empty">{empty}</p>}
+        <div className="drc-move-head">
+          <Kicker icon={dir === 'up' ? 'rise' : 'fall'}>{dir === 'up' ? 'Biggest rise' : 'Biggest fall'}</Kicker>
+          {shared && <span className="drc-tied">{moves.length} teams tied</span>}
+        </div>
+        <div className="drc-move-body">
+          {!move ? <p className="drc-empty">{empty}</p> : shared ? (
+            <ul className={`drc-tie${stacked ? ' drc-tie--stack' : ''}${moves.length >= 4 ? ' drc-tie--many' : ''}`}>
+              {rows.map(({ team, moved, categories }) => (
+                <li key={team.teamId}>
+                  <div className="drc-tie-top">
+                    <div className="drc-team">{team.name}</div>
+                    {moved && <span className="drc-tie-places">{moved}</span>}
+                  </div>
+                  <div className="drc-tie-cats">
+                    {categories.map(category => (
+                      <span key={category.category}>
+                        <b>{category.category}</b> <i className={toneClass(category.delta)}>{signedPoints(category.delta)}</i>
+                      </span>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <div className="drc-team">{move.name}</div>
+              {places && <div className="drc-places">{places}</div>}
+              <Strip
+                signed
+                variant="drc-strip--deltas"
+                stats={move.categories.map(category => ({ label: category.category, value: signedPoints(category.delta) }))}
+              />
+            </>
+          )}
+        </div>
       </div>
       {move && (
-        <div className="drc-delta">
-          <strong>{signedPoints(move.totalDelta)}</strong>
-          <span>PTS</span>
+        <div className={`drc-delta${figureSize}`}>
+          <strong>{figure}</strong>
+          <span>PTS{shared && <><br />each</>}</span>
         </div>
       )}
     </div>
@@ -363,8 +403,8 @@ export const DailyRecapShareCard = ({ subtitle, note, teamsLeftOut, offNight, re
         <TeamHalf side="worst" team={recap.worst} empty={recap.best ? 'Only one team started players' : 'No team started a player'} />
       </section>
       <section className="drc-pair">
-        <MoveCard dir="up" move={recap.rise} empty="No team gained points" />
-        <MoveCard dir="down" move={recap.fall} empty="No team lost points" />
+        <MoveCard dir="up" moves={recap.rise} empty="No team gained points" />
+        <MoveCard dir="down" moves={recap.fall} empty="No team lost points" />
       </section>
       <section className="drc-pair">
         <LinesPanel title="Lines of the night" icon="flame" players={recap.lines} empty="No lines yet" markLineup />

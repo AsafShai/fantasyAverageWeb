@@ -135,18 +135,32 @@ describe('pickMoves', () => {
       move(2, 'Up a lot', 4, 3),
       move(3, 'Flat', 0, 0),
       move(4, 'Down', -3, -2),
-      move(5, 'Also down', -3, -1),
+      move(5, 'Down less', -2, -1),
+      move(6, 'Up less', 3, 5),
     ])
-    expect(rise).toMatchObject({ name: 'Up a lot', totalDelta: 4, rankDelta: 3 })
-    expect(fall).toMatchObject({ name: 'Down', totalDelta: -3, rankDelta: -2 })
+    expect(rise[0]).toMatchObject({ name: 'Up a lot', totalDelta: 4, rankDelta: 3 })
+    expect(fall).toMatchObject([{ name: 'Down', totalDelta: -3, rankDelta: -2 }])
+  })
+
+  it('keeps every team tied on the points, the one that moved more places first, then by name', () => {
+    const { rise, fall } = pickMoves([
+      move(1, 'Up a little', 4, 1),
+      move(2, 'Up a lot', 4, 3),
+      move(3, 'Zed', -1, 0),
+      move(4, 'Dropped', -1, -1),
+      move(5, 'Abe', -1, 0),
+      move(6, 'Up less', 3, 5),
+    ])
+    expect(rise.map(team => team.name)).toEqual(['Up a lot', 'Up a little'])
+    expect(fall.map(team => team.name)).toEqual(['Dropped', 'Abe', 'Zed'])
   })
 
   it('is empty when nobody gained or nobody lost', () => {
     expect(pickMoves([move(1, 'Only up', 2, 1)])).toEqual({
-      rise: { teamId: 1, name: 'Only up', totalDelta: 2, rankDelta: 1, categories: [] },
-      fall: null,
+      rise: [{ teamId: 1, name: 'Only up', totalDelta: 2, rankDelta: 1, categories: [] }],
+      fall: [],
     })
-    expect(pickMoves([move(1, 'Flat', 0)])).toEqual({ rise: null, fall: null })
+    expect(pickMoves([move(1, 'Flat', 0)])).toEqual({ rise: [], fall: [] })
   })
 })
 
@@ -333,8 +347,8 @@ describe('buildDailyRecap', () => {
     })
     expect(recap.best?.name).toBe('Beta')
     expect(recap.worst?.name).toBe('Alpha')
-    expect(recap.rise?.name).toBe('Beta')
-    expect(recap.fall?.name).toBe('Alpha')
+    expect(recap.rise[0]?.name).toBe('Beta')
+    expect(recap.fall[0]?.name).toBe('Alpha')
     expect(recap.lines[0].name).toBe('Star')
     expect(recap.started?.name).toBe('Cold')
     expect(recap.boom.shown[0].name).toBe('Boom')
@@ -355,8 +369,8 @@ describe('buildDailyRecap', () => {
     })
     expect(recap.best).toBeNull()
     expect(recap.worst).toBeNull()
-    expect(recap.rise).toBeNull()
-    expect(recap.fall).toBeNull()
+    expect(recap.rise).toEqual([])
+    expect(recap.fall).toEqual([])
     expect(recap.lines).toEqual([])
     expect(recap.freeAgents).toEqual([])
     expect(recap.started).toBeNull()
