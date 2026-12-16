@@ -318,12 +318,21 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await expect(reboundsCell).toHaveAttribute('data-comparison', 'above')
   expect(await reboundsCell.evaluate(cell => getComputedStyle(cell).backgroundColor)).not.toBe(aboveColor)
   if (mobile) {
-    const stacked = await average.locator('.bxs-stat-benchmark').evaluateAll(rows => rows.every(row => {
+    const benchmarkRows = average.locator('.bxs-stat-benchmark')
+    await expect(benchmarkRows).toHaveCount(CATEGORY_LABELS.length * 2)
+    const layoutIssues = await benchmarkRows.evaluateAll(rows => rows.flatMap(row => {
       const label = row.querySelector('span')!.getBoundingClientRect()
       const value = row.querySelector('strong')!.getBoundingClientRect()
-      return label.top < value.top && row.scrollWidth <= row.clientWidth
+      const stacked = label.top < value.top
+      const overflow = row.scrollWidth - row.clientWidth
+      return stacked && overflow <= 0 ? [] : [{
+        category: row.parentElement?.querySelector('dt')?.textContent,
+        benchmark: row.textContent,
+        stacked,
+        overflow,
+      }]
     }))
-    expect(stacked).toBe(true)
+    expect(layoutIssues).toEqual([])
   }
   await comparison.getByRole('button', { name: 'My team' }).click()
   await expect(pointsCell).toHaveAttribute('data-comparison', 'below')
