@@ -109,7 +109,7 @@ test.describe('phone NBA pages', () => {
   test('Box Scores: cards, No spoilers hides scores, game opens under cards', async ({ page }) => {
     await page.goto('/box-scores?ff=mobile')
     await expect(page.getByTestId('mobile-box-scores')).toBeVisible()
-    const cards = page.locator('.mr-nba-gc')
+    const cards = page.getByRole('group', { name: 'Games' }).getByRole('button')
     await expect(cards).toHaveCount(2)
     await expect(cards.first()).toContainText('110')
     await page.getByRole('radio', { name: /No spoilers/ }).click()

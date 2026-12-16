@@ -176,24 +176,6 @@
 .mr-nba-sq { width: 40px; padding: 0; font-size: 18px; }
 .mr-btn:disabled { color: var(--mr-faint); cursor: default; }
 .mr-nba-today { color: var(--mr-primary); }
-.mr-nba-games { display: flex; gap: 10px; overflow-x: auto; margin: 0 -12px; padding: 2px 12px 6px; scroll-snap-type: x proximity; }
-.mr-nba-gc {
-  flex-shrink: 0; width: 156px; scroll-snap-align: start; text-align: left; cursor: pointer;
-  background: var(--mr-card); border: 1px solid transparent; border-radius: 14px; padding: 10px;
-  display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 3px rgba(14, 23, 38, 0.08); color: var(--mr-text);
-}
-.mr-nba-gc[aria-pressed="true"] { border-color: var(--mr-primary-2); box-shadow: 0 0 0 2px var(--mr-primary-soft); }
-.mr-nba-gc:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
-.mr-nba-gc-when { font-size: 11px; font-weight: 600; color: var(--mr-muted); }
-.mr-nba-gc-when.mr-nba-live { color: var(--mr-down); }
-.mr-nba-gc-side { display: flex; align-items: center; gap: 6px; font-size: 14px; }
-.mr-nba-gc-side b { font-weight: 600; }
-.mr-nba-gc-side.mr-nba-won b, .mr-nba-gc-side.mr-nba-won .mr-nba-gc-score { font-weight: 800; }
-.mr-nba-tbar { width: 3px; height: 18px; border-radius: 2px; flex-shrink: 0; }
-.mr-nba-gc-logo { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; }
-.mr-nba-gc-score { margin-left: auto; font-family: var(--mr-font-num); font-variant-numeric: tabular-nums; color: var(--mr-text-2); }
-.mr-nba-gc-mine { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--mr-primary); }
-.mr-nba-gc-mine i { width: 4px; height: 12px; border-radius: 999px; background: var(--mr-primary); }
 .mr-nba-panel { scroll-margin-top: calc(var(--mr-hdr-h) + 8px); min-width: 0; }
 .mr-nba-panel:empty { display: none; }
 
