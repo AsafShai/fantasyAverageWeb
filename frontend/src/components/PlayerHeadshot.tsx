@@ -19,14 +19,15 @@ function TeamBadge({ src, size }: { src: string; size: number }) {
   )
 }
 
-/** Round ESPN headshot for a roster row. A gray circle stands in when the photo is missing.
+/** Round ESPN headshot for a roster row. Optional fallback text fills the circle when the photo is missing.
  * `teamLogo` sits on the bottom-right corner of the photo. */
-export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo, className = '' }: {
+export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo, className = '', fallback }: {
   playerId?: number | string | null
   size?: number
   loading?: 'lazy' | 'eager'
   teamLogo?: string | null
   className?: string
+  fallback?: string
 }) {
   const [failed, setFailed] = useState(false)
   const src = playerId != null && playerId !== '' && !failed ? playerHeadshotUrl(playerId) : null
@@ -36,7 +37,7 @@ export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo
       <span
         className="inline-flex h-full w-full overflow-hidden rounded-full border border-gray-200 bg-gray-100 dark:border-gray-600 dark:bg-gray-700"
       >
-        {src && (
+        {src ? (
           <img
             src={src}
             alt=""
@@ -47,7 +48,7 @@ export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo
             className="h-full w-full object-cover object-top"
             onError={() => setFailed(true)}
           />
-        )}
+        ) : fallback && <span className="m-auto text-[10px] font-semibold text-slate-500 dark:text-slate-200">{fallback}</span>}
       </span>
       {teamLogo && <TeamBadge src={teamLogo} size={badge} />}
     </span>

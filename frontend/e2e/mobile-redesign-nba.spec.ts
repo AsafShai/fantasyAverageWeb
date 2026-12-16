@@ -106,10 +106,11 @@ test.describe('phone NBA pages', () => {
     await expectNoHorizontalScroll(page)
   })
 
-  test('Box Scores: cards, No spoilers hides scores, game opens under cards', async ({ page }) => {
+  test('Box Scores: night leaders above games, spoiler toggle, box score below games', async ({ page }) => {
     await page.goto('/box-scores?ff=mobile')
     await expect(page.getByTestId('mobile-box-scores')).toBeVisible()
-    const cards = page.locator('.mr-nba-gc')
+    const games = page.getByRole('group', { name: 'Games' })
+    const cards = games.getByRole('button')
     await expect(cards).toHaveCount(2)
     await expect(cards.first()).toContainText('110')
     await page.getByRole('radio', { name: /No spoilers/ }).click()
@@ -118,18 +119,17 @@ test.describe('phone NBA pages', () => {
     await page.getByRole('radio', { name: 'Full box' }).click()
     await cards.first().click()
     await expect(page).toHaveURL(/game=g1/)
-    // Same order as prod: cards, Lines of the night, box score, play-by-play last.
-    const lines = page.getByText('Lines of the night', { exact: true })
+    const leaders = page.getByRole('region', { name: 'Night leaders' })
     const panel = page.locator('#mr-nba-box-panel')
-    await expect(lines).toBeVisible()
+    await expect(leaders).toBeVisible()
     const pbp = panel.getByText('Play-by-play', { exact: true })
     await expect(pbp).toBeVisible()
-    const [cardsBox, linesBox, tabsBox, pbpBox] = await Promise.all([
-      cards.last().boundingBox(), lines.boundingBox(), panel.getByRole('tablist', { name: 'Team' }).boundingBox(), pbp.boundingBox(),
+    const [leadersBox, gamesBox, tabsBox, pbpBox] = await Promise.all([
+      leaders.boundingBox(), games.boundingBox(), panel.getByRole('tablist', { name: 'Team' }).boundingBox(), pbp.boundingBox(),
     ])
-    expect(cardsBox!.y).toBeLessThan(linesBox!.y)
-    expect(linesBox!.y).toBeLessThan(tabsBox!.y)
-    expect(tabsBox!.y).toBeLessThan(pbpBox!.y)
+    expect(leadersBox!.y + leadersBox!.height).toBeLessThanOrEqual(gamesBox!.y)
+    expect(gamesBox!.y + gamesBox!.height).toBeLessThanOrEqual(tabsBox!.y)
+    expect(tabsBox!.y + tabsBox!.height).toBeLessThanOrEqual(pbpBox!.y)
     await page.getByRole('button', { name: 'Next day' }).click()
     await expect(page).toHaveURL(/date=2026-10-20/)
     await expectNoHorizontalScroll(page)

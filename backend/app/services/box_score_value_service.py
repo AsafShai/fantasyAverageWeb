@@ -245,6 +245,11 @@ async def slate_values(day: date) -> dict:
                     "fg": player["fg"],
                     "fg3": player["fg3"],
                     "ft": player["ft"],
+                    "usg": player.get("usg", ""),
+                    "oreb": player.get("oreb", ""),
+                    "dreb": player.get("dreb", ""),
+                    "pf": player.get("pf", ""),
+                    "plus_minus": player.get("plus_minus", ""),
                     "stats": category_stats(stat_line(player)),
                 })
 

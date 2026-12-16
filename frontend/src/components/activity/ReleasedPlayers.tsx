@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { LeagueActivity } from '../../types/activity'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { fantasyTeamOptionLabel, myTeamRowClass } from '../../myTeam/display'
-import PlayerNameLink from '../PlayerNameLink'
+import ActivityPlayerLink from './ActivityPlayerLink'
 import { categoryValue, formatCategory, formatDay, stintLine, type StatMode } from '../../utils/leagueActivity'
 import { SELECT_CLASS, StatModeToggle } from './shared'
 import { teamAbbrev, teamLookup } from './teams'
@@ -24,7 +24,7 @@ const ReleasedPlayers = ({ activity, categories, mode, onModeChange }: ReleasedP
     : 'No released players from this team were picked up elsewhere.'
 
   return (
-    <div className="space-y-3 rounded-lg bg-white p-4 shadow-md dark:bg-gray-800">
+    <div className="la-surface space-y-3 p-3 sm:p-4">
       <div>
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Released players who played elsewhere</h2>
         <p className="mt-1 max-w-prose text-sm text-gray-600 dark:text-gray-300">
@@ -51,10 +51,10 @@ const ReleasedPlayers = ({ activity, categories, mode, onModeChange }: ReleasedP
           rows.map(r => (
             <li
               key={`${r.player_id}-${r.released_by}`}
-              className={`rounded-md border border-gray-200 p-2.5 text-sm dark:border-gray-700 ${myTeamRowClass(isMyTeam(r.released_by))}`}
+              className={`rounded-xl border border-gray-200 p-2.5 text-sm dark:border-gray-700 ${myTeamRowClass(isMyTeam(r.released_by))}`}
             >
-              <div className="flex items-baseline justify-between gap-2">
-                <PlayerNameLink name={r.name} playerId={r.player_id} className="-my-1 inline-block py-1 font-semibold text-gray-900 hover:underline dark:text-gray-100" />
+              <div className="flex items-center justify-between gap-2">
+                <ActivityPlayerLink player={r} />
                 <span className="shrink-0 text-xs font-semibold tabular-nums">{r.stint.games_played} GP after</span>
               </div>
               <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-300">
@@ -100,7 +100,7 @@ const ReleasedPlayers = ({ activity, categories, mode, onModeChange }: ReleasedP
                   className={`border-b border-gray-100 dark:border-gray-700 ${myTeamRowClass(isMyTeam(r.released_by))}`}
                 >
                   <td className="px-2 py-1.5 font-semibold whitespace-nowrap">
-                    <PlayerNameLink name={r.name} playerId={r.player_id} className="-my-1 inline-block py-1 text-gray-900 hover:underline dark:text-gray-100" />
+                    <ActivityPlayerLink player={r} size={28} />
                   </td>
                   <td className="px-2 py-1.5 whitespace-nowrap">
                     {teamAbbrev(teams, r.released_by)}{' '}

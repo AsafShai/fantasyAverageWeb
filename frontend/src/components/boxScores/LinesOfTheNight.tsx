@@ -1,19 +1,17 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import PlayerNameLink from '../PlayerNameLink'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { ShareCardButton } from '../share/ShareCardButton'
 import { LinesOfTheNightShareCard } from '../share/LinesOfTheNightShareCard'
 import { FantasyTeamTag, LiveMark, OnCourtMark, ZValue } from './BoxScorePanel'
+import { PlayerStatGrid } from './BoxScoreStats'
 import { ZScoreButton, type ZScoreSource } from './ZScoreBreakdown'
-import { lineSummary } from './linesOfTheNightFormat'
 import type { SlatePlayerValue } from '../../types/boxScore'
+import SlatePanelHeader from './SlatePanelHeader'
 
 const TOP = 5
-
-function shooting(player: SlatePlayerValue): string {
-  return [`${player.fg} FG`, `${player.ft} FT`].join(' · ')
-}
+const TABS = ['lines', 'fa'] as const
 
 type NightTab = 'lines' | 'fa'
 
@@ -51,6 +49,9 @@ export default function LinesOfTheNight({
 }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<NightTab>('lines')
+  const id = useId()
+  const contentId = `${id}-leaders`
+  const panelId = `${id}-tab-panel`
   const lines = players.slice(0, TOP)
   const freeAgents = players.filter(player => player.fantasy_team == null).slice(0, TOP)
   const shown = tab === 'lines' ? lines : freeAgents
@@ -58,35 +59,16 @@ export default function LinesOfTheNight({
   const label = tab === 'fa' ? 'FA of the night' : 'Lines of the night'
 
   return (
-    <section className="mb-4 overflow-hidden rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-white shadow-sm dark:border-amber-500/30 dark:from-amber-950/40 dark:to-gray-900">
-      <div className="flex items-center">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(current => !current)}
-        className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400"
-      >
-        <span className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className="text-lg">🔥</span>
-          <span className="font-semibold text-gray-900 dark:text-gray-100">Lines of the night</span>
-          <span className="hidden truncate text-xs text-gray-500 dark:text-gray-400 sm:inline">
-            {inProgress ? 'So far, across games that have started' : 'Top 5 lines and the top 5 free agents'}
-          </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-          {!open && spoilerGuard && <span>Contains spoilers</span>}
-          <svg
-            className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`}
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />
-          </svg>
-        </span>
-      </button>
-      {open && shown.length > 0 && (
-        <div className="shrink-0 pr-3">
+    <section className="bxs-surface bxs-panel" aria-label="Night leaders">
+      <SlatePanelHeader
+        title="Lines of the night"
+        icon="rank"
+        description={inProgress ? 'Top performances and free agents so far' : 'Top 5 performances and free agents'}
+        open={open}
+        onToggle={() => setOpen(current => !current)}
+        contentId={contentId}
+        spoiler={spoilerGuard}
+        action={open && shown.length > 0 && (
           <ShareCardButton
             title={label}
             contentKey={tab}
@@ -100,92 +82,100 @@ export default function LinesOfTheNight({
               />
             )}
           />
-        </div>
-      )}
+        )}
+      />
+      <div id={contentId} hidden={!open}>
+        {open && (
+          <>
+            <div className="bxs-leaders-toolbar">
+              <div role="tablist" aria-label="Night rankings" className="bxs-segmented">
+                {TABS.map(item => (
+                  <button
+                    key={item}
+                    type="button"
+                    role="tab"
+                    id={`${id}-${item}`}
+                    aria-controls={panelId}
+                    aria-selected={item === tab}
+                    tabIndex={item === tab ? 0 : -1}
+                    onClick={() => setTab(item)}
+                    onKeyDown={event => {
+                      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+                      event.preventDefault()
+                      const next = event.key === 'Home' ? 'lines' : event.key === 'End' ? 'fa' : item === 'lines' ? 'fa' : 'lines'
+                      setTab(next)
+                      document.getElementById(`${id}-${next}`)?.focus()
+                    }}
+                  >
+                    {item === 'fa' ? 'FA of the night' : 'Lines of the night'}
+                  </button>
+                ))}
+              </div>
+              <p className="bxs-meta">{hint}</p>
+            </div>
+            <div id={panelId} role="tabpanel" aria-labelledby={`${id}-${tab}`}>
+              {shown.length > 0 ? (
+                <ol className="bxs-leaders" role="list">
+                  {shown.map((player, index) => (
+                    <RankedLine
+                      key={`${player.game_id}-${player.player_id}`}
+                      player={player}
+                      rank={index + 1}
+                      zSource={zSource}
+                    />
+                  ))}
+                </ol>
+              ) : (
+                <p className="bxs-empty">{tab === 'fa' ? 'No unrostered players on this slate.' : 'No qualifying lines yet.'}</p>
+              )}
+            </div>
+          </>
+        )}
       </div>
-      {open && (
-        <>
-          <div role="tablist" aria-label="Night rankings" className="flex gap-1 border-t border-amber-100 px-3 pt-2 dark:border-gray-800">
-            {(['lines', 'fa'] as const).map(id => {
-              const selected = id === tab
-              const name = id === 'fa' ? 'FA of the night' : 'Lines of the night'
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  id={`night-tab-${id}`}
-                  aria-controls="night-tab-panel"
-                  aria-selected={selected}
-                  onClick={() => setTab(id)}
-                  className={`rounded-t px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                    selected
-                      ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-gray-100'
-                      : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
-                  }`}
-                >
-                  {name}
-                </button>
-              )
-            })}
-          </div>
-          <p className="px-4 pb-2 text-[11px] text-gray-500 dark:text-gray-400">{hint}</p>
-          {shown.length > 0 ? (
-            <ol id="night-tab-panel" role="tabpanel" aria-labelledby={`night-tab-${tab}`} className="divide-y divide-amber-100 border-t border-amber-100 dark:divide-gray-800 dark:border-gray-800">
-              {shown.map((player, index) => (
-                <li key={`${player.game_id}-${player.player_id}`} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-amber-600 dark:text-amber-400">
-                    {index + 1}
-                  </span>
-                  <PlayerHeadshot
-                    playerId={player.player_id}
-                    size={36}
-                    loading="eager"
-                    teamLogo={player.team_abbr ? nbaTeamLogoUrl(player.team_abbr, 64) : player.team_logo || undefined}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <PlayerNameLink
-                        name={player.name}
-                        playerId={player.player_id}
-                        className="truncate text-sm font-semibold text-gray-900 hover:underline dark:text-gray-100"
-                      />
-                      {player.game_status === 'live' && <LiveMark />}
-                      {player.game_status === 'live' && player.on_court && <OnCourtMark />}
-                      <FantasyTeamTag value={player} full />
-                    </div>
-                    <p className="text-xs leading-snug text-gray-600 dark:text-gray-300">
-                      {lineSummary(player)}
-                    </p>
-                    <p className="text-[11px] leading-snug text-gray-400">
-                      {player.team_abbr} {player.is_home ? 'vs' : '@'} {player.opponent_abbr} · {player.min} min · {shooting(player)}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Z</p>
-                    <div className="text-base tabular-nums">
-                      {zSource ? (
-                        <ZScoreButton
-                          z={player.z}
-                          name={player.name}
-                          playerId={player.player_id}
-                          live={player.game_status === 'live'}
-                          stats={player.stats}
-                          source={zSource}
-                        />
-                      ) : <ZValue z={player.z} />}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p id="night-tab-panel" role="tabpanel" aria-labelledby={`night-tab-${tab}`} className="border-t border-amber-100 px-4 py-6 text-center text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
-              No unrostered players on this slate.
-            </p>
-          )}
-        </>
-      )}
     </section>
+  )
+}
+
+function RankedLine({ player, rank, zSource }: {
+  player: SlatePlayerValue
+  rank: number
+  zSource?: ZScoreSource
+}) {
+  const live = player.game_status === 'live'
+  return (
+    <li className="bxs-leader">
+      <span className="bxs-rank" data-first={rank === 1 || undefined}>
+        <span className="sr-only">Rank </span>{rank}
+      </span>
+      <div className="bxs-identity">
+        <PlayerHeadshot
+          playerId={player.player_id}
+          size={36}
+          loading="eager"
+          teamLogo={player.team_abbr ? nbaTeamLogoUrl(player.team_abbr, 64) : player.team_logo || undefined}
+        />
+        <div className="bxs-player-copy">
+          <PlayerNameLink name={player.name} playerId={player.player_id} className="bxs-player-name" />
+          <div className="bxs-player-tags">
+            <span className="bxs-meta">{player.team_abbr} {player.is_home ? 'vs' : '@'} {player.opponent_abbr}</span>
+            <span className="bxs-meta bxs-leader-minutes">{player.min || '—'} min</span>
+            {live && <LiveMark />}
+            {live && player.on_court && <OnCourtMark />}
+            <FantasyTeamTag value={player} full />
+          </div>
+        </div>
+        <div className="bxs-z">
+          <span className="bxs-z-label">Z-score</span>
+          <div className="bxs-z-value">
+            {zSource ? (
+              <ZScoreButton z={player.z} name={player.name} playerId={player.player_id} live={live} stats={player.stats} source={zSource} />
+            ) : <ZValue z={player.z} />}
+          </div>
+        </div>
+      </div>
+      <div className="bxs-leader-stats">
+        <PlayerStatGrid line={player} stats={player.stats} />
+      </div>
+    </li>
   )
 }
