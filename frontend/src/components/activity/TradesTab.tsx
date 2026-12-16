@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
 import type { LeagueActivity } from '../../types/activity'
 import { useMyTeam } from '../../context/MyTeamContext'
-import { fantasyTeamOptionLabel, myTeamRowClass } from '../../myTeam/display'
+import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import { formatDay, type StatMode, type TradeOverrides } from '../../utils/leagueActivity'
+import { MyTeamMark } from '../MyTeamMark'
+import { PlayerHeadshot } from '../PlayerHeadshot'
 import TradeDetail from './TradeDetail'
 import { SELECT_CLASS, SideDot } from './shared'
 import { teamAbbrev, teamLookup } from './teams'
@@ -51,13 +53,13 @@ const TradesTab = ({
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-      <div className="min-w-0 overflow-hidden rounded-lg bg-white shadow-md dark:bg-gray-800">
-        <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 px-3 py-2 text-sm text-gray-700 dark:border-gray-700 dark:text-gray-300">
-          <label className="flex items-center gap-2">
+      <div className="la-surface min-w-0">
+        <div className="flex flex-wrap items-center gap-2 px-3 pt-3 pb-2 text-sm">
+          <label className="flex min-w-0 items-center gap-2">
             Team
             <select
               id="trades-team"
-              className={SELECT_CLASS}
+              className={`${SELECT_CLASS} min-w-0`}
               value={teamId ?? ''}
               onChange={e => setTeamId(e.target.value ? Number(e.target.value) : null)}
             >
@@ -67,31 +69,41 @@ const TradesTab = ({
               ))}
             </select>
           </label>
-          <span className="text-xs text-gray-500 dark:text-gray-400">{list.length} trades</span>
+          <span className="la-meta">{list.length} {list.length === 1 ? 'trade' : 'trades'}</span>
         </div>
-        <ul className="max-h-[22rem] overflow-y-auto lg:max-h-[46rem]">
+        {list.length === 0 && <p className="la-meta px-3 pb-3">No completed trades for this team.</p>}
+        <ul className="max-h-[22rem] space-y-2 overflow-y-auto px-3 pt-1 pb-3 lg:max-h-[46rem]">
           {list.map(t => {
             const mine = t.sides.some(s => isMyTeam(s.team_id))
             const current = t.id === selected?.id
             return (
-              <li key={t.id}>
+              <li key={t.id} data-mine={mine || undefined}>
                 <button
                   type="button"
                   aria-current={current || undefined}
                   onClick={() => pick(t.id)}
-                  className={`block w-full space-y-1 border-b border-gray-100 px-3 py-2.5 text-left text-sm dark:border-gray-700 ${
-                    current ? 'bg-blue-50 dark:bg-blue-950/50' : 'hover:bg-gray-50 dark:hover:bg-gray-700/50'
-                  } ${myTeamRowClass(mine)}`}
+                  className="la-trade-pick"
                 >
-                  <span className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
-                    <span className="tabular-nums">{formatDay(t.date)}</span>
-                    <span>{t.sides.reduce((n, s) => n + s.received.length, 0)} players</span>
+                  <span className="la-meta flex flex-wrap items-center justify-between gap-1">
+                    <time dateTime={t.date} className="tabular-nums">{formatDay(t.date)}</time>
+                    <span aria-hidden="true">→</span>
                   </span>
                   {t.sides.map((s, i) => (
-                    <span key={s.team_id} className="block text-gray-700 dark:text-gray-300">
-                      <SideDot side={i as 0 | 1} />
-                      <b className="text-gray-900 dark:text-gray-100">{teamAbbrev(teams, s.team_id)}</b> got{' '}
-                      {s.received.map(p => p.name).join(', ') || 'nothing'}
+                    <span key={s.team_id} className="grid gap-1">
+                      <span className="text-xs font-semibold">
+                        <SideDot side={(i % 2) as 0 | 1} />
+                        {teamAbbrev(teams, s.team_id)} received<MyTeamMark teamId={s.team_id} />
+                      </span>
+                      <span className="flex items-center gap-2 text-sm wrap-anywhere">
+                        {!!s.received.length && (
+                          <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
+                            {s.received.slice(0, 3).map(p => (
+                              <PlayerHeadshot key={p.player_id} playerId={p.player_id > 0 ? p.player_id : undefined} size={24} />
+                            ))}
+                          </span>
+                        )}
+                        {s.received.map(p => p.name).join(', ') || 'No players'}
+                      </span>
                     </span>
                   ))}
                 </button>

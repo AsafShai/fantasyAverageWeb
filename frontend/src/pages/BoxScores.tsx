@@ -4,6 +4,7 @@ import BoxScorePanel from '../components/boxScores/BoxScorePanel'
 import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import LinesOfTheNight from '../components/boxScores/LinesOfTheNight'
 import MyPlayers from '../components/boxScores/MyPlayers'
+import { ScoreboardGames } from '../components/boxScores/ScoreboardGameTile'
 import FantasyLineupLegend from '../components/boxScores/FantasyLineupLegend'
 import NoSpoilersSwitch from '../components/boxScores/NoSpoilersSwitch'
 import { filterMineAppearances, groupAppearances, livePlayersByGame, minePlayersFromRosterDay, myAppearances, playedMinutesByGame } from '../components/boxScores/myPlayerGroups'
@@ -11,13 +12,12 @@ import { mineCount, rosterSide } from '../components/boxScores/pregameRoster'
 import { nbaTeamId } from '../components/boxScores/proTeam'
 import { slatePlayerValues, slateReferencePool } from '../components/boxScores/slateValues'
 import type { ZScoreSource } from '../components/boxScores/ZScoreBreakdown'
-import { gameClockLabel } from '../components/boxScores/tipTime'
 import ErrorMessage from '../components/ErrorMessage'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { useMyTeam } from '../context/MyTeamContext'
 import { usePersistedState } from '../hooks/usePersistedState'
 import { useGetAllPlayersQuery, useGetBoxScoreboardQuery, useGetBoxSlateValuesQuery, useGetGameBoxScoreQuery, useGetInjuryBadgesQuery, useGetNbaSeasonWindowQuery, useGetNbaTeamDepthChartQuery, useGetTeamRosterDayQuery, useGetTeamsListQuery } from '../store/api/fantasyApi'
-import type { BoxScoreGame, BoxTeamSide, SlatePlayerValue } from '../types/boxScore'
+import type { BoxScoreGame, SlatePlayerValue } from '../types/boxScore'
 import { getErrorMessage } from '../utils/errorMessage'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileBoxScores from '../mobile/nba/MobileBoxScores'
@@ -59,73 +59,6 @@ function valuesPoll(games: BoxScoreGame[] | undefined, date: string, valuesCompl
   if (games.some(game => game.status === 'live')) return 120_000
   if (date === nbaSlateToday() && (valuesComplete === false || games.some(game => game.status === 'scheduled'))) return 120_000
   return 0
-}
-
-function teamColor(color: string): string | undefined {
-  return /^[0-9A-Fa-f]{6}$/.test(color) ? `#${color}` : undefined
-}
-
-function GameCard({
-  game,
-  selected,
-  hideScores,
-  mineCount,
-  onSelect,
-}: {
-  game: BoxScoreGame
-  selected: boolean
-  hideScores: boolean
-  mineCount: number | null
-  onSelect: () => void
-}) {
-  const hide = hideScores && game.status !== 'scheduled'
-  const live = game.status === 'live'
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-pressed={selected}
-      className={`w-44 shrink-0 snap-start rounded-xl border bg-white p-3 text-left shadow-sm transition-colors sm:w-auto ${
-        selected
-          ? 'border-blue-500 ring-2 ring-blue-500/30 dark:bg-gray-900'
-          : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:hover:border-gray-500'
-      }`}
-    >
-      <p className={`mb-2 text-[11px] font-semibold uppercase tracking-wide ${live ? 'text-rose-600' : 'text-gray-400'}`}>
-        {gameClockLabel(game.status, game.status_detail, game.start_time, hide)}
-      </p>
-      <SideRow team={game.away} hide={hide} />
-      <SideRow team={game.home} hide={hide} />
-      {mineCount != null && mineCount > 0 && (
-        <span className="mt-2 flex items-center gap-2 text-[11px] font-semibold normal-case tracking-normal text-blue-700 dark:text-blue-300">
-          <span aria-hidden="true" className="h-3 w-1 shrink-0 rounded-full bg-blue-600" />
-          {mineCount} from your team
-        </span>
-      )}
-    </button>
-  )
-}
-
-function SideRow({ team, hide }: { team: BoxTeamSide; hide: boolean }) {
-  const accent = teamColor(team.color)
-  return (
-    <span className="mt-1 flex items-center gap-2">
-      <span className="h-5 w-1 shrink-0 rounded-full" style={{ backgroundColor: accent ?? '#d1d5db' }} />
-      {team.logo
-        ? <img src={team.logo} alt="" className="h-5 w-5 object-contain" />
-        : <span className="h-5 w-5" />}
-      <span className={`min-w-0 flex-1 truncate text-sm ${team.winner && !hide ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-200'}`}>
-        {team.abbreviation}
-      </span>
-      <span className={`w-8 text-right text-sm tabular-nums ${team.winner && !hide ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-500'}`}>
-        {hide ? (
-          <span aria-label="Score hidden" title="Hidden while No spoilers is on">–</span>
-        ) : team.score == null ? (
-          <span className="text-gray-300 dark:text-gray-600">–</span>
-        ) : team.score}
-      </span>
-    </span>
-  )
 }
 
 export default function BoxScores() {
@@ -292,11 +225,20 @@ export default function BoxScores() {
     selectGame(id)
   }
 
+  function openFromMyPlayers(id: string) {
+    selectGame(id)
+    const panelId = mobileRedesign ? 'mr-nba-box-panel' : 'box-score-game-panel'
+    requestAnimationFrame(() => document.getElementById(panelId)?.scrollIntoView?.({ block: 'start' }))
+  }
+
+  const cards = games?.map(game => ({
+    game,
+    selected: game.game_id === selectedId,
+    hideScores: noSpoilers && !revealed.includes(game.game_id),
+    mineCount: slateRoster ? mineCount(game, slateRoster, outIds, playedByGame, liveByGame) : null,
+  }))
+
   if (mobileRedesign) {
-    const openFromMyPlayers = (id: string) => {
-      selectGame(id)
-      requestAnimationFrame(() => document.getElementById('mr-nba-box-panel')?.scrollIntoView({ block: 'start' }))
-    }
     return (
       <MobileBoxScores
         noSpoilers={noSpoilers}
@@ -324,12 +266,7 @@ export default function BoxScores() {
             )}
           </>
         }
-        cards={games ? games.map(game => ({
-          game,
-          selected: game.game_id === selectedId,
-          hideScores: noSpoilers && !revealed.includes(game.game_id),
-          mineCount: slateRoster ? mineCount(game, slateRoster, outIds, playedByGame, liveByGame) : null,
-        })) : null}
+        cards={cards ?? null}
         onToggleGame={toggleGame}
         panel={
           <div id="mr-nba-box-panel" className="mr-nba-panel">
@@ -373,7 +310,6 @@ export default function BoxScores() {
                 spoilerGuard={noSpoilers}
                 fantasyPlayers={fantasyPlayers}
                 playerValues={valueMap}
-                leagueCategories={values?.categories}
                 slateComplete={values?.complete}
                 zSource={zSource}
                 onOpenGame={openFromMyPlayers}
@@ -446,7 +382,7 @@ export default function BoxScores() {
         </div>
       )}
 
-      {games && games.length > 0 && (
+      {cards && cards.length > 0 && (
         <>
           {ranked.length > 0 && (
             <LinesOfTheNight
@@ -455,7 +391,7 @@ export default function BoxScores() {
               spoilerGuard={noSpoilers}
               inProgress={!values?.complete}
               dateLabel={formatSlateLabel(date)}
-              games={games.length}
+              games={cards.length}
               zSource={zSource}
             />
           )}
@@ -466,26 +402,14 @@ export default function BoxScores() {
               spoilerGuard={noSpoilers}
               fantasyPlayers={fantasyPlayers}
               playerValues={valueMap}
-              leagueCategories={values?.categories}
               slateComplete={values?.complete}
               zSource={zSource}
-              onOpenGame={selectGame}
+              onOpenGame={openFromMyPlayers}
             />
           )}
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 snap-x sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3 xl:grid-cols-4">
-            {games.map(game => (
-              <GameCard
-                key={game.game_id}
-                game={game}
-                selected={game.game_id === selectedId}
-                hideScores={noSpoilers && !revealed.includes(game.game_id)}
-                mineCount={slateRoster ? mineCount(game, slateRoster, outIds, playedByGame, liveByGame) : null}
-                onSelect={() => toggleGame(game.game_id)}
-              />
-            ))}
-          </div>
+          <ScoreboardGames key={date} cards={cards} onToggleGame={toggleGame} />
 
-          <div className="mt-4">
+          <div id="box-score-game-panel" className="mt-4 scroll-mt-20">
             {selectedId && !boxReady && (boxScore.isLoading || boxScore.isFetching) && <LoadingSpinner />}
             {boxScore.isError && <ErrorMessage message={getErrorMessage(boxScore.error, 'Could not load this box score')} />}
             {boxReady && (

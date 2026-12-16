@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clusterByGame, filterMineAppearances, filterMyGroups, groupAppearances, isFantasyActiveLineup, minePlayersFromRosterDay, myAppearances, myLine, mySlateCategoryTotals, mySlateTotals, playedMinutesByGame } from '../myPlayerGroups'
+import { clusterByGame, filterMineAppearances, filterMyGroups, groupAppearances, isFantasyActiveLineup, minePlayersFromRosterDay, myAppearances, myLine, mySlateCategoryTotals, playedMinutesByGame } from '../myPlayerGroups'
 import type { BoxScoreGame, GameBoxScore, SlatePlayerValue, SlateLine, SlateValues } from '../../../types/boxScore'
 
 function slateValue(stats: Record<string, number>): SlatePlayerValue {
@@ -151,32 +151,34 @@ describe('myLine', () => {
   })
 })
 
-describe('mySlateTotals', () => {
-  it('sums counting stats for players who played', () => {
-    const rows = myAppearances([player('LeBron James', 'LAL', 23), player('Bench', 'LAL', 99)], [lakers])
-    const values = new Map<string, SlatePlayerValue>([
-      ['23', slateValue({ MIN: 30, PTS: 25, REB: 8, AST: 5, STL: 1, BLK: 0, TO: 2, '3PM': 3, '3PA': 7, FGM: 10, FGA: 18, FTM: 2, FTA: 2, OREB: 1, DREB: 7, PF: 2 })],
-      ['99', slateValue({ MIN: 0, PTS: 0 })],
-    ])
-    const totals = mySlateTotals(rows, values)
-    expect(totals).toMatchObject({ players: 1, min: 30, pts: 25, reb: 8, ast: 5, threePm: 3, fg3a: 7, fgm: 10, fga: 18 })
-  })
-})
-
 describe('mySlateCategoryTotals', () => {
-  it('sums counting categories and blends percentage categories from makes/attempts', () => {
-    const rows = myAppearances([player('LeBron James', 'LAL', 23), player('Buddy', 'LAL', 24)], [lakers])
+  it('sums and averages stats for players who played, with weighted totals and per-shooter averages for percentages', () => {
+    const rows = myAppearances([
+      player('LeBron James', 'LAL', 23), player('Buddy', 'LAL', 24),
+      player('Brief appearance', 'LAL', 25), player('Did not play', 'LAL', 26),
+    ], [lakers])
     const values = new Map<string, SlatePlayerValue>([
       ['23', slateValue({ MIN: 30, PTS: 20, REB: 5, FGM: 8, FGA: 16, FTM: 4, FTA: 5 })],
-      ['24', slateValue({ MIN: 20, PTS: 10, REB: 3, FGM: 4, FGA: 8, FTM: 1, FTA: 1 })],
+      ['24', slateValue({ MIN: 20, PTS: 10, REB: 3, FGM: 6, FGA: 8, FTM: 1, FTA: 1 })],
+      ['25', { ...slateValue({ MIN: 0, PTS: 0 }), played_seconds: 6 }],
+      ['26', slateValue({ MIN: 0, PTS: 0 })],
     ])
-    const cats = ['PTS', 'REB', 'FG%', 'FT%'] as const
-    const totals = mySlateCategoryTotals(rows, values, [...cats])
-    expect(totals).toMatchObject({ players: 2, min: 50, categories: { PTS: 30, REB: 8 } })
-    expect(totals?.categories['FG%']).toBeCloseTo(12 / 24)
+    const totals = mySlateCategoryTotals(rows, values, ['PTS', 'REB', 'FG%', 'FT%'])
+    expect(totals).toMatchObject({ players: 3, categories: { PTS: 30, REB: 8 }, averages: { PTS: 10, REB: 8 / 3 } })
+    expect(totals?.categories['FG%']).toBeCloseTo(14 / 24)
     expect(totals?.categories['FT%']).toBeCloseTo(5 / 6)
-    expect(totals?.shooting['FG%']).toEqual({ made: 12, att: 24 })
+    expect(totals?.averages['FG%']).toBeCloseTo((0.5 + 0.75) / 2)
+    expect(totals?.averages['FT%']).toBeCloseTo((0.8 + 1) / 2)
+    expect(totals?.shooting['FG%']).toEqual({ made: 14, att: 24 })
     expect(totals?.shooting['FT%']).toEqual({ made: 5, att: 6 })
+  })
+
+  it('leaves a shooting average unavailable with no attempts', () => {
+    const rows = myAppearances([player('No shots', 'LAL', 23)], [lakers])
+    const values = new Map([['23', slateValue({ MIN: 30, FGM: 0, FGA: 0, PTS: 0 })]])
+    expect(mySlateCategoryTotals(rows, values, ['PTS', 'FG%'])).toMatchObject({
+      players: 1, averages: { PTS: 0, 'FG%': null }, shooting: { 'FG%': { made: 0, att: 0 } },
+    })
   })
 })
 

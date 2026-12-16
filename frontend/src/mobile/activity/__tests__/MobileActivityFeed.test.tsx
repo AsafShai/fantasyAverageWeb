@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../../test/helpers'
@@ -23,30 +23,51 @@ const ACTIVITY = {
 describe('MobileActivityFeed', () => {
   it('groups moves by day with counts, kind badges and trade sides', () => {
     renderWithProviders(<MobileActivityFeed activity={ACTIVITY} />, { route: '/activity' })
-    expect(screen.getByText('3 moves · 1 adds · 0 drops · 1 waiver claims · 1 trades')).toBeInTheDocument()
-    const list = screen.getByRole('list', { name: 'Moves' })
-    expect(within(list).getByText('Fri, Nov 6')).toBeInTheDocument()
-    expect(within(list).getByText('Thu, Nov 5')).toBeInTheDocument()
+    expect(screen.getByText('3 moves · 1 add · 0 drops · 1 waiver claim · 1 trade')).toBeInTheDocument()
+    const list = screen.getByRole('region', { name: 'Moves' })
+    expect(within(list).getByRole('heading', { name: 'Fri, Nov 6, 2026' })).toBeInTheDocument()
+    expect(within(list).getByRole('heading', { name: 'Thu, Nov 5, 2026' })).toBeInTheDocument()
     expect(within(list).getByText('Added')).toBeInTheDocument()
     expect(within(list).getByText('Waiver claim')).toBeInTheDocument()
-    expect(within(list).getByRole('link', { name: 'Trade' })).toHaveAttribute('href', '/activity?tab=trades&trade=t1')
-    expect(within(list).getByText('LA ⇄ DOR')).toBeInTheDocument()
-    expect(within(list).getByRole('link', { name: 'Terrence Shannon Jr.' })).toHaveAttribute('href', '/activity?player=1')
+    expect(within(list).getByRole('link', { name: 'View trade' })).toHaveAttribute('href', '/activity?tab=trades&trade=t1')
+    expect(within(list).getByRole('group', { name: 'DORELIT received' })).toHaveTextContent('Charles Bassey')
+    const added = within(list).getByRole('group', { name: 'Added' })
+    const link = within(added).getByRole('link', { name: 'Terrence Shannon Jr.' })
+    expect(link).toHaveAttribute('href', '/activity?player=1')
+    const portrait = link.querySelector('img')!
+    expect(portrait).toHaveAttribute('src', expect.stringContaining('/1.png'))
+    expect(portrait).toHaveAttribute('alt', '')
+    fireEvent.error(portrait)
+    expect(link.querySelector('img')).toBeNull()
+    expect(link).toHaveAccessibleName('Terrence Shannon Jr.')
+    expect(within(list).getAllByRole('group', { name: 'Released' })[0]).toHaveTextContent('Collin Gillespie')
+  })
+
+  it('distinguishes trade-related releases from regular drops', () => {
+    const base = { ...ACTIVITY.moves[0], added: [] }
+    renderWithProviders(<MobileActivityFeed activity={{
+      ...ACTIVITY,
+      moves: [{ ...base, kind: 'drop' }, { ...base, id: 'trade-drop', kind: 'trade_drop' }],
+    }} />, { route: '/activity' })
+    const timeline = screen.getByRole('region', { name: 'Moves' })
+    expect(within(timeline).getByText('Drop')).toBeInTheDocument()
+    expect(within(timeline).getByText('Trade-related drop')).toBeInTheDocument()
+    expect(within(timeline).getAllByRole('group', { name: 'Released' })).toHaveLength(2)
   })
 
   it('Team and Type are bottom-sheet pickers', async () => {
     renderWithProviders(<MobileActivityFeed activity={ACTIVITY} />, { route: '/activity' })
     await userEvent.click(screen.getByRole('button', { name: 'Type: All moves' }))
     await userEvent.click(screen.getByRole('option', { name: 'Trades' }))
-    const list = screen.getByRole('list', { name: 'Moves' })
+    const list = screen.getByRole('region', { name: 'Moves' })
     expect(within(list).queryByText('Added')).toBeNull()
-    expect(within(list).getByText('LA ⇄ DOR')).toBeInTheDocument()
+    expect(within(list).getByRole('group', { name: 'DORELIT received' })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Type: Trades' }))
     await userEvent.click(screen.getByRole('option', { name: 'All moves' }))
     await userEvent.click(screen.getByRole('button', { name: 'Team: All teams' }))
     await userEvent.click(screen.getByRole('option', { name: 'DORELIT' }))
-    expect(screen.getByText('2 moves · 0 adds · 0 drops · 1 waiver claims · 1 trades')).toBeInTheDocument()
+    expect(screen.getByText('2 moves · 0 adds · 0 drops · 1 waiver claim · 1 trade')).toBeInTheDocument()
   })
 
   it('date range narrows the feed and says when nothing matches', async () => {

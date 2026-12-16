@@ -106,6 +106,7 @@ class DraftPick(BaseModel):
     team_id: int
     team_name: str
     player_name: str
+    player_id: Optional[int] = None
 
 class DraftReport(BaseModel):
     picks: List[DraftPick]

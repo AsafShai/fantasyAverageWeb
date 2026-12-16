@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildScoredPicks, buildTeamDiffRanking, buildTeamGrades, topSteals, topBusts } from '../draftReport'
+import { buildDraftBoard, buildScoredPicks, buildTeamDiffRanking, buildTeamGrades, topSteals, topBusts } from '../draftReport'
 import { computePlayerRankings, DEFAULT_CATEGORIES, type RankingCategory } from '../playerRankings'
 import type { Player, DraftPick } from '../../types/api'
 
@@ -47,6 +47,16 @@ function fillerPool(n: number, teamId = 2): Player[] {
 }
 
 describe('buildScoredPicks', () => {
+  it('uses the draft player ID, with a season pool fallback for cached draft responses', () => {
+    const [old, current] = buildScoredPicks(
+      [makePick({ pick: 1, player_name: 'Inactive' }), { ...makePick({ pick: 2, player_name: 'Missing from pool' }), player_id: 456 }],
+      [{ ...makePlayer({ name: 'Inactive', gp: 0 }), player_id: 123 }],
+      'per_game',
+    )
+    expect([old.player_id, current.player_id]).toEqual([123, 456])
+    expect([old.badge, current.badge]).toEqual(['DNP', 'DNP'])
+  })
+
   it('ranks a standout early pick as a steal when picked late', () => {
     const star = makePlayer({ name: 'Star', pts: 40, gp: 70 })
     const picks = [makePick({ pick: 150, player_name: 'Star' })]
@@ -191,6 +201,21 @@ describe('buildScoredPicks', () => {
 
     expect(scored.find(p => p.player_name === 'Careful')!.valueRank).toBe(1)
     expect(scored.find(p => p.player_name === 'Careless')!.valueRank).toBe(2)
+  })
+})
+
+describe('buildDraftBoard', () => {
+  it('keeps teams that first pick after round one and multiple picks within one cell', () => {
+    const picks = buildScoredPicks([
+      makePick({ pick: 4, round: 2, team_id: 3, player_name: 'C' }),
+      makePick({ pick: 2, round: 1, team_id: 1, player_name: 'B' }),
+      makePick({ pick: 1, round: 1, team_id: 1, player_name: 'A' }),
+    ], [], 'per_game')
+    const board = buildDraftBoard(picks)
+    expect(board.teams.map(t => t.team_id)).toEqual([1, 3])
+    expect(board.rounds.map(r => r.number)).toEqual([1, 2])
+    expect(board.rounds[0].picksByTeam.get(1)?.map(p => p.pick)).toEqual([1, 2])
+    expect(board.rounds[0].picksByTeam.has(3)).toBe(false)
   })
 })
 

@@ -12,7 +12,7 @@ def _player(pid, name, minutes="30", pts="10", fg="4-8", fg3="1-3", ft="1-2", re
     return {
         "player_id": pid, "name": name, "position": "G", "ejected": False,
         "min": minutes, "pts": pts, "fg": fg, "fg3": fg3, "ft": ft, "reb": reb, "ast": ast,
-        "tov": tov, "stl": stl, "blk": blk, "oreb": "1", "dreb": "4", "pf": "2", "plus_minus": "+3",
+        "tov": tov, "stl": stl, "blk": blk, "oreb": "1", "dreb": "4", "pf": "2", "plus_minus": "+3", "usg": "28.1%",
     }
 
 
@@ -66,6 +66,7 @@ async def test_slate_values_tags_owner_on_that_night_and_free_agents():
     assert [luka["name"], bench["name"], quiet["name"]] == ["Luka", "Bench Guy", "Quiet"]
     assert "z" not in luka
     assert luka["stats"]["PTS"] == 52 and quiet["stats"]["MIN"] == 0
+    assert [luka[key] for key in ("usg", "oreb", "dreb", "pf", "plus_minus")] == ["28.1%", "1", "4", "2", "+3"]
     assert quiet["played_seconds"] == 1.5
     assert luka["fantasy_team"] == "TTP" and luka["fantasy_team_name"] == "Trust the process"
     assert luka["lineup_slot"] == "PG" and luka["started"] is True

@@ -28,8 +28,10 @@ export interface FaReportRow {
 
 export const FA_REPORT_STATUS_ON_TEAM = 'Still on team'
 export const FA_REPORT_STATUS_FREE_AGENT = 'Free Agent'
+export const FA_REPORT_STATUS_WAIVERS = 'Waivers'
 
-export function faReportCurrentStatus(row: FaReportRow): string {
+export function faReportCurrentStatus(row: FaReportRow) {
+  if (row.fantasy_status === 'WAIVERS') return FA_REPORT_STATUS_WAIVERS
   return row.fantasy_status === 'ONTEAM' && row.fantasy_team_id !== 0
     ? FA_REPORT_STATUS_ON_TEAM
     : FA_REPORT_STATUS_FREE_AGENT

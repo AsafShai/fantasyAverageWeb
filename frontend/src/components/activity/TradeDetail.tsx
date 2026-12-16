@@ -1,5 +1,4 @@
 import type { Trade } from '../../types/activity'
-import PlayerNameLink from '../PlayerNameLink'
 import { MyTeamMark } from '../MyTeamMark'
 import {
   OPEN_SPOT_KEY,
@@ -23,6 +22,9 @@ import {
   type TradeOverrides,
 } from '../../utils/leagueActivity'
 import InfoTip from '../InfoTip'
+import ActivityPlayerLink from './ActivityPlayerLink'
+import TransactionBadge from './TransactionBadge'
+import TransactionPackage from './TransactionPackage'
 import { Pill, SIDE_BAR, SIDE_PANEL, SideDot, StatModeToggle, ValueChips } from './shared'
 import { VALUE_EXPLAINER, VALUE_LEGEND, rankTone, signedZ, valueTitle } from './stintValue'
 import { teamAbbrev, teamName, type TeamLookup } from './teams'
@@ -129,11 +131,17 @@ const TradeDetail = ({
 
   return (
     <div className="min-w-0 space-y-4">
-      <section className="space-y-4 rounded-lg bg-white p-4 shadow-md dark:bg-gray-800">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-            {teamAbbrev(teams, sides[0])} ⇄ {teamAbbrev(teams, sides[1])} · {formatDay(trade.date)}
-          </h2>
+      <section className="la-surface space-y-4 p-3 sm:p-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <TransactionBadge kind="trade" />
+              <time className="la-meta" dateTime={trade.date}>{formatDay(trade.date)}</time>
+            </div>
+            <h2 className="mt-1 text-lg font-bold wrap-anywhere">
+              {teamAbbrev(teams, sides[0])} ⇄ {teamAbbrev(teams, sides[1])}
+            </h2>
+          </div>
           <div className="flex flex-wrap gap-2">
             {sides.map(teamId => (
               <button
@@ -149,9 +157,7 @@ const TradeDetail = ({
         </div>
 
         {trade.released_for_trade.length > 0 && (
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Roster spot made by releasing {trade.released_for_trade.map(p => p.name).join(', ')} when the trade went through.
-          </p>
+          <TransactionPackage label="Released to make roster space" players={trade.released_for_trade} tone="drop" />
         )}
 
         {changes > 0 && (
@@ -188,11 +194,8 @@ const TradeDetail = ({
                       row.openSpot ? 'border border-dashed border-gray-400 dark:border-gray-500' : 'bg-white dark:bg-gray-800'
                     } ${row.counted ? '' : 'opacity-60'}`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-semibold text-gray-900 dark:text-gray-100">
-                        {row.openSpot && 'Open roster spot: '}
-                        <PlayerNameLink name={s.name} playerId={s.player_id} className="-my-1 inline-block py-1 hover:underline" />
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <ActivityPlayerLink player={s} prefix={row.openSpot ? 'Open roster spot:' : undefined} />
                       <label htmlFor={id} className="-m-1.5 flex shrink-0 cursor-pointer items-center gap-1.5 rounded p-1.5 text-xs text-gray-600 dark:text-gray-300">
                         <input
                           id={id}
@@ -232,7 +235,7 @@ const TradeDetail = ({
         )}
       </section>
 
-      <section className="space-y-3 rounded-lg bg-white p-4 shadow-md dark:bg-gray-800">
+      <section className="la-surface space-y-3 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-semibold text-gray-900 dark:text-gray-100">What each side got</h3>
           <StatModeToggle mode={mode} onChange={onModeChange} />

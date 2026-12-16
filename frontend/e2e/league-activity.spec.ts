@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { test, expect, isMobile, expectNoHorizontalScroll } from './support/test'
 import { fixture } from './support/mockApi'
 
@@ -19,23 +19,65 @@ test.beforeEach(async ({ page }) => {
 const tableRow = (page: Page, cat: string) =>
   page.getByRole('row').filter({ has: page.getByRole('cell', { name: cat, exact: true }) })
 
+async function expectPackageLayout(first: Locator, second: Locator, stacked = false) {
+  const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()])
+  expect(a).not.toBeNull()
+  expect(b).not.toBeNull()
+  if (stacked) {
+    expect(b!.y).toBeGreaterThan(a!.y)
+  } else {
+    expect(b!.y).toBe(a!.y)
+    expect(b!.x).toBeGreaterThan(a!.x)
+  }
+}
+
 test('Activity feed lists moves, highlights my team and filters by type', async ({ page }) => {
-  await page.goto('/activity')
+  const phone = isMobile(page)
+  await page.goto(phone ? '/activity?ff=mobile' : '/activity')
   await expect(page.getByRole('heading', { level: 1, name: 'League Activity' })).toBeVisible()
   const { moves } = fixture<{ moves: { kind: string }[] }>('league-activity')
   const trades = moves.filter((m) => m.kind === 'trade').length
   await expect(page.getByText(new RegExp(`^${moves.length} moves · .* ${trades} trades$`))).toBeVisible()
   await expect(page.locator('li[data-mine]').first()).toBeVisible()
+  const feed = page.getByRole('region', { name: 'Moves' })
+  const swap = feed.getByRole('listitem')
+    .filter({ has: page.getByRole('group', { name: 'Added', exact: true }) })
+    .filter({ has: page.getByRole('group', { name: 'Released', exact: true }) }).first()
+  const added = swap.getByRole('group', { name: 'Added', exact: true })
+  const released = swap.getByRole('group', { name: 'Released', exact: true })
+  await expect(added.locator('svg[aria-hidden="true"]')).toBeVisible()
+  await expect(released.locator('svg[aria-hidden="true"]')).toBeVisible()
+  await expectPackageLayout(added, released)
 
-  await page.getByLabel('Type').selectOption('trade')
+  if (phone) {
+    await page.getByRole('button', { name: 'Type: All moves' }).click()
+    await page.getByRole('option', { name: 'Trades' }).click()
+  } else {
+    await page.getByLabel('Type').selectOption('trade')
+  }
   await expect(page.getByText(/^Added$/)).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Trade' }).first()).toBeVisible()
+  const trade = feed.getByRole('listitem').filter({
+    has: page.getByRole('link', { name: 'View trade' }).and(page.locator(`[href$="${MAR17}"]`)),
+  })
+  const sides = trade.getByRole('group', { name: /received/ })
+  await expect(sides).toHaveCount(2)
+  await expect(sides.nth(0).getByRole('link', { name: 'Bam Adebayo' })).toBeVisible()
+  await expect(sides.nth(1).getByRole('link', { name: 'Evan Mobley' })).toBeVisible()
+  await expectPackageLayout(sides.nth(0), sides.nth(1))
+  if (phone) {
+    await page.setViewportSize({ width: 320, height: 664 })
+    await expectPackageLayout(sides.nth(0), sides.nth(1), true)
+  }
   await expectNoHorizontalScroll(page)
+
+  await trade.getByRole('link', { name: 'View trade' }).click()
+  await expect(page).toHaveURL(new RegExp(`tab=trades&trade=${MAR17}$`))
+  await expect(page.getByRole('heading', { name: 'ASAF ⇄ DOR' })).toBeVisible()
 })
 
 test('Trades: GP per side, leaving a player out, per-game and the open spot', async ({ page }) => {
   await page.goto(`/activity?tab=trades&trade=${MAR17}`)
-  await expect(page.getByRole('heading', { name: 'ASAF ⇄ DOR · Mar 17' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'ASAF ⇄ DOR' })).toBeVisible()
 
   const gp = tableRow(page, 'GP').getByRole('cell')
   await expect(gp.nth(1)).toHaveText('18') // Adebayo 13 + Collins 5
@@ -60,8 +102,8 @@ test('Trades: GP per side, leaving a player out, per-game and the open spot', as
 
 test('Trades: picking a trade brings its detail into view', async ({ page }) => {
   await page.goto('/activity?tab=trades')
-  await page.getByRole('button', { name: /ASAF got Bam Adebayo, John Collins/ }).click()
-  const heading = page.getByRole('heading', { name: 'ASAF ⇄ DOR · Mar 17' })
+  await page.getByRole('button', { name: /ASAF received (My Team )?Bam Adebayo, John Collins/i }).click()
+  const heading = page.getByRole('heading', { name: 'ASAF ⇄ DOR' })
   await expect(heading).toBeVisible()
   await expect(heading).toBeInViewport()
 })
