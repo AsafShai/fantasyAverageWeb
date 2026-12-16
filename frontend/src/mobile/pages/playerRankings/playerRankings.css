@@ -204,7 +204,6 @@
 .mr-pr-up { color: var(--mr-up); }
 .mr-pr-down { color: var(--mr-down); }
 .mr-pr-punted { color: var(--mr-faint); opacity: 0.6; }
-.mr-pr-empty { text-align: center; color: var(--mr-muted); padding: 40px 8px; margin: 0; font-size: 14px; }
 .mr-pr-explain { display: flex; flex-direction: column; gap: 6px; font-size: 13px; margin-top: -6px; }
 .mr-pr-explain code { font-size: 12px; color: var(--mr-muted); }
 

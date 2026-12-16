@@ -165,6 +165,12 @@ export interface SlateLine {
   fg: string
   fg3: string
   ft: string
+  /** Full box-score display fields; absent on older slate responses. */
+  usg?: string
+  oreb?: string
+  dreb?: string
+  pf?: string
+  plus_minus?: string
   /** The line's value per category code (PTS, FG%, TO, ...) plus MIN. */
   stats: Record<string, number>
   /** Fantasy team abbreviation on the night of the game; null = free agent. */
