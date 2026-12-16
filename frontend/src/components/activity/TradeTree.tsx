@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { LeagueActivity } from '../../types/activity'
 import { useMyTeam } from '../../context/MyTeamContext'
-import PlayerNameLink from '../PlayerNameLink'
 import InfoTip from '../InfoTip'
 import {
   SMALL_SAMPLE_GAMES,
@@ -12,6 +11,7 @@ import {
   type TreeStint,
 } from '../../utils/leagueActivity'
 import { Pill, SELECT_CLASS, ValueChips } from './shared'
+import ActivityPlayerLink from './ActivityPlayerLink'
 import { VALUE_EXPLAINER } from './stintValue'
 import { teamAbbrev, teamLookup, type TeamLookup } from './teams'
 
@@ -78,7 +78,7 @@ function Branch(props: BranchProps) {
         <li key={key} className="relative pt-1 before:absolute before:top-5 before:-left-3 before:w-2 sm:before:-left-5 sm:before:w-4 before:border-t before:border-gray-300 dark:before:border-gray-600">
           <div className={`${NODE} border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800`}>
             <span className="flex flex-wrap items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100">
-              <PlayerNameLink name={s.name} playerId={s.player_id} className="-my-1 inline-block py-1 hover:underline" />
+              <ActivityPlayerLink player={s} size={28} />
               <ValueChips stint={s} />
               {s.games_played < SMALL_SAMPLE_GAMES ? <Pill tone="warn">Small sample</Pill> : missedGames(s) && <Pill tone="warn">Missed games</Pill>}
             </span>

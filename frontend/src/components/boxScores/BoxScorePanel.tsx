@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- exports helpers next to components; only affects dev hot reload */
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import InjuryBadge from '../InjuryBadge'
 import { badgeFromStatus } from '../../utils/injuryBadges'
 import PlayerNameLink from '../PlayerNameLink'
@@ -14,6 +14,7 @@ import { signedZ } from './linesOfTheNightFormat'
 import { ZScoreButton, type ZScoreSource } from './ZScoreBreakdown'
 import type { BoxPlayerLine, BoxTeamBox, BoxTeamTotals, FantasyNightContext, GameBoxScore, SlatePlayerValue } from '../../types/boxScore'
 import { fantasyLineupState, FantasyLineupMark, ON_COURT_DOT_CLASS, ON_COURT_MARK_TEXT_CLASS, resolveFantasyContext } from './fantasyLineupMark'
+import './boxScoreSections.css'
 
 export type PlayerValues = Map<string, SlatePlayerValue>
 
@@ -511,51 +512,60 @@ function TipCountdown({ startTime }: { startTime: string }) {
   const label = countdownLabel(startTime, now)
   if (!label) return null
   return (
-    <p className="text-center">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Starts in</span>
-      <span className="mt-1 block text-3xl font-bold tabular-nums tracking-tight text-gray-900 dark:text-white">{label}</span>
+    <p className="bxs-tip">
+      {label !== 'Starting soon' && <span className="bxs-meta">Starts in</span>}
+      <strong>{label}</strong>
     </p>
   )
 }
 
-function PregameSide({ team, players, mineIds, hideUnrostered, fantasyPlayers }: {
+function PregameSide({ team, players, mineIds, hideUnrostered, fantasyPlayers, active }: {
   team: BoxTeamBox
   players: PregamePlayer[]
   mineIds?: ReadonlySet<string>
   hideUnrostered: boolean
   fantasyPlayers?: Record<string, FantasyNightContext>
+  active: boolean
 }) {
-  const accent = team.color ? `#${team.color}` : undefined
+  const accent = /^[0-9a-f]{6}$/i.test(team.color) ? `#${team.color}` : undefined
+  const rostered = players.filter(player => player.rostered).length
   return (
-    <div className="min-w-0">
-      <div className="mb-2 flex items-center gap-2" style={accent ? { borderTop: `3px solid ${accent}`, paddingTop: '0.75rem' } : undefined}>
+    <div className="bxs-roster-card" data-active={active || undefined} style={{ borderBlockStartColor: accent }}>
+      <div className="bxs-roster-team">
         <TeamMark team={team} />
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{team.name}</h3>
-          <p className="text-[11px] text-gray-400">{players.length} {hideUnrostered ? 'rostered' : 'players'}</p>
+          <h3>{team.name}</h3>
+          <p className="bxs-meta">{rostered} rostered{!hideUnrostered && ` · ${players.length} players`}</p>
         </div>
       </div>
       {players.length === 0 ? (
-        <p className="py-4 text-sm text-gray-400">{hideUnrostered ? 'No rostered players.' : 'No players.'}</p>
+        <p className="bxs-empty">{hideUnrostered ? 'No rostered players.' : 'No players.'}</p>
       ) : (
-        <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-          {players.map(player => (
-            <li key={player.playerId ?? player.name} className={`flex items-center gap-2 py-1.5 ${isMine(mineIds, player.playerId) ? `rounded-sm px-1.5 ${MINE_ROW} ${MINE_EDGE}` : ''}`}>
-              <span className="min-w-0 flex-1">
-                <PlayerNameLink name={player.name} playerId={player.playerId ?? undefined} />
-                {player.position && <span className="ml-1.5 text-[11px] text-gray-400">{player.position}</span>}
-                {player.injury && <span className="ml-1.5 align-middle"><InjuryBadge info={badgeFromStatus(player.name, player.injury, player.injurySource)} /></span>}
-              </span>
-              <FantasyTeamTag
-                value={
-                  resolveFantasyContext(player.playerId, undefined, fantasyPlayers) ?? {
-                    fantasy_team: player.fantasyTeam,
-                    fantasy_team_name: player.fantasyTeamName,
-                  }
-                }
-              />
-            </li>
-          ))}
+        <ul className="bxs-roster-list">
+          {players.map(player => {
+            const mine = isMine(mineIds, player.playerId)
+            return (
+              <li key={player.playerId ?? player.name} className="bxs-roster-row" data-mine={mine || undefined}>
+                <PlayerHeadshot playerId={player.playerId} size={32} />
+                <div className="bxs-player-copy">
+                  <PlayerNameLink name={player.name} playerId={player.playerId} className="bxs-player-name" />
+                  <div className="bxs-player-tags">
+                    {player.position && <span className="bxs-meta">{player.position}</span>}
+                    {player.injury && <InjuryBadge info={badgeFromStatus(player.name, player.injury, player.injurySource)} />}
+                    {mine && <span className="bxs-mine">My team</span>}
+                  </div>
+                </div>
+                <div className="bxs-pregame-owner">
+                  <FantasyTeamTag
+                    value={resolveFantasyContext(player.playerId, undefined, fantasyPlayers) ?? {
+                      fantasy_team: player.fantasyTeam,
+                      fantasy_team_name: player.fantasyTeamName,
+                    }}
+                  />
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
     </div>
@@ -571,28 +581,45 @@ function PregameRosters({ game, players, loading, error, mineIds, fantasyPlayers
   fantasyPlayers?: Record<string, FantasyNightContext>
 }) {
   const [hideUnrostered, setHideUnrostered] = useState(false)
+  const [side, setSide] = useState<'away' | 'home'>('away')
+  const headingId = useId()
   const visible = (side: PregamePlayer[]) => hideUnrostered ? side.filter(player => player.rostered) : side
   return (
-    <div className="mt-5">
-      <TipCountdown startTime={game.start_time} />
-      <label className="mt-4 flex items-center justify-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-        <input
-          type="checkbox"
-          checked={hideUnrostered}
-          onChange={event => setHideUnrostered(event.target.checked)}
-          className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-400"
-        />
-        Hide Unrostered Players
-      </label>
-      {loading && <p className="mt-4 text-center text-sm text-gray-400">Loading rosters…</p>}
-      {error && <p className="mt-4 text-center text-sm text-rose-600">Could not load the rosters.</p>}
+    <section className="bxs-surface bxs-pregame" aria-labelledby={headingId}>
+      <div className="bxs-pregame-head">
+        <div>
+          <h2 id={headingId}>Pregame rosters</h2>
+          <p className="bxs-meta">NBA depth charts and fantasy ownership</p>
+        </div>
+        <TipCountdown startTime={game.start_time} />
+      </div>
+      <div className="bxs-pregame-controls">
+        <label className="bxs-roster-filter">
+          <input type="checkbox" role="switch" checked={hideUnrostered} onChange={event => setHideUnrostered(event.target.checked)} />
+          <span>Rostered players only</span>
+          <span className="bxs-roster-filter-track" aria-hidden="true" />
+        </label>
+        {players && (
+          <div className="bxs-segmented bxs-roster-chooser" role="group" aria-label="Pregame NBA team">
+            {(['away', 'home'] as const).map(key => (
+              <button key={key} type="button" aria-pressed={side === key} aria-label={game[key].name} onClick={() => setSide(key)}>
+                <TeamMark team={game[key]} size="sm" />
+                {game[key].abbreviation}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {loading && <p className="bxs-empty" role="status">Loading rosters…</p>}
+      {error && <p className="bxs-empty" data-error role="status">Could not load the rosters.</p>}
       {players && (
-        <div className="mt-4 grid gap-6 sm:grid-cols-2">
-          <PregameSide team={game.away} players={visible(players.away)} mineIds={mineIds} hideUnrostered={hideUnrostered} fantasyPlayers={fantasyPlayers} />
-          <PregameSide team={game.home} players={visible(players.home)} mineIds={mineIds} hideUnrostered={hideUnrostered} fantasyPlayers={fantasyPlayers} />
+        <div className="bxs-roster-sides">
+          {(['away', 'home'] as const).map(key => (
+            <PregameSide key={key} team={game[key]} players={visible(players[key])} mineIds={mineIds} hideUnrostered={hideUnrostered} fantasyPlayers={fantasyPlayers} active={side === key} />
+          ))}
         </div>
       )}
-    </div>
+    </section>
   )
 }
 

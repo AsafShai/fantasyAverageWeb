@@ -1,16 +1,8 @@
 import type { ReactNode } from 'react'
-import type { BoxScoreGame, BoxTeamSide } from '../../types/boxScore'
 import SlateDatePicker from '../../components/boxScores/SlateDatePicker'
-import { gameClockLabel } from '../../components/boxScores/tipTime'
+import { ScoreboardGames, type ScoreboardGameTileData } from '../../components/boxScores/ScoreboardGameTile'
 import { Segmented } from '../ui'
 import './nba.css'
-
-export interface MobileGameCard {
-  game: BoxScoreGame
-  selected: boolean
-  hideScores: boolean
-  mineCount: number | null
-}
 
 interface MobileBoxScoresProps {
   noSpoilers: boolean
@@ -27,16 +19,12 @@ interface MobileBoxScoresProps {
   onGoToday: () => void
   /** Spinner / error / "No NBA games" for the slate. */
   status: ReactNode
-  cards: MobileGameCard[] | null
+  cards: ScoreboardGameTileData[] | null
   onToggleGame: (gameId: string) => void
   /** The open game's box (or its spinner / error). */
   panel: ReactNode
   /** Lines of the night and My players, as on desktop. */
   extras: ReactNode
-}
-
-function teamColor(color: string): string | undefined {
-  return /^[0-9A-Fa-f]{6}$/.test(color) ? `#${color}` : undefined
 }
 
 /**
@@ -74,49 +62,11 @@ export default function MobileBoxScores(props: MobileBoxScoresProps) {
 
       {cards && cards.length > 0 && (
         <>
-          <div className="mr-nba-games mr-noscroll" role="group" aria-label="Games">
-            {cards.map(({ game, selected, hideScores, mineCount }) => {
-              const hide = hideScores && game.status !== 'scheduled'
-              return (
-                <button
-                  key={game.game_id}
-                  type="button"
-                  className="mr-nba-gc"
-                  aria-pressed={selected}
-                  onClick={() => onToggleGame(game.game_id)}
-                >
-                  <span className={`mr-nba-gc-when ${game.status === 'live' ? 'mr-nba-live' : ''}`.trim()}>
-                    {gameClockLabel(game.status, game.status_detail, game.start_time, hide)}
-                  </span>
-                  <SideRow team={game.away} hide={hide} />
-                  <SideRow team={game.home} hide={hide} />
-                  {mineCount != null && mineCount > 0 && (
-                    <span className="mr-nba-gc-mine"><i aria-hidden="true" />{mineCount} from your team</span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
+          <ScoreboardGames key={date} cards={cards} onToggleGame={onToggleGame} swipeOnly />
           {extras}
           {panel}
         </>
       )}
     </div>
-  )
-}
-
-function SideRow({ team, hide }: { team: BoxTeamSide; hide: boolean }) {
-  const won = team.winner && !hide
-  return (
-    <span className={`mr-nba-gc-side ${won ? 'mr-nba-won' : ''}`.trim()}>
-      <span className="mr-nba-tbar" style={{ background: teamColor(team.color) ?? 'var(--mr-border)' }} />
-      {team.logo ? <img src={team.logo} alt="" className="mr-nba-gc-logo" /> : <span className="mr-nba-gc-logo" />}
-      <b>{team.abbreviation}</b>
-      <span className="mr-nba-gc-score">
-        {hide ? (
-          <span aria-label="Score hidden" title="Hidden while No spoilers is on">–</span>
-        ) : team.score == null ? '–' : team.score}
-      </span>
-    </span>
   )
 }

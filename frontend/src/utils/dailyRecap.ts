@@ -109,8 +109,10 @@ export interface RecapSurpriseSide {
 export interface DailyRecap {
   best: RecapTeam | null
   worst: RecapTeam | null
-  rise: RecapMove | null
-  fall: RecapMove | null
+  /** Every team tied for the night's largest gain. Empty when nobody gained. */
+  rise: RecapMove[]
+  /** Every team tied for the night's largest loss. Empty when nobody lost. */
+  fall: RecapMove[]
   lines: RecapPlayer[]
   freeAgents: RecapPlayer[]
   started: RecapPlayer | null
@@ -164,8 +166,10 @@ export function pickNightTeams(players: SlatePlayerValue[]): { best: RecapTeam |
   }
 }
 
-/** Largest gain and largest loss in season total points. A zero is neither. */
-export function pickMoves(teams: TeamRankChange[], categories: string[] = []): { rise: RecapMove | null; fall: RecapMove | null } {
+/** Largest gain and largest loss in season total points. A zero is neither.
+ * Teams tied on the points share the block: all of them are returned, the
+ * one that moved more places first, then by name. */
+export function pickMoves(teams: TeamRankChange[], categories: string[] = []): { rise: RecapMove[]; fall: RecapMove[] } {
   const gain = teams.filter(team => (team.total_delta ?? 0) > 0)
   const loss = teams.filter(team => (team.total_delta ?? 0) < 0)
   const byMove = (dir: 'rise' | 'fall') => (a: TeamRankChange, b: TeamRankChange) => {
@@ -186,10 +190,8 @@ export function pickMoves(teams: TeamRankChange[], categories: string[] = []): {
   })
   gain.sort(byMove('rise'))
   loss.sort(byMove('fall'))
-  return {
-    rise: gain[0] ? asMove(gain[0]) : null,
-    fall: loss[0] ? asMove(loss[0]) : null,
-  }
+  const tied = (sorted: TeamRankChange[]) => sorted.filter(team => team.total_delta === sorted[0].total_delta).map(asMove)
+  return { rise: tied(gain), fall: tied(loss) }
 }
 
 function minutesOf(player: SlatePlayerValue): number {

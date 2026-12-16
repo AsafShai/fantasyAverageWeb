@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../../test/helpers'
@@ -16,7 +16,7 @@ const luka: SlatePlayerValue = {
   opponent_abbr: 'UTAH', is_home: false, game_id: '1', game_status: 'final',
   min: '38', pts: '52', reb: '8', ast: '10', stl: '2', blk: '0', tov: '4',
   fg: '17-30', fg3: '8-18', ft: '10-11', z: 2.59, fantasy_team: 'LA', fantasy_team_name: 'Lakers Fans',
-  lineup_slot: 'PG', started: true, stats: {},
+  lineup_slot: 'PG', started: true, stats: { OREB: 2, DREB: 6, PF: 3 },
 }
 
 function rostered(index: number): SlatePlayerValue {
@@ -71,5 +71,16 @@ describe('LinesOfTheNight', () => {
     expect(screen.getByText('Waiver Wire')).toBeInTheDocument()
     expect(screen.getByText('FA')).toBeInTheDocument()
     expect(screen.queryByText('Rostered 0')).not.toBeInTheDocument()
+  })
+
+  it('shows only minutes and the eight standard categories even when more stats are available', async () => {
+    const user = userEvent.setup()
+    const fullLine = { ...luka, usg: '32.0%', oreb: '2', dreb: '6', pf: '3', plus_minus: '+8' }
+    renderWithProviders(<LinesOfTheNight players={[fullLine]} spoilerGuard={false} dateLabel="Sunday, Oct 25" games={7} />)
+    await user.click(screen.getByRole('button', { name: /Lines of the night/ }))
+    const row = within(screen.getByRole('group', { name: 'Luka Doncic line' }))
+    expect(row.getAllByRole('term').map(term => term.textContent)).toEqual(['MIN', 'FG', 'FT', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'])
+    expect(row.getByText('FG').nextElementSibling).toHaveTextContent('56.7%')
+    expect(screen.queryByRole('button', { name: /^(All stats|8 categories)$/ })).not.toBeInTheDocument()
   })
 })

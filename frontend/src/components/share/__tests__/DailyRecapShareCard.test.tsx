@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { DailyRecap } from '../../../utils/dailyRecap'
 import { DailyRecapLoadingCard, DailyRecapShareCard } from '../DailyRecapShareCard'
@@ -21,8 +21,8 @@ const recap: DailyRecap = {
     starters: [{ id: '9', name: 'Cold Night', z: -1.1 }],
     categories: [],
   },
-  rise: { teamId: 1, name: 'Beta Squad', totalDelta: 4, rankDelta: 2, categories: [{ category: 'PTS', delta: 2 }, { category: 'REB', delta: -1 }] },
-  fall: { teamId: 3, name: 'Sliding', totalDelta: -3.5, rankDelta: -1, categories: [{ category: 'AST', delta: -2 }] },
+  rise: [{ teamId: 1, name: 'Beta Squad', totalDelta: 4, rankDelta: 2, categories: [{ category: 'PTS', delta: 2 }, { category: 'REB', delta: -1 }] }],
+  fall: [{ teamId: 3, name: 'Sliding', totalDelta: -3.5, rankDelta: -1, categories: [{ category: 'AST', delta: -2 }] }],
   lines: [{
     id: '1', name: 'Donovan Mitchell', nbaTeam: 'CLE', opponent: 'CHI', home: true,
     fantasyTeam: 'ABC', fantasyTeamName: 'Beta Squad', lineup: 'started', stats: line, z: 2.41,
@@ -140,6 +140,9 @@ describe('DailyRecapShareCard', () => {
     expect(screen.getByText('+2')).toHaveClass('drc-up')
     expect(screen.getByText('−1')).toHaveClass('drc-down')
     expect(fall.querySelector('.drc-delta')).toHaveTextContent('−3.5')
+    // A figure wider than a sign and a digit is drawn a size down.
+    expect(fall.querySelector('.drc-delta')).toHaveClass('drc-delta--long')
+    expect(rise.querySelector('.drc-delta')).not.toHaveClass('drc-delta--long')
     expect(fall.querySelector('.drc-places')).toHaveTextContent('down 1 place')
 
     // The top line gets the big tile; the rest are numbered rows.
@@ -207,9 +210,38 @@ describe('DailyRecapShareCard', () => {
     expect(screen.getByText('Nov 17, 2026 · lines Nov 18, 2026')).toHaveClass('drc-date--long')
   })
 
+  it('gives teams tied on the points a row each under the one figure', () => {
+    const fall = [
+      { teamId: 3, name: 'Sliding', totalDelta: -1, rankDelta: -1, categories: [{ category: 'AST', delta: -1 }, { category: 'PTS', delta: 0 }] },
+      { teamId: 4, name: 'Slipping', totalDelta: -1, rankDelta: 0, categories: [{ category: 'BLK', delta: -2 }, { category: 'PTS', delta: 1 }] },
+    ]
+    render(<DailyRecapShareCard dark subtitle="Dec 15, 2026" recap={{ ...recap, fall }} />)
+    const [alone, shared] = [...document.querySelectorAll('.drc-move')]
+    // One riser: the block as it always was.
+    expect(alone).not.toHaveClass('drc-move--shared')
+    expect(alone.querySelector('.drc-tied')).toBeNull()
+    expect(shared).toHaveClass('drc-move--shared')
+    expect(shared.querySelector('.drc-tied')).toHaveTextContent('2 teams tied')
+    expect(shared.querySelectorAll('.drc-delta')).toHaveLength(1)
+    expect(shared.querySelector('.drc-delta')).toHaveTextContent('−1PTSeach')
+    const rows = [...shared.querySelectorAll('.drc-tie li')]
+    expect(rows.map(row => row.querySelector('.drc-team')?.textContent)).toEqual(['Sliding', 'Slipping'])
+    // Only the categories that moved, and the places only when the team moved.
+    expect(rows[0].querySelector('.drc-tie-places')).toHaveTextContent('down 1 place')
+    expect(rows[0].querySelector('.drc-tie-cats')).toHaveTextContent('AST −1')
+    expect(rows[1].querySelector('.drc-tie-cats')).toHaveTextContent('BLK −2PTS +1')
+    expect(rows[1].querySelector('.drc-tie-places')).toBeNull()
+    // A team that moved places, or in more than one category, puts every row's categories under its name.
+    expect(shared.querySelector('.drc-tie')).toHaveClass('drc-tie--stack')
+    const single = fall.map(team => ({ ...team, rankDelta: 0, categories: [{ category: 'AST', delta: -1 }] }))
+    cleanup()
+    render(<DailyRecapShareCard dark subtitle="Dec 15, 2026" recap={{ ...recap, fall: single }} />)
+    expect(document.querySelector('.drc-move--down .drc-tie')).not.toHaveClass('drc-tie--stack')
+  })
+
   it('leaves every section empty when the night had no games', () => {
     const empty: DailyRecap = {
-      best: null, worst: null, rise: null, fall: null,
+      best: null, worst: null, rise: [], fall: [],
       lines: [], freeAgents: [], started: null, benched: null, pickup: null,
       boom: { shown: [], more: [], total: 0, threshold: 2 },
       bust: { shown: [], more: [], total: 0, threshold: 2 },
@@ -231,7 +263,7 @@ describe('DailyRecapShareCard', () => {
 
   it('says "No NBA games" instead of empty sections on a night without games', () => {
     const empty: DailyRecap = {
-      best: null, worst: null, rise: null, fall: null,
+      best: null, worst: null, rise: [], fall: [],
       lines: [], freeAgents: [], started: null, benched: null, pickup: null,
       boom: { shown: [], more: [], total: 0, threshold: 2 },
       bust: { shown: [], more: [], total: 0, threshold: 2 },
