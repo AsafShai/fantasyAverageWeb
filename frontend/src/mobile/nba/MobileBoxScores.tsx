@@ -62,8 +62,8 @@ export default function MobileBoxScores(props: MobileBoxScoresProps) {
 
       {cards && cards.length > 0 && (
         <>
-          <ScoreboardGames key={date} cards={cards} onToggleGame={onToggleGame} swipeOnly />
           {extras}
+          <ScoreboardGames key={date} cards={cards} onToggleGame={onToggleGame} swipeOnly />
           {panel}
         </>
       )}

@@ -281,7 +281,17 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await page.goto(`/box-scores?date=${DATE}&ff=mobile`)
   await page.getByRole(mobile ? 'radio' : 'button', { name: /No spoilers/ }).click()
 
+  const leaders = page.getByRole('region', { name: 'Night leaders' })
   const my = page.getByRole('region', { name: 'My players' })
+  const games = page.getByRole('group', { name: 'Games' })
+  await expect(leaders).toBeVisible()
+  await expect(my).toBeVisible()
+  const [leadersBounds, myBounds, gamesBounds] = await Promise.all([
+    leaders.boundingBox(), my.boundingBox(), games.boundingBox(),
+  ])
+  expect(leadersBounds!.y + leadersBounds!.height).toBeLessThanOrEqual(myBounds!.y)
+  expect(myBounds!.y + myBounds!.height).toBeLessThanOrEqual(gamesBounds!.y)
+
   await my.getByRole('button', { name: /My players.*Contains spoilers/ }).click()
   const summaryToggle = my.getByRole('group', { name: 'Slate summary view' })
   await expect(my.getByText('Stats hidden').first()).toBeVisible()
@@ -397,7 +407,6 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await expect(advanced).toHaveCount(0)
   await expect(totals.locator('.bxs-stat-benchmark')).toHaveCount(0)
 
-  const leaders = page.getByRole('region', { name: 'Night leaders' })
   await leaders.getByRole('button', { name: /Lines of the night.*Contains spoilers/ }).click()
   const linesTab = leaders.getByRole('tab', { name: 'Lines of the night' })
   const leadersPanel = leaders.getByRole('tabpanel', { name: 'Lines of the night' })
