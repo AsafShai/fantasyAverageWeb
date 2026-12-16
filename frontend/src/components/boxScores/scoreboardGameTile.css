@@ -124,19 +124,37 @@
   line-height: 1.35;
 }
 
-@media (min-width: 40rem) {
+@media (width < 48rem) {
+  .bxs-game-tile {
+    /* The rail extends through the right gutter: show two tiles and a peek of the third. */
+    flex-basis: calc((100% + var(--bxs-rail-gutter) - 2 * var(--bxs-game-gap)) / 2.35);
+    padding: .1875rem .125rem;
+  }
+  .bxs-game-rail:not(:has(> .bxs-game-tile:nth-child(3))) > .bxs-game-tile { flex: 1 1 0; }
+  .bxs-game-matchup { gap: .125rem; }
+  .bxs-game-logo { width: min(100%, 1.5rem); height: 1.5rem; }
+  .bxs-game-logo img { width: min(100%, 1.375rem); height: 1.375rem; }
+  .bxs-game-abbr { font-size: clamp(.625rem, 8cqi, .6875rem); }
+  .bxs-game-score {
+    grid-template-columns: max-content auto max-content;
+    gap: .0625rem;
+    font-size: clamp(.75rem, 11cqi, 1rem);
+  }
+  :is(.bxs-game-status, .bxs-game-score-separator, .bxs-game-mine) { font-size: .625rem; }
+  .bxs-game-placeholder { max-inline-size: 46cqi; gap: .125rem; font-size: .625rem; line-height: 1.15; }
+  .bxs-game-placeholder svg { flex: none; width: .625rem; height: .625rem; }
+}
+
+@media (min-width: 48rem) {
   .bxs-game-grid {
     --bxs-game-track: 11rem;
     display: grid;
     grid-template-columns: repeat(auto-fill, var(--bxs-game-track));
+    justify-content: center;
     margin-inline: 0;
     padding: .1875rem 0;
     overflow: visible;
   }
-}
-
-@media (min-width: 48rem) {
-  .bxs-game-grid { justify-content: center; }
   .bxs-game-grid > [data-row-start] { grid-column-start: 1; }
   .bxs-game-grid > .bxs-game-tile {
     position: relative;

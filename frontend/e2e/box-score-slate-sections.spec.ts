@@ -91,6 +91,20 @@ async function expectStatRows(line: Locator, expected: number[]) {
   expect(await rowCounts(line.locator('dl > div:visible'))).toEqual(expected)
 }
 
+async function expectThirdGamePeek(rail: Locator) {
+  const { firstTwoFit, thirdVisible } = await rail.evaluate(el => {
+    const viewport = el.getBoundingClientRect()
+    const [first, second, third] = Array.from(el.children, tile => tile.getBoundingClientRect())
+    return {
+      firstTwoFit: first.left >= viewport.left && second.right <= viewport.right,
+      thirdVisible: (viewport.right - third.left) / third.width,
+    }
+  })
+  expect(firstTwoFit).toBe(true)
+  expect(thirdVisible).toBeGreaterThanOrEqual(.3)
+  expect(thirdVisible).toBeLessThanOrEqual(.4)
+}
+
 async function expectAlignedGameRows(games: Locator, expected: number[]) {
   await expect.poll(() => games.evaluate(grid => {
     const bounds = grid.getBoundingClientRect()
@@ -141,13 +155,15 @@ test('compact game tiles show logos and scores without backgrounds and respect s
   const tileBox = (await finalTile.boundingBox())!
   expect(tileBox.width).toBeLessThanOrEqual(176)
   expect(tileBox.height).toBeLessThanOrEqual(100)
+  const logoSize = isMobile(page) ? 22 : 28
   const logos = finalTile.locator('.bxs-game-logo')
   await expect(logos).toHaveCount(2)
   for (const logo of await logos.all()) {
     await expect(logo).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     const logoBox = (await logo.locator('img').boundingBox())!
-    expect(logoBox.width).toBe(28)
-    expect(logoBox.height).toBe(28)
+    expect(logoBox.width).toBeGreaterThanOrEqual(20)
+    expect(logoBox.width).toBeLessThanOrEqual(logoSize)
+    expect(logoBox.height).toBe(logoSize)
   }
   const away = await finalTile.getByText('MEM', { exact: true }).boundingBox()
   const home = await finalTile.getByText('CLE', { exact: true }).boundingBox()
@@ -179,6 +195,8 @@ test('compact game tiles show logos and scores without backgrounds and respect s
 test('desktop game rows align with the centered first row while mobile keeps one swipeable row', async ({ page }) => {
   const nextDate = '2026-11-19'
   const shortSlateDate = '2026-11-20'
+  const twoGamesDate = '2026-11-21'
+  const oneGameDate = '2026-11-22'
   const matchups = Array.from({ length: 10 }, (_, index) => ({
     ...BOX,
     game_id: `matchup-${index + 1}`,
@@ -190,7 +208,8 @@ test('desktop game rows align with the centered first row while mobile keeps one
     ...BASE,
     '/nba/scoreboard': async (route: Route) => {
       const date = new URL(route.request().url()).searchParams.get('date')
-      const count = date === nextDate ? 9 : date === shortSlateDate ? 3 : 10
+      const counts: Record<string, number> = { [nextDate]: 9, [shortSlateDate]: 3, [twoGamesDate]: 2, [oneGameDate]: 1 }
+      const count = counts[date ?? ''] ?? 10
       await route.fulfill({ json: { date, games: matchups.slice(0, count) } })
     },
   })
@@ -203,7 +222,7 @@ test('desktop game rows align with the centered first row while mobile keeps one
 
   if (isMobile(page)) {
     expect(await rowCounts(tiles)).toEqual([10])
-    expect(await games.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+    await expectThirdGamePeek(games)
     await expect(guide.getByText('10 games', { exact: true })).toBeVisible()
     await expect(more).toBeVisible()
     const hintBounds = (await more.boundingBox())!
@@ -214,7 +233,7 @@ test('desktop game rows align with the centered first row while mobile keeps one
     await more.tap()
     await expect.poll(() => games.evaluate(rail => {
       const bounds = rail.getBoundingClientRect()
-      const next = rail.children[1].getBoundingClientRect()
+      const next = rail.children[2].getBoundingClientRect()
       return next.left >= bounds.left && next.right <= bounds.right
     })).toBe(true)
     await expect(games.getByRole('button', { pressed: true })).toHaveCount(0)
@@ -233,8 +252,26 @@ test('desktop game rows align with the centered first row while mobile keeps one
     await page.getByRole('button', { name: 'Next day' }).click()
     await expect(tiles).toHaveCount(3)
     await expect(guide.getByText('3 games', { exact: true })).toBeVisible()
-    await page.setViewportSize({ width: 600, height: 740 })
-    await expect(guide).toHaveCount(0)
+    await page.setViewportSize({ width: 430, height: 740 })
+    await expectThirdGamePeek(games)
+    await page.setViewportSize({ width: 320, height: 740 })
+    for (const count of [2, 1]) {
+      await page.getByRole('button', { name: 'Next day' }).click()
+      await expect(tiles).toHaveCount(count)
+      const { overflow, widths, expectedWidth } = await games.evaluate(el => {
+        const { paddingLeft, paddingRight, columnGap } = getComputedStyle(el)
+        const widths = Array.from(el.children, tile => tile.getBoundingClientRect().width)
+        const available = el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+        return {
+          overflow: el.scrollWidth - el.clientWidth,
+          widths,
+          expectedWidth: (available - parseFloat(columnGap) * (widths.length - 1)) / widths.length,
+        }
+      })
+      expect(overflow).toBe(0)
+      for (const width of widths) expect(Math.abs(width - expectedWidth)).toBeLessThan(1)
+      await expect(guide).toHaveCount(0)
+    }
     await expectNoHorizontalScroll(page)
     return
   }
