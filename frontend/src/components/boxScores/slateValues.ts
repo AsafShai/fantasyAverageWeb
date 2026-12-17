@@ -1,6 +1,6 @@
 import type { Player } from '../../types/api'
 import type { SlateLine, SlatePlayerValue, SlateValues } from '../../types/boxScore'
-import { computePlayerRankings, explainScoreAgainstPool, scoreAgainstPool, seasonReferencePool, type RankingsConfig, type ScoreExplanation } from '../../utils/playerRankings'
+import { categoryZAgainstPool, computePlayerRankings, explainScoreAgainstPool, scoreAgainstPool, seasonReferencePool, type RankingsConfig, type ScoreExplanation } from '../../utils/playerRankings'
 
 /** One game's numbers as a player line: one game played (none without minutes),
  * the numbers in the generic stats dict the rankings read. */
@@ -61,17 +61,14 @@ export function slatePlayerValues(values: SlateValues, seasonPlayers: Player[]):
   const { categories } = values
   if (categories.length === 0) return values.players.map(line => ({ ...line, z: 0 }))
   const reverse = new Set(values.reverse_categories)
-  const weights = Object.fromEntries(categories.map(c => [c, 1]))
-
-  const players = values.players.map(asPlayer)
   const pool = slateReferencePool(values, seasonPlayers)
+  if (pool.length === 0) return values.players.map(line => ({ ...line, z: 0 }))
 
   return values.players
-    .map((line, i): SlatePlayerValue => {
-      const scored = { ...line, z: pool.length > 0 ? scoreAgainstPool(players[i], pool, 'per_game', weights, categories, reverse) : 0 }
-      if (line.started !== true || !line.fantasy_team) return scored
-      const explained = explainGameLine(line.stats, pool, categories, values.reverse_categories)
-      return explained ? { ...scored, categoryZ: Object.fromEntries(explained.categories.map(c => [c.category, c.z])) } : scored
+    .map((line): SlatePlayerValue => {
+      const categoryZ = categoryZAgainstPool(asPlayer(line), pool, 'per_game', categories, reverse)
+      const z = categories.reduce((sum, cat) => sum + categoryZ[cat], 0) / categories.length
+      return { ...line, z, categoryZ }
     })
     .sort((a, b) => b.z - a.z)
 }

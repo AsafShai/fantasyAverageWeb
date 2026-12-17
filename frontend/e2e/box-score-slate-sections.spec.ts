@@ -27,6 +27,7 @@ function slateLine(player: BoxPlayerLine, team: BoxTeamBox, opponent: BoxTeamBox
     stats: {
       MIN: Number(player.min), PTS: Number(player.pts), REB: Number(player.reb), AST: Number(player.ast),
       STL: Number(player.stl), BLK: Number(player.blk), '3PM': threeMade, FGM, FGA, FTM, FTA,
+      'FG%': FGA ? FGM / FGA : 0, 'FT%': FTA ? FTM / FTA : 0,
     },
   }
 }
@@ -359,13 +360,24 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await expect(totals.locator('dt')).toHaveText(CATEGORY_LABELS)
   await expectStatRows(totals, mobile ? [4, 4] : [8])
   await expect(totals.getByText('PTS', { exact: true }).locator('..').locator('dd')).toHaveText(String(totalPoints))
-  for (const grid of [line, totals]) {
-    const backgrounds = await grid.locator('dl > div').evaluateAll(cells => cells.map(cell => getComputedStyle(cell).backgroundColor))
-    expect(new Set(backgrounds).size).toBe(1)
-  }
+  const tile = (grid: Locator, stat: string) => grid.locator('dt').getByText(stat, { exact: true }).locator('..')
+  const background = (cell: Locator) => cell.evaluate(el => getComputedStyle(el).backgroundColor)
+  await expect(totals.locator('[data-z-heat]')).toHaveCount(0)
+  const totalBackgrounds = await totals.locator('dl > div').evaluateAll(cells => cells.map(cell => getComputedStyle(cell).backgroundColor))
+  expect(new Set(totalBackgrounds).size).toBe(1)
+  await expect(tile(line, 'PTS')).toHaveAttribute('data-z-heat', 'below')
+  await expect(tile(line, 'AST')).toHaveAttribute('data-z-heat', 'below')
+  await expect(tile(line, 'REB')).not.toHaveAttribute('data-z-heat')
+  await expect(tile(benchLine, '3PM')).toHaveAttribute('data-z-heat', 'above')
+  const pointsHeat = await background(tile(line, 'PTS'))
+  expect(pointsHeat).not.toBe(await background(tile(line, 'AST')))
+  expect(pointsHeat).not.toBe(await background(tile(line, 'MIN')))
+  expect(await background(tile(benchLine, '3PM'))).not.toBe(pointsHeat)
+  expect(await background(tile(line, 'USG%'))).toBe(await background(tile(line, 'MIN')))
   const [fgMade, fgAttempts] = MY_PLAYER.fg.split('-').map(Number)
-  const fgCell = line.locator('dl > div').filter({ has: page.getByText('FG', { exact: true }) })
-  await expect(fgCell.locator('dd')).toHaveText([`${(100 * fgMade / fgAttempts).toFixed(1)}%`, MY_PLAYER.fg])
+  const fgCell = tile(line, 'FG')
+  await expect(fgCell).toHaveAttribute('title', /^FG Z-score /)
+  await expect(fgCell.locator('.bxs-stat-value, .bxs-stat-note')).toHaveText([`${(100 * fgMade / fgAttempts).toFixed(1)}%`, MY_PLAYER.fg])
   await summaryToggle.getByRole('button', { name: 'Average' }).click()
   await expect(average.locator('dt')).toHaveText(CATEGORY_LABELS)
   await expectStatRows(average, mobile ? [4, 4] : [8])
@@ -455,6 +467,7 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await expectStatRows(leaderLine, mobile ? [4, 4] : [9])
   const sharedStats = line.locator('dl > div').filter({ hasNot: page.getByText(mobile ? /^(MIN|USG%)$/ : /^USG%$/) }).locator('dt, dd')
   await expect(leaderLine.locator('dt:visible, dd:visible')).toHaveText(await sharedStats.allTextContents())
+  expect(await background(tile(leaderLine, 'PTS'))).toBe(pointsHeat)
   const leaderMinutes = leadersPanel.getByRole('listitem')
     .filter({ has: page.getByRole('group', { name: `${MY_PLAYER.name} line` }) })
     .getByText(`${MY_PLAYER.min} min`, { exact: true })
@@ -468,6 +481,7 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await expect(free.getByText('Z-score', { exact: true })).toBeVisible()
   const faLine = free.getByRole('group', { name: `${FREE_AGENT.name} line` })
   await expect(faLine.locator('dt:visible')).toHaveText(leaderLabels)
+  await expect(tile(faLine, 'PTS')).toHaveAttribute('data-z-heat', 'above')
   await expectStatRows(faLine, mobile ? [4, 4] : [9])
   const faMinutes = free.getByText(`${FREE_AGENT.min} min`, { exact: true })
   if (mobile) await expect(faMinutes).toBeVisible()
@@ -493,6 +507,7 @@ test('my player lines show all eight categories before live slate totals have ar
   const line = mine.getByRole('group', { name: `${MY_PLAYER.name} line` })
   await expect(line.locator('dt')).toHaveText(['MIN', 'USG%', ...CATEGORY_LABELS])
   await expect(line.getByText('PTS', { exact: true }).locator('..').locator('dd')).toHaveText(MY_PLAYER.pts)
+  await expect(line.locator('[data-z-heat]')).toHaveCount(0)
   await expect(mine.getByRole('group', { name: 'Slate summary view' })).toHaveCount(0)
 })
 

@@ -174,7 +174,7 @@ function RankedLine({ player, rank, zSource }: {
         </div>
       </div>
       <div className="bxs-leader-stats">
-        <PlayerStatGrid line={player} stats={player.stats} />
+        <PlayerStatGrid line={player} scoredLine={player} />
       </div>
     </li>
   )

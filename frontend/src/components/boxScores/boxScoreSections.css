@@ -211,9 +211,11 @@ a.bxs-player-name:hover { color: var(--bxs-accent); text-decoration: underline; 
 .bxs-stat dt { color: var(--bxs-muted); font-size: .625rem; font-weight: 650; }
 .bxs-stat dd { margin: 0; font-size: .75rem; font-weight: 680; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .bxs-stat .bxs-stat-note { color: var(--bxs-muted); font-size: .625rem; font-weight: 500; }
-.bxs-stat[data-comparison="above"] { --bxs-comparison-layer: var(--bxs-above-layer); --bxs-comparison-ink: var(--bxs-above); }
-.bxs-stat[data-comparison="below"] { --bxs-comparison-layer: var(--bxs-below-layer); --bxs-comparison-ink: var(--bxs-below); }
-.bxs-stat[data-comparison] { background: color-mix(in srgb, var(--bxs-comparison-layer) var(--bxs-heat), var(--bxs-layer)); }
+.bxs-stat:is([data-comparison="above"], [data-z-heat="above"]) { --bxs-heat-layer: var(--bxs-above-layer); }
+.bxs-stat:is([data-comparison="below"], [data-z-heat="below"]) { --bxs-heat-layer: var(--bxs-below-layer); }
+.bxs-stat:is([data-comparison], [data-z-heat]) { background: color-mix(in srgb, var(--bxs-heat-layer) var(--bxs-heat), var(--bxs-layer)); }
+.bxs-stat[data-comparison="above"] { --bxs-comparison-ink: var(--bxs-above); }
+.bxs-stat[data-comparison="below"] { --bxs-comparison-ink: var(--bxs-below); }
 .bxs-stat-main { color: var(--bxs-comparison-ink, inherit); }
 .bxs-stat-direction { font-size: .55rem; margin-inline-start: .1875rem; }
 .bxs-stat-with-benchmarks { padding: .375rem .25rem; }

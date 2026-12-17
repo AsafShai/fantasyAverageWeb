@@ -197,7 +197,7 @@ function ResultCluster({ game, players, hide, live, onOpenGame, fantasyPlayers, 
               />
               {note && <p className="bxs-line-note">{note}</p>}
               {!hide && found?.kind === 'played' && (
-                <PlayerStatGrid line={found.line} showUsage stats={playerValues?.get(player.playerId)?.stats} />
+                <PlayerStatGrid line={found.line} showUsage scoredLine={playerValues?.get(player.playerId)} />
               )}
             </li>
           )
