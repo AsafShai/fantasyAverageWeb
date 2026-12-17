@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import type { BoxPlayerLine, SlatePlayerValue } from '../../types/boxScore'
 import { DEFAULT_CATEGORIES } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
+import { signedZ } from './linesOfTheNightFormat'
 import type { MySlateCategoryTotals } from './myPlayerGroups'
 import { slateComparisonHeat, type SlateComparison, type SlateSeasonAverages } from './slateSeasonAverages'
 
@@ -12,13 +13,16 @@ type StatItem = {
   label: string
   main: string
   sub?: string
+  z?: number
   benchmarks?: Record<SlateComparison, string>
   comparison?: { direction: 'above' | 'below'; strength: number; target: SlateComparison }
 }
 type ShootingPair = { made: number; att: number }
+type ScoredLine = Pick<SlatePlayerValue, 'stats' | 'categoryZ'>
 
 const DISPLAY_CATEGORIES = orderCategories(DEFAULT_CATEGORIES)
 const CATEGORY_SHOOTING_LABEL: Record<string, string> = { 'FG%': 'FG', 'FT%': 'FT' }
+const SHOOTING_STAT_KEYS: Partial<Record<string, readonly [string, string]>> = { 'FG%': ['FGM', 'FGA'], 'FT%': ['FTM', 'FTA'] }
 
 function shootingPct(made: number, attempted: number): string | undefined {
   if (attempted <= 0) return undefined
@@ -45,8 +49,9 @@ function boxShootingPair(raw: string | undefined): ShootingPair | undefined {
   return match ? { made: Number(match[1]), att: Number(match[2]) } : undefined
 }
 
-function boxItems(line: StatLine, showUsage: boolean, stats?: SlatePlayerValue['stats']): StatItem[] {
+function boxItems(line: StatLine, showUsage: boolean, scoredLine?: ScoredLine): StatItem[] {
   // Use the box for stats it carries: its live lines can arrive before the slate values.
+  const { stats, categoryZ } = scoredLine ?? {}
   const shooting: Partial<Record<string, ShootingPair>> = { 'FG%': boxShootingPair(line.fg), 'FT%': boxShootingPair(line.ft) }
   const counting: Partial<Record<string, string | number>> = {
     PTS: line.pts, REB: line.reb, AST: line.ast, STL: line.stl, BLK: line.blk, '3PM': boxShootingPair(line.fg3)?.made,
@@ -57,55 +62,80 @@ function boxItems(line: StatLine, showUsage: boolean, stats?: SlatePlayerValue['
     ...DISPLAY_CATEGORIES.map(cat => {
       const box = counting[cat]
       const value = stats?.[cat]
-      return categoryItem(cat, box != null && box !== '' ? String(box) : value != null ? formatCategoryValue(cat, value) : '—', shooting[cat])
+      const shot = shooting[cat]
+      const item = categoryItem(cat, box != null && box !== '' ? String(box) : value != null ? formatCategoryValue(cat, value) : '—', shot)
+      const shotKeys = SHOOTING_STAT_KEYS[cat]
+      // The box and slate poll separately. Don't paint a newer box stat with an older Z.
+      const matches = shotKeys
+        ? (stats?.[shotKeys[1]] ?? 0) > 0 && (!shot || (shot.made === stats?.[shotKeys[0]] && shot.att === stats?.[shotKeys[1]]))
+        : box == null || box === '' || Number(box) === value
+      const z = categoryZ?.[cat]
+      return matches && item.main !== '—' && z != null && Number.isFinite(z) ? { ...item, z } : item
     }),
   ]
+}
+
+function categoryZHeat(z: number | undefined) {
+  // Use one scale for every player and category: neutral below 0.5σ, full color at 3σ.
+  if (z == null || Math.abs(z) < 0.5) return undefined
+  return {
+    direction: z > 0 ? 'above' : 'below',
+    strength: Math.min(1, (Math.abs(z) - 0.5) / 2.5),
+  }
 }
 
 function StatGrid({ items, label }: { items: StatItem[]; label: string }) {
   return (
     <div role="group" aria-label={label}>
       <dl className="bxs-stat-grid">
-        {items.map(({ label: stat, main, sub, benchmarks, comparison }) => (
-          <div
-            key={stat}
-            className={benchmarks ? 'bxs-stat bxs-stat-with-benchmarks' : 'bxs-stat'}
-            data-minutes={stat === 'MIN' || undefined}
-            data-comparison={comparison?.direction}
-            style={comparison ? { '--bxs-heat': `${15 + 85 * comparison.strength}%` } as CSSProperties : undefined}
-          >
-            <dt>{stat}</dt>
-            <dd className="bxs-stat-main">
-              <span className="bxs-stat-value">{main}</span>
-              {comparison && (
+        {items.map(({ label: stat, main, sub, z, benchmarks, comparison }) => {
+          const zHeat = categoryZHeat(z)
+          const heat = comparison ?? zHeat
+          const zLabel = z == null ? undefined : `Z-score ${signedZ(z)}`
+          return (
+            <div
+              key={stat}
+              className={benchmarks ? 'bxs-stat bxs-stat-with-benchmarks' : 'bxs-stat'}
+              data-minutes={stat === 'MIN' || undefined}
+              data-comparison={comparison?.direction}
+              data-z-heat={zHeat?.direction}
+              style={heat ? { '--bxs-heat': `${15 + 85 * heat.strength}%` } as CSSProperties : undefined}
+              title={zLabel ? `${stat} ${zLabel}` : undefined}
+            >
+              <dt>{stat}</dt>
+              <dd className="bxs-stat-main">
+                <span className="bxs-stat-value">{main}</span>
+                {zLabel && <span className="sr-only"> {zLabel}</span>}
+                {comparison && (
+                  <>
+                    <span className="bxs-stat-direction" aria-hidden="true">{comparison.direction === 'above' ? '▲' : '▼'}</span>
+                    <span className="sr-only">
+                      {` ${comparison.direction} ${comparison.target === 'league' ? 'league' : 'my team'} season average`}
+                    </span>
+                  </>
+                )}
+              </dd>
+              {sub && <dd className="bxs-stat-note">{sub}</dd>}
+              {benchmarks && (
                 <>
-                  <span className="bxs-stat-direction" aria-hidden="true">{comparison.direction === 'above' ? '▲' : '▼'}</span>
-                  <span className="sr-only">
-                    {` ${comparison.direction} ${comparison.target === 'league' ? 'league' : 'my team'} season average`}
-                  </span>
+                  <dd className="bxs-stat-benchmark"><span>League avg</span>{' '}<strong>{benchmarks.league}</strong></dd>
+                  <dd className="bxs-stat-benchmark"><span>My avg</span>{' '}<strong>{benchmarks.team}</strong></dd>
                 </>
               )}
-            </dd>
-            {sub && <dd className="bxs-stat-note">{sub}</dd>}
-            {benchmarks && (
-              <>
-                <dd className="bxs-stat-benchmark"><span>League avg</span>{' '}<strong>{benchmarks.league}</strong></dd>
-                <dd className="bxs-stat-benchmark"><span>My avg</span>{' '}<strong>{benchmarks.team}</strong></dd>
-              </>
-            )}
-          </div>
-        ))}
+            </div>
+          )
+        })}
       </dl>
     </div>
   )
 }
 
-export function PlayerStatGrid({ line, showUsage = false, stats }: {
+export function PlayerStatGrid({ line, showUsage = false, scoredLine }: {
   line: StatLine
   showUsage?: boolean
-  stats?: SlatePlayerValue['stats']
+  scoredLine?: ScoredLine
 }) {
-  return <StatGrid label={`${line.name} line`} items={boxItems(line, showUsage, stats)} />
+  return <StatGrid label={`${line.name} line`} items={boxItems(line, showUsage, scoredLine)} />
 }
 
 export function SlateTotalsStatGrid({ totals, view, seasonAverages, compareTo }: {

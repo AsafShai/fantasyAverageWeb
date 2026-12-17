@@ -22,6 +22,13 @@ describe('slatePlayerValues', () => {
     expect(out.map(p => [p.player_id, p.z])).toEqual([['b', 1], ['a', -1]])
   })
 
+  it('leaves category scores unavailable without scoring categories or a reference pool', () => {
+    const player = line('a', { MIN: 0, PTS: 0 })
+    for (const categories of [[], ['PTS']]) {
+      expect(slatePlayerValues(slate([player], categories), [])).toEqual([{ ...player, z: 0 }])
+    }
+  })
+
   it('scores a 0-minute line against the pool without joining it', () => {
     const played = [line('a', { MIN: 20, PTS: 10 }), line('b', { MIN: 30, PTS: 30 })]
     const out = slatePlayerValues(slate([...played, line('c', { MIN: 0, PTS: 0 })]), [])
@@ -63,7 +70,7 @@ describe('slatePlayerValues', () => {
     expect(slatePlayerValues(night, early).map(p => [p.player_id, p.z])).toEqual([['b', 3], ['a', -1]])
   })
 
-  it('explains the same total the line shows, one z per category', () => {
+  it('uses the same category breakdown for starters, bench players and free agents', () => {
     const season = [
       seasonPlayer('high', 20),
       seasonPlayer('low', 10),
@@ -78,13 +85,18 @@ describe('slatePlayerValues', () => {
       },
     }))
     const stats = { MIN: 32, PTS: 28, TO: 1, 'FG%': 0.55, FGM: 11, FGA: 20 }
-    const night = slate([line('b', stats)], ['PTS', 'TO', 'FG%'], ['TO'])
-    const shown = slatePlayerValues(night, season)[0]
+    const night = slate([
+      { ...line('starter', stats), started: true, fantasy_team: 'MYT' },
+      { ...line('bench', stats), started: false, fantasy_team: 'MYT' },
+      line('fa', stats),
+    ], ['PTS', 'TO', 'FG%'], ['TO'])
+    const shown = slatePlayerValues(night, season)
     const explained = explainGameLine(stats, slateReferencePool(night, season), night.categories, night.reverse_categories)
     expect(explained).not.toBeNull()
-    expect(explained!.totalZ).toBeCloseTo(shown.z)
-    const average = explained!.categories.reduce((sum, row) => sum + row.z, 0) / explained!.categories.length
-    expect(average).toBeCloseTo(shown.z)
+    for (const value of shown) {
+      expect(value.z).toEqual(explained!.totalZ)
+      expect(value.categoryZ).toEqual(Object.fromEntries(explained!.categories.map(row => [row.category, row.z])))
+    }
     const fg = explained!.categories.find(row => row.category === 'FG%')!
     expect(fg.made).toBe(11)
     expect(fg.attempts).toBe(20)
