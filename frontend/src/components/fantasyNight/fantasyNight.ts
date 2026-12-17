@@ -48,13 +48,15 @@ export interface NightTeam {
   key: string
   name: string
   teamId: number | null
-  /** 1 = best starters' average. Null for a team whose only players were on the bench. */
+  /** 1 = best starters' exact average. Null for a team whose only players were on the bench. */
   rank: number | null
   /** Shares its rank with another team. */
   tied: boolean
   /** Lowest rank of the night (and not also the best). */
   last: boolean
-  /** Mean Night Z of the players it started, rounded to 2 places. */
+  /** Mean Night Z of the players it started, rounded to 2 places for display.
+   * The rank follows the exact mean, so two teams can show the same number
+   * without being tied. */
   avg: number | null
   benchAvg: number | null
   /** The starters' average a category at a time, in the board's order. */
@@ -88,9 +90,17 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100
 }
 
-function mean(values: number[]): number | null {
-  return values.length ? round2(values.reduce((sum, v) => sum + v, 0) / values.length) : null
+function rawMean(values: number[]): number | null {
+  return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : null
 }
+
+function mean(values: number[]): number | null {
+  const raw = rawMean(values)
+  return raw == null ? null : round2(raw)
+}
+
+/** Two averages closer than this are the same night: float noise, not a lead. */
+const TIE_EPSILON = 1e-9
 
 /** "8-15" → [8, 15]. */
 function madeAttempts(text: string | undefined): [number, number] {
@@ -221,10 +231,14 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
     playerCount += 1
   }
 
+  // The ranks follow the starters' exact average; `avg` is rounded for display
+  // only. Ranking on the rounded number made two teams 0.006 apart "tied" and
+  // put the lower one first, while the Daily Recap named the higher one.
+  const exactAvg = new Map<NightTeam, number>()
   const built: NightTeam[] = [...groups.values()].map(({ ref, players }) => {
     const starters = players.filter(p => p.lineup === 'started').sort(byZ)
     const bench = players.filter(p => p.lineup !== 'started').sort(byZ)
-    return {
+    const team: NightTeam = {
       ...ref,
       rank: null,
       tied: false,
@@ -235,13 +249,17 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
       starters,
       bench,
     }
+    const exact = rawMean(starters.map(p => p.z))
+    if (exact != null) exactAvg.set(team, exact)
+    return team
   })
 
+  const exactOf = (team: NightTeam) => exactAvg.get(team) as number
   const ranked = built
-    .filter(team => team.avg != null)
-    .sort((a, b) => (b.avg as number) - (a.avg as number) || b.starters.length - a.starters.length || a.name.localeCompare(b.name))
+    .filter(team => exactAvg.has(team))
+    .sort((a, b) => compareAverages(exactOf(a), exactOf(b)) || b.starters.length - a.starters.length || a.name.localeCompare(b.name))
   for (const team of ranked) {
-    team.rank = 1 + ranked.filter(other => (other.avg as number) > (team.avg as number)).length
+    team.rank = 1 + ranked.filter(other => exactOf(other) > exactOf(team) + TIE_EPSILON).length
   }
   const lowest = ranked.length ? ranked[ranked.length - 1].rank : null
   for (const team of ranked) {
@@ -266,6 +284,11 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
     playerCount,
     categories,
   }
+}
+
+/** Higher average first; averages within TIE_EPSILON compare equal. */
+export function compareAverages(a: number, b: number): number {
+  return Math.abs(a - b) <= TIE_EPSILON ? 0 : b - a
 }
 
 /** "+1.23", "−0.40", "0.00" (a true minus sign, as the design sets it). */
