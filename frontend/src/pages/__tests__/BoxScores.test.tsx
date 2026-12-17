@@ -366,9 +366,9 @@ describe('BoxScores', () => {
     expect(screen.queryByRole('group', { name: 'Austin Reaves line' })).not.toBeInTheDocument()
     await user.click(toggle)
     const line = within(screen.getByRole('group', { name: 'Austin Reaves line' }))
-    expect(line.getByText('PTS').nextElementSibling).toHaveTextContent(/^28$/)
-    expect(line.getByText('REB').nextElementSibling).toHaveTextContent(/^4$/)
-    expect(line.getByText('AST').nextElementSibling).toHaveTextContent(/^6$/)
+    expect(line.getByText('PTS').nextElementSibling?.querySelector('.bxs-stat-value')).toHaveTextContent(/^28$/)
+    expect(line.getByText('REB').nextElementSibling?.querySelector('.bxs-stat-value')).toHaveTextContent(/^4$/)
+    expect(line.getByText('AST').nextElementSibling?.querySelector('.bxs-stat-value')).toHaveTextContent(/^6$/)
   })
 
   it('lists the top unrostered lines on the free-agent tab', async () => {
@@ -385,9 +385,9 @@ describe('BoxScores', () => {
     expect(within(card).queryByText('Austin Reaves')).not.toBeInTheDocument()
     expect(within(card).queryByText('Trust the process')).not.toBeInTheDocument()
     const line = within(within(card).getByRole('group', { name: 'Bench Guy line' }))
-    expect(line.getByText('PTS').nextElementSibling).toHaveTextContent(/^4$/)
-    expect(line.getByText('REB').nextElementSibling).toHaveTextContent(/^2$/)
-    expect(line.getByText('AST').nextElementSibling).toHaveTextContent(/^6$/)
+    expect(line.getByText('PTS').nextElementSibling?.querySelector('.bxs-stat-value')).toHaveTextContent(/^4$/)
+    expect(line.getByText('REB').nextElementSibling?.querySelector('.bxs-stat-value')).toHaveTextContent(/^2$/)
+    expect(line.getByText('AST').nextElementSibling?.querySelector('.bxs-stat-value')).toHaveTextContent(/^6$/)
   })
 
   it('has no per-game show button in Full box mode', async () => {
@@ -460,7 +460,7 @@ describe('BoxScores', () => {
     expect(within(card).getByText('Top 5 by z-score across games played so far')).toBeInTheDocument()
     const austin = within(card).getByRole('link', { name: 'Austin Reaves' }).closest('li')!
     const line = within(within(austin).getByRole('group', { name: 'Austin Reaves line' }))
-    expect(line.getByText('PTS').nextElementSibling).toHaveTextContent(/^28$/)
+    expect(line.getByText('PTS').nextElementSibling?.querySelector('.bxs-stat-value')).toHaveTextContent(/^28$/)
     expect(within(austin).getByText('Live')).toBeInTheDocument()
     expect(within(austin).getByText('On the court')).toBeInTheDocument()
     expect(within(austin).getByText('Live').compareDocumentPosition(within(austin).getByText('On the court')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

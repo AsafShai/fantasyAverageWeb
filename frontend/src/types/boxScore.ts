@@ -192,8 +192,7 @@ export interface FantasyNightContext {
  * the browser by computePlayerRankings, see slateValues.ts). */
 export interface SlatePlayerValue extends SlateLine {
   z: number
-  /** Each category's own Z, for a player a fantasy team started: what the
-   * team's category breakdown averages. */
+  /** Per-category Z against the same reference pool as the overall Z, when available. */
   categoryZ?: Record<string, number>
 }
 
