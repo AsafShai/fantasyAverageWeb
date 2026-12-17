@@ -14,3 +14,9 @@ export const categoryValue = (cat: RankingCategory, value: number) =>
 /** A gap between two rosters in a category; a percentage gap is in points. */
 export const categoryGap = (cat: RankingCategory, gap: number) =>
   PERCENTAGE_CATEGORIES.has(cat) ? signed(gap * 100, 1) : signed(gap, 1)
+
+/** A change of a roster's number in a category: "+7.8", or "+1.2" points of a percentage. */
+export function categoryDelta(cat: RankingCategory, delta: number): string {
+  const text = categoryGap(cat, delta)
+  return /^[+−]0\.0$/.test(text) ? '' : text
+}

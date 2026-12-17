@@ -63,3 +63,53 @@ export const newRosterId = () => `r${Date.now().toString(36)}${Math.random().toS
 export function copyOfRoster(def: RosterDef, resolved: ResolvedRoster, name: string): RosterDef {
   return { id: newRosterId(), teamId: def.teamId, name, members: membersOf(resolved) }
 }
+
+/** What an edited roster is measured against: its team's best players. A roster with no team has no "before". */
+export function baselinePlayers(def: RosterDef, scored: ScoredPlayer[], size: number): ScoredPlayer[] | null {
+  return def.teamId == null ? null : topOfTeam(scored, def.teamId, size)
+}
+
+type ResolvedById = (id: string) => ResolvedRoster
+
+/**
+ * Adds a player to one roster. A player cannot be on two teams, so he leaves
+ * every roster of a different team: adding a rival's man to yours is a trade.
+ * Rosters of the same team (two options side by side) and rosters with no team stay as they are.
+ * With `replaceKey` he takes that player's place.
+ */
+export function addPlayerAcross(
+  list: RosterDef[], resolvedOf: ResolvedById, targetId: string, player: ScoredPlayer, replaceKey: string | null = null,
+): RosterDef[] {
+  const target = list.find(def => def.id === targetId)
+  if (!target) return list
+  return list.map(def => {
+    if (def.id === targetId) {
+      const added = withPlayer(def, resolvedOf(def.id), player)
+      // A straight swap: the new man in, the named one out, in one step.
+      return replaceKey == null ? added : { ...added, members: (added.members ?? []).filter(m => m.key !== replaceKey) }
+    }
+    const otherTeam = def.teamId != null && target.teamId != null && def.teamId !== target.teamId
+    const resolved = resolvedOf(def.id)
+    if (!otherTeam || !resolved.players.some(p => p.key === player.key)) return def
+    return withoutPlayer(def, resolved, player.key)
+  })
+}
+
+/** Sends a player from one roster to another. */
+export function movePlayer(list: RosterDef[], resolvedOf: ResolvedById, fromId: string, toId: string, player: ScoredPlayer): RosterDef[] {
+  return list.map(def => {
+    if (def.id === fromId) return withoutPlayer(def, resolvedOf(def.id), player.key)
+    if (def.id === toId) return withPlayer(def, resolvedOf(def.id), player)
+    return def
+  })
+}
+
+export type RosterPreset = 'solo' | 'versus' | 'options'
+
+/** The rosters a ready-made analysis starts from. */
+export function presetRosters(preset: RosterPreset, teamId: number | null, rivalId: number | null = null): RosterDef[] {
+  const team = (name?: string, id = teamId): RosterDef => ({ id: newRosterId(), teamId: id, members: id == null ? [] : null, ...(name ? { name } : {}) })
+  if (preset === 'versus') return [team(), team(undefined, rivalId)]
+  if (preset === 'options') return [team('Option 1'), team('Option 2')]
+  return [team()]
+}

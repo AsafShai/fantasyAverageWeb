@@ -14,6 +14,8 @@ interface Props {
   columns: CompareColumn[]
   categories: RankingCategory[]
   reverseCategories: Set<RankingCategory>
+  /** Categories that count (weight above 0); a punted one is shown, dimmed, and leads nothing. */
+  counted: Set<RankingCategory>
   baselines: LeagueBaseline[]
   perPlayer: boolean
 }
@@ -73,10 +75,11 @@ function leadGap(cat: RankingCategory, gap: number): string {
 }
 
 /** Two rosters: one against the other, category by category. */
-function HeadToHead({ columns, categories, reverseCategories, baselines }: Omit<Props, 'perPlayer'>) {
+function HeadToHead({ columns, categories, reverseCategories, counted, baselines }: Omit<Props, 'perPlayer'>) {
   const [a, b] = columns
   const summaries = [a.summary, b.summary]
-  const led = categoriesLed(summaries, categories, reverseCategories)
+  const countedCats = categories.filter(cat => counted.has(cat))
+  const led = categoriesLed(summaries, countedCats, reverseCategories)
   const totalLeader = categoryLeader(summaries, 'total')
   const zScale = totalScale(columns, baselines)
 
@@ -136,7 +139,8 @@ function HeadToHead({ columns, categories, reverseCategories, baselines }: Omit<
         {categories.map(cat => {
           const reverse = reverseCategories.has(cat)
           const scale = barScale(columns, baselines, cat, reverse)
-          const leader = categoryLeader(summaries, cat, reverseCategories)
+          const punted = !counted.has(cat)
+          const leader = punted ? null : categoryLeader(summaries, cat, reverseCategories)
           const gap = b.summary.lines[cat].value - a.summary.lines[cat].value
           const half = (column: CompareColumn, index: number) => {
             const line = column.summary.lines[cat]
@@ -154,10 +158,11 @@ function HeadToHead({ columns, categories, reverseCategories, baselines }: Omit<
             )
           }
           return (
-            <li key={cat} className="rl-h2h-row">
+            <li key={cat} className={`rl-h2h-row${punted ? ' rl-punted' : ''}`}>
               {half(a, 0)}
               <div className="rl-h2h-cat">
                 <span className="rl-h2h-cat-name">{CATEGORY_LABELS[cat] ?? cat}</span>
+                {punted && <span className="rl-punt-tag">punt</span>}
                 {leader != null && (
                   <span className="rl-h2h-gap mr-num" style={colorOf(columns[leader])}>
                     {columns[leader].letter} {leadGap(cat, Math.abs(gap))}
@@ -175,9 +180,10 @@ function HeadToHead({ columns, categories, reverseCategories, baselines }: Omit<
 }
 
 /** One roster, or three and more: a card per category, a bar per roster. */
-function CategoryCards({ columns, categories, reverseCategories, baselines }: Omit<Props, 'perPlayer'>) {
+function CategoryCards({ columns, categories, reverseCategories, counted, baselines }: Omit<Props, 'perPlayer'>) {
   const summaries = columns.map(c => c.summary)
-  const led = categoriesLed(summaries, categories, reverseCategories)
+  const countedCats = categories.filter(cat => counted.has(cat))
+  const led = categoriesLed(summaries, countedCats, reverseCategories)
   const totalLeader = categoryLeader(summaries, 'total')
   const zScale = totalScale(columns, baselines)
   return (
@@ -191,7 +197,7 @@ function CategoryCards({ columns, categories, reverseCategories, baselines }: Om
               <span className="rl-h2h-team-sub">
                 <span className={`mr-num ${c.summary.totalZ >= 0 ? 'rl-up' : 'rl-down'}`}>Z {signed(c.summary.totalZ)}</span>
                 {' · '}{ordinal(c.places.total.rank)} of {c.places.total.of}
-                {columns.length > 1 && ` · leads ${led[i]} of ${categories.length}`}
+                {columns.length > 1 && ` · leads ${led[i]} of ${countedCats.length}`}
               </span>
             </span>
           </div>
@@ -220,10 +226,11 @@ function CategoryCards({ columns, categories, reverseCategories, baselines }: Om
         </div>
         {categories.map(cat => {
           const scale = barScale(columns, baselines, cat, reverseCategories.has(cat))
-          const leader = categoryLeader(summaries, cat, reverseCategories)
+          const punted = !counted.has(cat)
+          const leader = punted ? null : categoryLeader(summaries, cat, reverseCategories)
           return (
-            <div key={cat} className="rl-cat-card">
-              <span className="rl-cat-name">{CATEGORY_LABELS[cat] ?? cat}</span>
+            <div key={cat} className={`rl-cat-card${punted ? ' rl-punted' : ''}`}>
+              <span className="rl-cat-name">{CATEGORY_LABELS[cat] ?? cat}{punted && <span className="rl-punt-tag">punt</span>}</span>
               {columns.map((c, i) => {
                 const line = c.summary.lines[cat]
                 const state = leader === i ? 'rl-half-win' : leader == null ? '' : 'rl-half-lose'
