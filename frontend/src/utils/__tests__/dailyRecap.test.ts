@@ -101,6 +101,18 @@ describe('pickNightTeams', () => {
     expect(worst).toMatchObject({ name: 'Zulu', averageZ: -1, starters: [{ name: 'Z1' }, { name: 'Z2' }] })
   })
 
+  it('breaks an exact tie as the Fantasy Night page does: more starters first', () => {
+    const { best, worst } = pickNightTeams([
+      starter('A1', 'ALP', 'Alpha', 2),
+      starter('A2', 'ALP', 'Alpha', 0),
+      starter('Z1', 'ZUL', 'Zulu', 1),
+      starter('Z2', 'ZUL', 'Zulu', 1),
+      starter('Z3', 'ZUL', 'Zulu', 1),
+    ])
+    expect(best?.name).toBe('Zulu')
+    expect(worst?.name).toBe('Alpha')
+  })
+
   it('averages the starters in each category, in the app order, bench left out', () => {
     const { best, worst } = pickNightTeams([
       { ...starter('A1', 'ALP', 'Alpha', 2), categoryZ: { PTS: 3, REB: 1 } },
