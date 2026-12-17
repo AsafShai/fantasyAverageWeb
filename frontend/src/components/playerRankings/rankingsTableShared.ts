@@ -5,13 +5,16 @@ export type SortCol = 'rank' | 'gain' | 'totalZ' | 'gainZ' | 'gp' | 'min' | Rank
 
 export interface RankedRow {
   ranked: RankedPlayer
-  rank: number
+  rank: number | null
   /** Places moved versus equal weights. Null when that player has no equal-weight rank. */
   gain?: number | null
   /** Total Z change versus equal weights. */
   gainZ?: number | null
   /** Mean of the players in a grouped trade table. Not a real player. */
   isAverage?: boolean
+  locked?: boolean
+  noStats?: boolean
+  unscored?: boolean
 }
 
 export function playerRankKey(player: { player_id?: number | null; player_name: string }): string {
@@ -54,18 +57,19 @@ export function sortRankedRows(
   sortAsc: boolean,
   displayMode: 'totals' | 'per_game',
 ): RankedRow[] {
+  const sortValue = (row: RankedRow) => {
+    if (sortCol === 'rank') return row.rank
+    if (sortCol === 'gain') return row.gain
+    if (sortCol === 'gainZ') return row.gainZ
+    if (row.noStats) return null
+    if (row.unscored && sortCol !== 'gp' && sortCol !== 'min' && !sortCol.endsWith('_raw')) return null
+    return getSortVal(row.ranked, sortCol, displayMode)
+  }
   return [...rows].sort((a, b) => {
-    if (sortCol === 'rank') return sortAsc ? a.rank - b.rank : b.rank - a.rank
-    if (sortCol === 'gain' || sortCol === 'gainZ') {
-      const aVal = sortCol === 'gain' ? a.gain : a.gainZ
-      const bVal = sortCol === 'gain' ? b.gain : b.gainZ
-      if (aVal == null && bVal == null) return 0
-      if (aVal == null) return 1
-      if (bVal == null) return -1
-      return sortAsc ? aVal - bVal : bVal - aVal
-    }
-    const aVal = getSortVal(a.ranked, sortCol, displayMode)
-    const bVal = getSortVal(b.ranked, sortCol, displayMode)
+    const aVal = sortValue(a)
+    const bVal = sortValue(b)
+    if (aVal == null) return bVal == null ? 0 : 1
+    if (bVal == null) return -1
     return sortAsc ? aVal - bVal : bVal - aVal
   })
 }

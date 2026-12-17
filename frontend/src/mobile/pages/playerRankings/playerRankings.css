@@ -1,4 +1,8 @@
 /* Player Rankings · phone redesign (page-local; shared filter styles in ../../ui/filters.css) */
+.mr-pr-heading { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mr-pr .mr-pr-heading :is(.mr-btn, .pr-lock-settings-button) { flex: none; min-height: 44px; }
+.mr-pr-heading .mr-h1 { font-size: clamp(18px, 5.65vw, 22px); }
+.pr-header-actions { display: flex; flex: none; align-items: center; gap: 6px; margin-inline-start: auto; }
 .mr-pr-teams { max-height: 220px; overflow-y: auto; border: 1px solid var(--mr-border); border-radius: 10px; }
 .mr-pr-teams .mr-opt { display: flex; align-items: center; gap: 8px; }
 .mr-pr-tight { margin: -6px 0 0; }
@@ -73,7 +77,7 @@
 .pr-range { margin: 0; font-size: 12px; color: var(--mr-muted); }
 .pr-label { font-size: 12px; font-weight: 700; color: var(--mr-muted); }
 .pr-rank, .pr-players { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 22px; }
-.pr-rank { align-items: flex-start; }
+.pr-rank { position: relative; align-items: flex-start; }
 .pr-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .pr-filters .mr-pr-calc .mr-seg-btn[aria-pressed="true"] { background: var(--mr-primary-2); color: #fff; box-shadow: none; }
 .pr-filters .mr-pr-disp .mr-seg-btn[aria-pressed="true"] { background: #7C3AED; color: #fff; box-shadow: none; }
@@ -166,6 +170,93 @@
 }
 @media (min-width: 1024px) {
   .pr-view-results { display: none; }
+}
+
+/* Player locks live in the sticky name cell, plus a shared view control above the table. */
+.pr-lock-settings-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 34px; padding: 0 8px; border: 1px solid var(--mr-border); border-radius: var(--mr-radius-ctl);
+  background: var(--mr-card); color: var(--mr-text); font-size: 13px; font-weight: 650; cursor: pointer;
+}
+.pr-lock-settings-button svg { width: 15px; height: 15px; flex: none; }
+.pr-lock-settings-button .pr-lock-menu-chevron { width: 12px; height: 12px; color: var(--mr-muted); }
+.pr-lock-settings-button[aria-expanded="true"] .pr-lock-menu-chevron { transform: rotate(180deg); }
+.pr-lock-settings-button[data-enabled="true"] > svg:first-child { color: var(--mr-pill-quest-fg); }
+.pr-lock-settings-button[aria-expanded="true"], .pr-lock-settings-button:hover { background: var(--mr-sunken); }
+.pr-lock-settings:not([hidden]) {
+  position: absolute; z-index: 30; inset-block-start: calc(100% + 6px); inset-inline-end: 0;
+  display: grid; width: min(17rem, 100%); padding: 3px 6px;
+  border: 1px solid var(--mr-border); border-radius: 12px; background: var(--mr-card); color: var(--mr-text);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 16%);
+}
+.pr-lock-switch {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 44px; padding: 7px 6px; border: none; border-radius: 7px; background: transparent;
+  text-align: start; color: var(--mr-text); cursor: pointer;
+}
+.pr-lock-switch:hover { background: var(--mr-sunken); }
+.pr-lock-switch + .pr-lock-switch { position: relative; margin-block-start: 5px; }
+.pr-lock-switch + .pr-lock-switch::before {
+  content: ''; position: absolute; inset: -3px 6px auto; border-top: 1px solid var(--mr-divider); pointer-events: none;
+}
+.pr-lock-switch-copy { display: grid; gap: 2px; font-size: 13px; font-weight: 650; line-height: 1.35; }
+.pr-lock-switch-copy small { color: var(--mr-muted); font-size: 12px; font-weight: 400; }
+.pr-lock-switch-track {
+  display: flex; align-items: center; flex: none; width: 32px; height: 18px; padding: 2px;
+  border: 1px solid var(--mr-muted); border-radius: 999px; background: var(--mr-sunken);
+}
+.pr-lock-switch-track::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--mr-muted); }
+.pr-lock-switch[aria-checked="true"] .pr-lock-switch-track { background: var(--mr-pill-quest-bg); border-color: var(--mr-pill-quest-fg); }
+.pr-lock-switch[aria-checked="true"] .pr-lock-switch-track::before { background: var(--mr-pill-quest-fg); transform: translateX(14px); }
+@media (prefers-reduced-motion: no-preference) {
+  .pr-lock-switch-track::before { transition: transform 140ms ease; }
+}
+.pr-lock-settings-button:focus-visible, .pr-lock-switch:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
+.pr-lock-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  padding: 8px 12px; margin-bottom: 10px; border: 1px solid var(--mr-border); border-radius: 10px;
+  background: var(--mr-card); color: var(--mr-text);
+}
+.pr-lock-summary { display: flex; flex: 1 1 8rem; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.pr-lock-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-inline-start: auto; }
+.pr-lock-count { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; }
+.pr-lock-hint, .pr-lock-load, .pr-lock-note { color: var(--mr-muted); font-size: 12px; line-height: 1.35; }
+.pr-lock-load { margin: 0 0 8px; }
+.pr-lock-note { font-size: 11px; font-weight: 500; }
+.pr-lock-count svg { width: 16px; height: 16px; flex: none; }
+.pr-lock-only, .pr-lock-clear, .pr-row-lock {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  border: 1px solid transparent; cursor: pointer; color: var(--mr-muted);
+}
+.pr-lock-only {
+  min-height: 36px; border-color: var(--mr-border); border-radius: 8px;
+  padding: 0 10px; background: var(--mr-sunken); font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.pr-lock-clear {
+  min-height: 36px; border-radius: 8px; padding: 0 8px;
+  background: transparent; font-size: 12px; font-weight: 650; white-space: nowrap;
+}
+.pr-lock-clear:hover { color: var(--mr-text); text-decoration: underline; }
+.pr-row-lock { position: relative; width: 24px; height: 24px; padding: 0; border-radius: 6px; background: transparent; }
+.pr-row-lock svg { position: relative; width: 14px; height: 14px; flex: none; }
+/* Keep the tap area larger than the visible lock badge. */
+.pr-row-lock::before {
+  content: ''; position: absolute; inset: 0; margin: auto;
+  width: 18px; height: 18px; border-radius: 5px;
+}
+.pr-lock-only:hover { background: var(--mr-sunken); color: var(--mr-text); }
+.pr-row-lock:hover:not([aria-pressed="true"])::before { background: var(--mr-sunken); }
+.pr-lock-only[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--mr-primary) 30%, var(--mr-border));
+  background: var(--mr-primary-soft); color: var(--mr-primary);
+}
+.pr-row-lock[aria-pressed="true"] { color: var(--mr-pill-quest-fg); }
+.pr-lock-only:focus-visible, .pr-lock-clear:focus-visible, .pr-row-lock:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
+.pr-locked-name, .mr-pr-nameline:has(.pr-row-lock) { width: 100%; justify-content: space-between; }
+.mr-pr .pr-lock-bar { margin-bottom: 0; }
+@media (pointer: coarse) {
+  .pr-lock-only, .pr-lock-clear { min-height: 44px; }
+  .pr-row-lock { width: 32px; height: 30px; }
 }
 
 /* Desktop table: the same my-team row as the phone table, including the sticky name cell. */

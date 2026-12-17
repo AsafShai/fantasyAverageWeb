@@ -77,7 +77,7 @@ function averageRow(rows: RankedRow[], categories: RankingCategory[]): RankedRow
   const zKeys = Object.keys(rows[0].ranked.zScores) as RankingCategory[]
   return {
     isAverage: true,
-    rank: Math.round(mean(rows.map(row => row.rank))),
+    rank: null,
     gain: meanOrNull(rows.map(row => row.gain)),
     gainZ: meanOrNull(rows.map(row => row.gainZ)),
     ranked: {
