@@ -4,7 +4,7 @@ import Layout from './components/Layout'
 import GlobalLoadingBar from './components/GlobalLoadingBar'
 import LoadingSpinner from './components/LoadingSpinner'
 import ErrorBoundary from './components/ErrorBoundary'
-import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST } from './config/featureFlags'
+import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST, FF_ROSTER_LAB } from './config/featureFlags'
 import { FF_LEAGUE_ACTIVITY, FF_WITH_WITHOUT } from './config/featureFlags'
 import { MyTeamProvider } from './context/MyTeamContext'
 
@@ -27,6 +27,7 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 const PlayerRankings = lazy(() => import('./pages/PlayerRankings'))
 const Projections = lazy(() => import('./pages/Projections'))
 const BoomOrBust = lazy(() => import('./pages/BoomOrBust'))
+const RosterLab = lazy(() => import('./pages/RosterLab'))
 const DraftReport = lazy(() => import('./pages/DraftReport'))
 const FaReport = lazy(() => import('./pages/FaReport'))
 const Trends = lazy(() => import('./pages/Trends'))
@@ -68,6 +69,7 @@ function App() {
               <Route path="analytics" element={<Analytics />} />
               <Route path="estimator" element={<Estimator />} />
               <Route path="trade" element={<Trade />} />
+              {FF_ROSTER_LAB && <Route path="roster-lab" element={<RosterLab />} />}
               <Route path="players" element={<Players />} />
               <Route path="injuries" element={<Injuries />} />
               <Route path="nba-teams" element={<NbaTeams />} />

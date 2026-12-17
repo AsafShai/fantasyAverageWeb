@@ -4,6 +4,8 @@ export const FF_FEATURE_STORE = import.meta.env.VITE_FF_FEATURE_STORE === 'true'
 export const FF_PAST_SLATES = import.meta.env.VITE_FF_PAST_SLATES === 'true';
 // Boom or Bust page: surprises and disappointments of the last NBA night.
 export const FF_BOOM_OR_BUST = import.meta.env.VITE_FF_BOOM_OR_BUST === 'true';
+// Roster Lab page (Tools menu): a roster's categories, and rosters side by side.
+export const FF_ROSTER_LAB = import.meta.env.VITE_FF_ROSTER_LAB === 'true';
 export const FF_DRAFT_REPORT = import.meta.env.VITE_FF_DRAFT_REPORT === 'true';
 export const FF_DRAFT_PAGES = import.meta.env.VITE_FF_DRAFT_PAGES === 'true';
 export const FF_DRAFT_STEALS_BUSTS = import.meta.env.VITE_FF_DRAFT_STEALS_BUSTS === 'true';
