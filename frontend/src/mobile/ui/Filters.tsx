@@ -13,59 +13,67 @@ import './filters.css'
  * browser back closes the sheet first.
  */
 
-interface FilterSearchRowProps {
+interface FilterSearchInputProps {
   search: string
   onSearchChange: (value: string) => void
   placeholder?: string
+}
+
+interface FiltersButtonProps {
   /** Number of active filters, shown as a badge; hidden at 0. */
   activeCount: number
   onOpenFilters: () => void
   filtersOpen?: boolean
 }
 
-export function FilterSearchRow({
-  search,
-  onSearchChange,
-  placeholder = 'Search players...',
-  activeCount,
-  onOpenFilters,
-  filtersOpen = false,
-}: FilterSearchRowProps) {
+export function FilterSearchInput({ search, onSearchChange, placeholder = 'Search players...' }: FilterSearchInputProps) {
+  return (
+    <label className="mr-search">
+      <span aria-hidden="true">🔍</span>
+      <input
+        type="search"
+        value={search}
+        placeholder={placeholder}
+        aria-label={placeholder.replace(/[.…]+$/, '')}
+        onChange={(e) => onSearchChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape') onSearchChange('') }}
+      />
+      {search && (
+        <button type="button" className="mr-search-clear" aria-label="Clear search" onClick={() => onSearchChange('')}>
+          ×
+        </button>
+      )}
+    </label>
+  )
+}
+
+export function FiltersButton({ activeCount, onOpenFilters, filtersOpen = false }: FiltersButtonProps) {
+  return (
+    <Button
+      size="sm"
+      onClick={onOpenFilters}
+      aria-haspopup="dialog"
+      aria-expanded={filtersOpen}
+      aria-label={activeCount > 0 ? `Filters (${activeCount} active)` : 'Filters'}
+    >
+      <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M3 5h14M6 10h8M8.5 15h3" />
+      </svg>
+      Filters
+      {activeCount > 0 && (
+        <span className="mr-count" aria-hidden="true">
+          {activeCount}
+        </span>
+      )}
+    </Button>
+  )
+}
+
+export function FilterSearchRow({ search, onSearchChange, placeholder, ...filters }: FilterSearchInputProps & FiltersButtonProps) {
   return (
     <div className="mr-frow">
-      <label className="mr-search">
-        <span aria-hidden="true">🔍</span>
-        <input
-          type="search"
-          value={search}
-          placeholder={placeholder}
-          aria-label={placeholder.replace(/[.…]+$/, '')}
-          onChange={(e) => onSearchChange(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Escape') onSearchChange('') }}
-        />
-        {search && (
-          <button type="button" className="mr-search-clear" aria-label="Clear search" onClick={() => onSearchChange('')}>
-            ×
-          </button>
-        )}
-      </label>
-      <Button
-        size="sm"
-        onClick={onOpenFilters}
-        aria-haspopup="dialog"
-        aria-expanded={filtersOpen}
-        aria-label={activeCount > 0 ? `Filters (${activeCount} active)` : 'Filters'}
-      >
-        <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-          <path d="M3 5h14M6 10h8M8.5 15h3" />
-        </svg>
-        Filters
-        {activeCount > 0 && (
-          <span className="mr-count" aria-hidden="true">
-            {activeCount}
-          </span>
-        )}
-      </Button>
+      <FilterSearchInput search={search} onSearchChange={onSearchChange} placeholder={placeholder} />
+      <FiltersButton {...filters} />
     </div>
   )
 }
