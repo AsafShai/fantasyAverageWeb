@@ -82,6 +82,20 @@ describe('buildFantasyNight', () => {
     expect(night.teams[0].starters).toHaveLength(2)
   })
 
+  it('ranks on the exact average: two teams that round alike are not tied', () => {
+    // +3.03 against +3.026: both show "+3.03", but the first leads. Ranking on
+    // the rounded number called them tied and put the larger team first.
+    const close = buildFantasyNight(slate([
+      line('a', { MIN: 30, PTS: 30.15 }),
+      line('e', { MIN: 30, PTS: 30.13 }, three),
+      line('f', { MIN: 30, PTS: 30.13 }, three),
+    ]), SEASON, TEAMS)
+    expect(close.teams.map(team => [team.name, team.rank, team.tied, team.avg])).toEqual([
+      ['Team One', 1, false, 3.03],
+      ['Team Three', 2, false, 3.03],
+    ])
+  })
+
   it('marks the lowest rank, and only when it is not also the best', () => {
     expect(night.teams.map(team => team.last)).toEqual([false, false, true, false])
   })

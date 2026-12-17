@@ -6,6 +6,7 @@ import type { SlatePlayerValue } from '../types/boxScore'
 import { signedZ } from '../components/boxScores/linesOfTheNightFormat'
 import { formatAsOf, formatPoints } from '../components/share/shareCardFormat'
 import { orderCategories } from './statOrder'
+import { compareAverages } from '../components/fantasyNight/fantasyNight'
 
 /** Lines of the night and free agents on the poster. The box-score page shows five. */
 export const RECAP_LINES = 3
@@ -159,7 +160,8 @@ export function pickNightTeams(players: SlatePlayerValue[]): { best: RecapTeam |
     return { ...team, starters, averageZ, categories: teamCategoryZ(lines.get(team.teamId) ?? []) }
   })
   if (teams.length === 0) return { best: null, worst: null }
-  teams.sort((a, b) => b.averageZ - a.averageZ || a.name.localeCompare(b.name))
+  // The Fantasy Night page's order: an exact tie goes to the team that started more players.
+  teams.sort((a, b) => compareAverages(a.averageZ, b.averageZ) || b.starters.length - a.starters.length || a.name.localeCompare(b.name))
   return {
     best: teams[0],
     worst: teams.length > 1 ? teams[teams.length - 1] : null,
