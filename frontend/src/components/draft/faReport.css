@@ -144,6 +144,11 @@ a.far-player:hover strong { color: var(--far-accent); text-decoration: underline
 }
 .far-pickup-label, .far-pickup-meta { color: var(--far-muted); font-size: .6875rem; }
 .far-pickup-meta { grid-column: 2; }
+.far-since { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: 0; }
+.far-since > div { display: flex; align-items: baseline; gap: .25rem; }
+.far-since dt { color: var(--far-muted); font-size: .6875rem; }
+.far-since dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 650; }
+.far-mobile-pickup .far-pickup-label + .far-since { grid-column: 2; }
 
 .far-desktop { display: none; }
 .far-empty { padding: 2rem 1rem; border-top: 1px solid var(--far-line); text-align: center; }

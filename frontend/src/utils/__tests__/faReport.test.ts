@@ -140,6 +140,25 @@ describe('buildFaReportRows', () => {
     expect(row!.valueRank!).toBeLessThanOrEqual(FA_REPORT_MAX_SEASON_RANK)
   })
 
+  it('adds the current holder\'s since-pickup line', () => {
+    const held = { ...makePlayer({ name: 'Held Guy', player_id: 2, gp: 40 }), status: 'ONTEAM' as const, team_id: 3 }
+    const moved = { ...makePlayer({ name: 'Moved Guy', player_id: 4, gp: 40 }), status: 'ONTEAM' as const, team_id: 5 }
+    const stint = (player_id: number, team_id: number) => ({
+      player_id, name: '', team_id, start: '2025-11-02', end: '2025-12-01', days: 30, games_played: 12, team_games: 14,
+      totals: {}, exit: 'on_roster' as const, exit_trade_id: null, picked_up_after: null,
+      value: { rank: 87, of: 300, z: 0.42, cat_z: {}, cat_rank: {} },
+    })
+    const activity: LeagueActivity = {
+      season_id: 2027, season_over: false, latest_date: null, categories: ['PTS'], teams: [], moves: [], trades: [],
+      released: [], last_updated: '', current_pickups: [stint(2, 3), stint(4, 3)],
+    }
+    const pool = [held, moved, ...Array.from({ length: 20 }, (_, i) => makePlayer({ name: `F ${i}`, player_id: 100 + i, gp: 55 }))]
+    const rows = buildFaReportRows([], pool, activity, 'per_game')
+    expect(rows.find(r => r.player_id === 2)?.sincePickup).toEqual({ start: '2025-11-02', gp: 12, totalZ: 0.42, rank: 87, of: 300 })
+    // A stint for another team is not the current holder's.
+    expect(rows.find(r => r.player_id === 4)?.sincePickup).toBeNull()
+  })
+
   it('excludes undrafted players outside the top season rank cutoff (full-pool rank)', () => {
     const low = makePlayer({ name: 'Bench Fodder', player_id: 50, gp: 70, pts: 1 })
     const fillers = Array.from({ length: FA_REPORT_MAX_SEASON_RANK + 5 }, (_, i) =>
@@ -178,6 +197,7 @@ describe('faReportCurrentStatus', () => {
         totalZ: 1,
         valueRank: 10,
         lastFaPickup: null,
+        sincePickup: null,
       }),
     ).toBe(FA_REPORT_STATUS_ON_TEAM)
     expect(
@@ -192,6 +212,7 @@ describe('faReportCurrentStatus', () => {
         totalZ: 1,
         valueRank: 11,
         lastFaPickup: null,
+        sincePickup: null,
       }),
     ).toBe(FA_REPORT_STATUS_FREE_AGENT)
   })
