@@ -1,4 +1,4 @@
-import type { ActivityMove, ActivityTeam, LeagueActivity } from '../types/activity'
+import type { ActivityMove, ActivityTeam, LeagueActivity, PlayerStint } from '../types/activity'
 import type { DraftPick, Player } from '../types/api'
 import { buildSeasonValueRankByName, REPORT_MIN_GP } from './draftReport'
 import { normalizePlayerName } from './playerName'
@@ -13,6 +13,16 @@ export interface LastFaPickup {
   kind: 'add' | 'waiver'
 }
 
+/** The current holder's stretch since picking him up, valued per game against
+ * the league over the same dates. */
+export interface SincePickup {
+  start: string
+  gp: number
+  totalZ: number | null
+  rank: number | null
+  of: number | null
+}
+
 export interface FaReportRow {
   player_id: number | null
   player_name: string
@@ -24,6 +34,7 @@ export interface FaReportRow {
   totalZ: number | null
   valueRank: number | null
   lastFaPickup: LastFaPickup | null
+  sincePickup: SincePickup | null
 }
 
 export const FA_REPORT_STATUS_ON_TEAM = 'Still on team'
@@ -64,6 +75,22 @@ export function buildLastFaPickupByPlayerId(
   return last
 }
 
+/** Current pickup stints by player id. */
+export function buildSincePickupByPlayerId(stints: PlayerStint[] = []): Map<number, PlayerStint> {
+  return new Map(stints.map(s => [s.player_id, s]))
+}
+
+function sincePickupFor(stint: PlayerStint | undefined, teamId: number): SincePickup | null {
+  if (!stint || stint.team_id !== teamId) return null
+  return {
+    start: stint.start,
+    gp: stint.games_played,
+    totalZ: stint.value?.z ?? null,
+    rank: stint.value?.rank ?? null,
+    of: stint.value?.of ?? null,
+  }
+}
+
 export function buildFaReportRows(
   draftPicks: DraftPick[],
   allPlayers: Player[],
@@ -76,6 +103,7 @@ export function buildFaReportRows(
   const lastFa = activity
     ? buildLastFaPickupByPlayerId(activity.moves, activity.teams)
     : new Map<number, LastFaPickup>()
+  const sincePickup = buildSincePickupByPlayerId(activity?.current_pickups)
 
   const rows: FaReportRow[] = []
   for (const player of allPlayers) {
@@ -97,6 +125,7 @@ export function buildFaReportRows(
       totalZ: value?.totalZ ?? null,
       valueRank: rank,
       lastFaPickup: pid != null ? lastFa.get(pid) ?? null : null,
+      sincePickup: pid != null && player.status === 'ONTEAM' ? sincePickupFor(sincePickup.get(pid), player.team_id) : null,
     })
   }
 

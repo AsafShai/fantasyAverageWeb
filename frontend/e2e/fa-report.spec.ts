@@ -22,6 +22,11 @@ function faMocks() {
     added: [{ player_id: player.player_id, name: player.player_name }],
     dropped: [],
   })).filter((_, index) => index % 5 !== 0)
+  mocks['/league/activity'].current_pickups = undrafted.filter(player => player.status === 'ONTEAM').map(player => ({
+    player_id: player.player_id, name: player.player_name, team_id: 1, start: '2026-10-20', end: '2026-11-06',
+    days: 18, games_played: 9, team_games: 10, totals: {}, exit: 'on_roster', exit_trade_id: null,
+    picked_up_after: null, value: { rank: 64, of: 300, z: 0.57, cat_z: {}, cat_rank: {} },
+  }))
   return mocks
 }
 
@@ -56,6 +61,9 @@ test('FA Report shows headshots, roster status, and historical pickups without s
   await expect.poll(() => headshot.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   await expect(rankings.getByText('My team', { exact: true }).first()).toBeVisible()
   await expect(rankings.getByText('Waiver claim', { exact: !mobile }).first()).toBeVisible()
+  const since = rankings.getByRole('definition').filter({ hasText: '#64' }).first()
+  await since.scrollIntoViewIfNeeded()
+  await expect(since).toBeVisible()
   await expectNoHorizontalScroll(page)
 
   await page.getByRole('button', { name: /^Available/ }).click()

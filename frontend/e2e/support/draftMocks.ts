@@ -1,3 +1,4 @@
+import type { PlayerStint } from '../../src/types/activity'
 // Draft Report / FA Report mocks: a 12-team, 13-round draft and a season pool
 // with ~90 undrafted players, generated from a fixed seed so captures are stable.
 
@@ -82,6 +83,7 @@ export function draftMocks() {
     '/league/activity': {
       season_id: 2027, season_over: false, latest_date: '2026-11-06', categories: [], trades: [], released: [],
       pending_trades: [], last_updated: '2026-11-06T12:00:00Z', teams, moves,
+      current_pickups: [] as PlayerStint[],
     },
   }
 }

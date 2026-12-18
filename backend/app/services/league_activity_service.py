@@ -553,6 +553,13 @@ class _Builder:
         out.sort(key=lambda m: m.at, reverse=True)
         return out
 
+    def current_pickups(self) -> list[PlayerStint]:
+        """The open stint of every player a team holds since adding him as a
+        free agent or off waivers."""
+        pickup_ids = {tx['id'] for tx in self.txs if tx.get('type') in ('FREEAGENT', 'WAIVER')}
+        current = [s for s in self.stints if s.left_at is None and s.acquired_by in pickup_ids]
+        return sorted((self.stint_model(s) for s in current), key=lambda p: (p.team_id, p.name))
+
     def released(self) -> list[ReleasedPlayer]:
         best: dict[tuple[int, int], ReleasedPlayer] = {}
         for s in self.stints:
@@ -604,6 +611,7 @@ def build_league_activity(
         trades=trades,
         released=b.released(),
         pending_trades=pending_trades or [],
+        current_pickups=b.current_pickups(),
         last_updated=datetime.now(timezone.utc),
     )
 
