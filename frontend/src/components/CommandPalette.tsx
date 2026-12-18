@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router'
 import { useGlobalSearch, highlightMatch } from '../hooks/useGlobalSearch'
 import type { SearchResult } from '../hooks/useGlobalSearch'
-import InjuryBadge from './InjuryBadge'
+import { injuryBadgeTitle } from '../utils/injuryBadges'
 
 interface CommandPaletteProps {
   isOpen: boolean
@@ -18,6 +18,19 @@ interface CommandPaletteProps {
 const badgeClasses: Record<'fa', string> = {
   fa: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-200',
 }
+
+/** Same colors as the Injuries page: Out red · Doubtful orange ·
+ *  Questionable yellow · Probable blue · Available green. */
+const injuryClasses: Record<string, string> = {
+  Out: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
+  Suspended: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
+  Doubtful: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
+  'Day-To-Day': 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
+  Questionable: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200',
+  Probable: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200',
+  Available: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200',
+}
+const injuryFallbackClass = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
 
 function HighlightedText({ text, query }: { text: string; query: string }) {
   const hl = highlightMatch(text, query)
@@ -199,7 +212,14 @@ const CommandPalette = ({ isOpen, onClose, onNavigate }: CommandPaletteProps) =>
                         </div>
                         <div className="truncate text-xs text-gray-500 dark:text-gray-400">{result.subtitle}</div>
                       </div>
-                      {result.injury && <span className="shrink-0"><InjuryBadge info={result.injury} /></span>}
+                      {result.injury && (
+                        <span
+                          title={injuryBadgeTitle(result.injury)}
+                          className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${injuryClasses[result.injury.status] ?? injuryFallbackClass}`}
+                        >
+                          {result.injury.status}
+                        </span>
+                      )}
                       {result.badge && (
                         <span
                           className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${badgeClasses[result.badge.tone]}`}

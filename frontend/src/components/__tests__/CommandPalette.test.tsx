@@ -90,7 +90,9 @@ describe('CommandPalette injury badges', () => {
     const dialog = screen.getByRole('dialog', { name: 'Search' })
     await user.type(within(dialog).getByPlaceholderText(/Search players/), 'kuz')
     const kuzma = (await within(dialog).findByText('Kyle', { exact: false })).closest('div.flex')!
-    expect(await within(kuzma as HTMLElement).findByText('Probable')).toBeInTheDocument()
+    const badge = await within(kuzma as HTMLElement).findByText('Probable')
+    // Injuries page colors: Probable is blue.
+    expect(badge).toHaveClass('bg-blue-100', 'text-blue-800')
     expect(within(dialog).queryByText('OUT')).toBeNull()
   })
 })
