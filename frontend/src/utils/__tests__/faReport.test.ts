@@ -159,6 +159,29 @@ describe('buildFaReportRows', () => {
     expect(rows.find(r => r.player_id === 4)?.sincePickup).toBeNull()
   })
 
+  it('marks rostered players traded after their last pickup', () => {
+    const held = { ...makePlayer({ name: 'Traded Guy', player_id: 2, gp: 40 }), status: 'ONTEAM' as const, team_id: 5 }
+    const before = { ...makePlayer({ name: 'Early Trade', player_id: 4, gp: 40 }), status: 'ONTEAM' as const, team_id: 3 }
+    const move = (id: string, kind: 'add' | 'trade', at: string, player_id: number) => ({
+      id, kind, at, team_id: 3, other_team_id: kind === 'trade' ? 5 : null, trade_id: kind === 'trade' ? id : null,
+      added: [{ player_id, name: '' }], dropped: [],
+    })
+    const activity: LeagueActivity = {
+      season_id: 2027, season_over: false, latest_date: null, categories: ['PTS'],
+      teams: [{ team_id: 3, name: 'C Team', abbrev: 'CT' }], trades: [], released: [], last_updated: '',
+      moves: [
+        move('a', 'add', '2025-11-01T00:00:00Z', 2),
+        move('t', 'trade', '2025-11-10T00:00:00Z', 2),
+        move('t0', 'trade', '2025-10-20T00:00:00Z', 4),
+        move('b', 'add', '2025-11-01T00:00:00Z', 4),
+      ],
+    }
+    const pool = [held, before, ...Array.from({ length: 20 }, (_, i) => makePlayer({ name: `F ${i}`, player_id: 100 + i, gp: 55 }))]
+    const rows = buildFaReportRows([], pool, activity, 'per_game')
+    expect(rows.find(r => r.player_id === 2)?.tradedSincePickup).toBe(true)
+    expect(rows.find(r => r.player_id === 4)?.tradedSincePickup).toBe(false)
+  })
+
   it('excludes undrafted players outside the top season rank cutoff (full-pool rank)', () => {
     const low = makePlayer({ name: 'Bench Fodder', player_id: 50, gp: 70, pts: 1 })
     const fillers = Array.from({ length: FA_REPORT_MAX_SEASON_RANK + 5 }, (_, i) =>
@@ -198,6 +221,7 @@ describe('faReportCurrentStatus', () => {
         valueRank: 10,
         lastFaPickup: null,
         sincePickup: null,
+        tradedSincePickup: false,
       }),
     ).toBe(FA_REPORT_STATUS_ON_TEAM)
     expect(
@@ -213,6 +237,7 @@ describe('faReportCurrentStatus', () => {
         valueRank: 11,
         lastFaPickup: null,
         sincePickup: null,
+        tradedSincePickup: false,
       }),
     ).toBe(FA_REPORT_STATUS_FREE_AGENT)
   })

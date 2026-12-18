@@ -115,6 +115,7 @@ const ROWS: FaReportRow[] = [
     valueRank: 88,
     lastFaPickup: { at: '2026-10-20T12:00:00Z', kind: 'add', team_id: 7, team_name: "Roy's Rowdy Team" },
     sincePickup: { start: '2026-10-21', gp: 8, totalZ: 0.74, rank: 52, of: 300 },
+    tradedSincePickup: false,
   },
   {
     player_id: null,
@@ -128,6 +129,21 @@ const ROWS: FaReportRow[] = [
     valueRank: 190,
     lastFaPickup: null,
     sincePickup: null,
+    tradedSincePickup: false,
+  },
+  {
+    player_id: 12,
+    player_name: 'Alex Caruso',
+    pro_team: 'OKC',
+    fantasy_status: 'ONTEAM',
+    fantasy_team_id: 4,
+    fantasy_team_name: 'Hapoel',
+    gp: 20,
+    totalZ: 0.03,
+    valueRank: 123,
+    lastFaPickup: { at: '2026-11-21T12:00:00Z', kind: 'add', team_id: 5, team_name: 'Chat GPT' },
+    sincePickup: null,
+    tradedSincePickup: true,
   },
 ]
 
@@ -144,13 +160,13 @@ describe('FA Report', () => {
         pickupFilter={{ teamId: null, kind: 'all' }}
         onPickupFilterChange={onPickupFilter}
         pickupTeams={[[7, "Roy's Rowdy Team"]]}
-        counts={{ all: 2, available: 1, rostered: 1 }}
+        counts={{ all: 3, available: 1, rostered: 2 }}
         history="ready"
         rows={ROWS}
       />,
     )
     expect(screen.getByRole('heading', { level: 1, name: 'FA Report' })).toBeInTheDocument()
-    expect(screen.getByText('2 players')).toBeInTheDocument()
+    expect(screen.getByText('3 players')).toBeInTheDocument()
     const table = screen.getByRole('table', { name: 'Undrafted player rankings' })
     const cards = screen.getByRole('list', { name: 'Undrafted player rankings' })
     for (const view of [table, cards]) {
@@ -161,13 +177,14 @@ describe('FA Report', () => {
       fireEvent.error(photo)
       expect(within(link).getByText('DR')).toBeInTheDocument()
       expect(within(view).getByText('#88')).toBeInTheDocument()
-      expect(within(view).getByText('Rostered')).toBeInTheDocument()
+      expect(within(view).getAllByText('Rostered')).toHaveLength(2)
       expect(within(view).getByText('Free agent')).toBeInTheDocument()
-      expect(within(view).getByText('Free-agent add')).toBeInTheDocument()
+      expect(within(view).getAllByText('Free-agent add')).toHaveLength(2)
       expect(within(view).getByText("Roy's Rowdy Team")).toBeInTheDocument()
       const since = within(view).getByLabelText('Since pickup, per game')
       expect(within(since).getByText('0.74')).toBeInTheDocument()
       expect(within(since).getByText('#52')).toBeInTheDocument()
+      expect(within(view).getByText('Traded since pickup')).toBeInTheDocument()
       expect(within(view).queryByRole('link', { name: /DeAndre Jordan/ })).not.toBeInTheDocument()
       expect(within(view).getByText('DJ')).toBeInTheDocument()
     }
