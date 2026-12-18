@@ -1003,3 +1003,91 @@ class TestAnchorAfterClearing:
         ps.clear_night_caches()
         assert await ps.get_season_anchor_date('2026-27', db) == date(2026, 11, 19)
         ps.clear_night_caches()
+
+
+class TestAvailabilityFilter:
+    """availability=free_agents / waivers on get_all_players."""
+
+    @staticmethod
+    def _player(name, status, clears_at=None):
+        p = _sample_player(name)
+        return p.model_copy(update={'status': status, 'waiver_clears_at': clears_at})
+
+    def _mixed(self):
+        return [
+            self._player("Rostered", "ONTEAM"),
+            self._player("FA 1", "FREEAGENT"),
+            self._player("Waiver late", "WAIVERS", "2026-12-20T08:00:00Z"),
+            self._player("Waiver no date", "WAIVERS"),
+            self._player("FA 2", "FREEAGENT"),
+            self._player("Waiver soon", "WAIVERS", "2026-12-19T08:00:00Z"),
+        ]
+
+    def _wire(self, player_service, sample_window_players_df):
+        player_service.data_provider.get_players_df = AsyncMock(return_value=sample_window_players_df)
+        player_service.response_builder.build_all_players_response.return_value = self._mixed()
+
+    @pytest.mark.asyncio
+    async def test_all_is_the_unfiltered_list(self, player_service, sample_window_players_df):
+        self._wire(player_service, sample_window_players_df)
+        default = await player_service.get_all_players(page=1, limit=1200)
+        explicit = await player_service.get_all_players(
+            page=1, limit=1200, availability=player_service_module.PlayerAvailability.ALL,
+        )
+        assert [p.player_name for p in default.players] == [p.player_name for p in self._mixed()]
+        assert explicit.players == default.players
+        assert explicit.total_count == default.total_count
+
+    @pytest.mark.asyncio
+    async def test_free_agents_keeps_list_order(self, player_service, sample_window_players_df):
+        self._wire(player_service, sample_window_players_df)
+        result = await player_service.get_all_players(
+            page=1, limit=1200, availability=player_service_module.PlayerAvailability.FREE_AGENTS,
+        )
+        assert [p.player_name for p in result.players] == ["FA 1", "FA 2"]
+        assert result.total_count == 2
+        assert result.has_more is False
+
+    @pytest.mark.asyncio
+    async def test_waivers_soonest_first_and_undated_last(self, player_service, sample_window_players_df):
+        self._wire(player_service, sample_window_players_df)
+        result = await player_service.get_all_players(
+            page=1, limit=1200, availability=player_service_module.PlayerAvailability.WAIVERS,
+        )
+        assert [p.player_name for p in result.players] == ["Waiver soon", "Waiver late", "Waiver no date"]
+        assert result.total_count == 3
+
+    @pytest.mark.asyncio
+    async def test_waivers_paginates_the_filtered_list(self, player_service, sample_window_players_df):
+        self._wire(player_service, sample_window_players_df)
+        page1 = await player_service.get_all_players(
+            page=1, limit=2, availability=player_service_module.PlayerAvailability.WAIVERS,
+        )
+        page2 = await player_service.get_all_players(
+            page=2, limit=2, availability=player_service_module.PlayerAvailability.WAIVERS,
+        )
+        assert [p.player_name for p in page1.players] == ["Waiver soon", "Waiver late"]
+        assert page1.has_more is True
+        assert [p.player_name for p in page2.players] == ["Waiver no date"]
+        assert page2.has_more is False
+
+    @pytest.mark.asyncio
+    async def test_filter_does_not_change_the_cached_list(self, player_service, sample_window_players_df):
+        self._wire(player_service, sample_window_players_df)
+        await player_service.get_all_players(
+            page=1, limit=1200, availability=player_service_module.PlayerAvailability.WAIVERS,
+        )
+        full = await player_service.get_all_players(page=1, limit=1200)
+        assert [p.player_name for p in full.players] == [p.player_name for p in self._mixed()]
+        assert player_service.response_builder.build_all_players_response.call_count == 1
+
+    @pytest.mark.asyncio
+    async def test_etag_varies_by_availability_and_all_keeps_the_old_etag(self, player_service, sample_window_players_df):
+        self._wire(player_service, sample_window_players_df)
+        await player_service.get_all_players(page=1, limit=1200)
+        A = player_service_module.PlayerAvailability
+        plain = player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200)
+        assert player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200, A.ALL) == plain
+        waivers = player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200, A.WAIVERS)
+        free_agents = player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200, A.FREE_AGENTS)
+        assert len({plain, waivers, free_agents}) == 3
