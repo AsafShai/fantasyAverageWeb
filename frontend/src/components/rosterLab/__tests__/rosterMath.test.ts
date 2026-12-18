@@ -77,6 +77,17 @@ describe('rosterMath', () => {
     expect(ids(trade.after)).toEqual([1, 2, 4])
   })
 
+  it('a benched player can step in after the trade, and a player I get can sit', () => {
+    const side = resolveSide({ teamId: 1, off: ['id:2'], added: [] }, scored)
+    const plain = resolveTrade(side.counted, { give: ['id:3'], get: ['id:4'] }, scored, side.listed)
+    expect(ids(plain.after)).toEqual([1, 4])
+    expect(plain.held.map(h => [h.player.player.player_id, h.joins, h.counted])).toEqual([[4, true, true], [1, false, true], [2, false, false]])
+
+    const chosen = resolveTrade(side.counted, { give: ['id:3'], get: ['id:4'], afterOn: ['id:2'], afterOff: ['id:4', 'id:1'] }, scored, side.listed)
+    expect(ids(chosen.after)).toEqual([2])
+    expect(ids(chosen.in)).toEqual([4])
+  })
+
   it('shows what the trade does per category, per player', () => {
     const trade = resolveTrade(roster, { give: ['id:3'], get: ['id:4'] }, scored)
     const rows = tradeEffect(roster, trade, CATS)
