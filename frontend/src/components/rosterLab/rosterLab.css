@@ -141,7 +141,9 @@
 .rl-traded-table th, .rl-traded-table td { padding: 6px 0; text-align: center; font-weight: 700; color: var(--mr-text-2); white-space: nowrap; }
 .rl-traded-table thead th { font-size: 10px; color: var(--mr-faint); }
 .rl-traded-short { display: none; }
-.rl-traded-table .rl-traded-name { width: 30%; text-align: left; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; color: var(--mr-text); }
+/* Games and minutes are about the player, the rest are the categories. */
+.rl-traded-table td.rl-traded-split, .rl-traded-table th:nth-child(3) { border-right: 1px solid var(--mr-divider); }
+.rl-traded-table .rl-traded-name { width: 26%; text-align: left; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; color: var(--mr-text); }
 .rl-traded-mark { display: inline-block; width: 10px; font-weight: 800; }
 .rl-traded-give { background: color-mix(in srgb, var(--mr-down) 7%, transparent); }
 .rl-traded-give .rl-traded-mark { color: var(--mr-down); }
@@ -200,9 +202,13 @@
   .rl-phone-only { display: block; }
   .rl-team-name.rl-phone-only { display: block; line-height: 38px; padding-top: 0; padding-bottom: 0; }
   .rl-slot { display: none; }
-  .rl-traded-table { font-size: 10.5px; }
-  .rl-traded-table thead th { font-size: 8.5px; }
-  .rl-traded-table .rl-traded-name { width: 22%; }
+  .rl-traded-table { font-size: 9.5px; letter-spacing: -0.02em; }
+  .rl-traded-table thead th { font-size: 8px; }
+  .rl-traded-table .rl-traded-name { width: 16%; padding-left: 2px; }
+  .rl-traded-table .rl-traded-gp { width: 6%; }
+  .rl-traded-table .rl-traded-z { width: 9.5%; }
+  .rl-traded-mark { width: 8px; }
+  .rl-traded { padding-left: 2px; padding-right: 2px; }
   .rl-traded-short { display: inline; }
   .rl-traded-full { display: none; }
   .rl-stat-label { font-size: 8.5px; }
