@@ -27,7 +27,7 @@ const NotFound = lazy(() => import('./pages/NotFound'))
 const PlayerRankings = lazy(() => import('./pages/PlayerRankings'))
 const Projections = lazy(() => import('./pages/Projections'))
 const BoomOrBust = lazy(() => import('./pages/BoomOrBust'))
-const RosterLab = lazy(() => import('./pages/RosterLab'))
+const TradeEffect = lazy(() => import('./pages/TradeEffect'))
 const DraftReport = lazy(() => import('./pages/DraftReport'))
 const FaReport = lazy(() => import('./pages/FaReport'))
 const Trends = lazy(() => import('./pages/Trends'))
@@ -69,7 +69,7 @@ function App() {
               <Route path="analytics" element={<Analytics />} />
               <Route path="estimator" element={<Estimator />} />
               <Route path="trade" element={<Trade />} />
-              {FF_ROSTER_LAB && <Route path="roster-lab" element={<RosterLab />} />}
+              {FF_ROSTER_LAB && <Route path="trade-effect" element={<TradeEffect />} />}
               <Route path="players" element={<Players />} />
               <Route path="injuries" element={<Injuries />} />
               <Route path="nba-teams" element={<NbaTeams />} />

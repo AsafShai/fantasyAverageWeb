@@ -50,7 +50,7 @@ export const SEARCHABLE_PAGES: SearchablePage[] = [
   ...(FF_FEATURE_STORE ? [{ label: 'Feature Store', path: '/feature-store', icon: '🗄️', group: 'Insights' }] : []),
   { label: 'Player Scatter Map', path: '/scatter-map', icon: '🎯', group: 'Insights' },
   { label: 'Trade Analyzer', path: '/trade', icon: '🔄', group: 'Tools' },
-  ...(FF_ROSTER_LAB ? [{ label: 'Roster Lab', path: '/roster-lab', icon: '🧪', group: 'Tools' }] : []),
+  ...(FF_ROSTER_LAB ? [{ label: 'Trade Roster Effect', path: '/trade-effect', icon: '⚖️', group: 'Tools' }] : []),
   { label: 'Minigames', path: '/minigames', icon: '🎮', group: 'Minigames' },
   { label: 'Hangman', path: '/minigames/hangman', icon: '🔤', group: 'Minigames' },
   { label: 'Who He Play For?', path: '/minigames/who-he-play-for', icon: '🏟️', group: 'Minigames' },

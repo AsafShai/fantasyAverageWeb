@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useMyTeam } from '../../context/MyTeamContext';
 import { useFollowMyTeamValue } from '../../hooks/useFollowMyTeam';
 import type { Player, TimePeriod, CustomDateRange } from '../../types/api';
@@ -23,6 +23,9 @@ import { SendToDialog } from './components/SendToDialog';
 import { collectMoves, dealTeams, destinationTeamId, otherDealTeams, teamsAvailableToAdd, type DealSide } from './utils/multiTeam';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRankings';
+import { FF_ROSTER_LAB } from '../../config/featureFlags';
+import { playerKey } from '../../components/rosterLab/rosterMath';
+import type { TradeEffectPreset } from '../../components/rosterLab/TradeImpact';
 
 const PERIOD_LABELS: Record<Exclude<TimePeriod, 'custom'>, string> = {
   season: 'Season',
@@ -231,9 +234,29 @@ export const Trade: React.FC = () => {
     />
   );
 
+  // Hands the trade as built over to the Trade Roster Effect page: team A's roster, what it gives and what comes to it.
+  const incomingToA = !teamA ? [] : tradeMode === 'team'
+    ? collectMoves(sidesInDeal, destinations).filter(move => move.toTeamId === teamA.team_id).map(move => move.player)
+    : currentSelectedFreeAgents;
+  const effectPreset: TradeEffectPreset | null = FF_ROSTER_LAB && teamA && (currentSelectedPlayersA.length > 0 || incomingToA.length > 0)
+    ? { teamId: teamA.team_id, give: currentSelectedPlayersA.map(playerKey), get: incomingToA.map(playerKey), timePeriod, customRange }
+    : null;
+  const effectLink = effectPreset && teamA && (
+    <div className="mb-4 flex justify-center">
+      <Link
+        to="/trade-effect"
+        state={{ tradeEffect: effectPreset }}
+        className="inline-flex items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-500 dark:bg-blue-900/30 dark:text-blue-200"
+      >
+        ⚖️ See what this trade does to {teamA.team_name}'s roster →
+      </Link>
+    </div>
+  );
+
   if (mobile) {
     return (
       <>
+      {effectLink && <div className="px-3 pt-3">{effectLink}</div>}
       <TradeMobile
         tradeMode={tradeMode}
         setTradeMode={setTradeMode}
@@ -425,6 +448,8 @@ export const Trade: React.FC = () => {
       </section>
 
       {selectedBoard}
+
+      {effectLink}
 
       {/* Trade Summary Panel */}
       <TradeSummaryPanel

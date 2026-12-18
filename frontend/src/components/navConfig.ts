@@ -131,7 +131,7 @@ export function getNavGroups(): NavGroupDef[] {
       icon: '🛠️',
       items: [
         { path: '/trade', label: 'Trade Analyzer', icon: '🔄' },
-        ...(FF_ROSTER_LAB ? [{ path: '/roster-lab', label: 'Roster Lab', icon: '🧪' }] : []),
+        ...(FF_ROSTER_LAB ? [{ path: '/trade-effect', label: 'Trade Roster Effect', icon: '⚖️' }] : []),
       ],
     },
     {

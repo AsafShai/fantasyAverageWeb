@@ -8,15 +8,10 @@ import {
   type RankingCategory,
 } from '../../utils/playerRankings'
 
-/** A roster's numbers as one line for the whole roster, or as its average player. */
-export type RosterMode = 'total' | 'per_player'
-
-export const DEFAULT_ROSTER_SIZE = 10
-
 export const playerKey = (player: Pick<Player, 'player_id' | 'player_name'>) =>
   player.player_id != null ? `id:${player.player_id}` : `name:${player.player_name}`
 
-/** A player scored the way Player Rankings scores (per game; equal weights unless given). */
+/** A player scored the way Player Rankings scores by default (per game, equal weights). */
 export interface ScoredPlayer {
   key: string
   player: Player
@@ -31,10 +26,9 @@ export function scorePlayers(
   players: Player[],
   categories: RankingCategory[] = DEFAULT_CATEGORIES,
   reverseCategories: Set<RankingCategory> = new Set(),
-  savedWeights: Record<RankingCategory, number> = {},
 ): ScoredPlayer[] {
   const pool = players.filter(p => p.has_data !== false && p.stats.gp > 0)
-  const weights = Object.fromEntries(categories.map(c => [c, savedWeights[c] ?? 1]))
+  const weights = Object.fromEntries(categories.map(c => [c, 1]))
   const ranked = computePlayerRankings(
     pool, { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }, categories, reverseCategories,
   )
@@ -43,7 +37,7 @@ export function scorePlayers(
   // Past the top-300 cut: scored against the same pool, so the numbers compare.
   const rest = pool.filter(p => !inPool.has(playerKey(p))).map(player => {
     const zScores = categoryZAgainstPool(player, referencePool, 'per_game', categories, reverseCategories)
-    const totalZ = categories.reduce((sum, cat) => sum + zScores[cat] * weights[cat], 0) / categories.length
+    const totalZ = categories.reduce((sum, cat) => sum + zScores[cat], 0) / categories.length
     return { player, zScores, totalZ }
   })
   return [...ranked, ...rest]
@@ -51,21 +45,47 @@ export function scorePlayers(
     .map((r, i) => ({ key: playerKey(r.player), player: r.player, rank: i + 1, totalZ: r.totalZ, zScores: r.zScores }))
 }
 
-/** A fantasy team's best `size` players. `scored` is already best first. */
-export function topOfTeam(scored: ScoredPlayer[], teamId: number, size: number): ScoredPlayer[] {
-  return scored.filter(s => s.player.status === 'ONTEAM' && s.player.team_id === teamId).slice(0, size)
+/** One side of the comparison: a fantasy team's roster, with players left out and players added by hand. */
+export interface Side {
+  teamId: number | null
+  /** Keys of listed players that do not count. */
+  off: string[]
+  /** Keys of players added by hand. */
+  added: string[]
 }
 
-export interface CategoryLine {
-  /** Per-game number: the roster's sum (or its average player's); a percentage is makes over attempts. */
-  value: number
-  z: number
+export const EMPTY_SIDE: Side = { teamId: null, off: [], added: [] }
+
+export interface ResolvedSide {
+  /** Everyone shown on the side, the team's roster first, each best first. */
+  listed: ScoredPlayer[]
+  /** The listed players that count. */
+  counted: ScoredPlayer[]
+  /** Listed players that were added by hand. */
+  addedKeys: Set<string>
+  /** Something differs from the team's own roster. */
+  changed: boolean
 }
 
-export interface RosterSummary {
-  size: number
-  lines: Record<RankingCategory, CategoryLine>
-  totalZ: number
+export function resolveSide(side: Side, scored: ScoredPlayer[]): ResolvedSide {
+  const roster = side.teamId == null
+    ? []
+    : scored.filter(s => s.player.status === 'ONTEAM' && s.player.team_id === side.teamId)
+  const onRoster = new Set(roster.map(s => s.key))
+  const byKey = new Map(scored.map(s => [s.key, s]))
+  const extra = side.added.flatMap(key => {
+    const found = byKey.get(key)
+    return found && !onRoster.has(key) ? [found] : []
+  })
+  const listed = [...roster, ...extra]
+  const off = new Set(side.off)
+  const counted = listed.filter(s => !off.has(s.key))
+  return {
+    listed,
+    counted,
+    addedKeys: new Set(extra.map(s => s.key)),
+    changed: extra.length > 0 || counted.length < listed.length,
+  }
 }
 
 const MAKES_ATTEMPTS: Record<string, ['fgm' | 'ftm', 'fga' | 'fta']> = {
@@ -73,7 +93,8 @@ const MAKES_ATTEMPTS: Record<string, ['fgm' | 'ftm', 'fga' | 'fta']> = {
   'FT%': ['ftm', 'fta'],
 }
 
-function categoryValue(players: ScoredPlayer[], cat: RankingCategory, mode: RosterMode): number {
+/** A group's per-game number in a category: its players added up; a percentage is makes over attempts. */
+export function groupValue(players: ScoredPlayer[], cat: RankingCategory): number {
   if (players.length === 0) return 0
   if (PERCENTAGE_CATEGORIES.has(cat)) {
     const [makesKey, attemptsKey] = MAKES_ATTEMPTS[cat] ?? MAKES_ATTEMPTS['FG%']
@@ -86,140 +107,69 @@ function categoryValue(players: ScoredPlayer[], cat: RankingCategory, mode: Rost
     }
     return attempts > 0 ? makes / attempts : 0
   }
-  const sum = players.reduce((s, { player }) => s + getRawValue(player, cat, 'per_game'), 0)
-  return mode === 'per_player' ? sum / players.length : sum
+  return players.reduce((sum, { player }) => sum + getRawValue(player, cat, 'per_game'), 0)
 }
 
-/** A roster's line: per-game value and z per category, and the z over all of them. */
-export function summarizeRoster(
-  players: ScoredPlayer[],
-  categories: RankingCategory[] = DEFAULT_CATEGORIES,
-  mode: RosterMode = 'total',
-): RosterSummary {
-  const divide = mode === 'per_player' && players.length > 0 ? players.length : 1
-  const lines = Object.fromEntries(categories.map(cat => [cat, {
-    value: categoryValue(players, cat, mode),
-    z: players.reduce((s, p) => s + (p.zScores[cat] ?? 0), 0) / divide,
-  }])) as Record<RankingCategory, CategoryLine>
-  const totalZ = players.reduce((s, p) => s + p.totalZ, 0) / divide
-  return { size: players.length, lines, totalZ }
+export interface Trade {
+  /** Keys of my players that leave. */
+  give: string[]
+  /** Keys of players that join. */
+  get: string[]
 }
 
-export interface LeagueBaseline {
-  teamId: number
-  summary: RosterSummary
+export const NO_TRADE: Trade = { give: [], get: [] }
+
+export interface ResolvedTrade {
+  /** The players that leave: only ones that count on the roster. */
+  out: ScoredPlayer[]
+  /** The players that join: only ones not already counted on the roster. */
+  in: ScoredPlayer[]
+  /** The roster once the trade is done. */
+  after: ScoredPlayer[]
 }
 
-/** Each fantasy team's best `size` players, summed up: what a roster is placed against. */
-export function leagueBaselines(
-  scored: ScoredPlayer[],
-  teamIds: number[],
-  size: number,
-  categories: RankingCategory[] = DEFAULT_CATEGORIES,
-  mode: RosterMode = 'total',
-): LeagueBaseline[] {
-  return teamIds.map(teamId => ({ teamId, summary: summarizeRoster(topOfTeam(scored, teamId, size), categories, mode) }))
-}
-
-export interface LeaguePlace {
-  rank: number
-  of: number
-}
-
-/**
- * Where the roster would stand in a category among the league's teams. The
- * team the roster was built from steps aside, so it is not placed against itself.
- */
-export function leaguePlace(
-  summary: RosterSummary,
-  baselines: LeagueBaseline[],
-  cat: RankingCategory | 'total',
-  fromTeamId: number | null,
-  reverseCategories: Set<RankingCategory> = new Set(),
-): LeaguePlace {
-  const others = baselines.filter(b => b.teamId !== fromTeamId)
-  const pick = (s: RosterSummary) => {
-    if (cat === 'total') return s.totalZ
-    return reverseCategories.has(cat) ? -s.lines[cat].value : s.lines[cat].value
-  }
-  const mine = pick(summary)
-  return { rank: 1 + others.filter(b => pick(b.summary) > mine).length, of: others.length + 1 }
-}
-
-/** Index of the best roster in a category, or null when the top is shared. */
-export function categoryLeader(
-  summaries: RosterSummary[],
-  cat: RankingCategory | 'total',
-  reverseCategories: Set<RankingCategory> = new Set(),
-): number | null {
-  if (summaries.length < 2) return null
-  const values = summaries.map(s => {
-    if (cat === 'total') return s.totalZ
-    return reverseCategories.has(cat) ? -s.lines[cat].value : s.lines[cat].value
+export function resolveTrade(roster: ScoredPlayer[], trade: Trade, scored: ScoredPlayer[]): ResolvedTrade {
+  const onRoster = new Set(roster.map(s => s.key))
+  const give = new Set(trade.give)
+  const byKey = new Map(scored.map(s => [s.key, s]))
+  const out = roster.filter(s => give.has(s.key))
+  const incoming = trade.get.flatMap(key => {
+    const found = byKey.get(key)
+    return found && !onRoster.has(key) ? [found] : []
   })
-  const best = Math.max(...values)
-  const leaders = values.flatMap((v, i) => (v === best ? [i] : []))
-  return leaders.length === 1 ? leaders[0] : null
+  return { out, in: incoming, after: [...roster.filter(s => !give.has(s.key)), ...incoming] }
 }
 
-/** How many categories each roster leads outright. */
-export function categoriesLed(
-  summaries: RosterSummary[],
-  categories: RankingCategory[],
-  reverseCategories: Set<RankingCategory> = new Set(),
-): number[] {
-  const led = summaries.map(() => 0)
-  for (const cat of categories) {
-    const leader = categoryLeader(summaries, cat, reverseCategories)
-    if (leader != null) led[leader] += 1
-  }
-  return led
-}
-
-/** How far apart the league's teams are in each category (standard deviation of their numbers). */
-export function leagueSpread(baselines: LeagueBaseline[], categories: RankingCategory[]): Record<RankingCategory, number> {
-  return Object.fromEntries(categories.map(cat => {
-    const values = baselines.map(b => b.summary.lines[cat].value)
-    if (values.length === 0) return [cat, 0]
-    const mean = values.reduce((s, v) => s + v, 0) / values.length
-    return [cat, Math.sqrt(values.reduce((s, v) => s + (v - mean) ** 2, 0) / values.length)]
-  })) as Record<RankingCategory, number>
-}
-
-export interface CategoryMove {
+export interface CategoryEffect {
   cat: RankingCategory
+  before: number
+  after: number
+  /** 1 the roster gets better, -1 worse, 0 it reads the same. */
+  change: 1 | 0 | -1
   /** After minus before, in the category's own unit. */
   delta: number
-  /** The same change in league spreads, signed so that positive is better (a reverse category flips). */
-  score: number
 }
 
-export interface RosterImpact {
-  totalZ: number
-  moves: CategoryMove[]
+/** A roster's number per player: the per-game stats averaged over its players; FG% and FT% stay makes over attempts. */
+export function groupAverage(players: ScoredPlayer[], cat: RankingCategory): number {
+  if (PERCENTAGE_CATEGORIES.has(cat) || players.length === 0) return groupValue(players, cat)
+  return groupValue(players, cat) / players.length
 }
 
-/** What a change does to a roster: the move in every category and in the overall Z. */
-export function rosterImpact(
-  before: RosterSummary,
-  after: RosterSummary,
-  categories: RankingCategory[],
-  spread: Record<RankingCategory, number>,
+/** What a trade does to a roster, category by category, per player. */
+export function tradeEffect(
+  roster: ScoredPlayer[],
+  resolved: ResolvedTrade,
+  categories: RankingCategory[] = DEFAULT_CATEGORIES,
   reverseCategories: Set<RankingCategory> = new Set(),
-): RosterImpact {
-  const moves = categories.map(cat => {
-    const delta = after.lines[cat].value - before.lines[cat].value
-    const better = reverseCategories.has(cat) ? -delta : delta
-    const width = spread[cat] ?? 0
-    return { cat, delta, score: width > 0 ? better / width : Math.sign(better) }
+): CategoryEffect[] {
+  return categories.map(cat => {
+    const before = groupAverage(roster, cat)
+    const after = groupAverage(resolved.after, cat)
+    // The same when the two numbers read the same on the page (two decimals; a tenth of a point for a percentage).
+    const steps = PERCENTAGE_CATEGORIES.has(cat) ? 1000 : 100
+    const diff = Math.round(after * steps) - Math.round(before * steps)
+    const better = reverseCategories.has(cat) ? -diff : diff
+    return { cat, before, after, change: better > 0 ? 1 : better < 0 ? -1 : 0, delta: after - before }
   })
-  return { totalZ: after.totalZ - before.totalZ, moves }
-}
-
-/** The categories a change moves the most, largest first; moves too small to matter are left out. */
-export function biggestMoves(impact: RosterImpact, count = 2, floor = 0.05): CategoryMove[] {
-  return impact.moves
-    .filter(m => Math.abs(m.score) >= floor)
-    .sort((a, b) => Math.abs(b.score) - Math.abs(a.score))
-    .slice(0, count)
 }
