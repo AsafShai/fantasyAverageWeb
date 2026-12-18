@@ -1,19 +1,24 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import type { CustomDateRange, TimePeriod } from '../types/api'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import { TradeImpact, type TradeEffectPreset } from '../components/rosterLab/TradeImpact'
 
 /** What a trade does to my roster. Opens empty, or with a trade handed over from the Trade Analyzer. */
 export default function TradeEffect() {
-  const preset = (useLocation().state as { tradeEffect?: TradeEffectPreset } | null)?.tradeEffect ?? null
+  const location = useLocation()
+  const navigate = useNavigate()
+  // Read once: the hand-over is then taken off the history entry, so a refresh or Back does not apply it again.
+  const [preset] = useState(() => (location.state as { tradeEffect?: TradeEffectPreset } | null)?.tradeEffect ?? null)
   const [timePeriod, setTimePeriod] = useState<TimePeriod>(preset?.timePeriod ?? 'season')
   const [customRange, setCustomRange] = useState<CustomDateRange | null>(preset?.customRange ?? null)
 
   // Coming from the Trade Analyzer's link, far down that page: start at the top here.
   useEffect(() => {
-    if (preset) window.scrollTo(0, 0)
-  }, [preset])
+    if (!preset) return
+    window.scrollTo(0, 0)
+    navigate('.', { replace: true, state: null })
+  }, [preset, navigate])
 
   return (
     <div className="max-w-none mx-auto px-2 sm:px-4 py-3">

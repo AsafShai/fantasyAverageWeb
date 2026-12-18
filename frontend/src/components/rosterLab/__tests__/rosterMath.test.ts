@@ -88,6 +88,24 @@ describe('rosterMath', () => {
     expect(rows.find(r => r.cat === 'REB')!.change).toBe(0)
   })
 
+  it('totals add the roster up instead of averaging it', () => {
+    const trade = resolveTrade(roster, { give: ['id:3'], get: ['id:4'] }, scored)
+    const rows = tradeEffect(roster, trade, CATS, new Set(), 'total')
+    const pts = rows.find(r => r.cat === 'PTS')!
+    expect(pts.before).toBeCloseTo(58)
+    expect(pts.after).toBeCloseTo(75)
+    expect(pts.delta).toBeCloseTo(17)
+    const fg = (mode: 'average' | 'total') => tradeEffect(roster, trade, CATS, new Set(), mode).find(r => r.cat === 'FG%')!
+    expect(fg('total').after).toBeCloseTo(fg('average').after)
+  })
+
+  it('a two-for-one can raise the total and lower the average', () => {
+    const trade = resolveTrade(roster, { give: ['id:1'], get: ['id:4', 'id:6'] }, scored)
+    const pts = (mode: 'average' | 'total') => tradeEffect(roster, trade, ['PTS'], new Set(), mode)[0]
+    expect(pts('total').change).toBe(1)
+    expect(pts('average').change).toBe(-1)
+  })
+
   it('a category that drops is marked worse', () => {
     const trade = resolveTrade(roster, { give: ['id:1'], get: ['id:6'] }, scored)
     expect(tradeEffect(roster, trade, CATS).find(r => r.cat === 'PTS')!.change).toBe(-1)

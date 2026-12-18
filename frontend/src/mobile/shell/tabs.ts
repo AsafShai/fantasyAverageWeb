@@ -67,7 +67,7 @@ const PAGES: TabDef[] = [
   page('estimator', 'Estimator', 'Insights', '/estimator', 'M4 4h16v16H4zM4 10h16M10 10v10'),
   page('scatter-map', 'Scatter Map', 'Insights', '/scatter-map', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 12h.01'),
   page('trade', 'Trade', 'Tools', '/trade', 'M4 8h13l-3-3M20 16H7l3 3'),
-  ...(FF_ROSTER_LAB ? [page('trade-effect', 'Trade Roster Effect', 'Tools', '/trade-effect', 'M12 3v18M5 7h14M5 7l-3 7a3 3 0 006 0L5 7M19 7l-3 7a3 3 0 006 0l-3-7')] : []),
+  ...(FF_ROSTER_LAB ? [page('trade-effect', 'Trade Effect', 'Tools', '/trade-effect', 'M12 3v18M5 7h14M5 7l-3 7a3 3 0 006 0L5 7M19 7l-3 7a3 3 0 006 0l-3-7')] : []),
   page('nba-teams', 'NBA Teams', 'NBA', '/nba-teams', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3v18'),
   page('box-scores', 'Box Scores', 'NBA', '/box-scores', 'M4 5h16v14H4zM4 10h16M9 5v14'),
   page('schedule', 'Schedule', 'NBA', '/schedule', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'),

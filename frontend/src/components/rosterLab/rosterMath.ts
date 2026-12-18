@@ -146,7 +146,7 @@ export interface CategoryEffect {
   after: number
   /** 1 the roster gets better, -1 worse, 0 it reads the same. */
   change: 1 | 0 | -1
-  /** After minus before, in the category's own unit. */
+  /** After minus before as the page shows them, in the category's own unit. */
   delta: number
 }
 
@@ -156,20 +156,29 @@ export function groupAverage(players: ScoredPlayer[], cat: RankingCategory): num
   return groupValue(players, cat) / players.length
 }
 
-/** What a trade does to a roster, category by category, per player. */
+/** How a roster's counting stats are read: averaged over its players, or added up. */
+export type EffectMode = 'average' | 'total'
+
+/** Decimals a counting stat is shown with in each mode. */
+export const MODE_DECIMALS: Record<EffectMode, number> = { average: 2, total: 1 }
+
+/** What a trade does to a roster, category by category: per player, or the roster's players added up. */
 export function tradeEffect(
   roster: ScoredPlayer[],
   resolved: ResolvedTrade,
   categories: RankingCategory[] = DEFAULT_CATEGORIES,
   reverseCategories: Set<RankingCategory> = new Set(),
+  mode: EffectMode = 'average',
 ): CategoryEffect[] {
+  const read = mode === 'total' ? groupValue : groupAverage
   return categories.map(cat => {
-    const before = groupAverage(roster, cat)
-    const after = groupAverage(resolved.after, cat)
-    // The same when the two numbers read the same on the page (two decimals; a tenth of a point for a percentage).
-    const steps = PERCENTAGE_CATEGORIES.has(cat) ? 1000 : 100
+    const before = read(roster, cat)
+    const after = read(resolved.after, cat)
+    // The same when the two numbers read the same on the page (a tenth of a point for a percentage).
+    const steps = PERCENTAGE_CATEGORIES.has(cat) ? 1000 : 10 ** MODE_DECIMALS[mode]
     const diff = Math.round(after * steps) - Math.round(before * steps)
     const better = reverseCategories.has(cat) ? -diff : diff
-    return { cat, before, after, change: better > 0 ? 1 : better < 0 ? -1 : 0, delta: after - before }
+    // The change is the gap between the two numbers as shown, so the three always add up on the page.
+    return { cat, before, after, change: better > 0 ? 1 : better < 0 ? -1 : 0, delta: diff / steps }
   })
 }

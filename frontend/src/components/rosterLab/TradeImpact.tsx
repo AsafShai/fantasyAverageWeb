@@ -11,8 +11,8 @@ import LoadingSpinner from '../LoadingSpinner'
 import ErrorMessage from '../ErrorMessage'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import {
-  EMPTY_SIDE, NO_TRADE, playerKey, resolveSide, resolveTrade, scorePlayers, tradeEffect,
-  type ScoredPlayer, type Side, type Trade,
+  EMPTY_SIDE, MODE_DECIMALS, NO_TRADE, playerKey, resolveSide, resolveTrade, scorePlayers, tradeEffect,
+  type EffectMode, type ScoredPlayer, type Side, type Trade,
 } from './rosterMath'
 import { categoryChange, categoryValue } from './format'
 import { TradeVersusRow } from '../../pages/Trade/components/TradeVersusRow'
@@ -64,11 +64,12 @@ function PlayerRow({ player, from, lead, tags, action, dimmed, categories }: {
   action: ReactNode
   dimmed?: boolean
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `${from}:${player.key}`, data: { key: player.key, from } })
+  // A player left out of the roster cannot go into the trade.
+  const { listeners, setNodeRef, isDragging } = useDraggable({ id: `${from}:${player.key}`, data: { key: player.key, from }, disabled: dimmed })
   return (
     <li ref={setNodeRef} className={`rl-player${dimmed ? ' rl-player-off' : ''}${isDragging ? ' rl-dragging' : ''}`}>
       {lead}
-      <span className="rl-player-pick rl-grab" {...listeners} {...attributes} role={undefined} tabIndex={undefined}>
+      <span className={`rl-player-pick${dimmed ? '' : ' rl-grab'}`} {...listeners}>
         <PlayerHeadshot playerId={player.player.player_id} size={28} />
         <span className="rl-player-text">
           <span className="rl-player-name">{player.player.player_name}{tags}</span>
@@ -149,12 +150,9 @@ function PlayerPicker({ label, pool, searchPool = pool, onPick }: {
     const onPointer = (event: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false)
     }
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
     document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
     }
   }, [open])
   const term = text.trim().toLowerCase()
@@ -166,11 +164,17 @@ function PlayerPicker({ label, pool, searchPool = pool, onPick }: {
         className="rl-add-input rl-picker-input"
         role="combobox"
         aria-expanded={open}
-        aria-controls={listId}
+        aria-controls={open ? listId : undefined}
+        aria-autocomplete="list"
         aria-label={`${label}: type a name or pick from the list`}
         placeholder="Search or pick"
         value={text}
         onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onKeyDown={e => {
+          // Closes the list and keeps what was typed, instead of the field's own clear-on-Escape.
+          if (e.key === 'Escape' && open) { e.preventDefault(); setOpen(false) }
+        }}
         onChange={e => { setText(e.target.value); setOpen(true) }}
       />
       {open && (
@@ -215,7 +219,9 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
 }) {
   const [roster, setRoster] = usePersistedState<Side>('rosterLab.roster', EMPTY_SIDE)
   const [trade, setTrade] = usePersistedState<Trade>('rosterLab.trade', NO_TRADE)
-  const [source, setSource] = usePersistedState<string>('rosterLab.source', FREE_AGENTS)
+  const [savedSource, setSource] = usePersistedState<string>('rosterLab.source', FREE_AGENTS)
+  const [mode, setMode] = usePersistedState<EffectMode>('rosterLab.mode', 'average')
+  const decimals = MODE_DECIMALS[mode]
   const [search, setSearch] = useState('')
   const dark = useIsDarkTheme()
   // Phones: the two long lists start folded; the trade box has its own pickers.
@@ -234,7 +240,10 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
   useEffect(() => {
     if (applied.current || !preset) return
     applied.current = true
-    setRoster({ ...EMPTY_SIDE, teamId: preset.teamId })
+    const giving = new Set(preset.give)
+    setRoster(current => (current.teamId === preset.teamId
+      ? { ...current, off: current.off.filter(key => !giving.has(key)) }
+      : { ...EMPTY_SIDE, teamId: preset.teamId }))
     setTrade({ give: preset.give, get: preset.get })
   }, [preset, setRoster, setTrade])
 
@@ -246,6 +255,9 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
     setRoster(current => (current.teamId == null && current.added.length === 0 ? { ...EMPTY_SIDE, teamId: myTeamId } : current))
   }, [myTeamId, preset, setRoster])
 
+  // A saved source that is my own team now, or a team that is gone, reads as the free agents.
+  const source = teams.some(t => String(t.team_id) === savedSource && t.team_id !== roster.teamId) ? savedSource : FREE_AGENTS
+
   const categories: RankingCategory[] = useMemo(
     () => orderCategories(data?.categories?.length ? data.categories : DEFAULT_CATEGORIES),
     [data],
@@ -256,8 +268,8 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
   const mine = useMemo(() => resolveSide(roster, scored), [roster, scored])
   const deal = useMemo(() => resolveTrade(mine.counted, trade, scored), [mine, trade, scored])
   const rows = useMemo(
-    () => tradeEffect(mine.counted, deal, categories, reverseCategories),
-    [mine, deal, categories, reverseCategories],
+    () => tradeEffect(mine.counted, deal, categories, reverseCategories, mode),
+    [mine, deal, categories, reverseCategories, mode],
   )
   // Rostered players with no game in the period: shown, never counted.
   const idle = useMemo(() => {
@@ -293,7 +305,11 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
   }
 
   const hasTrade = deal.out.length > 0 || deal.in.length > 0
-  const zOf = (players: ScoredPlayer[], cat: RankingCategory) => mean(players.map(p => p.zScores[cat] ?? 0))
+  // Z follows the switch: the players' average, or the players added up.
+  const zOf = (players: ScoredPlayer[], cat: RankingCategory) => {
+    const values = players.map(p => p.zScores[cat] ?? 0)
+    return mode === 'total' ? values.reduce((sum, z) => sum + z, 0) : mean(values)
+  }
   const zScale = maxZGap(categories.map(cat => [zOf(deal.after, cat), zOf(mine.counted, cat)]))
   const better = rows.filter(r => r.change === 1).map(r => r.cat)
   const worse = rows.filter(r => r.change === -1).map(r => r.cat)
@@ -356,7 +372,10 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
                   dimmed={!counted}
                   lead={(
                     <input type="checkbox" className="rl-check" checked={counted} aria-label={`${s.player.player_name} counts in my roster`}
-                      onChange={() => setRoster(r => ({ ...r, off: toggle(r.off, s.key) }))} />
+                      onChange={() => {
+                        setRoster(r => ({ ...r, off: toggle(r.off, s.key) }))
+                        if (counted) setTrade(t => ({ ...t, give: without(t.give, s.key) }))
+                      }} />
                   )}
                   tags={(
                     <>
@@ -429,6 +448,10 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
                     <span className="rl-badge rl-badge-down"><b className="mr-num">{worse.length}</b> worse</span>
                     {same.length > 0 && <span className="rl-badge"><b className="mr-num">{same.length}</b> same</span>}
                   </div>
+                  <div className="rl-mode" role="group" aria-label="How the roster's stats are read">
+                    <button type="button" className="rl-mode-option" aria-pressed={mode === 'average'} onClick={() => setMode('average')}>Avg / player</button>
+                    <button type="button" className="rl-mode-option" aria-pressed={mode === 'total'} onClick={() => setMode('total')}>Total</button>
+                  </div>
                 </div>
 
                 <div className={`tc-shell tc-shell--pro rl-ba${dark ? '' : ' tc-shell--light'}`}>
@@ -436,23 +459,23 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
                     <RosterSideCard title="After the trade" players={deal.after} align="left" />
                     <RosterSideCard title="Before the trade" players={mine.counted} align="right" />
                   </div>
-                  <div className="rl-ba-rows" role="table" aria-label="Category by category, after and before">
+                  <div className="rl-ba-rows">
                     <div className="tc-stat-row__bar tc-stat-row__bar--head" aria-hidden>
                       <span>Cat</span>
-                      <span className="tc-stat-block--left"><span className="tc-head-wide">Avg / player</span><span className="tc-head-narrow">Avg</span></span>
+                      <span className="tc-stat-block--left">{mode === 'total' ? 'Total' : <><span className="tc-head-wide">Avg / player</span><span className="tc-head-narrow">Avg</span></>}</span>
                       <span className="tc-z-head">Z</span>
                       <span className="tc-z-head">Change</span>
                       <span className="tc-z-head">Z</span>
-                      <span className="tc-stat-block--right"><span className="tc-head-wide">Avg / player</span><span className="tc-head-narrow">Avg</span></span>
+                      <span className="tc-stat-block--right">{mode === 'total' ? 'Total' : <><span className="tc-head-wide">Avg / player</span><span className="tc-head-narrow">Avg</span></>}</span>
                     </div>
                     {rows.map(row => (
                       <TradeVersusRow
                         key={row.cat}
-                        label={`${row.cat}${row.change === 0 ? '' : ` ${row.change === 1 ? '▲' : '▼'} ${categoryChange(row.cat, row.delta)}`}`}
+                        label={`${row.cat}${row.change === 0 ? '' : ` ${row.change === 1 ? '▲' : '▼'} ${categoryChange(row.cat, row.delta, decimals)}`}`}
                         pillClass={`${pillClassForLabel(row.cat) ?? ''}${row.change === 1 ? ' rl-ba-up' : row.change === -1 ? ' rl-ba-down' : ''}`}
                         vsStyle="slider"
-                        left={{ main: categoryValue(row.cat, row.after), z: zOf(deal.after, row.cat) }}
-                        right={{ main: categoryValue(row.cat, row.before), z: zOf(mine.counted, row.cat) }}
+                        left={{ main: categoryValue(row.cat, row.after, decimals), z: zOf(deal.after, row.cat) }}
+                        right={{ main: categoryValue(row.cat, row.before, decimals), z: zOf(mine.counted, row.cat) }}
                         mainWinner={row.change === 0 ? null : row.change === 1 ? 0 : 1}
                         maxZGap={zScale}
                       />
@@ -486,7 +509,7 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
                   </ul>
                 </details>
                 <p className="rl-note">
-                  Average per player, per game; FG% and FT% are the roster's makes over attempts. Z is the average of the roster's players, and the bar points to the better side.
+                  {mode === 'total' ? "The roster's players added up, per game" : 'Average per player, per game'}; FG% and FT% are the roster's makes over attempts. Z is {mode === 'total' ? "the roster's players added up" : "the average of the roster's players"}, and the bar points to the better side.
                 </p>
               </>
             )}

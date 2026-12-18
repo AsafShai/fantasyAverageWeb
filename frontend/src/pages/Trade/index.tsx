@@ -239,14 +239,14 @@ export const Trade: React.FC = () => {
     ? collectMoves(sidesInDeal, destinations).filter(move => move.toTeamId === teamA.team_id).map(move => move.player)
     : currentSelectedFreeAgents;
   const effectPreset: TradeEffectPreset | null = FF_ROSTER_LAB && teamA && (currentSelectedPlayersA.length > 0 || incomingToA.length > 0)
-    ? { teamId: teamA.team_id, give: currentSelectedPlayersA.map(playerKey), get: incomingToA.map(playerKey), timePeriod, customRange }
+    ? { teamId: teamA.team_id, give: currentSelectedPlayersA.filter(p => p.team_id === teamA.team_id).map(playerKey), get: incomingToA.map(playerKey), timePeriod, customRange }
     : null;
   const effectLink = effectPreset && teamA && (
     <div className="mb-4 flex justify-center">
       <Link
         to="/trade-effect"
         state={{ tradeEffect: effectPreset }}
-        className="inline-flex items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-500 dark:bg-blue-900/30 dark:text-blue-200"
+        className="inline-flex items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-500 dark:bg-blue-900/30 dark:text-blue-200 dark:hover:bg-blue-900/50"
       >
         ⚖️ See what this trade does to {teamA.team_name}'s roster →
       </Link>
