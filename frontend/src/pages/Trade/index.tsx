@@ -23,7 +23,6 @@ import { SendToDialog } from './components/SendToDialog';
 import { collectMoves, dealTeams, destinationTeamId, otherDealTeams, teamsAvailableToAdd, type DealSide } from './utils/multiTeam';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRankings';
-import { FF_ROSTER_LAB } from '../../config/featureFlags';
 import { playerKey } from '../../components/rosterLab/rosterMath';
 import type { TradeEffectPreset } from '../../components/rosterLab/TradeImpact';
 
@@ -238,7 +237,7 @@ export const Trade: React.FC = () => {
   const incomingToA = !teamA ? [] : tradeMode === 'team'
     ? collectMoves(sidesInDeal, destinations).filter(move => move.toTeamId === teamA.team_id).map(move => move.player)
     : currentSelectedFreeAgents;
-  const effectPreset: TradeEffectPreset | null = FF_ROSTER_LAB && teamA && (currentSelectedPlayersA.length > 0 || incomingToA.length > 0)
+  const effectPreset: TradeEffectPreset | null = teamA && (currentSelectedPlayersA.length > 0 || incomingToA.length > 0)
     ? { teamId: teamA.team_id, give: currentSelectedPlayersA.filter(p => p.team_id === teamA.team_id).map(playerKey), get: incomingToA.map(playerKey), timePeriod, customRange }
     : null;
   const effectLink = effectPreset && teamA && (
