@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends, Query, Request, Response
-from app.models import PaginatedPlayers, StatTimePeriod
+from app.models import PaginatedPlayers, PlayerAvailability, StatTimePeriod
 from app.exceptions import ResourceNotFoundError, DataSourceError
 from app.services.player_service import PlayerService, players_etag, players_stale, refresh_players_in_background
 from typing import Annotated, Optional
@@ -29,6 +29,10 @@ async def get_all_players(
     ),
     start: Optional[date] = Query(None, description="Start date, required when time_period=custom"),
     end: Optional[date] = Query(None, description="End date, required when time_period=custom"),
+    availability: PlayerAvailability = Query(
+        PlayerAvailability.ALL,
+        description="all, free_agents (status FREEAGENT) or waivers (status WAIVERS, soonest waiver_clears_at first)"
+    ),
 ):
     """Get all players including free agents and waivers with pagination"""
     try:
@@ -42,7 +46,7 @@ async def get_all_players(
             if end > latest_client_date():
                 raise HTTPException(status_code=422, detail="end cannot be in the future")
 
-        etag = players_etag(time_period, page, limit)
+        etag = players_etag(time_period, page, limit, availability)
         if etag is not None and request.headers.get("if-none-match") == etag:
             # A browser revalidating a stale list gets its 304 now; the rebuild
             # runs behind it, as it would for a full request.
@@ -53,12 +57,12 @@ async def get_all_players(
                 headers={"ETag": etag, "Cache-Control": PLAYERS_CACHE_CONTROL},
             )
 
-        result = await player_service.get_all_players(page, limit, time_period, start, end)
+        result = await player_service.get_all_players(page, limit, time_period, start, end, availability)
 
         if etag is None:
             # A rebuild check that found nothing changed keeps the old ETag,
             # so a browser holding that version still gets a 304.
-            etag = players_etag(time_period, page, limit)
+            etag = players_etag(time_period, page, limit, availability)
             if etag is not None and request.headers.get("if-none-match") == etag:
                 return Response(
                     status_code=304,

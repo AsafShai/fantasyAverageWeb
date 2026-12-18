@@ -6,7 +6,7 @@ from typing import Optional, Tuple
 
 import numpy as np
 import polars as pl
-from app.models import PaginatedPlayers, StatTimePeriod
+from app.models import PaginatedPlayers, Player, PlayerAvailability, StatTimePeriod
 from app.exceptions import ResourceNotFoundError
 from app.services.data_provider import DataProvider
 from app.services.db_service import DBService
@@ -115,7 +115,12 @@ def clear_night_caches() -> None:
     _windowed_players_cache.clear()
 
 
-def players_etag(time_period: StatTimePeriod, page: int, limit: int) -> Optional[str]:
+def players_etag(
+    time_period: StatTimePeriod,
+    page: int,
+    limit: int,
+    availability: PlayerAvailability = PlayerAvailability.ALL,
+) -> Optional[str]:
     """Weak ETag for a /players page, or None when nothing servable is cached.
     A list past its TTL but within the stale window keeps its ETag while it is
     served (the route starts its refresh, see players_stale)."""
@@ -123,6 +128,9 @@ def players_etag(time_period: StatTimePeriod, page: int, limit: int) -> Optional
     if entry is None or datetime.now() - entry['ts'] >= _WINDOWED_PLAYERS_STALE:
         return None
     raw = f"{time_period.value}|{page}|{limit}|{entry['built_ts'].isoformat()}"
+    if availability != PlayerAvailability.ALL:
+        # Left out for "all" so existing callers keep the ETag they hold.
+        raw += f"|{availability.value}"
     return f'W/"{hashlib.sha1(raw.encode()).hexdigest()[:8]}"'
 
 
@@ -424,6 +432,20 @@ def refresh_players_in_background(time_period: StatTimePeriod, service: "PlayerS
     background_tasks.spawn(run(), name=f"players-refresh-{time_period.value}")
 
 
+def filter_by_availability(players: list[Player], availability: PlayerAvailability) -> list[Player]:
+    """Players matching an availability filter, from ESPN's status field.
+    free_agents keeps the list's order; waivers puts the soonest
+    waiver_clears_at first (one without a date last), so a small limit
+    returns the players about to clear."""
+    if availability == PlayerAvailability.FREE_AGENTS:
+        return [p for p in players if p.status == 'FREEAGENT']
+    if availability == PlayerAvailability.WAIVERS:
+        on_waivers = [p for p in players if p.status == 'WAIVERS']
+        # ISO UTC strings with a Z suffix sort in time order.
+        return sorted(on_waivers, key=lambda p: (p.waiver_clears_at is None, p.waiver_clears_at or ''))
+    return players
+
+
 class PlayerService:
     """Service for player-related operations"""
 
@@ -439,6 +461,7 @@ class PlayerService:
         time_period: StatTimePeriod = StatTimePeriod.SEASON,
         start: Optional[date] = None,
         end: Optional[date] = None,
+        availability: PlayerAvailability = PlayerAvailability.ALL,
     ) -> PaginatedPlayers:
         """Get all players with pagination
 
@@ -448,6 +471,7 @@ class PlayerService:
             time_period: Time period for stats (season, last_night, last_7, last_15, last_30, custom)
             start: Start date, required when time_period is custom
             end: End date, required when time_period is custom
+            availability: all, free_agents or waivers (see filter_by_availability)
         """
         is_preset = time_period != StatTimePeriod.CUSTOM
         categories = await self.data_provider.get_ranking_categories()
@@ -471,6 +495,10 @@ class PlayerService:
             all_players, total_count, actual_start, actual_end = await self._build_players(
                 time_period, categories, start, end
             )
+
+        if availability != PlayerAvailability.ALL:
+            all_players = filter_by_availability(all_players, availability)
+            total_count = len(all_players)
 
         start_idx = (page - 1) * limit
         end_idx = start_idx + limit
