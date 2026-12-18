@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -78,6 +79,14 @@ def _load_table_rows(rows: list[dict]) -> None:
             _table_rows[key] = {"team": change.team, "player": change.player, "status": change.status}
         else:
             _table_rows.pop(key, None)
+
+
+def report_version() -> str:
+    """Hash of the current report. last_report_time moves on every 15-minute
+    fetch; this moves only when a record changes, so a client can skip the
+    full report while it stays the same."""
+    rows = sorted(record.model_dump_json() for record in injury_store.values())
+    return hashlib.sha1("\n".join(rows).encode()).hexdigest()[:12]
 
 
 def get_utc_now_str() -> str:

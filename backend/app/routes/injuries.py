@@ -44,7 +44,10 @@ async def get_notifications():
 
 @router.get("/status")
 async def get_injury_status():
-    return {"last_report_time": injury_service.last_report_time}
+    return {
+        "last_report_time": injury_service.last_report_time,
+        "version": injury_service.report_version(),
+    }
 
 
 @router.get("/stream")
