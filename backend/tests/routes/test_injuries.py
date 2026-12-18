@@ -59,7 +59,25 @@ def test_get_notifications_empty(test_client):
 def test_get_status(test_client):
     response = test_client.get("/api/injuries/status")
     assert response.status_code == 200
-    assert response.json() == {"last_report_time": "2025-02-02T12:00:00Z"}
+    body = response.json()
+    assert body["last_report_time"] == "2025-02-02T12:00:00Z"
+    assert body["version"]
+
+
+def test_injury_status_version_moves_only_with_the_report():
+    from app.models.injury_models import InjuryRecord
+    from app.services import injury_service
+
+    def record(status):
+        return InjuryRecord(game="GSW@TOR", team="Golden State Warriors", player="Stephen Curry",
+                            status=status, injury="Elbow", last_update="2026-12-17T23:45:08+00:00")
+
+    with patch.object(injury_service, "injury_store", {"a": record("Questionable")}):
+        first = injury_service.report_version()
+        with patch.object(injury_service, "last_report_time", "2026-12-18T00:00:00Z"):
+            assert injury_service.report_version() == first
+    with patch.object(injury_service, "injury_store", {"a": record("Out")}):
+        assert injury_service.report_version() != first
 
 
 def test_badges_merge_report_and_espn(test_client, monkeypatch):
