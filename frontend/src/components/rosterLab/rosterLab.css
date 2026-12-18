@@ -134,6 +134,21 @@
 .rl-player-off .rl-stats { opacity: 0.45; }
 .rl-phone-only { display: none; }
 .rl-after { border-top: 1px solid var(--mr-divider); padding-top: 12px; }
+/* The traded players' numbers in one small table, on phones where no list sits beside the trade. */
+.rl-traded { grid-column: 1 / -1; border-radius: 12px; background: var(--mr-card); border: 1px solid var(--mr-border); padding: 6px 4px; }
+.rl-traded-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10.5px; }
+.rl-traded-caption { caption-side: top; text-align: left; padding: 0 4px 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--mr-faint); }
+.rl-traded-table th, .rl-traded-table td { padding: 6px 0; text-align: center; font-weight: 700; color: var(--mr-text-2); white-space: nowrap; }
+.rl-traded-table thead th { font-size: 8.5px; color: var(--mr-faint); }
+.rl-traded-table .rl-traded-name { width: 22%; text-align: left; padding-left: 4px; overflow: hidden; text-overflow: ellipsis; color: var(--mr-text); }
+.rl-traded-mark { display: inline-block; width: 10px; font-weight: 800; }
+.rl-traded-give { background: color-mix(in srgb, var(--mr-down) 7%, transparent); }
+.rl-traded-give .rl-traded-mark { color: var(--mr-down); }
+.rl-traded-get { background: color-mix(in srgb, var(--mr-up) 8%, transparent); }
+.rl-traded-get .rl-traded-mark { color: var(--mr-up); }
+.rl-traded-table td.rl-up { color: var(--mr-up); }
+.rl-traded-table td.rl-down { color: var(--mr-down); }
+.rl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rl-after-head { display: flex; align-items: baseline; gap: 10px; cursor: pointer; margin-bottom: 4px; }
 .rl-after-pick { cursor: default; }
 .rl-after-in { background: color-mix(in srgb, var(--mr-up) 7%, transparent); border-radius: 10px; padding-left: 6px; padding-right: 6px; border-top-color: transparent; }

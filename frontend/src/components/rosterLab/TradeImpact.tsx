@@ -85,6 +85,47 @@ function PlayerRow({ player, from, lead, tags, action, dimmed, categories }: {
   )
 }
 
+/** "Jordan Poole" as "J. Poole", so a name fits a narrow column. */
+const shortName = (name: string) => {
+  const [first, ...rest] = name.trim().split(/\s+/)
+  return rest.length ? `${first[0]}. ${rest.join(' ')}` : first
+}
+
+/** Phones: the players in the trade side by side in one small table, per game. */
+function TradedStats({ out, incoming, categories }: { out: ScoredPlayer[]; incoming: ScoredPlayer[]; categories: RankingCategory[] }) {
+  const rows = [...out.map(p => ['give', p] as const), ...incoming.map(p => ['get', p] as const)]
+  return (
+    <div className="rl-traded rl-phone-only">
+      <table className="rl-traded-table mr-num">
+        <caption className="rl-traded-caption">Per game</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="rl-traded-name">Player</th>
+            {categories.map(cat => <th key={cat} scope="col">{cat}</th>)}
+            <th scope="col">Z</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([side, p]) => (
+            <tr key={`${side}:${p.key}`} className={`rl-traded-${side}`}>
+              <th scope="row" className="rl-traded-name">
+                <span className="rl-traded-mark" aria-hidden="true">{side === 'give' ? '−' : '+'}</span>
+                <span className="rl-traded-player" title={p.player.player_name}>{shortName(p.player.player_name)}</span>
+                <span className="rl-sr">{side === 'give' ? ', you give' : ', you get'}</span>
+              </th>
+              {categories.map(cat => {
+                const value = getRawValue(p.player, cat, 'per_game')
+                return <td key={cat}>{PERCENTAGE_CATEGORIES.has(cat) ? (value * 100).toFixed(1) : value.toFixed(1)}</td>
+              })}
+              <td className={p.totalZ >= 0 ? 'rl-up' : 'rl-down'}>{signed(p.totalZ)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function TradeZone({ dragging, children }: { dragging: DragFrom | null; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: 'trade' })
   const target = dragging == null ? '' : dragging === 'mine' ? ' rl-trade-to-give' : ' rl-trade-to-get'
@@ -432,6 +473,7 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
               />
               <Chips players={deal.in} empty="Drag a player from the list here, or press ← Get" onRemove={key => setTrade(t => ({ ...t, get: without(t.get, key) }))} />
             </div>
+            {hasTrade && <TradedStats out={deal.out} incoming={deal.in} categories={categories} />}
             {hasTrade && <button type="button" className="rl-link rl-clear" onClick={() => setTrade(NO_TRADE)}>Clear the trade</button>}
           </TradeZone>
 
