@@ -81,6 +81,7 @@ export default function FaReportView(props: Props) {
           <p>
             For rostered players, “Since pickup” covers the games since their current team picked them up:
             a per-game z-score and the rank it would have among all players over the same dates.
+            Players traded after their last pickup are marked “Traded since pickup”.
           </p>
         </details>
       </header>
@@ -164,7 +165,7 @@ export default function FaReportView(props: Props) {
                       <td data-col="zTotal">{zScore(row)}</td>
                       <td className="far-pickup-date">{row.lastFaPickup ? <><PickupDate pickup={row.lastFaPickup} /><span>{PICKUP_TYPES[row.lastFaPickup.kind]}</span></> : '—'}</td>
                       <td>{row.lastFaPickup ? <PickupTeam pickup={row.lastFaPickup} mine={isMyTeam(row.lastFaPickup.team_id)} /> : '—'}</td>
-                      <td>{row.sincePickup ? <SincePickupStats since={row.sincePickup} /> : '—'}</td>
+                      <td><SincePickupCell row={row} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -190,10 +191,10 @@ export default function FaReportView(props: Props) {
                       <span className="far-pickup-label">Last pickup</span>
                       <PickupTeam pickup={row.lastFaPickup} mine={isMyTeam(row.lastFaPickup.team_id)} />
                       <span className="far-pickup-meta"><PickupDate pickup={row.lastFaPickup} /> <span aria-hidden="true">·</span> {PICKUP_TYPES[row.lastFaPickup.kind]}</span>
-                      {row.sincePickup && (
+                      {(row.sincePickup || row.tradedSincePickup) && (
                         <>
                           <span className="far-pickup-label">Since pickup</span>
-                          <SincePickupStats since={row.sincePickup} />
+                          <SincePickupCell row={row} />
                         </>
                       )}
                     </div>
@@ -226,6 +227,12 @@ function RosterStatus({ row }: { row: FaReportRow }) {
   const status = faReportCurrentStatus(row)
   const tone = status === FA_REPORT_STATUS_ON_TEAM ? 'rostered' : status === FA_REPORT_STATUS_WAIVERS ? 'waivers' : 'free'
   return <span className="far-status" data-status={tone}>{tone === 'rostered' ? 'Rostered' : tone === 'waivers' ? 'Waivers' : 'Free agent'}</span>
+}
+
+function SincePickupCell({ row }: { row: FaReportRow }) {
+  if (row.sincePickup) return <SincePickupStats since={row.sincePickup} />
+  if (row.tradedSincePickup) return <span className="far-since-note">Traded since pickup</span>
+  return <>—</>
 }
 
 function SincePickupStats({ since }: { since: SincePickup }) {
