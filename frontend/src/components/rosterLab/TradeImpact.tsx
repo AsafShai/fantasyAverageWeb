@@ -91,11 +91,11 @@ const shortName = (name: string) => {
   return rest.length ? `${first[0]}. ${rest.join(' ')}` : first
 }
 
-/** Phones: the players in the trade side by side in one small table, per game. */
+/** The players in the trade side by side in one small table, per game. */
 function TradedStats({ out, incoming, categories }: { out: ScoredPlayer[]; incoming: ScoredPlayer[]; categories: RankingCategory[] }) {
   const rows = [...out.map(p => ['give', p] as const), ...incoming.map(p => ['get', p] as const)]
   return (
-    <div className="rl-traded rl-phone-only">
+    <div className="rl-traded">
       <table className="rl-traded-table mr-num">
         <caption className="rl-traded-caption">Per game</caption>
         <thead>
@@ -110,7 +110,8 @@ function TradedStats({ out, incoming, categories }: { out: ScoredPlayer[]; incom
             <tr key={`${side}:${p.key}`} className={`rl-traded-${side}`}>
               <th scope="row" className="rl-traded-name">
                 <span className="rl-traded-mark" aria-hidden="true">{side === 'give' ? '−' : '+'}</span>
-                <span className="rl-traded-player" title={p.player.player_name}>{shortName(p.player.player_name)}</span>
+                <span className="rl-traded-player rl-traded-short">{shortName(p.player.player_name)}</span>
+                <span className="rl-traded-player rl-traded-full">{p.player.player_name}</span>
                 <span className="rl-sr">{side === 'give' ? ', you give' : ', you get'}</span>
               </th>
               {categories.map(cat => {
