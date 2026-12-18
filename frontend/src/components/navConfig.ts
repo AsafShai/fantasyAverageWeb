@@ -1,5 +1,5 @@
 import { FF_LEAGUE_ACTIVITY, FF_WITH_WITHOUT } from '../config/featureFlags'
-import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST } from '../config/featureFlags'
+import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST, FF_ROSTER_LAB } from '../config/featureFlags'
 import { store } from '../store/store'
 import { fantasyApi } from '../store/api/fantasyApi'
 import { DEFAULT_DRAFT_METRIC, defaultAdpIndexArgs } from '../utils/adp'
@@ -129,7 +129,10 @@ export function getNavGroups(): NavGroupDef[] {
       key: 'tools',
       label: 'Tools',
       icon: '🛠️',
-      items: [{ path: '/trade', label: 'Trade Analyzer', icon: '🔄' }],
+      items: [
+        { path: '/trade', label: 'Trade Analyzer', icon: '🔄' },
+        ...(FF_ROSTER_LAB ? [{ path: '/trade-effect', label: 'Trade Roster Effect', icon: '⚖️' }] : []),
+      ],
     },
     {
       key: 'minigames',
