@@ -1,20 +1,22 @@
-import { useState, useMemo, useRef, useEffect, useTransition, useDeferredValue } from 'react'
+import { useState, useMemo, useRef, useEffect, useDeferredValue } from 'react'
 import { usePersistedState } from '../hooks/usePersistedState'
 import { useGetAllPlayersQuery, useGetLatestMovesQuery, useGetTeamsListQuery } from '../store/api/fantasyApi'
 import { WeightSliders } from '../components/playerRankings/WeightSliders'
 import { RankingsTable } from '../components/playerRankings/RankingsTable'
 import {
   fantasyTeamAbbrev,
-  getSortVal,
   minutesValue,
   playerRankKey,
+  sortRankedRows,
   type SortCol,
 } from '../components/playerRankings/rankingsTableShared'
+import { rankingRows, sameLockedPlayer, type LockedPlayer } from '../components/playerRankings/rankingLocks'
+import { RankingsLockControls, RankingsLockSettings } from '../components/playerRankings/RankingsLockControls'
 import { useMyTeam } from '../context/MyTeamContext'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { FantasyTeamMenu } from '../components/playerRankings/FantasyTeamMenu'
 import { HideColumns } from '../components/playerRankings/HideColumns'
-import { rankingColumnGroups, setColumnsHidden } from '../components/playerRankings/rankingColumns'
+import { PLAYER_LOCKS_COLUMN, rankingColumnGroups, setColumnsHidden } from '../components/playerRankings/rankingColumns'
 import { NbaTeamFilter } from '../components/playerRankings/NbaTeamFilter'
 import { matchesNbaTeam, parseNbaTeams } from '../components/playerRankings/nbaTeams'
 import ErrorMessage from '../components/ErrorMessage'
@@ -66,7 +68,7 @@ function savedPositions(): string[] | undefined {
 export default function PlayerRankings() {
   const [period, setPeriod] = useState<TimePeriod>('season')
   const [customRange, setCustomRange] = useState<CustomDateRange | null>(null)
-  const { data: playersData, isLoading, error } = useGetAllPlayersQuery({
+  const { currentData: playersData, isLoading, isFetching, error } = useGetAllPlayersQuery({
     limit: 1200,
     time_period: period,
     ...(period === 'custom' && customRange ? { start: customRange.start, end: customRange.end } : {}),
@@ -132,6 +134,16 @@ export default function PlayerRankings() {
     [weights, categories],
   )
   const [displayLimit, setDisplayLimit] = useState<number | null>(null)
+  const [lockedPlayers, setLockedPlayers] = usePersistedState<LockedPlayer[]>('playerRankings.lockedPlayers', [])
+  const [locksEnabled, setLocksEnabled] = usePersistedState('playerRankings.locksEnabled', false)
+  const [alwaysShowLocks, setAlwaysShowLocks] = usePersistedState('playerRankings.alwaysShowLocks', true)
+  const [lockedOnly, setLockedOnly] = useState(false)
+  const toggleLock = (player: LockedPlayer) => {
+    if (lockedOnly && lockedPlayers.every(lock => sameLockedPlayer(lock, player))) setLockedOnly(false)
+    setLockedPlayers(current => current.some(lock => sameLockedPlayer(lock, player))
+      ? current.filter(lock => !sameLockedPlayer(lock, player))
+      : [...current, { player_id: player.player_id, player_name: player.player_name }])
+  }
   const [hiddenColumns, setHiddenColumns] = usePersistedState<string[]>('playerRankings.hiddenColumns', [])
   const hiddenColumnSet = useMemo(() => new Set(hiddenColumns), [hiddenColumns])
   const columnShown = (id: string) => !hiddenColumnSet.has(id)
@@ -148,15 +160,9 @@ export default function PlayerRankings() {
   const [sliderResetKey, setSliderResetKey] = useState(0)
   const [sortCol, setSortCol] = useState<SortCol>('totalZ')
   const [sortAsc, setSortAsc] = useState(false)
-  const [rankedPlayers, setRankedPlayers] = useState<RankedPlayer[]>([])
-  const [baselineRanks, setBaselineRanks] = useState<Map<string, { rank: number; totalZ: number }> | null>(null)
-  const weightsChanged = useMemo(
-    () => categories.some(cat => effectiveWeights[cat] !== 1),
-    [categories, effectiveWeights],
-  )
-  const showGain = weightsChanged && baselineRanks != null
-  const [hasCalculated, setHasCalculated] = useState(false)
-  const [, startTransition] = useTransition()
+  const hasEnabledLocks = locksEnabled && lockedPlayers.length > 0
+  const hasCalculated = !!playersData || hasEnabledLocks
+  const pendingPeriod = isFetching && !playersData
   const mobile = useMobileRedesign()
 
   useEffect(() => {
@@ -191,17 +197,26 @@ export default function PlayerRankings() {
     setFantasyTeam(null)
     commitWeights({ ...DEFAULT_WEIGHTS })
     setDisplayLimit(null)
+    setLockedOnly(false)
     setHiddenColumns([])
+    setSortCol('totalZ')
+    setSortAsc(false)
     setSliderResetKey(k => k + 1)
   }
 
   const isPunted = (cat: RankingCategory) => effectiveWeights[cat] === 0
 
-  const recompute = () => {
-    const config: RankingsConfig = { calcMode, minGp, minMin, position: null, positions: [], weights: effectiveWeights }
-    const next = computePlayerRankings(players, config, categories, reverseCategories)
-    let baseline: Map<string, { rank: number; totalZ: number }> | null = null
-    if (categories.some(cat => effectiveWeights[cat] !== 1)) {
+  const rankingWeights = useDeferredValue(effectiveWeights)
+  const config = useMemo<RankingsConfig>(
+    () => ({ calcMode, minGp, minMin, position: null, weights: rankingWeights }),
+    [calcMode, minGp, minMin, rankingWeights],
+  )
+  const rankedPlayers = useMemo(
+    () => computePlayerRankings(players, config, categories, reverseCategories),
+    [players, config, categories, reverseCategories],
+  )
+  const baselineRanks = useMemo(() => {
+    if (categories.some(cat => rankingWeights[cat] !== 1)) {
       const equal = Object.fromEntries(categories.map(cat => [cat, 1])) as Record<RankingCategory, number>
       const base = computePlayerRankings(
         players,
@@ -209,84 +224,32 @@ export default function PlayerRankings() {
         categories,
         reverseCategories,
       )
-      baseline = new Map(base.map((row, index) => [playerRankKey(row.player), { rank: index + 1, totalZ: row.totalZ }]))
+      return new Map(base.map((row, index) => [playerRankKey(row.player), { rank: index + 1, totalZ: row.totalZ }]))
     }
-    // Low-priority: if another slider tick (or anything urgent) comes in
-    // while this 500-row re-render is in flight, React interrupts/discards
-    // it instead of finishing it first — keeps the slider itself responsive.
-    startTransition(() => {
-      setRankedPlayers(next)
-      setBaselineRanks(baseline)
-      setHasCalculated(true)
-    })
-  }
-
-  const handleCalculate = () => {
-    recompute()
-    setSortCol('totalZ')
-    setSortAsc(false)
-  }
-
-  useEffect(() => {
-    if (players.length > 0) {
-      // Ranks the newly loaded players (the heavy part runs in a transition).
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      handleCalculate()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [players])
-
-  // Live recompute as sliders/calc-mode change — no Calculate click needed.
-  // `weights` only updates here once WeightSliders has already debounced a
-  // drag internally, so this fires once per settled change, not per tick —
-  // the 500-row table only re-renders once the slider actually stops moving.
-  // Doesn't reset sortCol/sortAsc so an active sort survives a slider drag.
-  useEffect(() => {
-    if (players.length > 0 && hasCalculated) recompute()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weights, calcMode])
-
-  const sortedPlayers = useMemo(() => {
-    if (!rankedPlayers.length) return []
-    const poolForRank = rankedPlayers.filter(r =>
-      r.player.stats.gp >= minGp &&
-      (r.player.stats.gp > 0 ? r.player.stats.minutes / r.player.stats.gp : 0) >= minMin
-    )
-    // rankedPlayers is already sorted by totalZ descending, so this keeps
-    // "top N by rank" regardless of which column is currently sorted below.
-    // The row number is the totalZ rank, so it stays with the player whichever
-    // column the table is sorted by. It's taken before position, fantasy-team,
-    // and NBA-team filters so a filtered player keeps his rank among the whole pool.
-    // Search also runs after ranking, so a match keeps its overall rank, and it
-    // ignores the Top-N limit — searching should find anyone in the pool.
-    const withRank = poolForRank
-      .map((ranked, idx) => {
-        const rank = idx + 1
-        const base = baselineRanks?.get(playerRankKey(ranked.player))
-        const gain = base == null ? null : base.rank - rank
-        const gainZ = base == null ? null : ranked.totalZ - base.totalZ
-        return { ranked, rank, gain, gainZ }
-      })
-      .filter(r => matchesPositionFilter(r.ranked.player.positions, null, positionsPicked))
-      .filter(r => matchesFantasyTeam(r.ranked.player.team_id, fantasyTeam))
-      .filter(r => matchesNbaTeam(r.ranked.player.pro_team, nbaTeams))
-      .filter(r => !searchQuery || normalizePlayerName(r.ranked.player.player_name).includes(searchQuery))
-    const limited = displayLimit === null || searchQuery ? withRank : withRank.slice(0, displayLimit)
-    return limited.sort((a, b) => {
-      if (sortCol === 'rank') return sortAsc ? a.rank - b.rank : b.rank - a.rank
-      if (sortCol === 'gain' || sortCol === 'gainZ') {
-        const aVal = sortCol === 'gain' ? a.gain : a.gainZ
-        const bVal = sortCol === 'gain' ? b.gain : b.gainZ
-        if (aVal == null && bVal == null) return 0
-        if (aVal == null) return 1
-        if (bVal == null) return -1
-        return sortAsc ? aVal - bVal : bVal - aVal
-      }
-      const aVal = getSortVal(a.ranked, sortCol, displayMode)
-      const bVal = getSortVal(b.ranked, sortCol, displayMode)
-      return sortAsc ? aVal - bVal : bVal - aVal
-    })
-  }, [rankedPlayers, baselineRanks, sortCol, sortAsc, minGp, minMin, positionsPicked, fantasyTeam, nbaTeams, displayMode, displayLimit, searchQuery])
+    return null
+  }, [players, config, categories, reverseCategories, rankingWeights])
+  const showGain = baselineRanks != null
+  const { rows, matchCount, extraCount } = useMemo(() => rankingRows({
+    players: allPlayers,
+    ranked: rankedPlayers,
+    baseline: baselineRanks,
+    locks: locksEnabled ? lockedPlayers : [],
+    includeOutsideFilters: alwaysShowLocks || lockedOnly,
+    matches: player => matchesPositionFilter(player.positions, null, positionsPicked)
+      && matchesFantasyTeam(player.team_id, fantasyTeam)
+      && matchesNbaTeam(player.pro_team, nbaTeams)
+      && (!searchQuery || normalizePlayerName(player.player_name).includes(searchQuery)),
+    // Search still ignores Top N so an ordinary match keeps its overall rank.
+    limit: searchQuery ? null : displayLimit,
+    config, categories, reverseCategories,
+  }), [allPlayers, rankedPlayers, baselineRanks, locksEnabled, lockedPlayers, alwaysShowLocks, lockedOnly, positionsPicked, fantasyTeam, nbaTeams, searchQuery, displayLimit, config, categories, reverseCategories])
+  const sortedPlayers = useMemo(
+    () => sortRankedRows(lockedOnly ? rows.filter(row => row.locked) : rows, sortCol, sortAsc, displayMode),
+    [rows, lockedOnly, sortCol, sortAsc, displayMode],
+  )
+  const searchSummary = matchCount === 0
+    ? 'No players match'
+    : `${matchCount} ${matchCount === 1 ? 'player' : 'players'} found · ranks are overall`
 
   const handleSort = (col: SortCol) => {
     if (col === sortCol) setSortAsc(a => !a)
@@ -303,15 +266,41 @@ export default function PlayerRankings() {
     label: cat => CATEGORY_LABELS[cat] ?? cat,
     minutesLabel,
     showGain,
-  }), [categories, minutesLabel, showGain])
+    includeLocks: locksEnabled,
+  }), [categories, minutesLabel, showGain, locksEnabled])
 
   const rawDisplay = (ranked: RankedPlayer, cat: RankingCategory) => {
     const val = getRawValue(ranked.player, cat, displayMode)
     return PERCENTAGE_CATEGORIES.has(cat) ? fmtPct(val) : fmt(val, 1)
   }
 
-  if (isLoading) return <LoadingSpinner />
-  if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load players.')} />
+  if (isLoading && !hasEnabledLocks) return <LoadingSpinner />
+  if (error && !hasEnabledLocks) return <ErrorMessage message={getErrorMessage(error, 'Failed to load players.')} />
+  const loadMessage = error ? getErrorMessage(error, 'Failed to load players.') : pendingPeriod ? 'Loading period stats…' : undefined
+  const onToggleLock = locksEnabled && columnShown(PLAYER_LOCKS_COLUMN) ? toggleLock : undefined
+  const lockSettings = (
+    <RankingsLockSettings
+      enabled={locksEnabled}
+      alwaysShow={alwaysShowLocks}
+      onEnabledChange={enabled => {
+        setLocksEnabled(enabled)
+        if (!enabled) setLockedOnly(false)
+      }}
+      onAlwaysShowChange={setAlwaysShowLocks}
+    />
+  )
+  const lockControls = locksEnabled && (
+    <RankingsLockControls
+      count={lockedPlayers.length}
+      only={lockedOnly}
+      alwaysShow={alwaysShowLocks}
+      onToggleOnly={() => setLockedOnly(current => !current)}
+      onClear={() => {
+        setLockedPlayers([])
+        setLockedOnly(false)
+      }}
+    />
+  )
 
   if (mobile) {
     return (
@@ -319,8 +308,15 @@ export default function PlayerRankings() {
         search={search}
         onSearchChange={setSearch}
         searchActive={!!searchQuery}
+        searchSummary={searchSummary}
+        extraCount={extraCount}
         hasCalculated={hasCalculated}
         rows={sortedPlayers}
+        lockedOnly={lockedOnly}
+        lockSettings={lockSettings}
+        lockControls={lockControls}
+        onToggleLock={onToggleLock}
+        loadMessage={loadMessage}
         showGain={showGain}
         sortCol={sortCol}
         sortAsc={sortAsc}
@@ -367,7 +363,10 @@ export default function PlayerRankings() {
           <div className="pr-rank">
             <ModeControl label="Calc mode" tone="mr-pr-calc" value={calcMode} onChange={setCalcMode} />
             <ModeControl label="Display mode" tone="mr-pr-disp" value={displayMode} onChange={setDisplayMode} />
-            <button type="button" className="pr-reset" onClick={handleReset}>Reset</button>
+            <div className="pr-header-actions">
+              <button type="button" className="pr-reset" onClick={handleReset}>Reset</button>
+              {lockSettings}
+            </div>
           </div>
 
           <div className="pr-block">
@@ -445,11 +444,9 @@ export default function PlayerRankings() {
           </div>
           <div className="pr-top-search">
             <PlayerSearchBox value={search} onChange={setSearch} className="pr-search" />
-            {searchQuery && hasCalculated && (
+            {searchQuery && playersData && !lockedOnly && (
               <p className="pr-search-note" aria-live="polite">
-                {sortedPlayers.length === 0
-                  ? 'No players match'
-                  : `${sortedPlayers.length} ${sortedPlayers.length === 1 ? 'player' : 'players'} found · ranks are overall`}
+                {searchSummary}{extraCount > 0 && ` · ${extraCount} locked also shown`}
                 {sortedPlayers.length > 0 && (
                   <>
                     {' · '}
@@ -484,11 +481,8 @@ export default function PlayerRankings() {
           />
         )}
 
-        {!hasCalculated && (
-          <div className="text-center text-gray-400 dark:text-gray-500 py-16">
-            Set your weights and press Calculate to rank players.
-          </div>
-        )}
+        {lockControls}
+        {loadMessage && <p className="pr-lock-load" role="status">{loadMessage}</p>}
 
         {hasCalculated && sortedPlayers.length === 0 && (
           <div className="text-center text-gray-400 dark:text-gray-500 py-16">
@@ -515,6 +509,7 @@ export default function PlayerRankings() {
               columnShown={columnShown}
               fantasyAbbrev={teamId => fantasyTeamAbbrev(teamId, abbrevById)}
               isMyTeam={isMyTeam}
+              onToggleLock={onToggleLock}
             />
           </div>
         )}

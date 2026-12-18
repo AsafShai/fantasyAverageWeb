@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { CoverageNotice } from '../../../components/DateRangePicker'
 import { HideColumns } from '../../../components/playerRankings/HideColumns'
 import type { RankingColumnGroup } from '../../../components/playerRankings/rankingColumns'
@@ -7,11 +7,12 @@ import { formatShort } from '../../../utils/dateRange'
 import { useWeightDraft } from '../../../hooks/useWeightDraft'
 import { CATEGORY_LABELS, type RankedPlayer, type RankingCategory } from '../../../utils/playerRankings'
 import type { CustomDateRange, Team, TimePeriod } from '../../../types/api'
-import { ActiveFilterChips, Button, DataTable, FilterSearchRow, PeriodChips, Segmented, useSheetHistory } from '../../ui'
+import { ActiveFilterChips, Button, DataTable, FilterSearchInput, FiltersButton, PeriodChips, Segmented, useSheetHistory } from '../../ui'
 import { PlayerRankingsFilters } from './PlayerRankingsFilters'
 import { activeFilterChips, type RankingsFilters } from './filters'
 import { buildRankingsMobileColumns } from '../../../components/playerRankings/rankingsMobileColumns'
-import type { RankedRow } from '../../../components/playerRankings/rankingsTableShared'
+import { playerRankKey, type RankedRow } from '../../../components/playerRankings/rankingsTableShared'
+import type { LockedPlayer } from '../../../components/playerRankings/rankingLocks'
 import './playerRankings.css'
 
 export type { RankedRow }
@@ -27,8 +28,15 @@ export interface PlayerRankingsMobileProps {
   search: string
   onSearchChange: (value: string) => void
   searchActive: boolean
+  searchSummary: string
+  extraCount: number
   hasCalculated: boolean
   rows: RankedRow[]
+  lockedOnly: boolean
+  lockSettings: ReactNode
+  lockControls: ReactNode
+  onToggleLock?: (player: LockedPlayer) => void
+  loadMessage?: string
   /** True once category weights differ from 1. Adds the Gain column. */
   showGain?: boolean
   sortCol: string
@@ -88,36 +96,18 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
     minutesText: p.minutesText,
     rawText: p.rawText,
     hiddenColumns: p.hiddenColumns,
+    onToggleLock: p.onToggleLock,
   })
 
   return (
     <div className="mr-page mr-pr">
-      <h1 className="mr-h1">Player Rankings</h1>
-
-      <FilterSearchRow
-        search={p.search}
-        onSearchChange={p.onSearchChange}
-        activeCount={chips.length}
-        onOpenFilters={filtersSheet.show}
-        filtersOpen={filtersSheet.open}
-      />
-
-      {p.searchActive && p.hasCalculated && (
-        <p className="mr-meta mr-pr-tight" aria-live="polite">
-          {p.rows.length === 0
-            ? 'No players match'
-            : `${p.rows.length} ${p.rows.length === 1 ? 'player' : 'players'} found · ranks are overall`}
-          {p.rows.length > 0 && (
-            <>
-              {' · '}
-              <button type="button" className="mr-link mr-pr-inline" onClick={() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
-                View results ↓
-              </button>
-            </>
-          )}
-        </p>
-      )}
-
+      <header className="mr-pr-heading">
+        <h1 className="mr-h1">Player Rankings</h1>
+        <div className="pr-header-actions">
+          {p.lockSettings}
+          <FiltersButton activeCount={chips.length} onOpenFilters={filtersSheet.show} filtersOpen={filtersSheet.open} />
+        </div>
+      </header>
       <ActiveFilterChips
         active={chips.map((c) => ({ key: c.key, label: c.label, onRemove: c.clear }))}
         onOpen={filtersSheet.show}
@@ -169,6 +159,23 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
         />
       )}
 
+      <div className="mr-frow">
+        <FilterSearchInput search={p.search} onSearchChange={p.onSearchChange} />
+      </div>
+      {p.searchActive && p.hasCalculated && !p.lockedOnly && !p.loadMessage && (
+        <p className="mr-meta mr-pr-tight" aria-live="polite">
+          {p.searchSummary}{p.extraCount > 0 && ` · ${p.extraCount} locked also shown`}
+          {p.rows.length > 0 && (
+            <>
+              {' · '}
+              <button type="button" className="mr-link mr-pr-inline" onClick={() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                View results ↓
+              </button>
+            </>
+          )}
+        </p>
+      )}
+
       <HideColumns
         groups={p.columnGroups}
         hidden={p.hiddenColumns}
@@ -177,7 +184,8 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
         onShowAll={p.onShowAllColumns}
       />
 
-      {!p.hasCalculated && <p className="mr-pr-empty">Set your weights and press Calculate to rank players.</p>}
+      {p.lockControls}
+      {p.loadMessage && <p className="pr-lock-load" role="status">{p.loadMessage}</p>}
 
       {empty && (
         <p className="mr-pr-empty">
@@ -197,7 +205,7 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
             className="mr-pr-table"
             columns={columns}
             rows={p.rows}
-            rowKey={({ ranked }) => `${ranked.player.player_name}-${ranked.player.team_id}`}
+            rowKey={({ ranked }) => playerRankKey(ranked.player)}
             sort={{ key: p.sortCol, dir: p.sortAsc ? 'asc' : 'desc' }}
             onSortChange={(s) => p.onSort(s.key, s.dir === 'asc')}
             isHighlighted={({ ranked }) => ranked.player.team_id !== 0 && p.isMyTeam(ranked.player.team_id)}

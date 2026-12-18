@@ -119,6 +119,86 @@ describe('PlayerRankings page', () => {
     await waitFor(() => expect(screen.getByText('Alpha Guard')).toBeInTheDocument());
   });
 
+  it('keeps a locked player in search results without changing the table sort or counting it as a match', async () => {
+    localStorage.setItem('fw:playerRankings.locksEnabled', 'true');
+    const user = userEvent.setup();
+    renderWithProviders(<PlayerRankings />);
+    const lock = await screen.findByRole('button', { name: 'Lock Beta Wing', pressed: false });
+    await user.click(lock);
+    expect(lock).toHaveAttribute('aria-pressed', 'true');
+    await user.type(screen.getByRole('searchbox', { name: 'Search players' }), 'alpha');
+    await screen.findByText(/1 player found.*1 locked also shown/);
+    const table = within(screen.getByRole('table'));
+    const rows = () => table.getAllByRole('row').slice(1);
+    expect(rows()[0]).toHaveTextContent('Alpha Guard');
+    expect(rows()[1]).toHaveTextContent('Beta Wing');
+    expect(within(rows()[1]).getByRole('button', { name: 'Lock Beta Wing', pressed: true })).toBeVisible();
+    expect(within(rows()[1]).queryByText('Outside filters')).not.toBeInTheDocument();
+
+    await user.click(table.getByRole('button', { name: 'MPG' }));
+    await user.click(table.getByRole('button', { name: /MPG/ }));
+    expect(rows()[0]).toHaveTextContent('Beta Wing');
+    expect(rows()[1]).toHaveTextContent('Alpha Guard');
+    await user.click(lock);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent('Alpha Guard');
+  });
+
+  it('leaves a locked player unranked below minimums and keeps the lock after reset and remount', async () => {
+    localStorage.setItem('fw:playerRankings.locksEnabled', 'true');
+    const user = userEvent.setup();
+    const { unmount } = renderWithProviders(<PlayerRankings />);
+    await user.click(await screen.findByRole('button', { name: 'Lock Beta Wing' }));
+    const minimum = screen.getByRole('spinbutton', { name: 'Min GP' });
+    await user.clear(minimum);
+    await user.type(minimum, '15');
+    const cells = () => within(screen.getByText('Beta Wing').closest('tr')!).getAllByRole('cell');
+    expect(cells()[0]).toHaveTextContent('—');
+    expect(cells()[1]).toHaveTextContent('0.00'); // measured against the remaining ranked player
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(cells()[0]).toHaveTextContent('2');
+    unmount();
+
+    renderWithProviders(<PlayerRankings />);
+    expect(await screen.findByRole('button', { name: 'Lock Beta Wing', pressed: true })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Locked only' }));
+    expect(screen.queryByText('Alpha Guard')).not.toBeInTheDocument();
+    expect(screen.getByText('Beta Wing')).toBeVisible();
+  });
+
+  it('keeps the identity but not stale numbers when a locked player is missing in another period', async () => {
+    localStorage.setItem('fw:playerRankings.locksEnabled', 'true');
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(requestUrl(input));
+      if (url.pathname.includes('/players/')) {
+        const players = [{ ...player('Alpha Guard', 700, 20, 600), player_id: 11 }];
+        if (url.searchParams.get('time_period') === 'season') {
+          players.push({ ...player('Beta Wing', 300, 10, 150), player_id: 12 });
+        }
+        return jsonResponse({ players, total_count: players.length, page: 1, limit: 1200, has_more: false });
+      }
+      return jsonResponse([]);
+    }));
+    renderWithProviders(<PlayerRankings />);
+    await user.click(await screen.findByRole('button', { name: 'Lock Beta Wing' }));
+    const table = within(screen.getByRole('table'));
+    await user.click(table.getByRole('button', { name: 'MPG' }));
+    await user.click(table.getByRole('button', { name: /MPG/ }));
+    await user.click(screen.getByRole('button', { name: 'Last 7 Days' }));
+    const missing = await screen.findByText('No period stats');
+    const missingRow = within(missing.closest('tr')!);
+    expect(missingRow.getByRole('link', { name: 'Beta Wing' })).toHaveAttribute('href', '/player/12');
+    expect(missingRow.getAllByRole('cell')[0]).toHaveTextContent('—');
+    expect(missingRow.getAllByRole('cell')[1]).toHaveTextContent('—');
+    expect(missingRow.queryByText('30.0')).not.toBeInTheDocument();
+    await waitFor(() => expect(table.getByText('Alpha Guard')).toBeInTheDocument());
+    expect(table.getAllByRole('row').at(-1)).toHaveTextContent('Beta Wing');
+    await user.click(screen.getByRole('button', { name: 'Full Season' }));
+    await waitFor(() => expect(table.getAllByRole('row')[1]).toHaveTextContent('Beta Wing'));
+    expect(table.queryByText('No period stats')).not.toBeInTheDocument();
+  });
+
   it('keeps every selected position, and drops a position when it is toggled off', async () => {
     const user = userEvent.setup();
     vi.stubGlobal(

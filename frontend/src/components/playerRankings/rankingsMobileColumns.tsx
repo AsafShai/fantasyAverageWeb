@@ -4,6 +4,7 @@ import type { Column } from '../../mobile/ui'
 import type { ReactNode } from 'react'
 import type { Player } from '../../types/api'
 import type { RankedRow } from './rankingsTableShared'
+import { RankingLockNote, RankingRowLock } from './RankingsLockControls'
 
 export interface RankingsColumnInput {
   showGain?: boolean
@@ -15,6 +16,7 @@ export interface RankingsColumnInput {
   rawText: (r: RankedPlayer, cat: RankingCategory) => string
   hiddenColumns?: ReadonlySet<string>
   onRemove?: (player: Player) => void
+  onToggleLock?: (player: Player) => void
   nameNote?: (player: Player) => ReactNode
 }
 
@@ -24,7 +26,7 @@ const label = (cat: RankingCategory) => CATEGORY_LABELS[cat] ?? cat
 export function buildRankingsMobileColumns(p: RankingsColumnInput): Column<RankedRow>[] {
   const shown = (key: string) => !p.hiddenColumns?.has(key)
   const allColumns: Column<RankedRow>[] = [
-    { key: 'rank', header: '#', sortable: true, firstDir: 'asc', className: 'mr-pr-pin-rank', cell: (r) => r.isAverage ? null : <span className="mr-meta">{r.rank}</span> },
+    { key: 'rank', header: '#', sortable: true, firstDir: 'asc', className: 'mr-pr-pin-rank', cell: (r) => r.isAverage ? null : <span className="mr-meta">{r.rank ?? '—'}</span> },
     ...(p.showGain ? [{
       key: 'gain',
       header: 'Gain #',
@@ -37,7 +39,7 @@ export function buildRankingsMobileColumns(p: RankingsColumnInput): Column<Ranke
         return <span className={cls}>{text}</span>
       },
     } satisfies Column<RankedRow>] : []),
-    { key: 'totalZ', header: 'Z', headerLabel: 'Total Z-score', sortable: true, className: 'mr-pr-z', cell: ({ ranked }) => ranked.totalZ.toFixed(2) },
+    { key: 'totalZ', header: 'Z', headerLabel: 'Total Z-score', sortable: true, className: 'mr-pr-z', cell: ({ ranked, unscored }) => unscored ? '—' : ranked.totalZ.toFixed(2) },
     ...(p.showGain ? [{
       key: 'gainZ',
       header: 'Gain Z',
@@ -60,6 +62,9 @@ export function buildRankingsMobileColumns(p: RankingsColumnInput): Column<Ranke
         <span className="mr-pr-namecell">
           <span className="mr-pr-nameline">
           {row.isAverage ? <b>Avg</b> : <PlayerNameLink name={row.ranked.player.player_name} playerId={row.ranked.player.player_id} className="mr-pr-name" />}
+          {!row.isAverage && p.onToggleLock && (
+            <RankingRowLock name={row.ranked.player.player_name} locked={row.locked} onToggle={() => p.onToggleLock?.(row.ranked.player)} />
+          )}
           {!row.isAverage && p.onRemove && (
             <button
               type="button"
@@ -71,6 +76,7 @@ export function buildRankingsMobileColumns(p: RankingsColumnInput): Column<Ranke
             </button>
           )}
           </span>
+          {p.onToggleLock && <RankingLockNote locked={row.locked} noStats={row.noStats} />}
           {!row.isAverage && p.nameNote?.(row.ranked.player)}
         </span>
       ),
@@ -80,7 +86,7 @@ export function buildRankingsMobileColumns(p: RankingsColumnInput): Column<Ranke
       header: 'FANTASY',
       align: 'left',
       cell: (row) => {
-        if (row.isAverage) return <span className="mr-meta">—</span>
+        if (row.isAverage || row.noStats) return <span className="mr-meta">—</span>
         const fa = row.ranked.player.team_id === 0
         return (
           <span className={fa ? 'mr-meta' : undefined} title={fa ? 'Free agent' : (row.ranked.player.fantasy_team_name ?? undefined)}>
@@ -91,21 +97,22 @@ export function buildRankingsMobileColumns(p: RankingsColumnInput): Column<Ranke
     },
     { key: 'team', header: 'TEAM', align: 'left', cell: ({ ranked }) => <span className="mr-meta">{ranked.player.pro_team}</span> },
     { key: 'pos', header: 'POS', align: 'left', cell: ({ ranked }) => <span className="mr-meta">{ranked.player.positions.join(', ')}</span> },
-    { key: 'min', header: p.displayMode === 'totals' ? 'MIN' : 'MPG', sortable: true, cell: ({ ranked }) => p.minutesText(ranked) },
+    { key: 'min', header: p.displayMode === 'totals' ? 'MIN' : 'MPG', sortable: true, cell: ({ ranked, noStats }) => noStats ? '—' : p.minutesText(ranked) },
     ...p.categories.map<Column<RankedRow>>((cat) => ({
       key: `${cat}_raw`,
       header: <span className={p.isPunted(cat) ? 'mr-pr-punted' : undefined}>{label(cat)}</span>,
       headerLabel: label(cat),
       sortable: true,
-      cell: ({ ranked }) => p.rawText(ranked, cat),
+      cell: ({ ranked, noStats }) => noStats ? '—' : p.rawText(ranked, cat),
     })),
-    { key: 'gp', header: 'GP', sortable: true, cell: ({ ranked }) => ranked.player.stats.gp },
+    { key: 'gp', header: 'GP', sortable: true, cell: ({ ranked, noStats }) => noStats ? '—' : ranked.player.stats.gp },
     ...p.categories.map<Column<RankedRow>>((cat) => ({
       key: cat,
       header: <span className={p.isPunted(cat) ? 'mr-pr-punted' : undefined}>{`${label(cat)}_z`}</span>,
       headerLabel: `${label(cat)} z-score`,
       sortable: true,
-      cell: ({ ranked }) => {
+      cell: ({ ranked, unscored }) => {
+        if (unscored) return <span className="mr-meta">—</span>
         const z = ranked.zScores[cat]
         const cls = p.isPunted(cat) ? 'mr-pr-punted' : z >= 0 ? 'mr-pr-up' : 'mr-pr-down'
         return <span className={cls}>{z.toFixed(2)}</span>

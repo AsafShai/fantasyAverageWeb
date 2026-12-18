@@ -753,6 +753,54 @@ class TestInjuryBadges:
         assert badges["Traded Guy"].source == "report"
         assert len(badges) == 1
 
+    def test_team_without_a_game_uses_its_next_games_submitted_report(self):
+        # Late ET game: still "tomorrow" in ET, but MIL's report is already in.
+        today = self._report(submitted={"Boston Celtics"})
+        rec = _rec(team="Milwaukee Bucks", player="Kyle Kuzma", status="Probable")
+        rec = rec.model_copy(update={"game": "08:00(ET) PHX@MIL"})
+        tomorrow = self._report([rec], submitted={"Milwaukee Bucks"})
+        tomorrow.report_time = "t2"
+        players = [("Kyle Kuzma", "MIL", "OUT"), ("Myles Turner", "MIL", "OUT"), ("Kawhi Leonard", "TOR", "OUT")]
+        badges = {b.player: b for b in inj.build_injury_badges(self.TODAY, self.TODAY, today, players, [tomorrow])}
+        assert (badges["Kyle Kuzma"].status, badges["Kyle Kuzma"].source) == ("Probable", "report")
+        assert (badges["Kyle Kuzma"].matchup, badges["Kyle Kuzma"].report_time) == ("PHX@MIL", "t2")
+        assert "Myles Turner" not in badges  # MIL's report is in and he is not on it
+        assert (badges["Kawhi Leonard"].source, badges["Kawhi Leonard"].reason) == ("espn", "no_game")
+
+    def test_next_report_not_submitted_falls_back_to_espn(self):
+        tomorrow = self._report(playing={"Milwaukee Bucks"}, submitted={"Phoenix Suns"})
+        badges = {b.player: b for b in inj.build_injury_badges(
+            self.TODAY, self.TODAY, self._report(), [("Kyle Kuzma", "MIL", "OUT")], [tomorrow])}
+        assert (badges["Kyle Kuzma"].source, badges["Kyle Kuzma"].reason) == ("espn", "no_game")
+
+    def test_todays_game_is_not_overridden_by_the_next_report(self):
+        today = self._report(playing={"Memphis Grizzlies"})
+        tomorrow = self._report([_rec(team="Memphis Grizzlies", player="Ja Morant", status="Out")],
+                                submitted={"Memphis Grizzlies"})
+        badges = {b.player: b for b in inj.build_injury_badges(
+            self.TODAY, self.TODAY, today, [("Ja Morant", "MEM", "DAY_TO_DAY")], [tomorrow])}
+        assert (badges["Ja Morant"].source, badges["Ja Morant"].reason) == ("espn", "not_submitted")
+
+    def test_only_the_earliest_next_game_decides(self):
+        d2 = self._report(playing={"Milwaukee Bucks"})
+        d3 = self._report([_rec(team="Milwaukee Bucks", player="Kyle Kuzma", status="Out")],
+                          submitted={"Milwaukee Bucks"})
+        badges = {b.player: b for b in inj.build_injury_badges(
+            self.TODAY, self.TODAY, self._report(), [("Kyle Kuzma", "MIL", "DAY_TO_DAY")], [d2, d3])}
+        assert badges["Kyle Kuzma"].source == "espn"
+
+    def test_badges_from_frame_read_later_dates(self, monkeypatch):
+        import polars as pl
+        rec = _rec(team="Milwaukee Bucks", player="Kyle Kuzma", status="Probable")
+        monkeypatch.setattr(inj, "today_et", lambda: self.TODAY)
+        monkeypatch.setattr(inj, "_reports_by_date", {
+            "2026-12-11": self._report(submitted={"Boston Celtics"}),
+            "2026-12-12": self._report([rec], submitted={"Milwaukee Bucks"}),
+        })
+        df = pl.DataFrame({"Name": ["Kyle Kuzma"], "Pro Team": ["MIL"], "injury_status": ["OUT"]})
+        badges = inj.injury_badges_from_frame(self.TODAY, df)
+        assert [(b.player, b.status, b.source) for b in badges] == [("Kyle Kuzma", "Probable", "report")]
+
     def test_espn_team_names_match_report_team_names(self):
         from app.utils.constants import NBA_TEAM_NAMES
         assert set(NBA_TEAM_NAMES.values()) == set(inj.NBA_TRICODE_TEAM_NAMES.values())

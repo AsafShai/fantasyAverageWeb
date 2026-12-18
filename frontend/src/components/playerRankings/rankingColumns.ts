@@ -8,14 +8,17 @@ export interface RankingColumnGroup {
   columns: RankingColumnChoice[]
 }
 
+export const PLAYER_LOCKS_COLUMN = 'locks'
+
 /** Every rankings column except the rank and the player name, which always stay. */
 export function rankingColumnGroups(args: {
   categories: readonly string[]
   label: (category: string) => string
   minutesLabel: string
   showGain: boolean
+  includeLocks?: boolean
 }): RankingColumnGroup[] {
-  const { categories, label, minutesLabel, showGain } = args
+  const { categories, label, minutesLabel, showGain, includeLocks } = args
   const rankings: RankingColumnChoice[] = []
   if (showGain) rankings.push({ id: 'gain', label: 'Gain #' })
   rankings.push({ id: 'totalZ', label: 'Z' })
@@ -25,6 +28,7 @@ export function rankingColumnGroups(args: {
     {
       title: 'Player',
       columns: [
+        ...(includeLocks ? [{ id: PLAYER_LOCKS_COLUMN, label: 'Locks' }] : []),
         { id: 'fantasy', label: 'Fantasy' },
         { id: 'team', label: 'Team' },
         { id: 'pos', label: 'Pos' },
