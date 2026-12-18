@@ -114,6 +114,7 @@ const ROWS: FaReportRow[] = [
     totalZ: 2.31,
     valueRank: 88,
     lastFaPickup: { at: '2026-10-20T12:00:00Z', kind: 'add', team_id: 7, team_name: "Roy's Rowdy Team" },
+    sincePickup: { start: '2026-10-21', gp: 8, totalZ: 0.74, rank: 52, of: 300 },
   },
   {
     player_id: null,
@@ -126,6 +127,7 @@ const ROWS: FaReportRow[] = [
     totalZ: 0.5,
     valueRank: 190,
     lastFaPickup: null,
+    sincePickup: null,
   },
 ]
 
@@ -163,6 +165,9 @@ describe('FA Report', () => {
       expect(within(view).getByText('Free agent')).toBeInTheDocument()
       expect(within(view).getByText('Free-agent add')).toBeInTheDocument()
       expect(within(view).getByText("Roy's Rowdy Team")).toBeInTheDocument()
+      const since = within(view).getByLabelText('Since pickup, per game')
+      expect(within(since).getByText('0.74')).toBeInTheDocument()
+      expect(within(since).getByText('#52')).toBeInTheDocument()
       expect(within(view).queryByRole('link', { name: /DeAndre Jordan/ })).not.toBeInTheDocument()
       expect(within(view).getByText('DJ')).toBeInTheDocument()
     }

@@ -113,6 +113,8 @@ export interface LeagueActivity {
   trades: Trade[]
   released: ReleasedPlayer[]
   pending_trades?: PendingTrade[]
+  /** Open stints of players held since a free-agent or waiver pickup. */
+  current_pickups?: PlayerStint[]
   last_updated: string
 }
 

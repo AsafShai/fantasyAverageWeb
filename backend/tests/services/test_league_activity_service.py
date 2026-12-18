@@ -315,6 +315,33 @@ class TestTrades:
             assert build(txs, games({10: [1, 2, 3, 4, 5]})).released == []
 
 
+class TestCurrentPickups:
+    def test_lists_open_free_agent_and_waiver_stints_only(self):
+        txs = [
+            tx('d', 'DRAFT', lock(1) - 9, [('DRAFT', 10, 0, 1)]),
+            tx('a', 'FREEAGENT', lock(3) - 5, [('ADD', 20, 0, 1)]),
+            tx('w', 'WAIVER', lock(4) - 5, [('ADD', 30, 0, 2)]),
+            tx('x', 'FREEAGENT', lock(2) - 5, [('ADD', 40, 0, 3)]),
+            tx('r', 'ROSTER', lock(5) - 5, [('DROP', 40, 3, 0)]),
+            tx('y', 'FREEAGENT', lock(2) - 5, [('ADD', 50, 0, 3)]),
+            tx('t', 'TRADE_ACCEPT', lock(6) - 5, [('TRADE', 50, 3, 2)], related='T'),
+        ]
+        r = build(txs, games({10: [1, 2, 3], 20: [2, 3, 4, 5], 30: [3, 4, 5, 6], 40: [2, 3], 50: [2, 3]}))
+        got = [(p.player_id, p.team_id, p.start, p.games_played, p.exit) for p in r.current_pickups]
+        assert got == [
+            (20, 1, date(2025, 10, 23), 3, 'on_roster'),
+            (30, 2, date(2025, 10, 24), 3, 'on_roster'),
+        ]
+
+    def test_pickup_is_valued_against_the_pool(self):
+        txs = [tx('a', 'FREEAGENT', lock(3) - 5, [('ADD', 20, 0, 1)])]
+        logs = games({20: [3, 4, 5]})
+        pool = {**logs, 21: [GameLine(p, f'g{p}', {'PTS': 5.0}) for p in (3, 4, 5)]}
+        value = build(txs, logs, pool_logs=pool).current_pickups[0].value
+        assert (value.rank, value.of) == (1, 2)
+        assert value.z > 0
+
+
 class TestServiceCaching:
     LEAGUE = {'status': {'firstScoringPeriod': 1, 'latestScoringPeriod': 3, 'finalScoringPeriod': 10},
               'teams': [{'id': 1, 'name': 'One', 'abbrev': 'ONE'}],

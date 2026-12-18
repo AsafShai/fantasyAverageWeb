@@ -135,6 +135,10 @@ class LeagueActivity(BaseModel):
     trades: list[Trade]
     released: list[ReleasedPlayer]
     pending_trades: list[PendingTrade] = []
+    # Players still on the roster that picked them up as a free agent or off
+    # waivers: the stint since that pickup, valued against the league over the
+    # same dates.
+    current_pickups: list[PlayerStint] = []
     last_updated: datetime
 
 

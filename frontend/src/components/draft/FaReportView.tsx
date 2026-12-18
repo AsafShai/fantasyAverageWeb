@@ -10,6 +10,7 @@ import {
   formatFaPickupDate,
   type FaReportRow,
   type LastFaPickup,
+  type SincePickup,
 } from '../../utils/faReport'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
@@ -76,6 +77,10 @@ export default function FaReportView(props: Props) {
           <p>
             This report shows undrafted players with at least {REPORT_MIN_GP} games played and a top-{FA_REPORT_MAX_SEASON_RANK} season rank.
             Ranks compare each player with the full pool of players with at least 1 GP, using eight equally weighted categories.
+          </p>
+          <p>
+            For rostered players, “Since pickup” covers the games since their current team picked them up:
+            a per-game z-score and the rank it would have among all players over the same dates.
           </p>
         </details>
       </header>
@@ -146,6 +151,7 @@ export default function FaReportView(props: Props) {
                     <th scope="col" data-col="zTotal">Z-score</th>
                     <th scope="col">Last pickup</th>
                     <th scope="col">Picked up by</th>
+                    <th scope="col">Since pickup</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -158,6 +164,7 @@ export default function FaReportView(props: Props) {
                       <td data-col="zTotal">{zScore(row)}</td>
                       <td className="far-pickup-date">{row.lastFaPickup ? <><PickupDate pickup={row.lastFaPickup} /><span>{PICKUP_TYPES[row.lastFaPickup.kind]}</span></> : '—'}</td>
                       <td>{row.lastFaPickup ? <PickupTeam pickup={row.lastFaPickup} mine={isMyTeam(row.lastFaPickup.team_id)} /> : '—'}</td>
+                      <td>{row.sincePickup ? <SincePickupStats since={row.sincePickup} /> : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -183,6 +190,12 @@ export default function FaReportView(props: Props) {
                       <span className="far-pickup-label">Last pickup</span>
                       <PickupTeam pickup={row.lastFaPickup} mine={isMyTeam(row.lastFaPickup.team_id)} />
                       <span className="far-pickup-meta"><PickupDate pickup={row.lastFaPickup} /> <span aria-hidden="true">·</span> {PICKUP_TYPES[row.lastFaPickup.kind]}</span>
+                      {row.sincePickup && (
+                        <>
+                          <span className="far-pickup-label">Since pickup</span>
+                          <SincePickupStats since={row.sincePickup} />
+                        </>
+                      )}
                     </div>
                   )}
                 </li>
@@ -213,6 +226,16 @@ function RosterStatus({ row }: { row: FaReportRow }) {
   const status = faReportCurrentStatus(row)
   const tone = status === FA_REPORT_STATUS_ON_TEAM ? 'rostered' : status === FA_REPORT_STATUS_WAIVERS ? 'waivers' : 'free'
   return <span className="far-status" data-status={tone}>{tone === 'rostered' ? 'Rostered' : tone === 'waivers' ? 'Waivers' : 'Free agent'}</span>
+}
+
+function SincePickupStats({ since }: { since: SincePickup }) {
+  return (
+    <dl className="far-since" aria-label="Since pickup, per game">
+      <div><dt>GP</dt><dd>{since.gp}</dd></div>
+      <div><dt>Z-score</dt><dd>{since.totalZ?.toFixed(2) ?? '—'}</dd></div>
+      <div><dt>Rank</dt><dd>{since.rank === null ? '—' : `#${since.rank}`}</dd></div>
+    </dl>
+  )
 }
 
 function PickupDate({ pickup }: { pickup: LastFaPickup }) {
