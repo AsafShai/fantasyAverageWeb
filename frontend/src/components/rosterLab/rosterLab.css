@@ -133,7 +133,8 @@
 .rl-stat-z .rl-stat-value { color: inherit; font-weight: 800; }
 .rl-player-off .rl-stats { opacity: 0.45; }
 .rl-phone-only { display: none; }
-.rl-after { border-top: 1px solid var(--mr-divider); padding-top: 12px; }
+/* Who counts once the trade is done: a list of its own above the result, kept short. */
+.rl-after .rl-players { max-height: 392px; overflow-y: auto; }
 /* The traded players' numbers in one small table. */
 .rl-traded { grid-column: 1 / -1; border-radius: 12px; background: var(--mr-card); border: 1px solid var(--mr-border); padding: 6px 4px; }
 .rl-traded-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }

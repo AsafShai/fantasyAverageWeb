@@ -115,6 +115,10 @@ export interface Trade {
   give: string[]
   /** Keys of players that join. */
   get: string[]
+  /** Keys of players left out before the trade that count once it is done. */
+  afterOn?: string[]
+  /** Keys of players, staying or joining, that do not count once the trade is done. */
+  afterOff?: string[]
 }
 
 export const NO_TRADE: Trade = { give: [], get: [] }
@@ -124,20 +128,48 @@ export interface ResolvedTrade {
   out: ScoredPlayer[]
   /** The players that join: only ones not already counted on the roster. */
   in: ScoredPlayer[]
-  /** The roster once the trade is done. */
+  /** The roster once the trade is done: the players that count. */
   after: ScoredPlayer[]
+  /** Everyone I hold once the trade is done, the players that join first, and whether each counts. */
+  held: HeldPlayer[]
 }
 
-export function resolveTrade(roster: ScoredPlayer[], trade: Trade, scored: ScoredPlayer[]): ResolvedTrade {
+export interface HeldPlayer {
+  player: ScoredPlayer
+  joins: boolean
+  counted: boolean
+  /** Counts unless said otherwise: a player that joins, or one that counted before the trade. */
+  countedByDefault: boolean
+}
+
+/**
+ * `listed` is everyone on my side, counted or not. A player that stays keeps counting, one left out stays out,
+ * and a player that joins counts, unless the trade says otherwise.
+ */
+export function resolveTrade(
+  roster: ScoredPlayer[],
+  trade: Trade,
+  scored: ScoredPlayer[],
+  listed: ScoredPlayer[] = roster,
+): ResolvedTrade {
   const onRoster = new Set(roster.map(s => s.key))
+  const mine = new Set(listed.map(s => s.key))
   const give = new Set(trade.give)
+  const on = new Set(trade.afterOn ?? [])
+  const off = new Set(trade.afterOff ?? [])
   const byKey = new Map(scored.map(s => [s.key, s]))
   const out = roster.filter(s => give.has(s.key))
   const incoming = trade.get.flatMap(key => {
     const found = byKey.get(key)
-    return found && !onRoster.has(key) ? [found] : []
+    return found && !onRoster.has(key) && !mine.has(key) ? [found] : []
   })
-  return { out, in: incoming, after: [...roster.filter(s => !give.has(s.key)), ...incoming] }
+  const kept = listed.filter(s => !(onRoster.has(s.key) && give.has(s.key))).map(player => {
+    const countedByDefault = onRoster.has(player.key)
+    return { player, joins: false, countedByDefault, counted: countedByDefault ? !off.has(player.key) : on.has(player.key) }
+  })
+  const joining = incoming.map(player => ({ player, joins: true, countedByDefault: true, counted: !off.has(player.key) }))
+  const after = [...kept, ...joining].filter(h => h.counted).map(h => h.player)
+  return { out, in: incoming, after, held: [...joining, ...kept] }
 }
 
 export interface CategoryEffect {

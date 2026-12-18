@@ -312,7 +312,7 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
   const scored = useMemo(() => scorePlayers(data?.players ?? [], categories, reverseCategories), [data, categories, reverseCategories])
 
   const mine = useMemo(() => resolveSide(roster, scored), [roster, scored])
-  const deal = useMemo(() => resolveTrade(mine.counted, trade, scored), [mine, trade, scored])
+  const deal = useMemo(() => resolveTrade(mine.counted, trade, scored, mine.listed), [mine, trade, scored])
   const rows = useMemo(
     () => tradeEffect(mine.counted, deal, categories, reverseCategories, mode),
     [mine, deal, categories, reverseCategories, mode],
@@ -340,7 +340,11 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
   }, [scored, listedKeys, term, source])
 
   const give = (key: string) => setTrade(t => (t.give.includes(key) ? t : { ...t, give: [...t.give, key] }))
-  const get = (key: string) => setTrade(t => (t.get.includes(key) ? t : { ...t, get: [...t.get, key] }))
+  // A player put into the trade again counts again.
+  const get = (key: string) => setTrade(t => (t.get.includes(key) ? t : { ...t, get: [...t.get, key], afterOff: without(t.afterOff ?? [], key) }))
+  const countAfter = (key: string, countedByDefault: boolean) => setTrade(t => (countedByDefault
+    ? { ...t, afterOff: toggle(t.afterOff ?? [], key) }
+    : { ...t, afterOn: toggle(t.afterOn ?? [], key) }))
   const onDragEnd = (event: DragEndEvent) => {
     setDragging(null)
     if (event.over?.id !== 'trade') return
@@ -482,6 +486,52 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
             {hasTrade && <button type="button" className="rl-link rl-clear" onClick={() => setTrade(NO_TRADE)}>Clear the trade</button>}
           </TradeZone>
 
+          {hasTrade && (
+            <section className="rl-card rl-after" aria-label="Your roster after the trade">
+              <details open>
+                <summary className="rl-after-head">
+                  <span className="rl-h2">Your roster after the trade</span>
+                  <span className="rl-side-count">{deal.after.length} players</span>
+                  {deal.held.some(h => h.counted !== h.countedByDefault) && (
+                    <button type="button" className="rl-link" onClick={() => setTrade(t => ({ give: t.give, get: t.get }))}>Reset</button>
+                  )}
+                </summary>
+                <p className="rl-note">Tick who counts once the trade is done.</p>
+                <ul className="rl-players">
+                  {deal.held.map(({ player: p, joins, counted, countedByDefault }) => (
+                    <li key={p.key} className={`rl-player${joins ? ' rl-after-in' : ''}${counted ? '' : ' rl-player-off'}`}>
+                      <input type="checkbox" className="rl-check" checked={counted} aria-label={`${p.player.player_name} counts after the trade`}
+                        onChange={() => countAfter(p.key, countedByDefault)} />
+                      <span className="rl-player-pick rl-after-pick">
+                        <PlayerHeadshot playerId={p.player.player_id} size={28} />
+                        <span className="rl-player-text">
+                          <span className="rl-player-name">
+                            {p.player.player_name}
+                            {joins && <span className="rl-tag rl-tag-in">In</span>}
+                          </span>
+                          <span className="rl-player-sub">{p.player.pro_team} · {p.player.positions.join('/')}</span>
+                        </span>
+                      </span>
+                      <StatStrip player={p} categories={categories} />
+                    </li>
+                  ))}
+                  {deal.out.map(p => (
+                    <li key={p.key} className="rl-player rl-after-out">
+                      <span className="rl-player-pick rl-after-pick">
+                        <PlayerHeadshot playerId={p.player.player_id} size={28} />
+                        <span className="rl-player-text">
+                          <span className="rl-player-name">{p.player.player_name}<span className="rl-tag rl-tag-gone">Out</span></span>
+                          <span className="rl-player-sub">{p.player.pro_team} · {p.player.positions.join('/')}</span>
+                        </span>
+                      </span>
+                      <StatStrip player={p} categories={categories} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </section>
+          )}
+
           <section className="rl-card rl-result" aria-label="What the trade does to your roster">
             {!hasTrade && <p className="rl-prompt">Put players into the trade to see what it does to your roster.</p>}
             {hasTrade && (
@@ -529,32 +579,6 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
                     ))}
                   </div>
                 </div>
-                <details className="rl-after" open>
-                  <summary className="rl-after-head">
-                    <span className="rl-h2">Your roster after the trade</span>
-                    <span className="rl-side-count">{deal.after.length} players</span>
-                  </summary>
-                  <ul className="rl-players">
-                    {[...deal.in.map(p => ['in', p] as const),
-                      ...deal.after.filter(p => !deal.in.includes(p)).map(p => ['stay', p] as const),
-                      ...deal.out.map(p => ['out', p] as const)].map(([way, p]) => (
-                      <li key={`${way}:${p.key}`} className={`rl-player rl-after-${way}`}>
-                        <span className="rl-player-pick rl-after-pick">
-                          <PlayerHeadshot playerId={p.player.player_id} size={28} />
-                          <span className="rl-player-text">
-                            <span className="rl-player-name">
-                              {p.player.player_name}
-                              {way === 'in' && <span className="rl-tag rl-tag-in">In</span>}
-                              {way === 'out' && <span className="rl-tag rl-tag-gone">Out</span>}
-                            </span>
-                            <span className="rl-player-sub">{p.player.pro_team} · {p.player.positions.join('/')}</span>
-                          </span>
-                        </span>
-                        <StatStrip player={p} categories={categories} />
-                      </li>
-                    ))}
-                  </ul>
-                </details>
                 <p className="rl-note">
                   {mode === 'total' ? "The roster's players added up, per game" : 'Average per player, per game'}; FG% and FT% are the roster's makes over attempts. Z is {mode === 'total' ? "the roster's players added up" : "the average of the roster's players"}, and the bar points to the better side.
                 </p>
