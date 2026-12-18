@@ -35,6 +35,8 @@ export interface FaReportRow {
   valueRank: number | null
   lastFaPickup: LastFaPickup | null
   sincePickup: SincePickup | null
+  /** Rostered, but traded after the last pickup, so there is no since-pickup line yet. */
+  tradedSincePickup: boolean
 }
 
 export const FA_REPORT_STATUS_ON_TEAM = 'Still on team'
@@ -80,6 +82,19 @@ export function buildSincePickupByPlayerId(stints: PlayerStint[] = []): Map<numb
   return new Map(stints.map(s => [s.player_id, s]))
 }
 
+/** Latest trade time per player. */
+function buildLastTradeByPlayerId(moves: ActivityMove[]): Map<number, string> {
+  const last = new Map<number, string>()
+  for (const move of moves) {
+    if (move.kind !== 'trade') continue
+    for (const p of [...move.added, ...move.dropped]) {
+      const seen = last.get(p.player_id)
+      if (!seen || move.at > seen) last.set(p.player_id, move.at)
+    }
+  }
+  return last
+}
+
 function sincePickupFor(stint: PlayerStint | undefined, teamId: number): SincePickup | null {
   if (!stint || stint.team_id !== teamId) return null
   return {
@@ -104,6 +119,7 @@ export function buildFaReportRows(
     ? buildLastFaPickupByPlayerId(activity.moves, activity.teams)
     : new Map<number, LastFaPickup>()
   const sincePickup = buildSincePickupByPlayerId(activity?.current_pickups)
+  const lastTrade = buildLastTradeByPlayerId(activity?.moves ?? [])
 
   const rows: FaReportRow[] = []
   for (const player of allPlayers) {
@@ -114,6 +130,9 @@ export function buildFaReportRows(
     const rank = value?.valueRank ?? null
     if (rank === null || rank > FA_REPORT_MAX_SEASON_RANK) continue
     const pid = player.player_id ?? null
+    const pickup = pid != null ? lastFa.get(pid) ?? null : null
+    const since = pid != null && player.status === 'ONTEAM' ? sincePickupFor(sincePickup.get(pid), player.team_id) : null
+    const traded = pid != null ? lastTrade.get(pid) : undefined
     rows.push({
       player_id: pid,
       player_name: player.player_name,
@@ -124,8 +143,9 @@ export function buildFaReportRows(
       gp: player.stats.gp,
       totalZ: value?.totalZ ?? null,
       valueRank: rank,
-      lastFaPickup: pid != null ? lastFa.get(pid) ?? null : null,
-      sincePickup: pid != null && player.status === 'ONTEAM' ? sincePickupFor(sincePickup.get(pid), player.team_id) : null,
+      lastFaPickup: pickup,
+      sincePickup: since,
+      tradedSincePickup: !since && player.status === 'ONTEAM' && pickup != null && traded != null && traded > pickup.at,
     })
   }
 
