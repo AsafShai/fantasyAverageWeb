@@ -1,0 +1,203 @@
+/* Trade Analyzer, effect on my roster: the roster, the trade, what it does per category. On the mr- tokens. */
+.rl-page {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start;
+  max-width: 1500px; margin: 0 auto; background: none;
+}
+.rl-middle { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rl-link {
+  padding: 0; border: none; background: none; color: var(--mr-primary); font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.rl-link:hover { text-decoration: underline; }
+
+/* ── the trade ── */
+.rl-card {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px;
+  background: var(--mr-card); border: 1px solid var(--mr-border); border-radius: var(--mr-radius-card);
+}
+.rl-h2 { margin: 0; font-size: 15px; font-weight: 800; color: var(--mr-text); }
+.rl-trade { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 14px; align-items: stretch; padding: 14px; }
+.rl-trade-side {
+  --rl-tone: var(--mr-down);
+  display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--rl-tone) 6%, var(--mr-card));
+  border: 1px solid color-mix(in srgb, var(--rl-tone) 22%, transparent);
+  transition: box-shadow 120ms, border-color 120ms;
+}
+.rl-trade-get { --rl-tone: var(--mr-up); }
+.rl-trade-to-give .rl-trade-give, .rl-trade-to-get .rl-trade-get { border-color: var(--rl-tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rl-tone) 22%, transparent); }
+.rl-trade-over.rl-trade-to-give .rl-trade-give, .rl-trade-over.rl-trade-to-get .rl-trade-get { background: color-mix(in srgb, var(--rl-tone) 16%, var(--mr-card)); }
+.rl-side-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: var(--rl-tone); }
+.rl-side-mark {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px;
+  background: var(--rl-tone); color: #fff; font-size: 14px; font-weight: 800; line-height: 1;
+}
+.rl-swap {
+  position: absolute; left: 50%; top: 22px; transform: translateX(-50%); z-index: 1;
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px;
+  background: var(--mr-card); border: 1px solid var(--mr-divider); color: var(--mr-muted); font-size: 14px;
+}
+.rl-slot {
+  margin: 0; display: grid; place-items: center; min-height: 48px; padding: 6px 10px; border-radius: 12px; text-align: center;
+  border: 1.5px dashed color-mix(in srgb, var(--rl-tone) 40%, transparent); color: var(--mr-muted); font-size: 12px;
+}
+/* Wide screens fill the trade from the lists beside it; phones use the pickers inside it. */
+.rl-picker-input { width: 100%; box-sizing: border-box; }
+/* The roster's team, shown as a plain label so both sides of the trade read the same way. */
+.rl-team-name { align-items: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background-image: none; cursor: default; font-weight: 600; }
+/* No offset parent of its own: the panel drops under its button but spans the whole trade box. */
+.rl-picker-panel {
+  position: absolute; left: 10px; right: 10px; z-index: 30; margin-top: 4px; padding: 8px;
+  display: flex; flex-direction: column; gap: 6px; border-radius: 14px;
+  background: var(--mr-card); border: 1px solid var(--mr-border); box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+}
+.rl-picker-panel .rl-matches { max-height: 46vh; overflow-y: auto; }
+.rl-match-z { margin-left: auto; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.rl-drag-chip { width: max-content; max-width: 280px; padding-right: 12px; background: var(--mr-card); border: 1px solid var(--mr-primary-2); box-shadow: 0 8px 24px rgb(0 0 0 / 0.2); cursor: grabbing; }
+.rl-clear { grid-column: 1 / -1; justify-self: end; }
+.rl-trade .rl-select, .rl-trade .rl-add-input { height: 40px; font-size: 14px; background: var(--mr-card); }
+.rl-check { flex: 0 0 auto; width: 17px; height: 17px; accent-color: var(--mr-primary-2); cursor: pointer; }
+.rl-grab { cursor: grab; user-select: none; }
+.rl-dragging { opacity: 0.35; }
+.rl-move {
+  flex: 0 0 auto; min-height: 30px; padding: 0 10px; border: 1px solid var(--mr-border); border-radius: 8px;
+  background: var(--mr-card); color: var(--mr-primary); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.rl-move:hover { background: var(--mr-primary-soft); border-color: var(--mr-primary-2); }
+.rl-chips { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rl-chips:empty { display: none; }
+.rl-chip { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 4px 6px 8px; border-radius: 12px; background: var(--mr-card); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
+.rl-chip-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+/* Whose player it is in the fantasy league, and what he is worth. */
+.rl-chip-owner { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; font-size: 11px; font-weight: 600; color: var(--mr-text); }
+.rl-chip-team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-chip-z { flex: none; margin-left: auto; font-weight: 800; }
+.rl-chip .rl-player-name, .rl-chip .rl-player-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-fold {
+  display: none; width: 100%; min-height: 40px; border-radius: 10px; border: 1px solid var(--mr-divider);
+  background: var(--mr-card); color: var(--mr-primary-2); font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.rl-select {
+  width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--mr-border); border-radius: 10px;
+  background: var(--mr-sunken); color: var(--mr-text); font-size: 14px; cursor: pointer;
+}
+.rl-select:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
+.rl-up { color: var(--mr-up); }
+.rl-down { color: var(--mr-down); }
+
+/* ── the answer ── */
+.rl-body-busy { opacity: 0.6; }
+.rl-result { gap: 12px; padding: 18px; }
+.rl-prompt { margin: 0; padding: 18px 0; text-align: center; color: var(--mr-muted); font-size: 15px; }
+.rl-verdict { margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; color: var(--mr-text); }
+
+.rl-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.rl-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Read the roster per player or added up. */
+.rl-mode { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--mr-sunken); border: 1px solid var(--mr-border); }
+.rl-mode-option { min-height: 30px; padding: 0 12px; border: none; border-radius: 999px; background: none; color: var(--mr-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+.rl-mode-option[aria-pressed="true"] { background: var(--mr-card); color: var(--mr-text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.rl-badge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px;
+  background: var(--mr-sunken); color: var(--mr-text-2); font-size: 12px; font-weight: 600;
+}
+.rl-badge b { font-size: 14px; font-weight: 800; color: var(--mr-text); }
+.rl-badge-up { background: color-mix(in srgb, var(--mr-up) 13%, transparent); color: var(--mr-up); }
+.rl-badge-down { background: color-mix(in srgb, var(--mr-down) 13%, transparent); color: var(--mr-down); }
+.rl-badge-up b, .rl-badge-down b { color: inherit; }
+
+.rl-ba { box-shadow: none; width: 100%; box-sizing: border-box; }
+.rl-ba-head { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 14px; background: var(--tc-head); color: #fff; }
+.rl-ba-side { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rl-ba-side-right { text-align: right; }
+.rl-ba-title { font-size: 13px; font-weight: 800; }
+.rl-ba-meta { font-size: 12px; opacity: 0.9; }
+.rl-ba-meta b { font-size: 14px; font-weight: 800; }
+.rl-ba-rows { padding: 10px 12px 4px; }
+.rl-ba .tc-stat-row__bar { cursor: default; grid-template-columns: minmax(4.4rem, 1fr) 3.2rem minmax(6rem, 1.6fr) 3.2rem minmax(4.4rem, 1fr); }
+.rl-ba .tc-stat-row__bar:hover { background: transparent; }
+.rl-ba .rl-ba-up { color: var(--tc-good); }
+.rl-ba .rl-ba-down { color: var(--tc-bad); }
+.rl-note { margin: 0; font-size: 12px; color: var(--mr-muted); }
+
+/* ── who is counted ── */
+.rl-roster { --rl-color: var(--mr-primary-2); }
+.rl-side-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.rl-side-count { flex: 0 0 auto; font-size: 12px; color: var(--mr-muted); }
+.rl-empty { margin: 0; padding: 8px 0; font-size: 13px; color: var(--mr-muted); }
+.rl-players, .rl-matches { margin: 0; padding: 0; list-style: none; }
+.rl-player { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding-bottom: 8px; border-top: 1px solid var(--mr-divider); }
+.rl-stats { flex: 1 0 100%; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 2px; padding: 5px 4px; border-radius: 8px; background: var(--mr-sunken); }
+.rl-stat { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.rl-stat-label { font-size: 9px; font-weight: 700; letter-spacing: 0.02em; color: var(--mr-faint); }
+.rl-stat-value { font-size: 11px; font-weight: 700; color: var(--mr-text-2); }
+.rl-stat-z .rl-stat-value { color: inherit; font-weight: 800; }
+.rl-player-off .rl-stats { opacity: 0.45; }
+.rl-phone-only { display: none; }
+.rl-after { border-top: 1px solid var(--mr-divider); padding-top: 12px; }
+.rl-after-head { display: flex; align-items: baseline; gap: 10px; cursor: pointer; margin-bottom: 4px; }
+.rl-after-pick { cursor: default; }
+.rl-after-in { background: color-mix(in srgb, var(--mr-up) 7%, transparent); border-radius: 10px; padding-left: 6px; padding-right: 6px; border-top-color: transparent; }
+.rl-after-out { background: color-mix(in srgb, var(--mr-down) 6%, transparent); border-radius: 10px; padding-left: 6px; padding-right: 6px; border-top-color: transparent; }
+.rl-after-out .rl-player-name { text-decoration: line-through; color: var(--mr-muted); }
+.rl-after-out .rl-stats { opacity: 0.55; }
+.rl-tag-in { background: color-mix(in srgb, var(--mr-up) 16%, transparent); color: var(--mr-up); }
+.rl-tag-gone { background: color-mix(in srgb, var(--mr-down) 14%, transparent); color: var(--mr-down); text-decoration: none; display: inline-block; }
+.rl-player:first-child { border-top: none; }
+.rl-player-pick { flex: 1 1 auto; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; cursor: pointer; }
+.rl-player-pick input { flex: 0 0 auto; width: 17px; height: 17px; accent-color: var(--rl-color); cursor: pointer; }
+.rl-player-text { display: flex; flex-direction: column; min-width: 0; }
+.rl-player-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--mr-text); }
+.rl-player-sub { font-size: 11px; color: var(--mr-muted); }
+.rl-player-owner { font-weight: 700; color: var(--mr-text); }
+.rl-player-off .rl-player-pick { opacity: 0.5; }
+.rl-player-off .rl-player-name { text-decoration: line-through; }
+.rl-tag { padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; text-decoration: none; }
+.rl-tag-inj { background: var(--mr-pill-out-bg); color: var(--mr-pill-out-fg); }
+.rl-tag-added { background: var(--mr-pill-added-bg); color: var(--mr-pill-added-fg); }
+.rl-tag-out { background: var(--mr-pill-trade-bg); color: var(--mr-pill-trade-fg); }
+.rl-x {
+  flex: 0 0 auto; width: 32px; height: 32px; border: none; border-radius: 8px; background: none;
+  color: var(--mr-muted); font-size: 18px; cursor: pointer;
+}
+.rl-x:hover { background: var(--mr-sunken); color: var(--mr-text); }
+.rl-add-input {
+  width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--mr-border); border-radius: 10px;
+  background: var(--mr-sunken); color: var(--mr-text); font-size: 14px;
+}
+.rl-add-input:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
+.rl-match {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 6px;
+  border: none; border-radius: 8px; background: none; text-align: left; cursor: pointer;
+}
+.rl-match:hover, .rl-match:focus-visible { background: var(--mr-primary-soft); }
+
+@media (max-width: 1100px) {
+  .rl-page { grid-template-columns: 1fr 1fr; }
+  .rl-middle { grid-column: 1 / -1; grid-row: 1; position: static; }
+}
+@media (max-width: 700px) {
+  .rl-page { grid-template-columns: 1fr; }
+  .rl-middle { grid-column: auto; grid-row: auto; }
+  .rl-result { padding: 14px; }
+  .rl-fold { display: block; }
+  .rl-others { display: none; }
+  .rl-phone-only { display: block; }
+  .rl-team-name.rl-phone-only { display: block; line-height: 38px; padding-top: 0; padding-bottom: 0; }
+  .rl-slot { display: none; }
+  .rl-stat-label { font-size: 8.5px; }
+  .rl-folded .rl-players, .rl-folded .rl-fold-body { display: none; }
+  .rl-trade { padding: 10px; gap: 10px; }
+  .rl-trade-side { padding: 10px; }
+  .rl-swap { display: none; }
+  .rl-chip { gap: 8px; min-height: 44px; padding: 4px 2px 4px 6px; }
+  .rl-chip .rl-player-name { white-space: normal; line-height: 1.2; }
+  .rl-chip > :first-child { display: none; }
+  .rl-chip { padding-left: 10px; }
+  .rl-chip-owner { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .rl-chip-team { white-space: normal; line-height: 1.2; }
+  .rl-chip-z { margin-left: 0; }
+  .rl-ba-head { padding: 10px 12px; }
+  .rl-ba-rows { padding: 8px 6px 2px; }
+  .rl-ba .tc-cat-pill--label { font-size: 0.7rem; white-space: nowrap; }
+  .rl-ba .tc-stat-row__bar { grid-template-columns: minmax(3.4rem, 1fr) 2.5rem minmax(5rem, 1.5fr) 2.5rem minmax(3.4rem, 1fr); column-gap: 0.3rem; }
+}
