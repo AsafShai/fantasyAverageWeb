@@ -85,6 +85,15 @@ class PlayerStats(BaseModel):
     # (e.g. TO), keyed by category code. Superset of the fixed fields above.
     stats: Optional[Dict[str, float]] = None
 
+class PlayerAvailability(str, Enum):
+    """Filter for GET /api/players/ by roster status (ESPN's status field)."""
+    ALL = "all"
+    # status FREEAGENT: unrostered and not on waivers.
+    FREE_AGENTS = "free_agents"
+    # status WAIVERS, soonest waiver_clears_at first.
+    WAIVERS = "waivers"
+
+
 class Player(BaseModel):
     player_name: str
     pro_team: str

@@ -36,5 +36,6 @@ __all__ = [
     "TeamRosterPlayer",
     "PaginatedPlayers",
     "StatTimePeriod",
+    "PlayerAvailability",
     "TeamPlayers",
 ]

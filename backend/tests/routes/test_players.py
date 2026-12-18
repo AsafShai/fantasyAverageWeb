@@ -256,3 +256,45 @@ class TestPlayersETag:
         )
         assert response.status_code == 200
         assert response.json() == _golden()["last_30"]
+
+
+class TestPlayersAvailability:
+    def test_invalid_availability_is_422(self):
+        response = client.get("/api/players/?availability=rostered")
+        assert response.status_code == 422
+
+    @pytest.mark.parametrize("time_period", ["season", "last_7"])
+    def test_availability_all_matches_golden(self, time_period):
+        response = client.get(f"/api/players/?time_period={time_period}&limit=1200&availability=all")
+        assert response.status_code == 200
+        assert response.json() == _golden()[time_period]
+
+    def test_waivers_returns_only_waiver_players(self):
+        # The mocked league has only rostered players.
+        response = client.get("/api/players/?availability=waivers&limit=10")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["players"] == []
+        assert data["total_count"] == 0
+        assert data["has_more"] is False
+        assert data["categories"] == _golden()["season"]["categories"]
+
+    def test_free_agents_returns_only_free_agents(self):
+        response = client.get("/api/players/?availability=free_agents&limit=10")
+        assert response.status_code == 200
+        assert all(p["status"] == "FREEAGENT" for p in response.json()["players"])
+
+    def test_etag_differs_by_availability_and_all_matches_default(self):
+        client.get("/api/players/?time_period=season&limit=1200")
+        default = client.get("/api/players/?time_period=season&limit=1200").headers["etag"]
+        explicit_all = client.get("/api/players/?time_period=season&limit=1200&availability=all").headers["etag"]
+        waivers = client.get("/api/players/?time_period=season&limit=1200&availability=waivers").headers["etag"]
+        assert explicit_all == default
+        assert waivers != default
+
+    def test_waivers_etag_answers_304(self):
+        url = "/api/players/?time_period=season&limit=10&availability=waivers"
+        client.get(url)
+        etag = client.get(url).headers["etag"]
+        response = client.get(url, headers={"If-None-Match": etag})
+        assert response.status_code == 304
