@@ -672,15 +672,20 @@ def build_injury_badges(
     today: date,
     report: DateReport | None,
     players: list[tuple[str, str | None, str | None]],
+    upcoming: list[DateReport] | None = None,
 ) -> list[InjuryBadge]:
     """One badge per player for `day`, by this rule:
 
     1. His team has submitted its NBA report for that day's game: the report
        decides. His listed status, or no badge if he is listed Available or not
        listed at all. ESPN is not consulted.
-    2. Otherwise (no game that day, report not submitted yet, or no report for
-       that day): ESPN's injuryStatus, marked source="espn".
-    3. A day before today: no badges; neither source says what his status was.
+    2. His team has no game that day but has already submitted the report for
+       its next game (`upcoming`: the reports of later dates, earliest first):
+       that report decides, the same way. A game late in the ET evening is
+       "tomorrow" in ET for hours after its report is out.
+    3. Otherwise (report not submitted yet, or no report for that day or the
+       next game): ESPN's injuryStatus, marked source="espn".
+    4. A day before today: no badges; neither source says what his status was.
 
     players: (name, ESPN pro-team abbreviation, ESPN injuryStatus) for every
     player ESPN knows.
@@ -690,19 +695,38 @@ def build_injury_badges(
 
     if day < today:
         return []
-    badges: list[InjuryBadge] = []
-    listed = report.records if report else {}
-    for rec in listed.values():
-        if rec.status == "Available":
-            continue
-        badges.append(InjuryBadge(
-            player=rec.player, team=rec.team, team_name=rec.team, status=rec.status, source="report",
-            injury=rec.injury, matchup=_matchup_of(rec.game),
-            game_time_utc=rec.game_time_utc,
-            report_time=report.report_time if report else None,
-        ))
     submitted = report.submitted if report else set()
     playing = report.teams_playing if report else set()
+    # (report, records) pairs that decide, and the teams each one covers.
+    deciding: list[tuple[DateReport, dict[str, InjuryRecord]]] = []
+    covered: set[str] = set(submitted)
+    if report:
+        deciding.append((report, report.records))
+    decided_teams = set(playing)  # teams whose next game is `day`
+    for later in upcoming or ():
+        new_teams = later.teams_playing - decided_teams
+        decided_teams |= new_teams
+        later_covered = new_teams & later.submitted
+        if not later_covered:
+            continue
+        covered |= later_covered
+        deciding.append((later, {k: r for k, r in later.records.items() if r.team in later_covered}))
+
+    badges: list[InjuryBadge] = []
+    listed: set[str] = set()
+    for src, records in deciding:
+        for key, rec in records.items():
+            if key in listed:
+                continue
+            listed.add(key)
+            if rec.status == "Available":
+                continue
+            badges.append(InjuryBadge(
+                player=rec.player, team=rec.team, team_name=rec.team, status=rec.status, source="report",
+                injury=rec.injury, matchup=_matchup_of(rec.game),
+                game_time_utc=rec.game_time_utc,
+                report_time=src.report_time,
+            ))
     seen: set[str] = set()
     for name, abbr, espn_status in players:
         key = normalize_player_name(name)
@@ -710,7 +734,7 @@ def build_injury_badges(
             continue
         seen.add(key)
         team_name = NBA_TEAM_NAMES.get(abbr or "")
-        if team_name is not None and team_name in submitted:
+        if team_name is not None and team_name in covered:
             continue  # his team's report is in and he is not on it: healthy
         label = espn_status_label(espn_status)
         if label is None:
@@ -762,7 +786,8 @@ def injury_badges_from_frame(day: date, players_df, *, espn_fallback: bool = Tru
     cannot await (it reads only memory). espn_fallback=False keeps the NBA
     report's statuses only: a team without a report for the day has none."""
     players = espn_players(players_df) if espn_fallback else []
-    return build_injury_badges(day, today_et(), date_report(day), players)
+    upcoming = [_reports_by_date[k] for k in sorted(_reports_by_date) if k > day.isoformat()]
+    return build_injury_badges(day, today_et(), date_report(day), players, upcoming)
 
 
 def badges_by_player(badges: list[InjuryBadge]) -> dict[str, InjuryBadge]:
