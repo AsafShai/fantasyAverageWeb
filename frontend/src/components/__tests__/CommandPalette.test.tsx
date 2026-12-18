@@ -59,3 +59,38 @@ describe('CommandPalette images', () => {
     expect(team).toHaveTextContent('🏟️')
   })
 })
+
+describe('CommandPalette injury badges', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      if (url.includes('/injuries/badges')) {
+        return jsonResponse({
+          date: '2026-01-01',
+          badges: [{ player: 'Kyle Kuzma', team: 'Milwaukee Bucks', team_name: 'Milwaukee Bucks', status: 'Probable', source: 'report', injury: 'Ankle' }],
+        })
+      }
+      if (url.includes('/players/')) {
+        // ESPN's injured flag still set from his earlier Out status.
+        return jsonResponse({ players: [{ ...player('Kyle Kuzma', 3134907), injured: true }, { ...player('Kuz Healthy', 1), injured: true }], total_count: 2, page: 1, limit: 1200, has_more: false })
+      }
+      if (url.includes('/nba-teams')) return jsonResponse([])
+      if (url.includes('/teams/')) return jsonResponse([])
+      return new Response('not found', { status: 404 })
+    }))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("shows today's injury report status, not the stale injured flag", async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CommandPalette isOpen onClose={() => {}} />)
+    const dialog = screen.getByRole('dialog', { name: 'Search' })
+    await user.type(within(dialog).getByPlaceholderText(/Search players/), 'kuz')
+    const kuzma = (await within(dialog).findByText('Kyle', { exact: false })).closest('div.flex')!
+    expect(await within(kuzma as HTMLElement).findByText('Probable')).toBeInTheDocument()
+    expect(within(dialog).queryByText('OUT')).toBeNull()
+  })
+})
