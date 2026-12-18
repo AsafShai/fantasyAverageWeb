@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router'
 import { useGlobalSearch, highlightMatch } from '../hooks/useGlobalSearch'
 import type { SearchResult } from '../hooks/useGlobalSearch'
+import InjuryBadge from './InjuryBadge'
 
 interface CommandPaletteProps {
   isOpen: boolean
@@ -14,9 +15,8 @@ interface CommandPaletteProps {
   onNavigate?: (path: string) => void
 }
 
-const badgeClasses: Record<'fa' | 'out', string> = {
+const badgeClasses: Record<'fa', string> = {
   fa: 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-200',
-  out: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-200',
 }
 
 function HighlightedText({ text, query }: { text: string; query: string }) {
@@ -199,6 +199,7 @@ const CommandPalette = ({ isOpen, onClose, onNavigate }: CommandPaletteProps) =>
                         </div>
                         <div className="truncate text-xs text-gray-500 dark:text-gray-400">{result.subtitle}</div>
                       </div>
+                      {result.injury && <span className="shrink-0"><InjuryBadge info={result.injury} /></span>}
                       {result.badge && (
                         <span
                           className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${badgeClasses[result.badge.tone]}`}
