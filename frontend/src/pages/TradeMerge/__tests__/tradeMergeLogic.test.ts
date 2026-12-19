@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Player } from '../../../types/api'
 import { DEFAULT_CATEGORIES } from '../../../utils/playerRankings'
-import { avgZMove, leagueRosterLimit, teamImpact, NO_COUNTS } from '../analysis'
+import { avgZMove, leagueRosterLimit, pickerLine, teamImpact, NO_COUNTS } from '../analysis'
 import { EMPTY_DEAL, FA, type Deal } from '../dealModel'
 import { decodeDealUrl, encodeDealUrl } from '../dealUrl'
 import { scoreTradePlayers, playedInPeriod } from '../scoreTrade'
 import { shareDealTitle, pickupDropSummary } from '../shareDeal'
 import { playerKey } from '../../../components/rosterLab/rosterMath'
+import { orderDestinations, orderLaneIds } from '../helpers'
 
 const CATS = DEFAULT_CATEGORIES
 
@@ -134,5 +135,26 @@ describe('Trade Analyzer logic fixes', () => {
 
   it('keys idle players the same way as ranked ones', () => {
     expect(playerKey(player(2, 1, 0))).toBe('id:2')
+  })
+
+  it('builds a picker subline without broken separators when rank is missing', () => {
+    const ranked = player(1, 1, 28)
+    ranked.positions = ['SG', 'SF']
+    ranked.pro_team = 'TOR'
+    expect(pickerLine(ranked, 12)).toBe('SG/SF · TOR · #12 · 28 GP')
+    const idle = player(2, 1, 0)
+    idle.positions = ['SG', 'SF']
+    idle.pro_team = 'TOR'
+    idle.has_data = false
+    expect(pickerLine(idle, 12)).toBe('SG/SF · TOR · 0 GP')
+    expect(pickerLine(idle, null)).toBe('SG/SF · TOR · 0 GP')
+    expect(pickerLine(idle, 0)).not.toMatch(/· ·/)
+  })
+
+  it('puts My team first in lane and destination order', () => {
+    expect(orderLaneIds([1, 2, 3], null)).toEqual([1, 2, 3])
+    expect(orderLaneIds([1, 2, 3], 2)).toEqual([2, 1, 3])
+    expect(orderDestinations([2, 3, FA], 3)).toEqual([3, 2, FA])
+    expect(orderDestinations([2, 3, FA], null)).toEqual([2, 3, FA])
   })
 })

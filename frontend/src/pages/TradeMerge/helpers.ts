@@ -1,6 +1,7 @@
 import type { TimePeriod } from '../../types/api'
 import { CATEGORY_LABELS, effectiveRankingWeights, weightsDifferFromEven, type RankingCategory } from '../../utils/playerRankings'
 import type { ScoredPlayer } from '../../components/rosterLab/rosterMath'
+import { useMyTeam } from '../../context/MyTeamContext'
 import { FA, type LaneId } from './dealModel'
 import { useTM } from './context'
 
@@ -42,9 +43,22 @@ export function matchPlayers(pool: ScoredPlayer[], query: string, totalZ: (s: Sc
     })
 }
 
-/** Lanes on the deal, in order: the teams, then Free agents once it is in. */
+/** Team ids with My team first when it is in the list; otherwise the given order. */
+export function orderLaneIds(ids: number[], myTeamId: number | null): number[] {
+  if (myTeamId == null || !ids.includes(myTeamId) || ids[0] === myTeamId) return ids
+  return [myTeamId, ...ids.filter(id => id !== myTeamId)]
+}
+
+/** Destination ids with My team first among fantasy teams; Waivers stays last. */
+export function orderDestinations(ids: LaneId[], myTeamId: number | null): LaneId[] {
+  const teams = orderLaneIds(ids.filter(id => id !== FA), myTeamId)
+  return ids.includes(FA) ? [...teams, FA] : teams
+}
+
+/** Lanes on the deal: My team first when it is in, then the other teams, then Free agents. */
 export function useLanes(): LaneId[] {
   const { deal } = useTM()
+  const { myTeamId } = useMyTeam()
   const fa = deal.faIn || deal.moves.some(m => m.from === FA)
-  return [...deal.teams, ...(fa ? [FA] : [])]
+  return [...orderLaneIds(deal.teams, myTeamId), ...(fa ? [FA] : [])]
 }

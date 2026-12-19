@@ -5,12 +5,14 @@ import {
   FA, dealDropTarget, dealSummary, defaultDestination, destinations, dropOn, faShown, moveOf, ownerLane, removeFreeAgents,
   removeMove, removeTeam, rosterChange, setDestination, setPool, sideDestination, tick, type DropZone, type LaneId, type Move, type PoolSide,
 } from './dealModel'
-import { destinationText, perGameText, signedZ, statLine } from './analysis'
+import { destinationText, perGameText, pickerLine, signedZ, statLine } from './analysis'
 import { playedInPeriod } from './scoreTrade'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
+import { useMyTeam } from '../../context/MyTeamContext'
+import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../myTeam/display'
 import { useTM } from './context'
-import { FindDropdown, FindRow, RankStrip, SearchIcon } from './shared'
-import { matchPlayers, useLanes } from './helpers'
+import { FindDropdown, FindRow, RankStrip, SearchIcon, TeamLabel } from './shared'
+import { matchPlayers, orderDestinations, useLanes } from './helpers'
 
 const GripIcon = () => (
   <svg className="tm-grip" width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true">
@@ -100,6 +102,7 @@ type Dnd = {
 /** One side list: "Choose a team..." and that team's roster, or the free agents. */
 function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
   const { data, deal, setDeal, laneName, weights } = useTM()
+  const { myTeamId, isMyTeam } = useMyTeam()
   const [faQuery, setFaQuery] = useState('')
   const value = side === 'L' ? deal.poolL : deal.poolR
   const otherValue = side === 'L' ? deal.poolR : deal.poolL
@@ -148,7 +151,7 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
         onChange={e => { const v = e.target.value; setDeal(d => setPool(d, side, v === '' ? null : Number(v))) }}
       >
         <option value="">Choose a team...</option>
-        {data.teams.filter(t => t.team_id !== otherValue).map(t => <option key={t.team_id} value={t.team_id}>{t.team_name}</option>)}
+        {leadWithMyTeam(data.teams.filter(t => t.team_id !== otherValue), myTeamId).map(t => <option key={t.team_id} value={t.team_id}>{fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id))}</option>)}
         {otherValue !== FA && <option value={FA}>Free agents</option>}
       </select>
       {value == null && <p className="tm-pempty">{side === 'L' ? 'Choose a team to see its players.' : 'Choose another team, or free agents.'}</p>}
@@ -207,7 +210,7 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
                           {s.player.injured && <em className="tm-rtag">Injured</em>}
                           {idle && <em className="tm-rtag idle">0 GP</em>}
                         </div>
-                        <p className="tm-rrsub">{s.player.pro_team} · {s.player.positions.join('/')}{rank != null ? ` · #${rank}` : idle ? ' · no games in this period' : ''}</p>
+                        <p className="tm-rrsub">{pickerLine(s.player, rank)}</p>
                         {on && <p className="tm-rrsub tm-rrdest">{destinationText(m!.to, laneName)}</p>}
                       </div>
                     </button>
@@ -326,6 +329,7 @@ function FaPickup() {
 /** One team's card in the deal (or the Free agents card): ranks, Sends, Gets, over-full and open-spot notes. */
 function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
   const { data, deal, setDeal, laneName, playerOf } = useTM()
+  const { myTeamId, isMyTeam } = useMyTeam()
   const isFa = id === FA
   const sends = deal.moves.filter(m => m.from === id)
   const gets = deal.moves.filter(m => m.to === id && m.to != null)
@@ -345,7 +349,7 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
   const row = (m: Move, kind: 'send' | 'get') => {
     const player = playerOf(m.key)
     if (!player) return null
-    const options = destinations(deal, m.from)
+    const options = orderDestinations(destinations(deal, m.from), myTeamId)
     const owner = m.from
     const sub = `${statLine(player)}`
     return (
@@ -365,7 +369,7 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
             value={String(m.to)}
             onChange={e => setDeal(d => setDestination(d, m.key, Number(e.target.value)))}
           >
-            {options.map(t => <option key={t} value={t}>{m.from === FA ? `Picked up by ${laneName(t)}` : `→ ${t === FA ? 'Waivers' : laneName(t)}`}</option>)}
+            {options.map(t => <option key={t} value={t}>{m.from === FA ? `Picked up by ${fantasyTeamOptionLabel(laneName(t), isMyTeam(t))}` : `→ ${t === FA ? 'Waivers' : fantasyTeamOptionLabel(laneName(t), isMyTeam(t))}`}</option>)}
           </select>
         ) : kind === 'send' && m.from === FA && m.to != null ? (
           <span className="tm-dtag">Picked up by {laneName(m.to)}</span>
@@ -386,7 +390,7 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
     >
       {drag && dnd.over === id && <p className={`tm-dztip${self ? ' self' : ''}`}>{tip}</p>}
       <div className="tm-lh">
-        <h3 className="tm-lname">{laneName(id)}</h3>
+        <h3 className="tm-lname">{isFa ? laneName(id) : <TeamLabel id={id} name={laneName(id)} />}</h3>
         {isFa && <span className="tm-badge">FA</span>}
         {!inPool && <button type="button" className="tm-lshow" onClick={showRoster}>{isFa ? 'Show the list' : 'Show the roster'}</button>}
         <span className="tm-lsize">{isFa ? `${faCount} in the pool` : `${rosterSize} → ${rosterSize + change} players`}</span>

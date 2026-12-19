@@ -135,6 +135,7 @@
 .tm-ck { width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: none; background: none; text-align: left; }
 .tm-ck:hover { background: var(--tm-soft2); }
 .tm-ckn { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tm-cknt { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .tm-ckn b { font-size: 14px; font-weight: 500; color: var(--tm-t9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-cks { font-size: 12px; color: var(--tm-t5); }
 .tm-cks.to { color: var(--tm-blue); font-weight: 500; }
@@ -157,7 +158,10 @@
 .tm-dztip { position: absolute; right: 12px; top: -11px; z-index: 3; margin: 0; padding: 2px 10px; border-radius: 999px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 .tm-dztip.self { background: var(--tm-t6); }
 .tm-lh { display: flex; align-items: center; gap: 8px; }
-.tm-lname { margin: 0; font-size: 14px; font-weight: 700; color: var(--tm-t9); }
+.tm-lname { margin: 0; font-size: 14px; font-weight: 700; color: var(--tm-t9); min-width: 0; }
+.tm-tlabel { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+.tm-tlabeln { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-segb .tm-tlabel, .tm-segb { max-width: 100%; }
 .tm-badge { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: #fef3c7; color: var(--tm-amber); }
 .dark .tm-badge { background: var(--tm-amber-bg); }
 .tm-lshow { border: none; background: none; padding: 2px 4px; font-size: 12px; font-weight: 600; color: var(--tm-blue6); }
@@ -174,10 +178,10 @@
 .tm-mv { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--tm-line2); }
 .tm-mv:first-child { border-top: none; }
 .tm-mv[draggable="true"] { cursor: grab; }
-.tm-who2 { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tm-who2 { flex: 1 1 11rem; min-width: 0; display: flex; flex-direction: column; }
 .tm-who2 b { font-size: 14px; font-weight: 500; color: var(--tm-t9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-who2 span { font-size: 12px; color: var(--tm-t5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm-dest { max-width: min(100%, 240px); min-width: 0; font-size: 12px; font-weight: 500; border: 1px solid var(--tm-ctl); border-radius: 6px; padding: 4px 6px; background: var(--tm-input); color: var(--tm-t7); }
+.tm-dest { flex: 0 1 auto; max-width: min(100%, 280px); min-width: 0; font-size: 12px; font-weight: 500; border: 1px solid var(--tm-ctl); border-radius: 6px; padding: 4px 6px; background: var(--tm-input); color: var(--tm-t7); }
 .tm-mv { flex-wrap: wrap; }
 .tm-fapick { margin-top: 10px; padding: 10px; border: 1px dashed var(--tm-blue-line); border-radius: 8px; background: var(--tm-blue-soft); }
 .tm-overwarn { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--tm-amber-bg); color: var(--tm-amber); font-size: 13px; font-weight: 600; }
@@ -185,7 +189,7 @@
 .tm-rtag.idle { background: var(--tm-soft); color: var(--tm-t5); }
 .tm-dest.drop { border-color: var(--tm-amber-line); background: var(--tm-amber-bg); color: var(--tm-amber); }
 .tm-dtag { font-size: 12px; font-weight: 500; color: var(--tm-t5); white-space: nowrap; }
-.tm-ftag { flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--tm-t6); background: var(--tm-soft); border-radius: 999px; padding: 3px 10px; }
+.tm-ftag { flex: 0 1 auto; min-width: 0; max-width: min(100%, 240px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--tm-t6); background: var(--tm-soft); border-radius: 999px; padding: 3px 10px; }
 .tm-foot { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
 .tm-note { margin-left: auto; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; border: 1px solid; }
 .tm-note.over { border-color: var(--tm-amber-line); background: var(--tm-amber-bg); color: var(--tm-amber); }
@@ -214,10 +218,12 @@
 .tm-zv.up { color: var(--tm-up); } .tm-zv.down { color: var(--tm-down); } .tm-zv.same { color: var(--tm-t5); }
 .tm-zmove { align-self: center; flex: none; font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 999px; background: var(--tm-soft); color: var(--tm-t6); }
 .tm-zmove.up { background: var(--tm-up-bg); color: var(--tm-up); } .tm-zmove.down { background: var(--tm-down-bg); color: var(--tm-down); }
+/* Stack Who counts under the category table. The analysis pane sits in the
+   middle of the three-column deal board, so a viewport breakpoint cannot tell
+   whether both fit side by side without clipping After / Z / Change / bars. */
 .tm-rgrid { margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (min-width: 1101px) {
-  .tm-rgrid { grid-template-columns: minmax(0, 1fr) 310px; gap: 20px; }
-}
+.tm-rgrid > * { min-width: 0; }
+.tm-rtable { min-width: 0; }
 .tm-tbl { margin-top: 12px; width: 100%; border-collapse: collapse; font-size: 13px; }
 .tm-tbl th { font-size: 12px; font-weight: 500; color: var(--tm-t5); padding: 8px 4px; border-bottom: 1px solid var(--tm-line); text-align: right; white-space: nowrap; }
 .tm-tbl th.zh { color: var(--tm-t4); }
@@ -282,6 +288,8 @@
 .tm-ph .tm-th { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tm-ph .tm-th .mr-select { min-height: 34px; font-size: 14px; font-weight: 700; border-color: transparent; padding: 0 6px; margin-left: -6px; background: transparent; min-width: 0; }
 .tm-ph .tm-tname { font-size: 15px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-ph .mr-select-label .tm-tlabel { max-width: 100%; }
+.tm-ph .mr-chip .tm-tlabel { max-width: 100%; }
 .tm-ph .tm-fatag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--mr-pill-fa-bg); color: var(--mr-pill-fa-fg); }
 .tm-ph .tm-cnt { margin-left: auto; font-size: 12px; color: var(--mr-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tm-ph .tm-x { width: 32px; height: 32px; flex-shrink: 0; border: none; border-radius: 9px; background: var(--mr-sunken); color: var(--mr-text); font-size: 15px; line-height: 1; }
@@ -394,6 +402,7 @@ html.tm-sticky-ok, html.tm-sticky-ok body { overflow-x: clip; }
 
 /* Search rows: the player's name and line keep the room; a long team name truncates. */
 .tm-ckn b, .tm-cks { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-cknt .tm-rtag { flex: none; }
 .tm-own { flex: 0 1 auto; min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .tm-ckn .tm-own { align-self: flex-start; max-width: 100%; margin-top: 3px; }
 .tm-rnk, .tm-z { flex: none; }

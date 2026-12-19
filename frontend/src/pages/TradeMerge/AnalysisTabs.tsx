@@ -7,12 +7,14 @@ import { categoryOnlyColumns } from '../Trade/components/tradeComparisonColumns'
 import { aggregatePlayerAverages, aggregatePlayerStats, extraCountingCategories } from '../Trade/utils/tradeCalculations'
 import { CATEGORY_Z_NOTE, EVEN_Z_GAP, categoryTone, tradeSideCategoryZs } from '../Trade/utils/tradeCategoryZ'
 import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'
+import { MyTeamMark } from '../../components/MyTeamMark'
+import { useMyTeam } from '../../context/MyTeamContext'
 import { FA, activeMoves, faInDeal, removeMove } from './dealModel'
 import { NO_COUNTS, avgZMove, leagueRosterLimit, noGamesLabel, signedZ, teamImpact, toggleCount, type TeamImpact } from './analysis'
 import { playedInPeriod } from './scoreTrade'
 import { useTM, type Lens } from './context'
 import { Caret } from './shared'
-import { useLanes } from './helpers'
+import { orderLaneIds, useLanes } from './helpers'
 import '../Trade/trade-comparison.css'
 
 const LENSES: { value: Lens; label: string }[] = [
@@ -69,14 +71,17 @@ export function AnalysisTabs() {
 /** The team the Side by side and Roster impact views are about, and the tabs to switch it. */
 function useFocusTeam() {
   const { deal, focus, setFocus, laneName, phone } = useTM()
-  const id = focus != null && deal.teams.includes(focus) ? focus : deal.teams[0] ?? null
+  const { myTeamId } = useMyTeam()
+  const teams = orderLaneIds(deal.teams, myTeamId)
+  const id = focus != null && deal.teams.includes(focus) ? focus : teams[0] ?? null
+  const label = (t: number) => <>{laneName(t)}<MyTeamMark teamId={t} /></>
   const tabs = deal.teams.length > 1 && (phone ? (
     <div className="mr-chips" role="group" aria-label="Team">
-      {deal.teams.map(t => <button key={t} type="button" className="mr-chip" aria-pressed={t === id} onClick={() => setFocus(t)}>{laneName(t)}</button>)}
+      {teams.map(t => <button key={t} type="button" className="mr-chip" aria-pressed={t === id} onClick={() => setFocus(t)}>{label(t)}</button>)}
     </div>
   ) : (
     <div className="tm-seg" role="radiogroup" aria-label="Team">
-      {deal.teams.map(t => <button key={t} type="button" role="radio" className="tm-segb" aria-checked={t === id} onClick={() => setFocus(t)}>{laneName(t)}</button>)}
+      {teams.map(t => <button key={t} type="button" role="radio" className="tm-segb" aria-checked={t === id} onClick={() => setFocus(t)}>{label(t)}</button>)}
     </div>
   ))
   return { id, tabs }
@@ -109,7 +114,7 @@ function PlayersView() {
     players: players(moves.filter(m => m.from === id).map(m => m.key)),
     onRemove: remove,
   }))
-  const receivingSides: TradeSelectedSide[] = [...deal.teams, ...(faInDeal(deal) ? [FA] : [])].map(id => ({
+  const receivingSides: TradeSelectedSide[] = [...lanes.filter(id => id !== FA), ...(faInDeal(deal) ? [FA] : [])].map(id => ({
     id: `to-${id}`,
     title: id === FA ? 'Dropped to waivers' : `${laneName(id)} gets`,
     players: players(moves.filter(m => m.to === id).map(m => m.key)),
@@ -314,7 +319,7 @@ function RosterImpact() {
   const heldOf = new Map(impact.held.map(h => [h.player.key, h]))
   const zMove = avgZMove(impact.avgZBefore, impact.avgZAfter)
   const spread = (cat: string) => (PERCENTAGE_CATEGORIES.has(cat) ? 0.02 : Math.max(0.5, Math.abs(impact.rows.find(r => r.cat === cat)?.before ?? 1) * 0.12))
-  const whoMeta = `${impact.before.length} of ${impact.roster.length} count before · ${impact.after.length} of ${impact.held.length} after${impact.changed ? ' · custom unticks · Reset' : ''}`
+  const whoMeta = `${impact.before.length} of ${impact.roster.length} count before · ${impact.after.length} of ${impact.held.length} after${impact.changed ? ' · custom unticks' : ''}`
   const wl = `wins ${impact.won}, loses ${impact.lost}${impact.even ? `, ${impact.even} even` : ''}`
   const meta = `${total ? 'The players who count, added up' : 'Average per player who counts'} · per game · ${periodLabel}`
   const zHead = total ? 'the players who count, added up' : 'the average of the players who count'
@@ -459,7 +464,7 @@ function RosterImpact() {
       {sides}
       {impact.overBy > 0 && <p className="tm-overwarn">{laneName(id)} is {impact.overBy} over the roster limit. Scores include every player until a drop is chosen.</p>}
       <div className="tm-rgrid">
-        <div style={{ minWidth: 0 }}>
+        <div className="tm-rtable">
           <table className="tm-tbl">
             <thead>
               <tr><th className="l">Cat</th><th>Before</th><th className="zh">Z</th><th>After</th><th className="zh">Z</th><th>Change</th><th style={{ width: '22%' }}><span className="sr-only">Direction</span></th></tr>

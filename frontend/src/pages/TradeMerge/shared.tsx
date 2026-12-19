@@ -7,9 +7,10 @@ import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'
 import type { ScoredPlayer } from '../../components/rosterLab/rosterMath'
 import { FA, moveOf, ownerLane } from './dealModel'
 import { WEIGHTS_NOTE, useWeightsState } from './helpers'
-import { noGamesLabel, signedZ, statLine } from './analysis'
+import { noGamesLabel, pickerLine, signedZ } from './analysis'
 import { playedInPeriod } from './scoreTrade'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
+import { MyTeamMark } from '../../components/MyTeamMark'
 import { useTM } from './context'
 
 
@@ -155,12 +156,12 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
   const on = !!m
   const owner = ownerLane(s.player)
   const z = data.totalZ(s)
-  const rank = data.rankOf(s.player)
+  const rank = playedInPeriod(s.player) ? (data.rankOf(s.player) ?? (s.rank > 0 ? s.rank : null)) : null
   const sub = m
     ? m.to === FA ? `Dropped by ${laneName(m.from)}`
       : m.to == null ? (m.from === FA ? 'Waits for a team to pick him up' : 'Waits for another team')
         : `${m.from === FA ? 'Picked up by' : 'Goes to'} ${laneName(m.to)}`
-    : `${statLine(s.player)}${s.player.injured ? ' · Injured' : ''}${playedInPeriod(s.player) ? '' : ' · 0 GP'}`
+    : pickerLine(s.player, rank)
   const ownerName = owner === FA ? 'Free agent' : laneName(owner)
   const ownerTag = <span className={`tm-own${owner === FA ? ' fa' : ''}`} title={ownerName}>{ownerName}</span>
   return (
@@ -176,13 +177,15 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
         <span className="tm-box" aria-hidden="true">✓</span>
         <PlayerHeadshot playerId={s.player.player_id} size={phone ? 36 : 32} />
         <span className="tm-ckn">
-          <b>{s.player.player_name}</b>
+          <span className="tm-cknt">
+            <b>{s.player.player_name}</b>
+            {s.player.injured && <em className="tm-rtag">Injured</em>}
+          </span>
           <span className={`tm-cks${on ? ' to' : ''}`}>{sub}</span>
           {/* Phones: the team goes on its own line, so a long team name never squeezes the player. */}
           {showOwner && phone && ownerTag}
         </span>
         {showOwner && !phone && ownerTag}
-        {rank != null && !phone && playedInPeriod(s.player) && <span className="tm-rnk">#{rank}</span>}
         <span className={`tm-z ${!playedInPeriod(s.player) ? '' : z >= 0 ? 'up' : 'down'}`}>{playedInPeriod(s.player) ? `Z ${signedZ(z)}` : noGamesLabel(s.player)}</span>
       </button>
     </li>
@@ -208,6 +211,16 @@ export function FindDropdown({ rows, hint, more, empty, onClose, children }: {
         <button type="button" className="tm-fdone" onClick={onClose}>Done</button>
       </div>
     </div>
+  )
+}
+
+/** Team name with the app's My Team badge when this is the user's team. */
+export function TeamLabel({ id, name }: { id: number; name: string }) {
+  return (
+    <span className="tm-tlabel">
+      <span className="tm-tlabeln">{name}</span>
+      <MyTeamMark teamId={id} />
+    </span>
   )
 }
 
