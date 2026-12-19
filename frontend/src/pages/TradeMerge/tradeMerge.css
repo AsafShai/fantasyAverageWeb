@@ -416,6 +416,8 @@ html.tm-sticky-ok, html.tm-sticky-ok body { overflow-x: clip; }
   --tm-blue: var(--mr-primary); --tm-blue-soft: var(--mr-primary-soft);
 }
 .tm-ph .tm-box { border-color: var(--mr-muted); }
+.tm-ph [aria-checked="true"] > .tm-box,
+.tm-ph [aria-pressed="true"] > .tm-box { background: #2563eb; border-color: #2563eb; color: #fff; }
 .tm-ph .tm-own { background: var(--mr-sunken); color: var(--mr-text-2); font-size: 11.5px; }
 .tm-ph .tm-own.fa { background: var(--mr-pill-fa-bg); color: var(--mr-pill-fa-fg); }
 

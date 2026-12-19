@@ -30,4 +30,11 @@ describe('Trade Analyzer layout', () => {
     expect(pill).toMatch(/min-width:\s*0/)
     expect(pill).not.toMatch(/max-width:\s*160px/)
   })
+
+  it('keeps checked phone tick boxes filled so the check stays visible', () => {
+    const phoneBox = css.lastIndexOf('.tm-ph .tm-box')
+    const phoneChecked = css.lastIndexOf('.tm-ph [aria-checked="true"] > .tm-box')
+    expect(phoneChecked).toBeGreaterThan(phoneBox)
+    expect(rule('.tm-ph [aria-checked="true"] > .tm-box,\n.tm-ph [aria-pressed="true"] > .tm-box')).toMatch(/background:\s*#2563eb/)
+  })
 })
