@@ -130,6 +130,8 @@ export function TradeSelectedBoard({
   weightsAdjusted,
   destinationLabel,
   onEditDestination,
+  labels,
+  heading = 'Selected players',
 }: {
   sides: TradeSelectedSide[]
   /** Players each team is getting. Omitted outside team trades. */
@@ -144,10 +146,24 @@ export function TradeSelectedBoard({
   weightsAdjusted: boolean
   destinationLabel?: (player: Player) => string | null
   onEditDestination?: (player: Player) => void
+  /** Names of the three layouts; default By rank / By team / By receiving team. */
+  labels?: Partial<Record<Layout, string>>
+  /** The heading over the table; null leaves it out (the tab already names it). */
+  heading?: string | null
 }) {
   const mobile = useMobileRedesign()
   // Where the player is sent. Every layout shows it, and tapping it moves the player to another team.
-  const nameNote = destinationLabel && onEditDestination
+  const nameNote = destinationLabel && !onEditDestination
+    ? (player: Player) => {
+      const label = destinationLabel(player)
+      if (!label) return null
+      return (
+        <span className={mobile ? 'mr-trade-move' : 'inline-flex max-w-full items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-200'}>
+          <span className={mobile ? 'mr-trade-move-label' : 'min-w-0 truncate'}>{label}</span>
+        </span>
+      )
+    }
+    : destinationLabel && onEditDestination
     ? (player: Player) => {
       const label = destinationLabel(player)
       if (!label) return null
@@ -235,9 +251,9 @@ export function TradeSelectedBoard({
       : [{ title: '', rows: rowsFor(occupied.flatMap(side => side.players)) }]
 
   const options: { value: Layout; label: string }[] = [
-    { value: 'rank', label: 'By rank' },
-    { value: 'teams', label: 'By team' },
-    ...(receivingSides ? [{ value: 'receiving' as const, label: 'By receiving team' }] : []),
+    { value: 'rank', label: labels?.rank ?? 'By rank' },
+    { value: 'teams', label: labels?.teams ?? 'By team' },
+    ...(receivingSides ? [{ value: 'receiving' as const, label: labels?.receiving ?? 'By receiving team' }] : []),
   ]
 
   const toggle = mobile ? (
@@ -323,7 +339,7 @@ export function TradeSelectedBoard({
         onShowAll={() => setHiddenColumns([])}
       />
       <div className={mobile ? 'mr-trade-board-head' : 'mb-2 mt-3 flex items-center justify-between gap-3'}>
-        <h2 className={mobile ? 'mr-h2' : 'text-sm font-semibold text-gray-800 dark:text-gray-100'}>Selected players</h2>
+        {heading != null && <h2 className={mobile ? 'mr-h2' : 'text-sm font-semibold text-gray-800 dark:text-gray-100'}>{heading}</h2>}
         {toggle}
       </div>
       <div className={mobile ? 'mr-trade-board-tables' : 'space-y-4'}>
