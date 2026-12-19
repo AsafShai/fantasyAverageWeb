@@ -8,6 +8,7 @@ import type { ScoredPlayer } from '../../components/rosterLab/rosterMath'
 import { FA, moveOf, ownerLane } from './dealModel'
 import { WEIGHTS_NOTE, useWeightsState } from './helpers'
 import { signedZ, statLine } from './analysis'
+import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useTM } from './context'
 
 
@@ -148,7 +149,7 @@ export function RankStrip({ teamId }: { teamId: number }) {
 
 /** One row in a dropdown list: tick to add, untick to take out. */
 export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner: boolean; onToggle: () => void }) {
-  const { deal, laneName, data } = useTM()
+  const { deal, laneName, data, phone } = useTM()
   const m = moveOf(deal, s.key)
   const on = !!m
   const owner = ownerLane(s.player)
@@ -159,6 +160,8 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
       : m.to == null ? (m.from === FA ? 'Waits for a team to pick him up' : 'Waits for another team')
         : `${m.from === FA ? 'Picked up by' : 'Goes to'} ${laneName(m.to)}`
     : `${statLine(s.player)}${s.player.injured ? ' · Injured' : ''}`
+  const ownerName = owner === FA ? 'Free agent' : laneName(owner)
+  const ownerTag = <span className={`tm-own${owner === FA ? ' fa' : ''}`} title={ownerName}>{ownerName}</span>
   return (
     <li className={on ? 'on' : ''}>
       <button
@@ -170,12 +173,15 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
         onClick={onToggle}
       >
         <span className="tm-box" aria-hidden="true">✓</span>
+        <PlayerHeadshot playerId={s.player.player_id} size={phone ? 36 : 32} />
         <span className="tm-ckn">
           <b>{s.player.player_name}</b>
           <span className={`tm-cks${on ? ' to' : ''}`}>{sub}</span>
+          {/* Phones: the team goes on its own line, so a long team name never squeezes the player. */}
+          {showOwner && phone && ownerTag}
         </span>
-        {showOwner && <span className={`tm-own${owner === FA ? ' fa' : ''}`}>{owner === FA ? 'Free agent' : laneName(owner)}</span>}
-        {rank != null && <span className="tm-rnk">#{rank}</span>}
+        {showOwner && !phone && ownerTag}
+        {rank != null && !phone && <span className="tm-rnk">#{rank}</span>}
         <span className={`tm-z ${z >= 0 ? 'up' : 'down'}`}>Z {signedZ(z)}</span>
       </button>
     </li>

@@ -115,8 +115,7 @@ export function TradeMergePage() {
     return (
       <TradeMergeCtx.Provider value={ctx}>
         <div className="mr-root">
-          <PhoneBoard toolbar={toolbar} analysis={<AnalysisTabs />} />
-          <div className="tm-ph" style={{ paddingTop: 0 }}>{share}</div>
+          <PhoneBoard toolbar={toolbar} analysis={<AnalysisTabs />} share={share} />
         </div>
       </TradeMergeCtx.Provider>
     )
@@ -176,6 +175,7 @@ function DealShare({ ctx }: { ctx: TradeMergeContext }) {
   return (
     <ShareCardButton
       title="Trade Analysis"
+      sheet={ctx.phone}
       adjustedWeightsOption={data.weightsAdjusted}
       contentKey={`${periodLabel}|${JSON.stringify(moves)}|${JSON.stringify(weights)}`}
       renderCard={({ dark, adjustedWeights }) => {
