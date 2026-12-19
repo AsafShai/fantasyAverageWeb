@@ -57,6 +57,9 @@ export interface TeamImpact {
 
 const mean = (values: number[]) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : null)
 
+/** False for a rostered player with no game in the period: listed, but scored as nothing and counted in no average. */
+export const playedInPeriod = (s: ScoredPlayer) => s.player.has_data !== false && s.player.stats.gp > 0
+
 /** Players on a fantasy team's roster, best first. */
 export const rosterOf = (scored: ScoredPlayer[], teamId: number) =>
   scored.filter(s => s.player.status === 'ONTEAM' && s.player.team_id === teamId)
@@ -91,13 +94,14 @@ export function teamImpact(opts: {
   const off = new Set(counts.off)
   const afterOff = new Set(counts.afterOff)
   const afterOn = new Set(counts.afterOn)
-  const before = roster.filter(s => !off.has(s.key))
+  // A player with no game in the period has no per-game numbers, so he counts on neither side.
+  const before = roster.filter(s => !off.has(s.key) && playedInPeriod(s))
   const held: HeldRow[] = [
-    ...joining.map(player => ({ player, joins: true, counted: !afterOff.has(player.key) })),
+    ...joining.map(player => ({ player, joins: true, counted: playedInPeriod(player) && !afterOff.has(player.key) })),
     ...roster.filter(s => !outKeys.has(s.key)).map(player => ({
       player,
       joins: false,
-      counted: off.has(player.key) ? afterOn.has(player.key) : !afterOff.has(player.key),
+      counted: playedInPeriod(player) && (off.has(player.key) ? afterOn.has(player.key) : !afterOff.has(player.key)),
     })),
   ]
   const after = held.filter(h => h.counted).map(h => h.player)

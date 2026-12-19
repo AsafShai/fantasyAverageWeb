@@ -171,7 +171,7 @@
 .tm-who2 { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tm-who2 b { font-size: 14px; font-weight: 500; color: var(--tm-t9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-who2 span { font-size: 12px; color: var(--tm-t5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tm-dest { max-width: 160px; font-size: 12px; font-weight: 500; border: 1px solid var(--tm-ctl); border-radius: 6px; padding: 4px 6px; background: var(--tm-input); color: var(--tm-t7); }
+.tm-dest { max-width: 230px; font-size: 12px; font-weight: 500; border: 1px solid var(--tm-ctl); border-radius: 6px; padding: 4px 6px; background: var(--tm-input); color: var(--tm-t7); }
 .tm-dest.drop { border-color: var(--tm-amber-line); background: var(--tm-amber-bg); color: var(--tm-amber); }
 .tm-dtag { font-size: 12px; font-weight: 500; color: var(--tm-t5); white-space: nowrap; }
 .tm-ftag { flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--tm-t6); background: var(--tm-soft); border-radius: 999px; padding: 3px 10px; }
@@ -406,3 +406,6 @@ html.tm-sticky-ok, html.tm-sticky-ok body { overflow-x: clip; }
 .tm-ph .tm-pdestrow { display: flex; margin-top: 4px; min-width: 0; }
 .tm-ph .tm-pdestrow .tm-pdest { max-width: 100%; }
 .tm-rrdest { color: var(--tm-blue6); font-weight: 600; }
+
+/* Roster impact: a team left over the roster limit before a drop is chosen. */
+.tm-overwarn { margin: 10px 0 0; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--tm-amber-line, #fcd34d); background: var(--tm-amber-bg, #fffbeb); color: var(--tm-amber, #b45309); font-size: 12px; font-weight: 600; line-height: 1.4; }

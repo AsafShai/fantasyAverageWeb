@@ -339,7 +339,7 @@ function TeamGetsCard({
       </ul>
       )}
       {pro && playerValue && avgZ != null && (
-        <div className="tc-team-card__avg-meta" title="Average player Z on incoming players">
+        <div className="tc-team-card__avg-meta" title="Average player Z of the players on this side">
           Avg Z {signedCategoryZ(avgZ)}
         </div>
       )}

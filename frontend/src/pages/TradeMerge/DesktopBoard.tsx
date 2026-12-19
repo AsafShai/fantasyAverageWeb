@@ -5,7 +5,7 @@ import {
   FA, dealDropTarget, dealSummary, defaultDestination, destinations, dropOn, faShown, moveOf, ownerLane, removeFreeAgents,
   removeMove, removeTeam, rosterChange, setDestination, setPool, sideDestination, tick, type DropZone, type LaneId, type Move, type PoolSide,
 } from './dealModel'
-import { destinationText, perGameText, signedZ, statLine } from './analysis'
+import { destinationText, perGameText, playedInPeriod, signedZ, statLine } from './analysis'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useTM } from './context'
 import { FindDropdown, FindRow, RankStrip, SearchIcon } from './shared'
@@ -198,7 +198,7 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
                           <b className="tm-rrname">{s.player.player_name}</b>
                           {s.player.injured && <em className="tm-rtag">Injured</em>}
                         </div>
-                        <p className="tm-rrsub">{s.player.pro_team} · {s.player.positions.join('/')}{rank != null ? ` · #${rank}` : ''}</p>
+                        <p className="tm-rrsub">{s.player.pro_team} · {s.player.positions.join('/')}{rank != null ? ` · #${rank}` : ''}{!playedInPeriod(s) ? ' · No games in this period' : ''}</p>
                         {on && <p className="tm-rrsub tm-rrdest">{destinationText(m!.to, laneName)}</p>}
                       </div>
                     </button>
@@ -328,6 +328,7 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
           <select
             className={`tm-dest${m.to === FA ? ' drop' : ''}`}
             aria-label={m.from === FA ? `Who picks up ${player.player_name}` : `Where ${player.player_name} goes`}
+            title={destinationText(m.to, laneName)}
             value={String(m.to)}
             onChange={e => setDeal(d => setDestination(d, m.key, Number(e.target.value)))}
           >

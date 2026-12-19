@@ -7,8 +7,8 @@ import { categoryOnlyColumns } from '../Trade/components/tradeComparisonColumns'
 import { aggregatePlayerAverages, aggregatePlayerStats, extraCountingCategories } from '../Trade/utils/tradeCalculations'
 import { CATEGORY_Z_NOTE, EVEN_Z_GAP } from '../Trade/utils/tradeCategoryZ'
 import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'
-import { FA, activeMoves, faInDeal, removeMove } from './dealModel'
-import { NO_COUNTS, signedZ, teamImpact, toggleCount, type TeamImpact } from './analysis'
+import { FA, activeMoves, faInDeal, removeMove, rosterChange } from './dealModel'
+import { NO_COUNTS, playedInPeriod, signedZ, teamImpact, toggleCount, type TeamImpact } from './analysis'
 import { useTM, type Lens } from './context'
 import { Caret } from './shared'
 import { useLanes } from './helpers'
@@ -148,7 +148,11 @@ function SideBySide() {
   const moves = activeMoves(deal)
   const toPlayers = (keys: string[]) => keys.flatMap(k => { const p = playerOf(k); return p ? [p] : [] })
   const getsMoves = moves.filter(m => m.to === id)
-  const givesMoves = moves.filter(m => m.from === id)
+  // A drop that only makes room for a trade is not part of what the team gives. With no
+  // trade (a free-agent pick-up and its drop), the drop is the other half of the move.
+  const outgoing = moves.filter(m => m.from === id)
+  const trades = outgoing.some(m => m.to !== FA)
+  const givesMoves = trades ? outgoing.filter(m => m.to !== FA) : outgoing
   const gets = toPlayers(getsMoves.map(m => m.key))
   const gives = toPlayers(givesMoves.map(m => m.key))
   const two = deal.teams.length === 2 && !faInDeal(deal)
@@ -279,7 +283,14 @@ function RosterImpact() {
   const offBefore = new Set(teamCounts.off)
   const beforeKeys = new Set(impact.before.map(s => s.key))
   const heldOf = new Map(impact.held.map(h => [h.player.key, h]))
-  const zMove = impact.avgZBefore == null || impact.avgZAfter == null ? 0 : impact.avgZAfter - impact.avgZBefore
+  // Worked out from the two numbers as shown, so +0.21 → +0.21 reads "unchanged", never "up 0.01".
+  const round2 = (z: number) => Math.round(z * 100) / 100
+  const zMove = impact.avgZBefore == null || impact.avgZAfter == null ? 0 : round2(round2(impact.avgZAfter) - round2(impact.avgZBefore))
+  const zMoveText = Math.abs(zMove) < 0.005 ? 'Average Z unchanged' : `Average Z ${zMove > 0 ? 'up' : 'down'} ${Math.abs(zMove).toFixed(2)}`
+  const over = rosterChange(deal, id)
+  const overNote = over > 0
+    ? `${laneName(id)} ends ${over} over the roster limit. These numbers count every player until you choose ${over === 1 ? 'a drop' : `${over} drops`}.`
+    : null
   const spread = (cat: string) => (PERCENTAGE_CATEGORIES.has(cat) ? 0.02 : Math.max(0.5, Math.abs(impact.rows.find(r => r.cat === cat)?.before ?? 1) * 0.12))
   const whoMeta = `${impact.before.length} of ${impact.roster.length} count before · ${impact.after.length} of ${impact.held.length} after${impact.changed ? ' · changed by you' : ''}`
   const wl = `wins ${impact.won}, loses ${impact.lost}${impact.even ? `, ${impact.even} even` : ''}`
@@ -319,7 +330,7 @@ function RosterImpact() {
               const z = data.totalZ(s)
               const bOn = kind !== 'in' && beforeKeys.has(s.key)
               const aOn = kind !== 'out' && !!heldOf.get(s.key)?.counted
-              const tag = kind === 'in' ? 'In' : kind === 'out' ? 'Out' : s.player.injured ? 'Injured' : ''
+              const tag = kind === 'in' ? 'In' : kind === 'out' ? 'Out' : s.player.injured ? 'Injured' : !playedInPeriod(s) ? 'No games' : ''
               const tagCls = kind === 'in' ? 'joins' : kind === 'out' ? 'out' : 'inj'
               const name = <><span className="tm-cwnm">{s.player.player_name}</span>{tag && <span className={`tm-tag ${tagCls}`}>{tag}</span>}</>
               return (
@@ -370,7 +381,7 @@ function RosterImpact() {
           <span className="tm-rsz">avg Z <b className={`tm-zv ${z == null ? 'same' : (z as number) >= 0 ? 'up' : 'down'}`}>{z == null ? '–' : signedZ(z as number)}</b></span>
         </div>
       ))}
-      {!phone && <div className={`tm-zmove ${zClass(zMove)}`}>Average Z {zMove >= 0 ? 'up' : 'down'} {Math.abs(zMove).toFixed(2)}</div>}
+      {!phone && <div className={`tm-zmove ${zClass(zMove)}`}>{zMoveText}</div>}
     </div>
   )
   const bar = (r: TeamImpact['rows'][number]) => {
@@ -393,7 +404,8 @@ function RosterImpact() {
         {tabs}
         {modeSeg}
         {sides}
-        <p className={`tm-zmove ${zClass(zMove)}`}>Average Z {zMove >= 0 ? 'up' : 'down'} {Math.abs(zMove).toFixed(2)}</p>
+        <p className={`tm-zmove ${zClass(zMove)}`}>{zMoveText}</p>
+        {overNote && <p className="tm-overwarn" role="status">{overNote}</p>}
         <div className="tm-tw">
           <table className="tm-pt">
             <thead><tr><th className="l">Cat</th><th>Before</th><th>After</th><th>Change</th><th><span className="sr-only">Direction</span></th></tr></thead>
@@ -422,6 +434,7 @@ function RosterImpact() {
         {modeSeg}
       </div>
       {sides}
+      {overNote && <p className="tm-overwarn" role="status">{overNote}</p>}
       <div className="tm-rgrid">
         <div style={{ minWidth: 0 }}>
           <table className="tm-tbl">

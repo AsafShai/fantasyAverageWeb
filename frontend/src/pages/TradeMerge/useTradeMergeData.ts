@@ -6,6 +6,7 @@ import { orderCategories } from '../../utils/statOrder'
 import { useTradeData } from '../../hooks/useTradeData'
 import { playerKey, scorePlayers, type ScoredPlayer } from '../../components/rosterLab/rosterMath'
 import { categoryRanksByTeam, periodRankWindow } from '../Trade/utils/periodTeamRanks'
+import { playedInPeriod } from './analysis'
 
 /**
  * Everything the merged Trade Analyzer reads: every player in the period (the
@@ -30,13 +31,25 @@ export function useTradeMergeData(timePeriod: TimePeriod, customRange: CustomDat
     [data],
   )
   const reverseCategories = useMemo(() => new Set<RankingCategory>(data?.reverse_categories ?? []), [data])
-  const scored = useMemo(() => scorePlayers(data?.players ?? [], categories, reverseCategories), [data, categories, reverseCategories])
+  const scored = useMemo(() => {
+    const players = data?.players ?? []
+    const ranked = scorePlayers(players, categories, reverseCategories)
+    // Rostered players with no game in the period (injured, resting) are not scored, but they
+    // are still on the roster: keep them so they can be traded and the roster size stays true.
+    // They carry Z 0 and count toward no average (see playedInPeriod).
+    const seen = new Set(ranked.map(s => s.key))
+    const zeroZ = Object.fromEntries(categories.map(c => [c, 0])) as Record<RankingCategory, number>
+    const idle: ScoredPlayer[] = players
+      .filter(p => p.status === 'ONTEAM' && !seen.has(playerKey(p)))
+      .map((player, i) => ({ key: playerKey(player), player, rank: ranked.length + i + 1, totalZ: 0, zScores: { ...zeroZ } }))
+    return [...ranked, ...idle]
+  }, [data, categories, reverseCategories])
   const scoredByKey = useMemo(() => new Map(scored.map(s => [s.key, s])), [scored])
   const playersByKey = useMemo(() => new Map((data?.players ?? []).map(p => [playerKey(p), p])), [data])
 
   const { playerValue } = trade
-  /** Total Z with the current weights; equal weights when the player is not ranked. */
-  const totalZ = useMemo(() => (s: ScoredPlayer) => playerValue(s.player)?.z ?? s.totalZ, [playerValue])
+  /** Total Z with the current weights; equal weights when the player is not ranked; 0 with no game in the period. */
+  const totalZ = useMemo(() => (s: ScoredPlayer) => (playedInPeriod(s) ? playerValue(s.player)?.z ?? s.totalZ : 0), [playerValue])
   const rankOf = useMemo(() => (p: Player) => playerValue(p)?.rank ?? null, [playerValue])
   const teamName = useMemo(() => {
     const byId = new Map(teams.map((t: Team) => [t.team_id, t.team_name]))
