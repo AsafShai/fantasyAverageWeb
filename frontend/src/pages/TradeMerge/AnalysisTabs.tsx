@@ -1,14 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { Player } from '../../types/api'
 import { CATEGORY_LABELS, PERCENTAGE_CATEGORIES } from '../../utils/playerRankings'
 import { TradeSelectedBoard, type TradeSelectedSide } from '../Trade/components/TradeSelectedBoard'
 import { TradeVersusComparison } from '../Trade/components/TradeVersusComparison'
 import { categoryOnlyColumns } from '../Trade/components/tradeComparisonColumns'
 import { aggregatePlayerAverages, aggregatePlayerStats, extraCountingCategories } from '../Trade/utils/tradeCalculations'
-import { CATEGORY_Z_NOTE, EVEN_Z_GAP } from '../Trade/utils/tradeCategoryZ'
+import { CATEGORY_Z_NOTE, EVEN_Z_GAP, categoryTone, tradeSideCategoryZs } from '../Trade/utils/tradeCategoryZ'
 import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'
 import { FA, activeMoves, faInDeal, removeMove } from './dealModel'
-import { NO_COUNTS, signedZ, teamImpact, toggleCount, type TeamImpact } from './analysis'
+import { NO_COUNTS, avgZMove, leagueRosterLimit, noGamesLabel, signedZ, teamImpact, toggleCount, type TeamImpact } from './analysis'
+import { playedInPeriod } from './scoreTrade'
 import { useTM, type Lens } from './context'
 import { Caret } from './shared'
 import { useLanes } from './helpers'
@@ -139,18 +140,20 @@ function PlayersView() {
 
 /** Today's per-category Z comparison: what the team gets against what it gives. No score. */
 function SideBySide() {
-  const { data, deal, laneName, playerOf, phone } = useTM()
+  const { data, deal, laneName, playerOf, phone, weights, compareView, setCompareView, compareContext, setCompareContext } = useTM()
   const dark = useIsDarkTheme()
   const { id, tabs } = useFocusTeam()
-  const [viewMode, setViewMode] = useState<'averages' | 'totals'>('averages')
-  const [context, setContext] = useState(false)
+  const viewMode = compareView
+  const context = compareContext
   if (id == null) return null
   const moves = activeMoves(deal)
   const toPlayers = (keys: string[]) => keys.flatMap(k => { const p = playerOf(k); return p ? [p] : [] })
   const getsMoves = moves.filter(m => m.to === id)
-  const givesMoves = moves.filter(m => m.from === id)
+  const givesMoves = moves.filter(m => m.from === id && m.to !== FA)
+  const dropMoves = moves.filter(m => m.from === id && m.to === FA)
   const gets = toPlayers(getsMoves.map(m => m.key))
   const gives = toPlayers(givesMoves.map(m => m.key))
+  const drops = toPlayers(dropMoves.map(m => m.key))
   const two = deal.teams.length === 2 && !faInDeal(deal)
   const other = two ? deal.teams.find(t => t !== id)! : null
   const many = deal.teams.length + (faInDeal(deal) ? 1 : 0) > 2
@@ -162,6 +165,24 @@ function SideBySide() {
     return s ? `→ ${laneName(s.to, true)}` : null
   }
   const columns = categoryOnlyColumns(extraCountingCategories([...gets, ...gives]))
+  const zGets = data.tradeRanking.referencePool.length && gets.length
+    ? tradeSideCategoryZs(gets, data.tradeRanking.referencePool, data.tradeRanking.categories, data.tradeRanking.reverseCategories, viewMode)
+    : null
+  const zGives = data.tradeRanking.referencePool.length && gives.length
+    ? tradeSideCategoryZs(gives, data.tradeRanking.referencePool, data.tradeRanking.categories, data.tradeRanking.reverseCategories, viewMode)
+    : null
+  let won = 0
+  let lost = 0
+  let even = 0
+  if (zGets && zGives) {
+    for (const cat of data.categories) {
+      if ((weights[cat] ?? 1) === 0) continue
+      const tone = categoryTone(zGets[cat], zGives[cat])
+      if (tone === 'win') won++
+      else if (tone === 'lose') lost++
+      else even++
+    }
+  }
   const agg = viewMode === 'averages' ? aggregatePlayerAverages : aggregatePlayerStats
   const ctxValue = (list: Player[], key: 'minutes' | 'gp') => {
     if (!list.length) return '–'
@@ -170,10 +191,10 @@ function SideBySide() {
   }
   const valueControls = (
     <>
-      <Seg label="Values" value={viewMode} options={[['averages', 'Per game'], ['totals', 'Totals']]} onChange={setViewMode} />
+      <Seg label="Values" value={viewMode} options={[['averages', 'Per game'], ['totals', 'Totals']]} onChange={setCompareView} />
       {phone
-        ? <button type="button" className="mr-chip" aria-pressed={context} onClick={() => setContext(c => !c)}>MIN &amp; GP</button>
-        : <button type="button" className="tm-chk" aria-pressed={context} onClick={() => setContext(c => !c)}><span className="tm-box" aria-hidden="true">✓</span>MIN &amp; GP</button>}
+        ? <button type="button" className="mr-chip" aria-pressed={context} onClick={() => setCompareContext(!context)}>MIN &amp; GP</button>
+        : <button type="button" className="tm-chk" aria-pressed={context} onClick={() => setCompareContext(!context)}><span className="tm-box" aria-hidden="true">✓</span>MIN &amp; GP</button>}
     </>
   )
   // Phones: the team chips get their own row, so a long team name never crushes them.
@@ -189,7 +210,7 @@ function SideBySide() {
     </div>
   )
   if (!gets.length && !gives.length) {
-    return <>{toolbar}<p className="tm-none" style={{ paddingTop: 16 }}>{laneName(id)} has no players in the deal yet.</p></>
+    return <>{toolbar}<p className="tm-none" style={{ paddingTop: 16 }}>{drops.length ? `${laneName(id)} only drops players to waivers.` : `${laneName(id)} has no players in the deal yet.`}</p>{drops.length > 0 && <p className={phone ? 'mr-meta' : 'tm-hint'}>Dropped to waivers: {drops.map(p => p.player_name).join(', ')}.</p>}</>
   }
   return (
     <>
@@ -208,6 +229,7 @@ function SideBySide() {
             tradeMode="team"
             playerValue={data.playerValue}
             tradeRanking={data.tradeRanking}
+            weights={weights}
             scoringColumns={columns}
             packages={{
               leftTitle: laneName(id),
@@ -240,8 +262,19 @@ function SideBySide() {
           <span>Bar = Z gap, toward the better side · within {EVEN_Z_GAP.toFixed(2)} = even</span>
         </div>
       </div>
+      {zGets && zGives && (
+        <p className={phone ? 'mr-meta' : 'tm-hint'}>
+          Side by side: wins {won}, loses {lost}{even ? `, ${even} even` : ''}{data.categories.some(c => (weights[c] ?? 1) === 0) ? ' · punted categories left out' : ''}.
+        </p>
+      )}
+      {drops.length > 0 && (
+        <p className={phone ? 'mr-meta' : 'tm-hint'}>
+          Dropped to waivers (not in GIVES): {drops.map(p => p.player_name).join(', ')}.
+        </p>
+      )}
       <p className={phone ? 'mr-meta' : 'tm-hint'}>
-        Compares only the players who move, by Z. Click a category to see each player. MIN and GP are for context, not scored.
+        Compares only the players traded to another team, by Z. Waiver drops are listed separately and do not change GIVES.
+        Punted categories are marked and left out of the comparison. Click a category to see each player. MIN and GP are for context, not scored.
         The won–lost score is the roster before and after, under Roster impact.
       </p>
     </>
@@ -257,9 +290,8 @@ const changeText = (cat: string, delta: number, total: boolean) =>
 /** One team's roster before and after the deal, with "Who counts" folded next to it. */
 function RosterImpact() {
   const ctx = useTM()
-  const { data, deal, counts, setCounts, weights, mode, setMode, phone, laneName, periodLabel } = ctx
+  const { data, deal, counts, setCounts, weights, mode, setMode, phone, laneName, periodLabel, whoOpen, setWhoOpen } = ctx
   const { id, tabs } = useFocusTeam()
-  const [whoOpen, setWhoOpen] = useState(false)
   const impact: TeamImpact | null = useMemo(() => (id == null ? null : teamImpact({
     teamId: id,
     deal,
@@ -271,6 +303,7 @@ function RosterImpact() {
     weights,
     mode,
     totalZ: data.totalZ,
+    rosterLimit: leagueRosterLimit(data.scored, data.teams.map(t => t.team_id)),
   })), [id, deal, data, counts, weights, mode])
   if (id == null || !impact) return null
   const total = mode === 'total'
@@ -279,9 +312,9 @@ function RosterImpact() {
   const offBefore = new Set(teamCounts.off)
   const beforeKeys = new Set(impact.before.map(s => s.key))
   const heldOf = new Map(impact.held.map(h => [h.player.key, h]))
-  const zMove = impact.avgZBefore == null || impact.avgZAfter == null ? 0 : impact.avgZAfter - impact.avgZBefore
+  const zMove = avgZMove(impact.avgZBefore, impact.avgZAfter)
   const spread = (cat: string) => (PERCENTAGE_CATEGORIES.has(cat) ? 0.02 : Math.max(0.5, Math.abs(impact.rows.find(r => r.cat === cat)?.before ?? 1) * 0.12))
-  const whoMeta = `${impact.before.length} of ${impact.roster.length} count before · ${impact.after.length} of ${impact.held.length} after${impact.changed ? ' · changed by you' : ''}`
+  const whoMeta = `${impact.before.length} of ${impact.roster.length} count before · ${impact.after.length} of ${impact.held.length} after${impact.changed ? ' · custom unticks · Reset' : ''}`
   const wl = `wins ${impact.won}, loses ${impact.lost}${impact.even ? `, ${impact.even} even` : ''}`
   const meta = `${total ? 'The players who count, added up' : 'Average per player who counts'} · per game · ${periodLabel}`
   const zHead = total ? 'the players who count, added up' : 'the average of the players who count'
@@ -301,7 +334,7 @@ function RosterImpact() {
   const who = (
     <section className={phone ? 'mr-card' : 'tm-cwp'} aria-label={`Who counts on ${laneName(id)}`} style={phone ? { padding: 0 } : undefined}>
       <div className="tm-cwh">
-        <button type="button" className="tm-cwtog" aria-expanded={whoOpen} onClick={() => setWhoOpen(o => !o)}>
+        <button type="button" className="tm-cwtog" aria-expanded={whoOpen} onClick={() => setWhoOpen(!whoOpen)}>
           <div className="tm-cwtx">
             <b className="tm-cwtt">Who counts on {laneName(id)}</b>
             <p className="tm-cwsum">{whoMeta}</p>
@@ -317,9 +350,10 @@ function RosterImpact() {
           <ul className="tm-cwl">
             {whoRows.map(({ s, kind }) => {
               const z = data.totalZ(s)
+              const idle = !playedInPeriod(s.player)
               const bOn = kind !== 'in' && beforeKeys.has(s.key)
               const aOn = kind !== 'out' && !!heldOf.get(s.key)?.counted
-              const tag = kind === 'in' ? 'In' : kind === 'out' ? 'Out' : s.player.injured ? 'Injured' : ''
+              const tag = kind === 'in' ? 'In' : kind === 'out' ? 'Out' : idle ? noGamesLabel(s.player) : s.player.injured ? 'Injured' : ''
               const tagCls = kind === 'in' ? 'joins' : kind === 'out' ? 'out' : 'inj'
               const name = <><span className="tm-cwnm">{s.player.player_name}</span>{tag && <span className={`tm-tag ${tagCls}`}>{tag}</span>}</>
               return (
@@ -336,7 +370,7 @@ function RosterImpact() {
                     </>
                   )}
                   <span className="tm-cwc">
-                    {kind === 'in' ? <span className="tm-na">–</span> : (
+                    {kind === 'in' || idle ? <span className="tm-na">{idle ? '0 GP' : '–'}</span> : (
                       <button type="button" className="tm-cb" role="checkbox" aria-checked={bOn} aria-label={`${s.player.player_name} counts before the deal`}
                         onClick={() => setTeamCounts(toggleCount(teamCounts, s.key, 'before', bOn, offBefore.has(s.key)))}>
                         <span className="tm-box" aria-hidden="true">✓</span>
@@ -344,7 +378,7 @@ function RosterImpact() {
                     )}
                   </span>
                   <span className="tm-cwc">
-                    {kind === 'out' ? <span className="tm-na">–</span> : (
+                    {kind === 'out' || idle ? <span className="tm-na">{idle ? '0 GP' : '–'}</span> : (
                       <button type="button" className="tm-cb" role="checkbox" aria-checked={aOn} aria-label={`${s.player.player_name} counts after the deal`}
                         onClick={() => setTeamCounts(toggleCount(teamCounts, s.key, 'after', aOn, kind === 'stay' && offBefore.has(s.key)))}>
                         <span className="tm-box" aria-hidden="true">✓</span>
@@ -370,7 +404,7 @@ function RosterImpact() {
           <span className="tm-rsz">avg Z <b className={`tm-zv ${z == null ? 'same' : (z as number) >= 0 ? 'up' : 'down'}`}>{z == null ? '–' : signedZ(z as number)}</b></span>
         </div>
       ))}
-      {!phone && <div className={`tm-zmove ${zClass(zMove)}`}>Average Z {zMove >= 0 ? 'up' : 'down'} {Math.abs(zMove).toFixed(2)}</div>}
+      {!phone && <div className={`tm-zmove ${zMove.tone}`}>{zMove.text}</div>}
     </div>
   )
   const bar = (r: TeamImpact['rows'][number]) => {
@@ -393,7 +427,8 @@ function RosterImpact() {
         {tabs}
         {modeSeg}
         {sides}
-        <p className={`tm-zmove ${zClass(zMove)}`}>Average Z {zMove >= 0 ? 'up' : 'down'} {Math.abs(zMove).toFixed(2)}</p>
+        <p className={`tm-zmove ${zMove.tone}`}>{zMove.text}</p>
+        {impact.overBy > 0 && <p className="tm-overwarn">{laneName(id)} is {impact.overBy} over the roster limit. Scores include every player until a drop is chosen.</p>}
         <div className="tm-tw">
           <table className="tm-pt">
             <thead><tr><th className="l">Cat</th><th>Before</th><th>After</th><th>Change</th><th><span className="sr-only">Direction</span></th></tr></thead>
@@ -422,6 +457,7 @@ function RosterImpact() {
         {modeSeg}
       </div>
       {sides}
+      {impact.overBy > 0 && <p className="tm-overwarn">{laneName(id)} is {impact.overBy} over the roster limit. Scores include every player until a drop is chosen.</p>}
       <div className="tm-rgrid">
         <div style={{ minWidth: 0 }}>
           <table className="tm-tbl">

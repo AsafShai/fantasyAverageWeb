@@ -51,6 +51,8 @@ interface TradeVersusComparisonProps {
    * A 3+ deal uses it so one team’s leaving package faces the package they receive.
    */
   packages?: VersusPackages;
+  /** Category weights: a 0 marks the row as punted and leaves it out of the W/L. */
+  weights?: Record<string, number>;
 }
 
 export interface VersusPackages {
@@ -187,6 +189,7 @@ export const TradeVersusComparison = ({
   embedded = false,
   proLayout = false,
   packages,
+  weights,
 }: TradeVersusComparisonProps) => {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const isTeam = tradeMode === 'team';
@@ -239,6 +242,7 @@ export const TradeVersusComparison = ({
           pro={proLayout}
           avgZ={avgZA}
           playerNote={packages?.playerNote}
+          avgTitle={hintA === 'gives' ? 'Average player Z on outgoing players' : 'Average player Z on incoming players'}
         />
         {!proLayout && (
           <div className="tc-versus__mid">
@@ -254,6 +258,7 @@ export const TradeVersusComparison = ({
           pro={proLayout}
           avgZ={avgZB}
           playerNote={packages?.playerNote}
+          avgTitle={hintB === 'gives' ? 'Average player Z on outgoing players' : 'Average player Z on incoming players'}
         />
       </div>
       <div className="tc-versus__rows" role="table" aria-label="Category comparison">
@@ -265,12 +270,13 @@ export const TradeVersusComparison = ({
           return (
             <TradeVersusRow
               key={column.key}
-              label={column.label}
+              label={(weights?.[cat] ?? 1) === 0 ? `${column.label} · punt` : column.label}
               pillClass={pillClassForLabel(column.label)}
               vsStyle={proLayout ? 'slider' : 'chip'}
               mainWinner={proLayout ? undefined : mainWinnerFromZ(zL, zR)}
               muteZColor
               maxZGap={zGapScale}
+              punted={(weights?.[cat] ?? 1) === 0}
               expanded={shownKey === column.key}
               onToggle={proLayout ? () => setOpenKey(shownKey === column.key ? null : column.key) : undefined}
               breakdown={proLayout ? {
@@ -304,6 +310,7 @@ function TeamGetsCard({
   pro,
   avgZ,
   playerNote,
+  avgTitle,
 }: {
   teamName: string;
   getsLabel: string;
@@ -312,6 +319,7 @@ function TeamGetsCard({
   pro?: boolean;
   avgZ?: number | null;
   playerNote?: (player: Player) => string | null;
+  avgTitle?: string;
 }) {
   return (
     <div className={`tc-team-card${pro ? ' tc-team-card--pro' : ''}`}>
@@ -339,7 +347,7 @@ function TeamGetsCard({
       </ul>
       )}
       {pro && playerValue && avgZ != null && (
-        <div className="tc-team-card__avg-meta" title="Average player Z on incoming players">
+        <div className="tc-team-card__avg-meta" title={avgTitle ?? 'Average player Z on incoming players'}>
           Avg Z {signedCategoryZ(avgZ)}
         </div>
       )}

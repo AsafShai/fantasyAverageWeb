@@ -165,6 +165,41 @@ describe('Trade Analyzer (merged)', () => {
     expect(screen.getByLabelText('Team on the left')).toHaveValue('1')
   })
 
+  it('keeps a 0-GP rostered player on the list after a period switch', async () => {
+    const idle = {
+      ...player('Idle Guard', 1, 0, 0, 0),
+      has_data: false,
+      stats: { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, three_pm: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, fg_percentage: 0, ft_percentage: 0, minutes: 0, gp: 0 },
+    }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.includes('/players')) return Response.json({ players: [...PLAYERS, idle], total_count: PLAYERS.length + 1, page: 1, limit: 1200, has_more: false, categories: CATS })
+      if (url.includes('/teams')) return Response.json(TEAMS)
+      if (url.includes('/rankings')) return Response.json(RANKINGS)
+      if (url.includes('/league/summary')) return Response.json({ season_start: '2026-10-21', data_date: '2026-12-18' })
+      if (url.includes('/league/activity')) return Response.json({ teams: [], moves: [], pending_trades: [] })
+      return new Response('not found', { status: 404 })
+    }))
+    const user = userEvent.setup()
+    renderPage()
+    await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
+    expect(await screen.findByText('Idle Guard')).toBeInTheDocument()
+    expect(screen.getAllByText('0 GP').length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('radio', { name: 'Last 7' }))
+    expect(await screen.findByText('Idle Guard')).toBeInTheDocument()
+    expect(within(screen.getByRole('complementary', { name: 'Left list' })).getByText('4 players')).toBeInTheDocument()
+  })
+
+  it('does not write Trade Analyzer weights into Player Rankings', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByRole('button', { name: /Category weights: even/ })
+    await user.click(screen.getByRole('button', { name: /Category weights: even/ }))
+    await user.click(screen.getAllByRole('button', { name: 'punt' })[0])
+    await waitFor(() => expect(localStorage.getItem('fw:tradeMerge.weights')).toBeTruthy())
+    expect(localStorage.getItem('fw:playerRankings.weights')).toBeNull()
+  })
+
   it('Clear starts over', async () => {
     const user = userEvent.setup()
     renderPage()
