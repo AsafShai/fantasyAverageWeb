@@ -11,7 +11,7 @@ export const PERIODS: { value: TimePeriod; label: string; short: string; long: s
   { value: 'last_7', label: 'Last 7', short: 'L7', long: 'Last 7 days' },
 ]
 
-export const WEIGHTS_NOTE = 'Same sliders as Player Rankings, saved together. Rank, Z and the categories won and lost on this page follow them. Set a category to 0, or tap punt, to punt it.'
+export const WEIGHTS_NOTE = 'These sliders apply to this Trade Analyzer only. Player Rankings keeps its own weights. Rank, Z and the categories won and lost on this page follow them. Set a category to 0, or tap punt, to punt it.'
 
 /** The Weights chip's word: Even, Punt BLK, or Adjusted. */
 export function useWeightsState() {
@@ -31,12 +31,15 @@ export function useWeightsState() {
   return { categories, effective, adjusted, text, short, summary }
 }
 
-/** Players matching a typed name (or an NBA team code), best Z first. */
+/** Players matching a typed name (or an NBA team code), best Z first. 0-GP players stay searchable. */
 export function matchPlayers(pool: ScoredPlayer[], query: string, totalZ: (s: ScoredPlayer) => number): ScoredPlayer[] {
   const q = query.trim().toLowerCase()
   return pool
     .filter(s => !q || s.player.player_name.toLowerCase().includes(q) || s.player.pro_team.toLowerCase() === q)
-    .sort((a, b) => totalZ(b) - totalZ(a))
+    .sort((a, b) => {
+      const idle = (s: ScoredPlayer) => (s.rank === 0 ? 1 : 0)
+      return idle(a) - idle(b) || totalZ(b) - totalZ(a)
+    })
 }
 
 /** Lanes on the deal, in order: the teams, then Free agents once it is in. */

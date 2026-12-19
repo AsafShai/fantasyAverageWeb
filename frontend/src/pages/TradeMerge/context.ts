@@ -7,6 +7,7 @@ import type { ImpactMode, TeamCounts } from './analysis'
 import type { TradeMergeData } from './useTradeMergeData'
 
 export type Lens = 'players' | 'compare' | 'roster'
+export type CompareView = 'averages' | 'totals'
 
 export interface TradeMergeContext {
   data: TradeMergeData
@@ -27,6 +28,12 @@ export interface TradeMergeContext {
   setFocus: (id: number) => void
   mode: ImpactMode
   setMode: (mode: ImpactMode) => void
+  compareView: CompareView
+  setCompareView: (view: CompareView) => void
+  compareContext: boolean
+  setCompareContext: (on: boolean) => void
+  whoOpen: boolean
+  setWhoOpen: (open: boolean) => void
   /** Name of a lane: a team, or Free agents / Waivers. */
   laneName: (id: LaneId, asDestination?: boolean) => string
   /** The player behind a key, with or without stats in the period. */

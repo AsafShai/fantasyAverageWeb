@@ -6,6 +6,7 @@ import {
   removeMove, removeTeam, rosterChange, setDestination, setPool, sideDestination, tick, type DropZone, type LaneId, type Move, type PoolSide,
 } from './dealModel'
 import { destinationText, perGameText, signedZ, statLine } from './analysis'
+import { playedInPeriod } from './scoreTrade'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useTM } from './context'
 import { FindDropdown, FindRow, RankStrip, SearchIcon } from './shared'
@@ -104,7 +105,7 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
   const otherValue = side === 'L' ? deal.poolR : deal.poolL
   const label = side === 'L' ? 'Team on the left' : 'Team on the right'
   const dragging = dnd.drag != null && !!moveOf(deal, dnd.drag.key)
-  const byZ = (a: ScoredPlayer, b: ScoredPlayer) => data.totalZ(b) - data.totalZ(a)
+  const byZ = (a: ScoredPlayer, b: ScoredPlayer) => (a.rank === 0 ? 1 : 0) - (b.rank === 0 ? 1 : 0) || data.totalZ(b) - data.totalZ(a)
 
   let rows: ScoredPlayer[] = []
   let head = ''
@@ -156,8 +157,14 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
           <div className="tm-rhead"><b className="tm-rht">{head}</b></div>
           {deal.dropAt === value && (
             <div className="tm-rdrop">
-              <p>Tick who {laneName(value)} drops to waivers.</p>
+              <p>Tick who {laneName(value)} drops to waivers. This list is {laneName(value)}'s roster.</p>
               <button type="button" onClick={() => setDeal(d => ({ ...d, dropAt: null }))}>Cancel</button>
+            </div>
+          )}
+          {value === FA && deal.faFor != null && (
+            <div className="tm-rdrop">
+              <p>Picking up for {laneName(deal.faFor)}.</p>
+              <button type="button" onClick={() => setDeal(d => ({ ...d, faFor: null }))}>Done</button>
             </div>
           )}
           {value === FA && (
@@ -172,12 +179,13 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
               const m = moveOf(deal, s.key)
               const on = !!m
               const drop = !on && deal.dropAt === value
+              const idle = !playedInPeriod(s.player)
               const z = data.totalZ(s)
-              const rank = data.rankOf(s.player)
+              const rank = idle ? null : data.rankOf(s.player)
               return (
                 <li
                   key={s.key}
-                  className={`tm-rr${on ? (m!.to === FA ? ' drop' : ' on') : ''}${dnd.drag?.key === s.key ? ' dragging' : ''}`}
+                  className={`tm-rr${on ? (m!.to === FA ? ' drop' : ' on') : ''}${idle ? ' idle' : ''}${dnd.drag?.key === s.key ? ' dragging' : ''}`}
                   draggable
                   onDragStart={e => dnd.start(s, e)}
                   onDragEnd={dnd.end}
@@ -197,8 +205,9 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
                         <div className="tm-rrt">
                           <b className="tm-rrname">{s.player.player_name}</b>
                           {s.player.injured && <em className="tm-rtag">Injured</em>}
+                          {idle && <em className="tm-rtag idle">0 GP</em>}
                         </div>
-                        <p className="tm-rrsub">{s.player.pro_team} · {s.player.positions.join('/')}{rank != null ? ` · #${rank}` : ''}</p>
+                        <p className="tm-rrsub">{s.player.pro_team} · {s.player.positions.join('/')}{rank != null ? ` · #${rank}` : idle ? ' · no games in this period' : ''}</p>
                         {on && <p className="tm-rrsub tm-rrdest">{destinationText(m!.to, laneName)}</p>}
                       </div>
                     </button>
@@ -213,7 +222,7 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
                     ))}
                     <div className={`tm-psc ${z >= 0 ? 'up' : 'down'}`}>
                       <i className="tm-psl">Z</i>
-                      <b className="tm-psv">{signedZ(z)}</b>
+                      <b className="tm-psv">{idle ? '–' : signedZ(z)}</b>
                     </div>
                   </div>
                 </li>
@@ -280,6 +289,7 @@ function DealCard({ dnd }: { dnd: Dnd }) {
         )}
       </div>
       {open && <div className="tm-fcatch" aria-hidden="true" onClick={() => setQuery('')} />}
+      {deal.faFor != null && <FaPickup />}
       {empty && <p className="tm-dempty">{dragging ? 'Drop him here to start the deal.' : 'Choose a team on either side and tick or drag its players here, or search any player.'}</p>}
       {lanes.length > 0 && (
         <div className="tm-lanes">
@@ -287,6 +297,29 @@ function DealCard({ dnd }: { dnd: Dnd }) {
         </div>
       )}
     </section>
+  )
+}
+
+/** Free-agent search that stays on the deal, so picking up does not replace the other team's roster. */
+function FaPickup() {
+  const { data, deal, setDeal, laneName } = useTM()
+  const [q, setQ] = useState('')
+  const pool = data.scored.filter(s => ownerLane(s.player) === FA && !moveOf(deal, s.key))
+  const rows = matchPlayers(pool, q, data.totalZ).slice(0, 8)
+  return (
+    <div className="tm-fapick">
+      <p className="tm-rhint">Picking up for {laneName(deal.faFor!)}. Tick a free agent; the other team's roster stays on its side.</p>
+      <label className="tm-rfa">
+        <SearchIcon size={14} />
+        <input type="search" aria-label="Find a free agent to pick up" placeholder="Find a free agent" value={q} onChange={e => setQ(e.target.value)} />
+      </label>
+      <ul className="tm-ckl">
+        {rows.map(s => (
+          <FindRow key={s.key} s={s} showOwner={false} onToggle={() => setDeal(d => tick(d, s.key, FA, { phone: false }))} />
+        ))}
+      </ul>
+      <button type="button" className="tm-link" onClick={() => setDeal(d => ({ ...d, faFor: null }))}>Done picking up</button>
+    </div>
   )
 }
 
@@ -298,6 +331,7 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
   const gets = deal.moves.filter(m => m.to === id && m.to != null)
   const change = isFa ? 0 : rosterChange(deal, id)
   const rosterSize = isFa ? 0 : data.scored.filter(s => s.player.status === 'ONTEAM' && s.player.team_id === id).length
+  const pickingHere = !isFa && deal.faFor === id
   const faCount = data.scored.filter(s => ownerLane(s.player) === FA).length
   const inPool = deal.poolL === id || deal.poolR === id
   const drag = dnd.drag
@@ -331,8 +365,10 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
             value={String(m.to)}
             onChange={e => setDeal(d => setDestination(d, m.key, Number(e.target.value)))}
           >
-            {options.map(t => <option key={t} value={t}>→ {t === FA ? 'Waivers' : laneName(t)}</option>)}
+            {options.map(t => <option key={t} value={t}>{m.from === FA ? `Picked up by ${laneName(t)}` : `→ ${t === FA ? 'Waivers' : laneName(t)}`}</option>)}
           </select>
+        ) : kind === 'send' && m.from === FA && m.to != null ? (
+          <span className="tm-dtag">Picked up by {laneName(m.to)}</span>
         ) : (
           <span className="tm-dtag">{m.to == null ? (m.from === FA ? 'Waits for a team' : 'Waits for another team') : destinationText(m.to, laneName)}</span>
         ))}
@@ -364,6 +400,8 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
         </button>
       </div>
       {!isFa && <RankStrip teamId={id} />}
+      {pickingHere && <p className="tm-rhint">Picking up a free agent for {laneName(id)}. Search below or open Free agents.</p>}
+      {deal.dropAt === id && <p className="tm-rhint">Choose a drop for {laneName(id)} from this team's roster list.</p>}
       <p className="tm-lab">{isFa ? 'Picked up' : 'Sends'}</p>
       <div>{sends.map(m => row(m, 'send'))}</div>
       {!sends.length && <p className="tm-none">{isFa ? 'Nobody picked up yet.' : 'Nobody yet.'}</p>}
@@ -373,12 +411,16 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
       {(change > 0 || change < 0) && (
         <div className="tm-foot">
           {change > 0 && (
-            <button type="button" className="tm-note over" onClick={() => setDeal(d => ({ ...(d.poolL !== id && d.poolR !== id ? setPool(d, d.poolL == null ? 'L' : 'R', id) : d), dropAt: id }))}>
+            <button type="button" className="tm-note over" onClick={() => setDeal(d => {
+              const shown = d.poolL === id || d.poolR === id
+              const side = d.poolL == null ? 'L' : d.poolR == null ? 'R' : (d.poolL === id ? 'L' : d.poolR === id ? 'R' : 'L')
+              return { ...(shown ? d : setPool(d, side, id)), dropAt: id, faFor: null }
+            })}>
               {change} over · Choose a drop
             </button>
           )}
           {change < 0 && (
-            <button type="button" className="tm-note short" onClick={() => setDeal(d => ({ ...(d.poolL !== FA && d.poolR !== FA ? setPool(d, d.poolR === id ? 'L' : 'R', FA) : d), faIn: true, faFor: id }))}>
+            <button type="button" className="tm-note short" onClick={() => setDeal(d => ({ ...d, faIn: true, faFor: id }))}>
               {-change} open · Pick up a free agent
             </button>
           )}

@@ -7,7 +7,8 @@ import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'
 import type { ScoredPlayer } from '../../components/rosterLab/rosterMath'
 import { FA, moveOf, ownerLane } from './dealModel'
 import { WEIGHTS_NOTE, useWeightsState } from './helpers'
-import { signedZ, statLine } from './analysis'
+import { noGamesLabel, signedZ, statLine } from './analysis'
+import { playedInPeriod } from './scoreTrade'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useTM } from './context'
 
@@ -159,7 +160,7 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
     ? m.to === FA ? `Dropped by ${laneName(m.from)}`
       : m.to == null ? (m.from === FA ? 'Waits for a team to pick him up' : 'Waits for another team')
         : `${m.from === FA ? 'Picked up by' : 'Goes to'} ${laneName(m.to)}`
-    : `${statLine(s.player)}${s.player.injured ? ' · Injured' : ''}`
+    : `${statLine(s.player)}${s.player.injured ? ' · Injured' : ''}${playedInPeriod(s.player) ? '' : ' · 0 GP'}`
   const ownerName = owner === FA ? 'Free agent' : laneName(owner)
   const ownerTag = <span className={`tm-own${owner === FA ? ' fa' : ''}`} title={ownerName}>{ownerName}</span>
   return (
@@ -181,8 +182,8 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
           {showOwner && phone && ownerTag}
         </span>
         {showOwner && !phone && ownerTag}
-        {rank != null && !phone && <span className="tm-rnk">#{rank}</span>}
-        <span className={`tm-z ${z >= 0 ? 'up' : 'down'}`}>Z {signedZ(z)}</span>
+        {rank != null && !phone && playedInPeriod(s.player) && <span className="tm-rnk">#{rank}</span>}
+        <span className={`tm-z ${!playedInPeriod(s.player) ? '' : z >= 0 ? 'up' : 'down'}`}>{playedInPeriod(s.player) ? `Z ${signedZ(z)}` : noGamesLabel(s.player)}</span>
       </button>
     </li>
   )

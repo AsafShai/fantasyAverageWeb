@@ -2,6 +2,7 @@ import type { Player } from '../../types/api'
 import { PERCENTAGE_CATEGORIES, getRawValue, type RankingCategory } from '../../utils/playerRankings'
 import { groupAverage, groupValue, type ScoredPlayer } from '../../components/rosterLab/rosterMath'
 import { FA, activeMoves, type Deal, type LaneId } from './dealModel'
+import { playedInPeriod } from './scoreTrade'
 
 /** Who counts on one team's roster, before and after the deal. Everyone counts unless unticked. */
 export interface TeamCounts {
@@ -53,6 +54,10 @@ export interface TeamImpact {
   avgZAfter: number | null
   /** The user unticked someone on this team. */
   changed: boolean
+  /** Players on the roster after the deal, including anyone with 0 GP. */
+  rosterAfter: number
+  /** How many over the inferred roster limit after the deal (0 when legal). */
+  overBy: number
 }
 
 const mean = (values: number[]) => (values.length ? values.reduce((s, v) => s + v, 0) / values.length : null)
@@ -78,8 +83,10 @@ export function teamImpact(opts: {
   mode: ImpactMode
   /** Total Z with the current weights. */
   totalZ: (s: ScoredPlayer) => number
+  /** League roster limit; defaults to the largest current roster. */
+  rosterLimit?: number
 }): TeamImpact {
-  const { teamId, deal, scored, byKey, counts, categories, reverseCategories, weights, mode, totalZ } = opts
+  const { teamId, deal, scored, byKey, counts, categories, reverseCategories, weights, mode, totalZ, rosterLimit } = opts
   const moves = activeMoves(deal)
   const roster = rosterOf(scored, teamId)
   const outKeys = new Set(moves.filter(m => m.from === teamId).map(m => m.key))
@@ -91,13 +98,14 @@ export function teamImpact(opts: {
   const off = new Set(counts.off)
   const afterOff = new Set(counts.afterOff)
   const afterOn = new Set(counts.afterOn)
-  const before = roster.filter(s => !off.has(s.key))
+  const idle = (s: ScoredPlayer) => !playedInPeriod(s.player)
+  const before = roster.filter(s => !off.has(s.key) && !idle(s))
   const held: HeldRow[] = [
-    ...joining.map(player => ({ player, joins: true, counted: !afterOff.has(player.key) })),
+    ...joining.map(player => ({ player, joins: true, counted: !idle(player) && !afterOff.has(player.key) })),
     ...roster.filter(s => !outKeys.has(s.key)).map(player => ({
       player,
       joins: false,
-      counted: off.has(player.key) ? afterOn.has(player.key) : !afterOff.has(player.key),
+      counted: !idle(player) && (off.has(player.key) ? afterOn.has(player.key) : !afterOff.has(player.key)),
     })),
   ]
   const after = held.filter(h => h.counted).map(h => h.player)
@@ -143,6 +151,31 @@ export function teamImpact(opts: {
     avgZBefore: mean(before.map(totalZ)),
     avgZAfter: mean(after.map(totalZ)),
     changed: counts.off.length + counts.afterOff.length + counts.afterOn.length > 0,
+    rosterAfter: roster.length - leaving.length + joining.length,
+    overBy: Math.max(0, (roster.length - leaving.length + joining.length) - (rosterLimit ?? roster.length)),
+  }
+}
+
+/** Inferred roster limit: the largest current roster in the league. */
+export function leagueRosterLimit(scored: ScoredPlayer[], teamIds: number[]): number {
+  const sizes = teamIds.map(id => rosterOf(scored, id).length)
+  return sizes.length ? Math.max(...sizes) : 0
+}
+
+/**
+ * Average-Z badge text that matches the two displayed (2-decimal) values.
+ * A rounded delta of 0.00 reads as even, never "up 0.00" / "down 0.00".
+ */
+export function avgZMove(before: number | null, after: number | null): { delta: number; text: string; tone: 'up' | 'down' | 'same' } {
+  if (before == null || after == null) return { delta: 0, text: 'Average Z even', tone: 'same' }
+  const shownBefore = Math.round(before * 100) / 100
+  const shownAfter = Math.round(after * 100) / 100
+  const delta = Math.round((shownAfter - shownBefore) * 100) / 100
+  if (delta === 0) return { delta: 0, text: 'Average Z even', tone: 'same' }
+  return {
+    delta,
+    text: `Average Z ${delta > 0 ? 'up' : 'down'} ${Math.abs(delta).toFixed(2)}`,
+    tone: delta > 0 ? 'up' : 'down',
   }
 }
 
@@ -172,9 +205,12 @@ export function statLine(player: Player): string {
 
 /** A per-game number in a category as the side lists show it. */
 export function perGameText(player: Player, cat: RankingCategory): string {
+  if (!playedInPeriod(player)) return '–'
   const value = getRawValue(player, cat, 'per_game')
   return PERCENTAGE_CATEGORIES.has(cat) ? (value * 100).toFixed(1) : value.toFixed(1)
 }
+
+export const noGamesLabel = (player: Player) => (playedInPeriod(player) ? '' : '0 GP')
 
 /** +1.23 / −0.40 / 0.00 */
 export function signedZ(z: number): string {

@@ -4,6 +4,7 @@ import {
   removeTeam, rosterChange, setDestination, swapTeam, tick, activeMoves, type LaneId, type Move, type PickContext,
 } from './dealModel'
 import { statLine } from './analysis'
+import { playedInPeriod } from './scoreTrade'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useTM } from './context'
 import { FindDropdown, FindRow, RankStrip, SearchIcon } from './shared'
@@ -29,8 +30,8 @@ export function PhoneBoard({ toolbar, analysis, share }: { toolbar: ReactNode; a
     const id = Number(v)
     if (id === FA) { setDeal(addFreeAgents); setPick({ at: FA, q: '' }) } else { setDeal(d => addTeam(d, id)); setPick({ at: id, q: '' }) }
   }
-  // A pick closes the list it came from, so the deal is in view again.
-  const toggle = (key: string, owner: LaneId) => { setDeal(d => tick(d, key, owner, { phone: true, pick })); setPick(null) }
+  // Keep the sheet open so several players can be ticked; Done closes it.
+  const toggle = (key: string, owner: LaneId) => { setDeal(d => tick(d, key, owner, { phone: true, pick })) }
   const searchOpen = pick?.at === 'ALL' && pick.q.trim().length > 0
   const matches = searchOpen ? matchPlayers(data.scored, pick!.q, data.totalZ) : []
 
@@ -141,7 +142,7 @@ function PhoneLane({ id, pick, setPick, toggle }: {
         {/* The destination sits under the stat line, so a long team name never squeezes the player. */}
         <span className="tm-who2">
           <b>{player.player_name}</b>
-          <i>{statLine(player)}</i>
+          <i>{statLine(player)}{playedInPeriod(player) ? '' : ' · 0 GP'}</i>
           <span className="tm-pdestrow">
             {m.to != null && options.length > 1 ? (
               <label className={`tm-pdest${m.to === FA ? ' drop' : ''}`}>
@@ -219,8 +220,8 @@ function PhoneLane({ id, pick, setPick, toggle }: {
         <b>{gets.length ? gets.join(', ') : isFa ? 'nobody' : 'nobody yet'}</b>
         {change > 0 && <button type="button" className="tm-note over" onClick={() => setPick({ at: id, q: '', drop: true })}>{change} over · Drop</button>}
         {change < 0 && (
-          <button type="button" className="tm-note short" onClick={() => { setDeal(addFreeAgents); setPick({ at: FA, q: '', dest: id }) }}>
-            {-change} open · Pick up
+          <button type="button" className="tm-note short" onClick={() => { setDeal(d => ({ ...addFreeAgents(d), faFor: id })); setPick({ at: FA, q: '', dest: id }) }}>
+            {-change} open · Pick up for {laneName(id)}
           </button>
         )}
       </div>
