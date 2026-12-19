@@ -141,13 +141,14 @@ describe('Trade Analyzer logic fixes', () => {
     const ranked = player(1, 1, 28)
     ranked.positions = ['SG', 'SF']
     ranked.pro_team = 'TOR'
-    expect(pickerLine(ranked, 12)).toBe('SG/SF · TOR · #12 · 28 GP')
+    expect(pickerLine(ranked, 12)).toBe('SG/SF · #12 · 28 GP')
+    expect(pickerLine(ranked, 281)).toBe('SG/SF · #281 · 28 GP')
     const idle = player(2, 1, 0)
     idle.positions = ['SG', 'SF']
     idle.pro_team = 'TOR'
     idle.has_data = false
-    expect(pickerLine(idle, 12)).toBe('SG/SF · TOR · 0 GP')
-    expect(pickerLine(idle, null)).toBe('SG/SF · TOR · 0 GP')
+    expect(pickerLine(idle, 12)).toBe('SG/SF · 0 GP')
+    expect(pickerLine(idle, null)).toBe('SG/SF · 0 GP')
     expect(pickerLine(idle, 0)).not.toMatch(/· ·/)
   })
 
