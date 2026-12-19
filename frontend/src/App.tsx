@@ -5,7 +5,7 @@ import GlobalLoadingBar from './components/GlobalLoadingBar'
 import LoadingSpinner from './components/LoadingSpinner'
 import ErrorBoundary from './components/ErrorBoundary'
 import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST, FF_ROSTER_LAB } from './config/featureFlags'
-import { FF_LEAGUE_ACTIVITY, FF_WITH_WITHOUT } from './config/featureFlags'
+import { FF_LEAGUE_ACTIVITY, FF_WITH_WITHOUT, FF_TRADE_MERGE } from './config/featureFlags'
 import { MyTeamProvider } from './context/MyTeamContext'
 
 const Today = lazy(() => import('./pages/Today'))
@@ -15,6 +15,7 @@ const TeamDetail = lazy(() => import('./pages/TeamDetail'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const Estimator = lazy(() => import('./pages/Estimator'))
 const Trade = lazy(() => import('./pages/Trade').then(m => ({ default: m.Trade })))
+const TradeMerge = lazy(() => import('./pages/TradeMerge/TradeMergePage'))
 const Players = lazy(() => import('./pages/Players'))
 const WithWithout = lazy(() => import('./pages/WithWithout'))
 const Injuries = lazy(() => import('./pages/Injuries'))
@@ -68,8 +69,11 @@ function App() {
               <Route path="team/:teamId" element={<TeamDetail />} />
               <Route path="analytics" element={<Analytics />} />
               <Route path="estimator" element={<Estimator />} />
-              <Route path="trade" element={<Trade />} />
-              {FF_ROSTER_LAB && <Route path="trade-effect" element={<TradeEffect />} />}
+              <Route path="trade" element={FF_TRADE_MERGE ? <TradeMerge /> : <Trade />} />
+              {/* The merged Trade Analyzer has Roster impact built in: the old page's address goes there. */}
+              {FF_TRADE_MERGE
+                ? <Route path="trade-effect" element={<Navigate to="/trade" replace />} />
+                : FF_ROSTER_LAB && <Route path="trade-effect" element={<TradeEffect />} />}
               <Route path="players" element={<Players />} />
               <Route path="injuries" element={<Injuries />} />
               <Route path="nba-teams" element={<NbaTeams />} />

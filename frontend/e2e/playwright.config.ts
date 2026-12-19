@@ -37,6 +37,8 @@ export default defineConfig({
       VITE_FF_SHARE_CARDS: 'true',
       VITE_FF_LEAGUE_ACTIVITY: 'true',
       VITE_FF_BOOM_OR_BUST: 'true',
+      // The existing Trade Analyzer specs cover today's pages; the merged page has unit tests.
+      VITE_FF_TRADE_MERGE: 'false',
     },
   },
 })

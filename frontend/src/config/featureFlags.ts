@@ -6,6 +6,10 @@ export const FF_PAST_SLATES = import.meta.env.VITE_FF_PAST_SLATES === 'true';
 export const FF_BOOM_OR_BUST = import.meta.env.VITE_FF_BOOM_OR_BUST === 'true';
 // Trade Roster Effect page (Tools menu): your roster before and after a trade, category by category.
 export const FF_ROSTER_LAB = import.meta.env.VITE_FF_ROSTER_LAB === 'true';
+// Merged Trade Analyzer: one page for any deal (two teams, three or more, free agents).
+// On, /trade renders the new page on desktop and phones, and the Trade Roster Effect
+// page (/trade-effect) and its menu links go away (it redirects to /trade).
+export const FF_TRADE_MERGE = import.meta.env.VITE_FF_TRADE_MERGE === 'true';
 export const FF_DRAFT_REPORT = import.meta.env.VITE_FF_DRAFT_REPORT === 'true';
 export const FF_DRAFT_PAGES = import.meta.env.VITE_FF_DRAFT_PAGES === 'true';
 export const FF_DRAFT_STEALS_BUSTS = import.meta.env.VITE_FF_DRAFT_STEALS_BUSTS === 'true';

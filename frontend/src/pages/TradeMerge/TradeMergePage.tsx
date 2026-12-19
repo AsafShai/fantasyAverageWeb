@@ -1,0 +1,222 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
+import type { Player, Team, TimePeriod } from '../../types/api'
+import { usePersistedState } from '../../hooks/usePersistedState'
+import { useMobileRedesign } from '../../mobile/flag'
+import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRankings'
+import LoadingSpinner from '../../components/LoadingSpinner'
+import ErrorMessage from '../../components/ErrorMessage'
+import { ShareCardButton } from '../../components/share/ShareCardButton'
+import { TradeShareCard } from '../../components/share/TradeShareCard'
+import { MultiTeamShareCard } from '../../components/share/MultiTeamShareCard'
+import { formatAsOf } from '../../components/share/shareCardFormat'
+import { buildTeamLedgers, playerMoveKey, type DealSide } from '../Trade/utils/multiTeam'
+import { tradeShareRows } from '../Trade/utils/tradeShare'
+import { EMPTY_DEAL, FA, activeMoves, dealFromStart, faInDeal, sanitizeDeal, type Deal, type DealStart, type LaneId } from './dealModel'
+import type { ImpactMode, TeamCounts } from './analysis'
+import { TradeMergeCtx, type Lens, type TradeMergeContext } from './context'
+import { useTradeMergeData } from './useTradeMergeData'
+import { DesktopWeights, PhoneWeights } from './shared'
+import { PERIODS } from './helpers'
+import { DesktopBoard } from './DesktopBoard'
+import { PhoneBoard } from './PhoneBoard'
+import { AnalysisTabs } from './AnalysisTabs'
+import '../../mobile/mobile.css'
+import './tradeMerge.css'
+
+const EVEN_WEIGHTS = Object.fromEntries(DEFAULT_CATEGORIES.map(cat => [cat, 1])) as Record<RankingCategory, number>
+const LENSES: Lens[] = ['players', 'compare', 'roster']
+const PERIOD_VALUES = PERIODS.map(p => p.value)
+
+/**
+ * The Trade Analyzer, one page for any deal: two teams, three or more, and
+ * free-agent pick-ups and drops. A generic tool: no "my team" side, and it
+ * starts empty. Replaces the old Trade Analyzer and Trade Roster Effect pages
+ * behind FF_TRADE_MERGE.
+ */
+export function TradeMergePage() {
+  const phone = useMobileRedesign()
+  const [savedPeriod, setTimePeriod] = usePersistedState<TimePeriod>('tradeMerge.period', 'season')
+  const timePeriod = PERIOD_VALUES.includes(savedPeriod) ? savedPeriod : 'season'
+  const [weights, setWeights] = usePersistedState<Record<RankingCategory, number>>('playerRankings.weights', EVEN_WEIGHTS)
+  const [storedDeal, setStoredDeal] = usePersistedState<Deal>('tradeMerge.deal', EMPTY_DEAL)
+  const deal = useMemo(() => sanitizeDeal(storedDeal), [storedDeal])
+  const [counts, setCounts] = usePersistedState<Record<string, TeamCounts>>('tradeMerge.counts', {})
+  const [savedLens, setLens] = usePersistedState<Lens>('tradeMerge.lens', 'players')
+  const lens = LENSES.includes(savedLens) ? savedLens : 'players'
+  const [mode, setMode] = usePersistedState<ImpactMode>('tradeMerge.mode', 'average')
+  const [focus, setFocus] = useState<number | null>(null)
+
+  // A deal handed over by another page ("Preview in Trade Analyzer", the player sheet) replaces what was here, once.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [start] = useState(() => (location.state as { tradePreset?: DealStart } | null)?.tradePreset ?? null)
+  useEffect(() => {
+    if (!start) return
+    setStoredDeal(dealFromStart(start))
+    setCounts({})
+    navigate(`${location.pathname}`, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start])
+
+  // Lets the site nav and the pinned toolbar stick (see tradeMerge.css).
+  useEffect(() => {
+    document.documentElement.classList.add('tm-sticky-ok')
+    return () => document.documentElement.classList.remove('tm-sticky-ok')
+  }, [])
+
+  const data = useTradeMergeData(timePeriod, null, weights)
+  const setDeal = useCallback((update: (d: Deal) => Deal) => setStoredDeal(d => update(sanitizeDeal(d))), [setStoredDeal])
+  const clear = useCallback(() => { setStoredDeal(EMPTY_DEAL); setCounts({}); setFocus(null) }, [setStoredDeal, setCounts])
+  const periodLabel = PERIODS.find(p => p.value === timePeriod)?.label ?? 'Season'
+
+  const ctx: TradeMergeContext = useMemo(() => ({
+    data,
+    phone,
+    deal,
+    setDeal,
+    timePeriod,
+    setTimePeriod,
+    customRange: null,
+    periodLabel,
+    weights,
+    setWeights,
+    counts,
+    setCounts,
+    lens,
+    setLens,
+    focus,
+    setFocus,
+    mode,
+    setMode,
+    laneName: (id: LaneId, asDestination = false) => (id === FA ? (asDestination ? 'Waivers' : 'Free agents') : data.teamName(id)),
+    playerOf: (key: string) => data.scoredByKey.get(key)?.player ?? data.playersByKey.get(key),
+    scoredOf: (key: string) => data.scoredByKey.get(key),
+    clear,
+  }), [data, phone, deal, setDeal, timePeriod, setTimePeriod, periodLabel, weights, setWeights, counts, setCounts, lens, setLens, focus, mode, setMode, clear])
+
+  if (data.isLoading) return <LoadingSpinner />
+  if (data.error != null) return <ErrorMessage message="Could not load the players." />
+
+  const share = <DealShare ctx={ctx} />
+  if (phone) {
+    const toolbar = (
+      <div className="tm-ptools">
+        <div className="mr-chips" role="group" aria-label="Period">
+          {PERIODS.map(p => (
+            <button key={p.value} type="button" className="mr-chip" aria-pressed={timePeriod === p.value} aria-label={p.value === 'season' ? 'Full season' : p.long} onClick={() => setTimePeriod(p.value)}>
+              {p.short}
+            </button>
+          ))}
+        </div>
+        <PhoneWeights />
+      </div>
+    )
+    return (
+      <TradeMergeCtx.Provider value={ctx}>
+        <div className="mr-root">
+          <PhoneBoard toolbar={toolbar} analysis={<AnalysisTabs />} />
+          <div className="tm-ph" style={{ paddingTop: 0 }}>{share}</div>
+        </div>
+      </TradeMergeCtx.Provider>
+    )
+  }
+
+  return (
+    <TradeMergeCtx.Provider value={ctx}>
+      <div className="tm-dk">
+        <div className="tm-wrap">
+          <header className="tm-head">
+            <h1 className="tm-title">Trade Analyzer</h1>
+            <p className="tm-subtitle">Build any deal: two teams, three or more, or a free-agent pick-up. See which categories each roster wins and loses.</p>
+          </header>
+          <div className="tm-tools">
+            <div className="tm-tl">
+              <div className="tm-seg" role="radiogroup" aria-label="Period">
+                {PERIODS.map(p => (
+                  <button key={p.value} type="button" role="radio" className="tm-segb" aria-checked={timePeriod === p.value} onClick={() => setTimePeriod(p.value)}>{p.label}</button>
+                ))}
+              </div>
+              <DesktopWeights />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {share}
+              <button type="button" className="tm-btn" aria-label="Clear the deal" onClick={clear}>Clear</button>
+            </div>
+          </div>
+          <DesktopBoard analysis={<AnalysisTabs />} />
+        </div>
+      </div>
+    </TradeMergeCtx.Provider>
+  )
+}
+
+/** Share builds the card on demand: two teams as today's trade card, anything bigger as the multi-team card. */
+function DealShare({ ctx }: { ctx: TradeMergeContext }) {
+  const { data, deal, laneName, playerOf, periodLabel, weights } = ctx
+  const moves = activeMoves(deal)
+  if (!moves.length) return null
+  const toPlayers = (keys: string[]) => keys.flatMap(k => { const p = playerOf(k); return p ? [p] : [] })
+  const sendsOf = (id: LaneId) => toPlayers(moves.filter(m => m.from === id).map(m => m.key))
+  const teamOf = (id: LaneId): Team => ({ team_id: id, team_name: laneName(id) })
+  const two = deal.teams.length === 2 && !faInDeal(deal)
+  const subtitle = (adjusted: boolean) => `${periodLabel} · per game, averaged per player · as of ${formatAsOf()}${adjusted ? ' · your weights' : ''}`
+  const sides: DealSide[] = [...deal.teams, ...(faInDeal(deal) ? [FA] : [])].map(id => ({ team: teamOf(id), players: sendsOf(id) }))
+  const destinationsMap: Record<string, number> = {}
+  for (const m of moves) {
+    const p = playerOf(m.key)
+    if (p) destinationsMap[playerMoveKey(m.from, p)] = m.to
+  }
+  const title = two ? `${laneName(deal.teams[0])} ⇄ ${laneName(deal.teams[1])}` : `${sides.length}-team trade`
+  const sharePlayers = (players: Player[], adjusted: boolean) => players.map(p => ({
+    name: p.player_name,
+    playerId: p.player_id,
+    value: (adjusted ? data.playerValue : data.equalPlayerValue)(p),
+  }))
+  return (
+    <ShareCardButton
+      title="Trade Analysis"
+      adjustedWeightsOption={data.weightsAdjusted}
+      contentKey={`${periodLabel}|${JSON.stringify(moves)}|${JSON.stringify(weights)}`}
+      renderCard={({ dark, adjustedWeights }) => {
+        if (two) {
+          const [a, b] = deal.teams
+          return (
+            <TradeShareCard
+              dark={dark}
+              title={title}
+              subtitle={subtitle(adjustedWeights)}
+              sides={[
+                { heading: `${laneName(a)} gets`, players: sharePlayers(sendsOf(b), adjustedWeights) },
+                { heading: `${laneName(b)} gets`, players: sharePlayers(sendsOf(a), adjustedWeights) },
+              ]}
+              rows={tradeShareRows(sendsOf(b), sendsOf(a), 'averages', data.tradeRanking)}
+              mode="averages"
+              highlightSide={null}
+              adjustedWeights={adjustedWeights}
+              weights={weights}
+            />
+          )
+        }
+        const ledgers = buildTeamLedgers(sides, destinationsMap, data.tradeRanking, 'averages', weights)
+        return (
+          <MultiTeamShareCard
+            dark={dark}
+            title={title}
+            subtitle={subtitle(adjustedWeights)}
+            ledgers={ledgers}
+            teams={sides.map(s => s.team)}
+            viewMode="averages"
+            tradeRanking={data.tradeRanking}
+            playerValue={adjustedWeights ? data.playerValue : data.equalPlayerValue}
+            myTeamId={null}
+            adjustedWeights={adjustedWeights}
+            weights={weights}
+          />
+        )
+      }}
+    />
+  )
+}
+
+export default TradeMergePage
