@@ -203,6 +203,17 @@ export function statLine(player: Player): string {
   return `${player.positions.join('/')} · ${pg('PTS')} PTS, ${pg('REB')} REB, ${pg('AST')} AST`
 }
 
+/** Picker and free-agent search subline: "SG/SF · TOR · #12 · 28 GP". Rank is omitted when it is unavailable. */
+export function pickerLine(player: Player, rank: number | null | undefined): string {
+  const parts: string[] = []
+  const pos = player.positions.filter(Boolean).join('/')
+  if (pos) parts.push(pos)
+  if (player.pro_team) parts.push(player.pro_team)
+  if (rank != null && rank > 0 && playedInPeriod(player)) parts.push(`#${rank}`)
+  parts.push(`${player.stats?.gp ?? 0} GP`)
+  return parts.join(' · ')
+}
+
 /** A per-game number in a category as the side lists show it. */
 export function perGameText(player: Player, cat: RankingCategory): string {
   if (!playedInPeriod(player)) return '–'

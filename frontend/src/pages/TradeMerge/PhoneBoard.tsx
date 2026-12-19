@@ -6,23 +6,26 @@ import {
 import { statLine } from './analysis'
 import { playedInPeriod } from './scoreTrade'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
+import { useMyTeam } from '../../context/MyTeamContext'
+import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../myTeam/display'
 import { useTM } from './context'
-import { FindDropdown, FindRow, RankStrip, SearchIcon } from './shared'
-import { matchPlayers, useLanes } from './helpers'
+import { FindDropdown, FindRow, RankStrip, SearchIcon, TeamLabel } from './shared'
+import { matchPlayers, orderDestinations, useLanes } from './helpers'
 
 /** Phone: one column, a search, each team card with its own "Add players … sends" list. */
 export function PhoneBoard({ toolbar, analysis, share }: { toolbar: ReactNode; analysis: ReactNode; share?: ReactNode }) {
   const { data, deal, setDeal, clear } = useTM()
+  const { myTeamId, isMyTeam } = useMyTeam()
   const lanes = useLanes()
   // One inline list open at a time: the search ('ALL'), a team's list, or the free agents.
   const [pick, setPick] = useState<(PickContext & { q: string }) | null>(null)
   const close = () => setPick(null)
-  const free = data.teams.filter(t => !deal.teams.includes(t.team_id))
+  const free = leadWithMyTeam(data.teams.filter(t => !deal.teams.includes(t.team_id)), myTeamId)
   const faIn = faShown(deal)
   const empty = !deal.teams.length && !faIn
   const slot = deal.teams.length + (faIn ? 1 : 0) < 2
   const partnerOptions = [
-    ...free.map(t => ({ value: String(t.team_id), label: t.team_name })),
+    ...free.map(t => ({ value: String(t.team_id), label: fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id)) })),
     ...(faIn ? [] : [{ value: String(FA), label: 'Free agents' }]),
   ]
   const onPartner = (v: string) => {
@@ -110,6 +113,7 @@ function PhoneLane({ id, pick, setPick, toggle }: {
   toggle: (key: string, owner: LaneId) => void
 }) {
   const { data, deal, setDeal, laneName, playerOf } = useTM()
+  const { myTeamId, isMyTeam } = useMyTeam()
   const isFa = id === FA
   const open = pick?.at === id
   const sends = deal.moves.filter(m => m.from === id)
@@ -129,12 +133,12 @@ function PhoneLane({ id, pick, setPick, toggle }: {
     hint = pick?.drop ? `Pick who ${laneName(id)} drops to waivers.`
       : to != null ? `They go to ${laneName(to)}.${deal.teams.length > 2 ? ' You can change it on the player.' : ''}` : 'They wait until another team joins.'
   }
-  const teamOptions = data.teams.filter(t => t.team_id === id || !deal.teams.includes(t.team_id))
+  const teamOptions = leadWithMyTeam(data.teams.filter(t => t.team_id === id || !deal.teams.includes(t.team_id)), myTeamId)
 
   const row = (m: Move) => {
     const player = playerOf(m.key)
     if (!player) return null
-    const options = destinations(deal, m.from)
+    const options = orderDestinations(destinations(deal, m.from), myTeamId)
     const label = m.to == null ? 'Waiting' : `→ ${m.to === FA ? 'Waivers' : laneName(m.to)}`
     return (
       <div key={m.key} className="tm-mv">
@@ -152,7 +156,7 @@ function PhoneLane({ id, pick, setPick, toggle }: {
                   value={String(m.to)}
                   onChange={e => setDeal(d => setDestination(d, m.key, Number(e.target.value)))}
                 >
-                  {options.map(t => <option key={t} value={t}>{t === FA ? 'Waivers (drop)' : laneName(t)}</option>)}
+                  {options.map(t => <option key={t} value={t}>{t === FA ? 'Waivers (drop)' : fantasyTeamOptionLabel(laneName(t), isMyTeam(t))}</option>)}
                 </select>
               </label>
             ) : <span className="tm-dtag">{label}</span>}
@@ -170,10 +174,10 @@ function PhoneLane({ id, pick, setPick, toggle }: {
           <><span className="tm-tname">Free agents</span><span className="tm-fatag">FA</span></>
         ) : (
           <label className="mr-select mr-native-select">
-            <span className="mr-select-label">{laneName(id)}</span>
+            <span className="mr-select-label"><TeamLabel id={id} name={laneName(id)} /></span>
             <span className="mr-caret" aria-hidden="true">▾</span>
             <select aria-label="Team" value={String(id)} onChange={e => setDeal(d => swapTeam(d, id, Number(e.target.value)))}>
-              {teamOptions.map(t => <option key={t.team_id} value={t.team_id}>{t.team_name}</option>)}
+              {teamOptions.map(t => <option key={t.team_id} value={t.team_id}>{fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id))}</option>)}
             </select>
           </label>
         )}

@@ -88,7 +88,9 @@ describe('Trade Analyzer (merged)', () => {
 
     expect(within(deal()).getByText('2 teams · 2 players traded')).toBeInTheDocument()
     expect(within(lane('Trust the process')).getByLabelText('Where Domantas Sabonis goes')).toHaveValue('2')
-    expect(within(lane('DORELIT')).getByText('← Trust the process')).toBeInTheDocument()
+    const sourcePill = within(lane('DORELIT')).getByText('← Trust the process')
+    expect(sourcePill).toHaveClass('tm-ftag')
+    expect(sourcePill).toHaveAttribute('title', 'From Trust the process')
     // Players is the default tab: today's Selected players table.
     expect(screen.getByRole('tab', { name: 'Players' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: 'By sender' })).toBeInTheDocument()
@@ -130,8 +132,19 @@ describe('Trade Analyzer (merged)', () => {
     expect(screen.getByText('3 of 3 count')).toBeInTheDocument()
     expect(screen.getByText('2 of 2 count')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Who counts on Trust the process/ }))
+    const roster = screen.getByRole('region', { name: 'Trade analysis' })
+    const grid = roster.querySelector('.tm-rgrid')
+    expect(grid).toBeTruthy()
+    expect(grid!.querySelector('.tm-tbl')).toBeTruthy()
+    expect(grid!.querySelector('.tm-cwp')).toBeTruthy()
+    expect([...grid!.children].map(el => el.className)).toEqual(['tm-rtable', 'tm-cwp'])
+    expect(screen.getByRole('columnheader', { name: 'After' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Change' })).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Josh Giddey counts before the deal' }))
     expect(screen.getByText('2 of 3 count')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Reset' })).toHaveLength(1)
+    expect(screen.getAllByText(/custom unticks/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/custom unticks · Reset/)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Reset' }))
     expect(screen.getByText('3 of 3 count')).toBeInTheDocument()
 
@@ -185,6 +198,7 @@ describe('Trade Analyzer (merged)', () => {
     await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
     expect(await screen.findByText('Idle Guard')).toBeInTheDocument()
     expect(screen.getAllByText('0 GP').length).toBeGreaterThan(0)
+    expect(within(screen.getByRole('complementary', { name: 'Left list' })).getByText('SF · BOS · 0 GP')).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Last 7' }))
     expect(await screen.findByText('Idle Guard')).toBeInTheDocument()
     expect(within(screen.getByRole('complementary', { name: 'Left list' })).getByText('4 players')).toBeInTheDocument()
@@ -198,6 +212,92 @@ describe('Trade Analyzer (merged)', () => {
     await user.click(screen.getAllByRole('button', { name: 'punt' })[0])
     await waitFor(() => expect(localStorage.getItem('fw:tradeMerge.weights')).toBeTruthy())
     expect(localStorage.getItem('fw:playerRankings.weights')).toBeNull()
+  })
+
+  it('shows position, NBA team, rank and GP in the team picker and free-agent search', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
+    const left = screen.getByRole('complementary', { name: 'Left list' })
+    expect(within(left).getAllByText(/SF · BOS · #\d+ · 10 GP/).length).toBeGreaterThan(0)
+    expect(within(left).queryByText(/PTS, /)).not.toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Team on the right'), String(-1))
+    await user.type(screen.getByLabelText('Find a free agent'), 'ziaire')
+    const fa = screen.getByRole('complementary', { name: 'Right list' })
+    expect(within(fa).getByText(/SF · BOS · #\d+ · 10 GP/)).toBeInTheDocument()
+    expect(within(fa).queryByText(/PTS, /)).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Search any player in the league to add'), 'tatum')
+    const searchRow = screen.getByRole('checkbox', { name: 'Add Jayson Tatum to the deal, from Trust the process' }).closest('li')
+    expect(searchRow).toHaveTextContent(/SF · BOS · #\d+ · 10 GP/)
+    expect(searchRow).not.toHaveTextContent(/PTS/)
+  })
+
+  it('keeps the injury tag on picker and search rows', async () => {
+    const hurt = { ...PLAYERS[0], injured: true }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.includes('/players')) return Response.json({ players: [hurt, ...PLAYERS.slice(1)], total_count: PLAYERS.length, page: 1, limit: 1200, has_more: false, categories: CATS })
+      if (url.includes('/teams')) return Response.json(TEAMS)
+      if (url.includes('/rankings')) return Response.json(RANKINGS)
+      if (url.includes('/league/summary')) return Response.json({ season_start: '2026-10-21', data_date: '2026-12-18' })
+      if (url.includes('/league/activity')) return Response.json({ teams: [], moves: [], pending_trades: [] })
+      return new Response('not found', { status: 404 })
+    }))
+    const user = userEvent.setup()
+    renderPage()
+    await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
+    const left = screen.getByRole('complementary', { name: 'Left list' })
+    expect(within(left).getByText('Injured')).toBeInTheDocument()
+    expect(within(left).getAllByText(/SF · BOS · #\d+ · 10 GP/).length).toBeGreaterThan(0)
+
+    await user.type(screen.getByLabelText('Search any player in the league to add'), 'tatum')
+    const searchRow = screen.getByRole('checkbox', { name: 'Add Jayson Tatum to the deal, from Trust the process' }).closest('li')
+    expect(searchRow).toHaveTextContent(/SF · BOS · #\d+ · 10 GP/)
+    expect(searchRow).toHaveTextContent('Injured')
+  })
+
+  it('keeps league team order and shows no My Team badge when none is chosen', async () => {
+    renderPage()
+    const left = await screen.findByLabelText('Team on the left')
+    expect([...left.querySelectorAll('option')].map(o => o.textContent)).toEqual([
+      'Choose a team...', 'Trust the process', 'DORELIT', "Khachapuri's", 'Free agents',
+    ])
+    expect(screen.queryByText('My Team')).not.toBeInTheDocument()
+  })
+
+  it('puts My team first in the pickers, deal lanes, and destinations, with a My Team badge', async () => {
+    localStorage.setItem('fw:myTeam.id', '2')
+    const user = userEvent.setup()
+    renderPage()
+    const left = await screen.findByLabelText('Team on the left')
+    expect([...left.querySelectorAll('option')].map(o => o.textContent)).toEqual([
+      'Choose a team...', 'DORELIT (My Team)', 'Trust the process', "Khachapuri's", 'Free agents',
+    ])
+
+    await user.selectOptions(left, '1')
+    await user.selectOptions(screen.getByLabelText('Team on the right'), '2')
+    await user.click(screen.getByRole('checkbox', { name: 'Send Domantas Sabonis' }))
+    await user.type(screen.getByLabelText('Search any player in the league to add'), 'maxey')
+    await user.click(screen.getByRole('checkbox', { name: "Add Tyrese Maxey to the deal, from Khachapuri's" }))
+
+    const lanes = within(deal()).getAllByRole('region')
+    expect(lanes.map(el => el.getAttribute('aria-label'))).toEqual(['DORELIT', 'Trust the process', "Khachapuri's"])
+    expect(within(lane('DORELIT')).getByText('My Team')).toBeInTheDocument()
+    expect(within(lane('Trust the process')).queryByText('My Team')).not.toBeInTheDocument()
+
+    const dest = within(lane('Trust the process')).getByLabelText('Where Domantas Sabonis goes')
+    expect([...dest.querySelectorAll('option')].map(o => o.textContent)).toEqual([
+      '→ DORELIT (My Team)', "→ Khachapuri's", '→ Waivers',
+    ])
+
+    await user.click(screen.getByRole('tab', { name: 'Roster impact' }))
+    const teamTabs = screen.getByRole('radiogroup', { name: 'Team' })
+    expect(within(teamTabs).getAllByRole('radio').map(el => el.textContent)).toEqual([
+      'DORELITMy Team', 'Trust the process', "Khachapuri's",
+    ])
+    expect(within(teamTabs).getByRole('radio', { name: /DORELIT/ })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('Clear starts over', async () => {
