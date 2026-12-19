@@ -168,15 +168,24 @@ function SideBySide() {
     const v = agg(list)[key]
     return viewMode === 'averages' && key === 'minutes' ? v.toFixed(1) : String(Math.round(v))
   }
-  const toolbar = (
-    <div className="tm-rh" style={phone ? { gap: 8 } : undefined}>
+  const valueControls = (
+    <>
+      <Seg label="Values" value={viewMode} options={[['averages', 'Per game'], ['totals', 'Totals']]} onChange={setViewMode} />
+      {phone
+        ? <button type="button" className="mr-chip" aria-pressed={context} onClick={() => setContext(c => !c)}>MIN &amp; GP</button>
+        : <button type="button" className="tm-chk" aria-pressed={context} onClick={() => setContext(c => !c)}><span className="tm-box" aria-hidden="true">✓</span>MIN &amp; GP</button>}
+    </>
+  )
+  // Phones: the team chips get their own row, so a long team name never crushes them.
+  const toolbar = phone ? (
+    <>
       {tabs}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: phone ? 1 : undefined }}>
-        <Seg label="Values" value={viewMode} options={[['averages', 'Per game'], ['totals', 'Totals']]} onChange={setViewMode} />
-        {phone
-          ? <button type="button" className="mr-chip" aria-pressed={context} onClick={() => setContext(c => !c)}>MIN &amp; GP</button>
-          : <button type="button" className="tm-chk" aria-pressed={context} onClick={() => setContext(c => !c)}><span className="tm-box" aria-hidden="true">✓</span>MIN &amp; GP</button>}
-      </div>
+      <div className="tm-pvals">{valueControls}</div>
+    </>
+  ) : (
+    <div className="tm-rh">
+      {tabs || <span />}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>{valueControls}</div>
     </div>
   )
   if (!gets.length && !gives.length) {

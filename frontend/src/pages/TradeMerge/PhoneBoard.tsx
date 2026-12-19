@@ -4,12 +4,13 @@ import {
   removeTeam, rosterChange, setDestination, swapTeam, tick, activeMoves, type LaneId, type Move, type PickContext,
 } from './dealModel'
 import { statLine } from './analysis'
+import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useTM } from './context'
 import { FindDropdown, FindRow, RankStrip, SearchIcon } from './shared'
 import { matchPlayers, useLanes } from './helpers'
 
 /** Phone: one column, a search, each team card with its own "Add players … sends" list. */
-export function PhoneBoard({ toolbar, analysis }: { toolbar: ReactNode; analysis: ReactNode }) {
+export function PhoneBoard({ toolbar, analysis, share }: { toolbar: ReactNode; analysis: ReactNode; share?: ReactNode }) {
   const { data, deal, setDeal, clear } = useTM()
   const lanes = useLanes()
   // One inline list open at a time: the search ('ALL'), a team's list, or the free agents.
@@ -28,7 +29,8 @@ export function PhoneBoard({ toolbar, analysis }: { toolbar: ReactNode; analysis
     const id = Number(v)
     if (id === FA) { setDeal(addFreeAgents); setPick({ at: FA, q: '' }) } else { setDeal(d => addTeam(d, id)); setPick({ at: id, q: '' }) }
   }
-  const toggle = (key: string, owner: LaneId) => setDeal(d => tick(d, key, owner, { phone: true, pick }))
+  // A pick closes the list it came from, so the deal is in view again.
+  const toggle = (key: string, owner: LaneId) => { setDeal(d => tick(d, key, owner, { phone: true, pick })); setPick(null) }
   const searchOpen = pick?.at === 'ALL' && pick.q.trim().length > 0
   const matches = searchOpen ? matchPlayers(data.scored, pick!.q, data.totalZ) : []
 
@@ -42,7 +44,10 @@ export function PhoneBoard({ toolbar, analysis }: { toolbar: ReactNode; analysis
       <section className="mr-card" aria-label="The deal">
         <div className="mr-card-head">
           <h2 className="mr-h2">The deal</h2>
-          {(!empty || deal.moves.length > 0) && <button type="button" className="mr-link" onClick={clear}>Clear</button>}
+          <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {share}
+            {(!empty || deal.moves.length > 0) && <button type="button" className="mr-link" onClick={clear}>Clear</button>}
+          </span>
         </div>
         <div className={`tm-fwrap${pick?.at === 'ALL' ? ' on' : ''}`}>
           <label className="tm-findbox">
@@ -113,7 +118,7 @@ function PhoneLane({ id, pick, setPick, toggle }: {
   const pool = data.scored.filter(s => ownerLane(s.player) === id)
   const matches = open ? matchPlayers(pool, pick!.q, data.totalZ) : []
   const limit = isFa ? 10 : 20
-  const placeholder = open && pick?.drop ? 'Pick who to drop...' : isFa ? 'Add free agents...' : `Add players ${laneName(id)} sends...`
+  const placeholder = open && pick?.drop ? 'Pick who to drop...' : isFa ? 'Add free agents...' : 'Add players to send...'
   let hint: string
   if (isFa) {
     const by = defaultDestination(deal.teams, FA, pick?.dest)
@@ -132,19 +137,26 @@ function PhoneLane({ id, pick, setPick, toggle }: {
     const label = m.to == null ? 'Waiting' : `→ ${m.to === FA ? 'Waivers' : laneName(m.to)}`
     return (
       <div key={m.key} className="tm-mv">
-        <span className="tm-who2"><b>{player.player_name}</b><i>{statLine(player)}</i></span>
-        {m.to != null && options.length > 1 ? (
-          <label className={`tm-pdest${m.to === FA ? ' drop' : ''}`}>
-            <span>{label}</span>
-            <select
-              aria-label={m.from === FA ? `Who picks up ${player.player_name}` : `Where ${player.player_name} goes`}
-              value={String(m.to)}
-              onChange={e => setDeal(d => setDestination(d, m.key, Number(e.target.value)))}
-            >
-              {options.map(t => <option key={t} value={t}>{t === FA ? 'Waivers (drop)' : laneName(t)}</option>)}
-            </select>
-          </label>
-        ) : <span className="tm-dtag">{label}</span>}
+        <PlayerHeadshot playerId={player.player_id} size={28} />
+        {/* The destination sits under the stat line, so a long team name never squeezes the player. */}
+        <span className="tm-who2">
+          <b>{player.player_name}</b>
+          <i>{statLine(player)}</i>
+          <span className="tm-pdestrow">
+            {m.to != null && options.length > 1 ? (
+              <label className={`tm-pdest${m.to === FA ? ' drop' : ''}`}>
+                <span>{label}</span>
+                <select
+                  aria-label={m.from === FA ? `Who picks up ${player.player_name}` : `Where ${player.player_name} goes`}
+                  value={String(m.to)}
+                  onChange={e => setDeal(d => setDestination(d, m.key, Number(e.target.value)))}
+                >
+                  {options.map(t => <option key={t} value={t}>{t === FA ? 'Waivers (drop)' : laneName(t)}</option>)}
+                </select>
+              </label>
+            ) : <span className="tm-dtag">{label}</span>}
+          </span>
+        </span>
         <button type="button" className="tm-x" aria-label={`Take ${player.player_name} out of the deal`} onClick={() => setDeal(d => removeMove(d, m.key))}>×</button>
       </div>
     )

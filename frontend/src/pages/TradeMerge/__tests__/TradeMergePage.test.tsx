@@ -106,6 +106,9 @@ describe('Trade Analyzer (merged)', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Send Domantas Sabonis' }))
     await user.type(screen.getByLabelText('Search any player in the league to add'), 'maxey')
     await user.click(screen.getByRole('checkbox', { name: "Add Tyrese Maxey to the deal, from Khachapuri's" }))
+    // A pick closes the list and clears the search, so the deal is in view again.
+    expect(screen.queryByRole('checkbox', { name: /Tyrese Maxey/ })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Search any player in the league to add')).toHaveValue('')
     expect(within(lane("Khachapuri's")).getByLabelText('Where Tyrese Maxey goes')).toHaveValue('1')
 
     await user.selectOptions(screen.getByLabelText('Team on the right'), String(-1))

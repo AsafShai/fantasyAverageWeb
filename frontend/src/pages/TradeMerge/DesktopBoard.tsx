@@ -6,6 +6,7 @@ import {
   removeMove, removeTeam, rosterChange, setDestination, setPool, sideDestination, tick, type DropZone, type LaneId, type Move, type PoolSide,
 } from './dealModel'
 import { destinationText, perGameText, signedZ, statLine } from './analysis'
+import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useTM } from './context'
 import { FindDropdown, FindRow, RankStrip, SearchIcon } from './shared'
 import { matchPlayers, useLanes } from './helpers'
@@ -191,15 +192,16 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
                       onClick={() => setDeal(d => tick(d, s.key, ownerLane(s.player), { phone: false }))}
                     >
                       <b className="tm-box" aria-hidden="true">✓</b>
+                      <PlayerHeadshot playerId={s.player.player_id} size={30} />
                       <div className="tm-rrn">
                         <div className="tm-rrt">
                           <b className="tm-rrname">{s.player.player_name}</b>
                           {s.player.injured && <em className="tm-rtag">Injured</em>}
                         </div>
                         <p className="tm-rrsub">{s.player.pro_team} · {s.player.positions.join('/')}{rank != null ? ` · #${rank}` : ''}</p>
+                        {on && <p className="tm-rrsub tm-rrdest">{destinationText(m!.to, laneName)}</p>}
                       </div>
                     </button>
-                    {on && <i className="tm-ptag">{destinationText(m!.to, laneName)}</i>}
                     <GripIcon />
                   </div>
                   <div className="tm-rstats">
@@ -270,7 +272,7 @@ function DealCard({ dnd }: { dnd: Dnd }) {
         </label>
         {open && (
           <FindDropdown
-            rows={shown.map(s => <FindRow key={s.key} s={s} showOwner onToggle={() => setDeal(d => tick(d, s.key, ownerLane(s.player), { phone: false }))} />)}
+            rows={shown.map(s => <FindRow key={s.key} s={s} showOwner onToggle={() => { setDeal(d => tick(d, s.key, ownerLane(s.player), { phone: false })); setQuery('') }} />)}
             more={matches.length > 8 ? `${matches.length - 8} more: type a name` : ''}
             empty="No player by that name."
             onClose={() => setQuery('')}
@@ -320,6 +322,7 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
         onDragStart={e => dnd.start({ key: m.key, owner }, e)}
         onDragEnd={dnd.end}
       >
+        <PlayerHeadshot playerId={player.player_id} size={32} />
         <span className="tm-who2"><b>{player.player_name}</b><span>{sub}</span></span>
         {kind === 'send' && (m.to != null && options.length > 1 ? (
           <select
