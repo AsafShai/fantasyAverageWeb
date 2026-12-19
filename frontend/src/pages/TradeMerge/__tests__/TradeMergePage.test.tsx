@@ -198,7 +198,7 @@ describe('Trade Analyzer (merged)', () => {
     await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
     expect(await screen.findByText('Idle Guard')).toBeInTheDocument()
     expect(screen.getAllByText('0 GP').length).toBeGreaterThan(0)
-    expect(within(screen.getByRole('complementary', { name: 'Left list' })).getByText('SF · BOS · 0 GP')).toBeInTheDocument()
+    expect(within(screen.getByRole('complementary', { name: 'Left list' })).getByText('SF · 0 GP')).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Last 7' }))
     expect(await screen.findByText('Idle Guard')).toBeInTheDocument()
     expect(within(screen.getByRole('complementary', { name: 'Left list' })).getByText('4 players')).toBeInTheDocument()
@@ -214,23 +214,24 @@ describe('Trade Analyzer (merged)', () => {
     expect(localStorage.getItem('fw:playerRankings.weights')).toBeNull()
   })
 
-  it('shows position, NBA team, rank and GP in the team picker and free-agent search', async () => {
+  it('shows position, rank and GP in the team picker and free-agent search', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
     const left = screen.getByRole('complementary', { name: 'Left list' })
-    expect(within(left).getAllByText(/SF · BOS · #\d+ · 10 GP/).length).toBeGreaterThan(0)
+    expect(within(left).getAllByText(/SF · #\d+ · 10 GP/).length).toBeGreaterThan(0)
     expect(within(left).queryByText(/PTS, /)).not.toBeInTheDocument()
+    expect(within(left).queryByText(/SF · BOS ·/)).not.toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Team on the right'), String(-1))
     await user.type(screen.getByLabelText('Find a free agent'), 'ziaire')
     const fa = screen.getByRole('complementary', { name: 'Right list' })
-    expect(within(fa).getByText(/SF · BOS · #\d+ · 10 GP/)).toBeInTheDocument()
+    expect(within(fa).getByText(/SF · #\d+ · 10 GP/)).toBeInTheDocument()
     expect(within(fa).queryByText(/PTS, /)).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Search any player in the league to add'), 'tatum')
     const searchRow = screen.getByRole('checkbox', { name: 'Add Jayson Tatum to the deal, from Trust the process' }).closest('li')
-    expect(searchRow).toHaveTextContent(/SF · BOS · #\d+ · 10 GP/)
+    expect(searchRow).toHaveTextContent(/SF · #\d+ · 10 GP/)
     expect(searchRow).not.toHaveTextContent(/PTS/)
   })
 
@@ -250,11 +251,11 @@ describe('Trade Analyzer (merged)', () => {
     await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
     const left = screen.getByRole('complementary', { name: 'Left list' })
     expect(within(left).getByText('Injured')).toBeInTheDocument()
-    expect(within(left).getAllByText(/SF · BOS · #\d+ · 10 GP/).length).toBeGreaterThan(0)
+    expect(within(left).getAllByText(/SF · #\d+ · 10 GP/).length).toBeGreaterThan(0)
 
     await user.type(screen.getByLabelText('Search any player in the league to add'), 'tatum')
     const searchRow = screen.getByRole('checkbox', { name: 'Add Jayson Tatum to the deal, from Trust the process' }).closest('li')
-    expect(searchRow).toHaveTextContent(/SF · BOS · #\d+ · 10 GP/)
+    expect(searchRow).toHaveTextContent(/SF · #\d+ · 10 GP/)
     expect(searchRow).toHaveTextContent('Injured')
   })
 
