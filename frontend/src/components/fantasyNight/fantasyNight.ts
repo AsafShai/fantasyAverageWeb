@@ -4,6 +4,7 @@ import { orderCategories } from '../../utils/statOrder'
 import { CATEGORY_LABELS, type ScoreExplanation } from '../../utils/playerRankings'
 import { explainGameLine, slateReferencePool } from '../boxScores/slateValues'
 import { fantasyLineupState, type FantasyLineupState } from '../boxScores/fantasyLineupMark'
+import { slateCategoryTotals, type SlateCategoryTotals } from '../boxScores/slateCategoryTotals'
 
 /** One fantasy category under a player's line: the stat, and its share of the Night Z. */
 export interface NightStatCell {
@@ -41,6 +42,7 @@ export interface NightTeamStat {
   z: number | null
   /** The category's weight in the Night Z: 0 when punted. */
   weight: number
+  lowerIsBetter: boolean
 }
 
 export interface NightTeam {
@@ -61,6 +63,7 @@ export interface NightTeam {
   benchAvg: number | null
   /** The starters' average a category at a time, in the board's order. */
   stats: NightTeamStat[]
+  starterTotals: SlateCategoryTotals | null
   starters: NightPlayer[]
   /** Bench and IR players who played: not in the average. */
   bench: NightPlayer[]
@@ -180,7 +183,7 @@ function teamResolver(teams: Team[]) {
 }
 
 /** The starters' mean Z in each category, before its weight. */
-function teamStats(starters: NightPlayer[], categories: string[], weights?: NightWeights): NightTeamStat[] {
+function teamStats(starters: NightPlayer[], categories: string[], reverseCategories: Set<string>, weights?: NightWeights): NightTeamStat[] {
   return categories.map((category, index) => {
     const scores = starters.flatMap(player => {
       const z = player.stats[index]?.z
@@ -191,6 +194,7 @@ function teamStats(starters: NightPlayer[], categories: string[], weights?: Nigh
       label: CATEGORY_LABELS[category] ?? category,
       z: scores.length === 0 ? null : scores.reduce((sum, z) => sum + z, 0) / scores.length,
       weight: weightOf(weights, category),
+      lowerIsBetter: reverseCategories.has(category),
     }
   })
 }
@@ -206,6 +210,7 @@ function teamStats(starters: NightPlayer[], categories: string[], weights?: Nigh
  */
 export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], teams: Team[], weights?: NightWeights): FantasyNightBoard {
   const categories = orderCategories(values.categories)
+  const reverseCategories = new Set(values.reverse_categories)
   const pool = slateReferencePool(values, seasonPlayers)
   const resolve = teamResolver(teams)
 
@@ -245,7 +250,8 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
       last: false,
       avg: mean(starters.map(p => p.z)),
       benchAvg: mean(bench.map(p => p.z)),
-      stats: teamStats(starters, categories, weights),
+      stats: teamStats(starters, categories, reverseCategories, weights),
+      starterTotals: slateCategoryTotals(starters.map(p => p.line.stats), categories),
       starters,
       bench,
     }

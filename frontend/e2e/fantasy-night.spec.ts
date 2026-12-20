@@ -8,7 +8,7 @@ import { mockApi } from './support/mockApi'
 // "Now" is 2026-10-19 (support/test.ts), so last night is Sunday, Oct 18.
 
 const NIGHT = '2026-10-18'
-const CATEGORIES = ['PTS', 'REB', 'FG%']
+const CATEGORIES = ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS']
 
 const TEAMS = [
   { team_id: 1, team_name: 'Fantasy One', abbrev: 'ONE' },
@@ -72,6 +72,15 @@ const seasonPlayer = (i: number) => {
   }
 }
 const PLAYERS = { players: Array.from({ length: 40 }, (_, i) => seasonPlayer(i)), total_count: 40, page: 1, limit: 1200, has_more: false }
+const RANKINGS = {
+  categories: CATEGORIES,
+  totals_rankings: [],
+  averages_rankings: [
+    { team: TEAMS[0], gp: 80, stats: { PTS: 20, 'FG%': .5 } },
+    { team: TEAMS[1], gp: 100, stats: { PTS: 12, 'FG%': .4 } },
+    { team: TEAMS[2], gp: 0, stats: { PTS: 0, 'FG%': 0 } },
+  ],
+}
 
 // A 1x1 transparent PNG.
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
@@ -95,6 +104,7 @@ test.beforeEach(async ({ page }) => {
     '/nba/scoreboard/values': values,
     '/players/': PLAYERS,
     '/teams/': TEAMS,
+    '/rankings': RANKINGS,
   })
 })
 
@@ -137,10 +147,111 @@ test('ranks last night by starters, keeps the bench apart, lists the teams that 
 
   // Every category under each player, with makes-attempts for shooting.
   const ace = one.getByTestId('night-player').filter({ hasText: 'Ace Starter' })
-  await expect(ace.getByTestId('night-stat')).toHaveCount(3)
+  await expect(ace.getByTestId('night-stat')).toHaveCount(8)
   await expect(ace.getByTestId('night-stat').first()).toContainText('FG%60%12-20')
   await expect(page.getByText('Free Agent')).toHaveCount(0)
   await expectNoHorizontalScroll(page)
+})
+
+test('starter totals and per-player averages only appear in the Avg Z breakdown', async ({ page }) => {
+  await page.goto(url(page))
+  const team = teamCards(page).filter({ has: page.getByRole('heading', { name: 'Fantasy One' }) })
+  const trigger = team.getByTestId('night-team-avg')
+  const dialog = page.getByRole('dialog', { name: 'Fantasy One' })
+  const summary = dialog.getByRole('region', { name: 'Fantasy One starter stats' })
+  await expect(page.getByTestId('night-starter-stat')).toHaveCount(0)
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  if (isMobile(page)) await trigger.tap()
+  else {
+    await trigger.press('Enter')
+    await expect(dialog).toBeFocused()
+  }
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+
+  const cells = summary.getByTestId('night-starter-stat')
+  const points = cells.filter({ has: page.getByText('PTS', { exact: true }) })
+  const rebounds = cells.filter({ has: page.getByText('REB', { exact: true }) })
+  const fieldGoals = cells.filter({ has: page.getByText('FG%', { exact: true }) })
+  const freeThrows = cells.filter({ has: page.getByText('FT%', { exact: true }) })
+  await expect(summary.getByRole('heading', { name: 'Starter total' })).toBeVisible()
+  await expect(points.locator('dd').first()).toHaveText('36')
+  await expect(fieldGoals.locator('dd').first()).toHaveText('46.7%')
+  await expect(fieldGoals.getByText('14-30')).toBeVisible()
+  await expect(freeThrows.locator('dd').first()).toHaveText('—')
+  const avgZ = await points.locator('dd').last().textContent()
+  expect(avgZ).toMatch(/Avg Z [+\-−\d]/)
+  const pointsFill = points.getByTestId('night-category-z-fill')
+  const reboundsFill = rebounds.getByTestId('night-category-z-fill')
+  await expect(pointsFill).toHaveClass(/bg-emerald-500/)
+  await expect(reboundsFill).toHaveClass(/bg-rose-500/)
+  await expect(pointsFill).toHaveAttribute('style', /left: 50%/)
+  await expect(reboundsFill).toHaveAttribute('style', /right: 50%/)
+  const pointsWidth = await pointsFill.evaluate(bar => Number.parseFloat(bar.style.width))
+  const reboundsWidth = await reboundsFill.evaluate(bar => Number.parseFloat(bar.style.width))
+  expect(pointsWidth).toBeGreaterThan(reboundsWidth)
+  expect(reboundsWidth).toBeGreaterThan(0)
+  await expect(freeThrows.getByTestId('night-category-z-fill')).toHaveCount(0)
+
+  await expect(cells).toHaveCount(8)
+  const rows = await cells.evaluateAll(items => new Set(items.map(item => item.getBoundingClientRect().top)).size)
+  expect(rows).toBe(2)
+
+  await summary.getByRole('button', { name: 'Average' }).click()
+  await expect(summary.getByRole('heading', { name: 'Starter average' })).toBeVisible()
+  await expect(points.getByText('18', { exact: true })).toBeVisible()
+  await expect(points.locator('dd').last()).toHaveText(avgZ!)
+  expect(await pointsFill.evaluate(bar => Number.parseFloat(bar.style.width))).toBe(pointsWidth)
+  await expect(fieldGoals.getByText('46.7%', { exact: true })).toBeVisible()
+  await expect(fieldGoals.getByText('14-30')).toHaveCount(0)
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('night-starter-stat')).toHaveCount(0)
+  if (!isMobile(page)) await expect(trigger).toBeFocused()
+  await teamCards(page).filter({ has: page.getByRole('heading', { name: 'Second Team' }) }).getByTestId('night-team-avg').click()
+  const second = page.getByRole('dialog', { name: 'Second Team' })
+  await expect(second.getByRole('button', { name: 'Total' }))
+    .toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+
+  await setStartersOnly(page, true)
+  await trigger.click()
+  await expect(points.getByText('18', { exact: true })).toBeVisible()
+  await expectNoHorizontalScroll(page)
+})
+
+test('starter averages compare against the league or the card’s own season averages', async ({ page }) => {
+  await page.goto(url(page))
+  const team = teamCards(page).filter({ has: page.getByRole('heading', { name: 'Fantasy One' }) })
+  const dialog = page.getByRole('dialog', { name: 'Fantasy One' })
+  const comparison = dialog.getByRole('region', { name: 'Fantasy One starter stats' })
+  const toggle = comparison.getByRole('group', { name: 'Color VS' })
+  await team.getByTestId('night-team-avg').click()
+  await expect(toggle).toHaveCount(0)
+  await comparison.getByRole('button', { name: 'Average' }).click()
+
+  const points = comparison.getByTestId('night-starter-stat').filter({ has: page.getByText('PTS', { exact: true }) })
+  const fieldGoals = comparison.getByTestId('night-starter-stat').filter({ has: page.getByText('FG%', { exact: true }) })
+  await expect(toggle.getByRole('button', { name: 'League avg' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(points.getByText('18', { exact: true })).toBeVisible()
+  await expect(points.locator('dd').filter({ hasText: 'League avg' })).toHaveText(/League avg\s*16/)
+  await expect(points.locator('dd').filter({ hasText: 'Team avg' })).toHaveText(/Team avg\s*20/)
+  await expect(points).toHaveAttribute('data-comparison', 'above')
+  await expect(fieldGoals.getByText('46.7%', { exact: true })).toBeVisible()
+  await expect(fieldGoals.locator('dd').filter({ hasText: 'League avg' })).toHaveText(/League avg\s*45\.0%/)
+  await expect(fieldGoals.locator('dd').filter({ hasText: 'Team avg' })).toHaveText(/Team avg\s*50\.0%/)
+  const leagueColor = await points.evaluate(cell => getComputedStyle(cell).backgroundColor)
+
+  await toggle.getByRole('button', { name: 'Team avg' }).click()
+  await expect(points).toHaveAttribute('data-comparison', 'below')
+  await expect(points).not.toHaveCSS('background-color', leagueColor)
+  await expect(points.getByTestId('night-category-z-fill')).toHaveClass(/bg-emerald-500/)
+  await expectNoHorizontalScroll(page)
+  await expect.poll(() => dialog.evaluate(panel => panel.scrollWidth <= panel.clientWidth)).toBe(true)
+
+  await comparison.getByRole('button', { name: 'Total' }).click()
+  await expect(toggle).toHaveCount(0)
+  await expect(comparison.getByText('League avg')).toHaveCount(0)
+  await expect(team.getByTestId('night-starter-stat')).toHaveCount(0)
 })
 
 test('Starters only and the team filter hide what they say, and stay after a reload', async ({ page }) => {

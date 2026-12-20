@@ -238,6 +238,7 @@ export default function FantasyNight() {
             team={team}
             startersOnly={startersOnly}
             mine={myTeamId != null && team.teamId === myTeamId}
+            live={inProgress}
           />
         ))}
         {idle.length > 0 && (

@@ -1,8 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import PlayerNameLink from '../PlayerNameLink'
+import { usePhoneViewport } from '../../mobile/flag'
+import { useGetRankingsQuery } from '../../store/api/fantasyApi'
 import { playerHeadshotUrl } from '../../utils/nbaImages'
 import { FANTASY_LINEUP_DOT_CLASS } from '../boxScores/fantasyLineupMark'
 import { BreakdownButton } from '../boxScores/ZScoreBreakdown'
+import { slateCategoryDisplay, type SlateStatsView } from '../boxScores/slateCategoryTotals'
+import { slateCategoryComparison, slateSeasonAverages, type SlateComparison, type SlateSeasonAverages } from '../boxScores/slateSeasonAverages'
 import {
   categoryTone,
   type CategoryTone,
@@ -16,6 +20,7 @@ import {
   type NightTeamStat,
   type NightTone,
 } from './fantasyNight'
+import './nightComparison.css'
 
 /** Tile wash, border and Z ink for each step of Night Z. */
 const NIGHT_TONE_CLASS: Record<NightTone, { tile: string; border: string; ink: string; swatch: string }> = {
@@ -181,11 +186,31 @@ function TeamBreakdownHeading({ team, nameId, heading = false }: { team: NightTe
   )
 }
 
+function categoryZBarScale(stats: readonly NightTeamStat[]): number {
+  return Math.max(1.5, ...stats.map(stat => Math.abs(stat.z ?? 0)))
+}
+
+/** A visual companion to the signed Avg Z; zero is at the center. */
+function CategoryZBar({ z, scale, muted = false }: { z: number; scale: number; muted?: boolean }) {
+  const positive = z > 0
+  const reach = Math.min(50, (Math.abs(z) / scale) * 50)
+  return (
+    <span className="relative mt-1 block h-1 overflow-hidden rounded-full bg-gray-200/80 dark:bg-gray-600/80" aria-hidden="true">
+      {reach > 0 && (
+        <span
+          data-testid="night-category-z-fill"
+          className={`absolute top-0 h-full rounded-full ${positive ? 'bg-emerald-500' : 'bg-rose-500'} ${muted ? 'opacity-50' : ''}`}
+          style={{ [positive ? 'left' : 'right']: '50%', width: `${reach}%` }}
+        />
+      )}
+      <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-gray-400/80 dark:bg-gray-300/70" />
+    </span>
+  )
+}
+
 function TeamStatTile({ stat, scale }: { stat: NightTeamStat; scale: number }) {
   const punted = stat.weight === 0
   const tone = CELL_CLASS[punted ? 'flat' : categoryTone(stat.z)]
-  const z = stat.z ?? 0
-  const reach = Math.min(50, (Math.abs(z) / scale) * 50)
   return (
     <li
       className={`min-w-0 rounded-lg px-2 py-1.5 text-center ${tone.wash} ${punted ? 'opacity-45' : ''}`.trim()}
@@ -194,22 +219,14 @@ function TeamStatTile({ stat, scale }: { stat: NightTeamStat; scale: number }) {
     >
       <div className="text-[11px] leading-4 font-semibold text-gray-600 dark:text-gray-300">{stat.label}</div>
       <div className={`text-[15px] leading-5 font-bold tabular-nums ${tone.ink}`}>{stat.z == null ? '—' : formatCategoryZ(stat.z)}</div>
-      <span className="relative mt-1 block h-1 overflow-hidden rounded-full bg-gray-200/80 dark:bg-gray-600/80" aria-hidden="true">
-        {stat.z != null && (
-          <span
-            className={`absolute top-0 h-full rounded-full ${punted ? 'bg-gray-400' : z >= 0 ? 'bg-emerald-500' : 'bg-rose-500'}`}
-            style={z >= 0 ? { left: '50%', width: `${reach}%` } : { right: '50%', width: `${reach}%` }}
-          />
-        )}
-        <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-gray-400/80 dark:bg-gray-300/70" />
-      </span>
+      <CategoryZBar z={stat.z ?? 0} scale={scale} />
     </li>
   )
 }
 
 /** The starters' average, a category at a time. */
 function TeamBreakdownBody({ team }: { team: NightTeam }) {
-  const scale = Math.max(1.5, ...team.stats.map(stat => Math.abs(stat.z ?? 0)))
+  const scale = categoryZBarScale(team.stats)
   const started = team.starters.length
   return (
     <div>
@@ -220,6 +237,157 @@ function TeamBreakdownBody({ team }: { team: NightTeam }) {
         {team.stats.map(stat => <TeamStatTile key={stat.category} stat={stat} scale={scale} />)}
       </ul>
     </div>
+  )
+}
+
+type NightComparison = { averages: SlateSeasonAverages; target: SlateComparison }
+
+function useNightComparison(team: NightTeam, requestedTarget: SlateComparison, enabled: boolean) {
+  const { data, isFetching } = useGetRankingsQuery({}, { skip: !enabled })
+  const averages = useMemo(
+    () => slateSeasonAverages(data, team.teamId, team.stats.map(stat => stat.category)),
+    [data, team.teamId, team.stats],
+  )
+  const hasTeamAverage = Object.keys(averages.team).length > 0
+  const target = requestedTarget === 'team' && !hasTeamAverage ? 'league' : requestedTarget
+  const status = !data && isFetching ? 'Loading season averages…'
+    : Object.keys(averages.league).length ? 'Season averages' : 'Season averages unavailable'
+  return { averages, target, status, hasTeamAverage }
+}
+
+function NightColorBy({ target, onChange, hasTeamAverage }: {
+  target: SlateComparison
+  onChange: (target: SlateComparison) => void
+  hasTeamAverage: boolean
+}) {
+  return (
+    <div role="group" aria-label="Color VS" className="flex shrink-0 items-center gap-2">
+      <span className="whitespace-nowrap text-xs font-medium text-gray-500 dark:text-gray-400">Color VS</span>
+      <div className="inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-950">
+        {(['league', 'team'] as const).map(option => (
+          <button key={option} type="button" aria-pressed={option === target} disabled={option === 'team' && !hasTeamAverage}
+            className={`min-h-8 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${
+              option === target ? 'bg-white shadow-sm dark:bg-gray-700' : ''
+            }`}
+            onClick={() => onChange(option)}
+          >
+            <span className={option === target ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}>
+              {option === 'league' ? 'League avg' : 'Team avg'}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function TeamStarterBreakdown({ team, live, view, setView, compareTo, setCompareTo }: {
+  team: NightTeam
+  live: boolean
+  view: SlateStatsView
+  setView: (view: SlateStatsView) => void
+  compareTo: SlateComparison
+  setCompareTo: (target: SlateComparison) => void
+}) {
+  const average = view === 'average'
+  const comparison = useNightComparison(team, compareTo, average)
+  if (!team.starterTotals) return <TeamBreakdownBody team={team} />
+  return (
+    <section aria-label={`${team.name} starter stats`} className="mt-2 border-t border-gray-200 pt-2.5 dark:border-gray-700">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div>
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+            {average ? 'Starter average' : 'Starter total'}{live ? ' so far' : ''}
+          </h3>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {team.starterTotals.players} {team.starterTotals.players === 1 ? 'starter' : 'starters'}
+            {average && ' · Per player'}
+          </p>
+        </div>
+        <div role="group" aria-label="Starter stats view" className="inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-950">
+          {(['total', 'average'] as const).map(option => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setView(option)}
+              aria-pressed={option === view}
+              className={`min-h-8 rounded-md px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-400 ${
+                option === view ? 'bg-white shadow-sm dark:bg-gray-700' : ''
+              }`}
+            >
+              <span className={option === view ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}>
+                {option === 'total' ? 'Total' : 'Average'}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {average && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-gray-500 dark:text-gray-400">{comparison.status}</p>
+          <NightColorBy target={comparison.target} onChange={setCompareTo} hasTeamAverage={comparison.hasTeamAverage} />
+        </div>
+      )}
+      <StarterStatGrid team={team} view={view} comparison={average ? comparison : undefined} />
+    </section>
+  )
+}
+
+function StarterStatGrid({ team, view, comparison }: { team: NightTeam; view: SlateStatsView; comparison?: NightComparison }) {
+  const totals = team.starterTotals
+  if (!totals) return null
+  const zScale = categoryZBarScale(team.stats)
+  return (
+    <dl
+      className="mt-2 grid gap-1 md:gap-1.5"
+      style={{ gridTemplateColumns: `repeat(${Math.min(4, team.stats.length)}, minmax(0, 1fr))` }}
+    >
+      {team.stats.map(stat => {
+        const value = slateCategoryDisplay(totals, stat.category, view)
+        const tone = CELL_CLASS[stat.weight === 0 ? 'flat' : categoryTone(stat.z)]
+        const compared = comparison && slateCategoryComparison(stat.category, value.main, comparison.averages, comparison.target)
+        const heat = compared?.comparison
+        const favorable = heat?.direction === (stat.lowerIsBetter ? 'below' : 'above')
+        return (
+          <div
+            key={stat.category}
+            className={`flex min-w-0 flex-col items-center rounded-md px-0.5 py-1 text-center ${compared ? 'night-season-stat' : tone.wash}`}
+            data-testid="night-starter-stat"
+            data-comparison={heat?.direction}
+            data-heat={heat ? (favorable ? 'good' : 'poor') : undefined}
+            style={heat ? { '--night-heat': `${6 + 26 * heat.strength}%` } as CSSProperties : undefined}
+          >
+            <dt className="text-[11px] leading-4 font-semibold text-gray-600 dark:text-gray-300">{stat.label}</dt>
+            <dd className="text-sm leading-5 font-bold tabular-nums text-gray-900 dark:text-gray-50">
+              <span>{value.main}</span>
+              {heat && (
+                <>
+                  <span className="ml-0.5 align-middle text-[9px]" aria-hidden="true">{heat.direction === 'above' ? '▲' : '▼'}</span>
+                  <span className="sr-only"> {heat.direction} {heat.target} season average</span>
+                </>
+              )}
+            </dd>
+            {value.sub && <dd className="text-[10px] leading-3 tabular-nums text-gray-500 dark:text-gray-400">{value.sub}</dd>}
+            {compared && (
+              <>
+                <dd className={`flex flex-wrap justify-center gap-x-1 text-[10px] leading-4 tabular-nums ${comparison?.target === 'league' ? 'font-semibold text-gray-800 dark:text-gray-100' : 'text-gray-600 dark:text-gray-300'}`}>
+                  <span>League avg</span>{' '}<strong>{compared.benchmarks.league}</strong>
+                </dd>
+                <dd className={`flex flex-wrap justify-center gap-x-1 text-[10px] leading-4 tabular-nums ${comparison?.target === 'team' ? 'font-semibold text-gray-800 dark:text-gray-100' : 'text-gray-600 dark:text-gray-300'}`}>
+                  <span>Team avg</span>{' '}<strong>{compared.benchmarks.team}</strong>
+                </dd>
+              </>
+            )}
+            <dd className={`mt-auto self-stretch px-1.5 pt-0.5 pb-0.5 text-[10px] leading-4 font-semibold tabular-nums ${tone.ink}`}
+              title={stat.weight === 0 ? `${stat.label} punted: not in the average Z` : undefined}
+            >
+              Avg Z {stat.z == null ? '—' : formatCategoryZ(stat.z)}
+              <CategoryZBar z={stat.z ?? 0} scale={zScale} muted={stat.weight === 0} />
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
   )
 }
 
@@ -241,7 +409,10 @@ function TileGrid({ players, label }: { players: NightPlayer[]; label: string })
  * One fantasy team's night: rank, starters' average, a tile per starter, and
  * the bench under a rule (left out when `startersOnly`).
  */
-export function FantasyNightTeamCard({ team, startersOnly, mine = false }: { team: NightTeam; startersOnly: boolean; mine?: boolean }) {
+export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = false }: { team: NightTeam; startersOnly: boolean; mine?: boolean; live?: boolean }) {
+  const phone = usePhoneViewport()
+  const [view, setView] = useState<SlateStatsView>('total')
+  const [compareTo, setCompareTo] = useState<SlateComparison>('league')
   const started = team.starters.length
   const benched = team.bench.length
   const rank = team.rank == null ? '–' : `${team.tied ? 'T' : ''}${team.rank}`
@@ -267,17 +438,22 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false }: { tea
           <div className="text-xs text-gray-500 dark:text-gray-400">{counts}</div>
         </div>
         <div className="flex shrink-0 flex-col items-end">
-          <div className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">Starters avg</div>
+          <div className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">Starters avg Z</div>
           {team.avg == null ? (
             <div className={`text-2xl leading-tight font-extrabold tabular-nums ${averageInk(team.avg)}`} data-testid="night-team-avg">—</div>
           ) : (
             <BreakdownButton
               title={team.name}
-              ariaLabel={`${team.name} starters average ${formatNightZ(team.avg)}, show the breakdown by category`}
+              ariaLabel={`${team.name} starters average Z ${formatNightZ(team.avg)}, show starter stats`}
               className="cursor-pointer rounded px-0.5 text-2xl leading-tight font-extrabold tabular-nums underline decoration-dotted decoration-gray-300 decoration-2 underline-offset-4 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:decoration-gray-600"
               testId="night-team-avg"
               heading={props => <TeamBreakdownHeading team={team} {...props} />}
-              body={() => <TeamBreakdownBody team={team} />}
+              sheetOnPhone={phone}
+              previewOnHover={false}
+              body={() => (
+                <TeamStarterBreakdown team={team} live={live} view={view} setView={setView}
+                  compareTo={compareTo} setCompareTo={setCompareTo} />
+              )}
             >
               {/* On a span: the mobile shell's `.mr-root button { color: inherit }` beats a colour on the button. */}
               <span className={averageInk(team.avg)}>{formatNightZ(team.avg)}</span>

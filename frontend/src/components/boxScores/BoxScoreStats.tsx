@@ -3,10 +3,8 @@ import type { BoxPlayerLine, SlatePlayerValue } from '../../types/boxScore'
 import { DEFAULT_CATEGORIES } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
 import { signedZ } from './linesOfTheNightFormat'
-import type { MySlateCategoryTotals } from './myPlayerGroups'
-import { slateComparisonHeat, type SlateComparison, type SlateSeasonAverages } from './slateSeasonAverages'
-
-export type SlateStatsView = 'average' | 'total'
+import { formatSlateCategoryValue, slateCategoryDisplay, type SlateCategoryTotals, type SlateStatsView } from './slateCategoryTotals'
+import { slateCategoryComparison, type SlateComparison, type SlateSeasonAverages } from './slateSeasonAverages'
 
 type StatLine = Pick<BoxPlayerLine, 'name' | 'min' | 'fg' | 'fg3' | 'ft' | 'pts' | 'reb' | 'ast' | 'stl' | 'blk'> & { usg?: string }
 type StatItem = {
@@ -29,18 +27,13 @@ function shootingPct(made: number, attempted: number): string | undefined {
   return `${((100 * made) / attempted).toFixed(1)}%`
 }
 
-function formatCategoryValue(cat: string, value: number): string {
-  if (cat.endsWith('%')) return `${(value * 100).toFixed(1)}%`
-  return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10)
-}
-
-function categoryItem(cat: string, value: string, shot?: ShootingPair, showShotLine = true): StatItem {
+function categoryItem(cat: string, value: string, shot?: ShootingPair): StatItem {
   const label = CATEGORY_SHOOTING_LABEL[cat] ?? cat
   if (!shot) return { label, main: value }
   return {
     label,
     main: shootingPct(shot.made, shot.att) ?? '—',
-    sub: showShotLine ? `${shot.made}-${shot.att}` : undefined,
+    sub: `${shot.made}-${shot.att}`,
   }
 }
 
@@ -63,7 +56,7 @@ function boxItems(line: StatLine, showUsage: boolean, scoredLine?: ScoredLine): 
       const box = counting[cat]
       const value = stats?.[cat]
       const shot = shooting[cat]
-      const item = categoryItem(cat, box != null && box !== '' ? String(box) : value != null ? formatCategoryValue(cat, value) : '—', shot)
+      const item = categoryItem(cat, box != null && box !== '' ? String(box) : formatSlateCategoryValue(cat, value), shot)
       const shotKeys = SHOOTING_STAT_KEYS[cat]
       // The box and slate poll separately. Don't paint a newer box stat with an older Z.
       const matches = shotKeys
@@ -139,27 +132,17 @@ export function PlayerStatGrid({ line, showUsage = false, scoredLine }: {
 }
 
 export function SlateTotalsStatGrid({ totals, view, seasonAverages, compareTo }: {
-  totals: MySlateCategoryTotals
+  totals: SlateCategoryTotals
   view: SlateStatsView
   seasonAverages?: SlateSeasonAverages
   compareTo: SlateComparison
 }) {
   const average = view === 'average'
-  const values = average ? totals.averages : totals.categories
   const items = DISPLAY_CATEGORIES.map((cat): StatItem => {
-    const value = values[cat]
-    const format = (stat: number | null | undefined) => stat == null ? '—' : formatCategoryValue(cat, stat)
-    const item = categoryItem(cat, format(value), totals.shooting[cat], !average)
+    const item = { label: CATEGORY_SHOOTING_LABEL[cat] ?? cat, ...slateCategoryDisplay(totals, cat, view) }
     if (!average || !seasonAverages) return item
 
-    const benchmarks = { league: format(seasonAverages.league[cat]), team: format(seasonAverages.team[cat]) }
-    // Compare at the displayed precision so visually equal values stay neutral.
-    const heat = slateComparisonHeat(cat, Number.parseFloat(item.main), Number.parseFloat(benchmarks[compareTo]))
-    return {
-      ...item,
-      benchmarks,
-      comparison: heat ? { ...heat, target: compareTo } : undefined,
-    }
+    return { ...item, ...slateCategoryComparison(cat, item.main, seasonAverages, compareTo) }
   })
   return (
     <StatGrid label={`${average ? 'Average' : 'Combined'} box line for my players this slate`} items={items} />
