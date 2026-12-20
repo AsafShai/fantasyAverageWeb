@@ -171,7 +171,7 @@ export interface MySlateCategoryTotals {
   players: number
   /** Aggregated value per league category (percentages as 0–1 ratios). */
   categories: Record<string, number>
-  /** Per-player means. Shooting percentages omit players without attempts. */
+  /** Per-player means for counting stats; combined shooting percentages (null without attempts). */
   averages: Record<string, number | null>
   /** Combined makes/attempts for percentage scoring categories (FG%, FT%, 3P%). */
   shooting: Partial<Record<keyof typeof SLATE_PCT_PARTS, { made: number; att: number }>>
@@ -186,8 +186,8 @@ export function mySlateCategoryTotals(
   if (!playerValues || categories.length === 0) return null
   const sums = Object.fromEntries(categories.filter(c => !(c in SLATE_PCT_PARTS)).map(c => [c, 0])) as Record<string, number>
   const parts = Object.fromEntries(
-    categories.filter(c => c in SLATE_PCT_PARTS).map(c => [c, { made: 0, att: 0, pctSum: 0, shooters: 0 }]),
-  ) as Record<string, { made: number; att: number; pctSum: number; shooters: number }>
+    categories.filter(c => c in SLATE_PCT_PARTS).map(c => [c, { made: 0, att: 0 }]),
+  ) as Record<string, { made: number; att: number }>
   let players = 0
   for (const row of appearances) {
     const line = playerValues.get(row.playerId)
@@ -198,15 +198,8 @@ export function mySlateCategoryTotals(
       const pair = SLATE_PCT_PARTS[cat]
       if (pair) {
         const [madeKey, attKey] = pair
-        const made = stats[madeKey] ?? 0
-        const att = stats[attKey] ?? 0
-        const part = parts[cat]
-        part.made += made
-        part.att += att
-        if (att > 0) {
-          part.pctSum += made / att
-          part.shooters += 1
-        }
+        parts[cat].made += stats[madeKey] ?? 0
+        parts[cat].att += stats[attKey] ?? 0
       } else {
         sums[cat] = (sums[cat] ?? 0) + (stats[cat] ?? 0)
       }
@@ -218,9 +211,11 @@ export function mySlateCategoryTotals(
     Object.entries(sums).map(([cat, total]) => [cat, total / players]),
   )
   const shooting: MySlateCategoryTotals['shooting'] = {}
-  for (const [cat, { made, att, pctSum, shooters }] of Object.entries(parts)) {
-    out[cat] = att > 0 ? made / att : 0
-    averages[cat] = shooters > 0 ? pctSum / shooters : null
+  for (const [cat, { made, att }] of Object.entries(parts)) {
+    // Dividing both makes and attempts by the player count leaves the same ratio.
+    const percentage = att > 0 ? made / att : null
+    out[cat] = percentage ?? 0
+    averages[cat] = percentage
     shooting[cat] = { made, att }
   }
   return { players, categories: out, averages, shooting }
