@@ -3,13 +3,12 @@ import {
   FA, addFreeAgents, addTeam, dealSummary, defaultDestination, destinations, faShown, ownerLane, removeFreeAgents, removeMove,
   removeTeam, rosterChange, setDestination, swapTeam, tick, activeMoves, type LaneId, type Move, type PickContext,
 } from './dealModel'
-import { statLine } from './analysis'
-import { playedInPeriod } from './scoreTrade'
+import { infoLine } from './analysis'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../myTeam/display'
 import { useTM } from './context'
-import { FindDropdown, FindRow, RankStrip, SearchIcon, TeamLabel } from './shared'
+import { FindDropdown, FindRow, RankStrip, SearchIcon, StatTiles, TeamLabel } from './shared'
 import { matchPlayers, orderDestinations, useLanes } from './helpers'
 
 /** Phone: one column, a search, each team card with its own "Add players … sends" list. */
@@ -112,7 +111,7 @@ function PhoneLane({ id, pick, setPick, toggle }: {
   setPick: (p: (PickContext & { q: string }) | null) => void
   toggle: (key: string, owner: LaneId) => void
 }) {
-  const { data, deal, setDeal, laneName, playerOf } = useTM()
+  const { data, deal, setDeal, laneName, playerOf, scoredOf } = useTM()
   const { myTeamId, isMyTeam } = useMyTeam()
   const isFa = id === FA
   const open = pick?.at === id
@@ -143,26 +142,27 @@ function PhoneLane({ id, pick, setPick, toggle }: {
     return (
       <div key={m.key} className="tm-mv">
         <PlayerHeadshot playerId={player.player_id} size={28} />
-        {/* The destination sits under the stat line, so a long team name never squeezes the player. */}
         <span className="tm-who2">
           <b>{player.player_name}</b>
-          <i>{statLine(player)}{playedInPeriod(player) ? '' : ' · 0 GP'}</i>
-          <span className="tm-pdestrow">
-            {m.to != null && options.length > 1 ? (
-              <label className={`tm-pdest${m.to === FA ? ' drop' : ''}`}>
-                <span>{label}</span>
-                <select
-                  aria-label={m.from === FA ? `Who picks up ${player.player_name}` : `Where ${player.player_name} goes`}
-                  value={String(m.to)}
-                  onChange={e => setDeal(d => setDestination(d, m.key, Number(e.target.value)))}
-                >
-                  {options.map(t => <option key={t} value={t}>{t === FA ? 'Waivers (drop)' : fantasyTeamOptionLabel(laneName(t), isMyTeam(t))}</option>)}
-                </select>
-              </label>
-            ) : <span className="tm-dtag">{label}</span>}
-          </span>
+          <i>{infoLine(player)}</i>
         </span>
         <button type="button" className="tm-x" aria-label={`Take ${player.player_name} out of the deal`} onClick={() => setDeal(d => removeMove(d, m.key))}>×</button>
+        {/* Full-width lines under the player: his stat tiles, then where he goes. */}
+        {scoredOf(m.key) && <StatTiles s={scoredOf(m.key)!} compact className="tm-pmvtiles" />}
+        <span className="tm-pdestrow">
+          {m.to != null && options.length > 1 ? (
+            <label className={`tm-pdest${m.to === FA ? ' drop' : ''}`}>
+              <span>{label}</span>
+              <select
+                aria-label={m.from === FA ? `Who picks up ${player.player_name}` : `Where ${player.player_name} goes`}
+                value={String(m.to)}
+                onChange={e => setDeal(d => setDestination(d, m.key, Number(e.target.value)))}
+              >
+                {options.map(t => <option key={t} value={t}>{t === FA ? 'Waivers (drop)' : fantasyTeamOptionLabel(laneName(t), isMyTeam(t))}</option>)}
+              </select>
+            </label>
+          ) : <span className="tm-dtag">{label}</span>}
+        </span>
       </div>
     )
   }

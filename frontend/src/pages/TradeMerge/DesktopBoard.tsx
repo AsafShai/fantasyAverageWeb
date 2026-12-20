@@ -1,17 +1,16 @@
 import { useRef, useState, type DragEvent } from 'react'
-import { CATEGORY_LABELS } from '../../utils/playerRankings'
 import type { ScoredPlayer } from '../../components/rosterLab/rosterMath'
 import {
   FA, dealDropTarget, dealSummary, defaultDestination, destinations, dropOn, faShown, moveOf, ownerLane, removeFreeAgents,
   removeMove, removeTeam, rosterChange, setDestination, setPool, sideDestination, tick, type DropZone, type LaneId, type Move, type PoolSide,
 } from './dealModel'
-import { destinationText, perGameText, pickerLine, signedZ, statLine } from './analysis'
+import { destinationText, infoLine } from './analysis'
 import { playedInPeriod } from './scoreTrade'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../myTeam/display'
 import { useTM } from './context'
-import { FindDropdown, FindRow, RankStrip, SearchIcon, TeamLabel } from './shared'
+import { FindDropdown, FindRow, RankStrip, SearchIcon, StatTiles, TeamLabel } from './shared'
 import { matchPlayers, orderDestinations, useLanes } from './helpers'
 
 const GripIcon = () => (
@@ -101,7 +100,7 @@ type Dnd = {
 
 /** One side list: "Choose a team..." and that team's roster, or the free agents. */
 function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
-  const { data, deal, setDeal, laneName, weights } = useTM()
+  const { data, deal, setDeal, laneName } = useTM()
   const { myTeamId, isMyTeam } = useMyTeam()
   const [faQuery, setFaQuery] = useState('')
   const value = side === 'L' ? deal.poolL : deal.poolR
@@ -183,7 +182,6 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
               const on = !!m
               const drop = !on && deal.dropAt === value
               const idle = !playedInPeriod(s.player)
-              const z = data.totalZ(s)
               const rank = idle ? null : data.rankOf(s.player)
               return (
                 <li
@@ -203,31 +201,20 @@ function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
                       onClick={() => setDeal(d => tick(d, s.key, ownerLane(s.player), { phone: false }))}
                     >
                       <b className="tm-box" aria-hidden="true">✓</b>
-                      <PlayerHeadshot playerId={s.player.player_id} size={30} />
+                      <PlayerHeadshot playerId={s.player.player_id} size={44} />
                       <div className="tm-rrn">
                         <div className="tm-rrt">
                           <b className="tm-rrname">{s.player.player_name}</b>
                           {s.player.injured && <em className="tm-rtag">Injured</em>}
                           {idle && <em className="tm-rtag idle">0 GP</em>}
                         </div>
-                        <p className="tm-rrsub">{pickerLine(s.player, rank)}</p>
+                        <p className="tm-rrsub">{infoLine(s.player, rank)}</p>
                         {on && <p className="tm-rrsub tm-rrdest">{destinationText(m!.to, laneName)}</p>}
                       </div>
                     </button>
                     <GripIcon />
                   </div>
-                  <div className="tm-rstats">
-                    {data.categories.map(c => (
-                      <div key={c} className={`tm-psc${(weights[c] ?? 1) === 0 ? ' off' : ''}`}>
-                        <i className="tm-psl">{CATEGORY_LABELS[c] ?? c}</i>
-                        <b className="tm-psv">{perGameText(s.player, c)}</b>
-                      </div>
-                    ))}
-                    <div className={`tm-psc ${z >= 0 ? 'up' : 'down'}`}>
-                      <i className="tm-psl">Z</i>
-                      <b className="tm-psv">{idle ? '–' : signedZ(z)}</b>
-                    </div>
-                  </div>
+                  <StatTiles s={s} className="tm-rtiles" />
                 </li>
               )
             })}
@@ -328,7 +315,7 @@ function FaPickup() {
 
 /** One team's card in the deal (or the Free agents card): ranks, Sends, Gets, over-full and open-spot notes. */
 function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
-  const { data, deal, setDeal, laneName, playerOf } = useTM()
+  const { data, deal, setDeal, laneName, playerOf, scoredOf } = useTM()
   const { myTeamId, isMyTeam } = useMyTeam()
   const isFa = id === FA
   const sends = deal.moves.filter(m => m.from === id)
@@ -351,7 +338,9 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
     if (!player) return null
     const options = orderDestinations(destinations(deal, m.from), myTeamId)
     const owner = m.from
-    const sub = `${statLine(player)}`
+    const scored = scoredOf(m.key)
+    const rank = scored && playedInPeriod(player) ? (data.rankOf(player) ?? (scored.rank > 0 ? scored.rank : null)) : null
+    const sub = infoLine(player, rank)
     return (
       <div
         key={`${kind}-${m.key}`}
@@ -378,6 +367,7 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
         ))}
         {kind === 'get' && <span className="tm-ftag" title={`From ${laneName(m.from)}`}>← {laneName(m.from)}</span>}
         <button type="button" className="tm-x" aria-label={`Take ${player.player_name} out of the deal`} onClick={() => setDeal(d => removeMove(d, m.key))}>×</button>
+        {scored && <StatTiles s={scored} className="tm-mvtiles" />}
       </div>
     )
   }
