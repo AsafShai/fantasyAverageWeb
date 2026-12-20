@@ -252,10 +252,11 @@ class DBService:
         return cls._instance
 
     async def _get_pool(self) -> Optional[asyncpg.Pool]:
-        if not settings.database_url:
+        url = settings.active_database_url
+        if not url:
             return None
         if self._pool is None:
-            if not _database_host_allowed(settings.database_url):
+            if not _database_host_allowed(url):
                 return None
             options: dict[str, Any] = {}
             if settings.db_read_only:
@@ -264,7 +265,7 @@ class DBService:
                 options["server_settings"] = {"default_transaction_read_only": "on"}
             try:
                 self._pool = await asyncpg.create_pool(
-                    settings.database_url,
+                    url,
                     min_size=1,
                     max_size=5,
                     init=_init_connection,
@@ -1046,9 +1047,9 @@ class DBService:
 
     @_bumps(data_generation.INJURIES)
     async def upsert_injury_status(self, record: InjuryRecord) -> bool:
-        """True once written (or with no database configured); False when the
+        """True once written (or with the database off); False when the
         write failed, so a queued change can be kept for the next attempt."""
-        if not settings.database_url:
+        if not settings.active_database_url:
             return True
         pool = await self._get_pool()
         if pool is None:
@@ -1075,8 +1076,8 @@ class DBService:
 
     @_bumps(data_generation.INJURIES)
     async def delete_injury_status(self, team: str, player: str) -> bool:
-        """True once deleted (or with no database configured); False on failure."""
-        if not settings.database_url:
+        """True once deleted (or with the database off); False on failure."""
+        if not settings.active_database_url:
             return True
         pool = await self._get_pool()
         if pool is None:

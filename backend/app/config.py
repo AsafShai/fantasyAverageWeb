@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     season_end: Optional[date] = Field(default=None, alias="SEASON_END")
     cors_origins: str = Field(default="http://localhost:5173", alias="CORS_ORIGINS")
     database_url: Optional[str] = Field(default=None, alias="DATABASE_URL")
+    # Allow PostgreSQL access unless explicitly disabled.
+    db_enabled: bool = Field(default=True, alias="DB_ENABLED")
     # Master switch for everything that runs on a timer or warms up in the
     # background at startup (injury poll, estimator, model nightly, NBA players
     # refresh, ADP snapshots, league activity warm-up). Off, none of them start
@@ -86,6 +88,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.cors_origins.split(",")]
+
+    @property
+    def active_database_url(self) -> Optional[str]:
+        return self.database_url if self.db_enabled else None
 
     @property
     def db_allowed_hosts_list(self) -> List[str]:

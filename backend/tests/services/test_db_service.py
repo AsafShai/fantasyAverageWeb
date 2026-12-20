@@ -806,6 +806,7 @@ class TestDbWakeLog:
         from app.services.db_service import DBService
         create = AsyncMock(return_value=object())
         monkeypatch.setattr(self.module.asyncpg, "create_pool", create)
+        monkeypatch.setattr(self.module.settings, "db_enabled", True)
         monkeypatch.setattr(self.module.settings, "database_url", "postgresql://x")
         svc = DBService()
         monkeypatch.setattr(svc, "_pool", None)
@@ -814,8 +815,7 @@ class TestDbWakeLog:
 
 
 class TestPoolGuards:
-    """DB_READ_ONLY and DB_ALLOWED_HOSTS shape the one pool every query goes
-    through; unset (production) the pool is created exactly as before."""
+    """Every query uses the same pool, subject to the database guards."""
 
     @pytest.fixture
     def create_pool(self, monkeypatch):
@@ -823,6 +823,7 @@ class TestPoolGuards:
         created = AsyncMock(return_value=object())
         monkeypatch.setattr(mod.asyncpg, "create_pool", created)
         monkeypatch.setattr(mod, "_refused_host", None)
+        monkeypatch.setattr(mod.settings, "db_enabled", True)
         monkeypatch.setattr(mod.settings, "database_url",
                             "postgresql://u:p@ep-staging-123.c-2.eu-central-1.aws.neon.tech/db?sslmode=require")
         monkeypatch.setattr(mod.settings, "db_read_only", False)
@@ -830,7 +831,23 @@ class TestPoolGuards:
         return created
 
     @pytest.mark.asyncio
-    async def test_defaults_create_the_pool_unchanged(self, db_service, create_pool):
+    async def test_disabled_never_connects_with_a_url(self, db_service, create_pool, monkeypatch):
+        from app.services import db_service as mod
+        monkeypatch.setattr(mod.settings, "db_enabled", False)
+        assert await db_service._get_pool() is None
+        assert await db_service.delete_injury_status("Boston Celtics", "Test Player") is True
+        create_pool.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_disabled_does_not_use_an_existing_pool(self, db_service, create_pool, monkeypatch):
+        from app.services import db_service as mod
+        assert await db_service._get_pool() is not None
+        monkeypatch.setattr(mod.settings, "db_enabled", False)
+        assert await db_service._get_pool() is None
+        create_pool.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_enabled_creates_the_pool_without_additional_guards(self, db_service, create_pool):
         assert await db_service._get_pool() is not None
         kwargs = create_pool.await_args.kwargs
         assert "server_settings" not in kwargs
