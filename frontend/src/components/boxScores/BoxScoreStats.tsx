@@ -77,7 +77,7 @@ function categoryZHeat(z: number | undefined) {
   }
 }
 
-function StatGrid({ items, label }: { items: StatItem[]; label: string }) {
+function StatGrid({ items, label, compareTo }: { items: StatItem[]; label: string; compareTo?: SlateComparison }) {
   return (
     <div role="group" aria-label={label}>
       <dl className="bxs-stat-grid">
@@ -111,8 +111,8 @@ function StatGrid({ items, label }: { items: StatItem[]; label: string }) {
               {sub && <dd className="bxs-stat-note">{sub}</dd>}
               {benchmarks && (
                 <>
-                  <dd className="bxs-stat-benchmark"><span>League avg</span>{' '}<strong>{benchmarks.league}</strong></dd>
-                  <dd className="bxs-stat-benchmark"><span>My avg</span>{' '}<strong>{benchmarks.team}</strong></dd>
+                  <dd className="bxs-stat-benchmark" data-selected={compareTo === 'league'}><span>League avg</span>{' '}<strong>{benchmarks.league}</strong></dd>
+                  <dd className="bxs-stat-benchmark" data-selected={compareTo === 'team'}><span>My avg</span>{' '}<strong>{benchmarks.team}</strong></dd>
                 </>
               )}
             </div>
@@ -145,6 +145,6 @@ export function SlateTotalsStatGrid({ totals, view, seasonAverages, compareTo }:
     return { ...item, ...slateCategoryComparison(cat, item.main, seasonAverages, compareTo) }
   })
   return (
-    <StatGrid label={`${average ? 'Average' : 'Combined'} box line for my players this slate`} items={items} />
+    <StatGrid label={`${average ? 'Average' : 'Combined'} box line for my players this slate`} items={items} compareTo={compareTo} />
   )
 }

@@ -370,10 +370,10 @@ function StarterStatGrid({ team, view, comparison }: { team: NightTeam; view: Sl
             {value.sub && <dd className="text-[10px] leading-3 tabular-nums text-gray-500 dark:text-gray-400">{value.sub}</dd>}
             {compared && (
               <>
-                <dd className={`flex flex-wrap justify-center gap-x-1 text-[10px] leading-4 tabular-nums ${comparison?.target === 'league' ? 'font-semibold text-gray-800 dark:text-gray-100' : 'text-gray-600 dark:text-gray-300'}`}>
+                <dd className={`flex flex-wrap justify-center gap-x-1 leading-4 tabular-nums ${comparison?.target === 'league' ? 'text-[10px] font-semibold text-gray-800 dark:text-gray-100' : 'text-[9px] text-gray-600 dark:text-gray-300'}`}>
                   <span>League avg</span>{' '}<strong>{compared.benchmarks.league}</strong>
                 </dd>
-                <dd className={`flex flex-wrap justify-center gap-x-1 text-[10px] leading-4 tabular-nums ${comparison?.target === 'team' ? 'font-semibold text-gray-800 dark:text-gray-100' : 'text-gray-600 dark:text-gray-300'}`}>
+                <dd className={`flex flex-wrap justify-center gap-x-1 leading-4 tabular-nums ${comparison?.target === 'team' ? 'text-[10px] font-semibold text-gray-800 dark:text-gray-100' : 'text-[9px] text-gray-600 dark:text-gray-300'}`}>
                   <span>Team avg</span>{' '}<strong>{compared.benchmarks.team}</strong>
                 </dd>
               </>
