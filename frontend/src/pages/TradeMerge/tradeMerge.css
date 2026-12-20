@@ -494,3 +494,51 @@ html.tm-sticky-ok, html.tm-sticky-ok body { overflow-x: clip; }
 /* The Z tile carries a sign, so it gets a touch less type to stay inside its tile. */
 .tm-tiles.compact .tm-tile:last-child b { font-size: 11px; letter-spacing: -.4px; }
 @media (max-width: 370px) { .tm-tiles.compact .tm-tile:last-child b { font-size: 10px; } }
+
+/* Phone tile strip, sized from measurements: every value keeps at least ~4px of room.
+   The Z tile gets a wider column (sign and two decimals); gaps and the nested side padding
+   are trimmed so the strip has more width; values step down on narrower screens. */
+.tm-tiles.compact { grid-template-columns: repeat(8, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 2px; }
+.tm-tiles.compact .tm-tile { padding: 3px 0; }
+.tm-tiles.compact .tm-tile b { font-size: 11.5px; letter-spacing: -.2px; }
+.tm-tiles.compact .tm-tile:last-child b { font-size: 11.5px; letter-spacing: -.2px; }
+.tm-ph .tm-team { padding-left: 10px; padding-right: 10px; }
+.tm-ph .tm-ck { padding-left: 8px; padding-right: 8px; }
+@media (max-width: 379px) {
+  .tm-tiles.compact .tm-tile b, .tm-tiles.compact .tm-tile:last-child b { font-size: 10.5px; letter-spacing: -.25px; }
+  .tm-tiles.compact .tm-tile i { font-size: 8.5px; }
+}
+
+/* Desktop tiles follow the width of their strip: the text scales between 10–14px (values)
+   and 9–11px (labels) so every value keeps a few pixels of room, whatever the column width.
+   The Z tile gets a slightly wider column for its sign. */
+.tm-dk .tm-tiles { container-type: inline-size; grid-template-columns: repeat(8, minmax(0, 1fr)) minmax(0, 1.3fr); }
+.tm-dk .tm-tile b { font-size: clamp(10px, calc(5.2cqi - 3px), 14px); }
+.tm-dk .tm-tile i { font-size: clamp(9px, calc(4cqi - 2px), 11px); }
+
+/* Mid-size desktops: narrower side lists sooner, so the deal never gets squeezed. */
+@media (max-width: 1440px) {
+  .tm-dk .tm-cols3 { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr) minmax(280px, 360px); gap: 16px; }
+}
+@media (max-width: 1180px) {
+  .tm-dk .tm-cols3 { grid-template-columns: minmax(250px, 290px) minmax(0, 1fr) minmax(250px, 290px); gap: 12px; }
+  .tm-dk .tm-mvtiles { padding-left: 0; }
+}
+@media (max-width: 900px) {
+  .tm-dk .tm-cols3 { grid-template-columns: 1fr; }
+}
+
+/* Fit from measured glyph widths: a 4-character value is about 2.43 × font size wide. */
+.tm-dk .tm-tile b { font-size: clamp(10px, calc(4.4cqi - 2.5px), 14px); }
+
+/* Below 1180px three columns leave the side lists too narrow for 9 tiles: the deal spans
+   the width on top and the two side lists sit side by side under it. */
+@media (max-width: 1180px) and (min-width: 901px) {
+  .tm-dk .tm-cols3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid mid" "left right"; gap: 16px; }
+  .tm-dk .tm-cols3 > .tm-pool:first-child { grid-area: left; }
+  .tm-dk .tm-cols3 > .tm-mid { grid-area: mid; }
+  .tm-dk .tm-cols3 > .tm-pool:last-child { grid-area: right; }
+  .tm-dk .tm-mvtiles { padding-left: 42px; }
+}
+/* The side lists' second line wraps rather than cutting off MIN and GP on narrower columns. */
+.tm-dk .tm-rrsub { white-space: normal; }
