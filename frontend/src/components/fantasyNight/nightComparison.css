@@ -1,0 +1,18 @@
+.night-season-stat {
+  --night-stat-base: var(--color-gray-100);
+  --night-stat-good: var(--color-emerald-500);
+  --night-stat-poor: var(--color-rose-500);
+  background-color: var(--night-stat-base);
+}
+
+.dark .night-season-stat {
+  --night-stat-base: var(--color-gray-800);
+}
+
+.night-season-stat[data-heat="good"] {
+  background-color: color-mix(in srgb, var(--night-stat-good) var(--night-heat), var(--night-stat-base));
+}
+
+.night-season-stat[data-heat="poor"] {
+  background-color: color-mix(in srgb, var(--night-stat-poor) var(--night-heat), var(--night-stat-base));
+}

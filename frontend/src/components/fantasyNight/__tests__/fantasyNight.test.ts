@@ -107,9 +107,26 @@ describe('buildFantasyNight', () => {
     expect(one.benchAvg).toBe(1)
   })
 
+  it('combines only starters, weighting shooting percentages by attempts in both views', () => {
+    const board = buildFantasyNight(slate([
+      line('a', { MIN: 30, PTS: 11, FGM: 1, FGA: 1, FTM: 0, FTA: 0 }),
+      line('b', { MIN: 30, PTS: 24, FGM: 4, FGA: 9, FTM: 0, FTA: 0 }),
+      line('bench', { MIN: 30, PTS: 40, FGM: 10, FGA: 10, FTM: 8, FTA: 8 }, { started: false }),
+      line('dnp', { MIN: 0, PTS: 0 }),
+    ], ['PTS', 'FG%', 'FT%']), SEASON, TEAMS, { PTS: 0 })
+
+    expect(board.teams[0].starterTotals).toEqual({
+      players: 2,
+      categories: { PTS: 35, 'FG%': 0.5, 'FT%': 0 },
+      averages: { PTS: 17.5, 'FG%': 0.5, 'FT%': null },
+      shooting: { 'FG%': { made: 5, att: 10 }, 'FT%': { made: 0, att: 0 } },
+    })
+  })
+
   it('puts a team whose only players were on the bench last, unranked', () => {
     const benchOnly = night.teams[3]
     expect(benchOnly.starters).toEqual([])
+    expect(benchOnly.starterTotals).toBeNull()
     expect(benchOnly.bench.map(p => [p.line.player_id, p.z, p.lineup])).toEqual([['g', 3, 'bench']])
   })
 
@@ -211,8 +228,8 @@ describe('category weights', () => {
       line('g', { MIN: 30, PTS: 30, REB: 6 }, { ...four, started: false }),
     ], ['PTS', 'REB']), season, TEAMS, { PTS: 0, REB: 1.5 })
     expect(board.teams[0].stats).toEqual([
-      { category: 'REB', label: 'REB', z: 1, weight: 1.5 },
-      { category: 'PTS', label: 'PTS', z: 2, weight: 0 },
+      { category: 'REB', label: 'REB', z: 1, weight: 1.5, lowerIsBetter: false },
+      { category: 'PTS', label: 'PTS', z: 2, weight: 0, lowerIsBetter: false },
     ])
     // No starter: nothing to average.
     expect(board.teams[1].stats.map(stat => stat.z)).toEqual([null, null])

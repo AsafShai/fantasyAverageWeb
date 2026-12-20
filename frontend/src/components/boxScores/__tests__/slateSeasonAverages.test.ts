@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LeagueRankings, RankingStats } from '../../../types/api'
-import { slateComparisonHeat, slateSeasonAverages } from '../slateSeasonAverages'
+import { slateCategoryComparison, slateComparisonHeat, slateSeasonAverages } from '../slateSeasonAverages'
 
 function row(teamId: number, stats: Partial<RankingStats>): RankingStats {
   return {
@@ -37,6 +37,24 @@ describe('slateSeasonAverages', () => {
     expect(league.PTS).toBe(16)
     expect(league.BLK).toBeUndefined()
     expect(team).toEqual({})
+  })
+
+  it('can use a slate’s configured scoring categories instead of the default eight', () => {
+    const averages = slateSeasonAverages({
+      ...rankings,
+      categories: ['TO'],
+      averages_rankings: [row(1, { gp: 40, stats: { TO: 2 } }), row(2, { gp: 80, stats: { TO: 3 } })],
+    }, 2, ['TO'])
+    expect(averages).toEqual({ league: { TO: 2.5 }, team: { TO: 3 } })
+  })
+})
+
+describe('slateCategoryComparison', () => {
+  it('shows both benchmarks and does not color ties at the displayed precision or missing baselines', () => {
+    const averages = { league: { 'FG%': .4799 }, team: {} }
+    const expected = { benchmarks: { league: '48.0%', team: '—' }, comparison: undefined }
+    expect(slateCategoryComparison('FG%', '48.0%', averages, 'league')).toEqual(expected)
+    expect(slateCategoryComparison('FG%', '46.0%', averages, 'team')).toEqual(expected)
   })
 })
 

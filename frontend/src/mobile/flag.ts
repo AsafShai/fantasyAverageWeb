@@ -77,6 +77,11 @@ function isPhoneWidth(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(MOBILE_QUERY).matches
 }
 
+/** Responsive components that use the phone breakpoint regardless of shell. */
+export function usePhoneViewport(): boolean {
+  return useSyncExternalStore(subscribe, isPhoneWidth, () => false)
+}
+
 /**
  * The one gate pages and the shell use: redesign flag on AND phone width.
  * Re-renders when the window crosses 768px or the override changes.
