@@ -34,13 +34,13 @@ function formatCategoryValue(cat: string, value: number): string {
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 10) / 10)
 }
 
-function categoryItem(cat: string, value: string, shot?: ShootingPair): StatItem {
+function categoryItem(cat: string, value: string, shot?: ShootingPair, showShotLine = true): StatItem {
   const label = CATEGORY_SHOOTING_LABEL[cat] ?? cat
   if (!shot) return { label, main: value }
   return {
     label,
     main: shootingPct(shot.made, shot.att) ?? '—',
-    sub: `${shot.made}-${shot.att}`,
+    sub: showShotLine ? `${shot.made}-${shot.att}` : undefined,
   }
 }
 
@@ -149,7 +149,7 @@ export function SlateTotalsStatGrid({ totals, view, seasonAverages, compareTo }:
   const items = DISPLAY_CATEGORIES.map((cat): StatItem => {
     const value = values[cat]
     const format = (stat: number | null | undefined) => stat == null ? '—' : formatCategoryValue(cat, stat)
-    const item = categoryItem(cat, format(value), average ? undefined : totals.shooting[cat])
+    const item = categoryItem(cat, format(value), totals.shooting[cat], !average)
     if (!average || !seasonAverages) return item
 
     const benchmarks = { league: format(seasonAverages.league[cat]), team: format(seasonAverages.team[cat]) }

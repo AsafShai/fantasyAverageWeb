@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { PlayerStatGrid } from '../BoxScoreStats'
+import { PlayerStatGrid, SlateTotalsStatGrid } from '../BoxScoreStats'
 
 it('colors each scored category on a fixed scale and leaves unavailable or stale stats neutral', () => {
   const line = {
@@ -34,4 +34,26 @@ it('colors each scored category on a fixed scale and leaves unavailable or stale
   expect(tile('FG')).toHaveAttribute('data-z-heat', 'above')
   expect(tile('FG')).toHaveAttribute('title', 'FG Z-score +1.00')
   expect(tile('3PM')).toHaveAttribute('data-z-heat', 'above')
+})
+
+it('rounds combined shooting percentages the same way in Total and Average', () => {
+  const totals = {
+    players: 4,
+    categories: { PTS: 100, 'FG%': 41 / 80, 'FT%': 0 },
+    averages: { PTS: 25, 'FG%': 41 / 80, 'FT%': null },
+    shooting: { 'FG%': { made: 41, att: 80 }, 'FT%': { made: 0, att: 0 } },
+  }
+  const { rerender } = render(<SlateTotalsStatGrid totals={totals} view="total" compareTo="league" />)
+  const stat = (name: string) => screen.getByText(name, { selector: 'dt', exact: true }).parentElement!
+  const value = (name: string) => stat(name).querySelector('.bxs-stat-value')
+  expect(value('FG')).toHaveTextContent('51.3%')
+  expect(stat('FG')).toHaveTextContent('41-80')
+  expect(value('FT')).toHaveTextContent('—')
+  expect(value('PTS')).toHaveTextContent('100')
+
+  rerender(<SlateTotalsStatGrid totals={totals} view="average" compareTo="league" />)
+  expect(value('FG')).toHaveTextContent('51.3%')
+  expect(stat('FG')).not.toHaveTextContent('41-80')
+  expect(value('FT')).toHaveTextContent('—')
+  expect(value('PTS')).toHaveTextContent('25')
 })
