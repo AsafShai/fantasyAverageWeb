@@ -437,3 +437,108 @@ html.tm-sticky-ok, html.tm-sticky-ok body { overflow-x: clip; }
 .tm-ph .tm-pdestrow { display: flex; margin-top: 4px; min-width: 0; }
 .tm-ph .tm-pdestrow .tm-pdest { max-width: 100%; }
 .tm-rrdest { color: var(--tm-blue6); font-weight: 600; }
+
+/* ── Stat tiles coloured by Z (desktop side lists and deal rows; phone lists and deal rows) ── */
+.tm-tiles { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.tm-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; border-radius: 6px; padding: 4px 2px; background: var(--tm-soft); color: var(--tm-t8); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.tm-tile i { font-style: normal; font-size: 11px; font-weight: 600; opacity: .85; }
+.tm-tile b { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.tm-tile.off { background: var(--tm-soft); color: var(--tm-t4); }
+.tm-tile.off b { text-decoration: line-through; font-weight: 600; }
+.tm-tile.plain { color: var(--tm-t5); }
+
+/* Desktop: a wider page, 500px side lists. */
+.tm-dk .tm-wrap { max-width: 1880px; padding-left: 24px; padding-right: 24px; }
+.tm-dk .tm-cols3 { grid-template-columns: minmax(360px, 500px) minmax(560px, 1fr) minmax(360px, 500px); gap: 20px; }
+@media (max-width: 1280px) {
+  .tm-dk .tm-cols3 { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr) minmax(300px, 380px); gap: 14px; }
+}
+@media (max-width: 900px) {
+  .tm-dk .tm-cols3 { grid-template-columns: 1fr; }
+}
+
+/* Desktop side lists: bigger rows. */
+.tm-dk .tm-rr { padding: 12px 14px; }
+.tm-dk .tm-rr1 { gap: 10px; }
+.tm-dk .tm-rpick { gap: 10px; }
+.tm-dk .tm-rpick > span:has(img), .tm-dk .tm-rpick img { border-radius: 999px; }
+.tm-dk .tm-rrname { font-size: 16px; font-weight: 600; }
+.tm-dk .tm-rrsub { font-size: 13px; }
+.tm-dk .tm-rtiles { margin-top: 10px; }
+
+/* Desktop deal rows: name and line like the side lists, tiles under the name. */
+.tm-dk .tm-mv { flex-wrap: wrap; row-gap: 8px; }
+.tm-dk .tm-mv .tm-who2 b { font-size: 16px; font-weight: 600; }
+.tm-dk .tm-mv .tm-who2 span { font-size: 13px; }
+.tm-dk .tm-mvtiles { flex: 0 0 100%; max-width: calc(640px + 42px); padding-left: 42px; }
+
+/* Phone: a compact strip that fits a 360px screen without scrolling sideways. */
+.tm-tiles.compact { gap: 3px; width: 100%; }
+.tm-tiles.compact .tm-tile { border-radius: 5px; padding: 3px 0; }
+.tm-tiles.compact .tm-tile i { font-size: 9px; }
+.tm-tiles.compact .tm-tile b { font-size: 12px; letter-spacing: -.2px; }
+.tm-ph .tm-tile { background: var(--mr-sunken); color: var(--mr-text); }
+.tm-ph .tm-tile.off, .tm-ph .tm-tile.plain { background: var(--mr-sunken); color: var(--mr-muted); }
+.tm-ph .tm-cktiles, .tm-ph .tm-pmvtiles { margin-top: 6px; }
+.tm-ph .tm-ckn { min-width: 0; flex: 1; }
+/* Phone rows wrap: the tile strip and the destination get full-width lines of their own. */
+.tm-ph .tm-ck { flex-wrap: wrap; row-gap: 6px; }
+.tm-ph .tm-mv { flex-wrap: wrap; row-gap: 6px; }
+.tm-ph .tm-cktiles, .tm-ph .tm-pmvtiles { flex: 0 0 100%; margin-top: 0; }
+.tm-ph .tm-pdestrow { flex: 0 0 100%; margin-top: 0; }
+.tm-tiles.compact .tm-tile b { font-size: 12px; letter-spacing: -.3px; overflow: visible; }
+@media (max-width: 370px) {
+  .tm-tiles.compact { gap: 2px; }
+  .tm-tiles.compact .tm-tile b { font-size: 11px; }
+}
+/* The Z tile carries a sign, so it gets a touch less type to stay inside its tile. */
+.tm-tiles.compact .tm-tile:last-child b { font-size: 11px; letter-spacing: -.4px; }
+@media (max-width: 370px) { .tm-tiles.compact .tm-tile:last-child b { font-size: 10px; } }
+
+/* Phone tile strip, sized from measurements: every value keeps at least ~4px of room.
+   The Z tile gets a wider column (sign and two decimals); gaps and the nested side padding
+   are trimmed so the strip has more width; values step down on narrower screens. */
+.tm-tiles.compact { grid-template-columns: repeat(8, minmax(0, 1fr)) minmax(0, 1.3fr); gap: 2px; }
+.tm-tiles.compact .tm-tile { padding: 3px 0; }
+.tm-tiles.compact .tm-tile b { font-size: 11.5px; letter-spacing: -.2px; }
+.tm-tiles.compact .tm-tile:last-child b { font-size: 11.5px; letter-spacing: -.2px; }
+.tm-ph .tm-team { padding-left: 10px; padding-right: 10px; }
+.tm-ph .tm-ck { padding-left: 8px; padding-right: 8px; }
+@media (max-width: 379px) {
+  .tm-tiles.compact .tm-tile b, .tm-tiles.compact .tm-tile:last-child b { font-size: 10.5px; letter-spacing: -.25px; }
+  .tm-tiles.compact .tm-tile i { font-size: 8.5px; }
+}
+
+/* Desktop tiles follow the width of their strip: the text scales between 10–14px (values)
+   and 9–11px (labels) so every value keeps a few pixels of room, whatever the column width.
+   The Z tile gets a slightly wider column for its sign. */
+.tm-dk .tm-tiles { container-type: inline-size; grid-template-columns: repeat(8, minmax(0, 1fr)) minmax(0, 1.3fr); }
+.tm-dk .tm-tile b { font-size: clamp(10px, calc(5.2cqi - 3px), 14px); }
+.tm-dk .tm-tile i { font-size: clamp(9px, calc(4cqi - 2px), 11px); }
+
+/* Mid-size desktops: narrower side lists sooner, so the deal never gets squeezed. */
+@media (max-width: 1440px) {
+  .tm-dk .tm-cols3 { grid-template-columns: minmax(280px, 360px) minmax(0, 1fr) minmax(280px, 360px); gap: 16px; }
+}
+@media (max-width: 1180px) {
+  .tm-dk .tm-cols3 { grid-template-columns: minmax(250px, 290px) minmax(0, 1fr) minmax(250px, 290px); gap: 12px; }
+  .tm-dk .tm-mvtiles { padding-left: 0; }
+}
+@media (max-width: 900px) {
+  .tm-dk .tm-cols3 { grid-template-columns: 1fr; }
+}
+
+/* Fit from measured glyph widths: a 4-character value is about 2.43 × font size wide. */
+.tm-dk .tm-tile b { font-size: clamp(10px, calc(4.4cqi - 2.5px), 14px); }
+
+/* Below 1180px three columns leave the side lists too narrow for 9 tiles: the deal spans
+   the width on top and the two side lists sit side by side under it. */
+@media (max-width: 1180px) and (min-width: 901px) {
+  .tm-dk .tm-cols3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid mid" "left right"; gap: 16px; }
+  .tm-dk .tm-cols3 > .tm-pool:first-child { grid-area: left; }
+  .tm-dk .tm-cols3 > .tm-mid { grid-area: mid; }
+  .tm-dk .tm-cols3 > .tm-pool:last-child { grid-area: right; }
+  .tm-dk .tm-mvtiles { padding-left: 42px; }
+}
+/* The side lists' second line wraps rather than cutting off MIN and GP on narrower columns. */
+.tm-dk .tm-rrsub { white-space: normal; }

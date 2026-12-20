@@ -226,3 +226,24 @@ export const noGamesLabel = (player: Player) => (playedInPeriod(player) ? '' : '
 export function signedZ(z: number): string {
   return Math.abs(z) < 0.005 ? '0.00' : `${z >= 0 ? '+' : '−'}${Math.abs(z).toFixed(2)}`
 }
+
+/** Minutes per game in the period, one decimal. */
+export const minutesPerGame = (player: Player) => (player.stats.gp > 0 ? player.stats.minutes / player.stats.gp : 0)
+
+/**
+ * The player's second line: "PHI · PG · #12 · 34.5 MIN · 20 GP". MIN and GP are
+ * context, not categories, so they are plain text. Rank is left out when unknown.
+ */
+export function infoLine(player: Player, rank?: number | null): string {
+  const parts: string[] = []
+  if (player.pro_team) parts.push(player.pro_team)
+  const pos = player.positions.filter(Boolean).join('/')
+  if (pos) parts.push(pos)
+  if (rank != null && rank > 0 && playedInPeriod(player)) parts.push(`#${rank}`)
+  parts.push(`${minutesPerGame(player).toFixed(1)} MIN`)
+  parts.push(`${player.stats?.gp ?? 0} GP`)
+  return parts.join(' · ')
+}
+
+/** Heat position (0 = worst, 1 = best) for a per-category Z: (z + 1.5) / 3, clamped. */
+export const zHeat = (z: number) => Math.min(1, Math.max(0, (z + 1.5) / 3))

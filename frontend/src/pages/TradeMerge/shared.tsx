@@ -7,7 +7,7 @@ import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'
 import type { ScoredPlayer } from '../../components/rosterLab/rosterMath'
 import { FA, moveOf, ownerLane } from './dealModel'
 import { WEIGHTS_NOTE, useWeightsState } from './helpers'
-import { noGamesLabel, pickerLine, signedZ } from './analysis'
+import { infoLine, noGamesLabel, perGameText, pickerLine, signedZ, zHeat } from './analysis'
 import { playedInPeriod } from './scoreTrade'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { MyTeamMark } from '../../components/MyTeamMark'
@@ -161,7 +161,7 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
     ? m.to === FA ? `Dropped by ${laneName(m.from)}`
       : m.to == null ? (m.from === FA ? 'Waits for a team to pick him up' : 'Waits for another team')
         : `${m.from === FA ? 'Picked up by' : 'Goes to'} ${laneName(m.to)}`
-    : pickerLine(s.player, rank)
+    : phone ? infoLine(s.player) : pickerLine(s.player, rank)
   const ownerName = owner === FA ? 'Free agent' : laneName(owner)
   const ownerTag = <span className={`tm-own${owner === FA ? ' fa' : ''}`} title={ownerName}>{ownerName}</span>
   return (
@@ -186,7 +186,9 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
           {showOwner && phone && ownerTag}
         </span>
         {showOwner && !phone && ownerTag}
-        <span className={`tm-z ${!playedInPeriod(s.player) ? '' : z >= 0 ? 'up' : 'down'}`}>{playedInPeriod(s.player) ? `Z ${signedZ(z)}` : noGamesLabel(s.player)}</span>
+        {/* Phones show Z in the tile strip under the row. */}
+        {!phone && <span className={`tm-z ${!playedInPeriod(s.player) ? '' : z >= 0 ? 'up' : 'down'}`}>{playedInPeriod(s.player) ? `Z ${signedZ(z)}` : noGamesLabel(s.player)}</span>}
+        {phone && <StatTiles s={s} compact className="tm-cktiles" />}
       </button>
     </li>
   )
@@ -225,4 +227,37 @@ export function TeamLabel({ id, name }: { id: number; name: string }) {
 }
 
 
+
+
+/**
+ * A player's 8 categories and total Z as small tiles, each coloured by his Z in
+ * that category on the same red-to-green scale as the team rankings strip. A
+ * punted category stays grey with its value struck through. `compact` is the
+ * phone size.
+ */
+export function StatTiles({ s, compact = false, className = '' }: { s: ScoredPlayer; compact?: boolean; className?: string }) {
+  const { data, weights } = useTM()
+  const dark = useIsDarkTheme()
+  const played = playedInPeriod(s.player)
+  const tile = (key: string, label: string, value: string, heat: number | null, off = false) => (
+    <span
+      key={key}
+      className={`tm-tile${off ? ' off' : ''}${heat == null ? ' plain' : ''}`}
+      style={heat == null || off ? undefined : { background: getHeatmapColor(heat, dark), color: getTextColor(heat, dark) }}
+    >
+      <i>{label}</i>
+      <b>{value}</b>
+    </span>
+  )
+  const z = data.totalZ(s)
+  return (
+    <span className={`tm-tiles${compact ? ' compact' : ''} ${className}`.trim()} aria-label={`${s.player.player_name}, per game`}>
+      {data.categories.map(c => {
+        const punted = (weights[c] ?? 1) === 0
+        return tile(c, CATEGORY_LABELS[c] ?? c, played ? perGameText(s.player, c) : '–', played ? zHeat(s.zScores[c] ?? 0) : null, punted)
+      })}
+      {tile('Z', 'Z', played ? signedZ(z) : '–', played ? zHeat(z * 2) : null)}
+    </span>
+  )
+}
 

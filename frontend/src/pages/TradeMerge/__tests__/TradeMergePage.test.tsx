@@ -198,7 +198,7 @@ describe('Trade Analyzer (merged)', () => {
     await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
     expect(await screen.findByText('Idle Guard')).toBeInTheDocument()
     expect(screen.getAllByText('0 GP').length).toBeGreaterThan(0)
-    expect(within(screen.getByRole('complementary', { name: 'Left list' })).getByText('SF · 0 GP')).toBeInTheDocument()
+    expect(within(screen.getByRole('complementary', { name: 'Left list' })).getByText('BOS · SF · 0.0 MIN · 0 GP')).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Last 7' }))
     expect(await screen.findByText('Idle Guard')).toBeInTheDocument()
     expect(within(screen.getByRole('complementary', { name: 'Left list' })).getByText('4 players')).toBeInTheDocument()
@@ -219,20 +219,39 @@ describe('Trade Analyzer (merged)', () => {
     renderPage()
     await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
     const left = screen.getByRole('complementary', { name: 'Left list' })
-    expect(within(left).getAllByText(/SF · #\d+ · 10 GP/).length).toBeGreaterThan(0)
+    expect(within(left).getAllByText(/^BOS · SF · #\d+ · 30\.0 MIN · 10 GP$/).length).toBeGreaterThan(0)
     expect(within(left).queryByText(/PTS, /)).not.toBeInTheDocument()
-    expect(within(left).queryByText(/SF · BOS ·/)).not.toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Team on the right'), String(-1))
     await user.type(screen.getByLabelText('Find a free agent'), 'ziaire')
     const fa = screen.getByRole('complementary', { name: 'Right list' })
-    expect(within(fa).getByText(/SF · #\d+ · 10 GP/)).toBeInTheDocument()
+    expect(within(fa).getByText(/^BOS · SF · #\d+ · 30\.0 MIN · 10 GP$/)).toBeInTheDocument()
     expect(within(fa).queryByText(/PTS, /)).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Search any player in the league to add'), 'tatum')
     const searchRow = screen.getByRole('checkbox', { name: 'Add Jayson Tatum to the deal, from Trust the process' }).closest('li')
     expect(searchRow).toHaveTextContent(/SF · #\d+ · 10 GP/)
     expect(searchRow).not.toHaveTextContent(/PTS/)
+  })
+
+  it('shows each player\'s categories as tiles coloured by Z, a punted one grey and struck through', async () => {
+    localStorage.setItem('fw:tradeMerge.weights', JSON.stringify({ 'FG%': 1, 'FT%': 1, '3PM': 1, REB: 1, AST: 1, STL: 1, BLK: 0, PTS: 1 }))
+    const user = userEvent.setup()
+    renderPage()
+    await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
+    const tiles = within(screen.getByRole('complementary', { name: 'Left list' })).getByLabelText('Jayson Tatum, per game')
+    const cells = tiles.querySelectorAll('.tm-tile')
+    expect(cells).toHaveLength(9)
+    expect([...cells].map(c => c.querySelector('i')?.textContent)).toEqual([...CATS, 'Z'])
+    // Every scored tile carries a heat colour; MIN and GP stay plain text on the line above.
+    expect((cells[0] as HTMLElement).style.background).not.toBe('')
+    expect(tiles.textContent).not.toMatch(/MIN|GP/)
+    // BLK is punted: no heat colour, value struck through.
+    expect(cells[6]).toHaveClass('off')
+    expect((cells[6] as HTMLElement).style.background).toBe('')
+    await user.click(screen.getByRole('checkbox', { name: 'Send Jayson Tatum' }))
+    // The same strip sits under the player in the deal.
+    expect(within(screen.getByRole('region', { name: 'The deal' })).getByLabelText('Jayson Tatum, per game')).toBeInTheDocument()
   })
 
   it('keeps the injury tag on picker and search rows', async () => {
@@ -251,7 +270,7 @@ describe('Trade Analyzer (merged)', () => {
     await user.selectOptions(await screen.findByLabelText('Team on the left'), '1')
     const left = screen.getByRole('complementary', { name: 'Left list' })
     expect(within(left).getByText('Injured')).toBeInTheDocument()
-    expect(within(left).getAllByText(/SF · #\d+ · 10 GP/).length).toBeGreaterThan(0)
+    expect(within(left).getAllByText(/BOS · SF · #\d+ · 30\.0 MIN · 10 GP/).length).toBeGreaterThan(0)
 
     await user.type(screen.getByLabelText('Search any player in the league to add'), 'tatum')
     const searchRow = screen.getByRole('checkbox', { name: 'Add Jayson Tatum to the deal, from Trust the process' }).closest('li')
