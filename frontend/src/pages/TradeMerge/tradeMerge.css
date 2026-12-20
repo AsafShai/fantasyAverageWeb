@@ -542,3 +542,26 @@ html.tm-sticky-ok, html.tm-sticky-ok body { overflow-x: clip; }
 }
 /* The side lists' second line wraps rather than cutting off MIN and GP on narrower columns. */
 .tm-dk .tm-rrsub { white-space: normal; }
+
+/* 1381–1440px: wider side lists (up to 440px) so their stat tiles are readable; the deal keeps 480px+. */
+@media (max-width: 1440px) and (min-width: 1381px) {
+  .tm-dk .tm-cols3 { grid-template-columns: minmax(300px, 420px) minmax(520px, 1fr) minmax(300px, 420px); gap: 16px; }
+  /* Keep a deal row on one line: player, where he goes, ×. */
+  .tm-dk .tm-mv .tm-who2 { flex-basis: 8rem; }
+  .tm-dk .tm-mv .tm-dest { max-width: 230px; }
+  .tm-dk .tm-mv .tm-ftag { max-width: 170px; }
+  .tm-dk .tm-pool { padding: 10px; }
+  .tm-dk .tm-rr { padding: 10px; }
+}
+
+/* Below 1380px three columns leave the side lists too narrow for readable tiles: the deal spans
+   the width on top and the two side lists sit side by side under it. */
+@media (max-width: 1380px) and (min-width: 901px) {
+  .tm-dk .tm-cols3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "mid mid" "left right"; gap: 16px; }
+  .tm-dk .tm-cols3 > .tm-pool:first-child { grid-area: left; }
+  .tm-dk .tm-cols3 > .tm-mid { grid-area: mid; }
+  .tm-dk .tm-cols3 > .tm-pool:last-child { grid-area: right; }
+  .tm-dk .tm-mvtiles { padding-left: 42px; }
+}
+/* Deal rows: the second line wraps rather than cutting off MIN and GP. */
+.tm-dk .tm-mv .tm-who2 span { white-space: normal; }
