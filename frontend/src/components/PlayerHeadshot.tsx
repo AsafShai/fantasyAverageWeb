@@ -19,24 +19,24 @@ function TeamBadge({ src, size }: { src: string; size: number }) {
   )
 }
 
-/** Round ESPN headshot for a roster row. Optional fallback text fills the circle when the photo is missing.
+/** ESPN headshot with optional initials when the photo is missing.
+ * The default is round; `frameless` shows the full image without a background.
  * `teamLogo` sits on the bottom-right corner of the photo. */
-export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo, className = '', fallback }: {
+export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo, className = '', fallback, frameless = false }: {
   playerId?: number | string | null
   size?: number
   loading?: 'lazy' | 'eager'
   teamLogo?: string | null
   className?: string
   fallback?: string
+  frameless?: boolean
 }) {
   const [failed, setFailed] = useState(false)
   const src = playerId != null && playerId !== '' && !failed ? playerHeadshotUrl(playerId) : null
   const badge = teamLogo ? Math.max(14, Math.round(size * 0.44)) : 0
   return (
     <span className={`relative inline-flex shrink-0 align-middle ${className}`} style={{ width: size, height: size }} aria-hidden="true">
-      <span
-        className="inline-flex h-full w-full overflow-hidden rounded-full border border-gray-200 bg-gray-100 dark:border-gray-600 dark:bg-gray-700"
-      >
+      <span className={`inline-flex h-full w-full ${frameless ? '' : 'overflow-hidden rounded-full border border-gray-200 bg-gray-100 dark:border-gray-600 dark:bg-gray-700'}`}>
         {src ? (
           <img
             src={src}
@@ -45,7 +45,7 @@ export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo
             height={size}
             loading={loading}
             decoding="async"
-            className="h-full w-full object-cover object-top"
+            className={`h-full w-full ${frameless ? 'object-contain' : 'object-cover object-top'}`}
             onError={() => setFailed(true)}
           />
         ) : fallback && <span className="m-auto text-[10px] font-semibold text-slate-500 dark:text-slate-200">{fallback}</span>}
