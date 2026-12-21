@@ -565,3 +565,40 @@ html.tm-sticky-ok, html.tm-sticky-ok body { overflow-x: clip; }
 }
 /* Deal rows: the second line wraps rather than cutting off MIN and GP. */
 .tm-dk .tm-mv .tm-who2 span { white-space: normal; }
+
+/* One column, like the phone: the deal (each team with its own player list) and the tabs under it.
+   No side lists. */
+.tm-dk .tm-wrap { max-width: 1120px; }
+.tm-one { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tm-dk .tm-mvtiles { padding-left: 42px; }
+/* A team's name is its own picker, as on the phone. */
+.tm-lsel { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 60%; padding: 2px 6px; margin-left: -6px; border-radius: 6px; cursor: pointer; }
+.tm-lsel:hover, .tm-lsel:focus-within { background: var(--tm-soft); }
+.tm-lsel .tm-lname { overflow: hidden; }
+.tm-lsel select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; font-size: 14px; }
+.tm-lcaret { font-size: 11px; color: var(--tm-t5); flex: none; }
+/* The team's own list: "+ Add players to send...", opening in place under it. */
+.tm-lfwrap { margin-top: 8px; }
+.tm-lfind { display: flex; align-items: center; gap: 8px; min-height: 40px; border: 1px solid var(--tm-ctl); border-radius: 8px; background: var(--tm-input); padding: 0 12px; cursor: text; }
+.tm-lfind:focus-within, .tm-lfwrap.on .tm-lfind { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.2); }
+.tm-lfind input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; padding: 8px 0; font-size: 14px; color: var(--tm-t9); }
+.tm-lfind input::placeholder { color: var(--tm-blue); font-weight: 600; opacity: 1; }
+.tm-lfind input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.dark .tm-dk .tm-lfind input[type="search"] { background: transparent !important; }
+.tm-lfp { font-size: 18px; font-weight: 600; line-height: 1; color: var(--tm-blue); }
+.tm-lfc { font-size: 11px; color: var(--tm-t5); }
+.tm-lfwrap .tm-fdrop { position: static; margin-top: 6px; }
+.tm-lfwrap .tm-ckl { max-height: 420px; }
+/* Desktop list rows carry the stat strip under the player, like the phone. */
+.tm-dk .tm-ck { flex-wrap: wrap; row-gap: 6px; }
+.tm-dk .tm-ck .tm-cktiles { flex: 0 0 100%; padding-left: 58px; }
+/* The next team to add. */
+.tm-slot { margin-top: 12px; padding: 12px; border: 1px dashed var(--tm-ctl); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
+.tm-slot.first { border-style: solid; border-color: var(--tm-blue-line); background: var(--tm-blue-soft); }
+.tm-slotk { margin: 0; font-size: 13px; font-weight: 700; color: var(--tm-t8); }
+.tm-slothint { margin: 0; font-size: 13px; color: var(--tm-t5); }
+.tm-addteam { position: relative; margin-top: 12px; display: flex; align-items: center; justify-content: center; min-height: 40px; border: 1px dashed var(--tm-ctl); border-radius: 8px; color: var(--tm-blue); font-size: 14px; font-weight: 600; cursor: pointer; }
+.tm-addteam:hover { background: var(--tm-soft2); }
+.tm-addteam select { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+/* Stat strips in the deal and in the lists take their own line under the player, at a steady size. */
+.tm-dk .tm-one .tm-mvtiles, .tm-dk .tm-ck .tm-cktiles { flex: 0 0 100%; max-width: none; grid-template-columns: repeat(8, minmax(0, 72px)) minmax(0, 96px); }

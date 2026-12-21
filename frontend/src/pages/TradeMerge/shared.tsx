@@ -150,7 +150,7 @@ export function RankStrip({ teamId }: { teamId: number }) {
 }
 
 /** One row in a dropdown list: tick to add, untick to take out. */
-export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner: boolean; onToggle: () => void }) {
+export function FindRow({ s, showOwner, tiles = false, onToggle }: { s: ScoredPlayer; showOwner: boolean; tiles?: boolean; onToggle: () => void }) {
   const { deal, laneName, data, phone } = useTM()
   const m = moveOf(deal, s.key)
   const on = !!m
@@ -161,7 +161,7 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
     ? m.to === FA ? `Dropped by ${laneName(m.from)}`
       : m.to == null ? (m.from === FA ? 'Waits for a team to pick him up' : 'Waits for another team')
         : `${m.from === FA ? 'Picked up by' : 'Goes to'} ${laneName(m.to)}`
-    : phone ? infoLine(s.player) : pickerLine(s.player, rank)
+    : phone ? infoLine(s.player) : tiles ? infoLine(s.player, rank) : pickerLine(s.player, rank)
   const ownerName = owner === FA ? 'Free agent' : laneName(owner)
   const ownerTag = <span className={`tm-own${owner === FA ? ' fa' : ''}`} title={ownerName}>{ownerName}</span>
   return (
@@ -189,6 +189,8 @@ export function FindRow({ s, showOwner, onToggle }: { s: ScoredPlayer; showOwner
         {/* Phones show Z in the tile strip under the row. */}
         {!phone && <span className={`tm-z ${!playedInPeriod(s.player) ? '' : z >= 0 ? 'up' : 'down'}`}>{playedInPeriod(s.player) ? `Z ${signedZ(z)}` : noGamesLabel(s.player)}</span>}
         {phone && <StatTiles s={s} compact className="tm-cktiles" />}
+        {/* Desktop lists: the same strip as the phone, under the row. */}
+        {!phone && tiles && <StatTiles s={s} className="tm-cktiles" />}
       </button>
     </li>
   )
