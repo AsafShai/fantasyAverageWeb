@@ -175,7 +175,7 @@ export function FindRow({ s, showOwner, tiles = false, onToggle }: { s: ScoredPl
         onClick={onToggle}
       >
         <span className="tm-box" aria-hidden="true">✓</span>
-        <PlayerHeadshot playerId={s.player.player_id} size={phone ? 36 : 32} />
+        <PlayerHeadshot playerId={s.player.player_id} size={phone || tiles ? (phone ? 36 : 40) : 32} />
         <span className="tm-ckn">
           <span className="tm-cknt">
             <b>{s.player.player_name}</b>

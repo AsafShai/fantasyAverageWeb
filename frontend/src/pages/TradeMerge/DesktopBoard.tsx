@@ -222,7 +222,7 @@ function Lane({ id, dnd, pick, setPick, toggle }: {
         onDragStart={e => dnd.start({ key: m.key, owner: m.from }, e)}
         onDragEnd={dnd.end}
       >
-        <PlayerHeadshot playerId={player.player_id} size={32} />
+        <PlayerHeadshot playerId={player.player_id} size={40} />
         <span className="tm-who2"><b>{player.player_name}</b><span>{infoLine(player, rank)}</span></span>
         {kind === 'send' && (m.to != null && options.length > 1 ? (
           <select
