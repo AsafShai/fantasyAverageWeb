@@ -62,20 +62,21 @@ describe('With / Without page', () => {
 
     // Only players who missed games can be picked; out today first, earlier absences still listed.
     expect(await screen.findByText('Who’s sitting out?')).toBeInTheDocument()
-    const options = screen.getAllByRole('button', { name: /missed/ })
+    const options = screen.getAllByRole('button', { name: /missed/i })
     expect(options.map(b => b.textContent)).toEqual([
       expect.stringContaining('Tyrese Haliburton'),
       expect.stringContaining('Braden Smith'),
     ])
-    expect(options[0]).toHaveTextContent('missed 2')
-    expect(options[0]).toHaveTextContent('OUT')
+    expect(options[0]).toHaveTextContent('Missed 2')
+    expect(options[0]).toHaveTextContent('Out')
     expect(options[0]).toHaveTextContent('Left Hamstring Strain')
-    expect(options[1]).toHaveTextContent('missed 3')
+    expect(options[1]).toHaveTextContent('Missed 3')
     expect(screen.queryByRole('button', { name: /Andrew Nembhard/ })).not.toBeInTheDocument() // never missed
 
     await user.click(options[0])
     expect(screen.getByRole('button', { name: 'Remove Tyrese Haliburton' })).toBeInTheDocument()
-    expect(screen.getByText('2 without')).toBeInTheDocument()
+    const summary = screen.getByRole('region', { name: 'Game split' })
+    expect(within(summary).getByText('Without').parentElement).toHaveTextContent('2 games')
 
     // Nembhard has only 2 games without, so he is hidden until asked for.
     expect(screen.getByText(/1 player hidden: fewer than 3 games without/)).toBeInTheDocument()
@@ -85,7 +86,9 @@ describe('With / Without page', () => {
     // with = games 1 & 3 (10, 12 pts), without = 2 & 4 (22, 20 pts).
     expect(screen.getByText('Andrew Nembhard')).toBeInTheDocument()
     expect(screen.getByText('Small sample')).toBeInTheDocument()
-    expect(screen.getByText('2 / 2')).toBeInTheDocument()
+    const teammate = within(screen.getByRole('article', { name: 'Andrew Nembhard' }))
+    expect(teammate.getByText('With', { exact: true }).closest('div')).toHaveTextContent('2 games')
+    expect(teammate.getByText('Without', { exact: true }).closest('div')).toHaveTextContent('2 games')
     expect(screen.getByText('+10.0')).toBeInTheDocument()
     // Smith only played a "without" game, so he has no row.
     expect(screen.queryByText('Braden Smith')).not.toBeInTheDocument()
@@ -100,7 +103,7 @@ describe('With / Without page', () => {
     expect(screen.getByRole('link', { name: 'Box score for Oct 24 @ BOS' })).toHaveAttribute('href', '/box-scores?date=2026-10-24&game=g1')
     expect(screen.queryByRole('link', { name: 'Box score for Oct 22 vs BOS' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'See the games ›' }))
+    await user.click(screen.getByRole('button', { name: 'View games' }))
     expect(screen.getByRole('link', { name: 'Box score for Oct 22 vs BOS' })).toHaveAttribute('href', '/box-scores?date=2026-10-22&game=g0')
 
     await user.click(screen.getByRole('button', { name: 'Open in Trade Analyzer' }))

@@ -42,6 +42,8 @@ interface ShareCardButtonProps {
   /** A line under the menu's title, before anything is sent: what the card
    * is about (e.g. which night a recap is for). */
   notice?: ReactNode
+  /** When set, the menu also offers Copy link for this URL. */
+  copyLinkUrl?: string
 }
 
 const BUTTON_STYLES = {
@@ -75,7 +77,7 @@ const ShareIcon = () => (
 export const ShareCardButton = (props: ShareCardButtonProps) =>
   FF_SHARE_CARDS ? <ShareCardMenu {...props} /> : null
 
-export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false, label = 'Share', notice }: ShareCardButtonProps) => {
+export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false, label = 'Share', notice, copyLinkUrl }: ShareCardButtonProps) => {
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(false)
   const [highlightMyTeam, setHighlightMyTeam] = usePersistedState('share.highlightMyTeam', false)
@@ -184,6 +186,17 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
       setMessage('Message copied. Paste it with the image.')
     } catch {
       setMessage("Couldn't copy the message")
+    }
+  }
+
+  const copyLink = async () => {
+    if (!copyLinkUrl) return
+    setMessage(null)
+    try {
+      await navigator.clipboard.writeText(copyLinkUrl)
+      setMessage('Link copied. Anyone who opens it sees this deal.')
+    } catch {
+      setMessage("Couldn't copy the link")
     }
   }
 
@@ -304,6 +317,12 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
           {showCopyText && (
             <button type="button" onClick={copyText} className={`${actionClass} mt-2 ${SECONDARY_ACTION}`}>
               Copy message
+            </button>
+          )}
+
+          {copyLinkUrl && (
+            <button type="button" onClick={copyLink} className={`${actionClass} mt-2 ${SECONDARY_ACTION}`}>
+              Copy link
             </button>
           )}
 

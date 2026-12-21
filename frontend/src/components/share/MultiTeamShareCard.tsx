@@ -32,7 +32,10 @@ function changedWeights(weights: Record<string, number> | undefined) {
     .map(category => ({ category, weight: weights[category] }))
 }
 
-const nameOf = (teams: Team[], id: number) => teams.find(team => team.team_id === id)?.team_name ?? 'Another team'
+const nameOf = (teams: Team[], id: number, asDestination = false) => {
+  if (id === -1) return asDestination ? 'Waivers' : 'Free agents'
+  return teams.find(team => team.team_id === id)?.team_name ?? 'Another team'
+}
 
 function PlayerChip({
   player,
@@ -113,7 +116,7 @@ export function MultiTeamShareCard({
                         <PlayerChip
                           key={item.player.player_name}
                           player={item.player}
-                          note={`→ ${nameOf(teams, item.toTeamId)}`}
+                          note={`→ ${nameOf(teams, item.toTeamId, true)}`}
                           playerValue={playerValue}
                         />
                       ))}

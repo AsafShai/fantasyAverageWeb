@@ -15,9 +15,9 @@ import {
   type GameKind, type MatchMode, type TeammateRow,
 } from '../../utils/withWithout'
 
-/** What the category cells show (desktop). */
+/** What the category cells show. */
 export type CellMode = 'delta' | 'with' | 'without'
-/** Cards are the default. Table hides the sort chips and sorts from the headers. */
+/** Cards sort from the toolbar; the table sorts from its column headers. */
 export type ResultLayout = 'cards' | 'table'
 /** 'zw' / 'zwo' / 'zd' (Z with, without, change) or a column (MIN / a category). */
 export type SortKey = string
@@ -62,8 +62,7 @@ export interface GameLog {
 
 const ZERO_STATS = { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, fg_percentage: 0, ft_percentage: 0, three_pm: 0, minutes: 0, gp: 0 }
 
-/** The page's state and everything derived from it; the desktop and phone
- * layouts only render it. */
+/** The page's state and comparison data, shared by cards and the table. */
 export function useWithWithout() {
   const navigate = useNavigate()
   const { myTeamId } = useMyTeam()
@@ -91,20 +90,22 @@ export function useWithWithout() {
   // your fantasy players are on.
   const playersQuery = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' })
   const fantasyTeamsQuery = useGetTeamsListQuery()
-  const fantasyTeams = useMemo(() => fantasyTeamsQuery.data ?? [], [fantasyTeamsQuery.data])
+  const leaguePlayers = playersQuery.data?.players
+  const fantasyTeams = fantasyTeamsQuery.data
+  const sourceTeams = teamsQuery.data?.teams
 
   const nbaTeams: TeamOption[] = useMemo(() => {
     const mine = new Map<string, number>()
-    for (const p of playersQuery.data?.players ?? []) {
+    for (const p of leaguePlayers ?? []) {
       if (myTeamId != null && p.team_id === myTeamId && p.pro_team) {
         const abbr = nbaAbbr(p.pro_team)
         mine.set(abbr, (mine.get(abbr) ?? 0) + 1)
       }
     }
-    return (teamsQuery.data?.teams ?? [])
+    return (sourceTeams ?? [])
       .map(t => ({ ...t, mine: mine.get(t.abbr) ?? 0 }))
       .sort((a, b) => Number(b.mine > 0) - Number(a.mine > 0) || Number(b.has_out_today) - Number(a.has_out_today) || a.name.localeCompare(b.name))
-  }, [teamsQuery.data, playersQuery.data, myTeamId])
+  }, [sourceTeams, leaguePlayers, myTeamId])
 
   // Opening the page: a team with one of your players and someone out today;
   // else the team you used last; else none. Nobody is picked for you.
@@ -113,18 +114,17 @@ export function useWithWithout() {
     () => [...nbaTeams].filter(t => t.mine > 0 && t.has_out_today).sort((a, b) => b.mine - a.mine)[0] ?? null,
     [nbaTeams],
   )
-  const savedValid = savedTeam != null && (teamsQuery.data?.teams ?? []).some(t => t.team_id === savedTeam) ? savedTeam : null
+  const savedValid = savedTeam != null && nbaTeams.some(t => t.team_id === savedTeam) ? savedTeam : null
   const teamId = userTeam ? savedValid : !autoReady ? null : autoTeam?.team_id ?? savedValid
   const team = nbaTeams.find(t => t.team_id === teamId) ?? null
 
   const seasonQuery = useGetWithWithoutTeamQuery(teamId ?? 0, { skip: teamId == null })
-  const season = seasonQuery.data && seasonQuery.data.team_id === teamId ? seasonQuery.data : undefined
+  const season = seasonQuery.data?.team_id === teamId ? seasonQuery.data : undefined
 
   const zContext = useMemo(() => {
-    const players = playersQuery.data?.players
-    if (!players || !season) return null
-    return buildZContext(players, season.categories, season.reverse_categories)
-  }, [playersQuery.data, season])
+    if (!leaguePlayers || !season) return null
+    return buildZContext(leaguePlayers, season.categories, season.reverse_categories)
+  }, [leaguePlayers, season])
 
   const pickedIds = useMemo(() => userPicks ?? [], [userPicks])
   // Says why the page opened on this team; gone once you pick a team or a player.
@@ -246,9 +246,9 @@ export function useWithWithout() {
 
   const playersById = useMemo(() => {
     const map = new Map<number, Player>()
-    for (const p of playersQuery.data?.players ?? []) if (p.player_id != null) map.set(p.player_id, p)
+    for (const p of leaguePlayers ?? []) if (p.player_id != null) map.set(p.player_id, p)
     return map
-  }, [playersQuery.data])
+  }, [leaguePlayers])
 
   /** Trade Analyzer with him filled in, opened the way the player page does. */
   const openTrade = (player: WithWithoutPlayer) => {
@@ -263,7 +263,7 @@ export function useWithWithout() {
       fantasy_team_name: player.owner?.name ?? null,
       stats: ZERO_STATS,
     }
-    const link = tradeLinkForPlayer(asPlayer, fantasyTeams, myTeamId)
+    const link = tradeLinkForPlayer(asPlayer, fantasyTeams ?? [], myTeamId)
     navigate(link.path, { state: link.state })
   }
 

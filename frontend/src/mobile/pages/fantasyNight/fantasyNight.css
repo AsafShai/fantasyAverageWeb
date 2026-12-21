@@ -2,7 +2,6 @@
    come from the NBA pages (nba.css); the team cards are the desktop ones. */
 .mr-fn { padding-bottom: 16px; }
 .mr-fn-titlerow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.mr-fn-legend { padding: 0 2px; }
 .mr-select.mr-fn-sel-on { border-color: var(--mr-primary); color: var(--mr-primary); }
 .mr-fn-sheet-actions { display: inline-flex; gap: 14px; }
 .mr-fn-check { display: flex; align-items: center; gap: 10px; }

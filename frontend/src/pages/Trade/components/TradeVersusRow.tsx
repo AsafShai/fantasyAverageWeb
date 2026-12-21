@@ -40,6 +40,8 @@ export interface TradeVersusRowProps {
   onToggle?: () => void;
   /** Largest Z gap among the rows shown together; bars are drawn to that scale. */
   maxZGap?: number;
+  /** Weight 0: the row is shown muted and does not count as a win or a loss. */
+  punted?: boolean;
 }
 
 const sideTone = (mine: number | null, other: number | null) => {
@@ -116,6 +118,7 @@ export const TradeVersusRow = ({
   expanded = false,
   onToggle,
   maxZGap,
+  punted = false,
 }: TradeVersusRowProps) => {
   const leftTone = sideTone(left.z, right.z);
   const rightTone = sideTone(right.z, left.z);
@@ -164,7 +167,7 @@ export const TradeVersusRow = ({
       </>
     );
     return (
-      <div className={`tc-stat-row${expanded ? ' tc-stat-row--open' : ''}`}>
+      <div className={`tc-stat-row${expanded ? ' tc-stat-row--open' : ''}${punted ? ' tc-stat-row--punted' : ''}`}>
         {interactive ? (
           <button
             type="button"
@@ -188,7 +191,7 @@ export const TradeVersusRow = ({
   }
 
   return (
-    <div className="tc-versus-row" role="row">
+    <div className={`tc-versus-row${punted ? ' tc-stat-row--punted' : ''}`} role="row">
       <div className={`tc-cat-pill${pillClass ? ` ${pillClass}` : ''}`}>{label}</div>
       <div className="tc-side-stat" role="cell">
         <div className={`tc-side-stat__main ${leftMain}`}>{left.main}</div>

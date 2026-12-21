@@ -121,7 +121,7 @@ async def lifespan(app: FastAPI):
     )
     logger.info(
         "Flags: "
-        f"JOBS_ENABLED={settings.jobs_enabled}, DB_READ_ONLY={settings.db_read_only}, "
+        f"JOBS_ENABLED={settings.jobs_enabled}, DB_ENABLED={settings.db_enabled}, DB_READ_ONLY={settings.db_read_only}, "
         f"DB_ALLOWED_HOSTS={settings.db_allowed_hosts or '(any)'}, "
         f"INJURY_SCHEDULER_ENABLED={settings.injury_scheduler_enabled}, "
         f"MODEL_NIGHTLY_ENABLED={settings.model_nightly_enabled}, "

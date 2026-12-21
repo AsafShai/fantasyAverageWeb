@@ -152,7 +152,7 @@ describe('myLine', () => {
 })
 
 describe('mySlateCategoryTotals', () => {
-  it('sums and averages stats for players who played, with weighted totals and per-shooter averages for percentages', () => {
+  it('sums and averages stats for players who played, weighting shooting percentages by attempts in both views', () => {
     const rows = myAppearances([
       player('LeBron James', 'LAL', 23), player('Buddy', 'LAL', 24),
       player('Brief appearance', 'LAL', 25), player('Did not play', 'LAL', 26),
@@ -167,8 +167,8 @@ describe('mySlateCategoryTotals', () => {
     expect(totals).toMatchObject({ players: 3, categories: { PTS: 30, REB: 8 }, averages: { PTS: 10, REB: 8 / 3 } })
     expect(totals?.categories['FG%']).toBeCloseTo(14 / 24)
     expect(totals?.categories['FT%']).toBeCloseTo(5 / 6)
-    expect(totals?.averages['FG%']).toBeCloseTo((0.5 + 0.75) / 2)
-    expect(totals?.averages['FT%']).toBeCloseTo((0.8 + 1) / 2)
+    expect(totals?.averages['FG%']).toBe(totals?.categories['FG%'])
+    expect(totals?.averages['FT%']).toBe(totals?.categories['FT%'])
     expect(totals?.shooting['FG%']).toEqual({ made: 14, att: 24 })
     expect(totals?.shooting['FT%']).toEqual({ made: 5, att: 6 })
   })

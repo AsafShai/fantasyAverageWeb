@@ -56,6 +56,7 @@ def _env(db_url: str) -> None:
         "SEASON_ID": str(SEASON_ID),
         "LEAGUE_ID": str(LEAGUE_ID),
         "DATABASE_URL": db_url,
+        "DB_ENABLED": "true",  # Only the disposable local Postgres created by this harness.
         "ENVIRONMENT": "golden",
         "LOG_LEVEL": os.environ.get("GOLDEN_LOG_LEVEL", "WARNING"),
         "INJURY_SCHEDULER_ENABLED": "false",

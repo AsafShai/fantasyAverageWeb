@@ -132,6 +132,7 @@ async def pg_db(monkeypatch):
         await conn.execute((MIGRATIONS / "add_fs_player_games_season_date_index.sql").read_text())
     finally:
         await conn.close()
+    monkeypatch.setattr(settings, "db_enabled", True)
     monkeypatch.setattr(settings, "database_url", DSN)
     monkeypatch.setattr(settings, "db_read_only", False)
     monkeypatch.setattr(settings, "season_start", SEASON_START)

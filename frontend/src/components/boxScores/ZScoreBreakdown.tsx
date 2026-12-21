@@ -130,9 +130,10 @@ function placePopover(anchor: HTMLElement, popover: HTMLElement) {
   if (left + width > window.innerWidth - margin) left = window.innerWidth - width - margin
   if (left < margin) left = margin
   const below = box.bottom + margin
-  const top = below + height > window.innerHeight - margin && box.top - margin - height > margin
-    ? box.top - margin - height
-    : below
+  const above = box.top - margin - height
+  const top = below + height <= window.innerHeight - margin ? below
+    : above >= margin ? above
+    : Math.max(margin, window.innerHeight - height - margin)
   popover.style.left = `${left}px`
   popover.style.top = `${top}px`
 }
@@ -141,7 +142,7 @@ function placePopover(anchor: HTMLElement, popover: HTMLElement) {
  * A number that opens its own breakdown. Desktop hover previews it and a click
  * pins it. A phone tap opens the same content in a bottom sheet.
  */
-export function BreakdownButton({ title, ariaLabel, className, children, heading, body, testId }: {
+export function BreakdownButton({ title, ariaLabel, className, children, heading, body, testId, sheetOnPhone, previewOnHover = true }: {
   /** The sheet's accessible title. */
   title: string
   ariaLabel: string
@@ -151,8 +152,13 @@ export function BreakdownButton({ title, ariaLabel, className, children, heading
   /** Null when there is nothing to break down: the popover stays shut. */
   body: (mobile: boolean) => ReactNode
   testId?: string
+  /** Override the shell default for layouts that use a sheet at the phone breakpoint. */
+  sheetOnPhone?: boolean
+  /** Turn off the hover preview for breakdowns that contain interactive controls. */
+  previewOnHover?: boolean
 }) {
-  const mobile = useMobileRedesign()
+  const redesignedPhone = useMobileRedesign()
+  const mobile = sheetOnPhone ?? redesignedPhone
   const [open, setOpen] = useState(false)
   const [pinned, setPinned] = useState(false)
   const [sheet, setSheet] = useState(false)
@@ -162,7 +168,7 @@ export function BreakdownButton({ title, ariaLabel, className, children, heading
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const titleId = useId()
   const content = body(mobile)
-  const canHover = () => !mobile && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  const canHover = () => previewOnHover && !mobile && window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
   const clearTimers = () => {
     if (openTimer.current) clearTimeout(openTimer.current)
@@ -178,10 +184,15 @@ export function BreakdownButton({ title, ariaLabel, className, children, heading
     placePopover(buttonRef.current, popoverRef.current)
   })
 
+  useLayoutEffect(() => {
+    if (open && !previewOnHover) popoverRef.current?.focus({ preventScroll: true })
+  }, [open, previewOnHover])
+
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      if (!previewOnHover) buttonRef.current?.focus({ preventScroll: true })
       setPinned(false)
       setOpen(false)
     }
@@ -197,7 +208,7 @@ export function BreakdownButton({ title, ariaLabel, className, children, heading
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('mousedown', onPointer)
     }
-  }, [open])
+  }, [open, previewOnHover])
 
   const showSoon = () => {
     if (!canHover() || pinned) return
@@ -218,6 +229,7 @@ export function BreakdownButton({ title, ariaLabel, className, children, heading
       return
     }
     if (pinned) {
+      if (!previewOnHover) buttonRef.current?.focus({ preventScroll: true })
       setPinned(false)
       setOpen(false)
       return
@@ -254,9 +266,10 @@ export function BreakdownButton({ title, ariaLabel, className, children, heading
           ref={popoverRef}
           role="dialog"
           aria-labelledby={titleId}
+          tabIndex={previewOnHover ? undefined : -1}
           onPointerEnter={() => { if (closeTimer.current) clearTimeout(closeTimer.current) }}
           onPointerLeave={hideSoon}
-          className="fixed z-50 w-[34rem] max-w-[calc(100vw-1rem)] rounded-xl border border-gray-200 bg-white p-2.5 text-left shadow-xl dark:border-gray-700 dark:bg-gray-800"
+          className="fixed z-50 max-h-[calc(100dvh-1rem)] w-[34rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-2.5 text-left shadow-xl dark:border-gray-700 dark:bg-gray-800"
         >
           <div className="mb-1">{heading({ nameId: titleId })}</div>
           {content}

@@ -4,12 +4,13 @@ import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import ErrorMessage from '../components/ErrorMessage'
 import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
 import LoadingSpinner from '../components/LoadingSpinner'
-import { FantasyNightLegend, FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
-import { StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
-import { buildFantasyNight, fantasyNightMessage, visibleTeams, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
+import { FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
+import { NightListHead, NightLiveBar, StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
+import { buildFantasyNight, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, visibleTeams, withPlayersInProgress, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
 import { FantasyNightPoster } from '../components/share/FantasyNightShareCard'
 import { ShareCardButton } from '../components/share/ShareCardButton'
 import { useMyTeam } from '../context/MyTeamContext'
+import { useCurrentNight } from '../hooks/useCurrentNight'
 import { usePersistedState } from '../hooks/usePersistedState'
 import MobileFantasyNight from '../mobile/pages/fantasyNight/MobileFantasyNight'
 import { useMobileRedesign } from '../mobile/flag'
@@ -63,17 +64,31 @@ const NAV_BUTTON = 'grid h-10 w-10 place-items-center rounded-lg border border-g
 /**
  * Fantasy Night: every fantasy team that played on a night, ranked by the
  * mean Night Z of the players it started, with each player's line and the
- * category Z's behind it. Opens on last night; ?date= picks another.
+ * category Z's behind it. Opens on the night the backend calls current (the
+ * latest one a game has tipped off on, so tonight from its first tip, last
+ * night until then); ?date= picks another.
  */
 export default function FantasyNight() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const lastNight = addDays(easternToday(), -1)
-  const date = searchParams.get('date') || lastNight
+  const today = easternToday()
+  const lastNight = addDays(today, -1)
+  const picked = searchParams.get('date')
+  // With no date picked the page follows the night the backend calls current,
+  // and moves on by itself at the next night's first tip. Wait for it rather
+  // than flash another night; if it fails, last night.
+  const current = useCurrentNight(!!picked)
+  const deciding = !picked && !current.data && !current.isError
+  const homeNight = current.data?.date ?? lastNight
+  const date = picked || homeNight
   const label = formatNightLabel(date)
   const { myTeamId } = useMyTeam()
   const mobileRedesign = useMobileRedesign()
   const [startersOnly, setStartersOnly] = usePersistedState('fantasyNight.startersOnly', false)
   const [hiddenTeams, setHiddenTeams] = usePersistedState<string[]>('fantasyNight.hiddenTeams', [])
+  // Off by default: while games are live, only finished games count.
+  const [countLive, setCountLive] = usePersistedState('fantasyNight.countLive', false)
+  // Cards the reader opened or closed; the rest follow the default (mine open).
+  const [opened, setOpened] = useState<Record<string, boolean>>({})
   // The Player Rankings category weights, the record Trade also reads.
   const [savedWeights, setSavedWeights] = usePersistedState<Record<RankingCategory, number>>('playerRankings.weights', EVEN_WEIGHTS)
 
@@ -81,11 +96,11 @@ export default function FantasyNight() {
   const seasonStart = season.data?.start
   const seasonEnd = season.data?.end
   // Tonight's slate once it is the slate of the day; nothing past it.
-  const latest = nbaSlateToday() > lastNight ? nbaSlateToday() : lastNight
+  const latest = [nbaSlateToday(), lastNight, homeNight].reduce((a, b) => (b > a ? b : a))
   const max = seasonEnd && seasonEnd < latest ? seasonEnd : latest
 
   const [poll, setPoll] = useState(0)
-  const board = useGetBoxScoreboardQuery(date, { pollingInterval: poll })
+  const board = useGetBoxScoreboardQuery(date, { skip: deciding, pollingInterval: poll })
   const boardGames = board.data?.date === date ? board.data.games : undefined
   // The NBA Cup final is on the scoreboard but counts in no fantasy matchup.
   const games = useMemo(() => boardGames?.filter(game => game.counts !== false), [boardGames])
@@ -95,7 +110,16 @@ export default function FantasyNight() {
   const started = !!games?.some(game => game.status !== 'scheduled')
   const inProgress = !!games?.some(game => game.status !== 'final')
   const slate = useGetBoxSlateValuesQuery(date, { skip: !started, pollingInterval: poll })
-  const values = slate.data?.date === date ? slate.data : undefined
+  const slateValues = slate.data?.date === date ? slate.data : undefined
+  const liveGames = games?.filter(game => game.status === 'live').length ?? 0
+  const stillPlaying = slateValues ? playersStillPlaying(slateValues) : 0
+  // The switch only means something while a game is on.
+  const liveNow = liveGames > 0 || stillPlaying > 0
+  const finishedOnly = liveNow && !countLive
+  const values = useMemo(
+    () => (slateValues && finishedOnly ? finishedGamesOnly(slateValues) : slateValues),
+    [slateValues, finishedOnly],
+  )
   // Night Z is measured against the season's pool, as on Box Scores.
   const seasonList = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' })
   const seasonPlayers = seasonList.data?.players
@@ -108,14 +132,17 @@ export default function FantasyNight() {
   const weighted = weightsDifferFromEven(weightCategories, savedWeights)
   const pageWeights = weighted ? savedWeights : undefined
 
-  const night = useMemo(
-    () => (values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? [], pageWeights) : null),
-    [values, seasonPlayers, teamsSettled, teamsList.data, pageWeights],
-  )
+  const night = useMemo(() => {
+    if (!values || !slateValues || !seasonPlayers || !teamsSettled) return null
+    const counted = buildFantasyNight(values, seasonPlayers, teamsList.data ?? [], pageWeights)
+    if (!finishedOnly) return counted
+    // Players still in a game stay on show, under their own rule, like the bench.
+    return withPlayersInProgress(counted, buildFantasyNight(slateValues, seasonPlayers, teamsList.data ?? [], pageWeights))
+  }, [values, slateValues, finishedOnly, seasonPlayers, teamsSettled, teamsList.data, pageWeights])
   // The share image stays on equal weights; the page follows the sliders.
   const evenNight = useMemo(
-    () => (pageWeights && values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? []) : night),
-    [pageWeights, values, seasonPlayers, teamsSettled, teamsList.data, night],
+    () => ((pageWeights || finishedOnly) && values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? []) : night),
+    [pageWeights, finishedOnly, values, seasonPlayers, teamsSettled, teamsList.data, night],
   )
   const teamOptions = useMemo(() => leadWithMine(night?.allTeams ?? [], myTeamId), [night, myTeamId])
   const shown = useMemo(() => (night ? visibleTeams(night, hiddenTeams, startersOnly) : []), [night, hiddenTeams, startersOnly])
@@ -138,19 +165,21 @@ export default function FantasyNight() {
   function goTo(next: string) {
     if (!inSeason(next)) return
     const params = new URLSearchParams()
-    if (next !== lastNight) params.set('date', next)
+    if (next !== homeNight) params.set('date', next)
     setSearchParams(params, { replace: true })
   }
 
   const prevDate = inSeason(addDays(date, -1)) ? addDays(date, -1) : null
   const nextDate = inSeason(addDays(date, 1)) ? addDays(date, 1) : null
-  const showLastNight = date !== lastNight
+  // Back to where the page opens: tonight once it has started, else last night.
+  const showHome = date !== homeNight
+  const homeLabel = homeNight === today ? 'Tonight' : homeNight === lastNight ? 'Last night' : 'Latest night'
 
-  const summary = night && games && games.length > 0 ? (
+  const summary = night && night.playerCount > 0 && games && games.length > 0 ? (
     <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-summary">
       {gameCount} game{gameCount === 1 ? '' : 's'} · {night.rankedCount} of {leagueTeamCount} teams had a starter play
       {' · '}{night.playerCount} rostered player{night.playerCount === 1 ? '' : 's'} on the floor
-      {inProgress && ' · so far'}
+      {inProgress && (finishedOnly ? ' · finished games' : ' · so far')}
     </p>
   ) : null
 
@@ -164,7 +193,7 @@ export default function FantasyNight() {
       sheet={mobileRedesign}
       highlightOption
       pending={!night || !posterFonts}
-      contentKey={[posterFonts ? 'type' : 'no-type', date, startersOnly, shareTeams.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
+      contentKey={[posterFonts ? 'type' : 'no-type', date, startersOnly, finishedOnly, shareTeams.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
       shareText={evenNight ? fantasyNightMessage(label, shareTeams, `${window.location.origin}/fantasy-night?date=${date}`) : undefined}
       notice={weighted ? (
         <p className="text-xs text-gray-500 dark:text-gray-400">The image ranks with equal weights, not your category weights.</p>
@@ -197,6 +226,15 @@ export default function FantasyNight() {
   ) : null
   const ledeWeights = weighted ? ', each times your category weight' : ''
 
+  const isMine = (team: NightTeamRef) => myTeamId != null && team.teamId === myTeamId
+  // Closed by default, so the whole league fits on a screen; only the one
+  // team left by the filter opens itself.
+  const isOpen = (team: NightTeamRef) => opened[team.key] ?? shown.length === 1
+
+  const liveBar = (className: string) => (liveNow && started ? (
+    <NightLiveBar liveGames={liveGames} stillPlaying={stillPlaying} on={countLive} onChange={setCountLive} className={className} />
+  ) : null)
+
   let body: ReactNode
   if (board.isError) {
     body = <ErrorMessage message={getErrorMessage(board.error, 'Could not load this night')} />
@@ -214,6 +252,16 @@ export default function FantasyNight() {
     body = <ErrorMessage message={getErrorMessage(seasonList.error, 'Could not load the season’s players, so there is no Night Z')} />
   } else if (!night) {
     body = <LoadingSpinner />
+  } else if (night.teams.length === 0 && finishedOnly) {
+    body = (
+      <div className={EMPTY_BOX}>
+        No game has finished yet on {label}.{' '}
+        <button type="button" className="font-semibold text-blue-700 hover:underline dark:text-blue-300" onClick={() => setCountLive(true)}>
+          Count live games
+        </button>{' '}
+        to see the night so far.
+      </div>
+    )
   } else if (night.teams.length === 0) {
     body = <div className={EMPTY_BOX}>No rostered player has played yet on {label}.</div>
   } else {
@@ -232,12 +280,31 @@ export default function FantasyNight() {
             {playedHidden > 0 ? 'No team selected.' : 'Only bench players played for the teams selected.'}
           </div>
         )}
+        {finishedOnly && night.playerCount === 0 && (
+          <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-none-finished">
+            No game has finished yet, so nothing counts.{' '}
+            <button type="button" className="font-semibold text-blue-700 hover:underline dark:text-blue-300" onClick={() => setCountLive(true)}>
+              Count live games
+            </button>{' '}
+            to rank the night so far.
+          </p>
+        )}
+        {shown.length > 1 && (
+          <NightListHead
+            count={shown.length}
+            openCount={shown.filter(isOpen).length}
+            onAll={open => setOpened(Object.fromEntries(shown.map(team => [team.key, open])))}
+          />
+        )}
         {shown.map(team => (
           <FantasyNightTeamCard
             key={team.key}
             team={team}
             startersOnly={startersOnly}
-            mine={myTeamId != null && team.teamId === myTeamId}
+            mine={isMine(team)}
+            live={inProgress && !finishedOnly}
+            open={isOpen(team)}
+            onToggle={() => setOpened(current => ({ ...current, [team.key]: !isOpen(team) }))}
           />
         ))}
         {idle.length > 0 && (
@@ -258,9 +325,10 @@ export default function FantasyNight() {
         max={max}
         prevDate={prevDate}
         nextDate={nextDate}
-        showLastNight={showLastNight}
+        showHome={showHome}
+        homeLabel={homeLabel}
         onGoTo={goTo}
-        onLastNight={() => goTo(lastNight)}
+        onHome={() => goTo(homeNight)}
         startersOnly={startersOnly}
         onStartersOnly={setStartersOnly}
         teamOptions={teamOptions}
@@ -269,6 +337,7 @@ export default function FantasyNight() {
         myTeamId={myTeamId}
         share={share}
         summary={summary}
+        liveBar={liveBar('top-[calc(var(--mr-hdr-h)+6px)]')}
         weights={weightsPanel}
         ledeWeights={ledeWeights}
         body={body}
@@ -286,7 +355,6 @@ export default function FantasyNight() {
           <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">
             Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat{ledeWeights}.
           </p>
-          <FantasyNightLegend className="mt-2" />
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <StartersOnlySwitch on={startersOnly} onChange={setStartersOnly} />
@@ -303,17 +371,18 @@ export default function FantasyNight() {
         <button type="button" aria-label="Next day" disabled={!nextDate} onClick={() => nextDate && goTo(nextDate)} className={NAV_BUTTON}>
           ›
         </button>
-        {showLastNight && (
+        {showHome && (
           <button
             type="button"
-            onClick={() => goTo(lastNight)}
+            onClick={() => goTo(homeNight)}
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-gray-800"
           >
-            Last night
+            {homeLabel}
           </button>
         )}
       </div>
       <div className="mb-5">{summary}</div>
+      {liveBar('top-[64px] mb-4')}
       {weightsPanel && <div className="mb-4">{weightsPanel}</div>}
 
       {body}

@@ -17,3 +17,6 @@ export const PLAYER_PROFILE_URL_SCHEMA: UrlSchema<{ tab: PlayerTab }> = {
 /** What the shared time frame drives on a tab, shown after "Time frame ·". */
 export const timeFrameScope = (tab: PlayerTab): string =>
   tab === 'shooting' ? 'Shooting, compared to last season' : 'Fantasy Value, Stats and Trends'
+
+/** What the category weights panel on the profile says follows it. */
+export const WEIGHTS_NOTE = 'Same sliders as Player Rankings, saved together. The overall rank and Z-score follow them; each category keeps its own Z. Set a category to 0 to punt it.'

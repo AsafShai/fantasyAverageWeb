@@ -113,6 +113,11 @@ cd backend
 uv run -m app.main
 ```
 
+The backend uses PostgreSQL by default when `DATABASE_URL` is set. To work
+without PostgreSQL, set `DB_ENABLED=false` in `backend/.env` and restart the
+backend. The saved URL is ignored in this mode, and DB-backed features may be
+unavailable.
+
 **Frontend:**
 ```bash
 cd frontend

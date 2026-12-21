@@ -5,12 +5,13 @@ import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { useGetGameBoxScoreQuery, useGetRankingsQuery } from '../../store/api/fantasyApi'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { FantasyTeamTag, JerseyNumber, LiveMark, OnCourtMark, PlayerStatus, ZValue } from './BoxScorePanel'
-import { PlayerStatGrid, SlateTotalsStatGrid, type SlateStatsView } from './BoxScoreStats'
+import { PlayerStatGrid, SlateTotalsStatGrid } from './BoxScoreStats'
 import { ZScoreButton, type ZScoreSource } from './ZScoreBreakdown'
 import { resolveFantasyContext } from './fantasyLineupMark'
 import { fouledOut } from './lineupGroups'
 import { FANTASY_LINEUP_DOT_CLASS } from './fantasyLineupMark'
-import { clusterByGame, filterMyGroups, isFantasyActiveLineup, myLine, mySlateCategoryTotals, type MyAppearance, type MyGroups, type MySlateCategoryTotals } from './myPlayerGroups'
+import { clusterByGame, filterMyGroups, isFantasyActiveLineup, myLine, mySlateCategoryTotals, type MyAppearance, type MyGroups } from './myPlayerGroups'
+import type { SlateCategoryTotals, SlateStatsView } from './slateCategoryTotals'
 import { DEFAULT_CATEGORIES } from '../../utils/playerRankings'
 import { gameClockLabel } from './tipTime'
 import type { BoxScoreGame, FantasyNightContext, SlatePlayerValue } from '../../types/boxScore'
@@ -230,7 +231,7 @@ function SlateTotalBar({
   activeOnly,
   live,
 }: {
-  totals: MySlateCategoryTotals
+  totals: SlateCategoryTotals
   view: SlateStatsView
   onViewChange: (view: SlateStatsView) => void
   advanced: boolean

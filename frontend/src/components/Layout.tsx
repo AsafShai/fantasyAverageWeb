@@ -6,6 +6,7 @@ import CommandPalette from './CommandPalette'
 import { getNavGroups, prefetchRoute, type NavGroupDef } from './navConfig'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileShell from '../mobile/shell/MobileShell'
+import { NavIcon } from './NavIcon'
 
 function useGlobalSearchShortcut(setSearchOpen: (open: boolean) => void) {
   useEffect(() => {
@@ -250,7 +251,7 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
         className={desktopItemClass(isActive)}
         title={group.label}
       >
-        <span className="text-sm">{group.icon}</span>
+        <span className="text-sm"><NavIcon icon={group.icon} /></span>
         <span>{group.label}</span>
         <span className="hidden lg:inline text-[10px]">▾</span>
       </button>
@@ -286,7 +287,7 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
                     : 'text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-800'
                 }`}
               >
-                <span className="text-sm">{item.icon}</span>
+                <span className="text-sm"><NavIcon icon={item.icon} /></span>
                 <span>{item.label}</span>
               </Link>
             ))}
@@ -318,7 +319,7 @@ const MobileNavGroup = ({ group, openKey, setOpenKey, isActive, onNavigate }: Mo
         className={mobileItemClass(isActive) + ' justify-between w-full'}
       >
         <span className="flex items-center">
-          <span className="mr-3 text-xl">{group.icon}</span>
+          <span className="mr-3 text-xl"><NavIcon icon={group.icon} /></span>
           {group.label}
         </span>
         <span className={`text-sm transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>▾</span>
@@ -333,7 +334,7 @@ const MobileNavGroup = ({ group, openKey, setOpenKey, isActive, onNavigate }: Mo
               onTouchStart={() => prefetchRoute(item.path)}
               className={mobileItemClass(location.pathname === item.path)}
             >
-              <span className="mr-3 text-xl">{item.icon}</span>
+              <span className="mr-3 text-xl"><NavIcon icon={item.icon} /></span>
               {item.label}
             </Link>
           ))}

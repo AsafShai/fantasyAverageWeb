@@ -23,13 +23,15 @@ interface Props {
   categories: RankingCategory[]
   loading: boolean
   periodLabel: string
+  /** The saved category weights, when any differs from 1: the rank and Z follow them. */
+  weights?: Record<RankingCategory, number>
 }
 
 /**
  * Fantasy Value on a phone: overall + position ranks, Z-score, ESPN
  * eligibility and the green/red category z-bars, with Full rankings.
  */
-export default function FantasyValueCard({ positions, summary, categories, loading, periodLabel }: Props) {
+export default function FantasyValueCard({ positions, summary, categories, loading, periodLabel, weights }: Props) {
   const [open, toggle] = useSectionOpen('fantasy-value')
   const head = (
     <Link to="/player-rankings" className="mr-link">
@@ -76,7 +78,7 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
             <InfoTip
               title="Z-score"
               body="Average of this player's per-category z-scores vs. the ranked pool. 0 is average; higher is better."
-              formula={`${periodLabel} · per game · equal weights`}
+              formula={`${periodLabel} · per game · ${weights ? 'your category weights' : 'equal weights'}`}
             />
           </span>
           {summary ? (
@@ -117,7 +119,7 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
               const width = (Math.min(Math.abs(z), Z_CAP) / Z_CAP) * 50
               const pos = z >= 0
               return (
-                <div key={cat} className="mr-pp-zb" aria-label={`${label} z-score ${signed(z)}`}>
+                <div key={cat} className="mr-pp-zb" style={weights?.[cat] === 0 ? { opacity: 0.4 } : undefined} aria-label={`${label} z-score ${signed(z)}${weights?.[cat] === 0 ? ', punted' : ''}`}>
                   <span className="mr-pp-zk">{label}</span>
                   <span className="mr-pp-zt" aria-hidden="true">
                     <span className="mr-pp-zm" />

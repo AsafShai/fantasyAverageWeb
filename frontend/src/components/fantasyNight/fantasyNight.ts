@@ -4,6 +4,7 @@ import { orderCategories } from '../../utils/statOrder'
 import { CATEGORY_LABELS, type ScoreExplanation } from '../../utils/playerRankings'
 import { explainGameLine, slateReferencePool } from '../boxScores/slateValues'
 import { fantasyLineupState, type FantasyLineupState } from '../boxScores/fantasyLineupMark'
+import { slateCategoryTotals, type SlateCategoryTotals } from '../boxScores/slateCategoryTotals'
 
 /** One fantasy category under a player's line: the stat, and its share of the Night Z. */
 export interface NightStatCell {
@@ -41,6 +42,7 @@ export interface NightTeamStat {
   z: number | null
   /** The category's weight in the Night Z: 0 when punted. */
   weight: number
+  lowerIsBetter: boolean
 }
 
 export interface NightTeam {
@@ -61,9 +63,13 @@ export interface NightTeam {
   benchAvg: number | null
   /** The starters' average a category at a time, in the board's order. */
   stats: NightTeamStat[]
+  starterTotals: SlateCategoryTotals | null
   starters: NightPlayer[]
   /** Bench and IR players who played: not in the average. */
   bench: NightPlayer[]
+  /** Players still in a game while only finished games count: shown, but in
+   * neither average nor the rank. */
+  playing?: NightPlayer[]
 }
 
 export interface NightTeamRef {
@@ -180,7 +186,7 @@ function teamResolver(teams: Team[]) {
 }
 
 /** The starters' mean Z in each category, before its weight. */
-function teamStats(starters: NightPlayer[], categories: string[], weights?: NightWeights): NightTeamStat[] {
+function teamStats(starters: NightPlayer[], categories: string[], reverseCategories: Set<string>, weights?: NightWeights): NightTeamStat[] {
   return categories.map((category, index) => {
     const scores = starters.flatMap(player => {
       const z = player.stats[index]?.z
@@ -191,6 +197,7 @@ function teamStats(starters: NightPlayer[], categories: string[], weights?: Nigh
       label: CATEGORY_LABELS[category] ?? category,
       z: scores.length === 0 ? null : scores.reduce((sum, z) => sum + z, 0) / scores.length,
       weight: weightOf(weights, category),
+      lowerIsBetter: reverseCategories.has(category),
     }
   })
 }
@@ -206,6 +213,7 @@ function teamStats(starters: NightPlayer[], categories: string[], weights?: Nigh
  */
 export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], teams: Team[], weights?: NightWeights): FantasyNightBoard {
   const categories = orderCategories(values.categories)
+  const reverseCategories = new Set(values.reverse_categories)
   const pool = slateReferencePool(values, seasonPlayers)
   const resolve = teamResolver(teams)
 
@@ -245,7 +253,8 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
       last: false,
       avg: mean(starters.map(p => p.z)),
       benchAvg: mean(bench.map(p => p.z)),
-      stats: teamStats(starters, categories, weights),
+      stats: teamStats(starters, categories, reverseCategories, weights),
+      starterTotals: slateCategoryTotals(starters.map(p => p.line.stats), categories),
       starters,
       bench,
     }
@@ -284,6 +293,60 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
     playerCount,
     categories,
   }
+}
+
+/** A rostered line that logged minutes: one Fantasy Night counts. */
+function onTheFloor(line: SlateLine): boolean {
+  return !!(line.fantasy_team || line.fantasy_team_name) && (line.stats.MIN ?? 0) > 0
+}
+
+/**
+ * The night as far as finished games go: the lines of games still being
+ * played are left out, so no team is measured on half a game.
+ */
+export function finishedGamesOnly(values: SlateValues): SlateValues {
+  return { ...values, players: values.players.filter(line => line.game_status === 'final') }
+}
+
+/**
+ * The finished-games night, with each team's players still in a game put
+ * back as `playing`: on show, but out of the average and the ranks. A team
+ * whose only players are still playing joins unranked, after the rest.
+ * `full` is the same night built from every line.
+ */
+export function withPlayersInProgress(night: FantasyNightBoard, full: FantasyNightBoard): FantasyNightBoard {
+  const playing = new Map<string, NightPlayer[]>()
+  for (const team of full.teams) {
+    const lines = [...team.starters, ...team.bench].filter(player => player.line.game_status !== 'final')
+    if (lines.length > 0) playing.set(team.key, lines)
+  }
+  if (playing.size === 0) return night
+  const known = new Set(night.teams.map(team => team.key))
+  const joining: NightTeam[] = full.teams
+    .filter(team => !known.has(team.key) && playing.has(team.key))
+    .map(team => ({
+      key: team.key,
+      name: team.name,
+      teamId: team.teamId,
+      rank: null,
+      tied: false,
+      last: false,
+      avg: null,
+      benchAvg: null,
+      stats: [],
+      starterTotals: null,
+      starters: [],
+      bench: [],
+    }))
+  const teams = [...night.teams, ...joining].map(team =>
+    playing.has(team.key) ? { ...team, playing: playing.get(team.key) } : team)
+  const joined = new Set(joining.map(team => team.key))
+  return { ...night, teams, idle: night.idle.filter(team => !joined.has(team.key)) }
+}
+
+/** Rostered players on the floor in a game that has not finished. */
+export function playersStillPlaying(values: SlateValues): number {
+  return values.players.filter(line => line.game_status !== 'final' && onTheFloor(line)).length
 }
 
 /** Higher average first; averages within TIE_EPSILON compare equal. */
@@ -332,7 +395,9 @@ export function categoryTone(z: number | null): CategoryTone {
 /** Teams the filter keeps. `hidden` holds the keys the user unticked. */
 export function visibleTeams(board: FantasyNightBoard, hidden: readonly string[], startersOnly: boolean): NightTeam[] {
   const off = new Set(hidden)
-  return board.teams.filter(team => !off.has(team.key) && (!startersOnly || team.starters.length > 0))
+  return board.teams.filter(team => !off.has(team.key) && (
+    !startersOnly || team.starters.length > 0 || !!team.playing?.some(player => player.lineup === 'started')
+  ))
 }
 
 /** The message that goes with the poster: the night, best and worst starters, the link. */
@@ -341,7 +406,7 @@ export function fantasyNightMessage(dateLabel: string, teams: NightTeam[], url: 
   const best = ranked[0]
   const worst = ranked.length > 1 ? ranked[ranked.length - 1] : undefined
   return [
-    `🌙 *Fantasy Night* · ${dateLabel}`,
+    `🏀 *Fantasy Night* · ${dateLabel}`,
     best ? `🏆 Best starters: *${best.name}* (${formatNightZ(best.avg as number)})` : null,
     worst ? `🧊 Worst starters: *${worst.name}* (${formatNightZ(worst.avg as number)})` : null,
     `🔗 ${url}`,

@@ -17,11 +17,11 @@ function signed(z: number): string {
   return `${z >= 0 ? '+' : ''}${z.toFixed(2)}`
 }
 
-function ZBar({ label, z, ariaLabel }: { label: string; z: number; ariaLabel: string }) {
+function ZBar({ label, z, ariaLabel, punted = false }: { label: string; z: number; ariaLabel: string; punted?: boolean }) {
   const width = (Math.min(Math.abs(z), Z_CAP) / Z_CAP) * 50
   const positive = z >= 0
   return (
-    <div className="flex items-center gap-2 sm:gap-3" aria-label={ariaLabel}>
+    <div className={`flex items-center gap-2 sm:gap-3 ${punted ? 'opacity-40' : ''}`} aria-label={ariaLabel}>
       <span className="w-10 shrink-0 text-xs font-semibold text-gray-600 dark:text-gray-300">{label}</span>
       <div className="relative flex-1 h-2.5 rounded-full bg-gray-100 dark:bg-gray-800" aria-hidden="true">
         <div className="absolute inset-y-0 left-1/2 w-px bg-gray-300 dark:bg-gray-600" />
@@ -42,9 +42,11 @@ interface Props {
   loading: boolean
   /** The page's time frame the rank and z-score are computed over. */
   periodLabel?: string
+  /** The saved category weights, when any differs from 1: the rank and Z follow them. */
+  weights?: Record<RankingCategory, number>
 }
 
-export default function PlayerFantasyValueCard({ positions, summary, categories, loading, periodLabel = 'Full Season' }: Props) {
+export default function PlayerFantasyValueCard({ positions, summary, categories, loading, periodLabel = 'Full Season', weights }: Props) {
   const [open, toggle] = useSectionOpen('fantasy-value')
   if (loading) {
     return (
@@ -136,7 +138,7 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
             <InfoTip
               title="Z-score"
               body="Average of this player's per-category z-scores vs. the ranked pool. 0 is average; higher is better."
-              formula={`${periodLabel} · per game · equal weights`}
+              formula={`${periodLabel} · per game · ${weights ? 'your category weights' : 'equal weights'}`}
             />
           </div>
           {summary ? (
@@ -159,7 +161,8 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
             {categories.map(cat => {
               const label = CATEGORY_LABELS[cat] ?? cat
               const z = summary.zScores[cat] ?? 0
-              return <ZBar key={cat} label={label} z={z} ariaLabel={`${label} z-score ${signed(z)}`} />
+              const punted = weights?.[cat] === 0
+              return <ZBar key={cat} label={label} z={z} punted={punted} ariaLabel={`${label} z-score ${signed(z)}${punted ? ', punted' : ''}`} />
             })}
           </div>
         </>

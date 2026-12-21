@@ -1,5 +1,6 @@
 import { fantasyLineupState, resolveFantasyContext } from './fantasyLineupMark'
 import { fantasyProTeam } from './proTeam'
+import { slateCategoryTotals, type SlateCategoryTotals } from './slateCategoryTotals'
 import type { RosterDayPlayer } from '../../types/api'
 import type { BoxPlayerLine, BoxScoreGame, FantasyNightContext, GameBoxScore, SlatePlayerValue, SlateValues } from '../../types/boxScore'
 
@@ -160,70 +161,18 @@ export function filterMyGroups(groups: MyGroups, keep: (row: MyAppearance) => bo
   }
 }
 
-/** Percentage category -> makes and attempts in a slate line's stats dict. */
-const SLATE_PCT_PARTS: Record<string, [string, string]> = {
-  'FG%': ['FGM', 'FGA'],
-  'FT%': ['FTM', 'FTA'],
-  '3P%': ['3PM', '3PA'],
-}
-
-export interface MySlateCategoryTotals {
-  players: number
-  /** Aggregated value per league category (percentages as 0–1 ratios). */
-  categories: Record<string, number>
-  /** Per-player means. Shooting percentages omit players without attempts. */
-  averages: Record<string, number | null>
-  /** Combined makes/attempts for percentage scoring categories (FG%, FT%, 3P%). */
-  shooting: Partial<Record<keyof typeof SLATE_PCT_PARTS, { made: number; att: number }>>
-}
-
 /** Totals and per-player averages across the visible players who appeared. */
 export function mySlateCategoryTotals(
   appearances: MyAppearance[],
   playerValues: Map<string, SlatePlayerValue> | undefined,
   categories: readonly string[],
-): MySlateCategoryTotals | null {
+): SlateCategoryTotals | null {
   if (!playerValues || categories.length === 0) return null
-  const sums = Object.fromEntries(categories.filter(c => !(c in SLATE_PCT_PARTS)).map(c => [c, 0])) as Record<string, number>
-  const parts = Object.fromEntries(
-    categories.filter(c => c in SLATE_PCT_PARTS).map(c => [c, { made: 0, att: 0, pctSum: 0, shooters: 0 }]),
-  ) as Record<string, { made: number; att: number; pctSum: number; shooters: number }>
-  let players = 0
-  for (const row of appearances) {
+  const lines = appearances.flatMap(row => {
     const line = playerValues.get(row.playerId)
-    if (!line || !hasOneSecond(line)) continue
-    const stats = line.stats
-    players += 1
-    for (const cat of categories) {
-      const pair = SLATE_PCT_PARTS[cat]
-      if (pair) {
-        const [madeKey, attKey] = pair
-        const made = stats[madeKey] ?? 0
-        const att = stats[attKey] ?? 0
-        const part = parts[cat]
-        part.made += made
-        part.att += att
-        if (att > 0) {
-          part.pctSum += made / att
-          part.shooters += 1
-        }
-      } else {
-        sums[cat] = (sums[cat] ?? 0) + (stats[cat] ?? 0)
-      }
-    }
-  }
-  if (players === 0) return null
-  const out: Record<string, number> = { ...sums }
-  const averages: MySlateCategoryTotals['averages'] = Object.fromEntries(
-    Object.entries(sums).map(([cat, total]) => [cat, total / players]),
-  )
-  const shooting: MySlateCategoryTotals['shooting'] = {}
-  for (const [cat, { made, att, pctSum, shooters }] of Object.entries(parts)) {
-    out[cat] = att > 0 ? made / att : 0
-    averages[cat] = shooters > 0 ? pctSum / shooters : null
-    shooting[cat] = { made, att }
-  }
-  return { players, categories: out, averages, shooting }
+    return line && hasOneSecond(line) ? [line.stats] : []
+  })
+  return slateCategoryTotals(lines, categories)
 }
 
 /** The player's line in a fetched box, or that he did not play. */

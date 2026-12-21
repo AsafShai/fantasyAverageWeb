@@ -361,6 +361,14 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await expectStatRows(totals, mobile ? [4, 4] : [8])
   await expect(totals.getByText('PTS', { exact: true }).locator('..').locator('dd')).toHaveText(String(totalPoints))
   const tile = (grid: Locator, stat: string) => grid.locator('dt').getByText(stat, { exact: true }).locator('..')
+  const shooting = (['fg', 'ft'] as const).map(stat => {
+    const [myMade, myAttempts] = MY_PLAYER[stat].split('-').map(Number)
+    const [benchMade, benchAttempts] = BENCH_PLAYER[stat].split('-').map(Number)
+    return [stat.toUpperCase(), `${(100 * (myMade + benchMade) / (myAttempts + benchAttempts)).toFixed(1)}%`] as const
+  })
+  for (const [stat, percentage] of shooting) {
+    await expect(tile(totals, stat).locator('.bxs-stat-value')).toHaveText(percentage)
+  }
   const background = (cell: Locator) => cell.evaluate(el => getComputedStyle(el).backgroundColor)
   await expect(totals.locator('[data-z-heat]')).toHaveCount(0)
   const totalBackgrounds = await totals.locator('dl > div').evaluateAll(cells => cells.map(cell => getComputedStyle(cell).backgroundColor))
@@ -381,6 +389,9 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await summaryToggle.getByRole('button', { name: 'Average' }).click()
   await expect(average.locator('dt')).toHaveText(CATEGORY_LABELS)
   await expectStatRows(average, mobile ? [4, 4] : [8])
+  for (const [stat, percentage] of shooting) {
+    await expect(tile(average, stat).locator('.bxs-stat-value')).toHaveText(percentage)
+  }
   const pointsCell = average.getByText('PTS', { exact: true }).locator('..')
   await expect(pointsCell.locator('.bxs-stat-value')).toHaveText(String(averagePoints))
   const plainColor = await pointsCell.evaluate(cell => getComputedStyle(cell).backgroundColor)
@@ -399,12 +410,16 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await expect.poll(thumbIsOnRight).toBe(true)
   await expect(my.getByText('Color VS', { exact: true })).toBeVisible()
   await expect(comparison.getByRole('button', { name: 'League', pressed: true })).toBeVisible()
-  await expect(pointsCell.locator('.bxs-stat-benchmark')).toHaveText([`League avg ${averagePoints - 1}`, `My avg ${averagePoints + 3}`])
+  const pointsBenchmarks = pointsCell.locator('.bxs-stat-benchmark')
+  await expect(pointsBenchmarks).toHaveText([`League avg ${averagePoints - 1}`, `My avg ${averagePoints + 3}`])
+  await expect(pointsBenchmarks.first()).toHaveCSS('font-size', '10px')
+  await expect(pointsBenchmarks.last()).toHaveCSS('font-size', '9px')
   await expect(average.getByText('FG', { exact: true }).locator('..').locator('.bxs-stat-benchmark'))
     .toHaveText(['League avg 49.0%', 'My avg 48.0%'])
   const blocksCell = average.getByText('BLK', { exact: true }).locator('..')
   await expect(blocksCell.locator('.bxs-stat-benchmark')).toHaveText(['League avg —', 'My avg —'])
   await expect(blocksCell).not.toHaveAttribute('data-comparison')
+  await expect(blocksCell.locator('.bxs-stat-benchmark').first()).toHaveCSS('font-size', '10px')
   await expect(pointsCell).toHaveAttribute('data-comparison', 'above')
   const aboveColor = await pointsCell.evaluate(cell => getComputedStyle(cell).backgroundColor)
   const reboundsCell = average.getByText('REB', { exact: true }).locator('..')
@@ -435,7 +450,9 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   await comparison.getByRole('button', { name: 'My team' }).click()
   await expect(pointsCell).toHaveAttribute('data-comparison', 'below')
   expect(await pointsCell.evaluate(cell => getComputedStyle(cell).backgroundColor)).not.toBe(aboveColor)
-  await expect(pointsCell.locator('.bxs-stat-benchmark')).toHaveText([`League avg ${averagePoints - 1}`, `My avg ${averagePoints + 3}`])
+  await expect(pointsBenchmarks).toHaveText([`League avg ${averagePoints - 1}`, `My avg ${averagePoints + 3}`])
+  await expect(pointsBenchmarks.first()).toHaveCSS('font-size', '9px')
+  await expect(pointsBenchmarks.last()).toHaveCSS('font-size', '10px')
   await advanced.click()
   await expect(advanced).not.toBeChecked()
   await expect.poll(thumbIsOnRight).toBe(false)

@@ -228,6 +228,7 @@ a.bxs-player-name:hover { color: var(--bxs-accent); text-decoration: underline; 
   font-weight: 500;
   line-height: 1.3;
 }
+.bxs-stat .bxs-stat-benchmark[data-selected="false"] { font-size: .5625rem; }
 .bxs-stat-main + .bxs-stat-benchmark { margin-block-start: .25rem; border-top: 1px solid var(--bxs-border); padding-block-start: .25rem; }
 .bxs-stat-benchmark + .bxs-stat-benchmark { margin-block-start: .1875rem; }
 .bxs-stat-benchmark strong { color: var(--bxs-ink); font-weight: 650; }
