@@ -226,14 +226,32 @@ async def boxscore_for(game_id: str) -> dict:
 
 # --- the current night ---------------------------------------------------------
 
-# How far back to look for the last night that played (the All-Star break is
-# about a week), and how far ahead for the next first tip.
+# How far back to look for the last night that played, and ahead for the next
+# first tip: past the All-Star break, about a week without games.
 _LOOKBACK_DAYS = 10
-_LOOKAHEAD_DAYS = 3
+_LOOKAHEAD_DAYS = 10
 
 
-def _tipped(game: dict) -> bool:
-    return game["counts"] and game["status"] != "scheduled"
+def _now() -> datetime:
+    return datetime.now(EASTERN)
+
+
+def _start(game: dict) -> datetime | None:
+    try:
+        return datetime.fromisoformat(game["start_time"])
+    except (TypeError, ValueError):
+        return None
+
+
+def _tipped(game: dict, now: datetime) -> bool:
+    """A counting game that is on or over, or whose tip time has passed: tips
+    run a few minutes late, and the page asks once, at the tip time."""
+    if not game["counts"]:
+        return False
+    if game["status"] != "scheduled":
+        return True
+    start = _start(game)
+    return start is not None and start <= now
 
 
 async def current_night(season_start: date | None = None, season_end: date | None = None) -> dict:
@@ -241,8 +259,9 @@ async def current_night(season_start: date | None = None, season_end: date | Non
 
     The latest night on which a counting game has tipped off, going back over
     nights with no games, so a night stays current through midnight until the
-    next night's first tip. `next_tip` is that first tip (ESPN start time), or
-    None when no game is scheduled in the next few days.
+    next night's first tip, which counts from its tip time even before ESPN
+    marks the game live. `next_tip` is that first tip (ESPN start time), or
+    None when no game is scheduled in the next ten days.
     """
     anchor = _eastern_today()
     if season_end is not None and anchor > season_end:
@@ -250,13 +269,14 @@ async def current_night(season_start: date | None = None, season_end: date | Non
     if season_start is not None and anchor < season_start:
         anchor = season_start
 
+    now = _now()
     board = None
     day = anchor
     for _ in range(_LOOKBACK_DAYS + 1):
         if season_start is not None and day < season_start:
             break
         candidate = await scoreboard_for(day)
-        if any(_tipped(game) for game in candidate["games"]):
+        if any(_tipped(game, now) for game in candidate["games"]):
             board = candidate
             break
         day -= timedelta(days=1)
@@ -265,10 +285,10 @@ async def current_night(season_start: date | None = None, season_end: date | Non
         board = await scoreboard_for(anchor)
 
     night = date.fromisoformat(board["date"])
-    return {**board, "next_tip": await _next_tip(night + timedelta(days=1))}
+    return {**board, "next_tip": await _next_tip(night + timedelta(days=1), now)}
 
 
-async def _next_tip(start: date) -> str | None:
+async def _next_tip(start: date, now: datetime) -> str | None:
     for offset in range(_LOOKAHEAD_DAYS):
         try:
             board = await scoreboard_for(start + timedelta(days=offset))
@@ -277,7 +297,7 @@ async def _next_tip(start: date) -> str | None:
         tips = [
             game["start_time"]
             for game in board["games"]
-            if game["counts"] and game["status"] == "scheduled" and game["start_time"]
+            if game["counts"] and game["start_time"] and not _tipped(game, now)
         ]
         if tips:
             return min(tips)

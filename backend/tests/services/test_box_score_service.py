@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -406,7 +406,7 @@ def _night_game(status, start="2026-10-19T23:30Z", counts=True):
     return {"status": status, "start_time": start, "counts": counts}
 
 
-def _nights(monkeypatch, today, boards):
+def _nights(monkeypatch, today, boards, now=None):
     """ESPN as a dict of night -> games, with today pinned."""
     from app.services import box_score_service as svc
 
@@ -418,6 +418,7 @@ def _nights(monkeypatch, today, boards):
 
     monkeypatch.setattr(svc, "scoreboard_for", fake_scoreboard)
     monkeypatch.setattr(svc, "_eastern_today", lambda: today)
+    monkeypatch.setattr(svc, "_now", lambda: now or datetime(today.year, today.month, today.day, 12, tzinfo=svc.EASTERN))
     return svc, asked
 
 
@@ -455,7 +456,7 @@ async def test_current_night_skips_nights_without_games(monkeypatch):
     svc, _ = _nights(monkeypatch, date(2026, 12, 25), {
         date(2026, 12, 23): [_night_game("final")],
         date(2026, 12, 25): [_night_game("scheduled", "2026-12-25T17:00Z")],
-    })
+    }, now=datetime(2026, 12, 25, 15, 0, tzinfo=UTC))
     night = await svc.current_night()
     assert night["date"] == "2026-12-23"
     assert night["next_tip"] == "2026-12-25T17:00Z"
@@ -481,6 +482,38 @@ async def test_current_night_stays_inside_the_season(monkeypatch):
     svc, _ = _nights(monkeypatch, date(2027, 6, 1), {date(2027, 4, 11): [_night_game("final")]})
     night = await svc.current_night(season_start=date(2026, 10, 20), season_end=date(2027, 4, 11))
     assert night["date"] == "2027-04-11"
+
+
+@pytest.mark.asyncio
+async def test_current_night_moves_at_the_tip_time_before_espn_marks_it_live(monkeypatch):
+    from zoneinfo import ZoneInfo
+
+    eastern = ZoneInfo("America/New_York")
+    boards = {
+        date(2026, 10, 18): [_night_game("final")],
+        date(2026, 10, 19): [_night_game("scheduled", "2026-10-19T23:30Z")],
+        date(2026, 10, 20): [_night_game("scheduled", "2026-10-20T23:00Z")],
+    }
+    before = datetime(2026, 10, 19, 19, 29, tzinfo=eastern)
+    svc, _ = _nights(monkeypatch, date(2026, 10, 19), boards, now=before)
+    assert (await svc.current_night())["date"] == "2026-10-18"
+
+    after = datetime(2026, 10, 19, 19, 31, tzinfo=eastern)
+    svc, _ = _nights(monkeypatch, date(2026, 10, 19), boards, now=after)
+    night = await svc.current_night()
+    assert night["date"] == "2026-10-19"
+    assert night["next_tip"] == "2026-10-20T23:00Z"
+
+
+@pytest.mark.asyncio
+async def test_next_tip_looks_past_the_all_star_break(monkeypatch):
+    svc, _ = _nights(monkeypatch, date(2027, 2, 13), {
+        date(2027, 2, 12): [_night_game("final")],
+        date(2027, 2, 19): [_night_game("scheduled", "2027-02-20T00:00Z")],
+    })
+    night = await svc.current_night()
+    assert night["date"] == "2027-02-12"
+    assert night["next_tip"] == "2027-02-20T00:00Z"
 
 
 def test_a_past_night_without_games_is_cached_like_a_finished_one(monkeypatch):
