@@ -12,9 +12,10 @@ interface MobileFantasyNightProps {
   max?: string
   prevDate: string | null
   nextDate: string | null
-  showLastNight: boolean
+  showHome: boolean
+  homeLabel: string
   onGoTo: (date: string) => void
-  onLastNight: () => void
+  onHome: () => void
   startersOnly: boolean
   onStartersOnly: (on: boolean) => void
   teamOptions: NightTeamRef[]
@@ -85,7 +86,7 @@ function TeamSheet({ options, hidden, onChange, myTeamId }: { options: NightTeam
  */
 export default function MobileFantasyNight(props: MobileFantasyNightProps) {
   const {
-    date, dateLabel, min, max, prevDate, nextDate, showLastNight, onGoTo, onLastNight,
+    date, dateLabel, min, max, prevDate, nextDate, showHome, homeLabel, onGoTo, onHome,
     startersOnly, onStartersOnly, teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, weights, ledeWeights, body,
   } = props
   return (
@@ -110,7 +111,7 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
         <button type="button" className="mr-btn mr-nba-sq" aria-label="Previous day" disabled={!prevDate} onClick={() => prevDate && onGoTo(prevDate)}>‹</button>
         <SlateDatePicker date={date} label={dateLabel} min={min} max={max} onChange={onGoTo} />
         <button type="button" className="mr-btn mr-nba-sq" aria-label="Next day" disabled={!nextDate} onClick={() => nextDate && onGoTo(nextDate)}>›</button>
-        {showLastNight && <button type="button" className="mr-btn" onClick={onLastNight}>Last night</button>}
+        {showHome && <button type="button" className="mr-btn" onClick={onHome}>{homeLabel}</button>}
       </div>
 
       <TeamSheet options={teamOptions} hidden={hiddenTeams} onChange={onHiddenTeams} myTeamId={myTeamId} />

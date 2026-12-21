@@ -63,12 +63,27 @@ const NAV_BUTTON = 'grid h-10 w-10 place-items-center rounded-lg border border-g
 /**
  * Fantasy Night: every fantasy team that played on a night, ranked by the
  * mean Night Z of the players it started, with each player's line and the
- * category Z's behind it. Opens on last night; ?date= picks another.
+ * category Z's behind it. Opens on tonight once its first game tips off,
+ * on last night until then; ?date= picks another.
  */
 export default function FantasyNight() {
   const [searchParams, setSearchParams] = useSearchParams()
   const lastNight = addDays(easternToday(), -1)
-  const date = searchParams.get('date') || lastNight
+  const tonight = nbaSlateToday()
+  const picked = searchParams.get('date')
+  // With no date picked the page follows the night: tonight as soon as its
+  // first game tips off, last night until then. Tonight's board is watched
+  // until then so the page moves on by itself.
+  const watchTonight = !picked && tonight > lastNight
+  const [tonightPoll, setTonightPoll] = useState(120_000)
+  const tonightBoard = useGetBoxScoreboardQuery(tonight, { skip: !watchTonight, pollingInterval: tonightPoll })
+  const tonightStarted = tonightBoard.data?.date === tonight && tonightBoard.data.games.some(game => game.counts !== false && game.status !== 'scheduled')
+  const nextTonightPoll = tonightStarted ? 0 : 120_000
+  if (nextTonightPoll !== tonightPoll) setTonightPoll(nextTonightPoll)
+  // Tonight's board decides the default; wait for it rather than flash last night.
+  const deciding = watchTonight && !tonightBoard.data && !tonightBoard.isError
+  const homeNight = tonightStarted ? tonight : lastNight
+  const date = picked || homeNight
   const label = formatNightLabel(date)
   const { myTeamId } = useMyTeam()
   const mobileRedesign = useMobileRedesign()
@@ -89,7 +104,7 @@ export default function FantasyNight() {
   const max = seasonEnd && seasonEnd < latest ? seasonEnd : latest
 
   const [poll, setPoll] = useState(0)
-  const board = useGetBoxScoreboardQuery(date, { pollingInterval: poll })
+  const board = useGetBoxScoreboardQuery(date, { skip: deciding, pollingInterval: poll })
   const boardGames = board.data?.date === date ? board.data.games : undefined
   // The NBA Cup final is on the scoreboard but counts in no fantasy matchup.
   const games = useMemo(() => boardGames?.filter(game => game.counts !== false), [boardGames])
@@ -154,13 +169,15 @@ export default function FantasyNight() {
   function goTo(next: string) {
     if (!inSeason(next)) return
     const params = new URLSearchParams()
-    if (next !== lastNight) params.set('date', next)
+    if (next !== homeNight) params.set('date', next)
     setSearchParams(params, { replace: true })
   }
 
   const prevDate = inSeason(addDays(date, -1)) ? addDays(date, -1) : null
   const nextDate = inSeason(addDays(date, 1)) ? addDays(date, 1) : null
-  const showLastNight = date !== lastNight
+  // Back to where the page opens: tonight once it has started, else last night.
+  const showHome = date !== homeNight
+  const homeLabel = homeNight === tonight && tonight !== lastNight ? 'Tonight' : 'Last night'
 
   const summary = night && night.playerCount > 0 && games && games.length > 0 ? (
     <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-summary">
@@ -312,9 +329,10 @@ export default function FantasyNight() {
         max={max}
         prevDate={prevDate}
         nextDate={nextDate}
-        showLastNight={showLastNight}
+        showHome={showHome}
+        homeLabel={homeLabel}
         onGoTo={goTo}
-        onLastNight={() => goTo(lastNight)}
+        onHome={() => goTo(homeNight)}
         startersOnly={startersOnly}
         onStartersOnly={setStartersOnly}
         teamOptions={teamOptions}
@@ -357,13 +375,13 @@ export default function FantasyNight() {
         <button type="button" aria-label="Next day" disabled={!nextDate} onClick={() => nextDate && goTo(nextDate)} className={NAV_BUTTON}>
           ›
         </button>
-        {showLastNight && (
+        {showHome && (
           <button
             type="button"
-            onClick={() => goTo(lastNight)}
+            onClick={() => goTo(homeNight)}
             className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-gray-800"
           >
-            Last night
+            {homeLabel}
           </button>
         )}
       </div>

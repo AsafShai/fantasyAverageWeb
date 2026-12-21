@@ -88,7 +88,7 @@ export function getNavGroups(): NavGroupDef[] {
       icon: '👥',
       items: [
         { path: '/', label: 'Today', icon: '📊' },
-        { path: '/fantasy-night', label: 'Fantasy Night', icon: '🌙' },
+        { path: '/fantasy-night', label: 'Fantasy Night', icon: '🌃' },
         { path: '/rankings', label: 'Standings & Rankings', icon: '🏆' },
         { path: '/teams', label: 'Teams', icon: '👥' },
         ...(FF_LEAGUE_ACTIVITY ? [{ path: '/activity', label: 'Activity', icon: '🔁' }] : []),

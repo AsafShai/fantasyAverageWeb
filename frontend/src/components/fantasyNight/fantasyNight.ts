@@ -406,7 +406,7 @@ export function fantasyNightMessage(dateLabel: string, teams: NightTeam[], url: 
   const best = ranked[0]
   const worst = ranked.length > 1 ? ranked[ranked.length - 1] : undefined
   return [
-    `🌙 *Fantasy Night* · ${dateLabel}`,
+    `🌃 *Fantasy Night* · ${dateLabel}`,
     best ? `🏆 Best starters: *${best.name}* (${formatNightZ(best.avg as number)})` : null,
     worst ? `🧊 Worst starters: *${worst.name}* (${formatNightZ(worst.avg as number)})` : null,
     `🔗 ${url}`,
