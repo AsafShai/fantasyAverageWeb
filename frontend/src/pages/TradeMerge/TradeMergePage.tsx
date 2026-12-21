@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Player, TimePeriod } from '../../types/api'
 import { usePersistedState } from '../../hooks/usePersistedState'
+import { useMyTeam } from '../../context/MyTeamContext'
 import { useMobileRedesign } from '../../mobile/flag'
 import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRankings'
 import LoadingSpinner from '../../components/LoadingSpinner'
@@ -11,7 +12,7 @@ import { TradeShareCard } from '../../components/share/TradeShareCard'
 import { MultiTeamShareCard } from '../../components/share/MultiTeamShareCard'
 import { formatAsOf } from '../../components/share/shareCardFormat'
 import { tradeShareRows } from '../Trade/utils/tradeShare'
-import { EMPTY_DEAL, FA, activeMoves, dealFromStart, faInDeal, sanitizeDeal, type Deal, type DealStart, type LaneId } from './dealModel'
+import { EMPTY_DEAL, FA, activeMoves, addTeam, faShown, dealFromStart, faInDeal, sanitizeDeal, type Deal, type DealStart, type LaneId } from './dealModel'
 import type { ImpactMode, TeamCounts } from './analysis'
 import { TradeMergeCtx, type CompareView, type Lens, type TradeMergeContext } from './context'
 import { useTradeMergeData } from './useTradeMergeData'
@@ -76,6 +77,18 @@ export function TradeMergePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // My team is the first team by default: an empty deal starts with it when the page opens, and after Clear.
+  const { myTeamId } = useMyTeam()
+  const seeded = useRef(false)
+  const startDeal = useCallback(() => (myTeamId != null ? addTeam(EMPTY_DEAL, myTeamId) : EMPTY_DEAL), [myTeamId])
+  useEffect(() => {
+    if (seeded.current || myTeamId == null) return
+    seeded.current = true
+    if (start || fromUrl) return
+    setStoredDeal(d => (!d.teams.length && !faShown(d) && !d.moves.length ? addTeam(EMPTY_DEAL, myTeamId) : d))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myTeamId])
+
   // Lets the site nav and the pinned toolbar stick (see tradeMerge.css).
   useEffect(() => {
     document.documentElement.classList.add('tm-sticky-ok')
@@ -84,7 +97,7 @@ export function TradeMergePage() {
 
   const data = useTradeMergeData(timePeriod, null, activeWeights)
   const setDeal = useCallback((update: (d: Deal) => Deal) => setStoredDeal(d => update(sanitizeDeal(d))), [setStoredDeal])
-  const clear = useCallback(() => { setStoredDeal(EMPTY_DEAL); setCounts({}); setFocus(null); setWhoOpen(false) }, [setStoredDeal, setCounts])
+  const clear = useCallback(() => { setStoredDeal(startDeal()); setCounts({}); setFocus(null); setWhoOpen(false) }, [setStoredDeal, setCounts, startDeal])
   const periodLabel = PERIODS.find(p => p.value === timePeriod)?.label ?? 'Season'
 
   const ctx: TradeMergeContext = useMemo(() => ({
