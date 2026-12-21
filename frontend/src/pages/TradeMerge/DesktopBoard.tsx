@@ -1,8 +1,7 @@
-import { useRef, useState, type DragEvent } from 'react'
-import type { ScoredPlayer } from '../../components/rosterLab/rosterMath'
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import {
-  FA, dealDropTarget, dealSummary, defaultDestination, destinations, dropOn, faShown, moveOf, ownerLane, removeFreeAgents,
-  removeMove, removeTeam, rosterChange, setDestination, setPool, sideDestination, tick, type DropZone, type LaneId, type Move, type PoolSide,
+  FA, addFreeAgents, addTeam, dealSummary, defaultDestination, destinations, dropOn, faShown, ownerLane, removeFreeAgents,
+  removeMove, removeTeam, rosterChange, setDestination, swapTeam, tick, type LaneId, type Move, type PickContext,
 } from './dealModel'
 import { destinationText, infoLine } from './analysis'
 import { playedInPeriod } from './scoreTrade'
@@ -13,344 +12,218 @@ import { useTM } from './context'
 import { FindDropdown, FindRow, RankStrip, SearchIcon, StatTiles, TeamLabel } from './shared'
 import { matchPlayers, orderDestinations, useLanes } from './helpers'
 
-const GripIcon = () => (
-  <svg className="tm-grip" width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true">
-    <circle cx="3.5" cy="3.5" r="1.4" /><circle cx="8.5" cy="3.5" r="1.4" /><circle cx="3.5" cy="8" r="1.4" />
-    <circle cx="8.5" cy="8" r="1.4" /><circle cx="3.5" cy="12.5" r="1.4" /><circle cx="8.5" cy="12.5" r="1.4" />
-  </svg>
-)
+type Pick = (PickContext & { q: string }) | null
 
 interface DragState {
   key: string
   owner: LaneId
 }
 
-/** Desktop: a team list on each side, the deal in the middle, the tabs under it. */
-export function DesktopBoard({ analysis }: { analysis: React.ReactNode }) {
-  const { deal, setDeal } = useTM()
-  const [drag, setDrag] = useState<DragState | null>(null)
-  const [over, setOver] = useState<DropZone | null>(null)
-  // The state fades the row once the browser has its drag image; the ref is what drops read, at once.
-  const dragRef = useRef<DragState | null>(null)
-
-  const dnd = {
-    drag,
-    over,
-    start: (s: ScoredPlayer | { key: string; owner: LaneId }, e: DragEvent) => {
-      const state = 'player' in s ? { key: s.key, owner: ownerLane(s.player) } : s
-      try { e.dataTransfer.setData('text/plain', state.key); e.dataTransfer.effectAllowed = 'move' } catch { /* no data transfer */ }
-      // After the browser has taken its drag image, so the row it shows is not faded.
-      dragRef.current = state
-      setTimeout(() => { if (dragRef.current === state) setDrag(state) }, 0)
-    },
-    end: () => { dragRef.current = null; setDrag(null); setOver(null) },
-    zone: (zone: DropZone) => ({
-      onDragOver: (e: DragEvent) => {
-        const drag = dragRef.current
-        if (!drag) return
-        const inDeal = !!moveOf(deal, drag.key)
-        if (zone === 'pool' && !inDeal) return
-        e.stopPropagation()
-        // His own card when he is not in the deal: show it, but nothing happens on drop.
-        if (zone === drag.owner && !inDeal) { if (over !== zone) setOver(zone); return }
-        e.preventDefault()
-        try { e.dataTransfer.dropEffect = 'move' } catch { /* no data transfer */ }
-        if (over !== zone) setOver(zone)
-      },
-      onDragLeave: (e: DragEvent) => {
-        const to = e.relatedTarget as Node | null
-        if (to && (e.currentTarget as Node).contains(to)) return
-        if (over === zone) setOver(null)
-      },
-      onDrop: (e: DragEvent) => {
-        e.preventDefault()
-        e.stopPropagation()
-        const current = dragRef.current
-        dragRef.current = null
-        setDrag(null)
-        setOver(null)
-        if (current) setDeal(d => dropOn(d, zone, current.key, current.owner))
-      },
-    }),
-  }
-
-  return (
-    <div className="tm-cols3">
-      <SideList side="L" dnd={dnd} />
-      <div className="tm-mid">
-        <DealCard dnd={dnd} />
-        {analysis}
-      </div>
-      <SideList side="R" dnd={dnd} />
-    </div>
-  )
-}
-
 type Dnd = {
   drag: DragState | null
-  over: DropZone | null
-  start: (s: ScoredPlayer | DragState, e: DragEvent) => void
+  over: LaneId | null
+  start: (s: DragState, e: DragEvent) => void
   end: () => void
-  zone: (zone: DropZone) => {
+  zone: (id: LaneId) => {
     onDragOver: (e: DragEvent) => void
     onDragLeave: (e: DragEvent) => void
     onDrop: (e: DragEvent) => void
   }
 }
 
-/** One side list: "Choose a team..." and that team's roster, or the free agents. */
-function SideList({ side, dnd }: { side: PoolSide; dnd: Dnd }) {
-  const { data, deal, setDeal, laneName } = useTM()
-  const { myTeamId, isMyTeam } = useMyTeam()
-  const [faQuery, setFaQuery] = useState('')
-  const value = side === 'L' ? deal.poolL : deal.poolR
-  const otherValue = side === 'L' ? deal.poolR : deal.poolL
-  const label = side === 'L' ? 'Team on the left' : 'Team on the right'
-  const dragging = dnd.drag != null && !!moveOf(deal, dnd.drag.key)
-  const byZ = (a: ScoredPlayer, b: ScoredPlayer) => (a.rank === 0 ? 1 : 0) - (b.rank === 0 ? 1 : 0) || data.totalZ(b) - data.totalZ(a)
+/**
+ * Desktop: the phone's layout in one column. The deal on top (a league search,
+ * then a card per team with its own "Add players to send" list), the tabs under it.
+ * A player in the deal can still be dragged onto another team's card.
+ */
+export function DesktopBoard({ analysis }: { analysis: ReactNode }) {
+  const { deal, setDeal } = useTM()
+  const [drag, setDrag] = useState<DragState | null>(null)
+  const [over, setOver] = useState<LaneId | null>(null)
+  // The state fades the row once the browser has its drag image; the ref is what drops read, at once.
+  const dragRef = useRef<DragState | null>(null)
 
-  let rows: ScoredPlayer[] = []
-  let head = ''
-  let hint = ''
-  let more = ''
-  if (value === FA) {
-    const pool = data.scored.filter(s => ownerLane(s.player) === FA)
-    const picked = pool.filter(s => moveOf(deal, s.key))
-    const rest = matchPlayers(pool.filter(s => !moveOf(deal, s.key)), faQuery, data.totalZ)
-    rows = [...picked, ...rest.slice(0, 15)]
-    head = picked.length ? `${picked.length} picked up · best by Z` : 'Best by Z'
-    const by = defaultDestination(deal.teams, FA, deal.faFor ?? sideDestination(deal, FA, false))
-    hint = by != null
-      ? `Tick a free agent, and ${laneName(by)} picks him up. Or drag him onto a team in the deal.`
-      : 'Tick free agents, or drag them into the deal; they wait until a team joins.'
-    more = rest.length > 15 ? `${rest.length - 15} more: type a name` : ''
-  } else if (value != null) {
-    rows = data.scored.filter(s => s.player.status === 'ONTEAM' && s.player.team_id === value).sort(byZ)
-    const picked = rows.filter(s => moveOf(deal, s.key))
-    head = picked.length ? `${picked.length} of ${rows.length} in the deal` : `${rows.length} players`
-    const sd = sideDestination(deal, value, false)
-    const to = sd === FA ? null : (sd ?? defaultDestination(deal.teams, value))
-    hint = deal.dropAt === value ? ''
-      : to != null ? `Tick a player to send him to ${laneName(to)}, or drag him onto a team in the deal.`
-        : faShown(deal) ? 'Tick a player to drop him to waivers.'
-          : 'Tick players, or drag them into the deal; they wait until another team joins.'
+  // The side lists are gone: a list or drop picked there in an older visit no longer steers the deal.
+  useEffect(() => {
+    if (deal.poolL != null || deal.poolR != null || deal.dropAt != null) setDeal(d => ({ ...d, poolL: null, poolR: null, dropAt: null }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const dnd: Dnd = {
+    drag,
+    over,
+    start: (state, e) => {
+      try { e.dataTransfer.setData('text/plain', state.key); e.dataTransfer.effectAllowed = 'move' } catch { /* no data transfer */ }
+      dragRef.current = state
+      setTimeout(() => { if (dragRef.current === state) setDrag(state) }, 0)
+    },
+    end: () => { dragRef.current = null; setDrag(null); setOver(null) },
+    zone: (id: LaneId) => ({
+      onDragOver: (e: DragEvent) => {
+        if (!dragRef.current) return
+        e.preventDefault()
+        try { e.dataTransfer.dropEffect = 'move' } catch { /* no data transfer */ }
+        if (over !== id) setOver(id)
+      },
+      onDragLeave: (e: DragEvent) => {
+        const to = e.relatedTarget as Node | null
+        if (to && (e.currentTarget as Node).contains(to)) return
+        if (over === id) setOver(null)
+      },
+      onDrop: (e: DragEvent) => {
+        e.preventDefault()
+        const current = dragRef.current
+        dragRef.current = null
+        setDrag(null)
+        setOver(null)
+        // On another team: he goes there. On his own team: he leaves the deal.
+        if (current) setDeal(d => dropOn(d, id, current.key, current.owner))
+      },
+    }),
   }
 
   return (
-    <aside
-      className={`tm-card tm-pool${dragging ? ' dzout' : ''}${dragging && dnd.over === 'pool' ? ' dzover' : ''}`}
-      aria-label={side === 'L' ? 'Left list' : 'Right list'}
-      {...dnd.zone('pool')}
-    >
-      {dragging && <p className="tm-dzouttip">Drop here to take him out of the deal</p>}
-      <select
-        className="tm-tsel"
-        aria-label={label}
-        value={value == null ? '' : String(value)}
-        onChange={e => { const v = e.target.value; setDeal(d => setPool(d, side, v === '' ? null : Number(v))) }}
-      >
-        <option value="">Choose a team...</option>
-        {leadWithMyTeam(data.teams.filter(t => t.team_id !== otherValue), myTeamId).map(t => <option key={t.team_id} value={t.team_id}>{fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id))}</option>)}
-        {otherValue !== FA && <option value={FA}>Free agents</option>}
-      </select>
-      {value == null && <p className="tm-pempty">{side === 'L' ? 'Choose a team to see its players.' : 'Choose another team, or free agents.'}</p>}
-      {value != null && (
-        <>
-          <div className="tm-rhead"><b className="tm-rht">{head}</b></div>
-          {deal.dropAt === value && (
-            <div className="tm-rdrop">
-              <p>Tick who {laneName(value)} drops to waivers. This list is {laneName(value)}'s roster.</p>
-              <button type="button" onClick={() => setDeal(d => ({ ...d, dropAt: null }))}>Cancel</button>
-            </div>
-          )}
-          {value === FA && deal.faFor != null && (
-            <div className="tm-rdrop">
-              <p>Picking up for {laneName(deal.faFor)}.</p>
-              <button type="button" onClick={() => setDeal(d => ({ ...d, faFor: null }))}>Done</button>
-            </div>
-          )}
-          {value === FA && (
-            <label className="tm-rfa">
-              <SearchIcon size={14} />
-              <input type="search" aria-label="Find a free agent" placeholder="Find a free agent" value={faQuery} onChange={e => setFaQuery(e.target.value)} />
-            </label>
-          )}
-          {hint && <p className="tm-rhint">{hint}</p>}
-          <ul className="tm-rlist">
-            {rows.map(s => {
-              const m = moveOf(deal, s.key)
-              const on = !!m
-              const drop = !on && deal.dropAt === value
-              const idle = !playedInPeriod(s.player)
-              const rank = idle ? null : data.rankOf(s.player)
-              return (
-                <li
-                  key={s.key}
-                  className={`tm-rr${on ? (m!.to === FA ? ' drop' : ' on') : ''}${idle ? ' idle' : ''}${dnd.drag?.key === s.key ? ' dragging' : ''}`}
-                  draggable
-                  onDragStart={e => dnd.start(s, e)}
-                  onDragEnd={dnd.end}
-                >
-                  <div className="tm-rr1">
-                    <button
-                      type="button"
-                      className={`tm-rpick${drop ? ' dropk' : ''}`}
-                      role="checkbox"
-                      aria-checked={on}
-                      aria-label={on ? `Take ${s.player.player_name} out of the deal` : drop ? `Drop ${s.player.player_name} to waivers` : `${value === FA ? 'Pick up' : 'Send'} ${s.player.player_name}`}
-                      onClick={() => setDeal(d => tick(d, s.key, ownerLane(s.player), { phone: false }))}
-                    >
-                      <b className="tm-box" aria-hidden="true">✓</b>
-                      <PlayerHeadshot playerId={s.player.player_id} size={44} />
-                      <div className="tm-rrn">
-                        <div className="tm-rrt">
-                          <b className="tm-rrname">{s.player.player_name}</b>
-                          {s.player.injured && <em className="tm-rtag">Injured</em>}
-                          {idle && <em className="tm-rtag idle">0 GP</em>}
-                        </div>
-                        <p className="tm-rrsub">{infoLine(s.player, rank)}</p>
-                        {on && <p className="tm-rrsub tm-rrdest">{destinationText(m!.to, laneName)}</p>}
-                      </div>
-                    </button>
-                    <GripIcon />
-                  </div>
-                  <StatTiles s={s} className="tm-rtiles" />
-                </li>
-              )
-            })}
-          </ul>
-          {more && <p className="tm-rnone">{more}</p>}
-        </>
-      )}
-    </aside>
+    <div className="tm-one">
+      <DealCard dnd={dnd} />
+      {analysis}
+    </div>
   )
 }
 
-/** "The deal": a search for any player, then one card per team (and Free agents). */
+/** "The deal": a search for any player, one card per team (and Free agents), then a team to add. */
 function DealCard({ dnd }: { dnd: Dnd }) {
-  const { data, deal, setDeal, laneName } = useTM()
+  const { data, deal, setDeal } = useTM()
+  const { myTeamId, isMyTeam } = useMyTeam()
   const lanes = useLanes()
-  const [query, setQuery] = useState('')
-  const open = query.trim().length > 0
-  const empty = !deal.teams.length && !faShown(deal)
-  const dragging = dnd.drag != null
-  const dragIn = dragging && !!moveOf(deal, dnd.drag!.key)
-  const dealTo = dnd.drag && !dragIn ? dealDropTarget(deal, dnd.drag.owner) : null
-  const dealTip = !dnd.drag ? ''
-    : dragIn ? 'Drop on a team to change where he goes'
-      : dnd.over === 'deal'
-        ? dealTo == null ? 'Drop: he waits for another team'
-          : dealTo === FA ? 'Drop: dropped to waivers'
-            : `Drop: ${laneName(dealTo)}${dnd.drag.owner === FA ? ' picks him up' : ' gets him'}`
-        : 'Drop on a team to send him there'
-  const matches = open ? matchPlayers(data.scored, query, data.totalZ) : []
-  const shown = matches.slice(0, 8)
+  // One list open at a time: the league search ('ALL'), a team's list, or the free agents.
+  const [pick, setPick] = useState<Pick>(null)
+  const close = () => setPick(null)
+  const free = leadWithMyTeam(data.teams.filter(t => !deal.teams.includes(t.team_id)), myTeamId)
+  const faIn = faShown(deal)
+  const empty = !deal.teams.length && !faIn
+  const slot = deal.teams.length + (faIn ? 1 : 0) < 2
+  const partnerOptions = [
+    ...free.map(t => ({ value: String(t.team_id), label: fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id)) })),
+    ...(faIn ? [] : [{ value: String(FA), label: 'Free agents' }]),
+  ]
+  const onPartner = (v: string) => {
+    if (!v) return
+    const id = Number(v)
+    if (id === FA) { setDeal(addFreeAgents); setPick({ at: FA, q: '' }) } else { setDeal(d => addTeam(d, id)); setPick({ at: id, q: '' }) }
+  }
+  // A team's list stays open so several players can be ticked (Done or a click outside closes it);
+  // a pick from the league search closes it, so the deal is in view again.
+  const toggle = (key: string, owner: LaneId) => { setDeal(d => tick(d, key, owner, { phone: true, pick })) }
+  const searchOpen = pick?.at === 'ALL' && pick.q.trim().length > 0
+  const matches = searchOpen ? matchPlayers(data.scored, pick!.q, data.totalZ) : []
 
   return (
-    <section
-      className={`tm-card${dragging ? ' dz' : ''}${dnd.over === 'deal' ? ' dzover' : ''}`}
-      aria-label="The deal"
-      {...dnd.zone('deal')}
-    >
+    <section className="tm-card" aria-label="The deal">
       <div className="tm-ch">
         <h2 className="tm-h2">The deal</h2>
-        {dragging ? <span className="tm-meta dz">{dealTip}</span> : <span className="tm-meta">{empty ? 'Nothing picked yet' : dealSummary(deal)}</span>}
+        <span className="tm-meta">{empty ? 'Nothing picked yet' : dealSummary(deal)}</span>
       </div>
-      <div className={`tm-gsearch${open ? ' on' : ''}`}>
+      <div className={`tm-gsearch${pick?.at === 'ALL' ? ' on' : ''}`}>
         <label className="tm-findbox">
           <SearchIcon />
           <input
             type="search"
             aria-label="Search any player in the league to add"
             placeholder="Search any player in the league to add"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Escape') setQuery('') }}
+            value={pick?.at === 'ALL' ? pick.q : ''}
+            onChange={e => (e.target.value.trim() ? setPick({ at: 'ALL', q: e.target.value }) : close())}
+            onKeyDown={e => { if (e.key === 'Escape') close() }}
           />
-          {open && <button type="button" className="tm-fx" aria-label="Clear the search" onClick={() => setQuery('')}>×</button>}
+          {searchOpen && <button type="button" className="tm-fx" aria-label="Clear the search" onClick={close}>×</button>}
         </label>
-        {open && (
+        {searchOpen && (
           <FindDropdown
-            rows={shown.map(s => <FindRow key={s.key} s={s} showOwner onToggle={() => { setDeal(d => tick(d, s.key, ownerLane(s.player), { phone: false })); setQuery('') }} />)}
+            rows={matches.slice(0, 8).map(s => <FindRow key={s.key} s={s} showOwner tiles onToggle={() => { toggle(s.key, ownerLane(s.player)); close() }} />)}
             more={matches.length > 8 ? `${matches.length - 8} more: type a name` : ''}
             empty="No player by that name."
-            onClose={() => setQuery('')}
+            onClose={close}
           />
         )}
       </div>
-      {open && <div className="tm-fcatch" aria-hidden="true" onClick={() => setQuery('')} />}
-      {deal.faFor != null && <FaPickup />}
-      {empty && <p className="tm-dempty">{dragging ? 'Drop him here to start the deal.' : 'Choose a team on either side and tick or drag its players here, or search any player.'}</p>}
       {lanes.length > 0 && (
         <div className="tm-lanes">
-          {lanes.map(id => <Lane key={id} id={id} dnd={dnd} />)}
+          {lanes.map(id => <Lane key={id} id={id} dnd={dnd} pick={pick} setPick={setPick} toggle={toggle} />)}
         </div>
       )}
+      {slot && (
+        <div className={`tm-slot${empty ? ' first' : ''}`}>
+          <p className="tm-slotk">{!deal.teams.length ? (faIn ? 'Who picks them up?' : 'Team') : 'Trade with'}</p>
+          <select className="tm-tsel" aria-label={!deal.teams.length ? 'Choose a team' : 'Trade with'} value="" onChange={e => onPartner(e.target.value)}>
+            <option value="">Choose a team...</option>
+            {partnerOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          {empty && <p className="tm-slothint">Choose a team and add its players, or search any player above.</p>}
+        </div>
+      )}
+      {!slot && partnerOptions.length > 0 && (
+        <label className="tm-addteam">
+          <span>+ Add a team or free agents</span>
+          <select aria-label="Add a team or free agents to the deal" value="" onChange={e => onPartner(e.target.value)}>
+            <option value="">Choose a team...</option>
+            {partnerOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
+      )}
+      {pick && <div className="tm-fcatch" aria-hidden="true" onClick={close} />}
     </section>
   )
 }
 
-/** Free-agent search that stays on the deal, so picking up does not replace the other team's roster. */
-function FaPickup() {
-  const { data, deal, setDeal, laneName } = useTM()
-  const [q, setQ] = useState('')
-  const pool = data.scored.filter(s => ownerLane(s.player) === FA && !moveOf(deal, s.key))
-  const rows = matchPlayers(pool, q, data.totalZ).slice(0, 8)
-  return (
-    <div className="tm-fapick">
-      <p className="tm-rhint">Picking up for {laneName(deal.faFor!)}. Tick a free agent; the other team's roster stays on its side.</p>
-      <label className="tm-rfa">
-        <SearchIcon size={14} />
-        <input type="search" aria-label="Find a free agent to pick up" placeholder="Find a free agent" value={q} onChange={e => setQ(e.target.value)} />
-      </label>
-      <ul className="tm-ckl">
-        {rows.map(s => (
-          <FindRow key={s.key} s={s} showOwner={false} onToggle={() => setDeal(d => tick(d, s.key, FA, { phone: false }))} />
-        ))}
-      </ul>
-      <button type="button" className="tm-link" onClick={() => setDeal(d => ({ ...d, faFor: null }))}>Done picking up</button>
-    </div>
-  )
-}
-
-/** One team's card in the deal (or the Free agents card): ranks, Sends, Gets, over-full and open-spot notes. */
-function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
+/** One team's card in the deal (or the Free agents card): ranks, Sends, its own player list, Gets, over-full and open-spot notes. */
+function Lane({ id, dnd, pick, setPick, toggle }: {
+  id: LaneId
+  dnd: Dnd
+  pick: Pick
+  setPick: (p: Pick) => void
+  toggle: (key: string, owner: LaneId) => void
+}) {
   const { data, deal, setDeal, laneName, playerOf, scoredOf } = useTM()
   const { myTeamId, isMyTeam } = useMyTeam()
   const isFa = id === FA
+  const open = pick?.at === id
   const sends = deal.moves.filter(m => m.from === id)
   const gets = deal.moves.filter(m => m.to === id && m.to != null)
   const change = isFa ? 0 : rosterChange(deal, id)
   const rosterSize = isFa ? 0 : data.scored.filter(s => s.player.status === 'ONTEAM' && s.player.team_id === id).length
-  const pickingHere = !isFa && deal.faFor === id
-  const faCount = data.scored.filter(s => ownerLane(s.player) === FA).length
-  const inPool = deal.poolL === id || deal.poolR === id
+  const pool = data.scored.filter(s => ownerLane(s.player) === id)
+  const matches = open ? matchPlayers(pool, pick!.q, data.totalZ) : []
+  const limit = isFa ? 10 : 20
+  const placeholder = open && pick?.drop ? 'Pick who to drop...' : isFa ? 'Add free agents...' : 'Add players to send...'
+  let hint: string
+  if (isFa) {
+    const by = defaultDestination(deal.teams, FA, pick?.dest ?? deal.faFor)
+    hint = by != null ? `Picked up by ${laneName(by)}.${deal.teams.length > 1 ? ' You can change it on the player.' : ''}` : 'They wait until a team joins to pick them up.'
+  } else {
+    const to = defaultDestination(deal.teams, id)
+    hint = pick?.drop ? `Pick who ${laneName(id)} drops to waivers.`
+      : to != null ? `They go to ${laneName(to)}.${deal.teams.length > 2 ? ' You can change it on the player.' : ''}` : 'They wait until another team joins.'
+  }
+  const teamOptions = leadWithMyTeam(data.teams.filter(t => t.team_id === id || !deal.teams.includes(t.team_id)), myTeamId)
   const drag = dnd.drag
   const self = drag != null && drag.owner === id
-  const dragIn = drag != null && !!moveOf(deal, drag.key)
-  const tip = !drag ? ''
-    : self ? (dragIn ? `Drop: he stays with ${laneName(id)}` : drag.owner === FA ? 'He is already a free agent' : `He is already on ${laneName(id)}`)
-      : isFa ? 'Drop: dropped to waivers' : `Drop: ${laneName(id)}${drag.owner === FA ? ' picks him up' : ' gets him'}`
-  const showRoster = () => setDeal(d => setPool(d, d.poolR == null || d.poolL != null ? 'R' : 'L', id))
+  const tip = !drag ? '' : self ? 'Drop: he leaves the deal' : isFa ? 'Drop: dropped to waivers' : `Drop: ${laneName(id)}${drag.owner === FA ? ' picks him up' : ' gets him'}`
 
   const row = (m: Move, kind: 'send' | 'get') => {
     const player = playerOf(m.key)
     if (!player) return null
     const options = orderDestinations(destinations(deal, m.from), myTeamId)
-    const owner = m.from
     const scored = scoredOf(m.key)
     const rank = scored && playedInPeriod(player) ? (data.rankOf(player) ?? (scored.rank > 0 ? scored.rank : null)) : null
-    const sub = infoLine(player, rank)
     return (
       <div
         key={`${kind}-${m.key}`}
         className={`tm-mv${drag?.key === m.key ? ' dragging' : ''}`}
         draggable
-        onDragStart={e => dnd.start({ key: m.key, owner }, e)}
+        onDragStart={e => dnd.start({ key: m.key, owner: m.from }, e)}
         onDragEnd={dnd.end}
       >
-        <PlayerHeadshot playerId={player.player_id} size={32} />
-        <span className="tm-who2"><b>{player.player_name}</b><span>{sub}</span></span>
+        <PlayerHeadshot playerId={player.player_id} size={40} />
+        <span className="tm-who2"><b>{player.player_name}</b><span>{infoLine(player, rank)}</span></span>
         {kind === 'send' && (m.to != null && options.length > 1 ? (
           <select
             className={`tm-dest${m.to === FA ? ' drop' : ''}`}
@@ -360,7 +233,7 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
           >
             {options.map(t => <option key={t} value={t}>{m.from === FA ? `Picked up by ${fantasyTeamOptionLabel(laneName(t), isMyTeam(t))}` : `→ ${t === FA ? 'Waivers' : fantasyTeamOptionLabel(laneName(t), isMyTeam(t))}`}</option>)}
           </select>
-        ) : kind === 'send' && m.from === FA && m.to != null ? (
+        ) : m.from === FA && m.to != null ? (
           <span className="tm-dtag">Picked up by {laneName(m.to)}</span>
         ) : (
           <span className="tm-dtag">{m.to == null ? (m.from === FA ? 'Waits for a team' : 'Waits for another team') : destinationText(m.to, laneName)}</span>
@@ -374,48 +247,75 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
 
   return (
     <section
-      className={`tm-lane${drag ? ' dz' : ''}${dnd.over === id ? (self ? ' dzself' : ' dzover') : ''}`}
+      className={`tm-lane${drag ? ' dz' : ''}${dnd.over === id ? (self ? ' dzself' : ' dzover') : ''}${open ? ' picking' : ''}`}
       aria-label={laneName(id)}
       {...dnd.zone(id)}
     >
       {drag && dnd.over === id && <p className={`tm-dztip${self ? ' self' : ''}`}>{tip}</p>}
       <div className="tm-lh">
-        <h3 className="tm-lname">{isFa ? laneName(id) : <TeamLabel id={id} name={laneName(id)} />}</h3>
-        {isFa && <span className="tm-badge">FA</span>}
-        {!inPool && <button type="button" className="tm-lshow" onClick={showRoster}>{isFa ? 'Show the list' : 'Show the roster'}</button>}
-        <span className="tm-lsize">{isFa ? `${faCount} in the pool` : `${rosterSize} → ${rosterSize + change} players`}</span>
+        {isFa ? (
+          <><h3 className="tm-lname">{laneName(id)}</h3><span className="tm-badge">FA</span></>
+        ) : (
+          <label className="tm-lsel">
+            <span className="tm-lname"><TeamLabel id={id} name={laneName(id)} /></span>
+            <span className="tm-lcaret" aria-hidden="true">▾</span>
+            <select aria-label={`Team: ${laneName(id)}`} value={String(id)} onChange={e => { setDeal(d => swapTeam(d, id, Number(e.target.value))); setPick(null) }}>
+              {teamOptions.map(t => <option key={t.team_id} value={t.team_id}>{fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id))}</option>)}
+            </select>
+          </label>
+        )}
+        <span className="tm-lsize">{isFa ? `${pool.length} in the pool` : `${rosterSize} → ${rosterSize + change} players`}</span>
         <button
           type="button"
           className="tm-x"
           aria-label={isFa ? 'Take free agents out of the deal' : `Take ${laneName(id)} out of the deal`}
-          onClick={() => setDeal(d => (isFa ? removeFreeAgents(d) : removeTeam(d, id)))}
+          onClick={() => { setDeal(d => (isFa ? removeFreeAgents(d) : removeTeam(d, id))); setPick(null) }}
         >
           ×
         </button>
       </div>
       {!isFa && <RankStrip teamId={id} />}
-      {pickingHere && <p className="tm-rhint">Picking up a free agent for {laneName(id)}. Search below or open Free agents.</p>}
-      {deal.dropAt === id && <p className="tm-rhint">Choose a drop for {laneName(id)} from this team's roster list.</p>}
       <p className="tm-lab">{isFa ? 'Picked up' : 'Sends'}</p>
       <div>{sends.map(m => row(m, 'send'))}</div>
       {!sends.length && <p className="tm-none">{isFa ? 'Nobody picked up yet.' : 'Nobody yet.'}</p>}
+      <div className={`tm-gsearch tm-lfwrap${open ? ' on' : ''}`}>
+        <label className="tm-lfind">
+          <span className="tm-lfp" aria-hidden="true">+</span>
+          <input
+            type="search"
+            aria-label={placeholder}
+            placeholder={placeholder}
+            value={open ? pick!.q : ''}
+            onClick={() => { if (!open) setPick({ at: id, q: '' }) }}
+            onFocus={() => { if (!open) setPick({ at: id, q: '' }) }}
+            onChange={e => setPick({ ...(open ? pick! : { at: id }), q: e.target.value })}
+            onKeyDown={e => { if (e.key === 'Escape') setPick(null) }}
+          />
+          <span className="tm-lfc" aria-hidden="true">▾</span>
+        </label>
+        {open && (
+          <FindDropdown
+            hint={hint}
+            rows={matches.slice(0, limit).map(s => <FindRow key={s.key} s={s} showOwner={false} tiles onToggle={() => toggle(s.key, ownerLane(s.player))} />)}
+            more={matches.length > limit ? `${matches.length - limit} more: type a name` : ''}
+            empty={pick!.q.trim() ? 'No player by that name.' : 'No players here.'}
+            onClose={() => setPick(null)}
+          />
+        )}
+      </div>
       <p className="tm-lab glab">{isFa ? 'Waivers get' : 'Gets'}</p>
       <div>{gets.map(m => row(m, 'get'))}</div>
       {!gets.length && <p className="tm-none">{isFa ? 'Nobody dropped.' : 'Nobody yet.'}</p>}
-      {(change > 0 || change < 0) && (
+      {change !== 0 && (
         <div className="tm-foot">
           {change > 0 && (
-            <button type="button" className="tm-note over" onClick={() => setDeal(d => {
-              const shown = d.poolL === id || d.poolR === id
-              const side = d.poolL == null ? 'L' : d.poolR == null ? 'R' : (d.poolL === id ? 'L' : d.poolR === id ? 'R' : 'L')
-              return { ...(shown ? d : setPool(d, side, id)), dropAt: id, faFor: null }
-            })}>
+            <button type="button" className="tm-note over" onClick={() => setPick({ at: id, q: '', drop: true })}>
               {change} over · Choose a drop
             </button>
           )}
           {change < 0 && (
-            <button type="button" className="tm-note short" onClick={() => setDeal(d => ({ ...d, faIn: true, faFor: id }))}>
-              {-change} open · Pick up a free agent
+            <button type="button" className="tm-note short" onClick={() => { setDeal(d => ({ ...addFreeAgents(d), faFor: id })); setPick({ at: FA, q: '', dest: id }) }}>
+              {-change} open · Pick up for {laneName(id)}
             </button>
           )}
         </div>
@@ -423,4 +323,3 @@ function Lane({ id, dnd }: { id: LaneId; dnd: Dnd }) {
     </section>
   )
 }
-
