@@ -3,6 +3,7 @@ import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST, FF_
 import { store } from '../store/store'
 import { fantasyApi } from '../store/api/fantasyApi'
 import { DEFAULT_DRAFT_METRIC, defaultAdpIndexArgs } from '../utils/adp'
+import { FANTASY_NIGHT_ICON } from './NavIcon'
 
 /*
  * The site's navigation, shared by the desktop nav and both phone menus (the
@@ -88,7 +89,7 @@ export function getNavGroups(): NavGroupDef[] {
       icon: '👥',
       items: [
         { path: '/', label: 'Today', icon: '📊' },
-        { path: '/fantasy-night', label: 'Fantasy Night', icon: '🌃' },
+        { path: '/fantasy-night', label: 'Fantasy Night', icon: FANTASY_NIGHT_ICON },
         { path: '/rankings', label: 'Standings & Rankings', icon: '🏆' },
         { path: '/teams', label: 'Teams', icon: '👥' },
         ...(FF_LEAGUE_ACTIVITY ? [{ path: '/activity', label: 'Activity', icon: '🔁' }] : []),

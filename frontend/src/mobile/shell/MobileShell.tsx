@@ -12,6 +12,7 @@ import { usePlayerSheet } from '../player/usePlayerSheet'
 import { useSheetHistory } from '../ui'
 import { useTabPrefs } from './tabPrefs'
 import { useBarTabs } from './useTabContext'
+import { NavIcon } from '../../components/NavIcon'
 
 /*
  * Phone shell of the redesign (step 2): logo header, page, site footer, the
@@ -250,7 +251,7 @@ function MenuDropdownBody({ onClose }: { onClose: () => void }) {
                 aria-controls={`mr-acc-${group.key}`}
                 onClick={() => setOpenKey(isOpen ? null : group.key)}
               >
-                <span className="mr-acc-icon" aria-hidden="true">{group.icon}</span>
+                <span className="mr-acc-icon" aria-hidden="true"><NavIcon icon={group.icon} /></span>
                 <span className="mr-acc-label">{group.label}</span>
                 <span className="mr-acc-caret" aria-hidden="true">▾</span>
               </button>
@@ -268,7 +269,7 @@ function MenuDropdownBody({ onClose }: { onClose: () => void }) {
                     aria-current={pathname === item.path ? 'page' : undefined}
                     onTouchStart={() => prefetchRoute(item.path)}
                   >
-                    <span className="mr-menu-icon" aria-hidden="true">{item.icon}</span>
+                    <span className="mr-menu-icon" aria-hidden="true"><NavIcon icon={item.icon} /></span>
                     <span>{item.label}</span>
                   </Link>
                 ))}

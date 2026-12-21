@@ -313,7 +313,7 @@ describe('formatting', () => {
       line('d', { MIN: 25, PTS: 10 }, two),
     ]), SEASON, TEAMS)
     expect(fantasyNightMessage('Wednesday, Dec 2', night.teams, 'https://x.test/fantasy-night?date=2026-12-02')).toBe([
-      '🌃 *Fantasy Night* · Wednesday, Dec 2',
+      '🏀 *Fantasy Night* · Wednesday, Dec 2',
       '🏆 Best starters: *Team One* (+3.00)',
       '🧊 Worst starters: *Team Two* (−1.00)',
       '🔗 https://x.test/fantasy-night?date=2026-12-02',
