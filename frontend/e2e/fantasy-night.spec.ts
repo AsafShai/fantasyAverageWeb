@@ -87,6 +87,8 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQ
 
 async function scoreboard(route: Route) {
   const date = new URL(route.request().url()).searchParams.get('date')
+  // No date: the current night, as the backend picks it.
+  if (!date) return route.fulfill({ json: { date: NIGHT, games: [GAME], next_tip: null } })
   await route.fulfill({ json: { date, games: date === NIGHT ? [GAME] : [] } })
 }
 
@@ -326,13 +328,19 @@ test('steps back a night and returns with Last night', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Last night' })).toHaveCount(0)
 })
 
-test('opens on tonight once its first game tips off, and on last night until then', async ({ page }) => {
+test('opens on the night the backend calls current: last night until tonight tips off, then tonight', async ({ page }) => {
   const TONIGHT = '2026-10-19'
   let tipped = false
   const tonightGame = () => ({ ...GAME, game_id: '501', status: tipped ? 'live' : 'scheduled', status_detail: tipped ? 'Q1 9:40' : '7:30 PM' })
   await mockApi(page, {
     '/nba/scoreboard': (route: Route) => {
       const date = new URL(route.request().url()).searchParams.get('date')
+      // No date: the backend's current night, tonight once its first game is on.
+      if (!date) {
+        return route.fulfill({ json: tipped
+          ? { date: TONIGHT, games: [tonightGame()], next_tip: null }
+          : { date: NIGHT, games: [GAME], next_tip: '2026-10-19T23:30Z' } })
+      }
       return route.fulfill({ json: { date, games: date === NIGHT ? [GAME] : date === TONIGHT ? [tonightGame()] : [] } })
     },
     '/nba/scoreboard/values': values,
