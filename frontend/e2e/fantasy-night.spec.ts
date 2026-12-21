@@ -326,6 +326,39 @@ test('steps back a night and returns with Last night', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Last night' })).toHaveCount(0)
 })
 
+test('opens on tonight once its first game tips off, and on last night until then', async ({ page }) => {
+  const TONIGHT = '2026-10-19'
+  let tipped = false
+  const tonightGame = () => ({ ...GAME, game_id: '501', status: tipped ? 'live' : 'scheduled', status_detail: tipped ? 'Q1 9:40' : '7:30 PM' })
+  await mockApi(page, {
+    '/nba/scoreboard': (route: Route) => {
+      const date = new URL(route.request().url()).searchParams.get('date')
+      return route.fulfill({ json: { date, games: date === NIGHT ? [GAME] : date === TONIGHT ? [tonightGame()] : [] } })
+    },
+    '/nba/scoreboard/values': values,
+  })
+
+  // Nothing has tipped off tonight: last night, as before.
+  await page.goto(url(page))
+  await expect(page.getByRole('button', { name: 'Choose a date' })).toHaveText('Sunday, Oct 18')
+  await expect(teamCards(page)).toHaveCount(2)
+
+  // The first game is on: the page opens on tonight.
+  tipped = true
+  await page.goto(url(page))
+  await expect(page.getByRole('button', { name: 'Choose a date' })).toHaveText('Monday, Oct 19')
+  await expect(page).not.toHaveURL(/date=/)
+  await expect(page.getByRole('button', { name: 'Tonight' })).toHaveCount(0)
+
+  // Last night is a step back, and Tonight brings the page home.
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page).toHaveURL(/date=2026-10-18/)
+  await expect(teamCards(page)).toHaveCount(2)
+  await page.getByRole('button', { name: 'Tonight' }).click()
+  await expect(page).not.toHaveURL(/date=/)
+  await expect(page.getByRole('button', { name: 'Choose a date' })).toHaveText('Monday, Oct 19')
+})
+
 test('shares the night as a poster', async ({ page }) => {
   await page.goto(url(page))
   await expect(teamCards(page)).toHaveCount(2)
