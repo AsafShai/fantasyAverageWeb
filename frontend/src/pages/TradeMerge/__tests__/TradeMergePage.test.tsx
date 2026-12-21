@@ -6,6 +6,10 @@ import { renderWithProviders } from '../../../test/helpers'
 import { MyTeamProvider } from '../../../context/MyTeamContext'
 import TradeMergePage from '../TradeMergePage'
 
+// The phone layout, for the tests that switch it on.
+const mobile = vi.hoisted(() => ({ on: false }))
+vi.mock('../../../mobile/flag', async importOriginal => ({ ...(await importOriginal<typeof import('../../../mobile/flag')>()), useMobileRedesign: () => mobile.on }))
+
 const CATS = ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS']
 const TEAMS = [
   { team_id: 1, team_name: 'Trust the process' },
@@ -77,7 +81,7 @@ async function twoTeams(user: ReturnType<typeof userEvent.setup>, a: string[] = 
 
 describe('Trade Analyzer (merged)', () => {
   beforeEach(() => { localStorage.clear(); stubApi() })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => { vi.unstubAllGlobals(); mobile.on = false })
 
   it('starts empty, in one column like the phone, with no side lists', async () => {
     renderPage()
@@ -315,16 +319,52 @@ describe('Trade Analyzer (merged)', () => {
     expect(screen.queryByText('My Team')).not.toBeInTheDocument()
   })
 
-  it('puts My team first in the pickers, deal lanes, and destinations, with a My Team badge', async () => {
+  it('starts with My team as the first team, on desktop and after Clear', async () => {
     localStorage.setItem('fw:myTeam.id', '2')
     const user = userEvent.setup()
     renderPage()
-    const first = await screen.findByLabelText('Choose a team')
-    expect([...first.querySelectorAll('option')].map(o => o.textContent)).toEqual([
-      'Choose a team...', 'DORELIT (My Team)', 'Trust the process', "Khachapuri's", 'Free agents',
+    expect(await within(await screen.findByRole('region', { name: 'The deal' })).findByRole('region', { name: 'DORELIT' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Choose a team')).not.toBeInTheDocument()
+    expect([...screen.getByLabelText('Trade with').querySelectorAll('option')].map(o => o.textContent)).toEqual([
+      'Choose a team...', 'Trust the process', "Khachapuri's", 'Free agents',
     ])
+    await user.selectOptions(screen.getByLabelText('Trade with'), '1')
+    await user.click(within(lane('Trust the process')).getByRole('checkbox', { name: 'Add Domantas Sabonis to the deal, from Trust the process' }))
+    await user.click(screen.getByRole('button', { name: 'Clear the deal' }))
+    expect(within(deal()).getAllByRole('region').map(el => el.getAttribute('aria-label'))).toEqual(['DORELIT'])
+    expect(within(deal()).getByText('1 team · 0 players traded')).toBeInTheDocument()
+  })
 
-    await twoTeams(user)
+  it('starts with My team as the first team on the phone', async () => {
+    mobile.on = true
+    localStorage.setItem('fw:myTeam.id', '2')
+    renderPage()
+    expect(await screen.findByLabelText('Trade with')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Choose a team')).not.toBeInTheDocument()
+    expect(within(deal()).getByLabelText('Team')).toHaveValue('2')
+    expect(within(deal()).getByLabelText('Add players to send...')).toBeInTheDocument()
+  })
+
+  it('a deal handed over by another page is kept, not replaced by My team', async () => {
+    localStorage.setItem('fw:myTeam.id', '3')
+    renderPage({
+      tradePreset: {
+        teamA: TEAMS[0], teamB: TEAMS[1],
+        playersA: [{ player_name: 'Jayson Tatum', player_id: PLAYERS[0].player_id }],
+        playersB: [{ player_name: 'Anthony Edwards', player_id: PLAYERS[3].player_id }],
+      },
+    })
+    expect(await within(await screen.findByRole('region', { name: 'The deal' })).findByText('2 teams · 2 players traded')).toBeInTheDocument()
+    expect(within(deal()).queryByRole('region', { name: "Khachapuri's" })).not.toBeInTheDocument()
+  })
+
+  it('puts My team first in the deal lanes and destinations, with a My Team badge', async () => {
+    localStorage.setItem('fw:myTeam.id', '2')
+    const user = userEvent.setup()
+    renderPage()
+    await user.selectOptions(await screen.findByLabelText('Trade with'), '1')
+    await user.click(within(lane('Trust the process')).getByRole('checkbox', { name: 'Add Domantas Sabonis to the deal, from Trust the process' }))
+    await user.click(within(lane('Trust the process')).getByRole('button', { name: 'Done' }))
     await user.type(screen.getByLabelText('Search any player in the league to add'), 'maxey')
     await user.click(screen.getByRole('checkbox', { name: "Add Tyrese Maxey to the deal, from Khachapuri's" }))
 
