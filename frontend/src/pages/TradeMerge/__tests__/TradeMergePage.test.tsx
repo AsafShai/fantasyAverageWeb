@@ -175,6 +175,10 @@ describe('Trade Analyzer (merged)', () => {
     const grid = roster.querySelector('.tm-rgrid')
     expect(grid).toBeTruthy()
     expect([...grid!.children].map(el => el.className)).toEqual(['tm-rtable', 'tm-cwp'])
+    // Who counts rows look like the player lists: info line and the stat strip.
+    const whoCounts = screen.getByRole('region', { name: 'Who counts on Trust the process' })
+    expect(within(whoCounts).getByLabelText('Josh Giddey, per game').querySelectorAll('.tm-tile')).toHaveLength(9)
+    expect(within(whoCounts).getAllByText(/^BOS · SF · #\d+ · 30\.0 MIN · 10 GP$/).length).toBeGreaterThan(0)
     await user.click(screen.getByRole('checkbox', { name: 'Josh Giddey counts before the deal' }))
     expect(screen.getByText('2 of 3 count')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Reset' }))

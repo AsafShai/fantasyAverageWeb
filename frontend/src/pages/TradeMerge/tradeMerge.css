@@ -640,3 +640,37 @@ html.tm-sticky-ok, html.tm-sticky-ok body { overflow-x: clip; }
   /* The total Z is in the tiles. */
   .tm-dk .tm-one .tm-ck .tm-z { display: none; }
 }
+
+/* Who counts: each row looks like a row in a team's player list (headshot, name, info line,
+   stat tiles), with the Before and After ticks on the right. */
+.tm-cwcols, .tm-cw { grid-template-columns: minmax(0, 1fr) 60px 60px; grid-template-areas: "p b a" "t b a"; column-gap: 8px; }
+.tm-cwcols { grid-template-areas: "p b a"; }
+.tm-cwcols .cp, .tm-cw .tm-cwp1 { grid-area: p; }
+.tm-cwcols .ct { display: none; }
+.tm-cw .tm-cwtiles { grid-area: t; }
+.tm-cwcols .cb, .tm-cw .tm-cwc:nth-last-child(2) { grid-area: b; }
+.tm-cwcols .ca, .tm-cw .tm-cwc:last-child { grid-area: a; }
+.tm-cw { row-gap: 6px; padding: 8px 0; }
+.tm-cwp1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tm-cwn { flex-direction: column; align-items: flex-start; gap: 0; }
+.tm-cwt { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.tm-dk .tm-cwnm { font-size: 15px; font-weight: 600; }
+.tm-cws { display: block; font-size: 12.5px; color: var(--tm-t5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.tm-dk .tm-cw .tm-cwtiles { padding-left: 50px; grid-template-columns: repeat(8, minmax(0, 92px)) minmax(0, 112px); gap: 4px; }
+.tm-dk .tm-cw .tm-tile { padding: 3px 2px; }
+.tm-dk .tm-cw .tm-tile b { font-size: 15.5px; }
+.tm-dk .tm-cw .tm-tile i { font-size: 10.5px; }
+.tm-cw.out .tm-cwp1, .tm-cw.out .tm-cwtiles { opacity: .6; }
+.tm-cw.off .tm-cwtiles { opacity: .55; }
+/* 1240px and wider: one line per player, like the deal: player, tiles, Before, After. */
+@media (min-width: 1240px) {
+  .tm-dk .tm-cwcols, .tm-dk .tm-cw { grid-template-columns: 300px minmax(0, 1fr) 60px 60px; grid-template-areas: "p t b a"; }
+  .tm-dk .tm-cwcols .ct { display: block; grid-area: t; text-align: left; }
+  .tm-dk .tm-cw .tm-cwtiles { padding-left: 0; }
+}
+/* Phone: the tiles take the full width under the player. */
+.tm-ph .tm-cwcols, .tm-ph .tm-cw { grid-template-columns: minmax(0, 1fr) 48px 48px; grid-template-areas: "p b a" "t t t"; column-gap: 2px; }
+.tm-ph .tm-cwcols { grid-template-areas: "p b a"; }
+.tm-ph .tm-cws { color: var(--mr-muted); font-size: 12px; }
+.tm-ph .tm-cw { padding: 8px 0; }
+.tm-ph .tm-cws { white-space: normal; }

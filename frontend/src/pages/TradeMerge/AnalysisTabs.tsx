@@ -10,10 +10,11 @@ import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'
 import { MyTeamMark } from '../../components/MyTeamMark'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { FA, activeMoves, faInDeal, removeMove } from './dealModel'
-import { NO_COUNTS, avgZMove, leagueRosterLimit, noGamesLabel, signedZ, teamImpact, toggleCount, type TeamImpact } from './analysis'
+import { NO_COUNTS, avgZMove, infoLine, leagueRosterLimit, noGamesLabel, signedZ, teamImpact, toggleCount, type TeamImpact } from './analysis'
 import { playedInPeriod } from './scoreTrade'
 import { useTM, type Lens } from './context'
-import { Caret } from './shared'
+import { Caret, StatTiles } from './shared'
+import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { orderLaneIds, useLanes } from './helpers'
 import '../Trade/trade-comparison.css'
 
@@ -337,7 +338,7 @@ function RosterImpact() {
     ...impact.roster.filter(s => !leavingKeys.has(s.key)).sort(byZ).map(s => ({ s, kind: 'stay' as Kind })),
   ]
   const who = (
-    <section className={phone ? 'mr-card' : 'tm-cwp'} aria-label={`Who counts on ${laneName(id)}`} style={phone ? { padding: 0 } : undefined}>
+    <section className={phone ? 'mr-card' : 'tm-cwp'} aria-label={`Who counts on ${laneName(id)}`}>
       <div className="tm-cwh">
         <button type="button" className="tm-cwtog" aria-expanded={whoOpen} onClick={() => setWhoOpen(!whoOpen)}>
           <div className="tm-cwtx">
@@ -351,29 +352,27 @@ function RosterImpact() {
       {whoOpen && (
         <>
           {phone && <p className="mr-meta">Everyone counts unless you untick him. Before and After are separate, so a player can count on one side only.</p>}
-          <div className="tm-cwcols" aria-hidden="true"><span>Player</span>{!phone && <span>Z</span>}<span>Before</span><span>After</span></div>
+          <div className="tm-cwcols" aria-hidden="true"><span className="cp">Player</span>{!phone && <span className="ct">Per game · Z</span>}<span className="cb">Before</span><span className="ca">After</span></div>
           <ul className="tm-cwl">
             {whoRows.map(({ s, kind }) => {
-              const z = data.totalZ(s)
               const idle = !playedInPeriod(s.player)
               const bOn = kind !== 'in' && beforeKeys.has(s.key)
               const aOn = kind !== 'out' && !!heldOf.get(s.key)?.counted
               const tag = kind === 'in' ? 'In' : kind === 'out' ? 'Out' : idle ? noGamesLabel(s.player) : s.player.injured ? 'Injured' : ''
               const tagCls = kind === 'in' ? 'joins' : kind === 'out' ? 'out' : 'inj'
               const name = <><span className="tm-cwnm">{s.player.player_name}</span>{tag && <span className={`tm-tag ${tagCls}`}>{tag}</span>}</>
+              const rank = idle ? null : data.rankOf(s.player)
               return (
                 <li key={s.key} className={`tm-cw${kind === 'in' ? ' in' : kind === 'out' ? ' out' : ''}${!bOn && !aOn ? ' off' : ''}`}>
-                  {phone ? (
+                  {/* Like a row in a team's player list: headshot, name, info line, then the stat tiles. */}
+                  <span className="tm-cwp1">
+                    <PlayerHeadshot playerId={s.player.player_id} size={phone ? 36 : 40} />
                     <span className="tm-cwn">
                       <span className="tm-cwt">{name}</span>
-                      <span className="tm-cws">{s.player.pro_team} · {s.player.positions.join('/')} · <span className={`tm-zv ${zClass(z)}`}>Z {signedZ(z)}</span></span>
+                      <span className="tm-cws">{infoLine(s.player, rank)}</span>
                     </span>
-                  ) : (
-                    <>
-                      <span className="tm-cwn">{name}</span>
-                      <span className={`tm-zv ${zClass(z)}`}>{signedZ(z)}</span>
-                    </>
-                  )}
+                  </span>
+                  <StatTiles s={s} compact={phone} className="tm-cwtiles" />
                   <span className="tm-cwc">
                     {kind === 'in' || idle ? <span className="tm-na">{idle ? '0 GP' : '–'}</span> : (
                       <button type="button" className="tm-cb" role="checkbox" aria-checked={bOn} aria-label={`${s.player.player_name} counts before the deal`}
