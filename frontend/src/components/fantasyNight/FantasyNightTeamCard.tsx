@@ -593,37 +593,3 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
     </section>
   )
 }
-
-/** Lineup dots and the five Night Z steps. */
-export function FantasyNightLegend({ className = '' }: { className?: string }) {
-  const steps: { tone: NightTone; label: string }[] = [
-    { tone: 'great', label: '+2 or more' },
-    { tone: 'good', label: '+0.5 to +2' },
-    { tone: 'even', label: 'within 0.5' },
-    { tone: 'poor', label: '−0.5 to −2' },
-    { tone: 'awful', label: '−2 or less' },
-  ]
-  const lineups: { state: NightLineup; label: string }[] = [
-    { state: 'started', label: 'started' },
-    { state: 'bench', label: 'bench' },
-    { state: 'ir', label: 'IR' },
-  ]
-  return (
-    <div className={`flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400 ${className}`}>
-      <span className="font-semibold text-gray-600 dark:text-gray-300">Fantasy lineup</span>
-      {lineups.map(({ state, label }) => (
-        <span key={state} className="inline-flex items-center gap-1.5">
-          <span className={`inline-block h-[7px] w-[7px] rounded-full ${LINEUP_DOT[state]}`} aria-hidden="true" />
-          {label}
-        </span>
-      ))}
-      <span className="ml-1.5 font-semibold text-gray-600 dark:text-gray-300">Night Z</span>
-      {steps.map(step => (
-        <span key={step.tone} className="inline-flex items-center gap-1.5">
-          <span className={`inline-block h-3 w-3 rounded-[3px] border ${NIGHT_TONE_CLASS[step.tone].swatch}`} aria-hidden="true" />
-          {step.label}
-        </span>
-      ))}
-    </div>
-  )
-}

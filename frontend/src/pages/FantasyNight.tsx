@@ -4,7 +4,7 @@ import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import ErrorMessage from '../components/ErrorMessage'
 import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
 import LoadingSpinner from '../components/LoadingSpinner'
-import { FantasyNightLegend, FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
+import { FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
 import { NightListHead, NightLiveBar, StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
 import { buildFantasyNight, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, visibleTeams, withPlayersInProgress, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
 import { FantasyNightPoster } from '../components/share/FantasyNightShareCard'
@@ -341,7 +341,6 @@ export default function FantasyNight() {
           <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">
             Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat{ledeWeights}.
           </p>
-          <FantasyNightLegend className="mt-2" />
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <StartersOnlySwitch on={startersOnly} onChange={setStartersOnly} />

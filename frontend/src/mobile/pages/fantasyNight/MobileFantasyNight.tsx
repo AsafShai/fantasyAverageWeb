@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import SlateDatePicker from '../../../components/boxScores/SlateDatePicker'
-import { FantasyNightLegend } from '../../../components/fantasyNight/FantasyNightTeamCard'
 import { teamFilterLabel, toggleHiddenTeam, type NightTeamRef } from '../../../components/fantasyNight/fantasyNight'
 import { BottomSheet, Segmented, useSheetHistory } from '../../ui'
 import '../../nba/nba.css'
@@ -117,7 +116,6 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
       <TeamSheet options={teamOptions} hidden={hiddenTeams} onChange={onHiddenTeams} myTeamId={myTeamId} />
       {weights}
 
-      <FantasyNightLegend className="mr-fn-legend" />
       {summary}
       {liveBar}
       {body}
