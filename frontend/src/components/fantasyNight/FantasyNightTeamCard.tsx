@@ -403,12 +403,13 @@ function StarterStatGrid({ team, view, comparison }: { team: NightTeam; view: Sl
 
 const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-1.5 md:gap-2'
 
-function TileGrid({ players, label, uncounted = false }: { players: NightPlayer[]; label: string; uncounted?: boolean }) {
+/** `waiting`: players whose game is still on, faded and out of every average. */
+function TileGrid({ players, label, waiting }: { players: NightPlayer[]; label: string; waiting?: ReadonlySet<NightPlayer> }) {
   return (
     <div className={TILE_GRID} role="list" aria-label={label}>
       {players.map(player => (
         <div role="listitem" key={player.line.player_id || player.line.name} className="min-w-0">
-          <NightPlayerTile player={player} counted={!uncounted} />
+          <NightPlayerTile player={player} counted={!waiting?.has(player)} />
         </div>
       ))}
     </div>
@@ -464,6 +465,11 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
   // Players still in a game while only finished games count: shown under
   // their own rule, like the bench, but in no average and not in the counts.
   const playing = (team.playing ?? []).filter(player => !startersOnly || player.lineup === 'started')
+  const waiting = new Set(playing)
+  // A starter still playing waits under his own rule; a bench player still
+  // playing stays with the bench, which never counts anyway.
+  const startersPlaying = playing.filter(player => player.lineup === 'started')
+  const benchTiles = [...team.bench, ...playing.filter(player => player.lineup !== 'started')]
   const started = team.starters.length
   const benched = team.bench.length
   const rank = team.rank == null ? '–' : `${team.tied ? 'T' : ''}${team.rank}`
@@ -549,39 +555,37 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
 
       {open && (
         <div id={bodyId}>
-          {benchOnly ? (
-            benched > 0 && <TileGrid players={team.bench} label={`${team.name} bench`} />
-          ) : (
-            <TileGrid players={team.starters} label={`${team.name} starters`} />
-          )}
+          {!benchOnly && <TileGrid players={team.starters} label={`${team.name} starters`} />}
 
-          {!benchOnly && benched > 0 && !startersOnly && (
+          {startersPlaying.length > 0 && (
             <>
-              <div className="mt-3 mb-2 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">
-                Bench, not in the average
-                <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" aria-hidden="true" />
-                <span className="inline-flex items-baseline gap-1.5">
-                  Bench avg
-                  <span className={`text-[13px] font-bold tracking-normal tabular-nums ${averageInk(team.benchAvg)}`}>
-                    {team.benchAvg == null ? '—' : formatNightZ(team.benchAvg)}
-                  </span>
-                </span>
-              </div>
-              <TileGrid players={team.bench} label={`${team.name} bench`} />
-            </>
-          )}
-
-          {playing.length > 0 && (
-            <>
-              <div className={`${started + benched > 0 ? 'mt-3' : ''} mb-2 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-rose-600 dark:text-rose-300`}>
+              <div className={`${benchOnly ? '' : 'mt-3'} mb-2 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-rose-600 dark:text-rose-300`}>
                 <span className="relative flex h-2 w-2" aria-hidden="true">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
                 </span>
-                Still playing, not in the average
+                Starters still playing, not in the average yet
                 <span className="h-px flex-1 bg-rose-200 dark:bg-rose-900" aria-hidden="true" />
               </div>
-              <TileGrid players={playing} label={`${team.name} still playing`} uncounted />
+              <TileGrid players={startersPlaying} label={`${team.name} still playing`} waiting={waiting} />
+            </>
+          )}
+
+          {benchTiles.length > 0 && !(startersOnly && !benchOnly) && (
+            <>
+              {(!benchOnly || startersPlaying.length > 0) && (
+                <div className="mt-3 mb-2 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">
+                  Bench, not in the average
+                  <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" aria-hidden="true" />
+                  <span className="inline-flex items-baseline gap-1.5">
+                    Bench avg
+                    <span className={`text-[13px] font-bold tracking-normal tabular-nums ${averageInk(team.benchAvg)}`}>
+                      {team.benchAvg == null ? '—' : formatNightZ(team.benchAvg)}
+                    </span>
+                  </span>
+                </div>
+              )}
+              <TileGrid players={benchTiles} label={`${team.name} bench`} waiting={waiting} />
             </>
           )}
         </div>

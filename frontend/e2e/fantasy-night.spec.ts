@@ -402,7 +402,7 @@ test('while a game is live, only finished games count until the switch says othe
   await expect(one.getByText('2 started · 1 bench · 1 still playing')).toBeVisible()
   await expect(page.getByTestId('night-summary')).toContainText('4 rostered players on the floor · finished games')
   await openAll(page)
-  await expect(one.getByText('Still playing, not in the average')).toBeVisible()
+  await expect(one.getByText('Starters still playing, not in the average yet')).toBeVisible()
   const waiting = one.getByRole('list', { name: 'Fantasy One still playing' }).getByTestId('night-player')
   await expect(waiting).toHaveCount(1)
   await expect(waiting).toContainText('Live Wire')
@@ -418,7 +418,7 @@ test('while a game is live, only finished games count until the switch says othe
   const wire = page.getByTestId('night-player').filter({ hasText: 'Live Wire' })
   await expect(wire.getByTestId('night-player-live')).toHaveText('LIVE')
   await expect(wire).toHaveAttribute('data-counted', 'true')
-  await expect(one.getByText('Still playing, not in the average')).toHaveCount(0)
+  await expect(one.getByText('Starters still playing, not in the average yet')).toHaveCount(0)
 
   // The choice is remembered.
   await page.reload()
