@@ -307,6 +307,21 @@ describe('getPlayerRankSummary', () => {
     expect(summary.zScores['PTS']).toBeCloseTo(ranked[1].zScores['PTS'])
   })
 
+  it('follows saved category weights: a punt reorders the rank, each category keeps its own Z', () => {
+    const players = [
+      withId(makePlayer({ name: 'Scorer', pts: 30 * 70, reb: 2 * 70 }), 1),
+      withId(makePlayer({ name: 'Boards', pts: 10 * 70, reb: 12 * 70 }), 2),
+      withId(makePlayer({ name: 'Mid', pts: 20 * 70, reb: 7 * 70 }), 3),
+    ]
+    const even = getPlayerRankSummary(players, 2, CATEGORIES)!
+    const puntPts = { ...Object.fromEntries(CATEGORIES.map(c => [c, 1])), PTS: 0 }
+    const punted = getPlayerRankSummary(players, 2, CATEGORIES, new Set(), puntPts)!
+    const ranked = computePlayerRankings(players, { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights: puntPts })
+    expect(punted.rank).toBe(1)
+    expect(punted.totalZ).toBeCloseTo(ranked[0].totalZ)
+    expect(punted.zScores['PTS']).toBeCloseTo(even.zScores['PTS'])
+  })
+
   it('ranks the player within each eligible position', () => {
     const players = [
       withId(makePlayer({ name: 'Star', pts: 30 * 70, positions: ['PG', 'SG'] }), 1),

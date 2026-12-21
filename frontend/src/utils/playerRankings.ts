@@ -337,16 +337,20 @@ export interface PlayerRankSummary {
   positionRanks: { position: string; rank: number }[]
 }
 
-// One player's place in the Player Rankings page's default view (season,
-// per-game, equal weights, no filters), so a profile shows the same rank/Z
-// that page shows. Computed from the players list the caller already has.
+// One player's place in the Player Rankings page's view (per-game, no
+// filters, the given category weights; equal by default), so a profile shows
+// the same rank/Z that page shows. Computed from the players list the caller
+// already has.
 export function getPlayerRankSummary(players: Player[], playerId: number, categories: RankingCategory[] = DEFAULT_CATEGORIES,
-                                     reverseCategories: Set<RankingCategory> = EMPTY_REVERSE): PlayerRankSummary | null {
+                                     reverseCategories: Set<RankingCategory> = EMPTY_REVERSE,
+                                     savedWeights?: Record<RankingCategory, number>): PlayerRankSummary | null {
   const available = partitionByDataAvailability(players).available
   const target = available.find(p => p.player_id === playerId)
   if (!target || target.stats.gp <= 0) return null
 
-  const weights = Object.fromEntries(categories.map(c => [c, 1])) as Record<RankingCategory, number>
+  const weights = savedWeights
+    ? effectiveRankingWeights(categories, savedWeights)
+    : Object.fromEntries(categories.map(c => [c, 1])) as Record<RankingCategory, number>
   const config: RankingsConfig = { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }
   const ranked = computePlayerRankings(available, config, categories, reverseCategories)
   if (ranked.length === 0) return null
