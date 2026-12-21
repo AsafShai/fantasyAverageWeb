@@ -509,7 +509,7 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
               <span className="rounded-full bg-blue-50 px-2 py-px text-[11px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">My Team</span>
             )}
           </h2>
-          <div className="truncate text-xs text-gray-500 dark:text-gray-400">
+          <div className="text-xs md:truncate text-gray-500 dark:text-gray-400">
             {counts}{!open && <span className="hidden md:inline">{topLine(team)}</span>}
           </div>
         </div>
