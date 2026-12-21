@@ -2,7 +2,10 @@ import { useMemo } from 'react'
 import { useGetAllPlayersQuery, useGetNbaPlayerQuery, useGetNbaPlayerStatsQuery, useGetNbaTeamsListQuery } from '../store/api/fantasyApi'
 import type { CustomDateRange, TimePeriod } from '../types/api'
 import { orderCategories } from '../utils/statOrder'
-import { DEFAULT_CATEGORIES, getPlayerRankSummary } from '../utils/playerRankings'
+import { DEFAULT_CATEGORIES, getPlayerRankSummary, weightsDifferFromEven, type RankingCategory } from '../utils/playerRankings'
+import { usePersistedState } from './usePersistedState'
+
+const EVEN_WEIGHTS = Object.fromEntries(DEFAULT_CATEGORIES.map(cat => [cat, 1])) as Record<RankingCategory, number>
 
 /** Label for the page's time frame ("Full Season", "Nov 1 – Nov 5" …). */
 export function timePeriodLabel(period: TimePeriod, range: CustomDateRange | null): string {
@@ -73,6 +76,9 @@ export function usePlayerProfileData(playerId: string, timePeriod: TimePeriod, c
     () => orderCategories(apiCategories?.length ? apiCategories : DEFAULT_CATEGORIES),
     [apiCategories],
   )
+  // The Player Rankings category weights, the record Trade and Fantasy Night also read.
+  const [weights, setWeights] = usePersistedState<Record<RankingCategory, number>>('playerRankings.weights', EVEN_WEIGHTS)
+  const weighted = weightsDifferFromEven(rankCategories, weights)
   const rankSummary = useMemo(() => {
     if (!periodPlayers) return null
     return getPlayerRankSummary(
@@ -80,8 +86,9 @@ export function usePlayerProfileData(playerId: string, timePeriod: TimePeriod, c
       Number(playerId),
       rankCategories,
       new Set(periodPlayers.reverse_categories ?? []),
+      weighted ? weights : undefined,
     )
-  }, [periodPlayers, playerId, rankCategories])
+  }, [periodPlayers, playerId, rankCategories, weighted, weights])
 
   return {
     bio: bioQuery.data,
@@ -99,6 +106,9 @@ export function usePlayerProfileData(playerId: string, timePeriod: TimePeriod, c
     apiCategories,
     rankCategories,
     rankSummary,
+    weights,
+    setWeights,
+    weighted,
     periodLabel: timePeriodLabel(timePeriod, customRange),
   }
 }

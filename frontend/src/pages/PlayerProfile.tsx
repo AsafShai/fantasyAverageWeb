@@ -2,7 +2,7 @@ import { useState } from 'react'
 import WaiverClearTag from '../components/WaiverClearTag'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useUrlState } from '../hooks/useUrlState'
-import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, timeFrameScope } from './playerProfileTabs'
+import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, WEIGHTS_NOTE, timeFrameScope } from './playerProfileTabs'
 import type { CustomDateRange, PlayerStatKey, TimePeriod } from '../types/api'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import { CoverageNotice } from '../components/DateRangePicker'
@@ -26,6 +26,8 @@ import { tradeLinkForPlayer } from '../mobile/player/tradePreset'
 import PlayerProfileMobile from '../mobile/profile/PlayerProfileMobile'
 import { PlayerShareButton } from '../components/share/PlayerShareButton'
 import ShootingTab from '../components/shooting/ShootingTab'
+import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
+
 
 const STAT_ROWS: { key: PlayerStatKey; label: string; isPct?: boolean }[] = [
   { key: 'minutes', label: 'MIN' },
@@ -84,7 +86,7 @@ const PlayerProfileDesktop = () => {
     bio, bioError, bioLoading,
     statsResponse, statsError, statsLoading, statsFetching,
     allPlayers, allPlayersLoading, fantasyEntry, nbaTeamId, periodPlayersFetching,
-    apiCategories, rankCategories, rankSummary, periodLabel,
+    apiCategories, rankCategories, rankSummary, weights, setWeights, weighted, periodLabel,
   } = usePlayerProfileData(playerId, timePeriod, customRange)
   const injury = usePlayerInjuryBadge(bio?.display_name)
 
@@ -234,6 +236,16 @@ const PlayerProfileDesktop = () => {
 
       {tab === 'stats' && (<>
 
+      {fantasyEntry && (
+        <CategoryWeightsPanel
+          className="mb-4"
+          categories={rankCategories}
+          weights={weights}
+          onChange={setWeights}
+          note={WEIGHTS_NOTE}
+        />
+      )}
+
       {(allPlayersLoading || fantasyEntry) && (
         <PlayerFantasyValueCard
           positions={fantasyEntry?.positions ?? []}
@@ -241,6 +253,7 @@ const PlayerProfileDesktop = () => {
           categories={rankCategories}
           loading={allPlayersLoading || periodPlayersFetching}
           periodLabel={periodLabel}
+          weights={weighted ? weights : undefined}
         />
       )}
 
