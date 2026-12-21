@@ -118,6 +118,10 @@ async function setStartersOnly(page: Page, on: boolean) {
   else await page.getByRole('button', { name }).click()
 }
 
+async function openAll(page: Page) {
+  await page.getByRole('button', { name: 'Open all' }).click()
+}
+
 async function untickTeam(page: Page, team: string) {
   await page.getByRole('button', { name: /^Fantasy teams:/ }).click()
   await page.getByRole('group', { name: 'Fantasy teams' }).getByRole('checkbox', { name: team }).uncheck()
@@ -138,6 +142,14 @@ test('ranks last night by starters, keeps the bench apart, lists the teams that 
     '1 game · 2 of 3 teams had a starter play · 4 rostered players on the floor',
   )
   await expect(page.getByText('No player on the floor: Third Wheel')).toBeVisible()
+  // No game is live, so there is nothing to switch.
+  await expect(page.getByTestId('night-live-bar')).toHaveCount(0)
+
+  // Every team starts closed: one row each, the players a click away.
+  await expect(page.getByTestId('night-player')).toHaveCount(0)
+  await teamCards(page).nth(1).getByRole('button', { name: 'Fantasy One', exact: true }).click()
+  await expect(teamCards(page).nth(1)).toHaveAttribute('data-open', 'true')
+  await expect(teamCards(page).nth(0)).toHaveAttribute('data-open', 'false')
 
   const one = teamCards(page).nth(1)
   await expect(one.getByText('2 started · 1 bench')).toBeVisible()
@@ -263,6 +275,7 @@ test('starter averages compare against the league or the card’s own season ave
 test('Starters only and the team filter hide what they say, and stay after a reload', async ({ page }) => {
   await page.goto(url(page))
   await expect(teamCards(page)).toHaveCount(2)
+  await openAll(page)
   await expect(page.getByTestId('night-player')).toHaveCount(4)
 
   await setStartersOnly(page, true)
@@ -277,11 +290,13 @@ test('Starters only and the team filter hide what they say, and stay after a rel
 
   await page.reload()
   await expect(teamCards(page)).toHaveCount(1)
+  // The only team left opens itself.
   await expect(page.getByTestId('night-player')).toHaveCount(2)
 
   await page.getByRole('button', { name: 'Show all' }).click()
   await setStartersOnly(page, false)
   await expect(teamCards(page)).toHaveCount(2)
+  await openAll(page)
   await expect(page.getByTestId('night-player')).toHaveCount(4)
   await expect(page.getByRole('button', { name: 'Fantasy teams: All teams' })).toBeVisible()
   await expectNoHorizontalScroll(page)
@@ -332,6 +347,7 @@ test('category weights re-score the page, are saved with Player Rankings, and le
   await expect(weights).toContainText('PTS punt')
   await expect(topAvg).not.toHaveText(evenAvg)
   // Each player's PTS cell keeps its Z, greyed out.
+  await openAll(page)
   await expect(page.locator('[data-testid="night-stat"][data-punted]')).toHaveCount(4)
   await expect(page.getByText(/each times your category weight/)).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('fw:playerRankings.weights') ?? '{}').PTS)).toBe(0)
@@ -350,5 +366,41 @@ test('category weights re-score the page, are saved with Player Rankings, and le
   await page.getByRole('button', { name: 'Reset to even' }).click()
   await expect(topAvg).toHaveText(evenAvg)
   await expect(page.locator('[data-punted]')).toHaveCount(0)
+  await expectNoHorizontalScroll(page)
+})
+
+test('while a game is live, only finished games count until the switch says otherwise', async ({ page }) => {
+  const LIVE_GAME = { ...GAME, game_id: '402', status: 'live', status_detail: 'Q3 5:12', away: side('NYK', 70, false), home: side('MIA', 66, false) }
+  const liveLine = { ...line('6', 'Live Wire', TEAMS[0], true, 40, 14, 15, 20), game_id: '402', game_status: 'live', team_abbr: 'NYK', opponent_abbr: 'MIA' }
+  await mockApi(page, {
+    '/nba/scoreboard': (route: Route) => route.fulfill({ json: { date: NIGHT, games: [GAME, LIVE_GAME] } }),
+    '/nba/scoreboard/values': (route: Route) => route.fulfill({ json: { ...VALUES, players: [...VALUES.players, liveLine] } }),
+  })
+  await page.goto(url(page))
+  const bar = page.getByTestId('night-live-bar')
+  const toggle = page.getByRole('switch', { name: 'Count live games' })
+  await expect(bar).toContainText('1 game live')
+  await expect(bar).toContainText('Only finished games count · 1 rostered player still playing')
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+
+  // Off: the night is the finished game only, as if Live Wire had not played.
+  const one = teamCards(page).filter({ has: page.getByRole('heading', { name: 'Fantasy One' }) })
+  await expect(one.getByText('2 started · 1 bench')).toBeVisible()
+  await expect(page.getByTestId('night-summary')).toContainText('4 rostered players on the floor · finished games')
+  await openAll(page)
+  await expect(page.getByText('Live Wire')).toHaveCount(0)
+
+  // On: Live Wire counts in his team's starters, marked live.
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('night-summary')).toContainText('5 rostered players on the floor · so far')
+  await expect(one.getByText('3 started · 1 bench')).toBeVisible()
+  // The teams opened above stay open.
+  const wire = page.getByTestId('night-player').filter({ hasText: 'Live Wire' })
+  await expect(wire.getByTestId('night-player-live')).toHaveText('LIVE')
+
+  // The choice is remembered.
+  await page.reload()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await expectNoHorizontalScroll(page)
 })

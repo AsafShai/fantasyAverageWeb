@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useId, useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
 import PlayerNameLink from '../PlayerNameLink'
 import { usePhoneViewport } from '../../mobile/flag'
 import { useGetRankingsQuery } from '../../store/api/fantasyApi'
@@ -154,6 +154,9 @@ export function NightPlayerTile({ player }: { player: NightPlayer }) {
           </div>
           <div className="truncate text-xs text-gray-500 dark:text-gray-400">
             {line.team_abbr} {line.is_home ? 'vs' : '@'} {line.opponent_abbr} · {minutes} min
+            {line.game_status === 'live' && (
+              <span className="ml-1.5 rounded bg-rose-500 px-1 py-px text-[10px] font-bold tracking-wide text-white" data-testid="night-player-live">LIVE</span>
+            )}
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end justify-center gap-1">
@@ -405,12 +408,50 @@ function TileGrid({ players, label }: { players: NightPlayer[]; label: string })
   )
 }
 
+/** The starters' faces, overlapping, for a closed card: who played, at a glance. */
+function StarterFaces({ team }: { team: NightTeam }) {
+  const shown = team.starters.slice(0, 8)
+  if (shown.length === 0) return null
+  return (
+    <div className="hidden shrink-0 items-center md:flex" aria-hidden="true">
+      {shown.map((player, index) => (
+        <img
+          key={player.line.player_id || player.line.name}
+          src={playerHeadshotUrl(player.line.player_id)}
+          alt=""
+          title={`${player.line.name} ${formatNightZ(player.z)}`}
+          loading="lazy"
+          className={`h-8 w-8 rounded-full border-2 border-white bg-gray-100 object-cover object-top dark:border-gray-900 dark:bg-gray-800 ${index ? '-ml-2.5' : ''}`}
+        />
+      ))}
+    </div>
+  )
+}
+
+/** Who carried the night, for the line under a closed card's name. */
+function topLine(team: NightTeam): string {
+  const top = team.starters[0] ?? team.bench[0]
+  return top ? ` · Top: ${top.line.name} ${formatNightZ(top.z)}` : ''
+}
+
 /**
  * One fantasy team's night: rank, starters' average, a tile per starter, and
  * the bench under a rule (left out when `startersOnly`).
+ *
+ * With `onToggle` the card opens and closes: closed, it is one row (rank,
+ * name, the starters' faces and the average), so the whole league fits on a
+ * screen and a team low in the ranks is a tap away.
  */
-export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = false }: { team: NightTeam; startersOnly: boolean; mine?: boolean; live?: boolean }) {
+export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = false, open = true, onToggle }: {
+  team: NightTeam
+  startersOnly: boolean
+  mine?: boolean
+  live?: boolean
+  open?: boolean
+  onToggle?: () => void
+}) {
   const phone = usePhoneViewport()
+  const bodyId = useId()
   const [view, setView] = useState<SlateStatsView>('total')
   const [compareTo, setCompareTo] = useState<SlateComparison>('league')
   const started = team.starters.length
@@ -418,25 +459,50 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
   const rank = team.rank == null ? '–' : `${team.tied ? 'T' : ''}${team.rank}`
   const counts = `${started ? `${started} started` : 'No starter played'}${benched ? ` · ${benched} bench` : ''}`
   const benchOnly = started === 0
+  const toggleable = onToggle != null
+  // The whole row opens the card, but not a click from the average's popover:
+  // React bubbles a portal's events here though it sits outside the card.
+  const onHeadClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (onToggle && event.currentTarget.contains(event.target as Node)) onToggle()
+  }
   return (
     <section
-      className="rounded-2xl border border-gray-200 bg-white p-2.5 shadow-sm md:p-4 dark:border-gray-700 dark:bg-gray-900"
+      className={`rounded-2xl border bg-white shadow-sm transition-shadow dark:bg-gray-900 ${
+        mine ? 'border-blue-300 ring-1 ring-blue-300 dark:border-blue-700 dark:ring-blue-700' : 'border-gray-200 dark:border-gray-700'
+      } ${open ? 'p-2.5 md:p-4' : 'px-2.5 py-2 hover:shadow-md md:px-4 md:py-2.5'}`}
       aria-label={`${team.name}, ${team.rank == null ? 'unranked' : `rank ${rank}`}`}
       data-testid="night-team"
+      data-open={open}
     >
-      <div className="mb-3 flex items-center gap-3">
+      <div
+        className={`flex items-center gap-3 ${open ? 'mb-3' : ''} ${toggleable ? 'cursor-pointer select-none' : ''}`}
+        onClick={toggleable ? onHeadClick : undefined}
+      >
         <div className={`grid h-9 min-w-9 shrink-0 place-items-center rounded-[10px] px-1.5 text-[15px] font-extrabold ${rankBadgeClass(team)}`}>
           {rank}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <h2 className="flex flex-wrap items-center gap-x-2 text-[17px] leading-tight font-bold text-gray-900 [overflow-wrap:anywhere] dark:text-gray-50">
-            {team.name}
+            {toggleable ? (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={bodyId}
+                onClick={event => { event.stopPropagation(); onToggle() }}
+                className="rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+              >
+                {team.name}
+              </button>
+            ) : team.name}
             {mine && (
               <span className="rounded-full bg-blue-50 px-2 py-px text-[11px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">My Team</span>
             )}
           </h2>
-          <div className="text-xs text-gray-500 dark:text-gray-400">{counts}</div>
+          <div className="truncate text-xs text-gray-500 dark:text-gray-400">
+            {counts}{!open && <span className="hidden md:inline">{topLine(team)}</span>}
+          </div>
         </div>
+        {!open && <StarterFaces team={team} />}
         <div className="flex shrink-0 flex-col items-end">
           <div className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">Starters avg Z</div>
           {team.avg == null ? (
@@ -460,28 +526,40 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
             </BreakdownButton>
           )}
         </div>
+        {toggleable && (
+          <svg
+            className={`h-4 w-4 shrink-0 text-gray-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        )}
       </div>
 
-      {benchOnly ? (
-        <TileGrid players={team.bench} label={`${team.name} bench`} />
-      ) : (
-        <TileGrid players={team.starters} label={`${team.name} starters`} />
-      )}
+      {open && (
+        <div id={bodyId}>
+          {benchOnly ? (
+            <TileGrid players={team.bench} label={`${team.name} bench`} />
+          ) : (
+            <TileGrid players={team.starters} label={`${team.name} starters`} />
+          )}
 
-      {!benchOnly && benched > 0 && !startersOnly && (
-        <>
-          <div className="mt-3 mb-2 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">
-            Bench, not in the average
-            <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" aria-hidden="true" />
-            <span className="inline-flex items-baseline gap-1.5">
-              Bench avg
-              <span className={`text-[13px] font-bold tracking-normal tabular-nums ${averageInk(team.benchAvg)}`}>
-                {team.benchAvg == null ? '—' : formatNightZ(team.benchAvg)}
-              </span>
-            </span>
-          </div>
-          <TileGrid players={team.bench} label={`${team.name} bench`} />
-        </>
+          {!benchOnly && benched > 0 && !startersOnly && (
+            <>
+              <div className="mt-3 mb-2 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">
+                Bench, not in the average
+                <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" aria-hidden="true" />
+                <span className="inline-flex items-baseline gap-1.5">
+                  Bench avg
+                  <span className={`text-[13px] font-bold tracking-normal tabular-nums ${averageInk(team.benchAvg)}`}>
+                    {team.benchAvg == null ? '—' : formatNightZ(team.benchAvg)}
+                  </span>
+                </span>
+              </div>
+              <TileGrid players={team.bench} label={`${team.name} bench`} />
+            </>
+          )}
+        </div>
       )}
     </section>
   )

@@ -122,3 +122,72 @@ export function StartersOnlySwitch({ on, onChange }: { on: boolean; onChange: (n
     </div>
   )
 }
+
+/**
+ * Shown only while games are live: whether the night counts them. Off, only
+ * finished games count, so no team is measured on half a game. It sticks under
+ * the site header, so the choice stays in reach down the whole list.
+ */
+export function NightLiveBar({ liveGames, stillPlaying, on, onChange, className = '' }: {
+  liveGames: number
+  /** Rostered players on the floor in those games. */
+  stillPlaying: number
+  on: boolean
+  onChange: (next: boolean) => void
+  className?: string
+}) {
+  const players = `${stillPlaying} rostered player${stillPlaying === 1 ? '' : 's'}`
+  const note = on
+    ? `Counting ${players} mid-game · numbers will move`
+    : stillPlaying > 0 ? `Only finished games count · ${players} still playing` : 'Only finished games count'
+  return (
+    <div
+      className={`sticky z-30 -mx-1 rounded-xl border border-rose-200/80 bg-white/90 px-3 py-2 shadow-sm backdrop-blur-md dark:border-rose-900/60 dark:bg-gray-900/85 ${className}`.trim()}
+      data-testid="night-live-bar"
+    >
+      <div className="flex items-center gap-3">
+        <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-70 motion-reduce:animate-none" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm leading-tight font-semibold text-gray-900 dark:text-gray-50">
+            {liveGames} game{liveGames === 1 ? '' : 's'} live
+          </p>
+          <p className="text-xs leading-tight text-gray-500 dark:text-gray-400">{note}</p>
+        </div>
+        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-200">
+          <span>Count live games</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            aria-label="Count live games"
+            onClick={() => onChange(!on)}
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${on ? 'bg-rose-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+          >
+            <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[22px]' : 'translate-x-0.5'}`} />
+          </button>
+        </label>
+      </div>
+    </div>
+  )
+}
+
+/** The team list's head: how many teams, and opening or closing them all. */
+export function NightListHead({ count, allOpen, onAll }: { count: number; allOpen: boolean; onAll: (open: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between px-1">
+      <p className="text-xs font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">
+        {count} team{count === 1 ? '' : 's'} · open a team for its players
+      </p>
+      <button
+        type="button"
+        onClick={() => onAll(!allOpen)}
+        className="rounded-md px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:text-blue-300 dark:hover:bg-gray-800"
+      >
+        {allOpen ? 'Close all' : 'Open all'}
+      </button>
+    </div>
+  )
+}

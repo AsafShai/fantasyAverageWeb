@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildFantasyNight,
+  finishedGamesOnly,
+  playersStillPlaying,
   categoryTone,
   chipName,
   fantasyNightMessage,
@@ -315,5 +317,25 @@ describe('formatting', () => {
       '🧊 Worst starters: *Team Two* (−1.00)',
       '🔗 https://x.test/fantasy-night?date=2026-12-02',
     ].join('\n'))
+  })
+})
+
+describe('games in progress', () => {
+  const live = (id: string, stats: Record<string, number>, options: LineOptions = {}) => ({ ...line(id, stats, options), game_status: 'live' as const })
+  const values = slate([
+    line('a', { MIN: 30, PTS: 30 }),
+    live('b', { MIN: 20, PTS: 10 }),
+    live('c', { MIN: 0, PTS: 0 }),
+    live('fa', { MIN: 25, PTS: 12 }, { team: null, teamName: null, started: null }),
+  ])
+
+  it('leaves out the lines of games that have not finished', () => {
+    expect(finishedGamesOnly(values).players.map(p => p.player_id)).toEqual(['a'])
+    const board = buildFantasyNight(finishedGamesOnly(values), SEASON, TEAMS)
+    expect(board.teams[0].starters.map(p => p.line.player_id)).toEqual(['a'])
+  })
+
+  it('counts the rostered players on the floor in those games', () => {
+    expect(playersStillPlaying(values)).toBe(1)
   })
 })

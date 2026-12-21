@@ -292,6 +292,24 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
   }
 }
 
+/** A rostered line that logged minutes: one Fantasy Night counts. */
+function onTheFloor(line: SlateLine): boolean {
+  return !!(line.fantasy_team || line.fantasy_team_name) && (line.stats.MIN ?? 0) > 0
+}
+
+/**
+ * The night as far as finished games go: the lines of games still being
+ * played are left out, so no team is measured on half a game.
+ */
+export function finishedGamesOnly(values: SlateValues): SlateValues {
+  return { ...values, players: values.players.filter(line => line.game_status === 'final') }
+}
+
+/** Rostered players on the floor in a game that has not finished. */
+export function playersStillPlaying(values: SlateValues): number {
+  return values.players.filter(line => line.game_status !== 'final' && onTheFloor(line)).length
+}
+
 /** Higher average first; averages within TIE_EPSILON compare equal. */
 export function compareAverages(a: number, b: number): number {
   return Math.abs(a - b) <= TIE_EPSILON ? 0 : b - a

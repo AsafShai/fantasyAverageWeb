@@ -24,6 +24,8 @@ interface MobileFantasyNightProps {
   myTeamId: number | null
   share: ReactNode
   summary: ReactNode
+  /** Count live games: only while a game is on. */
+  liveBar: ReactNode
   /** The category weights panel, or null on a night with nothing played. */
   weights: ReactNode
   /** Added to the lede when the weights are not even. */
@@ -85,7 +87,7 @@ function TeamSheet({ options, hidden, onChange, myTeamId }: { options: NightTeam
 export default function MobileFantasyNight(props: MobileFantasyNightProps) {
   const {
     date, dateLabel, min, max, prevDate, nextDate, showLastNight, onGoTo, onLastNight,
-    startersOnly, onStartersOnly, teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, weights, ledeWeights, body,
+    startersOnly, onStartersOnly, teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, weights, ledeWeights, body,
   } = props
   return (
     <div className="mr-root mr-nba mr-fn" data-testid="mobile-fantasy-night">
@@ -117,6 +119,7 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
 
       <FantasyNightLegend className="mr-fn-legend" />
       {summary}
+      {liveBar}
       {body}
     </div>
   )
