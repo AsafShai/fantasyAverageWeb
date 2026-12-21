@@ -413,15 +413,15 @@ function StarterFaces({ team }: { team: NightTeam }) {
   const shown = team.starters.slice(0, 8)
   if (shown.length === 0) return null
   return (
-    <div className="hidden shrink-0 items-center md:flex" aria-hidden="true">
-      {shown.map((player, index) => (
+    <div className="hidden shrink-0 items-end gap-1 self-end md:flex" aria-hidden="true">
+      {shown.map(player => (
         <img
           key={player.line.player_id || player.line.name}
           src={playerHeadshotUrl(player.line.player_id)}
           alt=""
           title={`${player.line.name} ${formatNightZ(player.z)}`}
           loading="lazy"
-          className={`h-8 w-8 rounded-full border-2 border-white bg-gray-100 object-cover object-top dark:border-gray-900 dark:bg-gray-800 ${index ? '-ml-2.5' : ''}`}
+          className="h-10 w-[55px] object-contain object-bottom"
         />
       ))}
     </div>
