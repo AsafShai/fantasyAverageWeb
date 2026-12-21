@@ -6,7 +6,7 @@ import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeigh
 import LoadingSpinner from '../components/LoadingSpinner'
 import { FantasyNightLegend, FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
 import { NightListHead, NightLiveBar, StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
-import { buildFantasyNight, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, visibleTeams, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
+import { buildFantasyNight, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, visibleTeams, withPlayersInProgress, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
 import { FantasyNightPoster } from '../components/share/FantasyNightShareCard'
 import { ShareCardButton } from '../components/share/ShareCardButton'
 import { useMyTeam } from '../context/MyTeamContext'
@@ -121,14 +121,17 @@ export default function FantasyNight() {
   const weighted = weightsDifferFromEven(weightCategories, savedWeights)
   const pageWeights = weighted ? savedWeights : undefined
 
-  const night = useMemo(
-    () => (values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? [], pageWeights) : null),
-    [values, seasonPlayers, teamsSettled, teamsList.data, pageWeights],
-  )
+  const night = useMemo(() => {
+    if (!values || !slateValues || !seasonPlayers || !teamsSettled) return null
+    const counted = buildFantasyNight(values, seasonPlayers, teamsList.data ?? [], pageWeights)
+    if (!finishedOnly) return counted
+    // Players still in a game stay on show, under their own rule, like the bench.
+    return withPlayersInProgress(counted, buildFantasyNight(slateValues, seasonPlayers, teamsList.data ?? [], pageWeights))
+  }, [values, slateValues, finishedOnly, seasonPlayers, teamsSettled, teamsList.data, pageWeights])
   // The share image stays on equal weights; the page follows the sliders.
   const evenNight = useMemo(
-    () => (pageWeights && values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? []) : night),
-    [pageWeights, values, seasonPlayers, teamsSettled, teamsList.data, night],
+    () => ((pageWeights || finishedOnly) && values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? []) : night),
+    [pageWeights, finishedOnly, values, seasonPlayers, teamsSettled, teamsList.data, night],
   )
   const teamOptions = useMemo(() => leadWithMine(night?.allTeams ?? [], myTeamId), [night, myTeamId])
   const shown = useMemo(() => (night ? visibleTeams(night, hiddenTeams, startersOnly) : []), [night, hiddenTeams, startersOnly])
@@ -159,7 +162,7 @@ export default function FantasyNight() {
   const nextDate = inSeason(addDays(date, 1)) ? addDays(date, 1) : null
   const showLastNight = date !== lastNight
 
-  const summary = night && night.teams.length > 0 && games && games.length > 0 ? (
+  const summary = night && night.playerCount > 0 && games && games.length > 0 ? (
     <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-summary">
       {gameCount} game{gameCount === 1 ? '' : 's'} · {night.rankedCount} of {leagueTeamCount} teams had a starter play
       {' · '}{night.playerCount} rostered player{night.playerCount === 1 ? '' : 's'} on the floor
@@ -263,6 +266,15 @@ export default function FantasyNight() {
           <div className={EMPTY_BOX}>
             {playedHidden > 0 ? 'No team selected.' : 'Only bench players played for the teams selected.'}
           </div>
+        )}
+        {finishedOnly && night.playerCount === 0 && (
+          <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-none-finished">
+            No game has finished yet, so nothing counts.{' '}
+            <button type="button" className="font-semibold text-blue-700 hover:underline dark:text-blue-300" onClick={() => setCountLive(true)}>
+              Count live games
+            </button>{' '}
+            to rank the night so far.
+          </p>
         )}
         {shown.length > 1 && (
           <NightListHead

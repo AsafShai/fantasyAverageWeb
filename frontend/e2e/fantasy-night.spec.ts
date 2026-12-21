@@ -396,12 +396,18 @@ test('while a game is live, only finished games count until the switch says othe
   await expect(bar).toContainText('Only finished games count · 1 rostered player still playing')
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
 
-  // Off: the night is the finished game only, as if Live Wire had not played.
+  // Off: the night is the finished game only. Live Wire is on show, under his
+  // own rule like the bench, but in no average and not among the faces.
   const one = teamCards(page).filter({ has: page.getByRole('heading', { name: 'Fantasy One' }) })
-  await expect(one.getByText('2 started · 1 bench')).toBeVisible()
+  await expect(one.getByText('2 started · 1 bench · 1 still playing')).toBeVisible()
   await expect(page.getByTestId('night-summary')).toContainText('4 rostered players on the floor · finished games')
   await openAll(page)
-  await expect(page.getByText('Live Wire')).toHaveCount(0)
+  await expect(one.getByText('Still playing, not in the average')).toBeVisible()
+  const waiting = one.getByRole('list', { name: 'Fantasy One still playing' }).getByTestId('night-player')
+  await expect(waiting).toHaveCount(1)
+  await expect(waiting).toContainText('Live Wire')
+  await expect(waiting).toHaveAttribute('data-counted', 'false')
+  await expect(one.getByRole('list', { name: 'Fantasy One starters' }).getByText('Live Wire')).toHaveCount(0)
 
   // On: Live Wire counts in his team's starters, marked live.
   await toggle.click()
@@ -411,6 +417,8 @@ test('while a game is live, only finished games count until the switch says othe
   // The teams opened above stay open.
   const wire = page.getByTestId('night-player').filter({ hasText: 'Live Wire' })
   await expect(wire.getByTestId('night-player-live')).toHaveText('LIVE')
+  await expect(wire).toHaveAttribute('data-counted', 'true')
+  await expect(one.getByText('Still playing, not in the average')).toHaveCount(0)
 
   // The choice is remembered.
   await page.reload()

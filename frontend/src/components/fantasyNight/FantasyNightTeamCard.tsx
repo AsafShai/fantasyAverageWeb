@@ -135,13 +135,18 @@ function StatCell({ cell }: { cell: NightStatCell }) {
   )
 }
 
-export function NightPlayerTile({ player }: { player: NightPlayer }) {
+export function NightPlayerTile({ player, counted = true }: { player: NightPlayer; counted?: boolean }) {
   const { line } = player
-  const tone = NIGHT_TONE_CLASS[nightTone(player.z)]
+  const tone = NIGHT_TONE_CLASS[counted ? nightTone(player.z) : 'even']
   const dashed = player.lineup !== 'started' ? 'border-dashed' : ''
   const minutes = line.min || String(Math.round(player.minutes))
   return (
-    <div className={`flex flex-col overflow-hidden rounded-[10px] border ${tone.tile} ${tone.border} ${dashed}`} data-testid="night-player">
+    <div
+      className={`flex flex-col overflow-hidden rounded-[10px] border ${tone.tile} ${tone.border} ${counted ? dashed : 'border-dashed opacity-60'}`}
+      data-testid="night-player"
+      data-counted={counted}
+      title={counted ? undefined : 'Still playing: not counted until the game ends'}
+    >
       <div className="flex items-stretch gap-2.5 pr-2.5">
         <NightHeadshot playerId={line.player_id} />
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-px py-1 md:py-2">
@@ -154,9 +159,11 @@ export function NightPlayerTile({ player }: { player: NightPlayer }) {
           </div>
           <div className="truncate text-xs text-gray-500 dark:text-gray-400">
             {line.team_abbr} {line.is_home ? 'vs' : '@'} {line.opponent_abbr} · {minutes} min
-            {line.game_status === 'live' && (
+            {line.game_status === 'live' && (counted ? (
               <span className="ml-1.5 rounded bg-rose-500 px-1 py-px text-[10px] font-bold tracking-wide text-white" data-testid="night-player-live">LIVE</span>
-            )}
+            ) : (
+              <span className="ml-1.5 rounded border border-rose-400 px-1 text-[10px] font-bold tracking-wide text-rose-600 dark:text-rose-300" data-testid="night-player-live">LIVE</span>
+            ))}
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end justify-center gap-1">
@@ -396,12 +403,12 @@ function StarterStatGrid({ team, view, comparison }: { team: NightTeam; view: Sl
 
 const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-1.5 md:gap-2'
 
-function TileGrid({ players, label }: { players: NightPlayer[]; label: string }) {
+function TileGrid({ players, label, uncounted = false }: { players: NightPlayer[]; label: string; uncounted?: boolean }) {
   return (
     <div className={TILE_GRID} role="list" aria-label={label}>
       {players.map(player => (
         <div role="listitem" key={player.line.player_id || player.line.name} className="min-w-0">
-          <NightPlayerTile player={player} />
+          <NightPlayerTile player={player} counted={!uncounted} />
         </div>
       ))}
     </div>
@@ -454,10 +461,14 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
   const bodyId = useId()
   const [view, setView] = useState<SlateStatsView>('total')
   const [compareTo, setCompareTo] = useState<SlateComparison>('league')
+  // Players still in a game while only finished games count: shown under
+  // their own rule, like the bench, but in no average and not in the counts.
+  const playing = (team.playing ?? []).filter(player => !startersOnly || player.lineup === 'started')
   const started = team.starters.length
   const benched = team.bench.length
   const rank = team.rank == null ? '–' : `${team.tied ? 'T' : ''}${team.rank}`
-  const counts = `${started ? `${started} started` : 'No starter played'}${benched ? ` · ${benched} bench` : ''}`
+  const counts = `${started ? `${started} started` : playing.length ? 'No game finished' : 'No starter played'}${benched ? ` · ${benched} bench` : ''}${
+    playing.length ? ` · ${playing.length} still playing` : ''}`
   const benchOnly = started === 0
   const toggleable = onToggle != null
   // The whole row opens the card, but not a click from the average's popover:
@@ -539,7 +550,7 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
       {open && (
         <div id={bodyId}>
           {benchOnly ? (
-            <TileGrid players={team.bench} label={`${team.name} bench`} />
+            benched > 0 && <TileGrid players={team.bench} label={`${team.name} bench`} />
           ) : (
             <TileGrid players={team.starters} label={`${team.name} starters`} />
           )}
@@ -557,6 +568,20 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
                 </span>
               </div>
               <TileGrid players={team.bench} label={`${team.name} bench`} />
+            </>
+          )}
+
+          {playing.length > 0 && (
+            <>
+              <div className={`${started + benched > 0 ? 'mt-3' : ''} mb-2 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-rose-600 dark:text-rose-300`}>
+                <span className="relative flex h-2 w-2" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
+                </span>
+                Still playing, not in the average
+                <span className="h-px flex-1 bg-rose-200 dark:bg-rose-900" aria-hidden="true" />
+              </div>
+              <TileGrid players={playing} label={`${team.name} still playing`} uncounted />
             </>
           )}
         </div>
