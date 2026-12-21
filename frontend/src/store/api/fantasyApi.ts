@@ -4,7 +4,7 @@ import type { InjuryBadgesResponse, InjuryRecord } from '../../types/injury';
 import type { GameSlug, LeaderboardRow, MinigamePlayerBundle } from '../../minigames/types';
 import type { EstimatorResults } from '../../types/estimator';
 import type { LeagueActivity, LatestMoves, PlayerLeagueHistory } from '../../types/activity';
-import type { BoxScoreboard, GameBoxScore, NbaSeasonWindow, SlateValues } from '../../types/boxScore';
+import type { BoxScoreboard, CurrentNight, GameBoxScore, NbaSeasonWindow, SlateValues } from '../../types/boxScore';
 import type { WithWithoutTeams, WithWithoutTeamSeason } from '../../types/withWithout';
 
 type AllPlayersArgs = { page?: number; limit?: number; time_period?: TimePeriod; start?: string; end?: string };
@@ -151,6 +151,11 @@ export const fantasyApi = createApi({
     getBoxScoreboard: builder.query<BoxScoreboard, string>({
       query: (date) => ({ url: '/nba/scoreboard', params: { date } }),
       keepUnusedDataFor: 120,
+    }),
+    // No date: the backend picks the night (see CurrentNight).
+    getCurrentNight: builder.query<CurrentNight, void>({
+      query: () => '/nba/scoreboard',
+      keepUnusedDataFor: 60,
     }),
     getBoxSlateValues: builder.query<SlateValues, string>({
       query: (date) => ({ url: '/nba/scoreboard/values', params: { date } }),
@@ -416,6 +421,7 @@ export const {
   useGetTeamResultsQuery,
   useGetNbaSeasonWindowQuery,
   useGetBoxScoreboardQuery,
+  useGetCurrentNightQuery,
   useGetGameBoxScoreQuery,
   useGetBoxSlateValuesQuery,
   useGetNbaPlayerQuery,

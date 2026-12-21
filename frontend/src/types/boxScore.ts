@@ -30,6 +30,12 @@ export interface BoxScoreboard {
   games: BoxScoreGame[]
 }
 
+/** The scoreboard with no date: the latest night a counting game tipped off on. */
+export interface CurrentNight extends BoxScoreboard {
+  /** The next night's first tip (ESPN start time), or null when none is scheduled soon. */
+  next_tip: string | null
+}
+
 export interface NbaSeasonWindow {
   start: string
   end: string

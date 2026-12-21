@@ -8,6 +8,7 @@ from app.services.box_score_service import (
     BoxScoreNotFound,
     BoxScoreUnavailable,
     boxscore_for,
+    current_night,
     scoreboard_for,
 )
 from app.services.box_score_value_service import slate_values
@@ -25,8 +26,12 @@ async def season_window():
 
 
 @router.get("/scoreboard")
-async def scoreboard(game_date: date = Query(..., alias="date")):
+async def scoreboard(game_date: date | None = Query(None, alias="date")):
+    """One night's games. With no date, the current night: the latest one a
+    counting game has tipped off on, with `next_tip`, the next night's first tip."""
     try:
+        if game_date is None:
+            return await current_night(settings.season_start, settings.season_end)
         return await scoreboard_for(game_date)
     except BoxScoreUnavailable as exc:
         raise HTTPException(status_code=503, detail="Box scores are temporarily unavailable") from exc

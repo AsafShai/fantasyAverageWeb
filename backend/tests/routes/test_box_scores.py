@@ -22,6 +22,17 @@ def test_scoreboard_returns_the_slate(mock_scoreboard, test_client):
     mock_scoreboard.assert_awaited_once()
 
 
+@patch("app.routes.box_scores.current_night", new_callable=AsyncMock)
+def test_scoreboard_without_a_date_is_the_current_night(mock_current, test_client, monkeypatch):
+    monkeypatch.setattr(settings, "season_start", date(2026, 10, 20))
+    monkeypatch.setattr(settings, "season_end", date(2027, 4, 11))
+    mock_current.return_value = {"date": "2026-10-25", "games": [], "next_tip": "2026-10-26T23:00Z"}
+    response = test_client.get("/api/nba/scoreboard")
+    assert response.status_code == 200
+    assert response.json()["next_tip"] == "2026-10-26T23:00Z"
+    mock_current.assert_awaited_once_with(date(2026, 10, 20), date(2027, 4, 11))
+
+
 def test_scoreboard_rejects_a_bad_date(test_client):
     response = test_client.get("/api/nba/scoreboard?date=tomorrow")
     assert response.status_code == 422
