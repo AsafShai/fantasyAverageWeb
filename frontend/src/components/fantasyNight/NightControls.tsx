@@ -174,20 +174,32 @@ export function NightLiveBar({ liveGames, stillPlaying, on, onChange, className 
   )
 }
 
-/** The team list's head: how many teams, and opening or closing them all. */
-export function NightListHead({ count, allOpen, onAll }: { count: number; allOpen: boolean; onAll: (open: boolean) => void }) {
+const LIST_HEAD_BUTTON =
+  'rounded-md px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:text-blue-300 dark:hover:bg-gray-800'
+
+/**
+ * The team list's head: how many teams, and opening or closing them all.
+ * "Open all" shows while any team is closed, "Close all" while any is open,
+ * so a list with some of each offers both.
+ */
+export function NightListHead({ count, openCount, onAll }: { count: number; openCount: number; onAll: (open: boolean) => void }) {
   return (
-    <div className="flex items-center justify-between px-1">
+    <div className="flex items-center justify-between gap-2 px-1">
       <p className="text-xs font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">
         {count} team{count === 1 ? '' : 's'} · open a team for its players
       </p>
-      <button
-        type="button"
-        onClick={() => onAll(!allOpen)}
-        className="rounded-md px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:text-blue-300 dark:hover:bg-gray-800"
-      >
-        {allOpen ? 'Close all' : 'Open all'}
-      </button>
+      <div className="flex shrink-0 items-center gap-1">
+        {openCount < count && (
+          <button type="button" onClick={() => onAll(true)} className={LIST_HEAD_BUTTON}>
+            Open all
+          </button>
+        )}
+        {openCount > 0 && (
+          <button type="button" onClick={() => onAll(false)} className={LIST_HEAD_BUTTON}>
+            Close all
+          </button>
+        )}
+      </div>
     </div>
   )
 }

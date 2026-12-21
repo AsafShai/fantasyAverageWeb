@@ -267,7 +267,7 @@ export default function FantasyNight() {
         {shown.length > 1 && (
           <NightListHead
             count={shown.length}
-            allOpen={shown.every(isOpen)}
+            openCount={shown.filter(isOpen).length}
             onAll={open => setOpened(Object.fromEntries(shown.map(team => [team.key, open])))}
           />
         )}

@@ -147,9 +147,15 @@ test('ranks last night by starters, keeps the bench apart, lists the teams that 
 
   // Every team starts closed: one row each, the players a click away.
   await expect(page.getByTestId('night-player')).toHaveCount(0)
+  // Nothing open, so nothing to close.
+  await expect(page.getByRole('button', { name: 'Open all' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close all' })).toHaveCount(0)
   await teamCards(page).nth(1).getByRole('button', { name: 'Fantasy One', exact: true }).click()
   await expect(teamCards(page).nth(1)).toHaveAttribute('data-open', 'true')
   await expect(teamCards(page).nth(0)).toHaveAttribute('data-open', 'false')
+  // Some open, some closed: both ways out.
+  await expect(page.getByRole('button', { name: 'Open all' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Close all' })).toBeVisible()
 
   const one = teamCards(page).nth(1)
   await expect(one.getByText('2 started · 1 bench')).toBeVisible()
@@ -296,6 +302,13 @@ test('Starters only and the team filter hide what they say, and stay after a rel
   await page.getByRole('button', { name: 'Show all' }).click()
   await setStartersOnly(page, false)
   await expect(teamCards(page)).toHaveCount(2)
+  await openAll(page)
+  await expect(page.getByTestId('night-player')).toHaveCount(4)
+  // Everything open, so nothing left to open.
+  await expect(page.getByRole('button', { name: 'Open all' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close all' }).click()
+  await expect(page.getByTestId('night-player')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Close all' })).toHaveCount(0)
   await openAll(page)
   await expect(page.getByTestId('night-player')).toHaveCount(4)
   await expect(page.getByRole('button', { name: 'Fantasy teams: All teams' })).toBeVisible()
