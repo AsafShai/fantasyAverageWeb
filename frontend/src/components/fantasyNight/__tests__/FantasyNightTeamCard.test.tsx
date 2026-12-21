@@ -49,4 +49,24 @@ describe('FantasyNightTeamCard', () => {
     expect(screen.getByTestId('night-team-avg').tagName).toBe('DIV')
     expect(screen.queryByRole('region', { name: 'Team One starter stats' })).not.toBeInTheDocument()
   })
+
+  it('opens and closes on its row, but not from the average', () => {
+    const player = {
+      line: { player_id: '9', name: 'Tile Guy', team_abbr: 'LAL', opponent_abbr: 'BOS', is_home: true, game_status: 'live', min: '20', stats: { MIN: 20 } },
+      z: 1, lineup: 'started', minutes: 20, stats: [],
+    } as unknown as NightTeam['starters'][number]
+    const onToggle = vi.fn()
+    const { rerender } = renderWithProviders(<FantasyNightTeamCard team={{ ...team, starters: [player] }} startersOnly={false} open={false} onToggle={onToggle} />)
+    expect(screen.queryByText('Tile Guy')).toBeNull()
+    expect(screen.getByText(/Top: Tile Guy \+1\.00/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Team One' }))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('night-team-avg'))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+
+    rerender(<FantasyNightTeamCard team={{ ...team, starters: [player] }} startersOnly={false} open onToggle={onToggle} />)
+    expect(screen.getByRole('button', { name: 'Team One' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('night-player-live')).toHaveTextContent('LIVE')
+  })
 })

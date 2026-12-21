@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildFantasyNight,
+  finishedGamesOnly,
+  playersStillPlaying,
+  withPlayersInProgress,
   categoryTone,
   chipName,
   fantasyNightMessage,
@@ -315,5 +318,49 @@ describe('formatting', () => {
       '🧊 Worst starters: *Team Two* (−1.00)',
       '🔗 https://x.test/fantasy-night?date=2026-12-02',
     ].join('\n'))
+  })
+})
+
+describe('games in progress', () => {
+  const live = (id: string, stats: Record<string, number>, options: LineOptions = {}) => ({ ...line(id, stats, options), game_status: 'live' as const })
+  const values = slate([
+    line('a', { MIN: 30, PTS: 30 }),
+    live('b', { MIN: 20, PTS: 10 }),
+    live('c', { MIN: 0, PTS: 0 }),
+    live('fa', { MIN: 25, PTS: 12 }, { team: null, teamName: null, started: null }),
+  ])
+
+  it('leaves out the lines of games that have not finished', () => {
+    expect(finishedGamesOnly(values).players.map(p => p.player_id)).toEqual(['a'])
+    const board = buildFantasyNight(finishedGamesOnly(values), SEASON, TEAMS)
+    expect(board.teams[0].starters.map(p => p.line.player_id)).toEqual(['a'])
+  })
+
+  it('counts the rostered players on the floor in those games', () => {
+    expect(playersStillPlaying(values)).toBe(1)
+  })
+
+  it('puts the players still in a game back on show, out of the average and the ranks', () => {
+    const all = slate([
+      line('a', { MIN: 30, PTS: 30 }),
+      live('b', { MIN: 20, PTS: 10 }),
+      live('d', { MIN: 20, PTS: 20 }, two),
+    ])
+    const counted = buildFantasyNight(finishedGamesOnly(all), SEASON, TEAMS)
+    const board = withPlayersInProgress(counted, buildFantasyNight(all, SEASON, TEAMS))
+    const [one, second] = board.teams
+    expect(one).toMatchObject({ key: counted.teams[0].key, rank: 1, avg: counted.teams[0].avg })
+    expect(one.starters.map(p => p.line.player_id)).toEqual(['a'])
+    expect(one.playing?.map(p => p.line.player_id)).toEqual(['b'])
+    // Team Two has only a live player: on the list, unranked, and no longer idle.
+    expect(second).toMatchObject({ name: 'Team Two', rank: null, avg: null, starters: [], bench: [] })
+    expect(second.playing?.map(p => p.line.player_id)).toEqual(['d'])
+    expect(board.idle.map(team => team.name)).not.toContain('Team Two')
+    expect(board.rankedCount).toBe(counted.rankedCount)
+  })
+
+  it('leaves a night with every game over as it is', () => {
+    const night = buildFantasyNight(finishedGamesOnly(values), SEASON, TEAMS)
+    expect(withPlayersInProgress(night, night)).toBe(night)
   })
 })

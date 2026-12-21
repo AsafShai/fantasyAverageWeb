@@ -67,6 +67,9 @@ export interface NightTeam {
   starters: NightPlayer[]
   /** Bench and IR players who played: not in the average. */
   bench: NightPlayer[]
+  /** Players still in a game while only finished games count: shown, but in
+   * neither average nor the rank. */
+  playing?: NightPlayer[]
 }
 
 export interface NightTeamRef {
@@ -292,6 +295,60 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
   }
 }
 
+/** A rostered line that logged minutes: one Fantasy Night counts. */
+function onTheFloor(line: SlateLine): boolean {
+  return !!(line.fantasy_team || line.fantasy_team_name) && (line.stats.MIN ?? 0) > 0
+}
+
+/**
+ * The night as far as finished games go: the lines of games still being
+ * played are left out, so no team is measured on half a game.
+ */
+export function finishedGamesOnly(values: SlateValues): SlateValues {
+  return { ...values, players: values.players.filter(line => line.game_status === 'final') }
+}
+
+/**
+ * The finished-games night, with each team's players still in a game put
+ * back as `playing`: on show, but out of the average and the ranks. A team
+ * whose only players are still playing joins unranked, after the rest.
+ * `full` is the same night built from every line.
+ */
+export function withPlayersInProgress(night: FantasyNightBoard, full: FantasyNightBoard): FantasyNightBoard {
+  const playing = new Map<string, NightPlayer[]>()
+  for (const team of full.teams) {
+    const lines = [...team.starters, ...team.bench].filter(player => player.line.game_status !== 'final')
+    if (lines.length > 0) playing.set(team.key, lines)
+  }
+  if (playing.size === 0) return night
+  const known = new Set(night.teams.map(team => team.key))
+  const joining: NightTeam[] = full.teams
+    .filter(team => !known.has(team.key) && playing.has(team.key))
+    .map(team => ({
+      key: team.key,
+      name: team.name,
+      teamId: team.teamId,
+      rank: null,
+      tied: false,
+      last: false,
+      avg: null,
+      benchAvg: null,
+      stats: [],
+      starterTotals: null,
+      starters: [],
+      bench: [],
+    }))
+  const teams = [...night.teams, ...joining].map(team =>
+    playing.has(team.key) ? { ...team, playing: playing.get(team.key) } : team)
+  const joined = new Set(joining.map(team => team.key))
+  return { ...night, teams, idle: night.idle.filter(team => !joined.has(team.key)) }
+}
+
+/** Rostered players on the floor in a game that has not finished. */
+export function playersStillPlaying(values: SlateValues): number {
+  return values.players.filter(line => line.game_status !== 'final' && onTheFloor(line)).length
+}
+
 /** Higher average first; averages within TIE_EPSILON compare equal. */
 export function compareAverages(a: number, b: number): number {
   return Math.abs(a - b) <= TIE_EPSILON ? 0 : b - a
@@ -338,7 +395,9 @@ export function categoryTone(z: number | null): CategoryTone {
 /** Teams the filter keeps. `hidden` holds the keys the user unticked. */
 export function visibleTeams(board: FantasyNightBoard, hidden: readonly string[], startersOnly: boolean): NightTeam[] {
   const off = new Set(hidden)
-  return board.teams.filter(team => !off.has(team.key) && (!startersOnly || team.starters.length > 0))
+  return board.teams.filter(team => !off.has(team.key) && (
+    !startersOnly || team.starters.length > 0 || !!team.playing?.some(player => player.lineup === 'started')
+  ))
 }
 
 /** The message that goes with the poster: the night, best and worst starters, the link. */
