@@ -674,3 +674,7 @@ html.tm-sticky-ok, html.tm-sticky-ok body { overflow-x: clip; }
 .tm-ph .tm-cws { color: var(--mr-muted); font-size: 12px; }
 .tm-ph .tm-cw { padding: 8px 0; }
 .tm-ph .tm-cws { white-space: normal; }
+/* Who counts: the column header (Player · Before · After) stays in view under the pinned toolbar
+   while the list scrolls. */
+.tm-cwcols { position: sticky; z-index: 3; top: 122px; background: var(--tm-card); padding-top: 6px; }
+.tm-ph .tm-cwcols { top: 103px; background: var(--mr-card); }
