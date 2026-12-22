@@ -243,7 +243,7 @@ test('with/without supports a complete comparison on cards and in the scrollable
   await expect(poster.locator('.wwsp-metric').filter({ hasText: 'Usage' }).locator('small')).toHaveText('+3.8%')
   await expect(poster.locator('tbody .wwsp-z-value[data-z]')).toHaveCount(season.categories.length * 3)
   const pointsValues = poster.locator('tr').filter({ hasText: 'PTS' }).locator('.wwsp-z-value')
-  await expect(pointsValues.last()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(pointsValues.last()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)') // the change is a solid chip
   const pointsHeat = await pointsValues.evaluateAll(cells =>
     cells.map(cell => Number(cell.getAttribute('data-z'))))
   expect(pointsHeat[1]).toBeGreaterThan(pointsHeat[0])

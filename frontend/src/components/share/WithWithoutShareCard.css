@@ -1,171 +1,107 @@
-/* The exported image has one fixed, portrait layout in both site themes. */
+/* With / Without poster: the Daily Recap's look on one player's split. Tokens,
+   type and the hazard rule come from DailyRecapShareCard.css
+   (share-card--recap); these rules add the poster's own sections. It is half
+   the recap's width, so its type stays readable in a chat on a phone. One look
+   whatever the theme. Numbers never wrap or ellipsize. */
 .share-card-canvas:has(> .wwsp-poster) { padding: 0; background: #0b1120; }
 
 .share-card.wwsp-poster {
-  --wwsp-ink: #0b1120;
-  --wwsp-panel: #141f33;
-  --wwsp-line: #2b3a54;
-  --wwsp-paper: #f3f6fc;
-  --wwsp-muted: #a9bad1;
-  --wwsp-with: #8fc1ff;
-  --wwsp-without: #c6b0ff;
-  --wwsp-up: #75efa7;
-  --wwsp-down: #ff9aab;
-  --wwsp-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --wwsp-edge: 28px;
+  --wwsp-soft: #b6c2d6;   /* the recap's gray, a step lighter for small type */
+  --wwsp-with: #93c5fd;
+  --wwsp-without: linear-gradient(100deg, #1d4ed8, #6d28d9);
 
   width: 720px;
-  border-radius: 0;
-  background: var(--wwsp-ink);
-  color: var(--wwsp-paper);
-  font: 500 24px/1.12 'Barlow Condensed', 'Arial Narrow', sans-serif;
-}
-
-.wwsp-header {
-  padding: 18px 26px 0;
-  border-top: 5px solid #6d79fa;
-  background:
-    repeating-linear-gradient(124deg, transparent 0 25px, #a4bbff0c 25px 26px),
-    linear-gradient(110deg, #1d3979, #182748 57%, #2f2152);
-}
-.wwsp-masthead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.wwsp-masthead > strong { font: 400 26px/1 var(--wwsp-display); letter-spacing: .045em; }
-.wwsp-masthead > strong span { color: #a0b7ff; }
-.wwsp-masthead > span { color: #d3ddf2; font-size: 19px; font-weight: 700; }
-.wwsp-masthead b { color: #a0b7ff; }
-.wwsp-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 156px;
-  align-items: stretch;
-  margin-top: 12px;
-  border-top: 1px solid #abbfff42;
-}
-.wwsp-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.wwsp-identity-text { min-width: 0; padding: 12px 9px 13px 0; }
-.wwsp-identity-text h2 {
-  margin: 3px 0 5px;
-  font: 400 38px/1.08 var(--wwsp-display);
-  letter-spacing: .015em;
-  overflow-wrap: anywhere;
-}
-.wwsp-identity-text > span { display: block; color: #d5e0f6; font-size: 20px; overflow-wrap: anywhere; }
-.wwsp-pro { display: flex; align-items: center; gap: 6px; color: #c7d9ff; font-size: 19px; font-weight: 700; }
-.wwsp-pro img { width: 25px; height: 25px; object-fit: contain; }
-.wwsp-hero-z {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 8px;
-  padding: 10px 6px;
-  border-inline: 1px solid #aebeff3d;
-  background: linear-gradient(165deg, #0d162bef, #221944);
-}
-.wwsp-hero-z > span { color: #d9e3fa; font-size: 17px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.wwsp-hero-z > strong { font: 400 50px/1 var(--wwsp-display); white-space: nowrap; }
-.wwsp-hero-z[data-tone='good'] > strong { color: var(--wwsp-up); }
-.wwsp-hero-z[data-tone='bad'] > strong { color: var(--wwsp-down); }
-
-.wwsp-face {
-  position: relative;
-  display: grid;
-  flex: none;
-  width: 58px;
-  height: 45px;
-  place-items: center;
-  overflow: hidden;
-  color: var(--wwsp-muted);
-  font-weight: 700;
-}
-.wwsp-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
-.wwsp-face--hero { width: 130px; height: 116px; align-self: end; font: 400 42px/1 var(--wwsp-display); }
-
-.wwsp-body { display: grid; gap: 16px; padding: 16px 26px 20px; }
-.wwsp-body h3 {
-  margin: 0;
-  color: var(--wwsp-paper);
   font-size: 21px;
-  font-weight: 700;
-  letter-spacing: .07em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
-.wwsp-matchup { display: grid; gap: 7px; }
-.wwsp-roster { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.wwsp-roster li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  min-height: 48px;
-  padding-right: 8px;
-  border: 1px solid var(--wwsp-line);
-  background: linear-gradient(112deg, #1c2a43, var(--wwsp-panel));
-}
-.wwsp-roster strong { min-width: 0; font-size: 22px; line-height: 1; overflow-wrap: anywhere; }
-.wwsp-section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 7px; }
-.wwsp-section-head > span { color: var(--wwsp-muted); font-size: 19px; }
-.wwsp-section-head .wwsp-sample-flag {
-  padding: 3px 8px;
-  color: #fbd48b;
-  background: #422f1b;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: .07em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.wwsp-splits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.wwsp-split {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 13px;
-  border: 1px solid var(--wwsp-line);
-  border-left: 4px solid var(--wwsp-with);
-  background: var(--wwsp-panel);
-}
-.wwsp-split[data-split='without'] { border-left-color: var(--wwsp-without); }
-.wwsp-split-meta, .wwsp-split-numbers { display: grid; gap: 3px; }
-.wwsp-split-meta strong { color: var(--wwsp-with); font-size: 25px; text-transform: uppercase; }
-.wwsp-split[data-split='without'] .wwsp-split-meta strong { color: var(--wwsp-without); }
-.wwsp-split-numbers { text-align: right; white-space: nowrap; }
-.wwsp-split-numbers strong { font-size: 28px; }
-.wwsp-split span { color: var(--wwsp-muted); font-size: 19px; }
-.wwsp-split-meta span { text-transform: capitalize; }
 
-.wwsp-context { display: grid; border: 1px solid var(--wwsp-line); background: var(--wwsp-panel); }
-.wwsp-metric { display: grid; gap: 4px; justify-items: center; padding: 7px 6px 8px; }
-.wwsp-metric + .wwsp-metric { border-left: 1px solid var(--wwsp-line); }
-.wwsp-metric > span { font-size: 19px; font-weight: 700; }
-.wwsp-metric div { display: flex; align-items: baseline; gap: 7px; font-size: 24px; white-space: nowrap; }
-.wwsp-metric div > span, .wwsp-metric small { color: var(--wwsp-muted); font-size: 18px; }
+/* Masthead: the name as the headline, the cutout standing on the hazard rule */
+.wwsp-mast { position: relative; padding: 24px var(--wwsp-edge) 0; }
+.wwsp-brand { display: flex; justify-content: space-between; align-items: center; gap: 16px; white-space: nowrap; }
+.wwsp-brand strong { font-family: var(--drc-display); font-weight: 400; font-size: 30px; line-height: 1; letter-spacing: 0.03em; text-transform: uppercase; }
+.wwsp-brand i { font-style: normal; color: var(--drc-brand-hi); }
+.wwsp-brand span { font-size: 18px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--wwsp-soft); }
+.wwsp-identity { width: 410px; min-height: 200px; padding: 22px 0 18px; display: flex; flex-direction: column; justify-content: flex-end; }
+.wwsp-identity h2 { margin: 0; font-family: var(--drc-display); font-weight: 400; text-transform: uppercase; }
+.wwsp-given { display: block; font-size: 34px; line-height: 1.1; overflow-wrap: anywhere; }
+.wwsp-family { display: block; margin-top: 2px; line-height: 1.08; color: var(--drc-brand-hi); overflow-wrap: anywhere; }
+.wwsp-meta { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.wwsp-pro { display: flex; align-items: center; gap: 7px; font-size: 23px; line-height: 1; font-weight: 700; white-space: nowrap; }
+.wwsp-pro img { width: 34px; height: 34px; object-fit: contain; }
+.wwsp-owner { padding: 6px 11px; background: linear-gradient(120deg, var(--drc-brand-stops)); color: #ffffff; font-size: 21px; line-height: 1.1; font-weight: 700; overflow-wrap: anywhere; text-wrap: balance; }
+.wwsp-owner--free { background: var(--drc-strip); }
+.wwsp-poster .drc-hazard { height: 12px; margin: 0 var(--wwsp-edge); }
 
-.wwsp-stat-section { min-width: 0; }
-.wwsp-poster table { border: 1px solid var(--wwsp-line); font-size: 23px; }
-.wwsp-poster th, .wwsp-poster td { border-bottom-color: #263652; }
-.wwsp-poster thead th {
-  padding: 6px 3px;
-  background: #1b2942;
-  color: var(--wwsp-paper);
-  font-size: 19px;
-  letter-spacing: .06em;
-}
+/* Cutouts stand on the ground itself, no box behind them. */
+.wwsp-face { position: relative; display: grid; flex: none; place-items: center; width: 104px; height: 76px; font-family: var(--drc-display); font-size: 34px; line-height: 1; color: #64748b; }
+.wwsp-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.wwsp-face--hero { position: absolute; right: 8px; bottom: 0; width: 274px; height: 200px; font-size: 130px; color: var(--drc-strip); }
+
+.wwsp-body { display: grid; gap: 18px; padding: 18px var(--wwsp-edge) 20px; }
+.wwsp-section-head { display: flex; align-items: center; gap: 14px; margin-bottom: 9px; }
+.wwsp-section-head h3 { margin: 0; min-width: 0; font-family: var(--drc-display); font-weight: 400; font-size: 29px; line-height: 1.1; text-transform: uppercase; }
+.wwsp-section-head i { flex: 1; min-width: 12px; height: 2px; background: var(--drc-line); }
+.wwsp-section-head span { font-size: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--wwsp-soft); white-space: nowrap; }
+
+/* Who is in the comparison */
+.wwsp-roster { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.wwsp-roster li { display: flex; align-items: flex-end; gap: 10px; min-width: 0; padding: 6px 12px 0 8px; background: var(--drc-panel); }
+.wwsp-roster strong { align-self: center; min-width: 0; padding-bottom: 6px; font-size: 27px; line-height: 1.05; font-weight: 700; overflow-wrap: anywhere; }
+/* One name leaves room beside it: it runs out in the recap's pinstripes. */
+.wwsp-roster[data-count='1'] li::after { content: ''; flex: 1; align-self: stretch; margin: -6px -12px 0 14px; background: repeating-linear-gradient(115deg, var(--drc-panel) 0 18px, var(--drc-strip) 18px 23px); }
+.wwsp-roster[data-count='3'] li { gap: 6px; padding-inline: 4px 8px; }
+.wwsp-roster[data-count='3'] .wwsp-face { width: 88px; height: 64px; }
+.wwsp-roster[data-count='3'] strong { font-size: 23px; }
+
+/* With against without: one band, split on a diagonal like the recap's duel,
+   and what the difference comes to in a solid band under it. */
+.wwsp-duel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: linear-gradient(100deg, var(--drc-panel) 50%, #1d4ed8 50%, #6d28d9 100%); }
+.wwsp-split { display: grid; gap: 8px; min-width: 0; padding: 13px 18px 14px 20px; white-space: nowrap; }
+.wwsp-split[data-split='without'] { padding-left: 42px; }
+.wwsp-split-name { display: flex; align-items: center; gap: 12px; height: 23px; font-size: 22px; line-height: 1; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--wwsp-with); }
+.wwsp-split[data-split='without'] .wwsp-split-name { color: #ffffff; }
+/* On the side that is short of games, so it says which number to doubt. */
+.wwsp-sample-flag { padding: 3px 8px; background: #fbbf24; color: var(--drc-ink); font-size: 17px; font-style: normal; line-height: 1; letter-spacing: 0.06em; }
+.wwsp-split-figure { display: flex; align-items: flex-end; gap: 10px; }
+.wwsp-split-figure b { font-family: var(--drc-display); font-weight: 400; font-size: 68px; line-height: 1; }
+.wwsp-split-figure span { padding-bottom: 9px; font-size: 18px; line-height: 1; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--wwsp-soft); }
+.wwsp-split-numbers { display: flex; align-items: baseline; gap: 10px; font-size: 22px; line-height: 1.1; }
+.wwsp-split-numbers strong { font-size: 25px; font-weight: 700; }
+.wwsp-split-numbers span { color: var(--wwsp-soft); font-weight: 600; }
+.wwsp-split[data-split='without'] :is(.wwsp-split-figure, .wwsp-split-numbers) span { color: #dbeafe; }
+
+.wwsp-change { --wwsp-tone: var(--drc-strip); display: flex; align-items: center; gap: 18px; height: 72px; padding: 0 20px; background: var(--wwsp-tone); color: var(--drc-paper); white-space: nowrap; }
+.wwsp-change[data-tone='good'] { --wwsp-tone: var(--drc-up); color: var(--drc-ink); }
+.wwsp-change[data-tone='bad'] { --wwsp-tone: var(--drc-down-fill); color: var(--drc-ink); }
+.wwsp-change span { font-family: var(--drc-display); font-size: 31px; line-height: 1; text-transform: uppercase; }
+.wwsp-change i { flex: 1; align-self: stretch; background: repeating-linear-gradient(115deg, transparent 0 12px, var(--drc-ink) 12px 17px); }
+.wwsp-change strong { font-family: var(--drc-display); font-weight: 400; font-size: 60px; line-height: 1; }
+
+/* Role: where he was, small, to where he is, large */
+.wwsp-context { display: grid; gap: 2px; }
+.wwsp-metric { display: grid; justify-items: center; gap: 7px; min-width: 0; padding: 11px 4px 10px; background: var(--drc-panel); white-space: nowrap; }
+.wwsp-metric > span { font-size: 18px; line-height: 1; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--wwsp-soft); }
+.wwsp-metric div { display: flex; align-items: baseline; gap: 7px; line-height: 1; }
+.wwsp-metric b { font-size: 25px; font-weight: 600; color: var(--wwsp-with); }
+.wwsp-metric i { font-style: normal; font-size: 20px; color: var(--wwsp-soft); }
+.wwsp-metric strong { font-family: var(--drc-display); font-weight: 400; font-size: 36px; }
+.wwsp-metric small { font-size: 21px; line-height: 1; font-weight: 700; color: var(--drc-paper); }
+
+/* Categories */
+.wwsp-poster table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.wwsp-poster :is(th, td) { padding: 0; border: 0; text-align: center; vertical-align: middle; white-space: nowrap; }
+.wwsp-poster thead th { height: 36px; background: var(--drc-strip); color: var(--drc-paper); font-size: 19px; line-height: 1; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .wwsp-poster thead th:nth-child(2) { color: var(--wwsp-with); }
-.wwsp-poster thead th:nth-child(3) { color: var(--wwsp-without); }
-.wwsp-poster thead th:first-child, .wwsp-poster tbody th { width: 19%; text-align: left; padding-left: 13px; }
-.wwsp-poster tbody th { padding-block: 4px; color: #d6e0f4; font-size: 21px; }
-.wwsp-poster td { padding: 4px 3px; }
-.wwsp-poster tbody tr { background: #132036; }
-.wwsp-poster tbody tr:nth-child(even) { background: #17243b; }
-.wwsp-poster tbody small { display: block; color: var(--wwsp-muted); font-size: 17px; line-height: 1; }
-.wwsp-poster tbody tr:last-child th { border-bottom: 0; }
-.wwsp-z-value { white-space: nowrap; }
-.wwsp-poster tbody small { margin-top: 2px; }
+.wwsp-poster thead th:nth-child(3) { background: var(--wwsp-without); color: #ffffff; }
+.wwsp-poster th:first-child { width: 96px; padding-left: 16px; text-align: left; }
+.wwsp-poster :is(th, td):last-child { width: 158px; }
+.wwsp-poster tbody tr { height: 43px; background: var(--drc-panel); border-top: 2px solid var(--drc-ink); }
+.wwsp-poster tbody th { color: var(--drc-paper); font-size: 22px; font-weight: 700; letter-spacing: 0.06em; }
+.wwsp-poster tbody td { border-left: 2px solid var(--drc-ink); }
+.wwsp-reading { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
+.wwsp-z-value { font-family: var(--drc-display); font-weight: 400; font-size: 26px; line-height: 1; letter-spacing: 0.02em; }
+.wwsp-reading small { font-size: 20px; line-height: 1; font-weight: 600; color: var(--wwsp-soft); }
+.wwsp-chip { display: flex; align-items: center; justify-content: center; height: 41px; }
 
-.wwsp-footer {
-  display: grid;
-  gap: 2px;
-  padding: 10px 26px 13px;
-  border-top: 1px solid var(--wwsp-line);
-  color: var(--wwsp-muted);
-  font-size: 17px;
-}
+.wwsp-foot { display: grid; gap: 3px; padding: 14px var(--wwsp-edge) 22px; border-top: 2px solid var(--drc-line); background: var(--drc-ink); font-size: 18px; line-height: 1.2; font-weight: 600; color: var(--wwsp-soft); white-space: nowrap; }

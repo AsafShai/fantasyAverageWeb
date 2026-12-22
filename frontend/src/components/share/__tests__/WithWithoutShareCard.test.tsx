@@ -43,9 +43,9 @@ describe('WithWithoutShareCard', () => {
     expect(samples.getByText('8 games')).toBeVisible()
     expect(samples.getByText('6 games')).toBeVisible()
     expect(samples.getByText('All played')).toBeVisible()
-    expect(samples.getByText('both sat')).toBeVisible()
-    expect(samples.getByText('+0.12 Z')).toBeVisible()
-    expect(samples.getByText('+0.84 Z')).toBeVisible()
+    expect(samples.getByText('Both sat')).toBeVisible()
+    expect(samples.getByText('+0.12')).toBeVisible()
+    expect(samples.getByText('+0.84')).toBeVisible()
     expect(screen.getByText('+0.72')).toBeVisible()
 
     const context = within(screen.getByRole('region', { name: 'Playing time and scoring context' }))
@@ -58,8 +58,10 @@ describe('WithWithoutShareCard', () => {
     expect(table.getByRole('rowheader', { name: 'PTS' })).toBeVisible()
     expect(table.getByText('18.3')).toHaveStyle({ color: 'rgb(249, 174, 188)' })
     expect(table.getByText('24.5')).toHaveStyle({ color: 'rgb(158, 238, 196)' })
-    expect(table.getByText('+6.3')).toHaveStyle({ color: 'rgb(103, 233, 159)' })
-    expect(table.getByText('+6.3').style.backgroundColor).toBe('')
+    // The change is a solid chip in the recap's green, deep enough here (+2 Z) for ink type.
+    expect(table.getByText('+6.3')).toHaveStyle({ backgroundColor: 'rgb(63, 187, 111)', color: 'rgb(11, 17, 32)' })
+    // A milder one keeps white type.
+    expect(table.getByText('+1.3')).toHaveStyle({ color: 'rgb(255, 255, 255)' })
     expect(table.getByRole('cell', { name: /45\.0%.*5\.6\/12\.5$/ })).toBeVisible()
     expect(table.getByRole('cell', { name: /48\.0%.*8\.0\/16\.7$/ })).toBeVisible()
     expect(table.getByRole('cell', { name: /87\.5%.*1\.8\/2\.0$/ })).toBeVisible()
@@ -78,7 +80,10 @@ describe('WithWithoutShareCard', () => {
       columns={['MIN', 'USG%', 'FT%', 'PTS']} compared={[compared[0]]} modeLabel={null}
       teamAbbr="UTA" season="2026-27" />)
     expect(screen.getByText('1 game')).toBeVisible()
-    expect(screen.getByText('Small sample')).toBeVisible()
+    // The flag sits on the side that is short of games, and only there.
+    expect(screen.getAllByText('Small sample')).toHaveLength(1)
+    expect(screen.getByText('Small sample').closest('[data-split]')).toHaveAttribute('data-split', 'without')
+    expect(container.querySelector('.wwsp-change')).not.toHaveAttribute('data-tone')
     expect(screen.getByText('Played')).toBeVisible()
     expect(screen.getByText('Sat')).toBeVisible()
     expect(screen.getAllByRole('cell', { name: '—' })).toHaveLength(3)
@@ -89,6 +94,12 @@ describe('WithWithoutShareCard', () => {
     expect(screen.queryByRole('region', { name: 'Playing time and scoring context' })).not.toBeInTheDocument()
     fireEvent.error(container.querySelector('.wwsp-face img')!)
     expect(screen.getByText('KG')).toBeVisible()
+  })
+
+  it('is one look in both themes: no element the dark site repaints', () => {
+    const { container } = render(<WithWithoutShareCard row={row} columns={['PTS']} compared={[compared[0]]}
+      modeLabel={null} teamAbbr="UTA" season="2026-27" />)
+    expect(container.querySelector('footer')).not.toBeInTheDocument()
   })
 
   it('names the sitting rule only when more than one player is out', () => {
