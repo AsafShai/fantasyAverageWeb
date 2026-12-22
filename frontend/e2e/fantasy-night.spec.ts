@@ -293,6 +293,121 @@ test('player view switches between stats and category Z-scores while keeping the
   await expect(values).toHaveCount(0)
 })
 
+test('the player map has its own filters, zooms to a player and fits the screen', async ({ page }) => {
+  await page.goto(url(page))
+  await page.getByRole('tab', { name: 'By players' }).click()
+  const mode = page.getByRole('radiogroup', { name: 'Show players as' })
+  const map = page.getByTestId('night-scatter')
+  const count = map.getByTestId('night-scatter-count')
+  const table = page.getByRole('table', { name: 'Fantasy Night player stats' })
+  const tableRows = table.locator('tbody tr')
+  // Where each player is drawn, as a photo or a dot.
+  const spots = async () => new Map(await map.locator('.sm-chart [data-key]').evaluateAll(marks => marks.map((mark): [string, string] => {
+    const { x, y, width, height } = mark.getBoundingClientRect()
+    return [mark.getAttribute('data-key')!, `${Math.round(x + width / 2)},${Math.round(y + height / 2)}`]
+  })))
+  // The table comes first; the graph takes its place, and its filters with it.
+  await expect(table).toBeVisible()
+  await expect(map).toHaveCount(0)
+  await mode.getByRole('radio', { name: 'Graph' }).click()
+  await expect(table).toHaveCount(0)
+  await expect(page.getByRole('radiogroup', { name: 'Players shown' })).toHaveCount(0)
+  await expect(map.getByRole('heading', { name: 'Player map' })).toBeVisible()
+  await expect(count).toHaveText('5 of 5 players')
+  await expect.poll(async () => (await spots()).size).toBe(5)
+  await expect(map.locator('.sm-chart image').first()).toBeAttached()
+
+  const group = map.getByRole('radiogroup', { name: 'Players on the map' })
+  const team = map.getByLabel('Map fantasy team')
+  await group.getByRole('radio', { name: 'FA' }).click()
+  await expect(count).toHaveText('1 of 5 players')
+  // Free agents have no fantasy team, so that level is off.
+  await expect(team).toBeDisabled()
+  await group.getByRole('radio', { name: 'All' }).click()
+  await team.selectOption({ label: 'Fantasy One' })
+  await expect(count).toHaveText('3 of 5 players')
+  await group.getByRole('radio', { name: 'Started' }).click()
+  await expect(count).toHaveText('2 of 5 players')
+  await map.getByRole('button', { name: 'Reset filters' }).click()
+  await expect(count).toHaveText('5 of 5 players')
+
+  // Any fantasy team can be highlighted; that hides nobody.
+  const highlight = map.getByLabel('Fantasy team to highlight')
+  await highlight.selectOption({ label: 'Fantasy One' })
+  await expect(map.locator('.sm-chart [data-marked]').first()).toBeAttached()
+  await expect(map.getByRole('list', { name: 'Legend' })).toContainText('Fantasy One')
+  await expect(count).toHaveText('5 of 5 players')
+
+  // The table's filter leaves the graph alone, and the graph's left the table alone.
+  await mode.getByRole('radio', { name: 'Table' }).click()
+  await expect(tableRows).toHaveCount(5)
+  await page.getByRole('radiogroup', { name: 'Players shown' }).getByRole('radio', { name: 'FA' }).click()
+  await expect(tableRows).toHaveCount(1)
+  await mode.getByRole('radio', { name: 'Graph' }).click()
+  await expect(count).toHaveText('5 of 5 players')
+
+  await map.getByLabel('Map min minutes', { exact: true }).fill('31')
+  await expect(count).toHaveText('0 of 5 players')
+  await expect(map.locator('.sm-chart')).toHaveCount(0)
+  await map.getByLabel('Map min minutes', { exact: true }).fill('0')
+  await expect.poll(async () => (await spots()).size).toBe(5)
+
+  const stat = map.getByRole('group', { name: 'Stat' })
+  await stat.getByRole('button', { name: 'zPTS', exact: true }).click()
+  await map.getByRole('radiogroup', { name: 'Map values' }).getByRole('radio', { name: 'Stats' }).click()
+  await expect(map.getByRole('button', { name: /^Free Agent, 40,/ })).toBeVisible()
+  await expect(stat.getByRole('button', { name: 'PTS', exact: true })).toBeVisible()
+  // Equal values (everyone played 30 minutes) stand side by side instead of hiding each other.
+  await stat.getByRole('button', { name: 'MIN' }).click()
+  await expect.poll(async () => new Set((await spots()).values()).size).toBe(5)
+
+  await map.getByRole('group', { name: 'Stat' }).getByRole('button', { name: 'Night Z' }).click()
+  // A tile's Night Z opens its breakdown, as in the table, and does not move the map.
+  await map.locator('.nm-ends').getByRole('button', { name: /show breakdown$/ }).first().click()
+  await expect(page.getByRole('dialog')).toContainText('league avg')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(map.getByRole('button', { name: /^Clear pins/ })).toHaveCount(0)
+  await map.getByLabel('Find a player on the map').fill('Cold Starter')
+  await expect(map.getByRole('button', { name: /^Clear pins/ })).toBeVisible()
+  await expect(map.locator('.sm-chart text', { hasText: 'Cold Starter' })).toBeVisible()
+  // A pinned player's whole line is under the map, to compare.
+  const compared = map.getByRole('table', { name: 'Pinned players compared' })
+  await expect(compared.locator('tbody tr')).toHaveCount(1)
+  await expect(compared.getByRole('link', { name: 'Cold Starter' })).toBeVisible()
+  await map.getByRole('button', { name: 'Reset view' }).click()
+  await expect(map.getByText('1.0×')).toBeVisible()
+  await expect.poll(async () => (await spots()).size).toBe(5)
+  await expectNoHorizontalScroll(page)
+
+  if (!isMobile(page)) {
+    // The wheel scrolls the page past the map, in both directions, and never zooms it.
+    await map.locator('.sm-chart').hover()
+    for (const by of [-120, 120]) {
+      const from = await page.evaluate(() => window.scrollY)
+      await page.mouse.wheel(0, by)
+      await expect.poll(() => page.evaluate(() => window.scrollY)).not.toBe(from)
+    }
+    await expect(map.getByText('1.0×')).toBeVisible()
+  }
+
+  // Another night, or the other view, does not start the map over.
+  await stat.getByRole('button', { name: 'PTS' }).click()
+  await team.selectOption({ label: 'Fantasy One' })
+  await expect(count).toHaveText('3 of 5 players')
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(map).toHaveCount(0)
+  await page.getByRole('button', { name: 'Last night' }).click()
+  await expect(count).toHaveText('3 of 5 players')
+  await expect(stat.getByRole('button', { name: 'PTS' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(compared.locator('tbody tr')).toHaveCount(1)
+
+  // The graph stays picked after a reload.
+  await page.reload()
+  await page.getByRole('tab', { name: 'By players' }).click()
+  await expect(map).toBeVisible()
+})
+
 test('ranks last night by starters, keeps the bench apart, lists the teams that sat out', async ({ page }) => {
   await page.goto(url(page))
   if (isMobile(page)) await expect(page.getByTestId('mobile-fantasy-night')).toBeVisible()
