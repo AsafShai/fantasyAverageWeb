@@ -2,7 +2,7 @@ import type { Player, Team } from '../../types/api'
 import type { SlateLine, SlateValues } from '../../types/boxScore'
 import { orderCategories } from '../../utils/statOrder'
 import { CATEGORY_LABELS, type ScoreExplanation } from '../../utils/playerRankings'
-import { explainGameLine, slateReferencePool } from '../boxScores/slateValues'
+import { explainGameLine, slatePlayedSeconds, slateReferencePool } from '../boxScores/slateValues'
 import { fantasyLineupState, type FantasyLineupState } from '../boxScores/fantasyLineupMark'
 import { slateCategoryTotals, type SlateCategoryTotals } from '../boxScores/slateCategoryTotals'
 
@@ -76,6 +76,21 @@ export interface NightTeamRef {
   key: string
   name: string
   teamId: number | null
+}
+
+export type NightPlayerFilter = 'all' | 'rostered' | 'starters'
+
+export interface NightPlayerRow extends NightPlayer {
+  fantasyTeam: NightTeamRef | null
+  ownership: 'rostered' | 'fa' | 'unknown'
+  seconds: number
+  usage: number | null
+}
+
+export type RankedNightPlayerRow = NightPlayerRow & { rank: number }
+
+export const NIGHT_PLAYER_LINEUP_LABEL: Record<NightLineup, string> = {
+  started: 'Started', bench: 'Benched', ir: 'IR', unknown: 'Unknown',
 }
 
 export interface FantasyNightBoard {
@@ -165,6 +180,21 @@ function byZ(a: NightPlayer, b: NightPlayer) {
   return b.z - a.z || a.line.name.localeCompare(b.line.name)
 }
 
+function scoreNightPlayer(line: SlateLine, minutes: number, values: SlateValues, pool: Player[], categories: string[], weights?: NightWeights): NightPlayer {
+  // The scorer needs positive MIN to count the game, including confirmed
+  // sub-minute appearances whose box line rounded down to zero.
+  const stats = line.stats.MIN > 0 ? line.stats : { ...line.stats, MIN: minutes }
+  const explained = explainGameLine(stats, pool, values.categories, values.reverse_categories)
+  const zOf = new Map(explained?.categories.map(c => [c.category, c.z]) ?? [])
+  return {
+    line,
+    z: explained ? weightedNightZ(explained, weights) : 0,
+    lineup: lineupOf(line),
+    minutes,
+    stats: categories.map(category => statCell(line, category, zOf.get(category) ?? null, weightOf(weights, category))),
+  }
+}
+
 /**
  * Resolves a slate line's fantasy team to the league list: by ESPN's short
  * code first, then by name. A team the list does not know keeps the line's own.
@@ -183,6 +213,86 @@ function teamResolver(teams: Team[]) {
     const name = line.fantasy_team_name || line.fantasy_team || 'Unknown team'
     return { key: `a${line.fantasy_team ?? name}`, name, teamId: null }
   }
+}
+
+/** All players who got on the floor, independent of the team view’s filters. */
+export function buildNightPlayerRows(values: SlateValues, seasonPlayers: Player[], teams: Team[], weights?: NightWeights): NightPlayerRow[] {
+  const categories = orderCategories(values.categories)
+  const resolve = teamResolver(teams)
+  const hasOwner = (entry: { fantasy_team: string | null; fantasy_team_name?: string | null }) =>
+    Boolean(entry.fantasy_team || entry.fantasy_team_name)
+  // An unavailable ESPN roster is returned as an empty map. Older slate
+  // responses may have ownership on the lines without including the map.
+  const rosterAvailable = values.players.some(hasOwner) || Object.values(values.fantasy_players ?? {}).some(hasOwner)
+  const played = values.players.flatMap(line => {
+    const seconds = slatePlayedSeconds(line)
+    if (line.game_status === 'scheduled' || !(seconds >= 1)) return []
+    const context = values.fantasy_players?.[line.player_id]
+    const owned = hasOwner(line) || Boolean(context && hasOwner(context))
+    const team = line.fantasy_team || context?.fantasy_team || null
+    const name = line.fantasy_team_name || context?.fantasy_team_name || null
+    const merged = owned ? {
+      ...line,
+      fantasy_team: team || name,
+      fantasy_team_name: name,
+      lineup_slot: line.lineup_slot ?? context?.lineup_slot ?? null,
+      started: line.started ?? context?.started ?? null,
+    } : line
+    return [{ line: merged, seconds, owned }]
+  })
+  const pool = slateReferencePool({
+    ...values,
+    players: played.map(({ line, seconds }) => line.stats.MIN > 0 ? line : { ...line, stats: { ...line.stats, MIN: seconds / 60 } }),
+  }, seasonPlayers)
+  return played.map(({ line, seconds, owned }) => {
+    const usage = Number.parseFloat(line.usg ?? '')
+    return {
+      ...scoreNightPlayer(line, seconds / 60, values, pool, categories, weights),
+      fantasyTeam: owned ? resolve(line) : null,
+      ownership: owned ? 'rostered' : rosterAvailable ? 'fa' : 'unknown',
+      seconds,
+      usage: Number.isFinite(usage) ? usage : null,
+    }
+  })
+}
+
+function playerSortValue(row: RankedNightPlayerRow, key: string): string | number | null {
+  switch (key) {
+    case 'rank': return row.rank
+    case 'player': return row.line.name
+    case 'nightZ': return row.z
+    case 'ownership': return row.fantasyTeam?.name ?? (row.ownership === 'fa' ? 'FA' : null)
+    case 'lineup': return row.ownership === 'rostered' && row.lineup !== 'unknown' ? NIGHT_PLAYER_LINEUP_LABEL[row.lineup] : null
+    case 'minutes': return row.seconds
+    case 'usage': return row.usage
+    default: {
+      const source = PERCENT_SOURCE[key]
+      if (source) {
+        const [made, attempts] = madeAttempts(row.line[source])
+        return attempts > 0 ? made / attempts : null
+      }
+      const value = row.line.stats[key]
+      return Number.isFinite(value) ? value : null
+    }
+  }
+}
+
+export function sortNightPlayerRows(rows: readonly NightPlayerRow[], filter: NightPlayerFilter, sort: { key: string; dir: 'asc' | 'desc' }): RankedNightPlayerRow[] {
+  // Rank the selected group by Night Z, regardless of the visible sort.
+  const ranked = rows
+    .filter(row => filter === 'all' || (row.ownership === 'rostered' && (filter === 'rostered' || row.lineup === 'started')))
+    .sort((a, b) => byZ(a, b) || a.line.player_id.localeCompare(b.line.player_id) || a.line.game_id.localeCompare(b.line.game_id))
+    .map((row, index) => ({ ...row, rank: index + 1 }))
+  return ranked
+    .map(row => ({ row, value: playerSortValue(row, sort.key) }))
+    .sort((a, b) => {
+      if (a.value == null && b.value != null) return 1
+      if (b.value == null && a.value != null) return -1
+      const diff = typeof a.value === 'number' && typeof b.value === 'number' ? a.value - b.value
+        : typeof a.value === 'string' && typeof b.value === 'string' ? a.value.localeCompare(b.value) : 0
+      return (sort.dir === 'asc' ? diff : -diff) || a.row.rank - b.row.rank
+    })
+    .map(({ row }) => row)
 }
 
 /** The starters' mean Z in each category, before its weight. */
@@ -223,15 +333,7 @@ export function buildFantasyNight(values: SlateValues, seasonPlayers: Player[], 
     if (!line.fantasy_team && !line.fantasy_team_name) continue
     const minutes = line.stats.MIN ?? 0
     if (!(minutes > 0)) continue
-    const explained = explainGameLine(line.stats, pool, values.categories, values.reverse_categories)
-    const zOf = new Map(explained?.categories.map(c => [c.category, c.z]) ?? [])
-    const player: NightPlayer = {
-      line,
-      z: explained ? weightedNightZ(explained, weights) : 0,
-      lineup: lineupOf(line),
-      minutes,
-      stats: categories.map(category => statCell(line, category, zOf.get(category) ?? null, weightOf(weights, category))),
-    }
+    const player = scoreNightPlayer(line, minutes, values, pool, categories, weights)
     const ref = resolve(line)
     const group = groups.get(ref.key) ?? { ref, players: [] }
     group.players.push(player)

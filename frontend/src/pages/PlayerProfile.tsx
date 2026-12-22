@@ -239,6 +239,7 @@ const PlayerProfileDesktop = () => {
       {fantasyEntry && (
         <CategoryWeightsPanel
           className="mb-4"
+          maxColumns={2}
           categories={rankCategories}
           weights={weights}
           onChange={setWeights}

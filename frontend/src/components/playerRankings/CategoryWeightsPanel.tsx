@@ -32,12 +32,14 @@ export function CategoryWeightsPanel({
   onChange,
   note,
   className = '',
+  maxColumns,
 }: {
   categories: RankingCategory[]
   weights: Record<RankingCategory, number>
   onChange: (weights: Record<RankingCategory, number>) => void
   note: ReactNode
   className?: string
+  maxColumns?: 2 | 4
 }) {
   const ordered = orderCategories(categories)
   const effective = effectiveRankingWeights(ordered, weights)
@@ -94,6 +96,7 @@ export function CategoryWeightsPanel({
             categories={ordered}
             initialWeights={effective}
             onCommit={onChange}
+            maxColumns={maxColumns}
           />
           {adjusted && (
             <div className="flex justify-end">

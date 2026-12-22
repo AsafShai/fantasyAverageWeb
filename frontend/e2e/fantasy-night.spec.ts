@@ -44,11 +44,11 @@ const VALUES = {
   categories: CATEGORIES,
   reverse_categories: [],
   players: [
-    line('1', 'Ace Starter', TEAMS[0], true, 30, 8, 12, 20),
-    line('2', 'Cold Starter', TEAMS[0], true, 6, 2, 2, 10),
+    { ...line('1', 'Ace Starter', TEAMS[0], true, 30, 8, 12, 20), usg: '31.5%' },
+    { ...line('2', 'Cold Starter', TEAMS[0], true, 6, 2, 2, 10), usg: '12.0%' },
     line('3', 'Bench Spark', TEAMS[0], false, 22, 6, 9, 15),
     line('4', 'Big Night', TEAMS[1], true, 34, 12, 13, 20),
-    // Unrostered: never on the page.
+    // Unrostered: only shows in the player view.
     { ...line('5', 'Free Agent', TEAMS[0], true, 40, 10, 15, 20), fantasy_team: null, fantasy_team_name: null, lineup_slot: null, started: null },
   ],
 }
@@ -130,6 +130,77 @@ async function untickTeam(page: Page, team: string) {
   if (isMobile(page)) await page.getByRole('button', { name: 'Done' }).click()
   else await page.keyboard.press('Escape')
 }
+
+test('player view shows all slate lines in a sortable table with independent roster filters', async ({ page }) => {
+  await page.goto(url(page))
+  const mode = page.getByRole('radiogroup', { name: 'Fantasy Night view' })
+  await expect(mode.getByRole('radio', { name: 'By fantasy team' })).toBeChecked()
+  await expect(teamCards(page)).toHaveCount(2)
+  await untickTeam(page, 'Second Team')
+  await mode.getByRole('radio', { name: 'By players' }).click()
+
+  const table = page.getByRole('table', { name: 'Fantasy Night player stats' })
+  const headers = table.getByRole('columnheader')
+  const names = table.getByRole('rowheader').getByRole('link')
+  const ranks = table.locator('tbody tr > :first-child')
+  const filters = page.getByRole('radiogroup', { name: 'Players shown' })
+  await expect(filters.getByRole('radio')).toHaveText(['All', 'Rostered', 'Started'])
+  await expect(filters.getByRole('radio', { name: 'All' })).toBeChecked()
+  await expect(headers).toHaveText(['Rank', 'Player', 'Night Z ▼', 'Fantasy team', 'Lineup', 'MIN', 'USG%', ...CATEGORIES])
+  await expect(headers.getByRole('button')).toHaveCount(15)
+  await expect(names).toHaveText(['Free Agent', 'Big Night', 'Ace Starter', 'Bench Spark', 'Cold Starter'])
+  await expect(ranks).toHaveText(['1', '2', '3', '4', '5'])
+  await expect(table.getByRole('row', { name: /Free Agent/ }).getByText('FA', { exact: true })).toBeVisible()
+  await expect(table.getByRole('row', { name: /Ace Starter/ }).getByText('Started', { exact: true })).toBeVisible()
+  await expect(table.getByRole('row', { name: /Ace Starter/ }).getByText('12-20', { exact: true })).toBeVisible()
+  await expect(table.getByRole('row', { name: /Bench Spark/ }).getByText('Benched', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Fantasy teams:/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Share', exact: true })).toHaveCount(0)
+
+  const usage = table.getByRole('columnheader', { name: 'USG%' })
+  await usage.getByRole('button').click()
+  await expect(usage).toHaveAttribute('aria-sort', 'descending')
+  await expect(names).toHaveText(['Ace Starter', 'Cold Starter', 'Free Agent', 'Big Night', 'Bench Spark'])
+  await usage.getByRole('button').click()
+  await expect(usage).toHaveAttribute('aria-sort', 'ascending')
+  await expect(names).toHaveText(['Cold Starter', 'Ace Starter', 'Free Agent', 'Big Night', 'Bench Spark'])
+  await expect(ranks).toHaveText(['5', '3', '1', '2', '4'])
+  await filters.getByRole('radio', { name: 'Rostered' }).click()
+  await expect(names).toHaveText(['Cold Starter', 'Ace Starter', 'Big Night', 'Bench Spark'])
+  await expect(ranks).toHaveText(['4', '2', '1', '3'])
+  await filters.getByRole('radio', { name: 'Started' }).click()
+  await expect(names).toHaveText(['Cold Starter', 'Ace Starter', 'Big Night'])
+  await expect(ranks).toHaveText(['3', '2', '1'])
+
+  if (isMobile(page)) {
+    const scrollRegion = page.getByRole('region', { name: 'Fantasy Night player stats' })
+    await scrollRegion.evaluate(el => { el.scrollLeft = 0 })
+    await scrollRegion.evaluate(el => { el.scrollLeft = el.scrollWidth })
+    const scrollEdge = (await scrollRegion.boundingBox())!.x
+    await expect.poll(async () => Math.abs((await table.getByRole('rowheader').first().boundingBox())!.x - scrollEdge)).toBeLessThan(2)
+    await expect.poll(() => scrollRegion.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+  }
+  await expectNoHorizontalScroll(page)
+
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page.getByText('No NBA games on Saturday, Oct 17.')).toBeVisible()
+  await expect(mode.getByRole('radio', { name: 'By players' })).toBeChecked()
+  await page.getByRole('button', { name: 'Last night' }).click()
+  await expect(usage).toHaveAttribute('aria-sort', 'ascending')
+  await expect(filters.getByRole('radio', { name: 'Started' })).toBeChecked()
+  const rank = table.getByRole('columnheader', { name: 'Rank' })
+  await rank.getByRole('button').click()
+  await expect(rank).toHaveAttribute('aria-sort', 'ascending')
+  await expect(names).toHaveText(['Big Night', 'Ace Starter', 'Cold Starter'])
+  await rank.getByRole('button').click()
+  await expect(rank).toHaveAttribute('aria-sort', 'descending')
+  await expect(ranks).toHaveText(['3', '2', '1'])
+  await filters.getByRole('radio', { name: 'All' }).click()
+  await expect(ranks).toHaveText(['5', '4', '3', '2', '1'])
+  await mode.getByRole('radio', { name: 'By fantasy team' }).click()
+  await expect(teamCards(page)).toHaveCount(1)
+  await expect(teamCards(page).first()).toHaveAccessibleName('Fantasy One, rank 2')
+})
 
 test('ranks last night by starters, keeps the bench apart, lists the teams that sat out', async ({ page }) => {
   await page.goto(url(page))
@@ -426,9 +497,11 @@ test('category weights re-score the page, are saved with Player Rankings, and le
 test('while a game is live, only finished games count until the switch says otherwise', async ({ page }) => {
   const LIVE_GAME = { ...GAME, game_id: '402', status: 'live', status_detail: 'Q3 5:12', away: side('NYK', 70, false), home: side('MIA', 66, false) }
   const liveLine = { ...line('6', 'Live Wire', TEAMS[0], true, 40, 14, 15, 20), game_id: '402', game_status: 'live', team_abbr: 'NYK', opponent_abbr: 'MIA' }
+  const brief = { ...line('7', 'Brief Appearance', TEAMS[0], false, 0, 0, 0, 0), min: '0', stats: { MIN: 0 }, played_seconds: 1 }
+  const dnp = { ...brief, player_id: '8', name: 'Did Not Play', played_seconds: 0 }
   await mockApi(page, {
     '/nba/scoreboard': (route: Route) => route.fulfill({ json: { date: NIGHT, games: [GAME, LIVE_GAME] } }),
-    '/nba/scoreboard/values': (route: Route) => route.fulfill({ json: { ...VALUES, players: [...VALUES.players, liveLine] } }),
+    '/nba/scoreboard/values': (route: Route) => route.fulfill({ json: { ...VALUES, complete: false, players: [...VALUES.players, liveLine, brief, dnp] } }),
   })
   await page.goto(url(page))
   const bar = page.getByTestId('night-live-bar')
@@ -449,6 +522,16 @@ test('while a game is live, only finished games count until the switch says othe
   await expect(waiting).toContainText('Live Wire')
   await expect(waiting).toHaveAttribute('data-counted', 'false')
   await expect(one.getByRole('list', { name: 'Fantasy One starters' }).getByText('Live Wire')).toHaveCount(0)
+
+  const mode = page.getByRole('radiogroup', { name: 'Fantasy Night view' })
+  await mode.getByRole('radio', { name: 'By players' }).click()
+  const players = page.getByRole('table', { name: 'Fantasy Night player stats' })
+  await expect(players.getByRole('row', { name: /Live Wire/ }).getByText('Live', { exact: true })).toBeVisible()
+  await expect(players.getByRole('row', { name: /Brief Appearance/ }).getByText('0:01', { exact: true })).toBeVisible()
+  await expect(players.getByRole('row', { name: /Did Not Play/ })).toHaveCount(0)
+  await expect(toggle).toHaveCount(0)
+  await mode.getByRole('radio', { name: 'By fantasy team' }).click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
 
   // On: Live Wire counts in his team's starters, marked live.
   await toggle.click()

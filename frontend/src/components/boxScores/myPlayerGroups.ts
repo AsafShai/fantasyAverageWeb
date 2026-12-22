@@ -1,6 +1,7 @@
 import { fantasyLineupState, resolveFantasyContext } from './fantasyLineupMark'
 import { fantasyProTeam } from './proTeam'
 import { slateCategoryTotals, type SlateCategoryTotals } from './slateCategoryTotals'
+import { slatePlayedSeconds } from './slateValues'
 import type { RosterDayPlayer } from '../../types/api'
 import type { BoxPlayerLine, BoxScoreGame, FantasyNightContext, GameBoxScore, SlatePlayerValue, SlateValues } from '../../types/boxScore'
 
@@ -79,9 +80,7 @@ export function myAppearances(players: MineRosterPlayer[], games: BoxScoreGame[]
 }
 
 function hasOneSecond(line: SlateValues['players'][number]): boolean {
-  if (line.played_seconds != null) return line.played_seconds >= 1
-  const [minutes, seconds = '0'] = (line.min ?? '').split(':')
-  return Number(minutes) * 60 + Number(seconds) >= 1 || (line.stats?.MIN ?? 0) >= 1 / 60
+  return slatePlayedSeconds(line) >= 1
 }
 
 /** Who logged at least one second in each finished game. */
