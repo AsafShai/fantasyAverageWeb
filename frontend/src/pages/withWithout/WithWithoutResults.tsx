@@ -53,14 +53,14 @@ function Toolbar({ s, title }: { s: WithWithoutState; title: string }) {
   )
 }
 
-function Identity({ row, mine, size }: { row: TeammateRow; mine: boolean; size: number }) {
+function Identity({ row, mine, size, position }: { row: TeammateRow; mine: boolean; size: number; position: string }) {
   const { player } = row
   return (
     <div className="ww-identity">
       <Portrait player={player} size={size} />
       <div>
         <strong className="ww-player-name">{player.name}</strong>
-        <span className="ww-owner">{[player.pos, player.owner?.name ?? 'Free agent'].filter(Boolean).join(' · ')}</span>
+        <span className="ww-owner">{[position, player.owner?.name ?? 'Free agent'].filter(Boolean).join(' · ')}</span>
         {(mine || row.small) && <span className="ww-meta-line ww-player-tags">
           {mine && <span className="ww-badge" data-tone="with">Your roster</span>}
           {row.small && <span className="ww-badge" data-tone="without">Small sample</span>}
@@ -86,8 +86,10 @@ function RowActions({ s, row, panelId, table = false }: { s: WithWithoutState; r
         {open ? 'Hide details' : 'Details'} <Icon name="chevron" />
       </button>
       {s.split && s.season && (
-        <WithWithoutShareButton sheet={table} row={row} columns={s.columns} reverse={s.reverse}
-          names={s.split.names} modeLabel={withoutModeLabel(s.picked.length, s.mode)} teamAbbr={s.season.abbr} />
+        <WithWithoutShareButton sheet={table} row={row} columns={s.columns}
+          compared={s.picked.map(({ player_id, name }) => ({ player_id, name }))}
+          modeLabel={withoutModeLabel(s.picked.length, s.mode)} teamAbbr={s.season.abbr}
+          season={s.season.season} position={s.positionLabel(id)} />
       )}
     </div>
   )
@@ -136,7 +138,7 @@ function PlayerCard({ s, row }: { s: WithWithoutState; row: TeammateRow }) {
   return (
     <article className="ww-player-card" data-mine={mine || undefined} aria-label={row.player.name}>
       <div className="ww-card-title">
-        <Identity row={row} mine={mine} size={48} />
+        <Identity row={row} mine={mine} size={48} position={s.positionLabel(row.player.player_id)} />
         <div className="ww-impact" data-active={s.sort === 'zd' || undefined}><span className="ww-label">Z change</span><ZChange value={row.zDelta} /></div>
       </div>
       <dl className="ww-player-splits">
@@ -203,7 +205,7 @@ function ComparisonTable({ s }: { s: WithWithoutState }) {
                 <Fragment key={id}>
                   <tr data-mine={mine || undefined}>
                     <th scope="row" data-active={s.sort === 'name' || undefined}>
-                      <Identity row={row} mine={mine} size={36} />
+                      <Identity row={row} mine={mine} size={36} position={s.positionLabel(id)} />
                       <RowActions s={s} row={row} panelId={panelId} table />
                     </th>
                     <td data-active={s.sort === 'gpw' || undefined}>{row.withGroup.games}</td>

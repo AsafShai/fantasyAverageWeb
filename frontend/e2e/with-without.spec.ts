@@ -1,38 +1,58 @@
+import { readFile } from 'node:fs/promises'
+import type { Route } from '@playwright/test'
 import type { WithWithoutTeamSeason } from '../src/types/withWithout'
 import { mockApi } from './support/mockApi'
 import { expect, expectNoHorizontalScroll, isMobile, test } from './support/test'
 
-const line = (pts: number) => [28, pts, 5, 3, 1, 1, 2, 5, 10, 2, 2]
+const line = (pts: number) => [22 + pts / 3, pts, 5, 3, 1, 1, 2, 5, 10, 2, 2, 12 + pts / 2]
+const rankStats = (pts: number) => ({
+  gp: 10, minutes: 260, pts, reb: pts / 4, ast: pts / 6, stl: pts / 15, blk: pts / 20,
+  fgm: pts / 2.5, fga: 150, ftm: pts / 8, fta: 40, fg_percentage: pts / 375,
+  ft_percentage: pts / 320, three_pm: pts / 8,
+})
 const owner = { team_id: 9, name: 'My Fantasy Team', abbrev: 'MYT' }
 const season: WithWithoutTeamSeason = {
   team_id: 11, abbr: 'IND', name: 'Indiana Pacers', season: '2026-27',
   categories: ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'], reverse_categories: [],
-  line_fields: ['MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FGM', 'FGA', 'FTM', 'FTA'],
+  line_fields: ['MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FGM', 'FGA', 'FTM', 'FTA', 'USG%'],
   games: Array.from({ length: 7 }, (_, i) => ({
     game_id: `g${i}`, date: `2026-10-${22 + i}`, opp: 'BOS', home: i % 2 === 0, result: i === 1 ? 'L 112-104' : 'W 110-100',
   })),
   players: [
-    { player_id: 101, name: 'Tyrese Haliburton', pos: 'PG', two_way: false, approx: false, owner: null, out_today: { status: 'Out', note: 'Left hamstring strain' }, lines: [line(22), 0, line(22), 0, line(22), 0, line(22)] },
+    { player_id: 101, name: 'Tyrese Haliburton', pos: 'G', two_way: false, approx: false, owner: null, out_today: { status: 'Out', note: 'Left hamstring strain' }, lines: [line(22), 0, line(22), 0, line(22), 0, line(22)] },
     { player_id: 102, name: 'Braden Smith', pos: 'G', two_way: true, approx: false, owner: null, out_today: null, lines: [line(8), line(8), line(8), 0, 0, 0, null] },
-    { player_id: 103, name: 'Andrew Nembhard', pos: 'PG', two_way: false, approx: false, owner: null, out_today: null, lines: [10, 20, 10, 20, 10, 20, 10].map(line) },
+    { player_id: 103, name: 'Andrew Nembhard', pos: 'G', two_way: false, approx: false, owner: null, out_today: null, lines: [10, 20, 10, 20, 10, 20, 10].map(line) },
     { player_id: 104, name: 'Obi Toppin', pos: 'PF', two_way: false, approx: false, owner, out_today: null, lines: [16, 12, 16, 12, 16, 12, 16].map(line) },
   ],
 }
 
-test('with/without supports a complete comparison on cards and in the scrollable table', async ({ page }) => {
+test('with/without supports a complete comparison on cards and in the scrollable table', async ({ page }, testInfo) => {
   const mobile = isMobile(page)
   await page.addInitScript(dark => {
     localStorage.setItem('fw:myTeam.id', '9')
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   }, mobile)
   await mockApi(page, {
-    '/players/': { players: [], total_count: 0, has_more: false, limit: 1200, page: 1 },
+    '/players/': { players: [
+      { player_id: 101, player_name: 'Tyrese Haliburton', positions: [], team_id: 0, stats: rankStats(250) },
+      { player_id: 102, player_name: 'Braden Smith', positions: ['PG'], team_id: 0, stats: rankStats(100) },
+      { player_id: 103, player_name: 'Andrew Nembhard', positions: ['PG', 'SG'], team_id: 0, stats: rankStats(150) },
+    ], total_count: 3, has_more: false, limit: 1200, page: 1 },
     '/teams/': [{ ...owner, team_name: owner.name }],
     '/nba/with-without/teams': { teams: [
       { team_id: 11, abbr: 'IND', name: 'Indiana Pacers', has_out_today: true },
       { team_id: 2, abbr: 'BOS', name: 'Boston Celtics', has_out_today: false },
     ] },
     '/nba/with-without/11': season,
+    '/injuries/badges': (route: Route) => {
+      const includeAvailable = new URL(route.request().url()).searchParams.get('include_available') === 'true'
+      const badges = [
+        { player: 'Tyrese Haliburton', team: season.name, status: 'Out', source: 'report', injury: 'Left hamstring strain' },
+        { player: 'Braden Smith', team: season.name, status: 'Questionable', source: 'report', injury: 'Ankle soreness' },
+        { player: 'Andrew Nembhard', team: season.name, status: 'Available', source: 'report', injury: 'Injury management' },
+      ]
+      return route.fulfill({ json: { date: '2026-10-28', badges: badges.filter(badge => includeAvailable || badge.status !== 'Available') } })
+    },
   })
   await page.route('https://a.espncdn.com/**', route => {
     const url = decodeURIComponent(route.request().url())
@@ -66,15 +86,24 @@ test('with/without supports a complete comparison on cards and in the scrollable
     await expect(teamOptions.first()).toBeFocused()
     await page.keyboard.press('Enter')
   }
-  const picker = page.getByRole('searchbox', { name: 'Search players who missed games' })
+  const picker = page.getByRole('searchbox', { name: 'Search players', exact: true })
   await expect(picker).toBeVisible()
   await expect(picker).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const setup = page.getByRole('region', { name: 'Set up comparison' })
+  await expect(setup.getByRole('heading', { name: 'Out 1', exact: true })).toBeVisible()
+  await expect(setup.getByRole('heading', { name: 'Previous absences 1', exact: true })).toBeVisible()
+  await expect(setup.getByText('Andrew Nembhard', { exact: true })).toHaveCount(0)
+  await expectNoHorizontalScroll(page)
   const firstPick = page.getByRole('button', { name: /Tyrese Haliburton.*Missed 3/ })
-  await expect(firstPick).toContainText('Left hamstring strain')
+  await expect(firstPick).not.toContainText('Left hamstring strain')
+  await expect(firstPick.getByText('G', { exact: true })).toHaveCount(0)
+  await expect(firstPick.getByText('Out', { exact: true })).toHaveAttribute('title', 'Out\nNBA report')
   await expect(firstPick.locator('img')).toHaveAttribute('src', /headshots\/nba\/players\/full\/101\.png/)
   await expect(firstPick.locator('img').locator('..')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await expect(firstPick.locator('img').locator('..')).toHaveCSS('border-top-width', '0px')
-  await expect(page.getByRole('button', { name: /Braden Smith/ }).getByText('BS', { exact: true })).toBeVisible()
+  const smithPick = page.getByRole('button', { name: /Braden Smith/ })
+  await expect(smithPick.getByText('BS', { exact: true })).toBeVisible()
+  await expect(smithPick.getByText('PG', { exact: true })).toBeVisible()
   await picker.fill('tyrese')
   await expect(page.getByRole('button', { name: /Braden Smith/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Clear player search' }).click()
@@ -92,6 +121,7 @@ test('with/without supports a complete comparison on cards and in the scrollable
   const results = page.getByRole('region', { name: 'Teammate impact' })
   const andrew = results.getByRole('article', { name: 'Andrew Nembhard' })
   await expect(andrew.locator('img')).toHaveAttribute('src', /headshots\/nba\/players\/full\/103\.png/)
+  await expect(andrew.getByText('PG/SG · Free agent', { exact: true })).toBeVisible()
   await expect(andrew.getByText('+10.0', { exact: true })).toBeVisible()
   await expect(andrew).toHaveCSS('background-color', mobile ? 'rgb(25, 37, 54)' : 'rgb(255, 255, 255)')
   const statRows = await andrew.locator('.ww-player-stats > div').evaluateAll(cells => {
@@ -102,7 +132,7 @@ test('with/without supports a complete comparison on cards and in the scrollable
     }
     return [...rows.values()]
   })
-  expect(statRows).toEqual(mobile ? [3, 3, 3] : [5, 4])
+  expect(statRows).toEqual(mobile ? [4, 4, 2] : [5, 5])
   await results.getByRole('group', { name: 'Stat cells' }).getByRole('button', { name: 'Without' }).click()
   await expect(andrew.getByText('20.0', { exact: true })).toBeVisible()
   await results.getByRole('combobox', { name: 'Sort by' }).selectOption('PTS')
@@ -124,7 +154,8 @@ test('with/without supports a complete comparison on cards and in the scrollable
   }
 
   await page.getByRole('button', { name: 'Add player' }).click()
-  await page.getByRole('button', { name: /Braden Smith.*Missed 3/ }).click()
+  await page.getByRole('button', { name: /Braden Smith.*Questionable.*Missed 3/ }).click()
+  await expect(setup.getByText('Questionable', { exact: true })).toBeVisible()
   await expect(count('without')).toHaveText('2')
   await expect(count('unused')).toHaveText('3')
   await page.getByRole('button', { name: 'Either sat' }).click()
@@ -167,6 +198,7 @@ test('with/without supports a complete comparison on cards and in the scrollable
   await expect(table.getByRole('columnheader', { name: 'Player' })).toHaveAttribute('aria-sort', 'ascending')
   const firstRow = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /Andrew Nembhard/ }) })
   await expect(firstRow.locator('img')).toHaveAttribute('src', /headshots\/nba\/players\/full\/103\.png/)
+  await expect(firstRow.getByText('PG/SG · Free agent', { exact: true })).toBeVisible()
   if (mobile) {
     await page.setViewportSize({ width: 320, height: 720 })
     const overflow = await scroller.evaluate(node => {
@@ -201,6 +233,41 @@ test('with/without supports a complete comparison on cards and in the scrollable
   await firstRow.getByRole('button', { name: 'Share', exact: true }).click()
   const share = page.getByRole('dialog', { name: 'Share as image' })
   await expect(share).toBeVisible()
+  await expect(share.getByRole('button', { name: 'Download PNG' })).toBeEnabled({ timeout: 15_000 })
+  const poster = page.locator('.wwsp-poster')
+  await expect(poster.locator('.wwsp-roster li')).toHaveText(['Tyrese Haliburton', /Braden Smith/])
+  await expect(poster.locator('.wwsp-split-numbers strong')).toHaveText(['2 games', '4 games'])
+  await expect(poster.locator('tr').filter({ hasText: 'FG%' }).locator('small')).toHaveText(['5.0/10.0', '5.0/10.0'])
+  await expect(poster.locator('tr').filter({ hasText: 'FT%' }).locator('small')).toHaveText(['2.0/2.0', '2.0/2.0'])
+  await expect(poster.locator('tr').filter({ hasText: 'FG%' }).locator('td:last-child .wwsp-z-value')).toHaveText('0.0%')
+  await expect(poster.locator('.wwsp-metric').filter({ hasText: 'Usage' }).locator('small')).toHaveText('+3.8%')
+  await expect(poster.locator('tbody .wwsp-z-value[data-z]')).toHaveCount(season.categories.length * 3)
+  const pointsValues = poster.locator('tr').filter({ hasText: 'PTS' }).locator('.wwsp-z-value')
+  await expect(pointsValues.last()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const pointsHeat = await pointsValues.evaluateAll(cells =>
+    cells.map(cell => Number(cell.getAttribute('data-z'))))
+  expect(pointsHeat[1]).toBeGreaterThan(pointsHeat[0])
+  expect(pointsHeat[2]).toBeCloseTo(pointsHeat[1] - pointsHeat[0])
+  await share.getByRole('button', { name: 'View full size' }).click()
+  await expect(page.getByAltText(/Andrew Nembhard.*full size/)).toBeVisible()
+  await page.getByRole('button', { name: 'Close full-size image' }).click()
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    share.getByRole('button', { name: 'Download PNG' }).click(),
+  ])
+  const path = testInfo.outputPath('with-without.png')
+  await download.saveAs(path)
+  const png = await readFile(path)
+  expect(png.toString('ascii', 1, 4)).toBe('PNG')
+  const width = png.readUInt32BE(16)
+  const height = png.readUInt32BE(20)
+  expect(width).toBe(1440) // 720px poster at the share pipeline's default 2× scale
+  expect(height).toBeGreaterThan(width)
+  await testInfo.attach('With / Without poster', { path, contentType: 'image/png' })
+  const clipped = await poster.locator('h2, .wwsp-split-numbers strong, .wwsp-roster strong, td').evaluateAll(elements =>
+    elements.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent))
+  expect(clipped).toEqual([])
   await share.getByRole('button', { name: 'Close', exact: true }).click()
   await expectNoHorizontalScroll(page)
 })

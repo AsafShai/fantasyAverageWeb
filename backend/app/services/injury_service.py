@@ -682,12 +682,14 @@ def build_injury_badges(
     report: DateReport | None,
     players: list[tuple[str, str | None, str | None]],
     upcoming: list[DateReport] | None = None,
+    *,
+    include_available: bool = False,
 ) -> list[InjuryBadge]:
     """One badge per player for `day`, by this rule:
 
     1. His team has submitted its NBA report for that day's game: the report
-       decides. His listed status, or no badge if he is listed Available or not
-       listed at all. ESPN is not consulted.
+       decides. His listed status, or no badge if he is not listed. Explicit
+       Available entries are hidden unless requested. ESPN is not consulted.
     2. His team has no game that day but has already submitted the report for
        its next game (`upcoming`: the reports of later dates, earliest first):
        that report decides, the same way. A game late in the ET evening is
@@ -728,7 +730,7 @@ def build_injury_badges(
             if key in listed:
                 continue
             listed.add(key)
-            if rec.status == "Available":
+            if rec.status == "Available" and not include_available:
                 continue
             badges.append(InjuryBadge(
                 player=rec.player, team=rec.team, team_name=rec.team, status=rec.status, source="report",
@@ -769,7 +771,9 @@ def espn_players(players_df) -> list[tuple[str, str | None, str | None]]:
     return list(players_df.select(["Name", "Pro Team", "injury_status"]).iter_rows())
 
 
-async def injury_badges(day: date | None = None, players_df=None) -> list[InjuryBadge]:
+async def injury_badges(
+    day: date | None = None, players_df=None, *, include_available: bool = False,
+) -> list[InjuryBadge]:
     """THE injury status of every player for an ET day (today when omitted).
     Every reader (badges endpoint, depth chart, box score, matchups, B2B rest,
     Today hub) goes through this, so the rule in build_injury_badges is applied
@@ -787,16 +791,20 @@ async def injury_badges(day: date | None = None, players_df=None) -> list[Injury
         except Exception as e:
             logger.warning(f"ESPN players unavailable for injury statuses: {type(e).__name__}: {e}")
             players_df = None
-    return injury_badges_from_frame(day, players_df)
+    return injury_badges_from_frame(day, players_df, include_available=include_available)
 
 
-def injury_badges_from_frame(day: date, players_df, *, espn_fallback: bool = True) -> list[InjuryBadge]:
+def injury_badges_from_frame(
+    day: date, players_df, *, espn_fallback: bool = True, include_available: bool = False,
+) -> list[InjuryBadge]:
     """injury_badges for a caller that already holds the ESPN players frame and
     cannot await (it reads only memory). espn_fallback=False keeps the NBA
     report's statuses only: a team without a report for the day has none."""
     players = espn_players(players_df) if espn_fallback else []
     upcoming = [_reports_by_date[k] for k in sorted(_reports_by_date) if k > day.isoformat()]
-    return build_injury_badges(day, today_et(), date_report(day), players, upcoming)
+    return build_injury_badges(
+        day, today_et(), date_report(day), players, upcoming, include_available=include_available,
+    )
 
 
 def badges_by_player(badges: list[InjuryBadge]) -> dict[str, InjuryBadge]:

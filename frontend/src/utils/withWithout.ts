@@ -1,6 +1,6 @@
 import type { Player } from '../types/api'
 import type { WithWithoutEntry, WithWithoutPlayer, WithWithoutTeamSeason } from '../types/withWithout'
-import { computePlayerRankings, partitionByDataAvailability, scoreAgainstPool, type RankingCategory } from './playerRankings'
+import { categoryZAgainstPool, computePlayerRankings, partitionByDataAvailability, type RankingCategory } from './playerRankings'
 
 /** How a team game is used: picked players all played, (all/any) sat, or neither. */
 export type GameKind = 'with' | 'without' | 'unused'
@@ -127,9 +127,19 @@ export function buildZContext(players: Player[], categories: string[], reverseCa
   return { pool: ranked.map(r => r.player), categories, reverse, weights }
 }
 
+function groupCategoryZ(name: string, group: GroupLine, ctx: ZContext | null): Record<string, number> | null {
+  if (!ctx || !group.games || !ctx.pool.length || !ctx.categories.length) return null
+  return categoryZAgainstPool(groupAsPlayer(name, group, ctx.categories), ctx.pool, 'per_game', ctx.categories, ctx.reverse)
+}
+
+function averageGroupZ(scores: Record<string, number> | null, ctx: ZContext): number {
+  return scores
+    ? ctx.categories.reduce((sum, cat) => sum + scores[cat] * ctx.weights[cat], 0) / ctx.categories.length
+    : 0
+}
+
 export function zOf(name: string, group: GroupLine, ctx: ZContext): number {
-  if (group.games === 0 || ctx.pool.length === 0) return 0
-  return scoreAgainstPool(groupAsPlayer(name, group, ctx.categories), ctx.pool, 'per_game', ctx.weights, ctx.categories, ctx.reverse)
+  return averageGroupZ(groupCategoryZ(name, group, ctx), ctx)
 }
 
 export interface TeammateRow {
@@ -140,6 +150,8 @@ export interface TeammateRow {
   withVals: Record<string, number>
   withoutVals: Record<string, number>
   deltas: Record<string, number>
+  withCategoryZ: Record<string, number> | null
+  withoutCategoryZ: Record<string, number> | null
   zWith: number | null
   zWithout: number | null
   zDelta: number | null
@@ -173,10 +185,12 @@ export function teammateRows(
     const withVals = Object.fromEntries(columns.map(c => [c, perGame(withGroup, c)]))
     const withoutVals = Object.fromEntries(columns.map(c => [c, perGame(withoutGroup, c)]))
     const deltas = Object.fromEntries(columns.map(c => [c, withoutVals[c] - withVals[c]]))
-    const zWith = ctx ? zOf(player.name, withGroup, ctx) : null
-    const zWithout = ctx ? zOf(player.name, withoutGroup, ctx) : null
+    const withCategoryZ = groupCategoryZ(player.name, withGroup, ctx)
+    const withoutCategoryZ = groupCategoryZ(player.name, withoutGroup, ctx)
+    const zWith = ctx ? averageGroupZ(withCategoryZ, ctx) : null
+    const zWithout = ctx ? averageGroupZ(withoutCategoryZ, ctx) : null
     rows.push({
-      player, withGroup, withoutGroup, withVals, withoutVals, deltas,
+      player, withGroup, withoutGroup, withVals, withoutVals, deltas, withCategoryZ, withoutCategoryZ,
       zWith, zWithout, zDelta: zWith !== null && zWithout !== null ? zWithout - zWith : null,
       small: wo.length < SMALL_SAMPLE,
     })

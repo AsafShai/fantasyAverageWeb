@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
-import type { WithWithoutGame, WithWithoutPlayer } from '../../types/withWithout'
+import type { WithWithoutGame } from '../../types/withWithout'
 import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { formatDelta, formatZ, type GameKind } from '../../utils/withWithout'
 import { matchupText, shortDate } from './format'
@@ -27,7 +27,7 @@ export function TeamMark({ abbr }: { abbr: string }) {
   </span>
 }
 
-export function Portrait({ player, size }: { player: WithWithoutPlayer; size: number }) {
+export function Portrait({ player, size }: { player: { name: string; player_id?: number }; size: number }) {
   const initials = player.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('')
   return <PlayerHeadshot playerId={player.player_id} size={size} fallback={initials} frameless />
 }

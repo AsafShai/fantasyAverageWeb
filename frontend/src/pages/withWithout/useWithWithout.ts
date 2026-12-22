@@ -3,12 +3,15 @@ import { useNavigate } from 'react-router'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import { useMyTeam } from '../../context/MyTeamContext'
 import {
-  useGetAllPlayersQuery, useGetTeamsListQuery, useGetWithWithoutTeamQuery, useGetWithWithoutTeamsQuery,
+  useGetAllPlayersQuery, useGetInjuryBadgesQuery, useGetTeamsListQuery, useGetWithWithoutTeamQuery, useGetWithWithoutTeamsQuery,
 } from '../../store/api/fantasyApi'
 import { tradeLinkForPlayer } from '../../mobile/player/tradePreset'
 import { orderCategories } from '../../utils/statOrder'
 import { getErrorMessage } from '../../utils/errorMessage'
+import { buildInjuryBadgeMap, injuryBadgeFor } from '../../utils/injuryBadges'
+import { normalizePlayerName } from '../../utils/playerName'
 import type { Player } from '../../types/api'
+import type { InjuryBadgeInfo } from '../../types/injury'
 import type { WithWithoutGame, WithWithoutPlayer, WithWithoutTeam } from '../../types/withWithout'
 import {
   MAX_PICKS, SMALL_SAMPLE, buildZContext, gameLogCell, joinNames, missedGames, nbaAbbr, splitGames, teammateRows,
@@ -35,9 +38,10 @@ export interface TeamOption extends WithWithoutTeam {
 }
 
 export interface PickOption {
-  player: WithWithoutPlayer
-  missed: number
-  onTeam: number
+  name: string
+  player: WithWithoutPlayer | null
+  missed: number | null
+  badge: InjuryBadgeInfo | null
 }
 
 export interface GameSplit {
@@ -61,6 +65,13 @@ export interface GameLog {
 }
 
 const ZERO_STATS = { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, fg_percentage: 0, ft_percentage: 0, three_pm: 0, minutes: 0, gp: 0 }
+const PICK_STATUS_ORDER = ['Out', 'Doubtful', 'Questionable', 'Probable']
+const ESPN_POSITIONS = new Set(['PG', 'SG', 'SF', 'PF', 'C'])
+
+function pickStatusPriority(status?: string) {
+  const index = PICK_STATUS_ORDER.indexOf(status ?? '')
+  return index < 0 ? PICK_STATUS_ORDER.length : index
+}
 
 /** The page's state and comparison data, shared by cards and the table. */
 export function useWithWithout() {
@@ -120,6 +131,25 @@ export function useWithWithout() {
 
   const seasonQuery = useGetWithWithoutTeamQuery(teamId ?? 0, { skip: teamId == null })
   const season = seasonQuery.data?.team_id === teamId ? seasonQuery.data : undefined
+  const { data: injuryReport } = useGetInjuryBadgesQuery({ includeAvailable: true }, {
+    skip: teamId == null,
+    pollingInterval: 5 * 60 * 1000,
+  })
+
+  const injuryByName = useMemo(() => {
+    if (!team) return buildInjuryBadgeMap(undefined)
+    if (injuryReport) {
+      return buildInjuryBadgeMap(injuryReport.badges
+        .filter(badge => (badge.team_name ?? badge.team).toLowerCase() === team.name.toLowerCase() ||
+          nbaAbbr(badge.team) === nbaAbbr(team.abbr))
+        .map(badge => ({ ...badge, injury: '' })))
+    }
+    // Keep the season payload's Out labels if the report feed hasn't loaded.
+    return buildInjuryBadgeMap(season?.players.flatMap(player => player.out_today ? [{
+      player: player.name, team: team.name, status: player.out_today.status,
+      source: 'report' as const, injury: '',
+    }] : []))
+  }, [injuryReport, season, team])
 
   const zContext = useMemo(() => {
     if (!leaguePlayers || !season) return null
@@ -145,15 +175,30 @@ export function useWithWithout() {
   )
   const effectiveMode: MatchMode = picked.length > 1 ? mode : 'all'
 
-  /** Who can be added: players who missed games, out today first, then most missed. */
+  const canPickMore = picked.length < MAX_PICKS
+
+  /** Show current outs even without game history; everyone else needs a missed game. */
   const pickOptions: PickOption[] = useMemo(() => {
     if (!season) return []
-    return season.players
-      .filter(p => !pickedIds.includes(p.player_id))
-      .map(player => ({ player, ...missedGames(player) }))
-      .filter(o => o.missed > 0)
-      .sort((a, b) => Number(!!b.player.out_today) - Number(!!a.player.out_today) || b.missed - a.missed || a.player.name.localeCompare(b.player.name))
-  }, [season, pickedIds])
+    const options: PickOption[] = []
+    const seasonNames = new Set<string>()
+    for (const player of season.players) {
+      seasonNames.add(normalizePlayerName(player.name))
+      if (pickedIds.includes(player.player_id)) continue
+      const { missed, onTeam } = missedGames(player)
+      const badge = injuryBadgeFor(injuryByName, player.name)
+      if (badge?.status === 'Out' || (canPickMore && missed > 0)) {
+        options.push({ name: player.name, player, missed: onTeam ? missed : null, badge })
+      }
+    }
+    for (const [key, badge] of injuryByName) {
+      if (badge.status === 'Out' && !seasonNames.has(key)) {
+        options.push({ name: badge.player, player: null, missed: null, badge })
+      }
+    }
+    return options.sort((a, b) => pickStatusPriority(a.badge?.status) - pickStatusPriority(b.badge?.status) ||
+      (b.missed ?? -1) - (a.missed ?? -1) || a.name.localeCompare(b.name))
+  }, [season, pickedIds, injuryByName, canPickMore])
 
   const split: GameSplit | null = useMemo(() => {
     if (!season || picked.length === 0) return null
@@ -257,7 +302,7 @@ export function useWithWithout() {
       player_name: player.name,
       player_id: player.player_id,
       pro_team: season?.abbr ?? '',
-      positions: player.pos ? [player.pos] : [],
+      positions: [],
       team_id: player.owner?.team_id ?? 0,
       status: player.owner ? 'ONTEAM' : 'FREEAGENT',
       fantasy_team_name: player.owner?.name ?? null,
@@ -286,7 +331,11 @@ export function useWithWithout() {
     reverse,
     picked,
     pickOptions,
-    canAdd: picked.length < MAX_PICKS && pickOptions.length > 0,
+    positionLabel: (id?: number) => id == null ? '' :
+      playersById.get(id)?.positions.filter(position => ESPN_POSITIONS.has(position)).join('/') ?? '',
+    injuryByName,
+    canPickMore,
+    canAdd: canPickMore && pickOptions.some(option => (option.missed ?? 0) > 0),
     pickerOpen,
     setPickerOpen,
     addPick,
