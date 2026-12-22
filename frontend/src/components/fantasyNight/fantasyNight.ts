@@ -89,10 +89,6 @@ export interface NightPlayerRow extends NightPlayer {
 
 export type RankedNightPlayerRow = NightPlayerRow & { rank: number }
 
-export const NIGHT_PLAYER_LINEUP_LABEL: Record<NightLineup, string> = {
-  started: 'Started', bench: 'Benched', ir: 'IR', unknown: 'Unknown',
-}
-
 export interface FantasyNightBoard {
   /** Ranked teams first, then teams whose only players sat on the bench. */
   teams: NightTeam[]
@@ -262,7 +258,6 @@ function playerSortValue(row: RankedNightPlayerRow, key: string): string | numbe
     case 'player': return row.line.name
     case 'nightZ': return row.z
     case 'ownership': return row.fantasyTeam?.name ?? (row.ownership === 'fa' ? 'FA' : null)
-    case 'lineup': return row.ownership === 'rostered' && row.lineup !== 'unknown' ? NIGHT_PLAYER_LINEUP_LABEL[row.lineup] : null
     case 'minutes': return row.seconds
     case 'usage': return row.usage
     default: {

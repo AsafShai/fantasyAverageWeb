@@ -66,7 +66,7 @@ const PLAYER_FILTERS = [
   { value: 'all', label: 'All' }, { value: 'rostered', label: 'Rostered' }, { value: 'starters', label: 'Started' },
 ] as const
 const DEFAULT_PLAYER_SORT: SortState = { key: 'nightZ', dir: 'desc' }
-const ALWAYS_SORTABLE = new Set(['rank', 'player', 'nightZ', 'ownership', 'lineup', 'minutes', 'usage'])
+const ALWAYS_SORTABLE = new Set(['rank', 'player', 'nightZ', 'ownership', 'minutes', 'usage'])
 
 const EMPTY_BOX = 'rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400'
 
@@ -97,6 +97,7 @@ export default function FantasyNight() {
   const [view, setView] = useState<'team' | 'players'>('team')
   const [playerFilter, setPlayerFilter] = useState<NightPlayerFilter>('all')
   const [playerSort, setPlayerSort] = useState<SortState>(DEFAULT_PLAYER_SORT)
+  const [showPlayerStatZ, setShowPlayerStatZ] = useState(false)
   const byPlayers = view === 'players'
   const [startersOnly, setStartersOnly] = usePersistedState('fantasyNight.startersOnly', false)
   const [hiddenTeams, setHiddenTeams] = usePersistedState<string[]>('fantasyNight.hiddenTeams', [])
@@ -300,6 +301,8 @@ export default function FantasyNight() {
           onSortChange={setPlayerSort}
           myTeamId={myTeamId}
           empty={playerRows.length ? 'No players match this filter.' : 'No players have logged playing time yet.'}
+          showZ={showPlayerStatZ}
+          onShowZChange={setShowPlayerStatZ}
         />
       </>
     )
