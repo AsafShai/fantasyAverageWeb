@@ -10,7 +10,7 @@ import { FantasyNightViewTabs, type FantasyNightView } from '../components/fanta
 import { NightScatterSection } from '../components/fantasyNight/NightScatterSection'
 import { DEFAULT_NIGHT_MAP } from '../components/fantasyNight/nightScatter'
 import { NightListHead, NightLiveBar, TeamFilterMenu } from '../components/fantasyNight/NightControls'
-import { buildFantasyNight, buildNightPlayerRows, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, sortNightPlayerRows, visibleTeams, withPlayersInProgress, type NightPlayerFilter, type NightPlayerStatView, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
+import { buildFantasyNight, buildNightPlayerRows, DEFAULT_MIN_MINUTES, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, sortNightPlayerRows, visibleTeams, withPlayersInProgress, type NightPlayerFilter, type NightPlayerStatView, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
 import { FantasyNightPoster } from '../components/share/FantasyNightShareCard'
 import { ShareCardButton } from '../components/share/ShareCardButton'
 import { useMyTeam } from '../context/MyTeamContext'
@@ -109,7 +109,7 @@ export default function FantasyNight() {
   const [playerFilter, setPlayerFilter] = useState<NightPlayerFilter>('all')
   const [playerSort, setPlayerSort] = useState<SortState>(DEFAULT_PLAYER_SORT)
   const [playerStatView, setPlayerStatView] = useState<NightPlayerStatView>('stats')
-  const [playerMinMinutes, setPlayerMinMinutes] = useState(0)
+  const [playerMinMinutes, setPlayerMinMinutes] = useState(DEFAULT_MIN_MINUTES)
   const [playerMode, setPlayerMode] = usePersistedState<'table' | 'graph'>('fantasyNight.playerMode', 'table')
   const [mapSettings, setMapSettings] = useState(DEFAULT_NIGHT_MAP)
   const byPlayers = view === 'players'
@@ -328,7 +328,7 @@ export default function FantasyNight() {
           sort={displayedSort}
           onSortChange={setPlayerSort}
           myTeamId={myTeamId}
-          empty={playerRows.length ? 'No players match the selected filters.' : 'No players have logged playing time yet.'}
+          empty={playerRows.length ? `No players match the selected filters.${playerMinMinutes > 0 ? ' Try lowering the minimum minutes.' : ''}` : 'No players have logged playing time yet.'}
           weights={pageWeights}
           statView={playerStatView}
           onStatViewChange={setPlayerStatView}

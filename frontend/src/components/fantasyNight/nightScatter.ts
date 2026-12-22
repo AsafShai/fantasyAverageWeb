@@ -1,7 +1,7 @@
 import type { StripAxis, StripDot, TipCell } from './nightStrip'
 import { signed, type TipRow } from '../../utils/scatterMap'
 import { CATEGORY_LABELS } from '../../utils/playerRankings'
-import { NIGHT_LINEUP, nightPlayerStatValue, nightPlayerStatZ, playerStatNumber, type NightPlayerRow, type NightPlayerStatView, type NightStatCell } from './fantasyNight'
+import { DEFAULT_MIN_MINUTES, NIGHT_LINEUP, nightPlayerStatValue, nightPlayerStatZ, playerStatNumber, type NightPlayerRow, type NightPlayerStatView, type NightStatCell } from './fantasyNight'
 
 /*
  * Fantasy Night's player map: every player on one axis, at his value of the
@@ -187,4 +187,4 @@ export interface NightMapSettings {
   pins: ReadonlySet<string>
 }
 
-export const DEFAULT_NIGHT_MAP: NightMapSettings = { metric: NIGHT_Z, values: 'z', scope: 'all', team: null, marked: null, minMinutes: 0, pins: new Set() }
+export const DEFAULT_NIGHT_MAP: NightMapSettings = { metric: NIGHT_Z, values: 'z', scope: 'all', team: null, marked: null, minMinutes: DEFAULT_MIN_MINUTES, pins: new Set() }
