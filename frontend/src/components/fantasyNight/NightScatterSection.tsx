@@ -11,7 +11,7 @@ import { NightStripChart, type NightStripRef } from './NightStripChart'
 import type { StripInput } from './nightStrip'
 import './nightMap.css'
 import { buildNightScatter, isCategoryMetric, mapMetricLabel, metricLabel, nightCells, nightLineupOf, nightOwnerLabel, NIGHT_Z, type NightMapSettings, type NightScatterRow, type NightScatterScope } from './nightScatter'
-import type { NightPlayerRow, NightTeamRef, NightWeights } from './fantasyNight'
+import { DEFAULT_MIN_MINUTES, type NightPlayerRow, type NightTeamRef, type NightWeights } from './fantasyNight'
 
 const VALUE_VIEWS = [{ value: 'z', label: 'Z-scores' }, { value: 'stats', label: 'Stats' }] as const
 const SCOPES = [
@@ -112,9 +112,9 @@ export function NightScatterSection({ players, categories, reverseCategories, my
 
   // Free agents have no fantasy team.
   const pickScope = (next: NightScatterScope) => change(next === 'fa' ? { scope: next, team: null } : { scope: next })
-  const resetFilters = () => { change({ scope: 'all', team: null, minMinutes: 0 }); setResets(n => n + 1) }
-  const reset = (scope !== 'all' || team !== null || minMinutes > 0) && !empty && (
-    <button type="button" className="nm-link -my-2 min-h-11 px-2 text-[13px] md:my-0 md:min-h-9" onClick={resetFilters}>Reset filters</button>
+  const widen = (minutes: number) => { change({ scope: 'all', team: null, minMinutes: minutes }); setResets(n => n + 1) }
+  const reset = (scope !== 'all' || team !== null || minMinutes !== DEFAULT_MIN_MINUTES) && !empty && (
+    <button type="button" className="nm-link -my-2 min-h-11 px-2 text-[13px] md:my-0 md:min-h-9" onClick={() => widen(DEFAULT_MIN_MINUTES)}>Reset filters</button>
   )
   const valuesSwitch = category && (
     <Segmented label="Map values" options={VALUE_VIEWS} value={values} onChange={next => change({ values: next })} size={phone ? 'md' : 'sm'} className="mr-fit nm-values" />
@@ -196,7 +196,7 @@ export function NightScatterSection({ players, categories, reverseCategories, my
         <div className="mt-4 border-t border-gray-200 px-4 py-14 text-center dark:border-gray-700">
           <p className="text-base font-semibold text-gray-900">No players match these filters</p>
           <p className="mt-1 mb-4 text-sm text-gray-600 dark:text-gray-300">Lower the minimum minutes or widen who is shown.</p>
-          <button type="button" className="nm-main" onClick={resetFilters}>Reset filters</button>
+          <button type="button" className="nm-main" onClick={() => widen(0)}>Show all players</button>
         </div>
       ) : (
         <>

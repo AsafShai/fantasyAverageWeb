@@ -238,6 +238,9 @@ function teamResolver(teams: Team[]) {
   }
 }
 
+/** Players under this many minutes start out hidden in By players, in the table and the graph. */
+export const DEFAULT_MIN_MINUTES = 10
+
 /** All players who got on the floor, independent of the team view’s filters. */
 export function buildNightPlayerRows(values: SlateValues, seasonPlayers: Player[], teams: Team[], weights?: NightWeights): NightPlayerRow[] {
   const categories = orderCategories(values.categories)
