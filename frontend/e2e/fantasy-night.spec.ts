@@ -260,10 +260,13 @@ test('player view switches between stats and category Z-scores while keeping the
 
   await zView.click()
   await expect(zView).toBeChecked()
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Rank', 'Player', 'Night Z ▼', 'Fantasy team', 'MIN', 'USG%', ...CATEGORIES.map(category => `${category}_z`),
+  ])
   const aceZPoints = ace.getByRole('cell', { name: '+3.00', exact: true })
   await expect(aceZPoints).toHaveAttribute('style', /var\(--mr-up\) 28%/)
   await expect(ace.getByRole('cell', { name: /12-20|60%/ })).toHaveCount(0)
-  const ftCol = await table.getByRole('columnheader', { name: 'FT%', exact: true }).evaluate(el => (el as HTMLTableCellElement).cellIndex)
+  const ftCol = await table.getByRole('columnheader', { name: 'FT%_z', exact: true }).evaluate(el => (el as HTMLTableCellElement).cellIndex)
   await expect(ace.locator(':scope > *').nth(ftCol)).toHaveText('—')
   await expect(ace.getByRole('cell', { name: '31.5%', exact: true })).toBeVisible()
   await expect(table.getByRole('columnheader', { name: 'Night Z' })).toHaveAttribute('aria-sort', 'descending')
@@ -283,6 +286,7 @@ test('player view switches between stats and category Z-scores while keeping the
   await page.keyboard.press('Escape')
   await expect(breakdown).not.toBeVisible()
   await statsView.click()
+  await expect(table.getByRole('columnheader', { name: 'FT%', exact: true })).toBeVisible()
   await expect(points).toHaveAttribute('style', /var\(--mr-up\) 28%/)
   await expect(fg).toHaveAccessibleName('60% 12-20')
   await mode.getByRole('tab', { name: 'By fantasy team' }).click()

@@ -144,7 +144,9 @@ export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange,
     { key: 'minutes', header: 'MIN', cell: row => minutesCell(row.seconds), sortable: true, width: 52 },
     { key: 'usage', header: 'USG%', cell: row => row.usage == null ? '—' : `${row.usage.toFixed(1)}%`, sortable: true, width: 60 },
     ...categories.map((category, index): Column<RankedNightPlayerRow> => ({
-      key: category, header: CATEGORY_LABELS[category] ?? category, sortable: true, width: 52,
+      key: category,
+      header: `${CATEGORY_LABELS[category] ?? category}${statView === 'z' ? '_z' : ''}`,
+      sortable: true, width: 52,
       cellStyle: row => categoryHeat(nightPlayerStatZ(row, row.stats[index]), isMine(row)),
       cell: row => {
         const stat = row.stats[index]
