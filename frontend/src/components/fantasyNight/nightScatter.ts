@@ -1,7 +1,7 @@
-import type { StripAxis, StripDot } from './nightStrip'
+import type { StripAxis, StripDot, TipCell } from './nightStrip'
 import { signed, type TipRow } from '../../utils/scatterMap'
 import { CATEGORY_LABELS } from '../../utils/playerRankings'
-import { nightPlayerStatValue, nightPlayerStatZ, playerStatNumber, type NightPlayerRow, type NightPlayerStatView, type NightStatCell } from './fantasyNight'
+import { NIGHT_LINEUP, nightPlayerStatValue, nightPlayerStatZ, playerStatNumber, type NightPlayerRow, type NightPlayerStatView, type NightStatCell } from './fantasyNight'
 
 /*
  * Fantasy Night's player map: every player on one axis, at his value of the
@@ -37,6 +37,10 @@ export interface NightScatter {
   /** Of the players on the chart. */
   average: number
   format(value: number): string
+  /** What he really did, beside a category's z-score: "19 REB", "78% 7-9". Null when the value says it already. */
+  raw(d: NightScatterRow): string | null
+  /** His value beside his name on the chart, with the bare number after a z-score. */
+  mark(d: NightScatterRow): string
   /** A pinned player's value and rank. */
   pin(d: NightScatterRow): string
   tipRows(d: NightScatterRow): TipRow[]
@@ -52,6 +56,10 @@ export function metricLabel(metric: string): string {
   if (metric === 'usage') return 'USG%'
   return CATEGORY_LABELS[metric] ?? metric
 }
+
+/** The stat's name for the numbers the map shows: "z3PM" for its z-scores, "3PM" for the box score. */
+export const mapMetricLabel = (metric: string, values: NightPlayerStatView): string =>
+  (values === 'z' && isCategoryMetric(metric) ? `z${metricLabel(metric)}` : metricLabel(metric))
 
 export function inNightScope(row: NightPlayerRow, { scope, team, minMinutes }: NightScatterFilters): boolean {
   if (row.seconds < minMinutes * 60) return false
@@ -72,7 +80,7 @@ function clock(seconds: number) {
 const decimals = (step: number) => (step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3)
 
 export function buildNightScatter(players: readonly NightPlayerRow[], metric: string, values: NightPlayerStatView, filters: NightScatterFilters,
-                                  myTeamId: number | null, reverseCategories: readonly string[] = []): NightScatter {
+                                  markedTeam: string | null, reverseCategories: readonly string[] = []): NightScatter {
   const category = isCategoryMetric(metric)
   const isZ = metric === NIGHT_Z || (category && values === 'z')
   const percent = category && !isZ && metric.endsWith('%')
@@ -98,7 +106,8 @@ export function buildNightScatter(players: readonly NightPlayerRow[], metric: st
       key: line.player_id || line.name, name: line.name, row, value, rank: 0,
       z: VOLUME.has(metric) ? 0 : metric === NIGHT_Z ? row.z : nightPlayerStatZ(row, statOf(row)) ?? 0,
       image: line.player_id ? cutoutUrl(line.player_id) : null,
-      mine: myTeamId != null && row.fantasyTeam?.teamId === myTeamId,
+      marked: markedTeam !== null && row.fantasyTeam?.key === markedTeam,
+      lineup: row.fantasyTeam && (row.lineup === 'started' || row.lineup === 'bench') ? row.lineup : null,
     }]
   }).sort((a, b) => (lowIsBest ? a.value - b.value : b.value - a.value) || b.row.z - a.row.z || a.name.localeCompare(b.name))
   rows.forEach((d, i) => { d.rank = i > 0 && rows[i - 1].value === d.value ? rows[i - 1].rank : i + 1 })
@@ -111,22 +120,35 @@ export function buildNightScatter(players: readonly NightPlayerRow[], metric: st
   // A z-score chart is centered on 0, with as much room below it as above; box score numbers have no such middle.
   const reach = Math.max(Math.abs(lo), Math.abs(hi)) * 1.1 || 1
   const label = metricLabel(metric)
+  const rawStat = (d: NightScatterRow) => (category && isZ ? statOf(d.row) : undefined)
+  const raw = (d: NightScatterRow) => {
+    const stat = rawStat(d)
+    if (!stat) return null
+    return metric.endsWith('%') ? `${nightPlayerStatValue(d.row, stat)} ${stat.sub ?? ''}`.trim() : `${nightPlayerStatValue(d.row, stat)} ${label}`
+  }
+  const mark = (d: NightScatterRow) => {
+    const stat = rawStat(d)
+    return stat ? `${format(d.value)} · ${nightPlayerStatValue(d.row, stat)}` : format(d.value)
+  }
   return {
     rows, average, format, missing,
     axis: {
       lo: isZ ? -reach : lo - pad, hi: isZ ? reach : hi + pad, zero: isZ, flip: lowIsBest,
-      title: category && isZ ? `${label} z-score` : label,
+      title: mapMetricLabel(metric, values),
       minStep: category && !isZ && !percent ? 1 : 0,
       tick: (v, step) => (percent ? `${(v * 100).toFixed(step >= 0.01 ? 0 : 1)}%` : isZ ? signed(v, decimals(step)) : v.toFixed(decimals(step))),
     },
-    pin: d => `${format(d.value)} · #${d.rank}`,
+    raw, mark,
+    pin: d => `${mark(d)} · #${d.rank}`,
+    // The same lines whatever the map shows; the picked stat adds his place, and a category its own line.
     tipRows: d => {
-      const stat = statOf(d.row)
-      const out: TipRow[] = [{ k: isZ && category ? `${label} z-score` : label, v: `${format(d.value)} (#${d.rank})`, ...(VOLUME.has(metric) ? {} : { good: d.z >= 0 }) }]
-      if (stat && (isZ || stat.sub)) out.push({ k: label, v: nightPlayerStatValue(d.row, stat) + (stat.sub ? ` (${stat.sub})` : '') })
-      if (metric !== NIGHT_Z) out.push({ k: 'Night Z', v: signed(d.row.z, 2), good: d.row.z >= 0 })
-      if (metric !== 'minutes') out.push({ k: 'Minutes', v: clock(d.row.seconds) })
-      return out
+      const place = (key: string) => (metric === key ? ` (#${d.rank})` : '')
+      return [
+        ...(category ? [{ k: mapMetricLabel(metric, values), v: `${format(d.value)} (#${d.rank})`, good: d.z >= 0 }] : []),
+        { k: 'Night Z', v: signed(d.row.z, 2) + place(NIGHT_Z), good: d.row.z >= 0 },
+        { k: 'Minutes', v: clock(d.row.seconds) + place('minutes') },
+        { k: 'USG%', v: (d.row.usage === null ? '—' : `${d.row.usage.toFixed(1)}%`) + place('usage') },
+      ]
     },
   }
 }
@@ -141,11 +163,17 @@ export function nightLineStat(stat: NightStatCell): { label: string; value: stri
   return stat.sub ? { label: metricLabel(stat.category).replace('%', ''), value: stat.sub } : { label: metricLabel(stat.category), value: stat.value }
 }
 
-/** The whole night in a line: "20 PTS · 5 STL · 7-9 FG", without the zeros. */
-export function nightLine(row: NightPlayerRow): string {
-  return row.stats.filter(stat => (stat.sub ? !stat.sub.endsWith('-0') : row.line.stats[stat.category] > 0))
-    .map(stat => { const { label, value } = nightLineStat(stat); return `${value} ${label}` }).join(' · ') || 'No stats'
+/** The whole night for the player's card, a box per category, points first and shooting last. */
+export function nightCells(row: NightPlayerRow, metric: string): TipCell[] {
+  const order = (stat: NightStatCell) => (stat.category === 'PTS' ? 0 : stat.category.endsWith('%') ? 2 : 1)
+  return [...row.stats].sort((a, b) => order(a) - order(b)).map(stat => ({
+    k: stat.sub ? `${stat.sub} ${metricLabel(stat.category).replace('%', '')}` : metricLabel(stat.category),
+    v: nightPlayerStatValue(row, stat), z: nightPlayerStatZ(row, stat), on: stat.category === metric,
+  }))
 }
+
+/** Whether his fantasy team started him; null for a player without one. */
+export const nightLineupOf = (row: NightPlayerRow) => (row.fantasyTeam ? NIGHT_LINEUP[row.lineup] : null)
 
 /** What the map is set to. The page keeps it, so it survives a change of date or view. */
 export interface NightMapSettings {
@@ -153,8 +181,10 @@ export interface NightMapSettings {
   values: NightPlayerStatView
   scope: NightScatterScope
   team: string | null
+  /** The fantasy team highlighted on the map; null is the viewer's own. */
+  marked: string | null
   minMinutes: number
   pins: ReadonlySet<string>
 }
 
-export const DEFAULT_NIGHT_MAP: NightMapSettings = { metric: NIGHT_Z, values: 'z', scope: 'all', team: null, minMinutes: 0, pins: new Set() }
+export const DEFAULT_NIGHT_MAP: NightMapSettings = { metric: NIGHT_Z, values: 'z', scope: 'all', team: null, marked: null, minMinutes: 0, pins: new Set() }

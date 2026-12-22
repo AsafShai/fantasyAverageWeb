@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import { nightOwnerLabel, type NightScatter, type NightScatterRow } from './nightScatter'
+import type { NightWeights } from './fantasyNight'
+import { NightLineupDot } from './NightLineupDot'
+import { NightZ } from './NightZ'
+import { nightOwnerLabel, NIGHT_Z, type NightScatter, type NightScatterRow } from './nightScatter'
 
 const GROUP_SIZE = 3
 
@@ -16,13 +19,15 @@ function Photo({ playerId }: { playerId: string }) {
 }
 
 /** Both ends of the map for the picked stat and filters; a tile zooms the map to its player. */
-export function NightMapTiles({ scatter, colored, onShow }: {
+export function NightMapTiles({ scatter, metric, weights, colored, onShow }: {
   scatter: NightScatter
+  metric: string
+  weights?: NightWeights
   /** Off for minutes and usage: more is not better, so there is no best or worst. */
   colored: boolean
   onShow: (key: string) => void
 }) {
-  const { rows, format } = scatter
+  const { rows, format, raw } = scatter
   const best = rows.slice(0, GROUP_SIZE)
   // With few players the first group fills up first, and nobody is in both.
   // Nor is anyone "worst" with the same number as one of the best.
@@ -43,15 +48,20 @@ export function NightMapTiles({ scatter, colored, onShow }: {
           <h3 className="nm-ends-title">{title}</h3>
           <div className="nm-tiles">
             {group.map(d => (
-              <button key={d.key} type="button" className="nm-tile" onClick={() => onShow(d.key)} aria-label={`${d.name}, ${format(d.value)}, number ${d.rank}. Show on the map`}>
+              <div key={d.key} className={`nm-tile ${raw(d) ? 'nm-tile-tall' : ''}`}>
                 <Photo key={d.row.line.player_id} playerId={d.row.line.player_id} />
                 <span className="min-w-0 flex-1">
-                  <span className="nm-tile-name"><small>{d.rank}</small> {d.name.replace(/^(\S)\S* (?=\S)/, '$1. ')}</span>
+                  <span className="nm-tile-name">
+                    {/* Its ::after covers the tile, so the Night Z button can sit on top without nesting buttons. */}
+                    <button type="button" className="nm-tile-go" onClick={() => onShow(d.key)} aria-label={`${d.name}, ${format(d.value)}, ${raw(d) ? `${raw(d)}, ` : ''}number ${d.rank}. Show on the map`}>
+                      <small>{d.rank}</small> <span className={d.marked ? 'nm-marked' : ''}>{d.name.replace(/^(\S)\S* (?=\S)/, '$1. ')}</span>
+                    </button>
+                  </span>
                   <span className="nm-tile-sub">
-                    <b className={!colored || d.z === 0 ? '' : d.z > 0 ? 'nm-good' : 'nm-bad'}>{format(d.value)}</b> {nightOwnerLabel(d.row)}
+                    <b className={!colored || d.z === 0 ? '' : d.z > 0 ? 'nm-good' : 'nm-bad'}>{metric === NIGHT_Z ? <NightZ row={d.row} weights={weights} /> : format(d.value)}</b> {raw(d) && <span className="nm-tile-raw">{raw(d)?.replace(/% .*/, '%')}<span className="max-md:hidden">{raw(d)?.match(/%( .*)/)?.[1]}</span></span>}<span className="nm-tile-owner"><NightLineupDot row={d.row} />{nightOwnerLabel(d.row)}</span>
                   </span>
                 </span>
-              </button>
+              </div>
             ))}
           </div>
         </div>

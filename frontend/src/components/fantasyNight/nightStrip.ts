@@ -13,12 +13,14 @@ export interface StripDot {
   key: string
   name: string
   value: number
-  /** Colors the dot: green above zero, red below, gray at zero. */
+  /** Colors the value: green above zero, red below. */
   z: number
   /** A cut-out photo on a transparent background. */
   image: string | null
-  /** A player of the viewer's own team: a blue line under the photo. */
-  mine: boolean
+  /** A player of the picked fantasy team: a blue line under the photo, or a ring around the dot. */
+  marked: boolean
+  /** Where his fantasy team had him: a small inlay in the middle of that line, green for a starter and gray for the bench. */
+  lineup: 'started' | 'bench' | null
 }
 
 export interface StripAxis {
@@ -33,16 +35,23 @@ export interface StripAxis {
   tick(value: number, step: number): string
 }
 
+/** One box score stat in the tooltip, a box tinted by its z-score; `on` marks the one on the map. */
+export interface TipCell { k: string; v: string; z: number | null; on: boolean }
+
 export interface StripInput<R extends StripDot> {
   /** Best first. */
   rows: R[]
   axis: StripAxis
   average: { value: number; label: string; text: string }
   format(value: number): string
+  /** The value written under a name. */
+  mark(d: R): string
   tipSub(d: R): string
   tipRows(d: R): TipRow[]
-  /** His box score line, under the tooltip's rows. */
-  tipLine(d: R): string
+  /** His whole night, a cell per stat under the tooltip's rows. */
+  tipCells(d: R): TipCell[]
+  /** Whether his fantasy team started him: a light (its classes) and a word. */
+  tipLineup(d: R): { label: string; dot: string } | null
   pin(d: R): string
   selected: ReadonlySet<string>
 }
@@ -87,12 +96,6 @@ function textW(text: string, size: number, weight: number): number {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 const shortName = (name: string) => name.replace(/^(\S)\S* (?=\S)/, '$1. ')
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))
-function mix(a: string, b: string, t: number): string {
-  const rgb = (c: string) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
-  const A = rgb(a), B = rgb(b)
-  return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`
-}
-
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 function niceTicks(a: number, b: number, n: number, minStep: number) {
   const raw = (b - a) / n, mag = 10 ** Math.floor(Math.log10(raw)), err = raw / mag
@@ -207,7 +210,7 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
   }
   /** `share`: how much of the width photos may take; the edges beyond it are for dots. */
   const tryArrange = (dm: Dims, k: number, share: number): Layout<R> & { stacked: number } => {
-    const { axis, average, format } = input as StripInput<R>, { pw, ph, r } = sizes(k, dm)
+    const { axis, average, mark } = input as StripInput<R>, { pw, ph, r } = sizes(k, dm)
     const w = pw * BODY_WIDTH, h = ph + 1, gap = 2 * r + 1.5
     const reach = dm.W / 2 - 2, photoReach = reach * share
     let stacked = 0
@@ -239,7 +242,7 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
     const labels: Label[] = []
     const size = dm.narrow ? 11 : 12
     const nameIt = ({ d, x: X, y }: Item<R>) => {
-      const x = X - dm.cx, bw = Math.max(textW(shortName(d.name), size, 600), textW(format(d.value), size, 700)) + 8, bh = 28
+      const x = X - dm.cx, bw = Math.max(textW(shortName(d.name), size, 600), textW(mark(d), size, 700)) + 8, bh = 28
       const right = { x: x + w / 2 + 1, y: y - bh / 2, w: bw, h: bh }, left = { ...right, x: x - w / 2 - 1 - bw }, under = { x: x - bw / 2, y: y + h / 2, w: bw, h: bh }, over = { ...under, y: y - h / 2 - bh }
       const spots: [Box, Label['anchor']][] = x < 0 ? [[left, 'end'], [right, 'start'], [under, 'middle'], [over, 'middle']] : [[right, 'start'], [left, 'end'], [under, 'middle'], [over, 'middle']]
       const spot = spots.find(([b]) => b.x >= -reach && b.x + b.w <= reach && b.y >= 0 && b.y + b.h <= dm.H * k && isFree(b))
@@ -251,9 +254,9 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
     const groups = ties(), tops = groups.map(group => baseY(group[0].value, dm) * k)
     const dots: { d: R; y: number }[] = []
     const perRow = Math.max(1, Math.floor(2 * photoReach / w)), dotsPerRow = Math.max(1, Math.floor(2 * reach / gap))
-    // The very best and worst first, then the rest of both ends, each with his name; then the viewer's own team; then from the outside in, toward the crowd.
+    // The very best and worst first, then the rest of both ends, each with his name; then the highlighted team; then from the outside in, toward the crowd.
     const isEnd = (group: R[]) => group.length <= NAMED && group.some(d => named.has(d.key))
-    const turn = (group: R[], i: number) => (!isEnd(group) ? Number(group.some(d => d.mine)) / 2 : i === 0 || i === groups.length - 1 ? 2 : 1)
+    const turn = (group: R[], i: number) => (!isEnd(group) ? Number(group.some(d => d.marked)) / 2 : i === 0 || i === groups.length - 1 ? 2 : 1)
     const order = groups.map((group, i) => ({ group, i })).sort((a, b) => turn(b.group, b.i) - turn(a.group, a.i) || far(b.group[0]) - far(a.group[0]))
     // Only where the values stand apart; closer together, the bands would run into each other.
     const apart = (i: number) => (i === 0 || tops[i] - tops[i - 1] > h) && (i === groups.length - 1 || tops[i + 1] - tops[i] > h)
@@ -279,7 +282,7 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
       // Too tight for rows of both: one row of photos, the others as dots beside it.
       const beside = photoRows === 0 && share > 0
       if (beside) photoRows = 1
-      const members = [...group].sort((a, b) => Number(named.has(b.key)) - Number(named.has(a.key)) || Number(b.mine) - Number(a.mine))
+      const members = [...group].sort((a, b) => Number(named.has(b.key)) - Number(named.has(a.key)) || Number(b.marked) - Number(a.marked))
       if (beside) members.splice(perRow).forEach(d => dots.push({ d, y }))
       let top = y - (photoRows * h + (beside ? 0 : dotRows() * gap)) / 2
       for (let from = 0, row = 0; from < members.length; row++) {
@@ -342,7 +345,7 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
     view.ty = clamp(view.ty, dm.H - dm.H * view.k, 0)
     const style = getComputedStyle(svg)
     const [ink, muted, grid, halo, hot, cold, neutral, blue, hotInk, coldInk] = VARS.map(name => style.getPropertyValue(name).trim())
-    const { axis, average, selected, format, pin } = input
+    const { axis, average, selected, mark, pin } = input
     const right = dm.l + dm.W, bottom = dm.t + dm.H
     svg.setAttribute('viewBox', `0 0 ${dm.w} ${dm.h}`)
     svg.classList.toggle('nm-zoomed', view.k > 1)
@@ -378,6 +381,17 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
       el('text', { ...look, y, 'font-weight': 600, fill: ink }, parent, name)
       el('text', { ...look, y: y + 13, 'font-weight': 700, fill: inkOf(d) }, parent, value)
     }
+    const marker = (parent: Element, d: StripDot, x: number, y: number, photoW: number | null, photoH: number, r: number) => {
+      const look = { 'pointer-events': 'none', 'data-marked': '' }
+      if (photoW === null) {
+        el('circle', { cx: x, cy: y, r: r + 2.6, fill: 'none', stroke: 'var(--nm-mark)', 'stroke-width': 2.2, ...look }, parent)
+        if (d.lineup) el('rect', { x: x - 2.8, y: y + r + 1.4, width: 5.6, height: 2.6, rx: 1.3, fill: `var(--nm-${d.lineup})`, stroke: 'var(--nm-mark)', 'stroke-width': 1.2, 'pointer-events': 'none', 'data-lineup': d.lineup }, parent)
+        return
+      }
+      const w = photoW * BODY_WIDTH, h = clamp(photoW * 0.13, 5.5, 8)
+      el('rect', { x: x - w / 2, y: y + photoH / 2 - h / 2, width: w, height: h, rx: h / 2, fill: 'var(--nm-mark)', stroke: halo, 'stroke-width': 1.2, ...look }, parent)
+      if (d.lineup) el('rect', { x: x - w * 0.14, y: y + photoH / 2 - h / 2 + 1, width: w * 0.28, height: h - 2, rx: h / 2 - 1, fill: `var(--nm-${d.lineup})`, 'pointer-events': 'none', 'data-lineup': d.lineup }, parent)
+    }
     // Panning only slides the players; they are laid out again when the zoom, the size, the data or the theme changes.
     const key = [view.k, dm.w, dm.h, badPhotos.size, ink].join('|')
     if (key !== layoutKey) {
@@ -390,22 +404,23 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
         el('text', { x: dm.l + 6, y: y + 4, 'font-size': 11, 'font-weight': 700, fill: muted }, players, text)
       }
       for (const { d, x, y, photo } of layout.items) {
-        const face = photo && d.image !== null && !badPhotos.has(d.image) ? d.image : null, t = clamp(d.z / 2, -1, 1)
+        const face = photo && d.image !== null && !badPhotos.has(d.image) ? d.image : null
         if (face) {
           const img = photoOf(face)
           for (const [name, v] of [['x', x - pw / 2], ['y', y - ph / 2], ['width', pw], ['height', ph]] as const) img.setAttribute(name, v.toFixed(1))
           players.appendChild(img)
-          if (d.mine) el('rect', { x: x - pw * 0.3, y: y + ph / 2 - 1.5, width: pw * 0.6, height: 3, rx: 1.5, fill: blue }, players)
         }
         // Every player has a point here; under a photo it only catches the pointer.
         el('circle', face ? { cx: x.toFixed(1), cy: y.toFixed(1), r: ph / 2, fill: 'transparent', 'data-key': d.key } : {
-          cx: x.toFixed(1), cy: y.toFixed(1), r, fill: mix(neutral, t > 0 ? hot : cold, Math.abs(t) ** 0.8),
-          stroke: d.mine ? blue : halo, 'stroke-width': d.mine ? 2 : 0.8, 'data-key': d.key,
+          cx: x.toFixed(1), cy: y.toFixed(1), r, fill: neutral,
+          stroke: halo, 'stroke-width': 0.8, 'data-key': d.key,
         }, players)
       }
+      // On top, so the head in the row below does not hide it.
+      for (const { d, x, y, photo } of layout.items) if (d.marked) marker(players, d, x, y, photo && d.image !== null && !badPhotos.has(d.image) ? pw : null, ph, r)
       for (const { d, box, anchor } of layout.labels) {
         const x = anchor === 'middle' ? box.x + box.w / 2 : anchor === 'start' ? box.x + 3 : box.x + box.w - 3
-        words(el('g', { 'data-name': d.key }, players), x, box.y + 12, anchor, dm.narrow ? 11 : 12, shortName(d.name), format(d.value), d)
+        words(el('g', { 'data-name': d.key }, players), x, box.y + 12, anchor, dm.narrow ? 11 : 12, shortName(d.name), mark(d as R), d)
       }
     }
     // A pinned player's card carries his name already.
@@ -420,10 +435,10 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
       if (y < dm.t - layout.ph || y > bottom + layout.ph) continue
       const pw = Math.max(layout.pw * 1.4, 56), ph = pw * PHOTO_RATIO, face = d.image !== null && !badPhotos.has(d.image)
       const h = face ? ph : 2 * layout.r + 6, up = clamp(y - h / 2, dm.t + 1, bottom - h - 1)
-      if (selected.has(d.key)) pinned.push({ d, face: { x: x - (face ? pw * BODY_WIDTH : h) / 2, y: up, w: face ? pw * BODY_WIDTH : h, h } })
+      if (selected.has(d.key)) pinned.push({ d, face: { x: x - (face ? pw * BODY_WIDTH : h) / 2, y: up, w: face ? pw * BODY_WIDTH : h, h: h + (d.marked ? 6 : 0) } })
       if (face) el('image', { href: d.image as string, x: x - pw / 2, y: up, width: pw, height: ph, preserveAspectRatio: 'xMidYMax meet' }, front)
-      else el('circle', { cx: x, cy: y, r: layout.r + 2.5, fill: d.z === 0 ? neutral : d.z > 0 ? hot : cold, stroke: ink, 'stroke-width': 2 }, front)
-      if (d.mine && face) el('rect', { x: x - pw * 0.3, y: up + ph - 2, width: pw * 0.6, height: 3.5, rx: 1.75, fill: blue }, front)
+      else el('circle', { cx: x, cy: y, r: layout.r + 2.5, fill: neutral, stroke: ink, 'stroke-width': 2 }, front)
+      if (d.marked) marker(front, d, x, face ? up + ph / 2 : y, face ? pw : null, ph, layout.r + 2.5)
     }
     // The names go on top, each beside its player where it hides no other pinned one.
     for (const { d, face } of pinned) {
@@ -451,7 +466,11 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
     if (Y < dm.t || Y > dm.t + dm.H) { hideTip(); return }
     const lines = input.tipRows(d).map(r => `<div class="sm-tip-r"><span>${esc(r.k)}</span><span${r.good === undefined ? '' : ` class="${r.good ? 'sm-tip-pos' : 'sm-tip-neg'}"`}>${esc(r.v)}</span></div>`)
     const photo = d.image && !badPhotos.has(d.image) ? `<img src="${esc(d.image)}" alt="">` : ''
-    tip.innerHTML = `<div class="nm-tip-head">${photo}<div><div class="sm-tip-n">${esc(d.name)}</div><div class="sm-tip-sub">${esc(input.tipSub(d))}</div></div></div>${lines.join('')}<div class="nm-tip-line">${esc(input.tipLine(d))}</div>`
+    const lineup = input.tipLineup(d), light = lineup ? `<div class="nm-tip-lineup"><i class="${lineup.dot}"></i>${esc(lineup.label)}</div>` : ''
+    // The table's scale: plain within half a z-score of average, strongest at 3.
+    const heat = (z: number | null) => (z === null || Math.abs(z) < 0.5 ? '' : ` style="background:color-mix(in srgb, var(--nm-${z > 0 ? 'good' : 'bad'}) ${Math.round(8 + 22 * Math.min(1, (Math.abs(z) - 0.5) / 2.5))}%, var(--nm-soft))"`)
+    const cells = input.tipCells(d).map(({ k, v, z, on }) => `<div${on ? ' class="nm-tip-on"' : ''}${heat(z)}><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')
+    tip.innerHTML = `<div class="nm-tip-head">${photo}<div><div class="sm-tip-n">${esc(d.name)}</div><div class="sm-tip-sub">${esc(input.tipSub(d))}</div>${light}</div></div>${lines.join('')}<div class="nm-tip-cells">${cells}</div>`
     tip.classList.toggle('nm-tip-docked', dm.narrow)
     tip.hidden = false
     // Beside him; on a phone in a corner away from him.

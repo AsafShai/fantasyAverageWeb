@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildNightPlayerRows } from '../fantasyNight'
-import { buildNightScatter, nightLine, NIGHT_Z, type NightScatterFilters } from '../nightScatter'
+import { buildNightScatter, nightCells, nightLineupOf, NIGHT_Z, type NightScatterFilters } from '../nightScatter'
 import type { Player, Team } from '../../../types/api'
 import type { SlateLine, SlateValues } from '../../../types/boxScore'
 
@@ -36,7 +36,7 @@ const ids = (filters: NightScatterFilters, metric = NIGHT_Z) =>
 
 describe('buildNightScatter', () => {
   it('puts every player on the axis at his Night Z, best first', () => {
-    const { rows, axis } = buildNightScatter(players, NIGHT_Z, 'z', ALL, 1)
+    const { rows, axis } = buildNightScatter(players, NIGHT_Z, 'z', ALL, players.find(row => row.line.player_id === 'a')!.fantasyTeam!.key)
     expect(rows).toHaveLength(4)
     for (const d of rows) {
       expect(d.value).toBe(d.row.z)
@@ -44,7 +44,8 @@ describe('buildNightScatter', () => {
       expect(d.value).toBeLessThan(axis.hi)
     }
     expect(rows.map(d => d.value)).toEqual([...rows.map(d => d.value)].sort((a, b) => b - a))
-    expect(rows.filter(d => d.mine).map(d => d.row.line.player_id).sort()).toEqual(['a', 'b'])
+    expect(rows.filter(d => d.marked).map(d => d.row.line.player_id).sort()).toEqual(['a', 'b'])
+    for (const { row, lineup } of rows) expect(lineup).toBe(row.fantasyTeam && ['started', 'bench'].includes(row.lineup) ? row.lineup : null)
   })
 
   it('centers z-scores on 0, but not box score numbers', () => {
@@ -109,9 +110,36 @@ describe('buildNightScatter', () => {
     expect(buildNightScatter(players, 'PTS', 'stats', ALL, null).missing).toBe(0)
   })
 
-  it('writes a line with makes and attempts and without what he did not do', () => {
-    const lineOf = (id: string) => nightLine(players.find(row => row.line.player_id === id)!)
-    expect(lineOf('a')).toBe('10-20 FG · 30 PTS')
-    expect(lineOf('b')).toBe('10 PTS')
+  it('shows the same card whatever the map shows, only marking the picked stat', () => {
+    const rowOf = (id: string) => players.find(row => row.line.player_id === id)!
+    expect(nightCells(rowOf('a'), NIGHT_Z).map(({ k, v }) => [k, v])).toEqual([['PTS', '30'], ['10-20 FG', '50%']])
+    expect(nightCells(rowOf('b'), 'FG%').at(-1)).toEqual({ k: '0-0 FG', v: '—', z: null, on: true })
+    const rowsFor = (metric: string) => {
+      const { rows, tipRows } = buildNightScatter(players.map(row => ({ ...row, usage: 20 })), metric, 'stats', ALL, null)
+      return tipRows(rows[0]).map(({ k, v }) => ({ k, ranked: v.includes('(#1)') }))
+    }
+    for (const [metric, label] of [[NIGHT_Z, 'Night Z'], ['minutes', 'Minutes'], ['usage', 'USG%'], ['PTS', 'PTS']]) {
+      expect(rowsFor(metric).map(({ k }) => k).slice(-3)).toEqual(['Night Z', 'Minutes', 'USG%'])
+      expect(rowsFor(metric).filter(({ ranked }) => ranked).map(({ k }) => k)).toEqual([label])
+    }
+  })
+
+  it('names a category by what the map shows of it', () => {
+    const title = (metric: string, values: 'z' | 'stats') => buildNightScatter(players, metric, values, ALL, null).axis.title
+    expect([title('PTS', 'z'), title('FG%', 'z'), title('PTS', 'stats')]).toEqual(['zPTS', 'zFG%', 'PTS'])
+    expect([title(NIGHT_Z, 'z'), title('minutes', 'z'), title('usage', 'z')]).toEqual(['Night Z', 'MIN', 'USG%'])
+  })
+
+  it('puts the real number beside a category z-score, and nowhere it would repeat itself', () => {
+    const first = (metric: string, values: 'z' | 'stats') => { const { rows, raw, mark } = buildNightScatter(players, metric, values, ALL, null); return [raw(rows[0]), mark(rows[0])] }
+    expect(first('PTS', 'z')).toEqual(['30 PTS', expect.stringMatching(/^[+−]\d+\.\d\d · 30$/)])
+    expect(first('FG%', 'z')[0]).toMatch(/^\d+% \d+-\d+$/)
+    expect(first('PTS', 'stats')).toEqual([null, '30'])
+    expect(first(NIGHT_Z, 'z')[0]).toBeNull()
+  })
+
+  it('says whether the fantasy team started him, and nothing for a free agent', () => {
+    const lineupOf = (id: string) => nightLineupOf(players.find(row => row.line.player_id === id)!)?.label
+    expect(['a', 'b', 'd'].map(lineupOf)).toEqual(['Started', 'Benched', undefined])
   })
 })

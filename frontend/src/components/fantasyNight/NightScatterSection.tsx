@@ -10,8 +10,8 @@ import { NightMapTiles } from './NightMapTiles'
 import { NightStripChart, type NightStripRef } from './NightStripChart'
 import type { StripInput } from './nightStrip'
 import './nightMap.css'
-import { buildNightScatter, isCategoryMetric, metricLabel, nightLine, nightOwnerLabel, NIGHT_Z, type NightMapSettings, type NightScatterRow, type NightScatterScope } from './nightScatter'
-import type { NightPlayerRow, NightTeamRef } from './fantasyNight'
+import { buildNightScatter, isCategoryMetric, mapMetricLabel, metricLabel, nightCells, nightLineupOf, nightOwnerLabel, NIGHT_Z, type NightMapSettings, type NightScatterRow, type NightScatterScope } from './nightScatter'
+import type { NightPlayerRow, NightTeamRef, NightWeights } from './fantasyNight'
 
 const VALUE_VIEWS = [{ value: 'z', label: 'Z-scores' }, { value: 'stats', label: 'Stats' }] as const
 const SCOPES = [
@@ -22,19 +22,20 @@ const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 const NOT_TAKEN: Record<string, string> = { 'FG%': 'took no shots', 'FT%': 'took no free throws' }
 
 /**
- * A dashboard of its own under the player table: one stat, every player on one
+ * The players as a graph instead of the table: one stat, every player on one
  * axis, best on top. Its filters are separate from the table's.
  */
-export function NightScatterSection({ players, categories, reverseCategories, myTeamId, date, settings, onSettingsChange }: {
+export function NightScatterSection({ players, categories, reverseCategories, myTeamId, date, weights, settings, onSettingsChange }: {
   players: NightPlayerRow[]
   categories: string[]
   reverseCategories: string[]
   myTeamId: number | null
   date: string
+  weights?: NightWeights
   settings: NightMapSettings
   onSettingsChange: Dispatch<SetStateAction<NightMapSettings>>
 }) {
-  const { metric: pickedMetric, values, scope, team: pickedTeam, minMinutes, pins } = settings
+  const { metric: pickedMetric, values, scope, team: pickedTeam, marked: pickedMark, minMinutes, pins } = settings
   const change = (next: Partial<NightMapSettings>) => onSettingsChange(prev => ({ ...prev, ...next }))
   const setPins = (next: (pins: ReadonlySet<string>) => ReadonlySet<string>) => onSettingsChange(prev => ({ ...prev, pins: next(prev.pins) }))
   // Tapping a button does not take focus from a field on iOS, so a reset starts the minutes field over.
@@ -54,20 +55,25 @@ export function NightScatterSection({ players, categories, reverseCategories, my
   }, [players, myTeamId])
   // A team with nobody on the floor on this date falls back to all teams.
   const team = teams.some(({ key }) => key === pickedTeam) ? pickedTeam : null
+  // The viewer's own team is highlighted until another one is picked.
+  const myTeam = teams.find(({ teamId }) => myTeamId != null && teamId === myTeamId)
+  const marked = teams.find(({ key }) => key === pickedMark) ?? myTeam ?? null
+  const markedKey = marked?.key ?? null
   const scatter = useMemo(
-    () => buildNightScatter(players, metric, values, { scope, team, minMinutes }, myTeamId, reverseCategories),
-    [players, metric, values, scope, team, minMinutes, myTeamId, reverseCategories],
+    () => buildNightScatter(players, metric, values, { scope, team, minMinutes }, markedKey, reverseCategories),
+    [players, metric, values, scope, team, minMinutes, markedKey, reverseCategories],
   )
   const { rows } = scatter
   const input = useMemo<StripInput<NightScatterRow>>(() => {
-    const { rows, axis, average, format, pin, tipRows } = scatter
+    const { rows, axis, average, format, mark, pin, tipRows } = scatter
     return {
-      rows, axis, format, pin, tipRows, selected: pins,
+      rows, axis, format, mark, pin, tipRows, selected: pins,
       average: { value: average, label: `Avg of ${rows.length} shown`, text: format(average) },
-      tipLine: d => nightLine(d.row),
+      tipCells: d => nightCells(d.row, metric),
+      tipLineup: d => nightLineupOf(d.row),
       tipSub: d => `${d.row.line.team_abbr} · ${nightOwnerLabel(d.row)}`,
     }
-  }, [scatter, pins])
+  }, [scatter, pins, metric])
 
   const togglePin = (key: string) => setPins(prev => {
     const next = new Set(prev)
@@ -97,12 +103,12 @@ export function NightScatterSection({ players, categories, reverseCategories, my
   const typed = normalizePlayerName(query.trim())
   const missing = typed !== '' && !rows.some(d => normalizePlayerName(d.name).includes(typed))
   const category = isCategoryMetric(metric)
-  // Minutes and usage are neither good nor bad, so their dots carry no color.
+  // Minutes and usage are neither good nor bad, so their numbers carry no color.
   const colored = metric === NIGHT_Z || category
   // Box score numbers sit on the scale by value, but take their color from the z-score.
   const side = (word: string) => (category && values === 'stats' ? `Z-score ${word} 0` : `${word[0].toUpperCase()}${word.slice(1)} 0`)
   const empty = rows.length === 0
-  const about = `${metric === NIGHT_Z || (category && values === 'z') ? '0 is an average fantasy player. ' : ''}Best on top; left or right only makes room. These filters change this map only.`
+  const about = `${metric === NIGHT_Z || (category && values === 'z') ? '0 is an average fantasy player. ' : ''}Best on top; left or right only makes room.`
 
   // Free agents have no fantasy team.
   const pickScope = (next: NightScatterScope) => change(next === 'fa' ? { scope: next, team: null } : { scope: next })
@@ -136,7 +142,7 @@ export function NightScatterSection({ players, categories, reverseCategories, my
     <button type="button" className="nm-link min-h-11 shrink-0 px-2 text-[13px] md:min-h-9" onClick={() => setPins(() => NO_PINS)}>Clear pins ({pinned.length})</button>
   )
   return (
-    <section className="sm-root nm-card mt-8 overflow-clip rounded-xl border border-gray-200 bg-white shadow-sm md:mt-10 dark:border-gray-700" aria-labelledby="night-scatter-title" data-testid="night-scatter">
+    <section className="sm-root nm-card overflow-clip rounded-xl border shadow-sm" aria-labelledby="night-scatter-title" data-testid="night-scatter">
       <header className="flex items-start justify-between gap-6 px-3 pt-3 md:px-5 md:pt-5">
         <div className="min-w-0 flex-1">
           <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 md:min-h-0 md:items-baseline md:justify-start">
@@ -153,9 +159,9 @@ export function NightScatterSection({ players, categories, reverseCategories, my
         {!phone && <div className="w-60 shrink-0">{search}</div>}
       </header>
 
-      <div className="mt-2 flex items-center md:mt-3">
-        <NightMapStatPicker metrics={metrics} value={metric} onChange={next => change({ metric: next })} />
-        {!phone && valuesSwitch && <div className="shrink-0 pe-5">{valuesSwitch}</div>}
+      <div className="mt-2 flex items-center gap-3 px-3 md:mt-3 md:px-5">
+        <NightMapStatPicker metrics={metrics} values={values} value={metric} onChange={next => change({ metric: next })} />
+        {!phone && valuesSwitch && <div className="shrink-0">{valuesSwitch}</div>}
       </div>
 
       <div className="flex flex-wrap items-center gap-2 px-3 pt-2 md:gap-3 md:px-5">
@@ -172,6 +178,17 @@ export function NightScatterSection({ players, categories, reverseCategories, my
         <div className="nm-min flex-[1_0_190px] md:flex-none">
           <MinimumMinutesInput key={resets} value={minMinutes} onChange={next => change({ minMinutes: next })} label="Map min minutes" />
         </div>
+        <div className="relative min-w-0 basis-full md:basis-auto">
+          <span aria-hidden="true" className="nm-mark-label"><i /><span>Highlight</span></span>
+          <select aria-label="Fantasy team to highlight" value={markedKey ?? ''} onChange={e => change({ marked: e.target.value === myTeam?.key ? null : e.target.value || null })} className="nm-field nm-mark-field appearance-none truncate pe-8">
+            {!myTeam && <option value="">No team</option>}
+            {myTeam && <optgroup label="My team"><option value={myTeam.key}>{myTeam.name}</option></optgroup>}
+            <optgroup label={myTeam ? 'Other teams' : 'Teams'}>
+              {teams.filter(t => t !== myTeam).map(({ key, name }) => <option key={key} value={key}>{name}</option>)}
+            </optgroup>
+          </select>
+          <FieldIcon className="right-3" d="M4 6l4 4 4-4" />
+        </div>
         {!phone && reset}
       </div>
 
@@ -184,7 +201,7 @@ export function NightScatterSection({ players, categories, reverseCategories, my
       ) : (
         <>
           <div className="px-3 py-3 md:px-5 md:py-4">
-            <NightMapTiles scatter={scatter} colored={colored} onShow={show} />
+            <NightMapTiles scatter={scatter} metric={metric} weights={weights} colored={colored} onShow={show} />
           </div>
           <div ref={chartBox} className="scroll-mt-20 scroll-mb-24">
             <NightStripChart
@@ -192,23 +209,25 @@ export function NightScatterSection({ players, categories, reverseCategories, my
               input={input}
               viewKey={`${date}|${metric}|${values}|${scope}|${team ?? ''}|${minMinutes}`}
               onToggle={togglePin}
-              label={`${rows.length} players by ${metricLabel(metric)} on one scale, best on top`}
+              label={`${rows.length} players by ${mapMetricLabel(metric, values)} on one scale, best on top`}
             >
               {phone ? search : <div className="flex items-center justify-between gap-3">{hint}{clearPins}</div>}
             </NightStripChart>
           </div>
-          <NightMapPins rows={pinned} metric={metric} onRemove={togglePin} />
+          <NightMapPins rows={pinned} metric={metric} weights={weights} onRemove={togglePin} />
           <footer className="flex flex-col gap-1 border-t border-gray-200 px-3 py-2 md:px-5 md:py-3 dark:border-gray-700">
             {phone && <p className="pt-1 text-[13px] text-gray-600 dark:text-gray-300">{about}</p>}
             {phone && <div className="flex min-h-11 items-center justify-between gap-2">{hint}{clearPins}</div>}
             <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-gray-600 dark:text-gray-300" aria-label="Legend">
               {colored && (
                 <>
-                  <LegendItem mark={<circle cx="7" cy="7" r="5" fill="var(--hot)" />}>{side('above')}</LegendItem>
-                  <LegendItem mark={<circle cx="7" cy="7" r="5" fill="var(--cold)" />}>{side('below')}</LegendItem>
+                  <LegendItem mark={<rect x="1" y="1" width="12" height="12" rx="3" fill="var(--hot)" />}>{side('above')}</LegendItem>
+                  <LegendItem mark={<rect x="1" y="1" width="12" height="12" rx="3" fill="var(--cold)" />}>{side('below')}</LegendItem>
                 </>
               )}
-              {myTeamId != null && <LegendItem mark={<rect x="1" y="5.5" width="12" height="3.5" rx="1.75" fill="var(--box)" />}>My team</LegendItem>}
+              {marked && (['started', 'bench'] as const).map(lineup => rows.some(d => d.marked && d.lineup === lineup) && (
+                <LegendItem key={lineup} mark={<><rect x="0" y="4" width="14" height="6" rx="3" fill="var(--nm-mark)" /><rect x="4.5" y="5" width="5" height="4" rx="2" fill={`var(--nm-${lineup})`} /></>}>{marked.name}: {lineup === 'started' ? 'started' : 'benched'}</LegendItem>
+              ))}
               <LegendItem mark={<circle cx="7" cy="7" r="3.5" fill="var(--neutral)" />}>Dot: no room for a face, zoom in</LegendItem>
             </ul>
           </footer>

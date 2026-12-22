@@ -3,7 +3,7 @@ import type { SlateLine, SlateValues } from '../../types/boxScore'
 import { orderCategories } from '../../utils/statOrder'
 import { CATEGORY_LABELS, type ScoreExplanation } from '../../utils/playerRankings'
 import { explainGameLine, slatePlayedSeconds, slateReferencePool } from '../boxScores/slateValues'
-import { fantasyLineupState, type FantasyLineupState } from '../boxScores/fantasyLineupMark'
+import { FANTASY_LINEUP_DOT_CLASS, fantasyLineupState, type FantasyLineupState } from '../boxScores/fantasyLineupMark'
 import { slateCategoryTotals, type SlateCategoryTotals } from '../boxScores/slateCategoryTotals'
 
 /** One fantasy category under a player's line: the stat, and its share of the Night Z. */
@@ -23,6 +23,13 @@ export interface NightStatCell {
 }
 
 export type NightLineup = FantasyLineupState | 'unknown'
+/** The light beside a player's fantasy team: did the team start him? */
+export const NIGHT_LINEUP: Record<NightLineup, { label: string; dot: string }> = {
+  started: { label: 'Started', dot: FANTASY_LINEUP_DOT_CLASS.started },
+  bench: { label: 'Benched', dot: FANTASY_LINEUP_DOT_CLASS.bench },
+  ir: { label: 'IR', dot: FANTASY_LINEUP_DOT_CLASS.ir },
+  unknown: { label: 'Lineup unknown', dot: 'border border-gray-400 dark:border-gray-500' },
+}
 
 export interface NightPlayer {
   line: SlateLine

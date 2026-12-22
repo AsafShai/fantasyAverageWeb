@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { metricLabel } from './nightScatter'
+import type { NightPlayerStatView } from './fantasyNight'
+import { mapMetricLabel } from './nightScatter'
 
 const scrollStyle = (): ScrollBehavior => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 
 /** The map's main control: one row of stats, with a fade and an arrow while more are off the edge. */
-export function NightMapStatPicker({ metrics, value, onChange }: { metrics: string[]; value: string; onChange: (metric: string) => void }) {
+export function NightMapStatPicker({ metrics, values, value, onChange }: { metrics: string[]; values: NightPlayerStatView; value: string; onChange: (metric: string) => void }) {
   const strip = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState({ left: false, right: false })
-  const count = metrics.length
+  const labels = metrics.map(m => mapMetricLabel(m, values)), row = labels.join()
 
   useEffect(() => {
     const el = strip.current
@@ -24,7 +25,7 @@ export function NightMapStatPicker({ metrics, value, onChange }: { metrics: stri
       el.removeEventListener('scroll', measure)
       resize?.disconnect()
     }
-  }, [count])
+  }, [row])
 
   // The picked stat stays in view with its neighbors showing. After the render, since the row may have just made room for the Z-scores switch.
   useEffect(() => {
@@ -35,8 +36,8 @@ export function NightMapStatPicker({ metrics, value, onChange }: { metrics: stri
   return (
     <div className="relative min-w-0 flex-1">
       <div ref={strip} role="group" aria-label="Stat" className={`nm-stats ${more.left ? 'nm-more-left' : ''} ${more.right ? 'nm-more-right' : ''}`}>
-        {metrics.map(m => (
-          <button key={m} type="button" aria-pressed={m === value} onClick={() => onChange(m)} className="nm-stat">{metricLabel(m)}</button>
+        {metrics.map((m, i) => (
+          <button key={m} type="button" aria-pressed={m === value} onClick={() => onChange(m)} className="nm-stat">{labels[i]}</button>
         ))}
       </div>
       {more.right && (

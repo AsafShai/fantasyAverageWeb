@@ -67,6 +67,13 @@ const PLAYER_WEIGHTS_NOTE = 'Night Z follows your Player Rankings category weigh
 const PLAYER_FILTERS = [
   { value: 'all', label: 'All' }, { value: 'rostered', label: 'Rostered' }, { value: 'starters', label: 'Started' }, { value: 'fa', label: 'FA' },
 ] as const
+const modeIcon = (d: string) => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0"><path d={d} /></svg>
+)
+const PLAYER_MODES = [
+  { value: 'table', label: 'Table', icon: modeIcon('M4 5h16v14H4zM4 10h16M4 14.5h16M10 10v9') },
+  { value: 'graph', label: 'Graph', icon: modeIcon('M4 4v16h16M9 15h.01M12 9h.01M15 13h.01M18 7h.01') },
+] as const
 const TEAM_PLAYER_FILTERS = [{ value: 'all', label: 'All players' }, { value: 'starters', label: 'Starters only' }] as const
 const DEFAULT_PLAYER_SORT: SortState = { key: 'nightZ', dir: 'desc' }
 const ALWAYS_SORTABLE = new Set(['rank', 'player', 'nightZ', 'ownership', 'minutes', 'usage'])
@@ -103,8 +110,10 @@ export default function FantasyNight() {
   const [playerSort, setPlayerSort] = useState<SortState>(DEFAULT_PLAYER_SORT)
   const [playerStatView, setPlayerStatView] = useState<NightPlayerStatView>('stats')
   const [playerMinMinutes, setPlayerMinMinutes] = useState(0)
+  const [playerMode, setPlayerMode] = usePersistedState<'table' | 'graph'>('fantasyNight.playerMode', 'table')
   const [mapSettings, setMapSettings] = useState(DEFAULT_NIGHT_MAP)
   const byPlayers = view === 'players'
+  const graph = byPlayers && playerMode === 'graph'
   const [startersOnly, setStartersOnly] = usePersistedState('fantasyNight.startersOnly', false)
   const [hiddenTeams, setHiddenTeams] = usePersistedState<string[]>('fantasyNight.hiddenTeams', [])
   // Off by default: while games are live, only finished games count.
@@ -214,8 +223,8 @@ export default function FantasyNight() {
 
   const summary = byPlayers ? (playerRows && playerRows.length > 0 && (
     <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-player-summary">
-      {gameCount} {gameCount === 1 ? 'game' : 'games'} · {shownPlayers.length}
-      {shownPlayers.length !== playerRows.length && ` of ${playerRows.length}`} {playerRows.length === 1 ? 'player' : 'players'}
+      {gameCount} {gameCount === 1 ? 'game' : 'games'} · {graph ? playerRows.length : shownPlayers.length}
+      {!graph && shownPlayers.length !== playerRows.length && ` of ${playerRows.length}`} {playerRows.length === 1 ? 'player' : 'players'}
       {liveNow && ' · includes live games'}
     </p>
   )) : night && night.playerCount > 0 && games && games.length > 0 ? (
@@ -280,8 +289,9 @@ export default function FantasyNight() {
 
   const switchClass = mobileRedesign ? 'mr-nba-grow-0' : 'mr-fit'
   const viewTabs = <FantasyNightViewTabs id={viewId} view={view} onChange={setView} />
-  const playersShownSwitch = byPlayers ? (
-    <Segmented label="Players shown" options={PLAYER_FILTERS} value={playerFilter} onChange={setPlayerFilter} className={switchClass} />
+  const viewControl = byPlayers ? (
+    // What to look at, up by the tabs; who is in it is a filter, down with the table's or the graph's own.
+    <Segmented label="Show players as" options={PLAYER_MODES} value={playerMode} onChange={setPlayerMode} className={switchClass} />
   ) : (
     <Segmented
       label="Players shown"
@@ -312,7 +322,7 @@ export default function FantasyNight() {
         {playerRows.some(row => row.ownership === 'unknown') && (
           <p className="mb-2 text-sm text-gray-500 dark:text-gray-400">Fantasy rosters are unavailable for this date.</p>
         )}
-        <FantasyNightPlayersTable
+        {!graph ? <FantasyNightPlayersTable
           rows={shownPlayers}
           categories={playerCategories}
           sort={displayedSort}
@@ -324,14 +334,15 @@ export default function FantasyNight() {
           onStatViewChange={setPlayerStatView}
           minMinutes={playerMinMinutes}
           onMinMinutesChange={setPlayerMinMinutes}
-        />
-        {playerRows.length > 0 && (
+          filter={<Segmented label="Players shown" options={PLAYER_FILTERS} value={playerFilter} onChange={setPlayerFilter} size={mobileRedesign ? 'md' : 'sm'} className={mobileRedesign ? '' : 'mr-fit'} />}
+        /> : playerRows.length === 0 ? <div className={EMPTY_BOX}>No players have logged playing time yet.</div> : (
           <NightScatterSection
             players={playerRows}
             categories={playerCategories}
             reverseCategories={slateValues?.reverse_categories ?? NO_CATEGORIES}
             myTeamId={myTeamId}
             date={date}
+            weights={pageWeights}
             settings={mapSettings}
             onSettingsChange={setMapSettings}
           />
@@ -433,7 +444,7 @@ export default function FantasyNight() {
         onHome={() => goTo(homeNight)}
         byPlayers={byPlayers}
         viewSwitch={viewTabs}
-        playersShownSwitch={playersShownSwitch}
+        playersShownSwitch={viewControl}
         teamOptions={teamOptions}
         hiddenTeams={hiddenTeams}
         onHiddenTeams={setHiddenTeams}
@@ -464,7 +475,7 @@ export default function FantasyNight() {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         {viewTabs}
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
-          {playersShownSwitch}
+          {viewControl}
           {!byPlayers && (
             <>
               <TeamFilterMenu options={teamOptions} hidden={hiddenTeams} onChange={setHiddenTeams} myTeamId={myTeamId} />
