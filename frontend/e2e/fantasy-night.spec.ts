@@ -116,8 +116,7 @@ const teamCards = (page: Page) => page.getByTestId('night-team')
 
 async function setStartersOnly(page: Page, on: boolean) {
   const name = on ? 'Starters only' : 'All players'
-  if (isMobile(page)) await page.getByRole('radio', { name }).click()
-  else await page.getByRole('button', { name }).click()
+  await page.getByRole('radiogroup', { name: 'Players shown' }).getByRole('radio', { name }).click()
 }
 
 async function openAll(page: Page) {
@@ -136,8 +135,20 @@ test('player view shows all slate lines in a sortable table with independent ros
   const mode = page.getByRole('tablist', { name: 'Fantasy Night view' })
   const teamsTab = mode.getByRole('tab', { name: 'By fantasy team' })
   const playersTab = mode.getByRole('tab', { name: 'By players' })
+  const filters = page.getByRole('radiogroup', { name: 'Players shown' })
   await expect(teamsTab).toHaveAttribute('aria-selected', 'true')
   await expect(teamCards(page)).toHaveCount(2)
+  await expect(filters.getByRole('radio')).toHaveText(['All players', 'Starters only'])
+  await expect(filters.getByRole('radio', { name: 'All players' })).toBeChecked()
+  if (!isMobile(page)) {
+    const controls = await Promise.all([
+      mode.boundingBox(), filters.boundingBox(),
+      page.getByRole('button', { name: 'Fantasy teams: All teams' }).boundingBox(),
+      page.getByRole('button', { name: 'Share', exact: true }).boundingBox(),
+    ])
+    const centers = controls.map(box => box!.y + box!.height / 2)
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2)
+  }
   await untickTeam(page, 'Second Team')
   await teamsTab.press('ArrowRight')
   await expect(playersTab).toBeFocused()
@@ -150,7 +161,6 @@ test('player view shows all slate lines in a sortable table with independent ros
   const headers = table.getByRole('columnheader')
   const names = table.getByRole('rowheader').getByRole('link')
   const ranks = table.locator('tbody tr > :first-child')
-  const filters = page.getByRole('radiogroup', { name: 'Players shown' })
   await expect(filters.getByRole('radio')).toHaveText(['All', 'Rostered', 'Started', 'FA'])
   await expect(filters.getByRole('radio', { name: 'All' })).toBeChecked()
   await expect(headers).toHaveText(['Rank', 'Player', 'Night Z ▼', 'Fantasy team', 'MIN', 'USG%', ...CATEGORIES])
@@ -221,14 +231,17 @@ test('player view shows all slate lines in a sortable table with independent ros
   await expect(teamCards(page).first()).toHaveAccessibleName('Fantasy One, rank 2')
 })
 
-test('player view keeps the heatmap and opens the weighted Night Z breakdown from each player’s score', async ({ page }) => {
+test('player view switches between stats and category Z-scores while keeping the heatmap and Night Z breakdown', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 1.5, AST: 0 }))
   })
   await page.goto(url(page))
   const mode = page.getByRole('tablist', { name: 'Fantasy Night view' })
   await mode.getByRole('tab', { name: 'By players' }).click()
-  await expect(page.getByRole('switch', { name: 'Show Z-scores' })).toHaveCount(0)
+  const values = page.getByRole('radiogroup', { name: 'Category values' })
+  const statsView = values.getByRole('radio', { name: 'Stats', exact: true })
+  const zView = values.getByRole('radio', { name: 'Z-scores' })
+  await expect(statsView).toBeChecked()
   const table = page.getByRole('table', { name: 'Fantasy Night player stats' })
   const row = (name: string) => table.getByRole('row', { name: new RegExp(name) })
   const ace = row('Ace Starter')
@@ -245,6 +258,17 @@ test('player view keeps the heatmap and opens the weighted Night Z breakdown fro
   await expect(fg).toHaveAccessibleName('60% 12-20')
   await expectNoHorizontalScroll(page)
 
+  await zView.click()
+  await expect(zView).toBeChecked()
+  const aceZPoints = ace.getByRole('cell', { name: '+3.00', exact: true })
+  await expect(aceZPoints).toHaveAttribute('style', /var\(--mr-up\) 28%/)
+  await expect(ace.getByRole('cell', { name: /12-20|60%/ })).toHaveCount(0)
+  const ftCol = await table.getByRole('columnheader', { name: 'FT%', exact: true }).evaluate(el => (el as HTMLTableCellElement).cellIndex)
+  await expect(ace.locator(':scope > *').nth(ftCol)).toHaveText('—')
+  await expect(ace.getByRole('cell', { name: '31.5%', exact: true })).toBeVisible()
+  await expect(table.getByRole('columnheader', { name: 'Night Z' })).toHaveAttribute('aria-sort', 'descending')
+  await expectNoHorizontalScroll(page)
+
   const score = ace.getByRole('button', { name: /Ace Starter z-score .*show breakdown/ })
   await score.click()
   const breakdown = page.getByRole('dialog', { name: 'Ace Starter' })
@@ -258,7 +282,11 @@ test('player view keeps the heatmap and opens the weighted Night Z breakdown fro
   await expect(breakdown.getByRole('listitem').filter({ hasText: /^FG%/ })).toContainText('60.0% · 12-20')
   await page.keyboard.press('Escape')
   await expect(breakdown).not.toBeVisible()
+  await statsView.click()
   await expect(points).toHaveAttribute('style', /var\(--mr-up\) 28%/)
+  await expect(fg).toHaveAccessibleName('60% 12-20')
+  await mode.getByRole('tab', { name: 'By fantasy team' }).click()
+  await expect(values).toHaveCount(0)
 })
 
 test('ranks last night by starters, keeps the bench apart, lists the teams that sat out', async ({ page }) => {
@@ -588,8 +616,36 @@ test('while a game is live, only finished games count until the switch says othe
   await expect(players.getByRole('row', { name: /Live Wire/ }).getByText('Live', { exact: true })).toBeVisible()
   await expect(players.getByRole('row', { name: /Brief Appearance/ }).getByText('0:01', { exact: true })).toBeVisible()
   await expect(players.getByRole('row', { name: /Did Not Play/ })).toHaveCount(0)
+  const minimum = page.getByRole('spinbutton', { name: 'Minimum minutes' })
+  const increase = page.getByRole('button', { name: 'Increase minimum minutes' })
+  const decrease = page.getByRole('button', { name: 'Decrease minimum minutes' })
+  await expect(minimum).toHaveValue('0')
+  await expect(decrease).toBeDisabled()
+  await minimum.fill('29')
+  await increase.click()
+  await expect(minimum).toHaveValue('30')
+  await expect(players.getByRole('rowheader')).toHaveCount(6)
+  await expect(players.getByRole('row', { name: /Brief Appearance/ })).toHaveCount(0)
+  await expect(page.getByTestId('night-player-summary')).toContainText('6 of 7 players')
+  const filters = page.getByRole('radiogroup', { name: 'Players shown' })
+  await filters.getByRole('radio', { name: 'FA', exact: true }).click()
+  await expect(players.getByRole('rowheader').getByRole('link')).toHaveText(['Free Agent'])
+  await increase.click()
+  await expect(minimum).toHaveValue('31')
+  await expect(players).toContainText('No players match the selected filters.')
+  await decrease.click()
+  await expect(minimum).toHaveValue('30')
+  await expect(players.getByRole('rowheader').getByRole('link')).toHaveText(['Free Agent'])
+  await filters.getByRole('radio', { name: 'All', exact: true }).click()
+  await minimum.fill('')
+  await expect(players.getByRole('rowheader')).toHaveCount(7)
+  await minimum.press('Enter')
+  await expect(minimum).toHaveValue('0')
+  await expect(decrease).toBeDisabled()
+  await expectNoHorizontalScroll(page)
   await expect(toggle).toHaveCount(0)
   await mode.getByRole('tab', { name: 'By fantasy team' }).click()
+  await expect(minimum).toHaveCount(0)
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
 
   // On: Live Wire counts in his team's starters, marked live.

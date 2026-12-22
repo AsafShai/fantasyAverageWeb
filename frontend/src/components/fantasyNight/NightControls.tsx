@@ -103,26 +103,6 @@ export function TeamFilterMenu({ options, hidden, onChange, myTeamId }: TeamFilt
   )
 }
 
-/** All players / Starters only: the second hides every bench tile. */
-export function StartersOnlySwitch({ on, onChange }: { on: boolean; onChange: (next: boolean) => void }) {
-  const idle = 'rounded-full px-3 py-1.5 text-sm font-semibold text-gray-500 transition-colors hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:text-gray-400 dark:hover:text-gray-100'
-  const picked = 'rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-gray-900 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:bg-gray-700 dark:text-white'
-  return (
-    <div
-      role="group"
-      aria-label="Players shown"
-      className="inline-flex w-fit max-w-full rounded-full bg-gray-100 p-1 ring-1 ring-gray-200 dark:bg-gray-800/80 dark:ring-gray-700"
-    >
-      <button type="button" aria-pressed={!on} onClick={() => onChange(false)} className={!on ? picked : idle}>
-        All players
-      </button>
-      <button type="button" aria-pressed={on} onClick={() => onChange(true)} className={on ? picked : idle}>
-        Starters only
-      </button>
-    </div>
-  )
-}
-
 /**
  * Shown only while games are live: whether the night counts them. Off, only
  * finished games count, so no team is measured on half a game. It sticks under
