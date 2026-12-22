@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useId, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import ErrorMessage from '../components/ErrorMessage'
@@ -6,6 +6,7 @@ import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeigh
 import LoadingSpinner from '../components/LoadingSpinner'
 import { FantasyNightPlayersTable } from '../components/fantasyNight/FantasyNightPlayersTable'
 import { FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
+import { FantasyNightViewTabs, type FantasyNightView } from '../components/fantasyNight/FantasyNightViewTabs'
 import { NightListHead, NightLiveBar, StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
 import { buildFantasyNight, buildNightPlayerRows, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, sortNightPlayerRows, visibleTeams, withPlayersInProgress, type NightPlayerFilter, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
 import { FantasyNightPoster } from '../components/share/FantasyNightShareCard'
@@ -61,9 +62,8 @@ const NO_CATEGORIES: string[] = []
 
 const WEIGHTS_NOTE = 'Same sliders as Player Rankings, saved together. Night Z, the starters’ averages and the ranks on this page follow them; each stat keeps its own Z. Set a category to 0 to punt it. The share image stays on equal weights.'
 const PLAYER_WEIGHTS_NOTE = 'Night Z follows your Player Rankings category weights. Set a category to 0 to punt it; the box score stats don’t change.'
-const NIGHT_VIEWS = [{ value: 'team', label: 'By fantasy team' }, { value: 'players', label: 'By players' }] as const
 const PLAYER_FILTERS = [
-  { value: 'all', label: 'All' }, { value: 'rostered', label: 'Rostered' }, { value: 'starters', label: 'Started' },
+  { value: 'all', label: 'All' }, { value: 'rostered', label: 'Rostered' }, { value: 'starters', label: 'Started' }, { value: 'fa', label: 'FA' },
 ] as const
 const DEFAULT_PLAYER_SORT: SortState = { key: 'nightZ', dir: 'desc' }
 const ALWAYS_SORTABLE = new Set(['rank', 'player', 'nightZ', 'ownership', 'minutes', 'usage'])
@@ -94,10 +94,10 @@ export default function FantasyNight() {
   const label = formatNightLabel(date)
   const { myTeamId } = useMyTeam()
   const mobileRedesign = useMobileRedesign()
-  const [view, setView] = useState<'team' | 'players'>('team')
+  const viewId = useId()
+  const [view, setView] = useState<FantasyNightView>('team')
   const [playerFilter, setPlayerFilter] = useState<NightPlayerFilter>('all')
   const [playerSort, setPlayerSort] = useState<SortState>(DEFAULT_PLAYER_SORT)
-  const [showPlayerStatZ, setShowPlayerStatZ] = useState(false)
   const byPlayers = view === 'players'
   const [startersOnly, setStartersOnly] = usePersistedState('fantasyNight.startersOnly', false)
   const [hiddenTeams, setHiddenTeams] = usePersistedState<string[]>('fantasyNight.hiddenTeams', [])
@@ -269,7 +269,7 @@ export default function FantasyNight() {
   ) : null)
 
   const switchClass = mobileRedesign ? 'mr-nba-grow-0' : 'mr-fit'
-  const viewSwitch = <Segmented label="Fantasy Night view" options={NIGHT_VIEWS} value={view} onChange={setView} className={switchClass} />
+  const viewTabs = <FantasyNightViewTabs id={viewId} view={view} onChange={setView} />
   const playerFilterSwitch = byPlayers && (
     <Segmented label="Players shown" options={PLAYER_FILTERS} value={playerFilter} onChange={setPlayerFilter} className={switchClass} />
   )
@@ -301,8 +301,7 @@ export default function FantasyNight() {
           onSortChange={setPlayerSort}
           myTeamId={myTeamId}
           empty={playerRows.length ? 'No players match this filter.' : 'No players have logged playing time yet.'}
-          showZ={showPlayerStatZ}
-          onShowZChange={setShowPlayerStatZ}
+          weights={pageWeights}
         />
       </>
     )
@@ -372,6 +371,20 @@ export default function FantasyNight() {
     )
   }
 
+  const viewPanels = (['team', 'players'] as const).map(option => (
+    <div
+      key={option}
+      role="tabpanel"
+      id={`${viewId}-panel-${option}`}
+      aria-labelledby={`${viewId}-tab-${option}`}
+      hidden={view !== option}
+      tabIndex={view === option ? 0 : undefined}
+      className="min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+    >
+      {view === option ? body : null}
+    </div>
+  ))
+
   if (mobileRedesign) {
     return (
       <MobileFantasyNight
@@ -386,7 +399,7 @@ export default function FantasyNight() {
         onGoTo={goTo}
         onHome={() => goTo(homeNight)}
         byPlayers={byPlayers}
-        viewSwitch={viewSwitch}
+        viewSwitch={viewTabs}
         playerFilterSwitch={playerFilterSwitch}
         startersOnly={startersOnly}
         onStartersOnly={setStartersOnly}
@@ -399,7 +412,7 @@ export default function FantasyNight() {
         liveBar={liveBar('top-[calc(var(--mr-hdr-h)+6px)]')}
         weights={weightsPanel}
         ledeWeights={ledeWeights}
-        body={body}
+        body={viewPanels}
       />
     )
   }
@@ -426,8 +439,8 @@ export default function FantasyNight() {
         )}
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {viewSwitch}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        {viewTabs}
         {playerFilterSwitch}
       </div>
       <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2">
@@ -452,7 +465,7 @@ export default function FantasyNight() {
       {liveBar('top-[64px] mb-4')}
       {weightsPanel && <div className="mb-4">{weightsPanel}</div>}
 
-      {body}
+      {viewPanels}
     </div>
   )
 }

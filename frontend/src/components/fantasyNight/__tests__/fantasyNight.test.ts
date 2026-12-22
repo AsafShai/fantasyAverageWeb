@@ -15,6 +15,7 @@ import {
   teamFilterLabel,
   toggleHiddenTeam,
   visibleTeams,
+  type NightPlayerFilter,
 } from '../fantasyNight'
 import type { Player, Team } from '../../../types/api'
 import type { SlateLine, SlateValues } from '../../../types/boxScore'
@@ -80,13 +81,16 @@ describe('Fantasy Night player rows', () => {
     const rows = buildNightPlayerRows(values, SEASON, TEAMS, weights)
     expect(rows.map(({ line: row }) => row.player_id)).toEqual(['starter', 'bench', 'fa'])
     expect(rows[0].z).toBe(buildFantasyNight(values, SEASON, TEAMS, weights).teams[0].starters[0].z)
+    expect(rows[0].explanation?.categories[0].z).toBeCloseTo(3)
+    expect(rows[0].z).toBeCloseTo(4.5)
     expect(rows[1]).toMatchObject({ seconds: 1, lineup: 'bench', fantasyTeam: { name: 'Team Two' } })
     expect(rows[2]).toMatchObject({ ownership: 'fa', usage: 19.5, line: { game_status: 'live' } })
-    const sorted = (filter: 'all' | 'rostered' | 'starters') =>
+    const sorted = (filter: NightPlayerFilter) =>
       sortNightPlayerRows(rows, filter, { key: 'nightZ', dir: 'desc' }).map(row => row.line.player_id)
     expect(sorted('all')).toEqual(['starter', 'fa', 'bench'])
     expect(sorted('rostered')).toEqual(['starter', 'bench'])
     expect(sorted('starters')).toEqual(['starter'])
+    expect(sorted('fa')).toEqual(['fa'])
   })
 
   it('sorts unrounded percentages and keeps missing values last in both directions', () => {
@@ -110,6 +114,7 @@ describe('Fantasy Night player rows', () => {
     const rows = buildNightPlayerRows(values, SEASON, TEAMS)
     expect(rows[0]).toMatchObject({ ownership: 'unknown', fantasyTeam: null })
     expect(sortNightPlayerRows(rows, 'rostered', { key: 'nightZ', dir: 'desc' })).toEqual([])
+    expect(sortNightPlayerRows(rows, 'fa', { key: 'nightZ', dir: 'desc' })).toEqual([])
   })
 })
 
