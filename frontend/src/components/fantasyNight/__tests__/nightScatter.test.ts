@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import { buildNightPlayerRows } from '../fantasyNight'
+import { buildNightScatter, nightLine, NIGHT_Z, type NightScatterFilters } from '../nightScatter'
+import type { Player, Team } from '../../../types/api'
+import type { SlateLine, SlateValues } from '../../../types/boxScore'
+
+const seasonPlayer = (i: number): Player => ({
+  player_name: `s${i}`, pro_team: 'LAL', positions: ['G'], team_id: 0, status: 'FREEAGENT',
+  stats: { pts: i % 2 ? 200 : 100, reb: 0, ast: 0, stl: 0, blk: 0, fgm: i % 2 ? 60 : 40, fga: 100, ftm: 0, fta: 0, fg_percentage: 0, ft_percentage: 0,
+    three_pm: 0, minutes: 300, gp: 10, stats: { PTS: i % 2 ? 200 : 100 } },
+})
+const SEASON = Array.from({ length: 100 }, (_, i) => seasonPlayer(i))
+const TEAMS: Team[] = [{ team_id: 1, team_name: 'Team One', abbrev: 'ONE' }, { team_id: 2, team_name: 'Team Two', abbrev: 'TWO' }]
+
+function line(id: string, minutes: number, pts: number, fg: string, team: string | null, started: boolean | null = true): SlateLine {
+  return {
+    player_id: id, name: `Player ${id}`, position: 'G', team_abbr: 'LAL', team_logo: '', opponent_abbr: 'UTAH', is_home: true, game_id: '1',
+    game_status: 'final', min: String(minutes), pts: '', reb: '', ast: '', stl: '', blk: '', tov: '', fg, fg3: '', ft: '',
+    stats: { MIN: minutes, PTS: pts }, fantasy_team: team, fantasy_team_name: team && `Team ${team}`,
+    lineup_slot: started ? 'PG' : 'BE', started: team ? started : null,
+  }
+}
+const slate: SlateValues = {
+  date: '2026-12-02', complete: true, games_counted: 1, categories: ['FG%', 'PTS'], reverse_categories: [],
+  players: [
+    line('a', 30, 30, '10-20', 'ONE'),
+    line('b', 12, 10, '0-0', 'ONE', false),
+    line('c', 25, 10, '4-10', 'TWO'),
+    line('d', 8, 22, '9-12', null),
+  ],
+}
+const players = buildNightPlayerRows(slate, SEASON, TEAMS)
+const ALL: NightScatterFilters = { scope: 'all', minMinutes: 0 }
+const ids = (filters: NightScatterFilters, metric = NIGHT_Z) =>
+  buildNightScatter(players, metric, 'z', filters, null).rows.map(d => d.row.line.player_id).sort()
+
+describe('buildNightScatter', () => {
+  it('puts every player on the axis at his Night Z, best first', () => {
+    const { rows, axis } = buildNightScatter(players, NIGHT_Z, 'z', ALL, 1)
+    expect(rows).toHaveLength(4)
+    for (const d of rows) {
+      expect(d.value).toBe(d.row.z)
+      expect(d.value).toBeGreaterThan(axis.lo)
+      expect(d.value).toBeLessThan(axis.hi)
+    }
+    expect(rows.map(d => d.value)).toEqual([...rows.map(d => d.value)].sort((a, b) => b - a))
+    expect(rows.filter(d => d.mine).map(d => d.row.line.player_id).sort()).toEqual(['a', 'b'])
+  })
+
+  it('centers z-scores on 0, but not box score numbers', () => {
+    for (const metric of [NIGHT_Z, 'PTS']) {
+      const { axis } = buildNightScatter(players, metric, 'z', ALL, null)
+      expect(axis.zero).toBe(true)
+      expect(axis.lo).toBeCloseTo(-axis.hi)
+    }
+    const { axis, average, format } = buildNightScatter(players, 'PTS', 'stats', ALL, null)
+    expect(axis.zero).toBe(false)
+    expect(format(average)).toBe('18')
+  })
+
+  it('averages only the players the filters let through', () => {
+    expect(buildNightScatter(players, 'PTS', 'stats', { scope: 'started', minMinutes: 0 }, null).average).toBe(20)
+  })
+
+  it('puts the lowest number on top where low is best, but not its z-score', () => {
+    const low = (values: 'stats' | 'z') => buildNightScatter(players, 'PTS', values, ALL, null, ['PTS'])
+    expect(low('stats').axis.flip).toBe(true)
+    expect(low('stats').rows[0].value).toBe(10)
+    expect(low('z').axis.flip).toBe(false)
+  })
+
+  it('narrows to a roster group, one fantasy team or a minutes floor', () => {
+    const team = players[0].fantasyTeam!.key
+    expect(ids({ scope: 'rostered', minMinutes: 0 })).toEqual(['a', 'b', 'c'])
+    expect(ids({ scope: 'started', minMinutes: 0 })).toEqual(['a', 'c'])
+    expect(ids({ scope: 'fa', minMinutes: 0 })).toEqual(['d'])
+    expect(ids({ scope: 'all', team, minMinutes: 0 })).toEqual(['a', 'b'])
+    // The levels combine.
+    expect(ids({ scope: 'started', team, minMinutes: 0 })).toEqual(['a'])
+    expect(ids({ scope: 'all', team, minMinutes: 20 })).toEqual(['a'])
+    expect(ids({ scope: 'all', minMinutes: 25 })).toEqual(['a', 'c'])
+    expect(buildNightScatter(players, NIGHT_Z, 'z', { scope: 'all', minMinutes: 60 }, null).rows).toEqual([])
+  })
+
+  it('shows box score numbers or z-scores for a category, and shares a rank between equal values', () => {
+    const stats = buildNightScatter(players, 'PTS', 'stats', ALL, null)
+    expect(stats.rows.map(d => [d.value, d.rank])).toEqual([[30, 1], [22, 2], [10, 3], [10, 3]])
+    expect(stats.average).toBe(18)
+    const z = buildNightScatter(players, 'PTS', 'z', ALL, null)
+    expect(z.rows[0].value).toBeCloseTo(3)
+    expect(z.format(z.rows[0].value)).toBe('+3.00')
+  })
+
+  it('leaves out a percentage without attempts', () => {
+    const { rows, format } = buildNightScatter(players, 'FG%', 'stats', ALL, null)
+    expect(rows.map(d => d.row.line.player_id)).toEqual(['d', 'a', 'c'])
+    expect(format(rows[0].value)).toBe('75.0%')
+  })
+
+  it('does not color minutes, which are volume', () => {
+    const { rows, format } = buildNightScatter(players, 'minutes', 'stats', ALL, null)
+    expect(rows.every(d => d.z === 0)).toBe(true)
+    expect(format(rows[0].value)).toBe('30:00')
+  })
+
+  it('counts who has no such stat, only among those the filters let through', () => {
+    expect(buildNightScatter(players, 'FG%', 'stats', ALL, null).missing).toBe(1)
+    expect(buildNightScatter(players, 'FG%', 'stats', { scope: 'all', minMinutes: 20 }, null).missing).toBe(0)
+    expect(buildNightScatter(players, 'PTS', 'stats', ALL, null).missing).toBe(0)
+  })
+
+  it('writes a line with makes and attempts and without what he did not do', () => {
+    const lineOf = (id: string) => nightLine(players.find(row => row.line.player_id === id)!)
+    expect(lineOf('a')).toBe('10-20 FG · 30 PTS')
+    expect(lineOf('b')).toBe('10 PTS')
+  })
+})

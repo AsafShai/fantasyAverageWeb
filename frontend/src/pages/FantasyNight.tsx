@@ -7,6 +7,8 @@ import LoadingSpinner from '../components/LoadingSpinner'
 import { FantasyNightPlayersTable } from '../components/fantasyNight/FantasyNightPlayersTable'
 import { FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
 import { FantasyNightViewTabs, type FantasyNightView } from '../components/fantasyNight/FantasyNightViewTabs'
+import { NightScatterSection } from '../components/fantasyNight/NightScatterSection'
+import { DEFAULT_NIGHT_MAP } from '../components/fantasyNight/nightScatter'
 import { NightListHead, NightLiveBar, TeamFilterMenu } from '../components/fantasyNight/NightControls'
 import { buildFantasyNight, buildNightPlayerRows, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, sortNightPlayerRows, visibleTeams, withPlayersInProgress, type NightPlayerFilter, type NightPlayerStatView, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
 import { FantasyNightPoster } from '../components/share/FantasyNightShareCard'
@@ -101,6 +103,7 @@ export default function FantasyNight() {
   const [playerSort, setPlayerSort] = useState<SortState>(DEFAULT_PLAYER_SORT)
   const [playerStatView, setPlayerStatView] = useState<NightPlayerStatView>('stats')
   const [playerMinMinutes, setPlayerMinMinutes] = useState(0)
+  const [mapSettings, setMapSettings] = useState(DEFAULT_NIGHT_MAP)
   const byPlayers = view === 'players'
   const [startersOnly, setStartersOnly] = usePersistedState('fantasyNight.startersOnly', false)
   const [hiddenTeams, setHiddenTeams] = usePersistedState<string[]>('fantasyNight.hiddenTeams', [])
@@ -322,6 +325,17 @@ export default function FantasyNight() {
           minMinutes={playerMinMinutes}
           onMinMinutesChange={setPlayerMinMinutes}
         />
+        {playerRows.length > 0 && (
+          <NightScatterSection
+            players={playerRows}
+            categories={playerCategories}
+            reverseCategories={slateValues?.reverse_categories ?? NO_CATEGORIES}
+            myTeamId={myTeamId}
+            date={date}
+            settings={mapSettings}
+            onSettingsChange={setMapSettings}
+          />
+        )}
       </>
     )
   } else if (!night) {

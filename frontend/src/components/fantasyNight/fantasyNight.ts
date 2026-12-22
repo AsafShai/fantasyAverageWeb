@@ -274,6 +274,17 @@ export function buildNightPlayerRows(values: SlateValues, seasonPlayers: Player[
   })
 }
 
+/** A category's box score number; null for a percentage without attempts. */
+export function playerStatNumber(row: NightPlayerRow, category: string): number | null {
+  const source = PERCENT_SOURCE[category]
+  if (source) {
+    const [made, attempts] = madeAttempts(row.line[source])
+    return attempts > 0 ? made / attempts : null
+  }
+  const value = row.line.stats[category]
+  return Number.isFinite(value) ? value : null
+}
+
 function playerSortValue(row: RankedNightPlayerRow, key: string, statView: NightPlayerStatView): string | number | null {
   switch (key) {
     case 'rank': return row.rank
@@ -282,16 +293,7 @@ function playerSortValue(row: RankedNightPlayerRow, key: string, statView: Night
     case 'ownership': return row.fantasyTeam?.name ?? (row.ownership === 'fa' ? 'FA' : null)
     case 'minutes': return row.seconds
     case 'usage': return row.usage
-    default: {
-      if (statView === 'z') return nightPlayerStatZ(row, row.stats.find(stat => stat.category === key))
-      const source = PERCENT_SOURCE[key]
-      if (source) {
-        const [made, attempts] = madeAttempts(row.line[source])
-        return attempts > 0 ? made / attempts : null
-      }
-      const value = row.line.stats[key]
-      return Number.isFinite(value) ? value : null
-    }
+    default: return statView === 'z' ? nightPlayerStatZ(row, row.stats.find(stat => stat.category === key)) : playerStatNumber(row, key)
   }
 }
 

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { CATEGORY_LABELS } from '../../utils/playerRankings'
 import { FANTASY_LINEUP_DOT_CLASS } from '../boxScores/fantasyLineupMark'
 import { PlayerZBreakdownButton } from '../boxScores/ZScoreBreakdown'
@@ -7,6 +6,7 @@ import { DataTable, type Column, type SortState } from '../../mobile/ui/DataTabl
 import { Segmented } from '../../mobile/ui/Segmented'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
+import { MinimumMinutesInput } from './MinimumMinutesInput'
 import { formatCategoryZ, formatNightZ, nightPlayerStatValue, nightPlayerStatZ, type NightLineup, type NightPlayerRow, type NightPlayerStatView, type NightWeights, type RankedNightPlayerRow } from './fantasyNight'
 
 const STAT_VIEWS = [{ value: 'stats', label: 'Stats' }, { value: 'z', label: 'Z-scores' }] as const
@@ -64,44 +64,6 @@ function minutesCell(seconds: number) {
   const minutes = Math.floor(total / 60)
   const rest = total % 60
   return rest ? `${minutes}:${String(rest).padStart(2, '0')}` : String(minutes)
-}
-
-function MinimumMinutesInput({ value, onChange }: { value: number; onChange: (minutes: number) => void }) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const step = (amount: number) => {
-    setDraft(null)
-    onChange(Math.max(0, value + amount))
-  }
-  const stepButton = 'grid min-h-9 w-8 place-items-center rounded-lg text-base font-semibold leading-none text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500 disabled:text-gray-400 disabled:hover:bg-transparent dark:text-gray-200 dark:hover:bg-gray-800 dark:disabled:text-gray-600 dark:disabled:hover:bg-transparent'
-  return (
-    <div className={`inline-flex items-center gap-1 rounded-[11px] border ps-2 text-xs font-medium ${
-      value > 0
-        ? 'border-blue-300 bg-blue-50/60 text-blue-700 dark:border-blue-700 dark:bg-blue-950/30 dark:text-blue-300'
-        : 'border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300'
-    }`}>
-      <span className="whitespace-nowrap" aria-hidden="true">Min minutes</span>
-      <div className="flex items-center">
-        <button type="button" className={stepButton} aria-label="Decrease minimum minutes" disabled={value === 0} onClick={() => step(-1)}>−</button>
-        <input
-          type="number"
-          inputMode="numeric"
-          min={0}
-          step={1}
-          aria-label="Minimum minutes"
-          value={draft ?? value}
-          onChange={event => {
-            const { value: text, valueAsNumber } = event.currentTarget
-            setDraft(text)
-            onChange(Number.isFinite(valueAsNumber) ? Math.max(0, Math.trunc(valueAsNumber)) : 0)
-          }}
-          onBlur={() => setDraft(null)}
-          onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }}
-          className="h-7 w-9 rounded-md border border-gray-200 bg-white text-center text-base font-semibold text-gray-900 tabular-nums [appearance:textfield] focus-visible:outline-2 focus-visible:outline-blue-500 sm:text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-        />
-        <button type="button" className={stepButton} aria-label="Increase minimum minutes" onClick={() => step(1)}>+</button>
-      </div>
-    </div>
-  )
 }
 
 export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange, myTeamId, empty, weights, statView, onStatViewChange, minMinutes, onMinMinutesChange }: {
