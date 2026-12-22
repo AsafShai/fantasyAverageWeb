@@ -79,6 +79,7 @@ export interface NightTeamRef {
 }
 
 export type NightPlayerFilter = 'all' | 'rostered' | 'starters' | 'fa'
+export type NightPlayerStatView = 'stats' | 'z'
 
 export interface NightPlayerRow extends NightPlayer {
   /** Unweighted category breakdown; the row's Night Z applies the saved weights. */
@@ -90,6 +91,17 @@ export interface NightPlayerRow extends NightPlayer {
 }
 
 export type RankedNightPlayerRow = NightPlayerRow & { rank: number }
+
+export function nightPlayerStatValue(row: NightPlayerRow, stat: NightStatCell | undefined) {
+  if (!stat || (!stat.category.endsWith('%') && !Number.isFinite(row.line.stats[stat.category]))) return '—'
+  return stat.value
+}
+
+/** Unweighted Z used for the heatmap, value display, and category sorting. */
+export function nightPlayerStatZ(row: NightPlayerRow, stat: NightStatCell | undefined) {
+  const z = stat?.z
+  return z != null && Number.isFinite(z) && nightPlayerStatValue(row, stat) !== '—' ? z : null
+}
 
 export interface FantasyNightBoard {
   /** Ranked teams first, then teams whose only players sat on the bench. */
@@ -262,7 +274,7 @@ export function buildNightPlayerRows(values: SlateValues, seasonPlayers: Player[
   })
 }
 
-function playerSortValue(row: RankedNightPlayerRow, key: string): string | number | null {
+function playerSortValue(row: RankedNightPlayerRow, key: string, statView: NightPlayerStatView): string | number | null {
   switch (key) {
     case 'rank': return row.rank
     case 'player': return row.line.name
@@ -271,6 +283,7 @@ function playerSortValue(row: RankedNightPlayerRow, key: string): string | numbe
     case 'minutes': return row.seconds
     case 'usage': return row.usage
     default: {
+      if (statView === 'z') return nightPlayerStatZ(row, row.stats.find(stat => stat.category === key))
       const source = PERCENT_SOURCE[key]
       if (source) {
         const [made, attempts] = madeAttempts(row.line[source])
@@ -282,7 +295,8 @@ function playerSortValue(row: RankedNightPlayerRow, key: string): string | numbe
   }
 }
 
-export function sortNightPlayerRows(rows: readonly NightPlayerRow[], filter: NightPlayerFilter, sort: { key: string; dir: 'asc' | 'desc' }): RankedNightPlayerRow[] {
+export function sortNightPlayerRows(rows: readonly NightPlayerRow[], filter: NightPlayerFilter, sort: { key: string; dir: 'asc' | 'desc' }, statView: NightPlayerStatView = 'stats'): RankedNightPlayerRow[] {
+  const breakPercentageTies = statView === 'stats' && Object.hasOwn(PERCENT_SOURCE, sort.key)
   // Rank the selected group by Night Z, regardless of the visible sort.
   const ranked = rows
     .filter(row => {
@@ -296,13 +310,22 @@ export function sortNightPlayerRows(rows: readonly NightPlayerRow[], filter: Nig
     .sort((a, b) => byZ(a, b) || a.line.player_id.localeCompare(b.line.player_id) || a.line.game_id.localeCompare(b.line.game_id))
     .map((row, index) => ({ ...row, rank: index + 1 }))
   return ranked
-    .map(row => ({ row, value: playerSortValue(row, sort.key) }))
+    .map(row => ({ row, value: playerSortValue(row, sort.key, statView) }))
     .sort((a, b) => {
       if (a.value == null && b.value != null) return 1
       if (b.value == null && a.value != null) return -1
       const diff = typeof a.value === 'number' && typeof b.value === 'number' ? a.value - b.value
         : typeof a.value === 'string' && typeof b.value === 'string' ? a.value.localeCompare(b.value) : 0
-      return (sort.dir === 'asc' ? diff : -diff) || a.row.rank - b.row.rank
+      if (diff) return sort.dir === 'asc' ? diff : -diff
+      if (breakPercentageTies && a.value != null && b.value != null) {
+        // Equal shooting rates: keep the stronger category performance first in either direction.
+        const categoryZ = (row: RankedNightPlayerRow) =>
+          nightPlayerStatZ(row, row.stats.find(stat => stat.category === sort.key)) ?? -Infinity
+        const aZ = categoryZ(a.row)
+        const bZ = categoryZ(b.row)
+        if (aZ !== bZ) return bZ - aZ
+      }
+      return a.row.rank - b.row.rank
     })
     .map(({ row }) => row)
 }

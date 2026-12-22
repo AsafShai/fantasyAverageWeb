@@ -7,8 +7,8 @@ import LoadingSpinner from '../components/LoadingSpinner'
 import { FantasyNightPlayersTable } from '../components/fantasyNight/FantasyNightPlayersTable'
 import { FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
 import { FantasyNightViewTabs, type FantasyNightView } from '../components/fantasyNight/FantasyNightViewTabs'
-import { NightListHead, NightLiveBar, StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
-import { buildFantasyNight, buildNightPlayerRows, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, sortNightPlayerRows, visibleTeams, withPlayersInProgress, type NightPlayerFilter, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
+import { NightListHead, NightLiveBar, TeamFilterMenu } from '../components/fantasyNight/NightControls'
+import { buildFantasyNight, buildNightPlayerRows, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, sortNightPlayerRows, visibleTeams, withPlayersInProgress, type NightPlayerFilter, type NightPlayerStatView, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
 import { FantasyNightPoster } from '../components/share/FantasyNightShareCard'
 import { ShareCardButton } from '../components/share/ShareCardButton'
 import { useMyTeam } from '../context/MyTeamContext'
@@ -65,6 +65,7 @@ const PLAYER_WEIGHTS_NOTE = 'Night Z follows your Player Rankings category weigh
 const PLAYER_FILTERS = [
   { value: 'all', label: 'All' }, { value: 'rostered', label: 'Rostered' }, { value: 'starters', label: 'Started' }, { value: 'fa', label: 'FA' },
 ] as const
+const TEAM_PLAYER_FILTERS = [{ value: 'all', label: 'All players' }, { value: 'starters', label: 'Starters only' }] as const
 const DEFAULT_PLAYER_SORT: SortState = { key: 'nightZ', dir: 'desc' }
 const ALWAYS_SORTABLE = new Set(['rank', 'player', 'nightZ', 'ownership', 'minutes', 'usage'])
 
@@ -98,6 +99,8 @@ export default function FantasyNight() {
   const [view, setView] = useState<FantasyNightView>('team')
   const [playerFilter, setPlayerFilter] = useState<NightPlayerFilter>('all')
   const [playerSort, setPlayerSort] = useState<SortState>(DEFAULT_PLAYER_SORT)
+  const [playerStatView, setPlayerStatView] = useState<NightPlayerStatView>('stats')
+  const [playerMinMinutes, setPlayerMinMinutes] = useState(0)
   const byPlayers = view === 'players'
   const [startersOnly, setStartersOnly] = usePersistedState('fantasyNight.startersOnly', false)
   const [hiddenTeams, setHiddenTeams] = usePersistedState<string[]>('fantasyNight.hiddenTeams', [])
@@ -168,8 +171,12 @@ export default function FantasyNight() {
   const playerCategories = useMemo(() => orderCategories(slateValues?.categories ?? NO_CATEGORIES), [slateValues?.categories])
   const displayedSort = ALWAYS_SORTABLE.has(playerSort.key) || playerCategories.includes(playerSort.key) ? playerSort : DEFAULT_PLAYER_SORT
   const shownPlayers = useMemo(
-    () => playerRows ? sortNightPlayerRows(playerRows, playerFilter, displayedSort) : [],
-    [playerRows, playerFilter, displayedSort],
+    () => {
+      if (!playerRows) return []
+      const eligible = playerMinMinutes > 0 ? playerRows.filter(row => row.seconds >= playerMinMinutes * 60) : playerRows
+      return sortNightPlayerRows(eligible, playerFilter, displayedSort, playerStatView)
+    },
+    [playerRows, playerFilter, displayedSort, playerStatView, playerMinMinutes],
   )
   const teamOptions = useMemo(() => leadWithMine(night?.allTeams ?? [], myTeamId), [night, myTeamId])
   const shown = useMemo(() => (night ? visibleTeams(night, hiddenTeams, startersOnly) : []), [night, hiddenTeams, startersOnly])
@@ -270,8 +277,16 @@ export default function FantasyNight() {
 
   const switchClass = mobileRedesign ? 'mr-nba-grow-0' : 'mr-fit'
   const viewTabs = <FantasyNightViewTabs id={viewId} view={view} onChange={setView} />
-  const playerFilterSwitch = byPlayers && (
+  const playersShownSwitch = byPlayers ? (
     <Segmented label="Players shown" options={PLAYER_FILTERS} value={playerFilter} onChange={setPlayerFilter} className={switchClass} />
+  ) : (
+    <Segmented
+      label="Players shown"
+      options={TEAM_PLAYER_FILTERS}
+      value={startersOnly ? 'starters' : 'all'}
+      onChange={value => setStartersOnly(value === 'starters')}
+      className={switchClass}
+    />
   )
   let body: ReactNode
   if (board.isError) {
@@ -300,8 +315,12 @@ export default function FantasyNight() {
           sort={displayedSort}
           onSortChange={setPlayerSort}
           myTeamId={myTeamId}
-          empty={playerRows.length ? 'No players match this filter.' : 'No players have logged playing time yet.'}
+          empty={playerRows.length ? 'No players match the selected filters.' : 'No players have logged playing time yet.'}
           weights={pageWeights}
+          statView={playerStatView}
+          onStatViewChange={setPlayerStatView}
+          minMinutes={playerMinMinutes}
+          onMinMinutesChange={setPlayerMinMinutes}
         />
       </>
     )
@@ -400,9 +419,7 @@ export default function FantasyNight() {
         onHome={() => goTo(homeNight)}
         byPlayers={byPlayers}
         viewSwitch={viewTabs}
-        playerFilterSwitch={playerFilterSwitch}
-        startersOnly={startersOnly}
-        onStartersOnly={setStartersOnly}
+        playersShownSwitch={playersShownSwitch}
         teamOptions={teamOptions}
         hiddenTeams={hiddenTeams}
         onHiddenTeams={setHiddenTeams}
@@ -419,29 +436,28 @@ export default function FantasyNight() {
 
   return (
     <div className="mx-auto max-w-screen-2xl px-4 pb-12 sm:px-6 lg:px-8">
-      <div className="mb-5 flex flex-col items-start gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-            Fantasy Night
-          </h1>
-          <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">
-            {byPlayers
-              ? `Every player who got on the floor, ranked by Night Z${weighted ? ' using your category weights' : ''}.`
-              : <>Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat{ledeWeights}.</>}
-          </p>
-        </div>
-        {!byPlayers && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <StartersOnlySwitch on={startersOnly} onChange={setStartersOnly} />
-            <TeamFilterMenu options={teamOptions} hidden={hiddenTeams} onChange={setHiddenTeams} myTeamId={myTeamId} />
-            {share}
-          </div>
-        )}
+      <div className="mb-5">
+        <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+          Fantasy Night
+        </h1>
+        <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">
+          {byPlayers
+            ? `Every player who got on the floor, ranked by Night Z${weighted ? ' using your category weights' : ''}.`
+            : <>Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat{ledeWeights}.</>}
+        </p>
       </div>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         {viewTabs}
-        {playerFilterSwitch}
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+          {playersShownSwitch}
+          {!byPlayers && (
+            <>
+              <TeamFilterMenu options={teamOptions} hidden={hiddenTeams} onChange={setHiddenTeams} myTeamId={myTeamId} />
+              {share}
+            </>
+          )}
+        </div>
       </div>
       <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2">
         <button type="button" aria-label="Previous day" disabled={!prevDate} onClick={() => prevDate && goTo(prevDate)} className={NAV_BUTTON}>

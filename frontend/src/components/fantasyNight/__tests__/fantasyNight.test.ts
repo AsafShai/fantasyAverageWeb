@@ -109,6 +109,55 @@ describe('Fantasy Night player rows', () => {
     expect(sorted('minutes', 'desc')).toEqual(['c', 'b', 'a'])
   })
 
+  it.each(['FG%', 'FT%'])('breaks equal %s rates by category Z before overall rank', category => {
+    const season = SEASON.map((player, index) => {
+      const attempts = 10 * player.stats.gp
+      const made = (index % 2 ? 6 : 4) * player.stats.gp
+      return {
+        ...player,
+        stats: { ...player.stats, fgm: made, fga: attempts, ftm: made, fta: attempts, fg_percentage: made / attempts, ft_percentage: made / attempts },
+      }
+    })
+    const shootingLine = (id: string, pts: number, made: number, attempts: number) => line(id, {
+      MIN: 30, PTS: pts, FGM: made, FGA: attempts, FTM: made, FTA: attempts, [category]: attempts ? made / attempts : 0,
+    }, { fg: `${made}-${attempts}`, ft: `${made}-${attempts}` })
+    const rows = buildNightPlayerRows(slate([
+      shootingLine('one', 50, 1, 1),
+      shootingLine('four', 10, 4, 4),
+      shootingLine('four-low-rank', 6, 4, 4),
+      shootingLine('lower-rate', 20, 8, 9),
+      shootingLine('no-attempts', 40, 0, 0),
+    ], [category, 'PTS']), season, TEAMS, { [category]: 0 })
+    const sortedIds = (dir: 'asc' | 'desc') =>
+      sortNightPlayerRows(rows, 'all', { key: category, dir }).map(row => row.line.player_id)
+    expect(sortedIds('desc')).toEqual(['four', 'four-low-rank', 'one', 'lower-rate', 'no-attempts'])
+    expect(sortedIds('asc')).toEqual(['lower-rate', 'four', 'four-low-rank', 'one', 'no-attempts'])
+  })
+
+  it('sorts by the displayed category Z instead of the raw stat and leaves ranks unchanged', () => {
+    const season = SEASON.map((player, index) => ({
+      ...player,
+      stats: { ...player.stats, stats: { ...player.stats.stats, TO: (index % 2 ? 3 : 1) * player.stats.gp } },
+    }))
+    const values = {
+      ...slate([
+        line('low', { MIN: 30, TO: 0 }),
+        line('high', { MIN: 30, TO: 4 }),
+        line('missing', { MIN: 30 }),
+      ], ['TO']),
+      reverse_categories: ['TO'],
+    }
+    const rows = buildNightPlayerRows(values, season, TEAMS)
+    const sort = { key: 'TO', dir: 'desc' } as const
+    const order = (sorted: ReturnType<typeof sortNightPlayerRows>) => sorted.map(row => row.line.player_id)
+    const raw = sortNightPlayerRows(rows, 'all', sort, 'stats')
+    const z = sortNightPlayerRows(rows, 'all', sort, 'z')
+    expect(order(raw)).toEqual(['high', 'low', 'missing'])
+    expect(order(z)).toEqual(['low', 'high', 'missing'])
+    expect(z[0].rank).toBe(raw[1].rank)
+    expect(sortNightPlayerRows(rows, 'all', { ...sort, dir: 'asc' }, 'z').at(-1)?.line.player_id).toBe('missing')
+  })
+
   it('does not present missing roster data as free agents', () => {
     const values = { ...slate([line('a', { MIN: 10, PTS: 20 }, noOwner)]), fantasy_players: {} }
     const rows = buildNightPlayerRows(values, SEASON, TEAMS)
