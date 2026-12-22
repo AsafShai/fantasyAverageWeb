@@ -1,9 +1,11 @@
 import { CATEGORY_LABELS } from '../../utils/playerRankings'
 import { FANTASY_LINEUP_DOT_CLASS } from '../boxScores/fantasyLineupMark'
+import { PlayerZBreakdownButton } from '../boxScores/ZScoreBreakdown'
+import { usePhoneViewport } from '../../mobile/flag'
 import { DataTable, type Column, type SortState } from '../../mobile/ui/DataTable'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
-import { formatCategoryZ, formatNightZ, type NightLineup, type NightPlayerRow, type NightStatCell, type RankedNightPlayerRow } from './fantasyNight'
+import { formatNightZ, type NightLineup, type NightPlayerRow, type NightStatCell, type NightWeights, type RankedNightPlayerRow } from './fantasyNight'
 
 const LINEUP_LABEL: Record<NightLineup, string> = {
   started: 'Started', bench: 'Benched', ir: 'IR', unknown: 'Lineup unknown',
@@ -70,16 +72,16 @@ function minutesCell(seconds: number) {
   return rest ? `${minutes}:${String(rest).padStart(2, '0')}` : String(minutes)
 }
 
-export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange, myTeamId, empty, showZ, onShowZChange }: {
+export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange, myTeamId, empty, weights }: {
   rows: RankedNightPlayerRow[]
   categories: string[]
   sort: SortState
   onSortChange: (sort: SortState) => void
   myTeamId: number | null
   empty: string
-  showZ: boolean
-  onShowZChange: (show: boolean) => void
+  weights?: NightWeights
 }) {
+  const phone = usePhoneViewport()
   const isMine = (row: RankedNightPlayerRow) => myTeamId != null && row.fantasyTeam?.teamId === myTeamId
   const columns: Column<RankedNightPlayerRow>[] = [
     { key: 'rank', header: 'Rank', cell: row => row.rank, align: 'center', sortable: true, firstDir: 'asc', width: 52 },
@@ -87,9 +89,16 @@ export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange,
     {
       key: 'nightZ', header: 'Night Z', sortable: true, width: 65,
       cell: row => (
-        <span className={`font-semibold ${row.z > 0 ? 'text-emerald-700 dark:text-emerald-300' : row.z < 0 ? 'text-rose-700 dark:text-rose-300' : ''}`}>
-          {formatNightZ(row.z)}
-        </span>
+        <PlayerZBreakdownButton
+          z={row.z}
+          displayZ={formatNightZ(row.z)}
+          name={row.line.name}
+          playerId={row.line.player_id}
+          live={row.line.game_status === 'live'}
+          explanation={row.explanation}
+          weights={weights}
+          sheetOnPhone={phone}
+        />
       ),
     },
     {
@@ -106,20 +115,10 @@ export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange,
       },
       cell: row => {
         const stat = row.stats[index]
-        const value = categoryValue(row, stat)
-        const z = categoryZ(stat, value)
-        const detail = stat?.sub && <span className="block text-[10px] leading-tight text-gray-500 dark:text-gray-400">{stat.sub}</span>
-        const percentage = category.endsWith('%')
         return (
           <>
-            <span>{value}</span>
-            {percentage && detail}
-            {showZ && (
-              <span className="relative block text-[10px] leading-tight font-semibold text-gray-700 dark:text-gray-200" aria-hidden={z == null || undefined}>
-                {z == null ? '\u00a0' : <><span className="sr-only">Z-score </span>{formatCategoryZ(z)}</>}
-              </span>
-            )}
-            {!percentage && detail}
+            <span>{categoryValue(row, stat)}</span>
+            {stat?.sub && <span className="block text-[10px] leading-tight text-gray-500 dark:text-gray-400">{stat.sub}</span>}
           </>
         )
       },
@@ -127,21 +126,7 @@ export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange,
   ]
   return (
     <div className="min-w-0">
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3">
-        <p className="text-xs text-gray-500 md:hidden dark:text-gray-400">Swipe for more stats</p>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={showZ}
-          onClick={() => onShowZChange(!showZ)}
-          className="ml-auto inline-flex min-h-9 items-center gap-2 rounded-md px-1 text-xs font-semibold text-gray-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:text-gray-200"
-        >
-          Show Z-scores
-          <span aria-hidden="true" className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${showZ ? 'bg-blue-600' : 'bg-gray-400 dark:bg-gray-600'}`}>
-            <span className={`h-4 w-4 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none ${showZ ? 'translate-x-4' : ''}`} />
-          </span>
-        </button>
-      </div>
+      <p className="mb-1.5 text-xs text-gray-500 md:hidden dark:text-gray-400">Swipe for more stats</p>
       <DataTable
         columns={columns}
         rows={rows}
