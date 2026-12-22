@@ -2,6 +2,14 @@ import type { Player } from '../../types/api'
 import type { SlateLine, SlatePlayerValue, SlateValues } from '../../types/boxScore'
 import { categoryZAgainstPool, computePlayerRankings, explainScoreAgainstPool, scoreAgainstPool, seasonReferencePool, type RankingsConfig, type ScoreExplanation } from '../../utils/playerRankings'
 
+/** Use confirmed seconds when a final box rounds minutes down to zero. */
+export function slatePlayedSeconds(line: SlateLine): number {
+  if (line.played_seconds != null) return line.played_seconds
+  const [minutes, seconds = '0'] = (line.min ?? '').split(':')
+  const displayed = Number(minutes) * 60 + Number(seconds)
+  return Math.max(Number.isFinite(displayed) ? displayed : 0, (line.stats?.MIN ?? 0) * 60)
+}
+
 /** One game's numbers as a player line: one game played (none without minutes),
  * the numbers in the generic stats dict the rankings read. */
 export function gameAsPlayer(stats: Record<string, number>, who: { name?: string; team?: string; position?: string; id?: string | number } = {}): Player {

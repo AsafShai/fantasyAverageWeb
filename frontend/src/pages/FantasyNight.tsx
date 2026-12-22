@@ -4,9 +4,10 @@ import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import ErrorMessage from '../components/ErrorMessage'
 import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
 import LoadingSpinner from '../components/LoadingSpinner'
+import { FantasyNightPlayersTable } from '../components/fantasyNight/FantasyNightPlayersTable'
 import { FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
 import { NightListHead, NightLiveBar, StartersOnlySwitch, TeamFilterMenu } from '../components/fantasyNight/NightControls'
-import { buildFantasyNight, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, visibleTeams, withPlayersInProgress, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
+import { buildFantasyNight, buildNightPlayerRows, fantasyNightMessage, finishedGamesOnly, playersStillPlaying, sortNightPlayerRows, visibleTeams, withPlayersInProgress, type NightPlayerFilter, type NightTeamRef } from '../components/fantasyNight/fantasyNight'
 import { FantasyNightPoster } from '../components/share/FantasyNightShareCard'
 import { ShareCardButton } from '../components/share/ShareCardButton'
 import { useMyTeam } from '../context/MyTeamContext'
@@ -14,6 +15,8 @@ import { useCurrentNight } from '../hooks/useCurrentNight'
 import { usePersistedState } from '../hooks/usePersistedState'
 import MobileFantasyNight from '../mobile/pages/fantasyNight/MobileFantasyNight'
 import { useMobileRedesign } from '../mobile/flag'
+import { Segmented } from '../mobile/ui/Segmented'
+import type { SortState } from '../mobile/ui/DataTable'
 import {
   useGetAllPlayersQuery,
   useGetBoxScoreboardQuery,
@@ -25,6 +28,7 @@ import type { BoxScoreGame } from '../types/boxScore'
 import { getErrorMessage } from '../utils/errorMessage'
 import { DEFAULT_CATEGORIES, weightsDifferFromEven, type RankingCategory } from '../utils/playerRankings'
 import { addDays, easternToday, nbaSlateToday } from '../utils/slateWindow'
+import { orderCategories } from '../utils/statOrder'
 
 function formatNightLabel(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -56,6 +60,13 @@ const EVEN_WEIGHTS = Object.fromEntries(DEFAULT_CATEGORIES.map(cat => [cat, 1]))
 const NO_CATEGORIES: string[] = []
 
 const WEIGHTS_NOTE = 'Same sliders as Player Rankings, saved together. Night Z, the starters’ averages and the ranks on this page follow them; each stat keeps its own Z. Set a category to 0 to punt it. The share image stays on equal weights.'
+const PLAYER_WEIGHTS_NOTE = 'Night Z follows your Player Rankings category weights. Set a category to 0 to punt it; the box score stats don’t change.'
+const NIGHT_VIEWS = [{ value: 'team', label: 'By fantasy team' }, { value: 'players', label: 'By players' }] as const
+const PLAYER_FILTERS = [
+  { value: 'all', label: 'All' }, { value: 'rostered', label: 'Rostered' }, { value: 'starters', label: 'Started' },
+] as const
+const DEFAULT_PLAYER_SORT: SortState = { key: 'nightZ', dir: 'desc' }
+const ALWAYS_SORTABLE = new Set(['rank', 'player', 'nightZ', 'ownership', 'lineup', 'minutes', 'usage'])
 
 const EMPTY_BOX = 'rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400'
 
@@ -83,6 +94,10 @@ export default function FantasyNight() {
   const label = formatNightLabel(date)
   const { myTeamId } = useMyTeam()
   const mobileRedesign = useMobileRedesign()
+  const [view, setView] = useState<'team' | 'players'>('team')
+  const [playerFilter, setPlayerFilter] = useState<NightPlayerFilter>('all')
+  const [playerSort, setPlayerSort] = useState<SortState>(DEFAULT_PLAYER_SORT)
+  const byPlayers = view === 'players'
   const [startersOnly, setStartersOnly] = usePersistedState('fantasyNight.startersOnly', false)
   const [hiddenTeams, setHiddenTeams] = usePersistedState<string[]>('fantasyNight.hiddenTeams', [])
   // Off by default: while games are live, only finished games count.
@@ -133,16 +148,27 @@ export default function FantasyNight() {
   const pageWeights = weighted ? savedWeights : undefined
 
   const night = useMemo(() => {
-    if (!values || !slateValues || !seasonPlayers || !teamsSettled) return null
+    if (byPlayers || !values || !slateValues || !seasonPlayers || !teamsSettled) return null
     const counted = buildFantasyNight(values, seasonPlayers, teamsList.data ?? [], pageWeights)
     if (!finishedOnly) return counted
     // Players still in a game stay on show, under their own rule, like the bench.
     return withPlayersInProgress(counted, buildFantasyNight(slateValues, seasonPlayers, teamsList.data ?? [], pageWeights))
-  }, [values, slateValues, finishedOnly, seasonPlayers, teamsSettled, teamsList.data, pageWeights])
+  }, [byPlayers, values, slateValues, finishedOnly, seasonPlayers, teamsSettled, teamsList.data, pageWeights])
   // The share image stays on equal weights; the page follows the sliders.
   const evenNight = useMemo(
-    () => ((pageWeights || finishedOnly) && values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? []) : night),
-    [pageWeights, finishedOnly, values, seasonPlayers, teamsSettled, teamsList.data, night],
+    () => (!byPlayers && (pageWeights || finishedOnly) && values && seasonPlayers && teamsSettled ? buildFantasyNight(values, seasonPlayers, teamsList.data ?? []) : night),
+    [byPlayers, pageWeights, finishedOnly, values, seasonPlayers, teamsSettled, teamsList.data, night],
+  )
+  const playerRows = useMemo(() => (
+    byPlayers && slateValues && seasonPlayers && teamsSettled
+      ? buildNightPlayerRows(slateValues, seasonPlayers, teamsList.data ?? [], pageWeights)
+      : null
+  ), [byPlayers, slateValues, seasonPlayers, teamsSettled, teamsList.data, pageWeights])
+  const playerCategories = useMemo(() => orderCategories(slateValues?.categories ?? NO_CATEGORIES), [slateValues?.categories])
+  const displayedSort = ALWAYS_SORTABLE.has(playerSort.key) || playerCategories.includes(playerSort.key) ? playerSort : DEFAULT_PLAYER_SORT
+  const shownPlayers = useMemo(
+    () => playerRows ? sortNightPlayerRows(playerRows, playerFilter, displayedSort) : [],
+    [playerRows, playerFilter, displayedSort],
   )
   const teamOptions = useMemo(() => leadWithMine(night?.allTeams ?? [], myTeamId), [night, myTeamId])
   const shown = useMemo(() => (night ? visibleTeams(night, hiddenTeams, startersOnly) : []), [night, hiddenTeams, startersOnly])
@@ -175,7 +201,13 @@ export default function FantasyNight() {
   const showHome = date !== homeNight
   const homeLabel = homeNight === today ? 'Tonight' : homeNight === lastNight ? 'Last night' : 'Latest night'
 
-  const summary = night && night.playerCount > 0 && games && games.length > 0 ? (
+  const summary = byPlayers ? (playerRows && playerRows.length > 0 && (
+    <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-player-summary">
+      {gameCount} {gameCount === 1 ? 'game' : 'games'} · {shownPlayers.length}
+      {shownPlayers.length !== playerRows.length && ` of ${playerRows.length}`} {playerRows.length === 1 ? 'player' : 'players'}
+      {liveNow && ' · includes live games'}
+    </p>
+  )) : night && night.playerCount > 0 && games && games.length > 0 ? (
     <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-summary">
       {gameCount} game{gameCount === 1 ? '' : 's'} · {night.rankedCount} of {leagueTeamCount} teams had a starter play
       {' · '}{night.playerCount} rostered player{night.playerCount === 1 ? '' : 's'} on the floor
@@ -187,7 +219,7 @@ export default function FantasyNight() {
   const [posterFonts, setPosterFonts] = useState(false)
   const onPosterFonts = useCallback(() => setPosterFonts(true), [])
 
-  const share = (
+  const share = !byPlayers && (
     <ShareCardButton
       title="Fantasy Night"
       sheet={mobileRedesign}
@@ -221,7 +253,7 @@ export default function FantasyNight() {
       categories={weightCategories}
       weights={savedWeights}
       onChange={setSavedWeights}
-      note={WEIGHTS_NOTE}
+      note={byPlayers ? PLAYER_WEIGHTS_NOTE : WEIGHTS_NOTE}
     />
   ) : null
   const ledeWeights = weighted ? ', each times your category weight' : ''
@@ -231,10 +263,15 @@ export default function FantasyNight() {
   // team left by the filter opens itself.
   const isOpen = (team: NightTeamRef) => opened[team.key] ?? shown.length === 1
 
-  const liveBar = (className: string) => (liveNow && started ? (
+  const liveBar = (className: string) => (!byPlayers && liveNow && started ? (
     <NightLiveBar liveGames={liveGames} stillPlaying={stillPlaying} on={countLive} onChange={setCountLive} className={className} />
   ) : null)
 
+  const switchClass = mobileRedesign ? 'mr-nba-grow-0' : 'mr-fit'
+  const viewSwitch = <Segmented label="Fantasy Night view" options={NIGHT_VIEWS} value={view} onChange={setView} className={switchClass} />
+  const playerFilterSwitch = byPlayers && (
+    <Segmented label="Players shown" options={PLAYER_FILTERS} value={playerFilter} onChange={setPlayerFilter} className={switchClass} />
+  )
   let body: ReactNode
   if (board.isError) {
     body = <ErrorMessage message={getErrorMessage(board.error, 'Could not load this night')} />
@@ -250,6 +287,22 @@ export default function FantasyNight() {
     body = <ErrorMessage message={getErrorMessage(slate.error, 'Could not load the night’s players')} />
   } else if (seasonList.isError) {
     body = <ErrorMessage message={getErrorMessage(seasonList.error, 'Could not load the season’s players, so there is no Night Z')} />
+  } else if (byPlayers) {
+    body = !playerRows ? <LoadingSpinner /> : (
+      <>
+        {playerRows.some(row => row.ownership === 'unknown') && (
+          <p className="mb-2 text-sm text-gray-500 dark:text-gray-400">Fantasy rosters are unavailable for this date.</p>
+        )}
+        <FantasyNightPlayersTable
+          rows={shownPlayers}
+          categories={playerCategories}
+          sort={displayedSort}
+          onSortChange={setPlayerSort}
+          myTeamId={myTeamId}
+          empty={playerRows.length ? 'No players match this filter.' : 'No players have logged playing time yet.'}
+        />
+      </>
+    )
   } else if (!night) {
     body = <LoadingSpinner />
   } else if (night.teams.length === 0 && finishedOnly) {
@@ -329,6 +382,9 @@ export default function FantasyNight() {
         homeLabel={homeLabel}
         onGoTo={goTo}
         onHome={() => goTo(homeNight)}
+        byPlayers={byPlayers}
+        viewSwitch={viewSwitch}
+        playerFilterSwitch={playerFilterSwitch}
         startersOnly={startersOnly}
         onStartersOnly={setStartersOnly}
         teamOptions={teamOptions}
@@ -353,16 +409,24 @@ export default function FantasyNight() {
             Fantasy Night
           </h1>
           <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">
-            Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat{ledeWeights}.
+            {byPlayers
+              ? `Every player who got on the floor, ranked by Night Z${weighted ? ' using your category weights' : ''}.`
+              : <>Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat{ledeWeights}.</>}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <StartersOnlySwitch on={startersOnly} onChange={setStartersOnly} />
-          <TeamFilterMenu options={teamOptions} hidden={hiddenTeams} onChange={setHiddenTeams} myTeamId={myTeamId} />
-          {share}
-        </div>
+        {!byPlayers && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <StartersOnlySwitch on={startersOnly} onChange={setStartersOnly} />
+            <TeamFilterMenu options={teamOptions} hidden={hiddenTeams} onChange={setHiddenTeams} myTeamId={myTeamId} />
+            {share}
+          </div>
+        )}
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {viewSwitch}
+        {playerFilterSwitch}
+      </div>
       <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2">
         <button type="button" aria-label="Previous day" disabled={!prevDate} onClick={() => prevDate && goTo(prevDate)} className={NAV_BUTTON}>
           ‹
