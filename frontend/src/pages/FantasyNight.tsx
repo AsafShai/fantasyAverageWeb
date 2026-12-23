@@ -342,6 +342,7 @@ export default function FantasyNight() {
             reverseCategories={slateValues?.reverse_categories ?? NO_CATEGORIES}
             myTeamId={myTeamId}
             date={date}
+            dateLabel={label}
             weights={pageWeights}
             settings={mapSettings}
             onSettingsChange={setMapSettings}

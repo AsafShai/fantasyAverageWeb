@@ -405,6 +405,31 @@ test('the player map has its own filters, zooms to a player and fits the screen'
   await expect(stat.getByRole('button', { name: 'PTS' })).toHaveAttribute('aria-pressed', 'true')
   await expect(compared.locator('tbody tr')).toHaveCount(1)
 
+  // The map goes out as one image, the same from a phone or a computer, with a message that says what it is.
+  await map.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share as image' })
+  await expect(dialog.getByRole('button', { name: 'Download PNG' })).toBeEnabled({ timeout: 15_000 })
+  const poster = page.locator('.share-card--nightmap')
+  await expect(poster).toContainText('Points')
+  // It opens on the whole league, whatever is marked on the page.
+  await expect(dialog.getByRole('radio', { name: 'Whole league' })).toBeChecked()
+  await expect(poster.locator('.nmp-chart image').first()).toBeAttached()
+  await expect(poster.locator('.nmp-chart [data-marked]')).toHaveCount(0)
+  await expect(poster).toContainText('Night’s average')
+  // One click puts the marked team on it, without touching the page.
+  await dialog.getByRole('radio', { name: 'Fantasy One' }).click()
+  await expect(poster.locator('.nmp-chart [data-marked]').first()).toBeAttached()
+  await expect(poster).toContainText('Starters’ average')
+  await expect(dialog.getByRole('button', { name: 'Download PNG' })).toBeEnabled({ timeout: 15_000 })
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Download PNG' }).click()])
+  expect(download.suggestedFilename()).toMatch(/^player-map-pts-\d{4}-\d\d-\d\d\.png$/)
+  const png = readFileSync((await download.path())!)
+  expect(png.subarray(1, 4).toString()).toBe('PNG')
+  // 1080px with its 12px margin, at 2x.
+  expect(png.readUInt32BE(16)).toBe((1080 + 24) * 2)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(map.locator('.sm-chart [data-marked]').first()).toBeAttached()
+
   // The graph stays picked after a reload.
   await page.reload()
   await page.getByRole('tab', { name: 'By players' }).click()
