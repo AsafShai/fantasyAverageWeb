@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildNightPlayerRows } from '../fantasyNight'
 import { buildNightScatter, nightCells, nightLineupOf, NIGHT_Z, type NightScatterFilters } from '../nightScatter'
+import { describeMapStat, nightMapMessage, ordinal, posterTeam } from '../nightMapPoster'
 import type { Player, Team } from '../../../types/api'
 import type { SlateLine, SlateValues } from '../../../types/boxScore'
 
@@ -141,5 +142,46 @@ describe('buildNightScatter', () => {
   it('says whether the fantasy team started him, and nothing for a free agent', () => {
     const lineupOf = (id: string) => nightLineupOf(players.find(row => row.line.player_id === id)!)?.label
     expect(['a', 'b', 'd'].map(lineupOf)).toEqual(['Started', 'Benched', undefined])
+  })
+})
+
+describe('the player map as a poster', () => {
+  const teamOne = players.find(row => row.line.player_id === 'a')!.fantasyTeam!.key
+
+  it('counts the highlighted team against everyone on the map', () => {
+    const { rows, average } = buildNightScatter(players, 'PTS', 'stats', ALL, teamOne)
+    // Only starters count, as Fantasy Night ranks teams: Team One started a 30 and benched a 10, Team Two started a 10; the night's average is 18.
+    expect(posterTeam(rows, average, teamOne, false)).toEqual({ key: teamOne, name: 'Team One', count: 1, average: 30, place: 1, teams: 2, better: 1, basis: 'starters' })
+    // Where the lowest number is the best one, the places turn around.
+    expect(posterTeam(rows, average, teamOne, true)).toMatchObject({ place: 2, better: 0 })
+    // A team that started nobody on the map is counted whole.
+    const benched = buildNightScatter(players.filter(row => row.line.player_id !== 'a'), 'PTS', 'stats', ALL, teamOne)
+    expect(posterTeam(benched.rows, benched.average, teamOne, false)).toMatchObject({ count: 1, average: 10, basis: 'players', teams: 2 })
+    expect(posterTeam(rows, average, null, false)).toBeNull()
+    expect(posterTeam(rows, average, 'nobody', false)).toBeNull()
+  })
+
+  it('says what the stat is in words', () => {
+    expect(describeMapStat(NIGHT_Z, 'z')).toEqual({ name: 'Night Z', about: 'All categories together, as a z-score' })
+    expect(describeMapStat('REB', 'z')).toEqual({ name: 'zREB', about: 'Rebounds: z-score, then the real number' })
+    expect(describeMapStat('3PM', 'stats')).toEqual({ name: '3PM', about: 'Three-pointers made' })
+    expect(describeMapStat('minutes', 'z')).toEqual({ name: 'MIN', about: 'Minutes played' })
+  })
+
+  it('writes a message that says which night, which stat, whose players and who is counted', () => {
+    const scatter = buildNightScatter(players, 'PTS', 'stats', ALL, teamOne)
+    const message = (team: string | null) => nightMapMessage({
+      dateLabel: 'Wednesday, Dec 2', stat: describeMapStat('PTS', 'stats'), scatter, who: '4 players · 10+ minutes', url: 'https://x.test/fantasy-night?date=2026-12-02',
+      team: posterTeam(scatter.rows, scatter.average, team, false),
+    }).split('\n')
+    expect(message(teamOne)).toEqual([
+      '🏀 *Fantasy Night · Player map* · Wednesday, Dec 2',
+      '📊 *PTS* (Points)',
+      '👥 *Team One* starters: 30 on average, 1st of 2 teams · 1 of 1 started above the night’s average (18)',
+      '🔎 4 players · 10+ minutes',
+      '🔗 https://x.test/fantasy-night?date=2026-12-02',
+    ])
+    expect(message(null)[2]).toBe('🥇 Best: *Player a* (30) · night’s average 18')
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd'])
   })
 })

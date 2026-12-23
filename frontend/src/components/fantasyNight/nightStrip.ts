@@ -28,6 +28,8 @@ export interface StripAxis {
   hi: number
   /** 0 is the middle of the chart, with a strong line, green above it and red below. */
   zero: boolean
+  /** With `zero`: false keeps the line and the colors but gives each side only the room its players need. */
+  centered?: boolean
   /** The lowest value is the best one, so it goes on top. */
   flip: boolean
   title: string
@@ -42,12 +44,16 @@ export interface StripInput<R extends StripDot> {
   /** Best first. */
   rows: R[]
   axis: StripAxis
-  average: { value: number; label: string; text: string }
+  /** `short`: the label where there is little room, instead of "Avg" and the number. */
+  average: { value: number; label: string; text: string; short?: string }
   format(value: number): string
   /** The value written under a name. */
   mark(d: R): string
   tipSub(d: R): string
   tipRows(d: R): TipRow[]
+  /** For a poster, which has no card to open: the highlighted team's players get a name each, in the highlight's color, and nobody else but the best and worst does;
+   * they are larger than the rest and stand on a band of the highlight's color, their line heavier, and hollow for a benched player. */
+  nameMarked?: boolean
   /** His whole night, a cell per stat under the tooltip's rows. */
   tipCells(d: R): TipCell[]
   /** Whether his fantasy team started him: a light (its classes) and a word. */
@@ -67,11 +73,11 @@ export interface StripHandle<R extends StripDot> {
 interface Box { x: number; y: number; w: number; h: number }
 interface Dims { w: number; h: number; l: number; t: number; W: number; H: number; cx: number; narrow: boolean }
 /** A player's place in the layout: x on screen, y from the top of the zoomed axis, so panning only shifts it. */
-interface Item<R> { d: R; x: number; y: number; photo: boolean }
-interface Label { d: StripDot; box: Box; anchor: 'start' | 'end' | 'middle' }
+interface Item<R> { d: R; x: number; y: number; photo: boolean; big?: boolean }
+interface Label { d: StripDot; box: Box; anchor: 'start' | 'end' | 'middle'; size: number }
 /** Many players on one value: a band behind them with their number. */
 interface Crowd { text: string; y: number; top: number; bottom: number }
-interface Layout<R> { items: Item<R>[]; labels: Label[]; crowds: Crowd[]; pw: number; ph: number; r: number }
+interface Layout<R> { items: Item<R>[]; labels: Label[]; crowds: Crowd[]; pw: number; ph: number; r: number; dim?: boolean }
 
 const NS = 'http://www.w3.org/2000/svg'
 const MAX_ZOOM = 40
@@ -81,11 +87,15 @@ const REACH = { touch: 24, mouse: 12 }
 const FONT = 'ui-sans-serif, system-ui, sans-serif'
 /** ESPN's cut-outs are 350 x 254; the shoulders fade out, so neighbors may stand a little closer. */
 const PHOTO_RATIO = 254 / 350, BODY_WIDTH = 0.84
-/** How many from each end are named first. */
-const NAMED = 3
+/** On a poster the highlighted team's players are this much larger than the rest, and the rest this much smaller. */
+const LEAD = 1.55, CROWD = 0.86
+/** Smaller steps for a team too crowded to stand at its own heights. */
+const LEADS = [LEAD, 1.3, 1.08, 0.92]
+/** How many from each end are named. Zoomed out nobody else is, so a name always means one of the night's best or worst. */
+const NAMED = 5
 /** So many equal values get their count written beside them. */
 const COUNTED = 6
-const VARS = ['--ink', '--muted', '--grid', '--label-halo', '--hot', '--cold', '--neutral', '--box', '--hot-ink', '--cold-ink']
+const VARS = ['--ink', '--muted', '--grid', '--label-halo', '--hot', '--cold', '--neutral', '--box', '--hot-ink', '--cold-ink', '--nm-mark', '--nm-started', '--nm-bench']
 
 const measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null
 function textW(text: string, size: number, weight: number): number {
@@ -108,7 +118,12 @@ function niceTicks(a: number, b: number, n: number, minStep: number) {
 export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HTMLDivElement, callbacks: {
   onToggle(key: string): void
   onZoom(k: number): void
-}): StripHandle<R> {
+}, options: {
+  /** Lay the chart out for this size instead of the element's own: a poster draws the phone's chart, scaled up by its viewBox. */
+  size?: { w: number; h: number }
+} = {}): StripHandle<R> {
+  /** How large a poster's highlighted players are drawn: full size, or a step smaller where the team is crowded. */
+  const sizing = { scale: LEAD, font: () => 2.5 * (sizing.scale - 1) / (LEAD - 1) }
   const clipId = `nm-plot-${Math.random().toString(36).slice(2, 9)}`
   let input: StripInput<R> | null = null
   let rows: R[] = []
@@ -141,7 +156,7 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
     return img
   }
   const dims = (): Dims => {
-    const { width: w, height: h } = svg.getBoundingClientRect(), narrow = w < 620
+    const box = svg.getBoundingClientRect(), { w, h } = options.size ?? { w: box.width, h: box.height }, narrow = w < 620
     const l = narrow ? 42 : 60, r = narrow ? 8 : 20, t = narrow ? 30 : 36, b = narrow ? 10 : 16
     return { w, h, l, t, W: w - l - r, H: h - t - b, cx: l + (w - l - r) / 2, narrow }
   }
@@ -153,7 +168,7 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
   }
 
   const sizes = (k: number, dm: Dims) => {
-    const pw = Math.min(dm.narrow ? 52 : 66, (dm.narrow ? 34 : 44) + Math.log2(k) * 5)
+    const pw = Math.min(dm.narrow ? 52 : 66, (dm.narrow ? 34 : 44) + Math.log2(k) * 5) * (input?.nameMarked && rows.some(d => d.marked) ? CROWD : 1)
     return { pw, ph: pw * PHOTO_RATIO, r: Math.min(6, (dm.narrow ? 3.4 : 4.4) + Math.log2(k) * 0.5) }
   }
   /** Equal values stand next to each other in the list. */
@@ -181,13 +196,13 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
         if (hi - v < room * (hi - lo)) hi = (v - room * lo) / (1 - room)
       }
     }
-    if (axis.zero) { hi = Math.max(hi, -lo); lo = -hi }
+    if (axis.zero && axis.centered !== false) { hi = Math.max(hi, -lo); lo = -hi }
     frame = { lo, hi }
   }
   const averageLabel = (dm: Dims) => {
     const { average } = input as StripInput<R>
     // A phone gets the short form, so it hides none of the crowd.
-    const text = dm.narrow ? `Avg ${average.text}` : `${average.label}  ${average.text}`
+    const text = dm.narrow ? average.short ?? `Avg ${average.text}` : `${average.label}  ${average.text}`
     return { text, w: textW(text, 11.5, 600) + 14, h: 19 }
   }
 
@@ -210,7 +225,10 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
   }
   /** `share`: how much of the width photos may take; the edges beyond it are for dots. */
   const tryArrange = (dm: Dims, k: number, share: number): Layout<R> & { stacked: number } => {
-    const { axis, average, mark } = input as StripInput<R>, { pw, ph, r } = sizes(k, dm)
+    const { axis, average, mark, nameMarked } = input as StripInput<R>, { pw, ph, r } = sizes(k, dm)
+    const lead = (d: R) => nameMarked === true && d.marked
+    // With a team to read, other names would only be in its way.
+    const teamOnly = nameMarked === true && rows.some(d => d.marked)
     const w = pw * BODY_WIDTH, h = ph + 1, gap = 2 * r + 1.5
     const reach = dm.W / 2 - 2, photoReach = reach * share
     let stacked = 0
@@ -231,24 +249,34 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
       // Zoomed in, a player stays a dot near his place rather than show his face on the other side.
       return x !== null && bw > gap && home.has(d.key) && Math.abs(x - want) > 2.5 * w ? null : x
     }
-    const put = (d: R, x: number, y: number, photo: boolean) => {
-      items.push({ d, x: dm.cx + x, y, photo })
-      taken.push(photo ? boxAt(x, y, w, h) : boxAt(x, y, gap, gap))
+    const put = (d: R, x: number, y: number, photo: boolean, big = false) => {
+      items.push({ d, x: dm.cx + x, y, photo, big })
+      taken.push(photo ? boxAt(x, y, big ? w * sizing.scale : w, big ? h * sizing.scale : h) : boxAt(x, y, gap, gap))
     }
 
-    const named = new Set([...rows.slice(0, NAMED), ...rows.slice(-NAMED)].map(d => d.key))
+    // Up to five from each end, and only whole values: naming some of a tie would be naming them at random.
+    const named = new Set<string>()
+    for (const list of [ties(), ties().reverse()]) {
+      let count = 0
+      for (const group of list) {
+        if ((count += group.length) > NAMED) break
+        group.forEach(d => named.add(d.key))
+      }
+    }
     const middle = axis.zero ? 0 : (frame.lo + frame.hi) / 2
     const far = (d: R) => Math.abs(d.value - middle)
     const labels: Label[] = []
-    const size = dm.narrow ? 11 : 12
-    const nameIt = ({ d, x: X, y }: Item<R>) => {
-      const x = X - dm.cx, bw = Math.max(textW(shortName(d.name), size, 600), textW(mark(d), size, 700)) + 8, bh = 28
+    const nameIt = ({ d, x: X, y, big }: Item<R>) => {
+      const size = (dm.narrow ? 11 : 12) + (big ? sizing.font() : 0), w = (big ? sizing.scale : 1) * pw * BODY_WIDTH, h = (big ? sizing.scale : 1) * ph + 1
+      const x = X - dm.cx, bw = Math.max(textW(shortName(d.name), size, 700), textW(mark(d), size, 700)) + 8, bh = 2 * size + 6
       const right = { x: x + w / 2 + 1, y: y - bh / 2, w: bw, h: bh }, left = { ...right, x: x - w / 2 - 1 - bw }, under = { x: x - bw / 2, y: y + h / 2, w: bw, h: bh }, over = { ...under, y: y - h / 2 - bh }
       const spots: [Box, Label['anchor']][] = x < 0 ? [[left, 'end'], [right, 'start'], [under, 'middle'], [over, 'middle']] : [[right, 'start'], [left, 'end'], [under, 'middle'], [over, 'middle']]
+      // A large player near the edge keeps his name: it slides inward under or over him.
+      if (big) for (const b of [under, over]) spots.push([{ ...b, x: clamp(b.x, -reach, reach - bw) }, 'middle'])
       const spot = spots.find(([b]) => b.x >= -reach && b.x + b.w <= reach && b.y >= 0 && b.y + b.h <= dm.H * k && isFree(b))
       if (!spot) return
       taken.push(spot[0])
-      labels.push({ d, box: { ...spot[0], x: spot[0].x + dm.cx }, anchor: spot[1] })
+      labels.push({ d, box: { ...spot[0], x: spot[0].x + dm.cx }, anchor: spot[1], size })
     }
 
     const groups = ties(), tops = groups.map(group => baseY(group[0].value, dm) * k)
@@ -262,19 +290,69 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
     const apart = (i: number) => (i === 0 || tops[i] - tops[i - 1] > h) && (i === groups.length - 1 || tops[i + 1] - tops[i] > h)
     const counted = groups.flatMap((group, i) => (group.length >= COUNTED && apart(i) ? [{ group, i, text: `${group.length} tied` }] : []))
     for (const { i, text } of counted) taken.push({ x: -dm.W / 2, y: tops[i] - 9, w: textW(text, 11, 700) + 12, h: 18 })
+    // The highlighted team of a poster goes first, while the whole board is free.
+    const placeLead = (d: R, y: number): boolean => {
+      // A large player and his name take one place together, so the name is never left out and no two bands meet.
+      const size = (dm.narrow ? 11 : 12) + sizing.font(), bw = Math.max(textW(shortName(d.name), size, 700), textW(mark(d), size, 700)) + 8, bh = 2 * size + 6
+      // Where his own height is full, a little higher or lower: a crowded value has no free row of its own.
+      const pw2 = w * sizing.scale, wide2 = pw2 + bw + 10, tall2 = h * sizing.scale + 18
+      let both: number | null = null, level = y
+      for (let step = 0; both === null && step < 33; step++) {
+        level = clamp(y + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * (tall2 / 4 + 0.5), tall2 / 2, dm.H * k - tall2 / 2)
+        both = findX(d, level + 1, wide2, tall2, reach)
+      }
+      if (both !== null) {
+        const x = both - wide2 / 2 + 4 + pw2 / 2, box = { x: x + pw2 / 2 + 1, y: level - bh / 2, w: bw, h: bh }
+        items.push({ d, x: dm.cx + x, y: level, photo: true, big: true })
+        taken.push(boxAt(both, level + 1, wide2, tall2))
+        labels.push({ d, box: { ...box, x: box.x + dm.cx }, anchor: 'start', size })
+        return true
+      }
+      // No room beside him: the name goes under him.
+      const tall = h * sizing.scale + bh + 16, wide = Math.max(pw2, bw) + 8, at = y + (bh + 8) / 2
+      const below = at + tall / 2 <= dm.H * k ? findX(d, at, wide, tall, reach) : null
+      if (below !== null) {
+        items.push({ d, x: dm.cx + below, y, photo: true, big: true })
+        taken.push(boxAt(below, at, wide, tall))
+        labels.push({ d, box: { x: below - bw / 2 + dm.cx, y: y + h * sizing.scale / 2 + 8, w: bw, h: bh }, anchor: 'middle', size })
+        return true
+      }
+      return false
+    }
+    const placed = new Set<string>()
+    // The largest size at which nobody stands further than half his own height from his value; failing that, the size that moves them least.
+    const start = [items.length, taken.length, labels.length]
+    const tryAt = (scale: number) => {
+      items.length = start[0]
+      taken.length = start[1]
+      labels.length = start[2]
+      sizing.scale = scale
+      placed.clear()
+      for (const { group, i } of order) for (const d of group) if (lead(d) && placeLead(d, tops[i])) placed.add(d.key)
+      return Math.max(0, ...items.slice(start[0]).map(item => Math.abs(item.y - baseY(item.d.value, dm) * k)))
+    }
+    const tried = [] as { scale: number; moved: number }[]
+    for (const scale of LEADS) {
+      const moved = tryAt(scale)
+      tried.push({ scale, moved })
+      if (moved <= (h * scale + 18) * 0.55) break
+    }
+    const least = tried.reduce((a, b) => (b.moved < a.moved - 1 ? b : a))
+    if (least.scale !== sizing.scale) tryAt(least.scale)
     for (const { group, i } of order) {
       const y = tops[i], end = isEnd(group)
-      if (group.length === 1 || end) {
-        for (const d of group) {
-          const x = findX(d, y, w, h, end ? reach : photoReach)
-          if (x === null) { dots.push({ d, y }); continue }
-          put(d, x, y, true)
-          if (end) nameIt(items[items.length - 1])
-        }
-        continue
+      // Whoever gets a name stands alone, with room for it; the others of his value line up around him.
+      const solo = (end ? group : group.filter(lead)).filter(d => !placed.has(d.key)), rest = end ? [] : group.filter(d => !lead(d))
+      for (const d of [...solo, ...(rest.length === 1 ? rest : [])]) {
+        const named = solo.includes(d)
+        const big = lead(d), x = findX(d, y, big ? w * sizing.scale : w, big ? h * sizing.scale : h, named ? reach : photoReach)
+        if (x === null) { dots.push({ d, y }); continue }
+        put(d, x, y, true, big)
+        if (named) nameIt(items[items.length - 1])
       }
+      if (rest.length < 2) continue
       // Equal values: tidy rows around the value, never past halfway to the next one. As many photo rows as leave room for the rest as dots.
-      const n = group.length, half = Math.min(i > 0 ? y - tops[i - 1] : y * 2, i < groups.length - 1 ? tops[i + 1] - y : (dm.H * k - y) * 2) / 2
+      const n = rest.length, half = Math.min(i > 0 ? y - tops[i - 1] : y * 2, i < groups.length - 1 ? tops[i + 1] - y : (dm.H * k - y) * 2) / 2
       const space = Math.max(2 * half, h)
       let photoRows = Math.min(Math.ceil(n / perRow), Math.floor(space / h))
       const dotRows = () => Math.ceil(Math.max(0, n - photoRows * perRow) / dotsPerRow)
@@ -282,7 +360,7 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
       // Too tight for rows of both: one row of photos, the others as dots beside it.
       const beside = photoRows === 0 && share > 0
       if (beside) photoRows = 1
-      const members = [...group].sort((a, b) => Number(named.has(b.key)) - Number(named.has(a.key)) || Number(b.marked) - Number(a.marked))
+      const members = [...rest].sort((a, b) => Number(named.has(b.key)) - Number(named.has(a.key)) || Number(b.marked) - Number(a.marked))
       if (beside) members.splice(perRow).forEach(d => dots.push({ d, y }))
       let top = y - (photoRows * h + (beside ? 0 : dotRows() * gap)) / 2
       for (let from = 0, row = 0; from < members.length; row++) {
@@ -320,8 +398,9 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
       taken.push(boxAt(x, y, w, h))
     }
     const has = new Set(labels.map(l => l.d.key))
-    for (const item of [...items].sort((a, b) => Number(named.has(b.d.key)) - Number(named.has(a.d.key)) || far(b.d) - far(a.d))) {
-      if (item.photo && !has.has(item.d.key)) nameIt(item)
+    for (const item of [...items].sort((a, b) => Number(named.has(b.d.key)) - Number(named.has(a.d.key)) || Number(lead(b.d)) - Number(lead(a.d)) || far(b.d) - far(a.d))) {
+      // Zoomed in there is room to read more, so everyone with room for a name gets one.
+      if (item.photo && !has.has(item.d.key) && ((k > 1 && !teamOnly) || lead(item.d) || named.has(item.d.key))) nameIt(item)
     }
     // Lower rows in front, so a head covers the shoulders above it.
     items.sort((a, b) => a.y - b.y)
@@ -330,7 +409,7 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
       const top = Math.min(...own.map(o => o.y - edge(o))), bottom = Math.max(...own.map(o => o.y + edge(o)))
       return { text, y: tops[i], top: i > 0 ? Math.max(top, (tops[i] + tops[i - 1]) / 2 + 1) : top, bottom: i < groups.length - 1 ? Math.min(bottom, (tops[i] + tops[i + 1]) / 2 - 1) : bottom }
     })
-    return { items, labels, crowds, pw, ph, r, stacked }
+    return { items, labels, crowds, pw, ph, r, stacked, dim: teamOnly }
   }
 
   const back = el('g', {}, svg), plot = el('g', {}, svg), players = el('g', {}, plot), front = el('g', { 'pointer-events': 'none' }, plot)
@@ -344,7 +423,7 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
     fitFrame(dm)
     view.ty = clamp(view.ty, dm.H - dm.H * view.k, 0)
     const style = getComputedStyle(svg)
-    const [ink, muted, grid, halo, hot, cold, neutral, blue, hotInk, coldInk] = VARS.map(name => style.getPropertyValue(name).trim())
+    const [ink, muted, grid, halo, hot, cold, neutral, blue, hotInk, coldInk, markInk, startedInk, benchInk] = VARS.map(name => style.getPropertyValue(name).trim())
     const { axis, average, selected, mark, pin } = input
     const right = dm.l + dm.W, bottom = dm.t + dm.H
     svg.setAttribute('viewBox', `0 0 ${dm.w} ${dm.h}`)
@@ -378,19 +457,26 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
     const inkOf = (d: StripDot) => (d.z === 0 ? ink : d.z > 0 ? hotInk : coldInk)
     const words = (parent: Element, x: number, y: number, anchor: string, size: number, name: string, value: string, d: StripDot) => {
       const look = { x, 'text-anchor': anchor, 'font-size': size, stroke: halo, 'stroke-width': 4, 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'pointer-events': 'none' }
-      el('text', { ...look, y, 'font-weight': 600, fill: ink }, parent, name)
-      el('text', { ...look, y: y + 13, 'font-weight': 700, fill: inkOf(d) }, parent, value)
+      el('text', { ...look, y, 'font-weight': d.marked && input?.nameMarked ? 700 : 600, fill: ink }, parent, name)
+      el('text', { ...look, y: y + size + 1.5, 'font-weight': 700, fill: inkOf(d) }, parent, value)
     }
     const marker = (parent: Element, d: StripDot, x: number, y: number, photoW: number | null, photoH: number, r: number) => {
       const look = { 'pointer-events': 'none', 'data-marked': '' }
       if (photoW === null) {
-        el('circle', { cx: x, cy: y, r: r + 2.6, fill: 'none', stroke: 'var(--nm-mark)', 'stroke-width': 2.2, ...look }, parent)
-        if (d.lineup) el('rect', { x: x - 2.8, y: y + r + 1.4, width: 5.6, height: 2.6, rx: 1.3, fill: `var(--nm-${d.lineup})`, stroke: 'var(--nm-mark)', 'stroke-width': 1.2, 'pointer-events': 'none', 'data-lineup': d.lineup }, parent)
+        el('circle', { cx: x, cy: y, r: r + 2.6, fill: 'none', stroke: markInk, 'stroke-width': 2.2, ...look }, parent)
+        if (d.lineup) el('rect', { x: x - 2.8, y: y + r + 1.4, width: 5.6, height: 2.6, rx: 1.3, fill: d.lineup === 'started' ? startedInk : benchInk, stroke: markInk, 'stroke-width': 1.2, 'pointer-events': 'none', 'data-lineup': d.lineup }, parent)
         return
       }
-      const w = photoW * BODY_WIDTH, h = clamp(photoW * 0.13, 5.5, 8)
-      el('rect', { x: x - w / 2, y: y + photoH / 2 - h / 2, width: w, height: h, rx: h / 2, fill: 'var(--nm-mark)', stroke: halo, 'stroke-width': 1.2, ...look }, parent)
-      if (d.lineup) el('rect', { x: x - w * 0.14, y: y + photoH / 2 - h / 2 + 1, width: w * 0.28, height: h - 2, rx: h / 2 - 1, fill: `var(--nm-${d.lineup})`, 'pointer-events': 'none', 'data-lineup': d.lineup }, parent)
+      const heavy = input?.nameMarked === true, w = photoW * BODY_WIDTH, h = heavy ? 8 : clamp(photoW * 0.13, 5.5, 8)
+      if (heavy) {
+        // Under the photo, never over the face: the highlight's line with a green middle for a starter, a plain gray one for the bench.
+        const bench = d.lineup === 'bench', top = y + photoH / 2 - 2
+        el('rect', { x: x - w / 2, y: top, width: w, height: h, rx: h / 2, fill: bench ? benchInk : markInk, stroke: halo, 'stroke-width': 1.2, ...look, 'data-lineup': d.lineup ?? undefined }, parent)
+        if (d.lineup === 'started') el('rect', { x: x - w * 0.24, y: top + 1.5, width: w * 0.48, height: h - 3, rx: h / 2 - 1.5, fill: startedInk, 'pointer-events': 'none' }, parent)
+        return
+      }
+      el('rect', { x: x - w / 2, y: y + photoH / 2 - h / 2, width: w, height: h, rx: h / 2, fill: markInk, stroke: halo, 'stroke-width': 1.2, ...look }, parent)
+      if (d.lineup) el('rect', { x: x - w * 0.14, y: y + photoH / 2 - h / 2 + 1, width: w * 0.28, height: h - 2, rx: h / 2 - 1, fill: d.lineup === 'started' ? startedInk : benchInk, 'pointer-events': 'none', 'data-lineup': d.lineup }, parent)
     }
     // Panning only slides the players; they are laid out again when the zoom, the size, the data or the theme changes.
     const key = [view.k, dm.w, dm.h, badPhotos.size, ink].join('|')
@@ -403,11 +489,22 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
         el('rect', { x: dm.l, y: top, width: dm.W, height: Math.max(0, end - top), rx: 6, fill: neutral, opacity: 0.13 }, players)
         el('text', { x: dm.l + 6, y: y + 4, 'font-size': 11, 'font-weight': 700, fill: muted }, players, text)
       }
-      for (const { d, x, y, photo } of layout.items) {
+      // A poster's highlighted players stand on a band of the highlight's color, wide enough for the name: full for a starter, an outline for the bench.
+      for (const { d, x, y, big } of layout.items) {
+        if (!big) continue
+        const name = layout.labels.find(l => l.d.key === d.key)?.box, w = pw * sizing.scale * BODY_WIDTH, h = ph * sizing.scale
+        const left = Math.min(x - w / 2, name?.x ?? Infinity) - 4, top = Math.min(y - h / 2, (name?.y ?? Infinity)) - 3
+        const end = Math.max(x + w / 2, name ? name.x + name.w : -Infinity) + 4, low = Math.max(y + h / 2 + 7, name ? name.y + name.h : -Infinity) + 2
+        const bench = d.lineup === 'bench'
+        el('rect', { x: left, y: top, width: end - left, height: low - top, rx: 9, fill: markInk, 'fill-opacity': bench ? 0.1 : 0.36, stroke: bench ? markInk : halo, 'stroke-width': 1.6, 'stroke-dasharray': bench ? '5 4' : undefined, 'data-band': d.lineup ?? '', 'data-moved': Math.round(Math.abs(y - baseY(d.value, dm) * view.k)) }, players)
+      }
+      for (const { d, x, y, photo, big } of layout.items) {
         const face = photo && d.image !== null && !badPhotos.has(d.image) ? d.image : null
         if (face) {
-          const img = photoOf(face)
-          for (const [name, v] of [['x', x - pw / 2], ['y', y - ph / 2], ['width', pw], ['height', ph]] as const) img.setAttribute(name, v.toFixed(1))
+          const img = photoOf(face), s = big ? sizing.scale : 1
+          for (const [name, v] of [['x', x - pw * s / 2], ['y', y - ph * s / 2], ['width', pw * s], ['height', ph * s]] as const) img.setAttribute(name, v.toFixed(1))
+          // The rest of the night steps back, so the team reads first.
+          img.setAttribute('opacity', layout.dim && !d.marked ? '0.62' : '1')
           players.appendChild(img)
         }
         // Every player has a point here; under a photo it only catches the pointer.
@@ -417,10 +514,10 @@ export function createNightStrip<R extends StripDot>(svg: SVGSVGElement, tip: HT
         }, players)
       }
       // On top, so the head in the row below does not hide it.
-      for (const { d, x, y, photo } of layout.items) if (d.marked) marker(players, d, x, y, photo && d.image !== null && !badPhotos.has(d.image) ? pw : null, ph, r)
-      for (const { d, box, anchor } of layout.labels) {
+      for (const { d, x, y, photo, big } of layout.items) if (d.marked) marker(players, d, x, y, photo && d.image !== null && !badPhotos.has(d.image) ? pw * (big ? sizing.scale : 1) : null, ph * (big ? sizing.scale : 1), r)
+      for (const { d, box, anchor, size } of layout.labels) {
         const x = anchor === 'middle' ? box.x + box.w / 2 : anchor === 'start' ? box.x + 3 : box.x + box.w - 3
-        words(el('g', { 'data-name': d.key }, players), x, box.y + 12, anchor, dm.narrow ? 11 : 12, shortName(d.name), mark(d as R), d)
+        words(el('g', { 'data-name': d.key }, players), x, box.y + size + 1, anchor, size, shortName(d.name), mark(d as R), d)
       }
     }
     // A pinned player's card carries his name already.

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useCallback, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import '../shootingMap/shootingMap.css'
 import { Segmented } from '../../mobile/ui/Segmented'
 import { normalizePlayerName } from '../../utils/playerName'
@@ -9,6 +9,9 @@ import { NightMapStatPicker } from './NightMapStatPicker'
 import { NightMapTiles } from './NightMapTiles'
 import { NightStripChart, type NightStripRef } from './NightStripChart'
 import type { StripInput } from './nightStrip'
+import { NightMapPoster } from '../share/NightMapShareCard'
+import { ShareCardButton } from '../share/ShareCardButton'
+import { describeMapStat, nightMapMessage, posterTeam } from './nightMapPoster'
 import './nightMap.css'
 import { buildNightScatter, isCategoryMetric, mapMetricLabel, metricLabel, nightCells, nightLineupOf, nightOwnerLabel, NIGHT_Z, type NightMapSettings, type NightScatterRow, type NightScatterScope } from './nightScatter'
 import { DEFAULT_MIN_MINUTES, type NightPlayerRow, type NightTeamRef, type NightWeights } from './fantasyNight'
@@ -25,12 +28,14 @@ const NOT_TAKEN: Record<string, string> = { 'FG%': 'took no shots', 'FT%': 'took
  * The players as a graph instead of the table: one stat, every player on one
  * axis, best on top. Its filters are separate from the table's.
  */
-export function NightScatterSection({ players, categories, reverseCategories, myTeamId, date, weights, settings, onSettingsChange }: {
+export function NightScatterSection({ players, categories, reverseCategories, myTeamId, date, dateLabel, weights, settings, onSettingsChange }: {
   players: NightPlayerRow[]
   categories: string[]
   reverseCategories: string[]
   myTeamId: number | null
   date: string
+  /** "Monday, Dec 21" */
+  dateLabel: string
   weights?: NightWeights
   settings: NightMapSettings
   onSettingsChange: Dispatch<SetStateAction<NightMapSettings>>
@@ -64,6 +69,9 @@ export function NightScatterSection({ players, categories, reverseCategories, my
     [players, metric, values, scope, team, minMinutes, markedKey, reverseCategories],
   )
   const { rows } = scatter
+  // The poster's typefaces load when Share opens; the image waits for them.
+  const [posterFonts, setPosterFonts] = useState(false)
+  const onPosterFonts = useCallback(() => setPosterFonts(true), [])
   const input = useMemo<StripInput<NightScatterRow>>(() => {
     const { rows, axis, average, format, mark, pin, tipRows } = scatter
     return {
@@ -108,7 +116,8 @@ export function NightScatterSection({ players, categories, reverseCategories, my
   // Box score numbers sit on the scale by value, but take their color from the z-score.
   const side = (word: string) => (category && values === 'stats' ? `Z-score ${word} 0` : `${word[0].toUpperCase()}${word.slice(1)} 0`)
   const empty = rows.length === 0
-  const about = `${metric === NIGHT_Z || (category && values === 'z') ? '0 is an average fantasy player. ' : ''}Best on top; left or right only makes room.`
+  const isZScore = metric === NIGHT_Z || (category && values === 'z')
+  const about = `${isZScore ? '0 is an average fantasy player. ' : ''}Best on top; left or right only makes room.`
 
   // Free agents have no fantasy team.
   const pickScope = (next: NightScatterScope) => change(next === 'fa' ? { scope: next, team: null } : { scope: next })
@@ -118,6 +127,32 @@ export function NightScatterSection({ players, categories, reverseCategories, my
   )
   const valuesSwitch = category && (
     <Segmented label="Map values" options={VALUE_VIEWS} value={values} onChange={next => change({ values: next })} size={phone ? 'md' : 'sm'} className="mr-fit nm-values" />
+  )
+  const measured = `Best on top · left or right only makes room${isZScore ? ` · 0 = an average fantasy player${weights && metric === NIGHT_Z ? ', by my category weights' : ''}` : ''}`
+  const stat = describeMapStat(metric, values)
+  const crowd = { all: 'players', rostered: 'rostered players', started: 'starters', fa: 'free agents' }[scope]
+  const posterTitle = team ? teams.find(t => t.key === team)?.name ?? '' : { all: 'Every player', rostered: 'Rostered players', started: 'Fantasy starters', fa: 'Free agents' }[scope]
+  const who = `${rows.length} ${team ? `of ${teams.find(t => t.key === team)?.name}’s ` : ''}${crowd}${minMinutes > 0 ? ` · ${minMinutes}+ minutes` : ''}`
+  // The image goes out for the whole league unless asked otherwise; the team stays marked on the page either way.
+  const [shareMarked, setShareMarked] = useState(false)
+  const shownKey = shareMarked ? markedKey : null
+  const plain = useMemo(
+    () => buildNightScatter(players, metric, values, { scope, team, minMinutes }, null, reverseCategories),
+    [players, metric, values, scope, team, minMinutes, reverseCategories],
+  )
+  const shared = shownKey ? scatter : plain
+  const share = !empty && (
+    <ShareCardButton
+      title={`Player map ${mapMetricLabel(metric, values)}`}
+      sheet={phone}
+      pending={!posterFonts}
+      contentKey={[posterFonts, date, metric, values, scope, minMinutes, shownKey, rows.map(d => `${d.key}:${d.value}`).join(',')].join('|')}
+      shareText={nightMapMessage({ dateLabel, stat, team: posterTeam(shared.rows, shared.average, shownKey, shared.axis.flip), scatter: shared, who, url: `${window.location.origin}/fantasy-night?date=${date}` })}
+      versions={marked ? { label: 'Who the image is about', options: [{ value: 'league', label: 'Whole league' }, { value: 'team', label: marked.name }], value: shareMarked ? 'team' : 'league', onChange: value => setShareMarked(value === 'team') } : undefined}
+      renderCard={() => (
+        <NightMapPoster onFonts={onPosterFonts} dateLabel={dateLabel} scatter={shared} title={posterTitle} teamKey={shownKey} metric={metric} colored={colored} stat={stat} note={measured} who={who} />
+      )}
+    />
   )
   const search = (
     <div>
@@ -150,13 +185,13 @@ export function NightScatterSection({ players, categories, reverseCategories, my
             {phone && valuesSwitch}
             <div className="flex w-full items-center justify-between md:w-auto">
               <p className="whitespace-nowrap text-[13px] font-medium text-gray-600 tabular-nums md:text-sm dark:text-gray-300" data-testid="night-scatter-count" aria-live="polite">{rows.length} of {players.length} players</p>
-              {phone && reset}
+              {phone && <div className="flex items-center gap-1">{reset}{share}</div>}
             </div>
           </div>
           {!phone && <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{about}</p>}
           {scatter.missing > 0 && <p className="mt-1 text-[13px] text-gray-600 dark:text-gray-300" data-testid="night-scatter-missing">{scatter.missing} {NOT_TAKEN[metric] ?? `have no ${metricLabel(metric)}`}</p>}
         </div>
-        {!phone && <div className="w-60 shrink-0">{search}</div>}
+        {!phone && <div className="flex shrink-0 items-start gap-3"><div className="w-60">{search}</div><div className="nm-share">{share}</div></div>}
       </header>
 
       <div className="mt-2 flex items-center gap-3 px-3 md:mt-3 md:px-5">
