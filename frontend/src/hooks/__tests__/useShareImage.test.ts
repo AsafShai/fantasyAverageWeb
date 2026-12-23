@@ -59,6 +59,16 @@ describe('renderNodeToPng', () => {
     await renderNodeToPng(document.createElement('div'));   // nothing to decode: one pass
     expect(toBlobMock).toHaveBeenCalledTimes(1);
   });
+
+  it('renders twice on WebKit for photos drawn into an SVG chart too', async () => {
+    // The Player map draws every face as an SVG <image>, with no <img> on the card.
+    setNavigator({ userAgent: SAFARI });
+    const node = document.createElement('div');
+    const svg = node.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+    svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'image'));
+    await renderNodeToPng(node);
+    expect(toBlobMock).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('countLines', () => {
