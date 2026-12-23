@@ -38,12 +38,28 @@ const history: PlayerLeagueHistory = {
     started: { gp: 1, totals: { PTS: 16, FGM: 6, FGA: 10 } },
     bench: { gp: 1, totals: { PTS: 4, FGM: 2, FGA: 6 } },
     ir: null,
-    unsplit_games: 1,
+    unsplit_games: 0,
   }],
   last_updated: '2026-11-15T00:00:00Z',
 }
 
 describe('fantasy team stat lines', () => {
+  it('puts All games first and selects it by default', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<LeagueHistoryView history={history} />)
+    const row = () => within(screen.getByTestId('stint-table')).getAllByRole('row')[1]
+    const cells = () => within(row()).getAllByRole('cell').map((td) => td.textContent)
+
+    const options = within(screen.getByRole('group', { name: 'Games counted' })).getAllByRole('button')
+    expect(options.map((button) => button.textContent)).toEqual(['All games', 'Started only'])
+    expect(options[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(cells()).toEqual(['2', '–', '–', '10.0', '0.500', '–'])
+    await user.click(screen.getByRole('button', { name: 'Started only' }))
+    expect(cells()).toEqual(['1', '–', '–', '16.0', '0.600', '–'])
+    await user.click(screen.getByRole('button', { name: 'Totals' }))
+    expect(cells()).toEqual(['1', '–', '–', '16', '0.600', '–'])
+  })
+
   it('shows each stretch above the moves, with started and bench', async () => {
     const user = userEvent.setup()
     renderWithProviders(<LeagueHistoryView history={history} />)
@@ -54,7 +70,6 @@ describe('fantasy team stat lines', () => {
     expect(screen.queryByText('Started')).toBeNull()
     expect(screen.queryByText('Bench')).toBeNull()
     expect(screen.queryByText('IR')).toBeNull()
-    expect(screen.getByText('1 game not split')).toBeTruthy()
     expect(screen.getByText('10.0')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: /MT/ }))
@@ -69,23 +84,37 @@ describe('fantasy team stat lines', () => {
     expect(screen.getAllByText('0.500').length).toBeGreaterThan(0)
   })
 
-  it('opens started and bench under the team row on a phone', async () => {
+  it('keeps the expanded role split unchanged when switching the summary mode', async () => {
     const user = userEvent.setup()
     renderWithProviders(<LeagueHistoryView history={history} />)
     const mobile = screen.getByTestId('stint-table')
+    const table = within(mobile)
+    const toggle = table.getByRole('button', { name: /MT/ })
+    const details = () => table.getAllByRole('row').slice(2)
+      .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
 
-    expect(within(mobile).queryByText('Started')).toBeNull()
-    expect(within(mobile).queryByText('Bench')).toBeNull()
-    expect(within(mobile).getByText('10.0')).toBeTruthy()
+    expect(table.queryByText('Started')).toBeNull()
+    expect(table.queryByText('Bench')).toBeNull()
 
-    await user.click(within(mobile).getByRole('button', { name: /MT/ }))
-    expect(within(mobile).getByText('Started')).toBeTruthy()
-    expect(within(mobile).getByText('Bench')).toBeTruthy()
-    expect(within(mobile).getByText('16.0')).toBeTruthy()
-    expect(within(mobile).getByText('4.0')).toBeTruthy()
+    await user.click(toggle)
+    const split = details()
+    expect(table.getByRole('rowheader', { name: 'Started' })).toBeVisible()
+    expect(table.getByRole('rowheader', { name: 'Bench' })).toBeVisible()
+    expect(split).toEqual([
+      ['1', '–', '–', '16.0', '0.600', '–'],
+      ['1', '–', '–', '4.0', '0.333', '–'],
+    ])
+    await user.click(screen.getByRole('button', { name: 'Started only' }))
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(table.queryByText('10.0')).toBeNull()
+    expect(details()).toEqual(split)
+    await user.click(screen.getByRole('button', { name: 'All games' }))
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(table.getByText('10.0')).toBeVisible()
+    expect(details()).toEqual(split)
 
-    await user.click(within(mobile).getByRole('button', { name: /MT/ }))
-    expect(within(mobile).queryByText('Started')).toBeNull()
+    await user.click(toggle)
+    expect(table.queryByText('Started')).toBeNull()
   })
 
   it('sorts teams by the team line and keeps the split underneath', async () => {
@@ -205,6 +234,85 @@ describe('fantasy team stat lines', () => {
     const row = screen.getByTestId('stint-table').querySelector('tbody tr')!
     const cells = [...row.querySelectorAll('td')].map((td) => td.textContent)
     expect(cells).toEqual(['2', '–', '–', '10.0', '0.500', '–'])
+  })
+
+  it('groups separate periods, pools stats, and sorts by the selected games', async () => {
+    const user = userEvent.setup()
+    const latest = {
+      ...history.stint_stats![0],
+      games_played: 3,
+      unsplit_games: 1,
+      totals: { PTS: 30, FGM: 8, FGA: 16, MIN: 60 },
+      usg: 25, usage_games: 1, z: 1,
+      started: { gp: 1, totals: { PTS: 16, FGM: 6, FGA: 10, MIN: 30 }, usg: 25, usage_games: 1, z: 1 },
+    }
+    const otherTeam = {
+      ...latest,
+      team_id: 1, start: '2026-11-02', end: '2026-11-10', current: false, unsplit_games: 0,
+      games_played: 5, totals: { PTS: 90, FGM: 35, FGA: 50 },
+      started: { gp: 0, totals: {} },
+      bench: { gp: 5, totals: { PTS: 90, FGM: 35, FGA: 50 } },
+    }
+    const earlier = {
+      ...latest,
+      start: '2026-10-25', end: '2026-10-30', current: false, unsplit_games: 0,
+      games_played: 3, totals: { PTS: 36, FGM: 3, FGA: 22, MIN: 78 },
+      usg: 10, usage_games: 2, z: -0.5,
+      started: { gp: 2, totals: { PTS: 28, FGM: 2, FGA: 20, MIN: 62 }, usg: 10, usage_games: 2, z: -0.5 },
+      ir: { gp: 1, totals: { PTS: 8, FGM: 1, FGA: 2, MIN: 16 } },
+      bench: { gp: 0, totals: {} },
+    }
+    renderWithProviders(<LeagueHistoryView history={{ ...history, stint_stats: [latest, otherTeam, earlier] }} />)
+    const table = within(screen.getByTestId('stint-table'))
+    const rows = () => table.getAllByRole('row').slice(1)
+    const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map((td) => td.textContent)
+    const group = screen.getByRole('switch', { name: 'Group by team' })
+
+    expect(group).not.toBeChecked()
+    expect(rows()).toHaveLength(3)
+    await user.click(screen.getByRole('button', { name: 'Started only' }))
+    group.focus()
+    await user.keyboard(' ')
+    expect(group).toBeChecked()
+    expect(rows()).toHaveLength(2)
+    expect(rows()[0]).toHaveTextContent('2 periods')
+    expect(rows()[0]).toHaveTextContent('1 game not split')
+    expect(rows()[1]).toHaveTextContent('Nov 2 – Nov 10')
+    expect(cells(rows()[0])).toEqual(['3', '30.7', '15.0', '14.7', '0.267', '0.00'])
+    expect(cells(rows()[1])[0]).toBe('0')
+    await user.click(table.getByRole('button', { name: 'PTS' }))
+    expect(rows()[0]).toHaveTextContent('MT')
+    const toggle = table.getByRole('button', { name: /MT.*2 periods/ })
+    await user.click(toggle)
+    const split = rows().slice(1, 4).map(cells)
+    expect(table.getByRole('rowheader', { name: 'Bench' })).toBeVisible()
+    expect(table.getByRole('rowheader', { name: 'IR' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'All games' }))
+    expect(rows()[0]).toHaveTextContent('LA')
+    expect(cells(rows()[1])).toEqual(['6', '23.0', '15.0', '11.0', '0.289', '+0.25'])
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(rows().slice(2).map(cells)).toEqual(split)
+    await user.click(screen.getByRole('button', { name: 'Totals' }))
+    expect(cells(rows()[1])).toEqual(['6', '138', '15.0', '66', '0.289', '+0.25'])
+    await user.click(group)
+    expect(group).not.toBeChecked()
+    expect(rows()).toHaveLength(3)
+    expect(screen.getByRole('button', { name: 'All games' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Totals' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('does not guess grouped usage weights or minutes for older data', async () => {
+    const user = userEvent.setup()
+    const latest = {
+      ...history.stint_stats![0],
+      totals: { PTS: 20, FGM: 8, FGA: 16, MIN: 60 },
+      usg: 25,
+    }
+    const earlier = { ...latest, start: '2026-10-25', totals: { PTS: 10 }, usg: 15 }
+    renderWithProviders(<LeagueHistoryView history={{ ...history, stint_stats: [latest, earlier] }} />)
+    await user.click(screen.getByRole('switch', { name: 'Group by team' }))
+    const row = within(screen.getByTestId('stint-table')).getAllByRole('row')[1]
+    expect(within(row).getAllByRole('cell').map((td) => td.textContent)).toEqual(['4', '–', '–', '7.5', '0.500', '–'])
   })
 
   it('keeps the moves when the stat lines could not be loaded', () => {

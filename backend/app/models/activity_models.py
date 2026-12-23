@@ -192,6 +192,7 @@ class StintRoleLine(BaseModel):
     # Mean of his per-game USG% over these games (never from summed totals).
     # None when no game's team box was found.
     usg: Optional[float] = None
+    usage_games: int = 0  # denominator for combining USG% across stretches
     # Per-game z-score of this line against the league over the stretch's
     # dates, scored like Player Rankings. None when the pool is not loaded.
     z: Optional[float] = None
@@ -212,6 +213,7 @@ class PlayerStintStats(BaseModel):
     # Played games whose lineup slot could not be loaded. Counted in the stretch, not in a role.
     unsplit_games: int = 0
     usg: Optional[float] = None  # as on StintRoleLine
+    usage_games: int = 0  # as on StintRoleLine
     z: Optional[float] = None  # as on StintRoleLine
 
 

@@ -5,6 +5,43 @@ import { PROFILE_ID, mockProfileApis } from './support/profileMock'
 
 const URL = `/player/${PROFILE_ID}`
 
+test('fantasy ownership stats default to all games and can group repeated teams', async ({ page }) => {
+  await mockProfileApis(page)
+  await page.goto(`${URL}?ff=mobile`)
+  await page.getByRole(isMobile(page) ? 'radio' : 'tab', { name: 'Fantasy' }).click()
+  const section = page.getByRole('region', { name: 'With each team' })
+  const rows = section.getByRole('row')
+  const teamRows = rows.filter({ has: page.getByRole('rowheader', { name: /^DOR/ }) })
+  const games = section.getByRole('group', { name: 'Games counted' })
+  await expect(games.getByRole('button')).toHaveText(['All games', 'Started only'])
+  await expect(games.getByRole('button', { name: 'All games' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(rows).toHaveCount(5)
+  await expect(teamRows).toHaveCount(2)
+  const group = section.getByRole('switch', { name: 'Group by team' })
+  const thumbIsOnRight = () => group.locator('[aria-hidden="true"] > span').evaluate(thumb => {
+    const track = thumb.parentElement!.getBoundingClientRect()
+    return thumb.getBoundingClientRect().left > track.left + track.width / 4
+  })
+  await expect(group).not.toBeChecked()
+  await expect.poll(thumbIsOnRight).toBe(false)
+  await group.click()
+  await expect(group).toBeChecked()
+  await expect.poll(thumbIsOnRight).toBe(true)
+  await expect(rows).toHaveCount(4)
+  await expect(teamRows).toHaveCount(1)
+  await expect(teamRows).toContainText('2 periods')
+  await expect(teamRows.getByRole('cell').first()).toHaveText('3')
+  const expand = teamRows.getByRole('button')
+  const bench = section.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Bench', exact: true }) })
+  await expand.click()
+  await expect(bench.getByRole('cell').first()).toHaveText('1')
+  await games.getByRole('button', { name: 'Started only' }).click()
+  await expect(teamRows.getByRole('cell').first()).toHaveText('2')
+  await expect(expand).toHaveAttribute('aria-expanded', 'true')
+  await expect(bench.getByRole('cell').first()).toHaveText('1')
+  await expectNoHorizontalScroll(page)
+})
+
 test('desktop: the profile keeps its desktop layout with the flag on', async ({ page }) => {
   test.skip(isMobile(page), 'desktop only')
   await mockProfileApis(page)
