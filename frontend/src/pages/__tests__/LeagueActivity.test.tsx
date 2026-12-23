@@ -97,6 +97,59 @@ describe('League Activity page', () => {
     expect(screen.queryByText(/Your view:/)).not.toBeInTheDocument()
   })
 
+  it('ranks traded players, preserves their rank when searched, and links to the deal', async () => {
+    const user = userEvent.setup()
+    const trade = fixture.trades[0]
+    const secondTrade = {
+      ...trade, id: 'later-trade', date: '2026-03-19', accepted_at: '2026-03-19T13:00:00Z',
+      sides: [
+        { team_id: 1, received: [] },
+        { team_id: 8, received: [trade.sides[0].received.find(player => player.name === 'John Collins')!] },
+      ],
+    }
+    stubApi({ ...fixture, trades: [trade, secondTrade] })
+    renderPage('/activity?tab=trades')
+
+    await user.click(await screen.findByRole('link', { name: 'Most traded' }))
+    const leaderboard = screen.getByRole('list', { name: 'Players ranked by completed trades' })
+    const rows = within(leaderboard).getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toHaveTextContent('John Collins')
+    expect(rows[0]).toHaveTextContent('2 trades')
+    expect(rows[0]).toHaveTextContent('Mar 19')
+    expect(within(leaderboard).queryByRole('link', { name: 'Paul Reed' })).not.toBeInTheDocument()
+    expect(within(rows[0]).getByRole('link', { name: 'John Collins' })).toHaveAttribute('href', '/player/3908845')
+
+    const search = screen.getByRole('searchbox', { name: 'Search traded players' })
+    await user.type(search, 'bam')
+    expect(within(leaderboard).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(leaderboard).getByLabelText('Rank 2')).toBeInTheDocument()
+    await user.type(search, 'zz')
+    expect(screen.getByText('No traded players match your search.')).toBeVisible()
+    await user.clear(search)
+
+    const expand = screen.getByRole('button', { name: 'Show trades for John Collins, 2 trades' })
+    await user.click(expand)
+    const timeline = screen.getByRole('list', { name: 'Trade history for John Collins' })
+    expect(within(timeline).getAllByRole('listitem').map(row => row.querySelector('time')?.dateTime))
+      .toEqual(['2026-03-17', '2026-03-19'])
+    expect(timeline).toHaveTextContent("Asaf's Astounding Team")
+    expect(timeline).toHaveTextContent('50 Shades of Shai')
+    const originalDeal = within(timeline).getAllByRole('link', { name: /View deal/ })[0]
+    expect(originalDeal).toHaveAttribute('href', `/activity?tab=trades&trade=${trade.id}#trade-detail`)
+    await user.click(originalDeal)
+    expect(screen.getByRole('link', { name: 'Trade history' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { name: 'ASAF ⇄ DOR' })).toBeVisible()
+  })
+
+  it('shows an empty leaderboard when no completed trades exist', async () => {
+    stubApi({ ...fixture, trades: [] })
+    renderPage('/activity?tab=trades&view=most-traded')
+    expect(await screen.findByText('No players have been traded this season.')).toBeVisible()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Most traded' })).toHaveAttribute('aria-current', 'page')
+  })
+
   it('leaves the open-spot pickup out until I tick it', async () => {
     const user = userEvent.setup()
     renderPage('/activity?tab=trades')
