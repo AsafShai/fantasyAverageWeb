@@ -127,6 +127,7 @@ describe('Today page on a phone (redesign on)', () => {
       'Top 5 Teams (average)',
       'Rank movers',
       'Roster health today',
+      'Benched stars',
       ...(FF_LEAGUE_ACTIVITY ? ['Latest moves'] : []),
       'League averages',
     ])

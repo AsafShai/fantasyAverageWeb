@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends, Query
-from app.models import LeagueSummary, LeagueShotsData, DraftReport, RankChanges, RecapNight, TodayHub
+from app.models import LeagueSummary, LeagueShotsData, DraftReport, LineupSlots, RankChanges, RecapNight, TodayHub
 from app.models.activity_models import LeagueActivity, LatestMoves, PlayerLeagueHistory
 from app.services.league_service import LeagueService
 from app.services.draft_report_service import DraftReportService
@@ -90,6 +90,20 @@ async def get_league_shots(
     except Exception as e:
         logger.exception(f"Error getting league shots data: {e}")
         raise HTTPException(status_code=500, detail="Failed to retrieve league shots data") from e
+
+
+@router.get("/lineup-slots", response_model=LineupSlots)
+async def get_lineup_slots(
+    league_service: LeagueServiceDep
+):
+    """Every rostered player's current lineup slot, all teams"""
+    try:
+        return await league_service.get_lineup_slots()
+    except DataSourceError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        logger.exception(f"Error getting lineup slots: {e}")
+        raise HTTPException(status_code=500, detail="Failed to retrieve lineup slots") from e
 
 
 @router.get("/draft-report", response_model=DraftReport)

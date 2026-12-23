@@ -5,7 +5,7 @@ import polars as pl
 from unittest.mock import Mock, patch, AsyncMock, MagicMock
 from app.services.league_service import LeagueService
 from app.models import LeagueSummary, HeatmapData, LeagueShotsData, AverageStats, RankingStats
-from app.exceptions import ResourceNotFoundError
+from app.exceptions import DataSourceError, ResourceNotFoundError
 
 
 async def _no_memo(name, params, build):
@@ -556,3 +556,16 @@ class TestDynamicCategoriesRangeHeatmap:
         order = [t.team_name for t in heatmap.teams]
         assert (heatmap.normalized_data[order.index('Beta')][to_index]
                 > heatmap.normalized_data[order.index('Alpha')][to_index])
+
+
+class TestLineupSlots:
+    @pytest.mark.asyncio
+    async def test_returns_every_slot(self, league_service):
+        league_service.data_provider.get_lineup_slots.return_value = {10: 'BE', 11: 'PG'}
+        assert (await league_service.get_lineup_slots()).slots == {10: 'BE', 11: 'PG'}
+
+    @pytest.mark.asyncio
+    async def test_no_lineups_is_an_error_not_an_empty_league(self, league_service):
+        league_service.data_provider.get_lineup_slots.return_value = {}
+        with pytest.raises(DataSourceError):
+            await league_service.get_lineup_slots()

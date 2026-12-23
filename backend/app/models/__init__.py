@@ -25,6 +25,7 @@ __all__ = [
     "LeagueRankings",
     "LeagueSummary",
     "LeagueShotsData",
+    "LineupSlots",
     "HeatmapData",
     "TeamTimeSeriesPoint",
     "RankingsOverTimeResponse",

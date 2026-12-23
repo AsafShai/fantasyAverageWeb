@@ -1,5 +1,5 @@
 import { createApi, defaultSerializeQueryArgs, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import type { LeagueRankings, TeamDetail, LeagueSummary, HeatmapData, LeagueShotsData, TeamPlayers, Team, TradeSuggestionsResponse, PaginatedPlayers, TimePeriod, RankingsOverTimeResponse, OverTimeSource, NbaTeamInfo, TeamDepthChart, TeamB2bRestResponse, NbaPlayerBio, NbaPlayerStatsResponse, PlayerMatchup, ProjectionStats, PlayerNextGameProjection, PlayersListResponse, PlayerStoreState, TeamsListResponse, TeamStoreState, DraftReport, MinutesResponse, UsageResponse, RegressionResponse, RegressionMode, ShootingBreakdownResponse, GameLogResponse, ScheduleResponse, TeamGameResult, AdpResponse, AdpIndexResponse, AdpQueryArgs, AdpIndexQueryArgs, AdpMoversResponse, AdpMoversQueryArgs, TodayHub, RecapNight, RankChanges, NightSurprises, PeriodSurprises, PlayerGameLogResponse, PlayerSeasonHistoryResponse, CategoryResponse, RosterDay } from '../../types/api';
+import type { LeagueRankings, TeamDetail, LeagueSummary, HeatmapData, LeagueShotsData, TeamPlayers, Team, TradeSuggestionsResponse, PaginatedPlayers, TimePeriod, RankingsOverTimeResponse, OverTimeSource, NbaTeamInfo, TeamDepthChart, TeamB2bRestResponse, NbaPlayerBio, NbaPlayerStatsResponse, PlayerMatchup, ProjectionStats, PlayerNextGameProjection, PlayersListResponse, PlayerStoreState, TeamsListResponse, TeamStoreState, DraftReport, MinutesResponse, UsageResponse, RegressionResponse, RegressionMode, ShootingBreakdownResponse, GameLogResponse, ScheduleResponse, TeamGameResult, AdpResponse, AdpIndexResponse, AdpQueryArgs, AdpIndexQueryArgs, AdpMoversResponse, AdpMoversQueryArgs, TodayHub, RecapNight, RankChanges, NightSurprises, PeriodSurprises, PlayerGameLogResponse, PlayerSeasonHistoryResponse, CategoryResponse, RosterDay, NextGames, LineupSlots } from '../../types/api';
 import type { InjuryBadgesResponse, InjuryRecord } from '../../types/injury';
 import type { GameSlug, LeaderboardRow, MinigamePlayerBundle } from '../../minigames/types';
 import type { EstimatorResults } from '../../types/estimator';
@@ -95,6 +95,10 @@ export const fantasyApi = createApi({
       query: () => '/league/shots',
       providesTags: ['Shots'],
     }),
+    getLineupSlots: builder.query<LineupSlots, void>({
+      query: () => '/league/lineup-slots',
+      keepUnusedDataFor: 60,
+    }),
     getTeamsList: builder.query<Team[], void>({
       query: () => '/teams/',
       providesTags: ['Teams'],
@@ -143,6 +147,10 @@ export const fantasyApi = createApi({
     getSchedule: builder.query<ScheduleResponse, void>({
       query: () => '/nba/schedule',
       keepUnusedDataFor: 86400,
+    }),
+    getNextGames: builder.query<NextGames, void>({
+      query: () => '/nba/next-games',
+      keepUnusedDataFor: 600,
     }),
     getNbaSeasonWindow: builder.query<NbaSeasonWindow, void>({
       query: () => '/nba/season',
@@ -421,6 +429,8 @@ export const {
   useGetNbaTeamDepthChartQuery,
   useGetNbaTeamB2bRestQuery,
   useGetScheduleQuery,
+  useGetNextGamesQuery,
+  useGetLineupSlotsQuery,
   useGetTeamResultsQuery,
   useGetNbaSeasonWindowQuery,
   useGetBoxScoreboardQuery,

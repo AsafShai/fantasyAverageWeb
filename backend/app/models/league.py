@@ -19,6 +19,11 @@ class LeagueRankings(LiveAware):
     # ``played_only`` left out of the rankings.
     league_team_count: Optional[int] = None
 
+class LineupSlots(BaseModel):
+    """Current lineup slot (PG, UTIL, BE, IR, ...) of every rostered player, by player id."""
+    slots: Dict[int, str]
+
+
 class LeagueSummary(LiveAware):
     total_teams: int
     total_games_played: int

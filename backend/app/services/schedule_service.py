@@ -11,13 +11,14 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.config import settings
+from app.models.schedule_models import NextGame
 from app.services.data_provider import get_data_provider
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn import client as espn_client
@@ -30,6 +31,8 @@ HIGH_VOLUME_THRESHOLD = 10
 CACHE_TTL_SECONDS = 24 * 60 * 60
 EASTERN = ZoneInfo("America/New_York")
 FIRST_SCORING_PERIOD = 1
+# A game this long after tip-off is over, so the team's next one takes its place.
+GAME_LENGTH = timedelta(hours=3)
 
 
 @dataclass(frozen=True)
@@ -38,6 +41,7 @@ class ScheduledGame:
     game_date: date
     opponent_id: int
     is_home: bool
+    tip_off: datetime | None = None  # None until ESPN announces the time
 
 
 @dataclass(frozen=True)
@@ -45,6 +49,7 @@ class ScheduleCacheEntry:
     season: str
     fetched_at: float
     payload: dict[str, Any]
+    games_by_team: dict[int, list[ScheduledGame]]
 
 
 _cache: dict[str, ScheduleCacheEntry] = {}
@@ -80,6 +85,16 @@ def _event_teams(event: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]
     return first, second
 
 
+def _event_tip_off(event: dict[str, Any]) -> datetime | None:
+    if event["competitions"][0].get("timeValid") is False:
+        return None
+    try:
+        tip_off = datetime.fromisoformat(str(event["date"]).replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        return None
+    return tip_off if tip_off.tzinfo else tip_off.replace(tzinfo=timezone.utc)
+
+
 def _extract_games(scoreboards: list[dict[str, Any]]) -> dict[int, list[ScheduledGame]]:
     games_by_team: dict[int, list[ScheduledGame]] = {team_id: [] for team_id in TEAM_IDS}
     seen_game_ids: set[str] = set()
@@ -103,8 +118,9 @@ def _extract_games(scoreboards: list[dict[str, Any]]) -> dict[int, list[Schedule
             seen_game_ids.add(game_id)
             first_home = first.get("homeAway") == "home"
             second_home = second.get("homeAway") == "home"
-            games_by_team[first_id].append(ScheduledGame(game_id, game_date, second_id, first_home))
-            games_by_team[second_id].append(ScheduledGame(game_id, game_date, first_id, second_home))
+            tip_off = _event_tip_off(event)
+            games_by_team[first_id].append(ScheduledGame(game_id, game_date, second_id, first_home, tip_off))
+            games_by_team[second_id].append(ScheduledGame(game_id, game_date, first_id, second_home, tip_off))
 
     for games in games_by_team.values():
         games.sort(key=lambda game: (game.game_date, game.game_id))
@@ -134,6 +150,12 @@ def _pro_game_date(game: dict[str, Any]) -> date:
     return datetime.fromtimestamp(int(game["date"]) / 1000, EASTERN).date()
 
 
+def _pro_game_tip_off(game: dict[str, Any]) -> datetime | None:
+    if game.get("startTimeTBD"):
+        return None
+    return datetime.fromtimestamp(int(game["date"]) / 1000, timezone.utc)
+
+
 def _games_from_pro_team_schedules(payload: dict[str, Any]) -> dict[int, list[ScheduledGame]]:
     games_by_team: dict[int, list[ScheduledGame]] = {team_id: [] for team_id in TEAM_IDS}
 
@@ -142,13 +164,14 @@ def _games_from_pro_team_schedules(payload: dict[str, Any]) -> dict[int, list[Sc
             home_id = int(game["homeProTeamId"])
             away_id = int(game["awayProTeamId"])
             game_date = _pro_game_date(game)
+            tip_off = _pro_game_tip_off(game)
             game_id = str(game["id"])
         except (KeyError, TypeError, ValueError, OSError, OverflowError):
             continue
         if home_id not in TEAM_IDS or away_id not in TEAM_IDS:
             continue
-        games_by_team[home_id].append(ScheduledGame(game_id, game_date, away_id, True))
-        games_by_team[away_id].append(ScheduledGame(game_id, game_date, home_id, False))
+        games_by_team[home_id].append(ScheduledGame(game_id, game_date, away_id, True, tip_off))
+        games_by_team[away_id].append(ScheduledGame(game_id, game_date, home_id, False, tip_off))
 
     for games in games_by_team.values():
         games.sort(key=lambda game: (game.game_date, game.game_id))
@@ -287,7 +310,7 @@ async def _fetch_from_scoreboards(season: str) -> dict[int, list[ScheduledGame]]
     return _extract_games(scoreboards)
 
 
-async def _fetch_schedule(season: str) -> dict[str, Any]:
+async def _fetch_games(season: str) -> dict[int, list[ScheduledGame]]:
     # The fantasy endpoint only serves the configured SEASON_ID, so any other
     # season still has to go through the scoreboard scan.
     if season == season_label():
@@ -295,27 +318,59 @@ async def _fetch_schedule(season: str) -> dict[str, Any]:
             payload = await get_data_provider().get_pro_team_schedules()
             games_by_team = _games_from_pro_team_schedules(payload)
             if any(games_by_team.values()):
-                return _build_payload(season, games_by_team)
+                return games_by_team
             logger.warning("Pro-team schedules returned no games; falling back to scoreboard scan")
         except Exception as e:
             logger.warning(
                 f"Pro-team schedules unavailable, falling back to scoreboard scan: {type(e).__name__}: {e}"
             )
-    return _build_payload(season, await _fetch_from_scoreboards(season))
+    return await _fetch_from_scoreboards(season)
 
 
-async def get_schedule(season: str | None = None) -> dict[str, Any]:
-    season = season or season_label()
+async def _get_entry(season: str) -> ScheduleCacheEntry:
     now = time.monotonic()
     cached = _cache.get(season)
     if cached is not None and now - cached.fetched_at < CACHE_TTL_SECONDS:
-        return cached.payload
+        return cached
 
     async with _cache_lock:
         now = time.monotonic()
         cached = _cache.get(season)
         if cached is not None and now - cached.fetched_at < CACHE_TTL_SECONDS:
-            return cached.payload
-        payload = await _fetch_schedule(season)
-        _cache[season] = ScheduleCacheEntry(season, time.monotonic(), payload)
-        return payload
+            return cached
+        games_by_team = await _fetch_games(season)
+        entry = ScheduleCacheEntry(season, time.monotonic(), _build_payload(season, games_by_team), games_by_team)
+        _cache[season] = entry
+        return entry
+
+
+async def get_schedule(season: str | None = None) -> dict[str, Any]:
+    return (await _get_entry(season or season_label())).payload
+
+
+def _is_over(game: ScheduledGame, now: datetime) -> bool:
+    if game.tip_off is None:
+        return game.game_date < now.astimezone(EASTERN).date()
+    return game.tip_off + GAME_LENGTH <= now
+
+
+def next_games(games_by_team: dict[int, list[ScheduledGame]], now: datetime) -> dict[str, NextGame]:
+    """Each team's current or next game, keyed by team abbreviation. A team with
+    no games left is not in the map."""
+    out: dict[str, NextGame] = {}
+    for team_id, games in games_by_team.items():
+        game = next((g for g in games if not _is_over(g, now)), None)
+        if game is not None:
+            out[TEAM_ID_TO_ABBR[team_id]] = NextGame(
+                game_id=game.game_id,
+                date=game.game_date,
+                start_time=game.tip_off,
+                opponent_abbreviation=TEAM_ID_TO_ABBR[game.opponent_id],
+                is_home=game.is_home,
+            )
+    return out
+
+
+async def get_next_games() -> dict[str, NextGame]:
+    entry = await _get_entry(season_label())
+    return next_games(entry.games_by_team, datetime.now(timezone.utc))

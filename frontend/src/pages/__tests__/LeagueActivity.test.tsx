@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
 import { MyTeamProvider } from '../../context/MyTeamContext'
+import type { Pickup } from '../../types/activity'
 import fixture from '../../test/fixtures/leagueActivity2026.json'
 import { Route, Routes, useLocation } from 'react-router'
 import LeagueActivity from '../LeagueActivity'
@@ -151,15 +152,73 @@ describe('League Activity page', () => {
     expect(screen.getByRole('heading', { name: /ASAF ⇄ DOR · Mar 17/ })).toBeInTheDocument()
   })
 
-  it('lists released players who played elsewhere', async () => {
-    renderPage('/activity?tab=released')
-    await waitFor(() => expect(screen.getByText('Released players who played elsewhere')).toBeInTheDocument())
-    // Each released player is both a phone card and a desktop table row; CSS shows one.
-    const links = screen.getAllByRole('link', { name: 'John Collins' })
-    const card = links.map(l => l.closest('li')).find(li => li && /Released by ASAF/.test(li.textContent ?? ''))
-    expect(card).toHaveTextContent(/Released by ASAF.*picked up by DOR/)
-    const row = links.map(l => l.closest('tr')).find(tr => tr && within(tr).queryByText(/^ASAF/)) as HTMLElement
-    expect(within(row).getByText(/^DOR/)).toBeInTheDocument()
+  describe('Pickups', () => {
+    const pickup = (over: Partial<Pickup>): Pickup => ({
+      player_id: 3908845, name: 'John Collins', kind: 'add', team_id: 1, from_team_id: 8, now_team_id: 4,
+      start: '2025-12-10', end: '2026-01-12', exit: 'traded', games_played: 10, totals: { PTS: 150 }, rank: 40, z: 0.6, ...over,
+    })
+    const pickups = [
+      pickup({ start: '2025-11-01', end: '2025-11-09', exit: 'released', from_team_id: null, games_played: 4, totals: { PTS: 40 }, rank: 90 }),
+      pickup({}),
+      pickup({ player_id: 4278562, name: 'Paul Reed', kind: 'waiver', team_id: 8, now_team_id: null, exit: 'released', games_played: 5, totals: { PTS: 100 }, rank: 22 }),
+      pickup({ player_id: 9, name: 'Two Games', games_played: 2, rank: 1 }),
+    ]
+    const table = () => screen.getByRole('table')
+    const names = () => within(table()).getAllByRole('row').slice(1).map(r => within(r).getByRole('link').querySelector('strong')?.textContent)
+
+    beforeEach(() => stubApi({ ...fixture, pickups }))
+
+    it('shows one row per player from 3 games up, best rank with the team first, with the team he is on now', async () => {
+      renderPage('/activity?tab=released') // the tab's old address
+      expect(await screen.findByRole('heading', { name: 'Pickups' })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Pickups', selected: true })).toBeInTheDocument()
+      expect(names()).toEqual(['Paul Reed', 'John Collins'])
+      expect(screen.getByText('2 players')).toBeInTheDocument()
+
+      const collins = within(table()).getByRole('row', { name: /John Collins/ })
+      expect(collins).toHaveTextContent('#40Dec 10 – Jan 12, traded')
+      expect(collins).toHaveTextContent('2 pickups')
+      expect(collins).toHaveTextContent('Free-agent addAsaf\'s Astounding TeamPreviously on DOR')
+      expect(collins).toHaveTextContent('Traded Jan 12')
+      expect(within(collins).getByText('15.0')).toBeInTheDocument()
+      const reed = within(table()).getByRole('row', { name: /Paul Reed/ })
+      expect(reed).toHaveTextContent('Waiver claim')
+      expect(reed).toHaveTextContent('Free agentReleased Jan 12')
+    })
+
+    it('switches to every pickup and to totals, filters and sorts', async () => {
+      const user = userEvent.setup()
+      renderPage('/activity?tab=pickups')
+      await screen.findByRole('heading', { name: 'Pickups' })
+
+      await user.click(screen.getByRole('radio', { name: 'Every pickup' }))
+      expect(names()).toEqual(['Paul Reed', 'John Collins', 'John Collins'])
+      expect(screen.getByText('3 pickups')).toBeInTheDocument()
+      await user.click(screen.getByRole('radio', { name: 'Totals' }))
+      expect(within(table()).getByText('150')).toBeInTheDocument()
+
+      const after = screen.getByRole('group', { name: 'What happened after' })
+      expect(within(after).getAllByRole('button').map(b => b.textContent)).toEqual(['All 3', 'Still there 0', 'Traded 1', 'Released 2'])
+      await user.click(within(after).getByRole('button', { name: 'Traded 1' }))
+      expect(names()).toEqual(['John Collins'])
+      await user.click(within(after).getByRole('button', { name: 'All 3' }))
+
+      await user.click(within(table()).getByRole('button', { name: 'PTS' }))
+      expect(within(table()).getByRole('columnheader', { name: /PTS/ })).toHaveAttribute('aria-sort', 'descending')
+      expect(names()).toEqual(['John Collins', 'Paul Reed', 'John Collins'])
+
+      await user.selectOptions(screen.getByLabelText('Min games'), '10')
+      await user.selectOptions(screen.getByLabelText('Pickup type'), 'waiver')
+      expect(screen.getByRole('heading', { name: 'No pickups match' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+      expect(names()).toHaveLength(4)
+    })
+
+    it('says so when nobody was picked up yet', async () => {
+      stubApi({ ...fixture, pickups: [] })
+      renderPage('/activity?tab=pickups')
+      expect(await screen.findByRole('heading', { name: 'No pickups yet' })).toBeInTheDocument()
+    })
   })
 
   it('lists pending trades in their own tab with a count and countdown', async () => {

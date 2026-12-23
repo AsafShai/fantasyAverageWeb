@@ -4,18 +4,18 @@ import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import { usePersistedState } from '../hooks/usePersistedState'
-import { enumParam, intParam, stringParam, useUrlState } from '../hooks/useUrlState'
+import { enumParam, intParam, stringParam, useUrlState, type UrlParam } from '../hooks/useUrlState'
 import { orderCategories, type StatMode, type TradeOverrides } from '../utils/leagueActivity'
 import ActivityFeed from '../components/activity/ActivityFeed'
 import TradesTab from '../components/activity/TradesTab'
 import TradeTree from '../components/activity/TradeTree'
-import ReleasedPlayers from '../components/activity/ReleasedPlayers'
+import Pickups from '../components/activity/Pickups'
 import PendingTradesTab from '../components/activity/PendingTradesTab'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileActivity from '../mobile/activity/MobileActivity'
 import MobileActivityFeed from '../mobile/activity/MobileActivityFeed'
 
-const TABS = ['activity', 'trades', 'pending', 'tree', 'released'] as const
+const TABS = ['activity', 'trades', 'pending', 'tree', 'pickups'] as const
 type Tab = (typeof TABS)[number]
 
 const TAB_LABEL: Record<Tab, string> = {
@@ -23,7 +23,7 @@ const TAB_LABEL: Record<Tab, string> = {
   trades: 'Trades',
   pending: 'Pending trades',
   tree: 'Trade tree',
-  released: 'Released players',
+  pickups: 'Pickups',
 }
 
 // Phone widths fit all the tabs only with short labels.
@@ -32,11 +32,17 @@ const TAB_SHORT: Record<Tab, string> = {
   trades: 'Trades',
   pending: 'Pending',
   tree: 'Tree',
-  released: 'Released',
+  pickups: 'Pickups',
+}
+
+// The Pickups tab took the place of "Released players"; old links still open it.
+const tabParam: UrlParam<Tab> = {
+  ...enumParam(TABS, 'activity'),
+  parse: raw => TABS.find(t => t === (raw === 'released' ? 'pickups' : raw)),
 }
 
 const URL_SCHEMA = {
-  tab: enumParam(TABS, 'activity'),
+  tab: tabParam,
   trade: stringParam(''),
   team: intParam(0),
 }
@@ -90,9 +96,7 @@ export default function LeagueActivity() {
           onSelectTrade={selectTrade}
         />
       )}
-      {url.tab === 'released' && (
-        <ReleasedPlayers activity={data} categories={categories} mode={mode} onModeChange={setMode} />
-      )}
+      {url.tab === 'pickups' && <Pickups activity={data} categories={categories} />}
     </div>
   )
 

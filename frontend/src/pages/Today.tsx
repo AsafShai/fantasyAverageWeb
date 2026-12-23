@@ -6,6 +6,7 @@ import ErrorMessage from '../components/ErrorMessage'
 import DeadlineCountdown from '../components/DeadlineCountdown'
 import RankMovers from '../components/today/RankMovers'
 import RosterHealth from '../components/today/RosterHealth'
+import BenchedStars from '../components/today/BenchedStars'
 import LeagueAverages from '../components/today/LeagueAverages'
 import TopTeams from '../components/today/TopTeams'
 import { getErrorMessage } from '../utils/errorMessage'
@@ -84,6 +85,8 @@ const DesktopToday = () => {
           </div>
         </div>
       )}
+
+      <BenchedStars />
 
       {FF_LEAGUE_ACTIVITY && <LatestMovesCard />}
 

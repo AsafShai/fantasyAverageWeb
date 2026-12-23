@@ -86,6 +86,27 @@ export interface ReleasedPlayer {
   stint: PlayerStint
 }
 
+/** One free-agent add or waiver claim, and how he did for that team until it
+ * traded or released him (or to date). */
+export interface Pickup {
+  player_id: number
+  name: string
+  kind: 'add' | 'waiver'
+  team_id: number
+  /** The last fantasy team he was on before this pickup. */
+  from_team_id: number | null
+  /** The fantasy team he is on now; null for a free agent. */
+  now_team_id: number | null
+  start: string
+  end: string
+  exit: StintExit
+  games_played: number
+  totals: Record<string, number>
+  /** Per-game place and z-score among all players over the same dates. */
+  rank: number | null
+  z: number | null
+}
+
 export interface PendingTradeSide {
   team_id: number
   received: ActivityPlayer[]
@@ -115,6 +136,8 @@ export interface LeagueActivity {
   pending_trades?: PendingTrade[]
   /** Open stints of players held since a free-agent or waiver pickup. */
   current_pickups?: PlayerStint[]
+  /** Every pickup this season, oldest first per player. */
+  pickups?: Pickup[]
   last_updated: string
 }
 

@@ -133,15 +133,20 @@ test('Trade tree: follow-up trades collapse and expand', async ({ page }) => {
   await expectNoHorizontalScroll(page)
 })
 
-test('Released players: cards on phones, a table on desktop', async ({ page }) => {
-  await page.goto('/activity?tab=released')
-  await expect(page.getByRole('heading', { name: 'Released players who played elsewhere' })).toBeVisible()
+test('Pickups: cards on phones, a table on desktop', async ({ page }) => {
+  await page.goto('/activity?tab=pickups')
+  await expect(page.getByRole('heading', { name: 'Pickups' })).toBeVisible()
+  await expect(page.getByText('6 players')).toBeVisible()
   if (isMobile(page)) {
-    await expect(page.locator('li', { hasText: 'Reed Sheppard' })).toContainText('73 GP after')
+    await expect(page.getByRole('list', { name: 'Pickups' }).getByRole('listitem').first()).toContainText(/Reed Sheppard.*#40/)
     await expect(page.getByRole('table')).toBeHidden()
+    await page.getByLabel('Sort by').selectOption('Games played')
   } else {
     await expect(page.getByRole('row', { name: /Reed Sheppard/ })).toContainText('73')
+    await expect(page.getByRole('list', { name: 'Pickups' })).toBeHidden()
   }
+  await page.getByRole('button', { name: 'Traded 0' }).click()
+  await expect(page.getByRole('heading', { name: 'No pickups match' })).toBeVisible()
   await expectNoHorizontalScroll(page)
 })
 

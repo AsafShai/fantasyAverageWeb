@@ -1,0 +1,54 @@
+/* Pickups tab: the Undrafted Report's look (faReport.css) inside League Activity. */
+.pk.far-report { width: 100%; max-width: none; padding: 0; }
+.pk-intro { flex: 1 1 16rem; min-width: 0; }
+.pk-intro p { margin: .25rem 0 0; max-width: 68ch; color: var(--far-muted); font-size: .8125rem; }
+.pk-switches { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.pk .far-table small { display: block; color: var(--far-muted); font-size: .6875rem; }
+.pk .far-table th { white-space: nowrap; }
+.pk .far-table th button { color: inherit; font: inherit; cursor: pointer; }
+.pk .far-table th button:hover { color: var(--far-accent); }
+
+.pk-rank {
+  display: grid;
+  justify-items: end;
+  gap: .1875rem;
+  color: var(--far-muted);
+  font-size: .6875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.pk .far-player-line { align-items: start; }
+.pk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .1875rem .75rem; margin: 0; font-size: .75rem; }
+.pk-stats > div { display: flex; justify-content: space-between; gap: .25rem; }
+.pk-stats dt { color: var(--far-muted); }
+.pk-stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.pk-more {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border-top: 1px solid var(--far-line);
+  color: var(--far-accent);
+  font-size: .8125rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.pk-more:hover { background: var(--far-subtle); }
+
+@container fa-report (min-width: 48rem) {
+  .pk .far-pickup-filters { flex: 0 1 34rem; grid-template-columns: 1.4fr 1.2fr .9fr; }
+  .pk .pk-sort { display: none; }
+  .pk .far-table :is(th, td) { padding-inline: .5rem; }
+  .pk .far-table .pk-num { text-align: end; font-variant-numeric: tabular-nums; }
+  .pk .far-table .pk-mid { text-align: center; }
+  .pk .far-table .pk-nowrap { white-space: nowrap; }
+  .pk .far-table .pk-period small { max-width: 6.75rem; margin-inline: auto; }
+  .pk .far-table .pk-player { min-width: 11rem; }
+  .pk .far-table .pk-team { min-width: 8.375rem; }
+  .pk .far-player-label { overflow-wrap: normal; }
+}
+@container fa-report (max-width: 47.99rem) {
+  .pk-switches { display: grid; width: 100%; }
+  .pk-switches .mr-seg.mr-fit .mr-seg-btn { flex: 1 1 0; padding-inline: .375rem; }
+}

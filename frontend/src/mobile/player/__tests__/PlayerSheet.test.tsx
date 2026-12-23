@@ -45,6 +45,9 @@ const fetchMock = vi.fn(async (input: Request | string) => {
     return json(PLAYERS)
   }
   if (path === '/teams/1/players') return json(ROSTER)
+  if (path === '/nba/next-games') {
+    return json({ teams: { LAL: { game_id: '55', date: '2026-12-25', start_time: null, opponent_abbreviation: 'BOS', is_home: true } } })
+  }
   if (path.startsWith('/injuries/badges')) {
     return json({ date: '', badges: [{ player: 'Alpha Star', team: 'LAL', team_name: 'Los Angeles Lakers', status: 'Questionable', source: 'report', injury: 'Knee', matchup: 'LAL@BOS', game_time_utc: null, report_time: null, reason: null }] })
   }
@@ -104,6 +107,20 @@ describe('playerParam', () => {
 })
 
 describe('player sheet', () => {
+  it('shows the next game, which closes the sheet and opens that box score', async () => {
+    const user = userEvent.setup()
+    renderAt('/teams?player=7')
+    await user.click(await screen.findByRole('link', { name: 'Next game: Fri, Dec 25 vs BOS. Open box score' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/box-scores?date=2026-12-25&game=55')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('leaves the next game out when his team has none', async () => {
+    renderAt('/teams?player=9')
+    const sheet = await screen.findByRole('dialog', { name: /Free Guy/ })
+    expect(within(sheet).queryByText('Next game')).toBeNull()
+  })
+
   it('desktop: names still link to the profile page', () => {
     mobile = false
     renderAt('/players')
