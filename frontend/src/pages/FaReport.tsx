@@ -58,7 +58,7 @@ export default function FaReport() {
 
   if (draftLoading || poolLoading) return <LoadingSpinner />
   if (draftError || poolError) {
-    return <ErrorMessage message={getErrorMessage(draftError ?? poolError, 'Failed to load FA report.')} />
+    return <ErrorMessage message={getErrorMessage(draftError ?? poolError, 'Failed to load the undrafted report.')} />
   }
 
   return (
