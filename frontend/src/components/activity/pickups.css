@@ -43,6 +43,7 @@
   .pk .far-table .pk-num { text-align: end; font-variant-numeric: tabular-nums; }
   .pk .far-table .pk-mid { text-align: center; }
   .pk .far-table .pk-nowrap { white-space: nowrap; }
+  .pk .far-table .pk-period small { max-width: 6.75rem; margin-inline: auto; }
   .pk .far-table .pk-player { min-width: 11rem; }
   .pk .far-table .pk-team { min-width: 8.375rem; }
   .pk .far-player-label { overflow-wrap: normal; }

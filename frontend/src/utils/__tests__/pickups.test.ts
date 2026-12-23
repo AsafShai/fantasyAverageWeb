@@ -59,7 +59,8 @@ describe('sortPickups', () => {
 it('says which dates a pickup covers and what became of him', () => {
   expect(pickupPeriod(pickup())).toBe('Nov 2 – today')
   expect(pickupPeriod(pickup({ exit: 'season_end' }))).toBe('Nov 2 – Nov 20')
-  expect(pickupPeriod(pickup({ exit: 'released', end: '2026-11-02' }))).toBe('Nov 2')
+  expect(pickupPeriod(pickup({ exit: 'traded' }))).toBe('Nov 2 – Nov 20, traded')
+  expect(pickupPeriod(pickup({ exit: 'released', end: '2026-11-02' }))).toBe('Nov 2, released')
 
   expect(pickupOutcome(pickup())).toBe('Still there')
   expect(pickupOutcome(pickup({ exit: 'traded', now_team_id: 3 }))).toBe('Traded Nov 20')

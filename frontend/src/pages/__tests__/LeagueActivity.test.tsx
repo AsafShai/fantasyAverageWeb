@@ -168,7 +168,7 @@ describe('League Activity page', () => {
 
     beforeEach(() => stubApi({ ...fixture, pickups }))
 
-    it('shows one row per player from 3 games up, best period rank first, with the team he is on now', async () => {
+    it('shows one row per player from 3 games up, best rank with the team first, with the team he is on now', async () => {
       renderPage('/activity?tab=released') // the tab's old address
       expect(await screen.findByRole('heading', { name: 'Pickups' })).toBeInTheDocument()
       expect(screen.getByRole('tab', { name: 'Pickups', selected: true })).toBeInTheDocument()
@@ -176,7 +176,7 @@ describe('League Activity page', () => {
       expect(screen.getByText('2 players')).toBeInTheDocument()
 
       const collins = within(table()).getByRole('row', { name: /John Collins/ })
-      expect(collins).toHaveTextContent('#40Dec 10 – Jan 12')
+      expect(collins).toHaveTextContent('#40Dec 10 – Jan 12, traded')
       expect(collins).toHaveTextContent('2 pickups')
       expect(collins).toHaveTextContent('Free-agent addAsaf\'s Astounding TeamPreviously on DOR')
       expect(collins).toHaveTextContent('Traded Jan 12')

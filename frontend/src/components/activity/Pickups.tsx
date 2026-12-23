@@ -88,7 +88,7 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
   )
 
   const columns: Column[] = [
-    { key: 'rank', label: 'Period rank', className: 'pk-mid pk-nowrap', cell: ({ pickup: p }) => <><span className="far-rank">{rankText(p.rank)}</span><small>{pickupPeriod(p)}</small></> },
+    { key: 'rank', label: 'Rank with team', className: 'pk-mid pk-period', cell: ({ pickup: p }) => <><span className="far-rank">{rankText(p.rank)}</span><small>{pickupPeriod(p)}</small></> },
     { key: 'season', label: 'Season rank', className: 'pk-mid', cell: r => rankText(r.seasonRank) },
     { key: 'name', label: 'Player', className: 'pk-player', cell: player },
     { key: 'date', label: 'Pickup', className: 'pk-nowrap', cell: ({ pickup: p }) => <>{formatDay(p.start)}<small>{KIND[p.kind]}</small></> },
@@ -99,7 +99,7 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
     ...categories.map(cat => ({ key: cat, label: cat, className: 'pk-num', cell: ({ pickup: p }: PickupRow) => stat(p, cat) })),
   ]
   const sortOptions = [
-    ['rank', 'Period rank'], ['season', 'Season rank'], ['date', 'Newest pickup'], ['gp', 'Games played'], ['z', 'Z-score'],
+    ['rank', 'Rank with team'], ['season', 'Season rank'], ['date', 'Newest pickup'], ['gp', 'Games played'], ['z', 'Z-score'],
     ...categories.map(cat => [cat, cat]),
   ]
   const visible = rows.slice(0, shown)
@@ -112,7 +112,7 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
           <div className="far-toolbar-controls">
             <div className="pk-intro">
               <h2 id="pickups-title">Pickups</h2>
-              <p>How players did for the team that picked them up. Period rank is his place among all players over the dates shown.</p>
+              <p>How each player did for the team that picked him up. His rank and stats count from the pickup until that team traded or released him, or until today if he is still there.</p>
             </div>
             <div className="pk-switches">
               <Segmented label="Which pickups" options={WHICH} value={which} onChange={v => { setWhich(v); setShown(PAGE) }} className="mr-fit" />
@@ -199,7 +199,7 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
                     <div className="far-player-line">
                       {player(row)}
                       <div className="pk-rank">
-                        <span>Period rank</span>
+                        <span>Rank with {teamAbbrev(teams, p.team_id)}</span>
                         <span className="far-rank">{rankText(p.rank)}</span>
                         <span>{pickupPeriod(p)}</span>
                       </div>

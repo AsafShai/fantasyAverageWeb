@@ -96,10 +96,12 @@ export function sortPickups(
   })
 }
 
-/** The dates his stats and period rank cover. */
+/** His time with the team that picked him up, which his rank and stats cover, and how it ended. */
 export function pickupPeriod(p: Pickup): string {
   if (p.exit === 'on_roster') return `${formatDay(p.start)} – today`
-  return p.start === p.end ? formatDay(p.start) : `${formatDay(p.start)} – ${formatDay(p.end)}`
+  const status = pickupStatus(p.exit)
+  const days = p.start === p.end ? formatDay(p.start) : `${formatDay(p.start)} – ${formatDay(p.end)}`
+  return status === 'kept' ? days : `${days}, ${status}`
 }
 
 /** What became of the pickup, next to the team he is on now. */
