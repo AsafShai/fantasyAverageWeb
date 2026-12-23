@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Player } from '../../types/api'
 import type { WithWithoutEntry, WithWithoutPlayer, WithWithoutTeamSeason } from '../../types/withWithout'
-import { scoreAgainstPool } from '../playerRankings'
+import { categoryZAgainstPool, scoreAgainstPool } from '../playerRankings'
 import {
   buildZContext, formatDelta, formatGameStat, formatStat, groupAsPlayer, groupLine, joinNames, missedGames, perGame, splitGames, teammateRows,
 } from '../withWithout'
@@ -95,21 +95,25 @@ describe('percentages and Z', () => {
     expect(groupAsPlayer('X', none, CATS).stats.fg_percentage).toBe(0)
   })
 
-  it('Z is the Player Rankings score of the per-game line', () => {
+  it('keeps the split and category Z scores aligned with Player Rankings, including reverse categories', () => {
     const pool: Player[] = Array.from({ length: 40 }, (_, i) => ({
       player_name: `P${i}`, pro_team: 'X', positions: ['G'], team_id: 1, status: 'ONTEAM', has_data: true,
       stats: {
         pts: 100 + i * 20, reb: 50 + i * 3, ast: 30 + i * 2, stl: 10 + i, blk: 5 + i, fgm: 40 + i * 4, fga: 90 + i * 5,
         ftm: 20 + i, fta: 25 + i, fg_percentage: (40 + i * 4) / (90 + i * 5), ft_percentage: (20 + i) / (25 + i),
-        three_pm: 10 + i, minutes: 300 + i * 10, gp: 10,
+        three_pm: 10 + i, minutes: 300 + i * 10, gp: 10, stats: { TO: 14 + i },
       },
     }))
-    const ctx = buildZContext(pool, CATS, [])
+    const categories = [...CATS, 'TO']
+    const ctx = buildZContext(pool, categories, ['TO'])
     const group = groupLine([g(30), g(26), g(28)], FIELDS)
     const mate = player(9, 'M', [g(1), g(30), g(26), g(28)])
     const s = season([player(1, 'Out', [g(1), 0, 0, 0]), mate], 4)
     const [row] = teammateRows(s, [1], splitGames(s, [s.players[0]], 'all'), ['PTS'], ctx)
-    const expected = scoreAgainstPool(groupAsPlayer('M', group, CATS), ctx.pool, 'per_game', ctx.weights, CATS, new Set())
+    const asPlayer = groupAsPlayer('M', group, categories)
+    const expected = scoreAgainstPool(asPlayer, ctx.pool, 'per_game', ctx.weights, categories, ctx.reverse)
+    expect(row.withoutCategoryZ).toEqual(categoryZAgainstPool(asPlayer, ctx.pool, 'per_game', categories, ctx.reverse))
+    expect(row.withoutCategoryZ?.TO).toBeGreaterThan(0)
     expect(row.zWithout).toBeCloseTo(expected)
     expect(row.zDelta).toBeCloseTo((row.zWithout ?? 0) - (row.zWith ?? 0))
   })

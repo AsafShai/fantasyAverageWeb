@@ -19,6 +19,7 @@ export interface Column<R> {
   /** Sort direction on first tap; stats usually start high→low. */
   firstDir?: SortDir
   className?: string
+  cellStyle?: (row: R) => CSSProperties | undefined
   width?: number
 }
 
@@ -117,12 +118,13 @@ export function DataTable<R>({
                   <tr className={cls || undefined} onClick={onRowClick ? () => onRowClick(r) : undefined}>
                     {columns.map((c) => {
                       const ccls = `${c.pinned ? 'mr-pin' : ''} ${alignCls(c)} ${c.className ?? ''}`.trim()
+                      const style = c.cellStyle?.(r)
                       return c.pinned ? (
-                        <th key={c.key} scope="row" className={ccls}>
+                        <th key={c.key} scope="row" className={ccls} style={style}>
                           {c.cell(r, i)}
                         </th>
                       ) : (
-                        <td key={c.key} className={ccls || undefined}>{c.cell(r, i)}</td>
+                        <td key={c.key} className={ccls || undefined} style={style}>{c.cell(r, i)}</td>
                       )
                     })}
                   </tr>

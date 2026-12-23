@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useLocation } from 'react-router'
 import { renderWithProviders } from '../../test/helpers'
 import { MyTeamProvider } from '../../context/MyTeamContext'
+import type { InjuryBadgeInfo } from '../../types/injury'
 import type { WithWithoutTeamSeason } from '../../types/withWithout'
 import WithWithout from '../WithWithout'
 
@@ -21,11 +22,12 @@ const season: WithWithoutTeamSeason = {
   ],
 }
 
-function stubApi(myPlayers: unknown[] = []) {
+function stubApi(myPlayers: unknown[] = [], badges?: InjuryBadgeInfo[], teamSeason = season) {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.includes('/injuries/badges?include_available=true') && badges) return Response.json({ date: '2026-10-28', badges })
     if (url.includes('/nba/with-without/teams')) return Response.json({ teams: [{ team_id: 11, abbr: 'IND', name: 'Indiana Pacers', has_out_today: true }] })
-    if (url.includes('/nba/with-without/11')) return Response.json(season)
+    if (url.includes('/nba/with-without/11')) return Response.json(teamSeason)
     if (url.includes('/teams/')) return Response.json([{ team_id: 9, team_name: 'Khachapuri' }])
     if (url.includes('/players')) return Response.json({ players: myPlayers, total_count: myPlayers.length, page: 1, limit: 1200, has_more: false })
     return new Response('not found', { status: 404 })
@@ -61,7 +63,7 @@ describe('With / Without page', () => {
     await user.click(screen.getByRole('option', { name: /Indiana Pacers/ }))
 
     // Only players who missed games can be picked; out today first, earlier absences still listed.
-    expect(await screen.findByText('Who’s sitting out?')).toBeInTheDocument()
+    expect(await screen.findByText('Players to compare')).toBeInTheDocument()
     const options = screen.getAllByRole('button', { name: /missed/i })
     expect(options.map(b => b.textContent)).toEqual([
       expect.stringContaining('Tyrese Haliburton'),
@@ -69,8 +71,9 @@ describe('With / Without page', () => {
     ])
     expect(options[0]).toHaveTextContent('Missed 2')
     expect(options[0]).toHaveTextContent('Out')
-    expect(options[0]).toHaveTextContent('Left Hamstring Strain')
+    expect(options[0]).not.toHaveTextContent('Left Hamstring Strain')
     expect(options[1]).toHaveTextContent('Missed 3')
+    expect(options[1]).not.toHaveTextContent('Two-way')
     expect(screen.queryByRole('button', { name: /Andrew Nembhard/ })).not.toBeInTheDocument() // never missed
 
     await user.click(options[0])
@@ -119,9 +122,65 @@ describe('With / Without page', () => {
       stats: { pts: 200, reb: 70, ast: 35, stl: 9, blk: 5, three_pm: 12, fgm: 80, fga: 160, ftm: 30, fta: 40, fg_percentage: 0.5, ft_percentage: 0.75, minutes: 330, gp: 10 },
     }])
     renderPage()
-    expect(await screen.findByText('Who’s sitting out?')).toBeInTheDocument()
+    expect(await screen.findByText('Players to compare')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Indiana Pacers/ })).toBeInTheDocument()
     expect(screen.getByText('Opened on Indiana Pacers: you have players here and someone is out today.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument()
+  })
+
+  it('groups by injury status and puts players with more missed games first within a status', async () => {
+    const user = userEvent.setup()
+    const report = (player: string, status: string, team = 'Indiana Pacers'): InjuryBadgeInfo => ({
+      player, status, team, source: 'report', injury: 'Left ankle soreness',
+    })
+    const additionalPlayer = (id: number, name: string, lines: WithWithoutTeamSeason['players'][number]['lines']) =>
+      ({ ...season.players[1], player_id: id, name, lines })
+    stubApi([], [
+      report('Tyrese Haliburton', 'Questionable'), // replaces the legacy Out
+      report('Andrew Nembhard', 'Out'), // no missed games
+      report('Avery Pacer', 'Out'),
+      report('Zeke Pacer', 'Out'),
+      report('Doubtful Pacer', 'Doubtful'),
+      report('Zach Pacer', 'Questionable'),
+      report('Probable Pacer', 'Probable'),
+      report('Available Pacer', 'Available'),
+      report('Another Pacer', 'Questionable'), // no season data: not a comparison candidate
+      report('Braden Smith', 'Out', 'Boston Celtics'), // former team must not inherit this status
+    ], { ...season, players: [
+      ...season.players,
+      additionalPlayer(4, 'Doubtful Pacer', [g(30, 12), g(30, 12), g(30, 12), 0]),
+      additionalPlayer(5, 'Probable Pacer', [g(30, 12), 0, 0, 0]),
+      additionalPlayer(6, 'Available Pacer', [g(30, 12), g(30, 12), g(30, 12), 0]),
+      additionalPlayer(7, 'Avery Pacer', [g(30, 12), g(30, 12), g(30, 12), 0]),
+      additionalPlayer(8, 'Zeke Pacer', [g(30, 12), 0, 0, 0]),
+      additionalPlayer(9, 'Zach Pacer', [g(30, 12), 0, 0, 0]),
+    ] })
+    localStorage.setItem('fw:withWithout.team', '11')
+    renderPage()
+
+    const pick = await screen.findByRole('button', { name: /Tyrese Haliburton.*Questionable.*Missed 2/ })
+    const headings = within(screen.getByRole('region', { name: 'Set up comparison' })).getAllByRole('heading', { level: 3 })
+    expect(headings.map(heading => heading.textContent)).toEqual(['Players to compare', 'Out 3', 'Previous absences 6'])
+    expect(screen.getAllByRole('button', { name: /Missed \d/ })).toEqual([
+      screen.getByRole('button', { name: /Zeke Pacer.*Out.*Missed 3/ }),
+      screen.getByRole('button', { name: /Avery Pacer.*Out.*Missed 1/ }),
+      screen.getByRole('button', { name: /Doubtful Pacer.*Doubtful.*Missed 1/ }),
+      screen.getByRole('button', { name: /Zach Pacer.*Questionable.*Missed 3/ }),
+      pick,
+      screen.getByRole('button', { name: /Probable Pacer.*Probable.*Missed 3/ }),
+      screen.getByRole('button', { name: /Braden Smith.*Missed 3/ }),
+      screen.getByRole('button', { name: /Available Pacer.*Available.*Missed 1/ }),
+    ])
+    expect(screen.queryByText('Left ankle soreness')).not.toBeInTheDocument()
+    expect(within(pick).getByText('Questionable')).toHaveAttribute('title', 'Questionable\nNBA report')
+    expect(screen.getByText('No missed games')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Andrew Nembhard/ })).not.toBeInTheDocument()
+    expect(screen.queryByText('Another Pacer')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Braden Smith.*Missed 3/ })).not.toHaveTextContent('Out')
+
+    await user.click(pick)
+    expect(screen.getByText('Questionable')).toBeVisible()
+    const split = screen.getByRole('region', { name: 'Game split' })
+    expect(within(split).getByText('Without').parentElement).toHaveTextContent('2 games')
   })
 })

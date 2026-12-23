@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import InjuryBadge from '../../components/InjuryBadge'
+import { injuryBadgeFor } from '../../utils/injuryBadges'
+import { normalizePlayerName } from '../../utils/playerName'
 import { MAX_PICKS } from '../../utils/withWithout'
 import { Icon, Portrait, Segmented, TeamMark } from './primitives'
 import type { PickOption, WithWithoutState } from './useWithWithout'
@@ -119,40 +122,41 @@ function TeamPicker({ s }: { s: WithWithoutState }) {
   )
 }
 
-function AbsenceOption({ option, onPick }: { option: PickOption; onPick: () => void }) {
-  const { player, missed } = option
-  const rawNote = player.out_today?.note?.trim()
-  const note = rawNote && !/two-way|g league/i.test(rawNote) ? rawNote : null
-  return (
-    <button className="ww-pick-option" type="button" onClick={onPick}>
-      <Portrait player={player} size={40} />
+function AbsenceOption({ option, position, onPick }: { option: PickOption; position: string; onPick?: () => void }) {
+  const { name, player, missed, badge } = option
+  const content = (
+    <>
+      <Portrait player={player ?? { name }} size={40} />
       <span className="ww-pick-info">
-        <strong>{player.name}</strong>
+        <strong>{name}</strong>
         <span className="ww-meta-line">
-          {player.pos && <span>{player.pos}</span>}
-          {player.out_today && <span className="ww-badge" data-tone="negative">Out</span>}
-          {player.two_way && <span className="ww-badge" data-tone="neutral">Two-way</span>}
+          {position && <span>{position}</span>}
+          <InjuryBadge info={badge} />
         </span>
-        {note && <span className="ww-muted">{note}</span>}
       </span>
-      <span className="ww-missed ww-num">Missed {missed}</span>
+      <span className="ww-missed ww-num">{missed === null ? 'No game data' : missed === 0 ? 'No missed games' : `Missed ${missed}`}</span>
+    </>
+  )
+  return onPick ? (
+    <button className="ww-pick-option" type="button" onClick={onPick}>
+      {content}
       <span className="ww-add-icon"><Icon name="plus" /></span>
     </button>
-  )
+  ) : <div className="ww-pick-option ww-pick-note">{content}</div>
 }
 
 function AbsencePicker({ s, onPick }: { s: WithWithoutState; onPick: (id: number) => void }) {
   const [query, setQuery] = useState('')
-  const q = query.trim().toLowerCase()
-  const options = s.pickOptions.filter(option => option.player.name.toLowerCase().includes(q))
+  const q = normalizePlayerName(query)
+  const options = s.pickOptions.filter(option => normalizePlayerName(option.name).includes(q))
   const groups = [
-    { title: 'Out today', options: options.filter(o => o.player.out_today) },
-    { title: 'Previous absences', options: options.filter(o => !o.player.out_today) },
+    { title: 'Out', options: options.filter(o => o.badge?.status === 'Out') },
+    { title: 'Previous absences', options: options.filter(o => o.badge?.status !== 'Out') },
   ]
   return (
     <div className="ww-absence-picker">
       {s.pickOptions.length > 0 && (
-        <PickerSearch value={query} onChange={setQuery} label="Search players who missed games"
+        <PickerSearch value={query} onChange={setQuery} label="Search players"
           placeholder="Search by player name" clearLabel="Clear player search" />
       )}
       {!options.length && <p className="ww-muted ww-option-empty" role="status">{
@@ -164,7 +168,11 @@ function AbsencePicker({ s, onPick }: { s: WithWithoutState; onPick: (id: number
         <div className="ww-option-group" key={group.title}>
           <h3 className="ww-label">{group.title} <span className="ww-count">{group.options.length}</span></h3>
           <div className="ww-option-grid">
-            {group.options.map(option => <AbsenceOption key={option.player.player_id} option={option} onPick={() => onPick(option.player.player_id)} />)}
+            {group.options.map(option => {
+              const { player, missed } = option
+              return <AbsenceOption key={player ? player.player_id : option.name} option={option} position={s.positionLabel(player?.player_id)}
+                onPick={s.canPickMore && player && missed ? () => onPick(player.player_id) : undefined} />
+            })}
           </div>
         </div>
       ))}
@@ -176,7 +184,7 @@ export default function WithWithoutSetup({ s }: { s: WithWithoutState }) {
   const title = useId()
   const pickerId = useId()
   const selections = useRef<HTMLHeadingElement>(null)
-  const open = !!s.season && (!s.picked.length || (s.canAdd && s.pickerOpen))
+  const open = !!s.season && (!s.picked.length || (s.pickOptions.length > 0 && s.pickerOpen))
   return (
     <section className="ww-panel ww-setup" aria-labelledby={title}>
       <div className="ww-section-title">
@@ -187,21 +195,24 @@ export default function WithWithoutSetup({ s }: { s: WithWithoutState }) {
         <TeamPicker s={s} />
         {s.season && (
           <div className="ww-field ww-selected-field">
-            <h3 className="ww-label" tabIndex={-1} ref={selections}>Who’s sitting out?</h3>
+            <h3 className="ww-label" tabIndex={-1} ref={selections}>Players to compare</h3>
             {s.picked.length === 0 ? (
-              s.pickOptions.length > 0 && <p className="ww-setup-hint">Choose up to {MAX_PICKS} players below.</p>
+              s.canAdd && <p className="ww-setup-hint">Choose up to {MAX_PICKS} players below.</p>
             ) : (
               <div className="ww-selected">
                 {s.picked.map(player => (
                   <div className="ww-selected-player" key={player.player_id}>
                     <Portrait player={player} size={30} />
-                    <span className="ww-selected-name">{player.name}{player.out_today && <span className="ww-selected-out">Out today</span>}</span>
+                    <span className="ww-selected-name">
+                      {player.name}
+                      <InjuryBadge info={injuryBadgeFor(s.injuryByName, player.name)} />
+                    </span>
                     <button className="ww-icon-button" type="button" aria-label={`Remove ${player.name}`} onClick={() => { s.removePick(player.player_id); selections.current?.focus() }}><Icon name="close" /></button>
                   </div>
                 ))}
-                {s.canAdd && (
+                {s.pickOptions.length > 0 && (
                   <button className="ww-action ww-add-player" type="button" aria-expanded={s.pickerOpen} aria-controls={open ? pickerId : undefined} onClick={() => s.setPickerOpen(!s.pickerOpen)}>
-                    <Icon name={s.pickerOpen ? 'close' : 'plus'} />{s.pickerOpen ? 'Close player picker' : 'Add player'}
+                    <Icon name={s.pickerOpen ? 'close' : s.canAdd ? 'plus' : 'chevron'} />{s.pickerOpen ? 'Close player picker' : s.canAdd ? 'Add player' : 'View out players'}
                   </button>
                 )}
               </div>

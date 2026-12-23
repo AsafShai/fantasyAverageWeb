@@ -92,15 +92,21 @@ def test_badges_merge_report_and_espn(test_client, monkeypatch):
         report_time="2026-12-11T19:15+00:00",
         teams_playing={"New York Knicks", "Boston Celtics"},
         submitted={"New York Knicks", "Boston Celtics"},
-        records={"jalenbrunson": InjuryRecord(
-            game="07:30 (ET) BOS@NYK", team="New York Knicks", player="Jalen Brunson",
-            status="Questionable", injury="Ankle", last_update="", game_date="2026-12-11",
-        )},
+        records={
+            "jalenbrunson": InjuryRecord(
+                game="07:30 (ET) BOS@NYK", team="New York Knicks", player="Jalen Brunson",
+                status="Questionable", injury="Ankle", last_update="", game_date="2026-12-11",
+            ),
+            "derrickwhite": InjuryRecord(
+                game="07:30 (ET) BOS@NYK", team="Boston Celtics", player="Derrick White",
+                status="Available", injury="Knee", last_update="", game_date="2026-12-11",
+            ),
+        },
     )
     df = pl.DataFrame({
-        "Name": ["Jalen Brunson", "Kawhi Leonard", "Jayson Tatum"],
-        "Pro Team": ["NYK", "TOR", "BOS"],
-        "injury_status": ["OUT", "OUT", "DAY_TO_DAY"],
+        "Name": ["Jalen Brunson", "Kawhi Leonard", "Jayson Tatum", "Derrick White"],
+        "Pro Team": ["NYK", "TOR", "BOS", "BOS"],
+        "injury_status": ["OUT", "OUT", "DAY_TO_DAY", "OUT"],
     })
     monkeypatch.setattr(DataProvider(), "get_players_df", AsyncMock(return_value=df))
 
@@ -112,8 +118,16 @@ def test_badges_merge_report_and_espn(test_client, monkeypatch):
     assert by_player["Kawhi Leonard"]["source"] == "espn"
     assert by_player["Kawhi Leonard"]["reason"] == "no_game"
     assert "Jayson Tatum" not in by_player  # Boston submitted, he is not listed
+    assert "Derrick White" not in by_player  # Existing callers keep Available hidden.
 
-    assert test_client.get("/api/injuries/badges?date=2026-12-10").json()["badges"] == []
+    response = test_client.get("/api/injuries/badges?include_available=true")
+    assert response.status_code == 200
+    listed = {b["player"]: b for b in response.json()["badges"]}
+    available = listed.pop("Derrick White")
+    assert (available["status"], available["source"], available["injury"]) == ("Available", "report", "Knee")
+    assert listed == by_player
+
+    assert test_client.get("/api/injuries/badges?date=2026-12-10&include_available=true").json()["badges"] == []
     assert test_client.get("/api/injuries/badges?date=bad").status_code == 400
 
 

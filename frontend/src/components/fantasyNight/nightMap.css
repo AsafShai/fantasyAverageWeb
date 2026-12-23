@@ -1,0 +1,179 @@
+/* Fantasy Night's player map: its controls, tiles and chart. The chart's colors
+   and tooltip rows come from components/shootingMap/shootingMap.css (.sm-root).
+   Phone first. Button colors live here because the mobile shell resets them
+   over Tailwind's. */
+/* The site's own tokens (mobile/tokens.css), light and dark, for the controls and the chart. */
+.nm-card.nm-card {
+  --nm-line: var(--mr-border); --nm-soft: var(--mr-sunken); --nm-card: var(--mr-card); --nm-ink: var(--mr-text); --nm-ink2: var(--mr-muted);
+  --nm-pick: var(--mr-primary-2); --nm-link: var(--mr-primary); --nm-good: #047857; --nm-bad: #b91c1c;
+  --ink: var(--mr-text); --muted: var(--mr-muted); --grid: var(--mr-border); --label-halo: var(--mr-card);
+  --nm-mark: #2563eb; --nm-started: #4ade80; --nm-bench: #d1d5db;
+  background: var(--mr-card); border-color: var(--mr-border);
+}
+.dark .nm-card.nm-card { --nm-good: #34d399; --nm-bad: #f87171; --nm-mark: #3b82f6; --nm-bench: #e5e7eb; }
+.nm-mark-label { position: absolute; top: 0; left: 12px; display: flex; align-items: center; gap: 7px; height: 100%; color: var(--nm-ink2); font-size: 13px; font-weight: 500; pointer-events: none; }
+.nm-mark-label i { width: 16px; height: 5px; border-radius: 3px; background: var(--nm-mark); }
+.nm-mark-field { padding-inline-start: 100px; }
+/* A phone needs 16px in a field, so the label gives way to the longest team names. */
+@media (max-width: 767px) { .nm-mark-label { gap: 4px; left: 9px; font-size: 12px; } .nm-mark-label i { width: 12px; } .nm-mark-field.nm-mark-field { padding-inline: 78px 22px; } }
+@media (max-width: 374px) { .nm-mark-label span { display: none; } .nm-mark-field.nm-mark-field { padding-inline: 28px 20px; } }
+/* The picked fantasy team's players, the same blue line as on the map. */
+.nm-marked { text-decoration: underline 2.5px var(--nm-mark); text-underline-offset: 2px; text-decoration-skip-ink: none; }
+
+.nm-stats { display: flex; gap: 3px; overflow-x: auto; padding: 3px; border-radius: var(--mr-radius-ctl); background: var(--mr-seg-track); scrollbar-width: none; overscroll-behavior-x: contain; }
+.nm-stats::-webkit-scrollbar { display: none; }
+.nm-more-right { mask-image: linear-gradient(to left, transparent 32px, #000 76px); }
+.nm-more-left { mask-image: linear-gradient(to right, transparent, #000 36px); }
+.nm-more-left.nm-more-right { mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 76px), transparent calc(100% - 32px)); }
+.nm-stat { flex: none; min-height: 40px; min-width: 48px; padding: 0 12px; border-radius: 8px; background: transparent; color: var(--mr-text-2); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s; }
+.nm-stat:hover { color: var(--nm-ink); }
+.nm-stat[aria-pressed="true"] { background: var(--mr-seg-on); color: var(--mr-text); box-shadow: var(--mr-shadow-on); }
+.nm-stats-next { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 40px; height: 46px; color: var(--nm-ink); cursor: pointer; }
+
+.nm-field { height: 44px; width: 100%; min-width: 0; border: 1px solid var(--nm-line); border-radius: var(--mr-radius-ctl); background: transparent; color: var(--nm-ink); font-size: 16px; font-weight: 500; transition: border-color .15s; }
+.nm-field:hover:not(:disabled) { border-color: #9ca3af; }
+.nm-field:disabled { background: var(--nm-soft); color: var(--nm-ink2); opacity: .7; cursor: not-allowed; }
+.nm-field::placeholder { color: var(--nm-ink2); opacity: 1; }
+/* The browser's clear and list buttons would cut the placeholder on a phone. */
+.nm-field::-webkit-search-cancel-button, .nm-field::-webkit-calendar-picker-indicator { display: none !important; }
+.nm-field option { background: var(--nm-card); color: var(--nm-ink); }
+/* The shared stepper and switches, at a thumb's size. */
+.nm-min > div { width: 100%; justify-content: space-between; }
+.nm-min button { position: relative; min-height: 42px; width: 38px; }
+.nm-min button::after { content: ''; position: absolute; inset: -1px -3px; }
+@media (max-width: 767px) { .nm-card .mr-seg .mr-seg-btn { min-height: 44px; } .nm-card .mr-seg { padding-block: 1px; } }
+.nm-min input { font-size: 16px; }
+
+.nm-ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.nm-ends-title { padding-bottom: 4px; color: var(--nm-ink2); font-size: 12px; font-weight: 700; line-height: 16px; }
+.nm-tiles { display: grid; gap: 4px; }
+.nm-tile { position: relative; display: flex; align-items: flex-end; gap: 6px; width: 100%; min-width: 0; height: 44px; overflow: hidden; padding: 0 6px 0 2px; border-radius: 10px; background: var(--nm-soft); color: var(--nm-ink); text-align: left; cursor: pointer; transition: background-color .15s; }
+.nm-tile > span:last-child { align-self: center; }
+.nm-tile-name, .nm-tile-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm-tile-name { font-size: 12.5px; font-weight: 700; line-height: 17px; }
+.nm-tile-go { max-width: 100%; overflow: hidden; font: inherit; color: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; cursor: pointer; }
+.nm-tile-go::after { position: absolute; inset: 0; border-radius: inherit; content: ''; }
+.nm-tile-go:focus-visible { outline: none; }
+.nm-tile-go:focus-visible::after { outline: 2px solid var(--nm-link); outline-offset: -2px; border-radius: 10px; }
+/* The Night Z button's touch area: the tile's lower half beside the photo, larger than its text. */
+.nm-tile-sub b button::after { position: absolute; z-index: 1; bottom: 0; left: 42px; width: 66px; height: 60%; content: ''; }
+.nm-tile-name small { color: var(--nm-ink2); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nm-tile-sub { color: var(--nm-ink2); font-size: 11px; line-height: 16px; }
+.nm-tile-sub b { margin-inline-end: 3px; color: var(--nm-ink); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* On a phone the real number takes the team's place, so the team gets its own line. */
+@media (max-width: 767px) {
+  .nm-tile-tall { height: 60px; }
+  .nm-tile-tall .nm-tile-owner { display: block; overflow: hidden; text-overflow: ellipsis; }
+}
+.nm-tile-raw { margin-inline-end: 6px; color: var(--nm-ink); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nm-tile-sub .nm-good { color: var(--nm-good); }
+.nm-tile-sub .nm-bad { color: var(--nm-bad); }
+/* The shoulders fade out at the sides, so the photo's box is narrower than the photo. */
+.nm-tile-photo { display: flex; flex: none; justify-content: center; width: 38px; height: 34px; overflow: hidden; }
+.nm-tile-photo img { width: auto; max-width: none; height: 100%; transition: transform .2s; transform-origin: bottom; }
+
+.nm-link { border-radius: 8px; color: var(--nm-link); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.nm-link:hover { text-decoration: underline; }
+.nm-main { min-height: 44px; padding: 0 20px; border-radius: var(--mr-radius-ctl); background: var(--nm-pick); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .15s; }
+.nm-main:hover { background: #1d4ed8; }
+.nm-stat:focus-visible, .nm-field:focus-visible, .nm-link:focus-visible, .nm-main:focus-visible { outline: 2px solid var(--nm-link); outline-offset: 2px; }
+
+@media (max-width: 359px) { .nm-card .nm-values.mr-fit .mr-seg-btn { padding: 0 8px; } }
+@media (max-width: 309px) { .nm-bar .nm-field { padding-inline: 10px 4px; } .nm-find-icon { display: none; } .nm-title { font-size: 17px; } .nm-card .nm-values.mr-fit .mr-seg-btn { padding: 0 6px; font-size: 12px; } }
+
+/* What the pointer can do, in its own words. */
+.nm-hint-mouse { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .nm-hint-mouse { display: inline; }
+  .nm-hint-touch { display: none; }
+  .nm-tile:hover { background: var(--nm-line); }
+  .nm-tile:hover img { transform: scale(1.08); }
+}
+
+@media (min-width: 768px) {
+  .nm-stats { width: fit-content; max-width: 100%; }
+  .nm-stat { min-height: 32px; }
+  .nm-stats-next { height: 38px; }
+  .nm-field { height: 38px; font-size: 14px; }
+  .nm-min > div { width: auto; }
+  .nm-min button { min-height: 36px; width: 32px; }
+  .nm-min input { font-size: 14px; }
+  .nm-ends { gap: 20px; }
+  .nm-tile { height: 48px; padding-right: 10px; }
+  .nm-tile-photo { width: 44px; height: 38px; }
+}
+@media (min-width: 1480px) {
+  .nm-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .nm-tile { gap: 8px; height: 58px; }
+  .nm-tile-photo { width: 58px; height: 50px; }
+  .nm-tile-name { font-size: 14px; line-height: 19px; }
+  .nm-tile-sub { font-size: 12px; line-height: 19px; }
+  .nm-tile-sub b { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nm-stat, .nm-field, .nm-tile, .nm-tile-photo img, .nm-main { transition: none; }
+  .nm-tile:hover img { transform: none; }
+}
+
+/* Sticks under the site header, so Reset stays in reach while the zoomed chart holds the finger. */
+.nm-bar { position: sticky; top: 52px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-block: 1px solid var(--nm-line); background: var(--nm-card); }
+.nm-zoom { display: flex; flex: none; align-items: center; }
+.nm-zoom button { display: grid; width: 44px; height: 44px; place-items: center; border-radius: var(--mr-radius-ctl); color: var(--nm-ink); cursor: pointer; transition: background-color .15s; }
+.nm-zoom button:active { background: var(--nm-soft); }
+.nm-zoom button:focus-visible { outline: 2px solid var(--nm-link); outline-offset: -2px; }
+.nm-zoom span { width: 32px; color: var(--nm-ink2); font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 359px) { .nm-zoom span { display: none; } }
+@media (hover: hover) { .nm-zoom button:hover { background: var(--nm-soft); } }
+
+/* Zoomed out, a finger moving over the chart scrolls the page; zoomed in, it moves the chart. */
+.nm-strip .sm-chart { height: clamp(440px, 66vh, 600px); touch-action: pan-y; cursor: default; }
+.nm-strip .sm-chart.nm-zoomed { touch-action: none; cursor: grab; }
+.nm-strip .sm-chart.nm-zoomed.nm-dragging { cursor: grabbing; }
+.nm-strip .sm-chart circle { cursor: pointer; }
+.nm-strip .sm-tip { min-width: 190px; max-width: calc(100% - 16px); padding: 10px 14px 12px; border: 1px solid var(--nm-line); border-radius: 12px; background: var(--nm-card); color: var(--nm-ink); font-size: 13px; line-height: 1.55; box-shadow: 0 12px 28px -8px rgb(17 24 39 / .35); }
+.nm-tip-head { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--nm-line); }
+.nm-tip-head img { width: 62px; height: 45px; margin-left: -6px; }
+.nm-tip-head > div { padding-bottom: 4px; }
+.nm-tip-lineup { display: flex; align-items: center; gap: 5px; margin-top: 1px; color: var(--nm-ink); font-size: 12px; font-weight: 600; line-height: 1.4; }
+.nm-tip-lineup i { width: 8px; height: 8px; border-radius: 50%; }
+.nm-tip-cells { display: grid; grid-template-columns: repeat(4, 1fr); min-width: 236px; gap: 4px; margin-top: 8px; }
+.nm-tip-cells > div { min-width: 0; padding: 4px 2px 5px; border-radius: 8px; background: var(--nm-soft); text-align: center; line-height: 1.2; white-space: nowrap; }
+.nm-tip-cells b { display: block; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.nm-tip-cells span { color: var(--nm-ink2); font-size: 10px; font-weight: 600; }
+.nm-tip-cells .nm-tip-on { box-shadow: inset 0 0 0 1.5px var(--nm-link); }
+.nm-strip .sm-tip-n { font-size: 15px; font-weight: 700; line-height: 1.3; }
+.nm-strip .sm-tip-sub { margin: 0; color: var(--nm-ink2); font-size: 12px; opacity: 1; }
+.nm-strip .sm-tip-r span:first-child { color: var(--nm-ink2); opacity: 1; }
+.nm-strip .sm-tip-r span:last-child { font-weight: 600; }
+.nm-strip .sm-tip-pos { color: var(--nm-good); }
+.nm-strip .sm-tip-neg { color: var(--nm-bad); }
+/* On a phone it sits in a corner and closes with a tap. */
+.nm-strip .nm-tip-docked { pointer-events: auto; cursor: pointer; }
+.nm-strip .nm-tip-docked .nm-tip-head { padding-right: 22px; }
+.nm-tip-docked::after { content: '×'; position: absolute; top: 4px; right: 12px; color: var(--nm-ink2); font-size: 22px; line-height: 1.3; }
+@media (min-width: 768px) {
+  .nm-bar { top: 56px; padding: 8px 20px; }
+  .nm-zoom button { width: 36px; height: 36px; }
+  .nm-zoom span { width: 38px; }
+  .nm-strip .sm-chart { height: clamp(520px, 74vh, 760px); }
+}
+@media (prefers-reduced-motion: reduce) { .nm-zoom button { transition: none; } }
+
+/* Pinned players side by side; the name stays put while the stats scroll. */
+.nm-pins { overflow-x: auto; border-top: 1px solid var(--nm-line); overscroll-behavior-x: contain; }
+.nm-pins table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.nm-pins th, .nm-pins td { padding: 6px 9px; text-align: center; white-space: nowrap; }
+.nm-pins thead th { color: var(--nm-ink2); font-size: 12px; font-weight: 600; }
+.nm-pins thead .nm-pins-on { color: var(--nm-link); font-weight: 800; }
+.nm-pins tbody tr { border-top: 1px solid var(--nm-line); }
+.nm-pins td { color: var(--nm-ink); font-weight: 600; }
+.nm-pins td.nm-good { color: var(--nm-good); }
+.nm-pins td.nm-bad { color: var(--nm-bad); }
+.nm-pins tr > :first-child { position: sticky; left: 0; z-index: 1; padding-left: 12px; background: var(--nm-card); text-align: left; }
+.nm-pins-who { display: flex; align-items: center; gap: 6px; max-width: 176px; }
+.nm-pins-who > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--nm-ink); font-weight: 700; }
+.nm-pins-who small { display: block; overflow: hidden; color: var(--nm-ink2); font-size: 11px; font-weight: 500; text-overflow: ellipsis; }
+.nm-pins-off { display: grid; flex: none; place-items: center; width: 32px; height: 44px; margin-left: -8px; border-radius: 8px; color: var(--nm-ink2); font-size: 20px; cursor: pointer; }
+.nm-pins-off:hover { color: var(--nm-ink); }
+.nm-pins-off:focus-visible { outline: 2px solid var(--nm-link); outline-offset: -2px; }
+@media (min-width: 768px) { .nm-pins tr > :first-child { padding-left: 20px; } .nm-pins-who { max-width: 260px; } }

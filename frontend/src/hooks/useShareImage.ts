@@ -46,7 +46,9 @@ let htmlToImage: Promise<typeof import('html-to-image')> | null = null;
 
 /** WebKit (Safari, and every browser on iOS) can paint the SVG snapshot
  * before the photos embedded in it have decoded, leaving them blank on the
- * first render; the second render paints them. */
+ * first render; the second render paints them. A photo is an <img>, or an
+ * SVG <image> in a chart drawn straight into an <svg> (the Player map). */
+const PHOTOS = 'img, image';
 function isWebKit(): boolean {
   const ua = navigator.userAgent;
   return /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua);
@@ -269,7 +271,7 @@ export async function renderNodeToPng(node: HTMLElement): Promise<Blob> {
     pixelRatio: exportScale(node), cacheBust: false, skipFonts: true, includeQueryParams: true,
     includeStyleProperties: collectStyleProps(node),
   };
-  if (isWebKit() && node.querySelector('img')) await toBlob(node, options);
+  if (isWebKit() && node.querySelector(PHOTOS)) await toBlob(node, options);
   const blob = await toBlob(node, options);
   if (!blob) throw new Error('Could not create the image');
   return blob;

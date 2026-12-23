@@ -20,7 +20,10 @@ async def get_injuries():
 
 
 @router.get("/badges", response_model=InjuryBadgesResponse)
-async def get_injury_badges(date: Optional[str] = Query(None, description="YYYY-MM-DD (ET); default today")):
+async def get_injury_badges(
+    date: Optional[str] = Query(None, description="YYYY-MM-DD (ET); default today"),
+    include_available: bool = Query(False, description="Include explicit Available entries from the NBA report"),
+):
     """Every player's injury badge for one day: the NBA report's status when his
     team has submitted it for that day's game, otherwise ESPN's status (marked
     source="espn"). Days before today have no badges."""
@@ -32,7 +35,7 @@ async def get_injury_badges(date: Optional[str] = Query(None, description="YYYY-
             day = date_cls.fromisoformat(date)
         except ValueError:
             raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
-    badges = await injury_service.injury_badges(day) if day >= today else []
+    badges = await injury_service.injury_badges(day, include_available=include_available) if day >= today else []
     return InjuryBadgesResponse(date=day.isoformat(), badges=badges)
 
 

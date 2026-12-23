@@ -41,3 +41,41 @@ test('the profile follows the saved category weights', async ({ page }, info) =>
   await expect(panel).toContainText('Even')
   await expect(page.getByTestId('fantasy-z')).toHaveText(evenZ ?? '')
 })
+
+test('desktop weight sliders fit in two columns even on a wide page', async ({ page }) => {
+  test.skip(isMobile(page), 'Desktop grid layout')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockProfileApis(page)
+  await page.goto(URL)
+  const panel = page.getByRole('button', { name: /Category weights/ })
+  await panel.click()
+  const sliders = page.getByRole('slider', { name: /weight$/ })
+  await expect(sliders).toHaveCount(8)
+
+  const gridLayout = () => sliders.evaluateAll(inputs => {
+    const rows = new Map<number, number>()
+    const overflowing: string[] = []
+    for (const input of inputs) {
+      const card = input.parentElement!
+      const box = card.getBoundingClientRect()
+      rows.set(box.top, (rows.get(box.top) ?? 0) + 1)
+      const spills = Array.from(card.children).some(child => {
+        const rect = child.getBoundingClientRect()
+        return rect.left < box.left || rect.right > box.right
+      })
+      if (spills || input.getBoundingClientRect().width < 40) {
+        overflowing.push(input.getAttribute('aria-label') ?? '')
+      }
+    }
+    return { columnsByRow: [...rows.values()], overflowing }
+  })
+
+  await expect.poll(gridLayout).toEqual({ columnsByRow: [2, 2, 2, 2], overflowing: [] })
+  await sliders.last().locator('..').getByRole('button', { name: 'punt' }).click()
+  await expect.poll(gridLayout).toEqual({ columnsByRow: [2, 2, 2, 2], overflowing: [] })
+
+  // A desktop sidebar or split panel can reduce the available width without
+  // crossing the viewport breakpoint.
+  await panel.evaluate(button => { button.closest('section')!.style.maxWidth = '44rem' })
+  await expect.poll(gridLayout).toEqual({ columnsByRow: [2, 2, 2, 2], overflowing: [] })
+})

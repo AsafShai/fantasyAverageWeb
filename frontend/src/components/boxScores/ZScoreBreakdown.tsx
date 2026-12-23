@@ -50,21 +50,28 @@ function tileStat(line: CategoryZBreakdown): { posted: string; league: string } 
   return { posted: countText(line.playerValue), league: `league avg ${countText(line.poolMean)}` }
 }
 
-export function ZBreakdownBody({ explanation, live, columns }: { explanation: ScoreExplanation; live: boolean; columns: 2 | 4 }) {
+export function ZBreakdownBody({ explanation, live, columns, weights }: {
+  explanation: ScoreExplanation
+  live: boolean
+  columns: 2 | 4
+  weights?: Readonly<Record<string, number>>
+}) {
   const ordered = orderCategories(explanation.categories.map(line => line.category))
   const byCat = new Map(explanation.categories.map(line => [line.category, line]))
   const rows = ordered.map(cat => byCat.get(cat)).filter((line): line is CategoryZBreakdown => line != null)
+  const weighted = rows.some(line => (weights?.[line.category] ?? 1) !== 1)
   const scale = Math.max(1.5, ...rows.map(line => Math.abs(line.z)))
   return (
     <div>
       <p className="text-[11px] leading-snug text-gray-500 dark:text-gray-400">
-        {live ? 'So far tonight' : 'This game'} vs the league average · equal weights
+        {live ? 'So far tonight' : 'This game'} vs the league average · {weighted ? 'Night Z averages the weighted scores' : 'equal weights'}
       </p>
       <ul className={`mt-2 grid gap-1.5 ${columns === 4 ? 'grid-cols-4' : 'grid-cols-2'}`}>
         {rows.map(line => {
           const detail = tileStat(line)
           const reach = Math.min(50, (Math.abs(line.z) / scale) * 50)
           const label = CATEGORY_LABELS[line.category] ?? line.category
+          const weight = weights?.[line.category] ?? 1
           return (
             <li key={line.category} className={`min-w-0 rounded-lg px-2 py-1.5 ${tileWash(line.z)}`}>
               <div className="flex items-baseline justify-between gap-1">
@@ -82,6 +89,11 @@ export function ZBreakdownBody({ explanation, live, columns }: { explanation: Sc
                 />
                 <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-gray-400/80 dark:bg-gray-300/70" />
               </span>
+              {weight !== 1 && (
+                <p className="mt-1 text-[10px] leading-tight text-gray-500 dark:text-gray-400">
+                  {weight === 0 ? 'Punted · counts as 0' : `×${weight.toFixed(1)} → ${signedZ(line.z * weight)} weighted Z`}
+                </p>
+              )}
             </li>
           )
         })}
@@ -90,10 +102,11 @@ export function ZBreakdownBody({ explanation, live, columns }: { explanation: Sc
   )
 }
 
-function BreakdownHeading({ name, playerId, z, nameId, heading = false }: {
+function BreakdownHeading({ name, playerId, z, displayZ, nameId, heading = false }: {
   name: string
   playerId?: string
   z: number
+  displayZ: string
   nameId?: string
   heading?: boolean
 }) {
@@ -104,7 +117,7 @@ function BreakdownHeading({ name, playerId, z, nameId, heading = false }: {
         <PlayerHeadshot playerId={playerId} size={32} loading="eager" />
         <Name id={nameId} className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{name}</Name>
       </div>
-      <p className={`shrink-0 text-base font-semibold tabular-nums ${zTone(z)}`}>{signedZ(z)}</p>
+      <p className={`shrink-0 text-base font-semibold tabular-nums ${zTone(z)}`}>{displayZ}</p>
     </div>
   )
 }
@@ -289,17 +302,34 @@ export function ZScoreButton({ z, name, playerId, live = false, stats, source }:
   stats: Record<string, number>
   source: ZScoreSource
 }) {
-  const explanation = explainGameLine(stats, source.pool, source.categories, source.reverseCategories)
+  return <PlayerZBreakdownButton z={z} name={name} playerId={playerId} live={live}
+    explanation={explainGameLine(stats, source.pool, source.categories, source.reverseCategories)} />
+}
+
+/** Reuse the box-score UI when the row already has the breakdown behind its Z. */
+export function PlayerZBreakdownButton({ z, name, playerId, live = false, explanation, weights, sheetOnPhone, displayZ = signedZ(z) }: {
+  z: number
+  name: string
+  playerId?: string
+  live?: boolean
+  explanation: ScoreExplanation | null
+  weights?: Readonly<Record<string, number>>
+  sheetOnPhone?: boolean
+  displayZ?: string
+}) {
+  const label = <span className={`${zTone(z)}${z >= 0.5 ? ' font-semibold' : ''}`}>{displayZ}</span>
+  if (!explanation) return label
   return (
     <BreakdownButton
       title={name}
-      ariaLabel={`${name} z-score ${signedZ(z)}, show breakdown`}
+      ariaLabel={`${name} z-score ${displayZ}, show breakdown`}
       className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-gray-300 underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${zTone(z)}`}
-      heading={props => <BreakdownHeading name={name} playerId={playerId} z={z} {...props} />}
-      body={mobile => explanation && <ZBreakdownBody explanation={explanation} live={live} columns={mobile ? 2 : 4} />}
+      sheetOnPhone={sheetOnPhone}
+      heading={props => <BreakdownHeading name={name} playerId={playerId} z={z} displayZ={displayZ} {...props} />}
+      body={mobile => <ZBreakdownBody explanation={explanation} live={live} columns={mobile ? 2 : 4} weights={weights} />}
     >
       {/* The colour sits on a span: the mobile shell's unlayered `.mr-root button { color: inherit }` beats Tailwind colours on the button itself. */}
-      <span className={`${zTone(z)}${z >= 0.5 ? ' font-semibold' : ''}`}>{signedZ(z)}</span>
+      {label}
     </BreakdownButton>
   )
 }

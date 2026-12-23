@@ -1,8 +1,10 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 
 export interface SegmentedOption<T extends string> {
   value: T
   label: string
+  /** Decorative, before the label. */
+  icon?: ReactNode
 }
 
 interface SegmentedProps<T extends string> {
@@ -47,7 +49,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, s
             className="mr-seg-btn"
             onClick={() => onChange(o.value)}
           >
-            {o.label}
+            {o.icon ? <span className="inline-flex items-center gap-1.5">{o.icon}{o.label}</span> : o.label}
           </button>
         )
       })}

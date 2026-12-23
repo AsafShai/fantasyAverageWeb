@@ -203,8 +203,11 @@ export const fantasyApi = createApi({
       keepUnusedDataFor: 120,
     }),
     /** Badges for one ET day (YYYY-MM-DD; today when omitted). */
-    getInjuryBadges: builder.query<InjuryBadgesResponse, string | void>({
-      query: (date) => (date ? `/injuries/badges?date=${date}` : '/injuries/badges'),
+    getInjuryBadges: builder.query<InjuryBadgesResponse, string | { includeAvailable: true } | void>({
+      query: (arg) => ({
+        url: '/injuries/badges',
+        params: typeof arg === 'string' ? { date: arg } : arg ? { include_available: true } : {},
+      }),
       keepUnusedDataFor: 120,
     }),
     getMatchupDates: builder.query<string[], void>({

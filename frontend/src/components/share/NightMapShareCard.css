@@ -1,0 +1,38 @@
+/* The player map's poster. Tokens, hazard rule and footer come from
+   DailyRecapShareCard.css (share-card--recap). Narrower than the other
+   posters: it is read on a phone, in a chat. One look whatever the theme. */
+.share-card--nightmap { width: 1080px; }
+.nmp-head .drc-brandbox { padding-bottom: 0; gap: 8px; }
+.nmp-head { padding: 30px 44px 22px; display: flex; flex-direction: column; gap: 18px; }
+.nmp-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.nmp-title { font-family: var(--drc-display); font-size: 74px; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+.nmp-title span { color: var(--drc-brand-hi); }
+
+.nmp-band { display: flex; align-items: stretch; justify-content: space-between; gap: 28px; padding: 24px 44px 26px; background: linear-gradient(100deg, var(--drc-brand-stops)); color: #ffffff; }
+.nmp-id { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.nmp-kicker { font-size: 23px; line-height: 26px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); }
+.nmp-stat { display: flex; align-items: center; gap: 16px; font-size: 27px; line-height: 32px; font-weight: 600; white-space: nowrap; }
+.nmp-stat b { padding: 7px 16px 6px; background: #ffffff; color: #1d4ed8; font-family: var(--drc-display); font-weight: 400; font-size: 36px; line-height: 1; letter-spacing: 0.03em; }
+.nmp-team { font-family: var(--drc-display); font-size: 68px; line-height: 1.08; text-transform: uppercase; overflow-wrap: anywhere; }
+.nmp-team--long { font-size: 48px; }
+.nmp-line { font-size: 29px; line-height: 34px; font-weight: 500; }
+.nmp-line b { font-weight: 700; }
+.nmp-score { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 8px; white-space: nowrap; }
+.nmp-big { font-family: var(--drc-display); font-size: 92px; line-height: 1; }
+.nmp-band .nmp-up { color: #86efac; }
+.nmp-band .nmp-down { color: #fecaca; }
+
+/* The page's chart in the poster's colors, at twice the size it is laid out for. */
+.nmp-plot { margin-top: 18px; padding: 0 8px; }
+.nmp-chart {
+  display: block; width: 1064px; height: 1419px; font-family: ui-sans-serif, system-ui, sans-serif;
+  --ink: #f3f4f6; --muted: #9ca3af; --grid: #2b3648; --label-halo: #0b1120; --hot: #34d399; --cold: #f87171; --neutral: #6b7280; --box: #60a5fa;
+  --hot-ink: #4ade80; --cold-ink: #f87171; --nm-mark: #3b82f6; --nm-started: #4ade80; --nm-bench: #e5e7eb;
+}
+.nmp-up { color: var(--drc-up); }
+.nmp-down { color: var(--drc-down); }
+
+.nmp-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 40px; margin-top: 16px; padding: 0 44px; font-size: 30px; line-height: 36px; font-weight: 600; color: #cbd5e1; }
+.nmp-legend > span { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
+.nmp-legend b { margin-right: -4px; color: #ffffff; }
+.share-card--nightmap .drc-foot { font-size: 21px; }

@@ -266,8 +266,7 @@
   border-radius: .5rem;
   background: var(--ww-subtle);
 }
-.ww-selected-name { min-width: 0; overflow-wrap: anywhere; font-size: .8125rem; font-weight: 700; line-height: 1.25; }
-.ww-selected-out { display: block; color: var(--ww-bad); font-size: .6875rem; }
+.ww-selected-name { display: grid; justify-items: start; gap: .125rem; min-width: 0; overflow-wrap: anywhere; font-size: .8125rem; font-weight: 700; line-height: 1.25; }
 .ww-selected-player .ww-icon-button { flex: none; border-color: transparent; background: transparent; }
 .ww-selected-player .ww-icon-button:hover { color: var(--ww-bad); }
 .ww-add-player { min-height: 2.75rem; }
@@ -289,7 +288,8 @@
   background: var(--ww-surface);
   text-align: start;
 }
-.ww-pick-option:hover { border-color: var(--ww-accent); background: var(--ww-accent-bg); }
+button.ww-pick-option:hover { border-color: var(--ww-accent); background: var(--ww-accent-bg); }
+.ww-pick-note { grid-template-columns: auto minmax(0, 1fr) auto; }
 .ww-pick-info { display: grid; min-width: 0; gap: .125rem; overflow-wrap: anywhere; line-height: 1.25; }
 .ww-pick-info > span { color: var(--ww-muted); font-size: .6875rem; }
 .ww-missed { color: var(--ww-muted); font-size: .6875rem; font-weight: 700; white-space: nowrap; }

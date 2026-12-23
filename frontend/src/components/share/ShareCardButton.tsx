@@ -44,6 +44,8 @@ interface ShareCardButtonProps {
   notice?: ReactNode
   /** When set, the menu also offers Copy link for this URL. */
   copyLinkUrl?: string
+  /** Two versions of the card to pick between inside the menu, kept by the page: e.g. with a team marked, or the whole league. */
+  versions?: { label: string; options: readonly { value: string; label: string }[]; value: string; onChange: (value: string) => void }
 }
 
 const BUTTON_STYLES = {
@@ -77,7 +79,7 @@ const ShareIcon = () => (
 export const ShareCardButton = (props: ShareCardButtonProps) =>
   FF_SHARE_CARDS ? <ShareCardMenu {...props} /> : null
 
-export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false, label = 'Share', notice, copyLinkUrl }: ShareCardButtonProps) => {
+export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false, label = 'Share', notice, copyLinkUrl, versions }: ShareCardButtonProps) => {
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(false)
   const [highlightMyTeam, setHighlightMyTeam] = usePersistedState('share.highlightMyTeam', false)
@@ -139,6 +141,8 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
       setZoomed(false)
       setWhatsAppStep(null)
     }
+    // The menu always opens on the first version, whatever was picked last time.
+    if (!open && versions && versions.value !== versions.options[0].value) versions.onChange(versions.options[0].value)
     setOpen(!open)
   }
 
@@ -258,6 +262,20 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
               )}
             </div>
           </div>
+
+          {versions && (
+            <div role="radiogroup" aria-label={versions.label} className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900/60">
+              {versions.options.map(option => (
+                <button
+                  key={option.value} type="button" role="radio" aria-checked={option.value === versions.value}
+                  onClick={() => versions.onChange(option.value)}
+                  className={`min-h-11 sm:min-h-9 min-w-0 truncate rounded-md px-2 text-sm font-semibold transition-colors ${option.value === versions.value ? 'bg-white text-blue-700 shadow-sm dark:bg-gray-700 dark:text-blue-300' : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'}`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {(highlightOption || adjustedWeightsOption) && (
             <div className="mb-3 flex flex-col gap-2">

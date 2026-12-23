@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import SlateDatePicker from '../../../components/boxScores/SlateDatePicker'
 import { teamFilterLabel, toggleHiddenTeam, type NightTeamRef } from '../../../components/fantasyNight/fantasyNight'
-import { BottomSheet, Segmented, useSheetHistory } from '../../ui'
+import { BottomSheet, useSheetHistory } from '../../ui'
 import '../../nba/nba.css'
 import './fantasyNight.css'
 
@@ -16,8 +16,9 @@ interface MobileFantasyNightProps {
   homeLabel: string
   onGoTo: (date: string) => void
   onHome: () => void
-  startersOnly: boolean
-  onStartersOnly: (on: boolean) => void
+  byPlayers: boolean
+  viewSwitch: ReactNode
+  playersShownSwitch: ReactNode
   teamOptions: NightTeamRef[]
   hiddenTeams: string[]
   onHiddenTeams: (hidden: string[]) => void
@@ -79,15 +80,15 @@ function TeamSheet({ options, hidden, onChange, myTeamId }: { options: NightTeam
 }
 
 /**
- * Fantasy Night on a phone: All players / Starters only on top, the date
- * stepper, the team filter and category weights, then the same team cards as
- * the desktop page.
+ * Fantasy Night on a phone: choose a view and its filters, then show the
+ * same team cards or player table as desktop.
  * Data, URL and filters stay in pages/FantasyNight.
  */
 export default function MobileFantasyNight(props: MobileFantasyNightProps) {
   const {
     date, dateLabel, min, max, prevDate, nextDate, showHome, homeLabel, onGoTo, onHome,
-    startersOnly, onStartersOnly, teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, weights, ledeWeights, body,
+    byPlayers, viewSwitch, playersShownSwitch,
+    teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, weights, ledeWeights, body,
   } = props
   return (
     <div className="mr-root mr-nba mr-fn" data-testid="mobile-fantasy-night">
@@ -96,16 +97,15 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
           <h1 className="mr-nba-title">Fantasy Night</h1>
           {share}
         </div>
-        <p className="mr-nba-lede">Every fantasy team that played, and each player’s Night Z: the average of the category Z’s under each stat{ledeWeights}.</p>
+        <p className="mr-nba-lede">
+          {byPlayers
+            ? `Every player who got on the floor, ranked by Night Z${ledeWeights ? ' using your category weights' : ''}.`
+            : <>Every fantasy team that played, and each player’s Night Z: the average of the category Z’s under each stat{ledeWeights}.</>}
+        </p>
       </div>
 
-      <Segmented
-        label="Players shown"
-        options={[{ value: 'all', label: 'All players' }, { value: 'starters', label: 'Starters only' }]}
-        value={startersOnly ? 'starters' : 'all'}
-        onChange={(value) => onStartersOnly(value === 'starters')}
-        className="mr-nba-grow-0"
-      />
+      {viewSwitch}
+      {playersShownSwitch}
 
       <div className="mr-nba-datenav">
         <button type="button" className="mr-btn mr-nba-sq" aria-label="Previous day" disabled={!prevDate} onClick={() => prevDate && onGoTo(prevDate)}>‹</button>
@@ -114,7 +114,7 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
         {showHome && <button type="button" className="mr-btn" onClick={onHome}>{homeLabel}</button>}
       </div>
 
-      <TeamSheet options={teamOptions} hidden={hiddenTeams} onChange={onHiddenTeams} myTeamId={myTeamId} />
+      {!byPlayers && <TeamSheet options={teamOptions} hidden={hiddenTeams} onChange={onHiddenTeams} myTeamId={myTeamId} />}
       {weights}
 
       {summary}
