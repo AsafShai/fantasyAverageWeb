@@ -642,11 +642,20 @@ class TestStintStats:
         assert line.totals['MIN'] == 90.0
         assert line.usg == 20.0
         assert line.started.usg == 25.0 and line.bench.usg == 10.0
+        assert (line.usage_games, line.started.usage_games, line.bench.usage_games) == (3, 2, 1)
         assert line.z is None and line.started.z is None
+
+    def test_usage_observation_counts_exclude_missing_boxes_but_include_zero(self):
+        slots = {(1, 1): 'PG', (1, 2): 'PG', (1, 3): 'BE'}
+        [line] = self.builder().stint_stats(7, slots, {1: 0.0, 3: 20.0})
+        assert line.games_played == 3 and line.started.gp == 2
+        assert (line.usage_games, line.started.usage_games, line.bench.usage_games) == (2, 1, 1)
+        assert line.usg == 10.0 and line.started.usg == 0.0
 
     def test_usage_is_none_without_any_game_matched(self):
         [line] = self.builder().stint_stats(7, {(1, 1): 'PG'}, {})
         assert line.usg is None and line.started.usg is None
+        assert line.usage_games == line.started.usage_games == 0
 
     def test_z_comes_from_the_pool_valuer(self):
         pool = {i: [GameLine(period=p, game_id=f'g{p}', box={'PTS': float(i)}) for p in (1, 2, 3)] for i in range(1, 21)}

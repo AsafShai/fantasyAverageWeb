@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import type { PlayerStintStats } from '../../src/types/activity'
 import { API_BASE_URL } from './mockApi'
 
 // Player profile data for the e2e specs: one player (id 3908809) with a bio,
@@ -129,6 +130,28 @@ export async function mockProfileApis(page: Page, opts: { gameDate?: string } = 
 export function leagueHistory() {
   const p = (player_id: number, name: string) => ({ player_id, name })
   const base = { from_team_id: null, pick: null, round: null, swapped: [], in_trade: false, trade_sides: [], trade_drops: [] }
+  const stintStats: PlayerStintStats[] = [
+    {
+      team_id: 1, start: '2026-10-28', end: '2026-11-04', current: true, games_played: 4, unsplit_games: 0,
+      totals: { PTS: 78, MIN: 124, FGM: 29, FGA: 62 },
+      started: { gp: 4, totals: { PTS: 78, MIN: 124, FGM: 29, FGA: 62 } },
+      bench: { gp: 0, totals: {} },
+    },
+    {
+      team_id: 4, start: '2026-10-22', end: '2026-10-28', current: false, games_played: 3, unsplit_games: 0,
+      totals: { PTS: 80, MIN: 108, FGM: 25, FGA: 49 },
+      started: { gp: 2, totals: { PTS: 58, MIN: 73, FGM: 17, FGA: 33 } },
+      bench: { gp: 1, totals: { PTS: 22, MIN: 35, FGM: 8, FGA: 16 } },
+    },
+    {
+      team_id: 8, start: '2026-10-21', end: '2026-10-21', current: false, games_played: 0, unsplit_games: 0,
+      totals: {}, started: { gp: 0, totals: {} }, bench: { gp: 0, totals: {} },
+    },
+    {
+      team_id: 4, start: '2026-10-15', end: '2026-10-20', current: false, games_played: 0, unsplit_games: 0,
+      totals: {}, started: { gp: 0, totals: {} }, bench: { gp: 0, totals: {} },
+    },
+  ]
   return {
     season_id: 2027,
     player_id: PROFILE_ID,
@@ -158,6 +181,8 @@ export function leagueHistory() {
       { team_id: 4, start: '2026-10-22T09:00:00Z', end: '2026-10-28T13:12:00Z' },
       { team_id: 1, start: '2026-10-28T13:12:00Z', end: null },
     ],
+    categories: ['PTS', 'FG%'],
+    stint_stats: stintStats,
     last_updated: '2026-11-05T12:00:00Z',
   }
 }

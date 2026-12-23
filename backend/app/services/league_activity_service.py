@@ -452,6 +452,7 @@ class _Builder:
             end = max(s.last_period, start - 1)
             for role, line in roles.items():
                 line.usg = _mean(role_usg[role])
+                line.usage_games = len(role_usg[role])
                 line.z = self._line_z(s, line.gp, line.totals)
                 line.totals = {k: round(v, 1) for k, v in line.totals.items()}
             lines.append(PlayerStintStats(
@@ -466,6 +467,7 @@ class _Builder:
                 ir=roles['ir'] if roles['ir'].gp else None,
                 unsplit_games=unsplit,
                 usg=_mean(usg_all),
+                usage_games=len(usg_all),
                 z=self._line_z(s, played, totals),
             ))
         return lines
