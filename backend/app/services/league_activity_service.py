@@ -42,6 +42,7 @@ from app.models.activity_models import (
     PendingTrade,
     PendingTradeSide,
     PickedUpAfter,
+    Pickup,
     PlayerHistoryMove,
     PlayerHistoryStint,
     PlayerLeagueHistory,
@@ -69,6 +70,7 @@ ESPN_LEAGUE_URL = ESPN_SEASON_URL + '/segments/0/leagues/{league}'
 # might score, plus the makes/attempts the percentage categories are built from.
 BOX_STAT_IDS = (0, 1, 2, 3, 4, 5, 6, 11, 13, 14, 15, 16, 17, 18, 40)
 MINUTES_STAT_ID = '40'
+PICKUP_KINDS = {'FREEAGENT': 'add', 'WAIVER': 'waiver'}
 # What the player page shows for each fantasy-team stretch. Percentages are
 # rebuilt from the makes and attempts in the totals, not stored here.
 STINT_STAT_CATEGORIES = ['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%']
@@ -296,6 +298,8 @@ class _Builder:
         self.stints_by_pid: dict[int, list[_Stint]] = defaultdict(list)
         for s in self.stints:
             self.stints_by_pid[s.pid].append(s)
+        # transaction id -> pickup kind
+        self.pickup_kinds = {tx['id']: PICKUP_KINDS[tx['type']] for tx in self.txs if tx.get('type') in PICKUP_KINDS}
 
     # -- helpers ----------------------------------------------------------
     def day(self, period: int) -> date:
@@ -452,6 +456,7 @@ class _Builder:
             end = max(s.last_period, start - 1)
             for role, line in roles.items():
                 line.usg = _mean(role_usg[role])
+                line.usage_games = len(role_usg[role])
                 line.z = self._line_z(s, line.gp, line.totals)
                 line.totals = {k: round(v, 1) for k, v in line.totals.items()}
             lines.append(PlayerStintStats(
@@ -466,6 +471,7 @@ class _Builder:
                 ir=roles['ir'] if roles['ir'].gp else None,
                 unsplit_games=unsplit,
                 usg=_mean(usg_all),
+                usage_games=len(usg_all),
                 z=self._line_z(s, played, totals),
             ))
         return lines
@@ -556,9 +562,30 @@ class _Builder:
     def current_pickups(self) -> list[PlayerStint]:
         """The open stint of every player a team holds since adding him as a
         free agent or off waivers."""
-        pickup_ids = {tx['id'] for tx in self.txs if tx.get('type') in ('FREEAGENT', 'WAIVER')}
-        current = [s for s in self.stints if s.left_at is None and s.acquired_by in pickup_ids]
+        current = [s for s in self.stints if s.left_at is None and s.acquired_by in self.pickup_kinds]
         return sorted((self.stint_model(s) for s in current), key=lambda p: (p.team_id, p.name))
+
+    def pickups(self) -> list[Pickup]:
+        """Every free-agent add and waiver claim this season, oldest first per player."""
+        out = []
+        for stints in self.stints_by_pid.values():
+            now_team = next((s.team for s in stints if s.left_at is None), None)
+            for previous, s in zip([None, *stints], stints):
+                kind = self.pickup_kinds.get(s.acquired_by)
+                if kind is None:
+                    continue
+                stint = self.stint_model(s)
+                out.append(Pickup(
+                    **stint.model_dump(include={
+                        'player_id', 'name', 'team_id', 'start', 'end', 'exit', 'games_played', 'totals',
+                    }),
+                    kind=kind,
+                    from_team_id=previous.team if previous else None,
+                    now_team_id=now_team,
+                    rank=stint.value.rank if stint.value else None,
+                    z=stint.value.z if stint.value else None,
+                ))
+        return out
 
     def released(self) -> list[ReleasedPlayer]:
         best: dict[tuple[int, int], ReleasedPlayer] = {}
@@ -612,6 +639,7 @@ def build_league_activity(
         released=b.released(),
         pending_trades=pending_trades or [],
         current_pickups=b.current_pickups(),
+        pickups=b.pickups(),
         last_updated=datetime.now(timezone.utc),
     )
 

@@ -108,6 +108,33 @@ test('Trades: picking a trade brings its detail into view', async ({ page }) => 
   await expect(heading).toBeInViewport()
 })
 
+test('Trades: Most traded ranks players and opens their completed deals', async ({ page }) => {
+  const phone = isMobile(page)
+  await page.goto(`/activity?tab=trades${phone ? '&ff=mobile' : ''}`)
+  const views = page.getByRole('navigation', { name: 'Trades views' })
+  await expect(views.getByRole('link', { name: 'Trade history' })).toHaveAttribute('aria-current', 'page')
+  await views.getByRole('link', { name: 'Most traded' }).click()
+  await expect(page).toHaveURL(/view=most-traded/)
+  const board = page.getByRole('region', { name: 'Most traded players' })
+  const search = board.getByRole('searchbox', { name: 'Search traded players' })
+  await search.fill('John Collins')
+  const player = board.getByRole('link', { name: 'John Collins' })
+  await expect(player).toBeVisible()
+  if (phone) await page.setViewportSize({ width: 320, height: 664 })
+  await board.getByRole('button', { name: /Show trades for John Collins/ }).click()
+  const timeline = board.getByRole('list', { name: 'Trade history for John Collins' })
+  const originalDeal = timeline.getByRole('link', { name: /View deal/ }).and(page.locator(`[href*="trade=${MAR17}"]`))
+  await expect(originalDeal).toBeVisible()
+  await expectNoHorizontalScroll(page)
+
+  await originalDeal.click()
+  await expect(page).not.toHaveURL(/view=most-traded/)
+  await expect(page).toHaveURL(new RegExp(`trade=${MAR17}#trade-detail$`))
+  await expect(page.getByRole('heading', { name: 'ASAF ⇄ DOR' })).toBeInViewport()
+  await page.goBack()
+  await expect(board).toBeVisible()
+})
+
 test('Trade tree: follow-up trades collapse and expand', async ({ page }) => {
   await page.goto(`/activity?tab=tree&trade=${CADE_NOV13}&team=4`)
   await expect(page.getByRole('heading', { name: /CADE ⇄ RRT · Nov 13/ })).toBeVisible()
@@ -133,15 +160,20 @@ test('Trade tree: follow-up trades collapse and expand', async ({ page }) => {
   await expectNoHorizontalScroll(page)
 })
 
-test('Released players: cards on phones, a table on desktop', async ({ page }) => {
-  await page.goto('/activity?tab=released')
-  await expect(page.getByRole('heading', { name: 'Released players who played elsewhere' })).toBeVisible()
+test('Pickups: cards on phones, a table on desktop', async ({ page }) => {
+  await page.goto('/activity?tab=pickups')
+  await expect(page.getByRole('heading', { name: 'Pickups' })).toBeVisible()
+  await expect(page.getByText('6 players')).toBeVisible()
   if (isMobile(page)) {
-    await expect(page.locator('li', { hasText: 'Reed Sheppard' })).toContainText('73 GP after')
+    await expect(page.getByRole('list', { name: 'Pickups' }).getByRole('listitem').first()).toContainText(/Reed Sheppard.*#40/)
     await expect(page.getByRole('table')).toBeHidden()
+    await page.getByLabel('Sort by').selectOption('Games played')
   } else {
     await expect(page.getByRole('row', { name: /Reed Sheppard/ })).toContainText('73')
+    await expect(page.getByRole('list', { name: 'Pickups' })).toBeHidden()
   }
+  await page.getByRole('button', { name: 'Traded 0' }).click()
+  await expect(page.getByRole('heading', { name: 'No pickups match' })).toBeVisible()
   await expectNoHorizontalScroll(page)
 })
 

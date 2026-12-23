@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InjuryRecord } from '../../types/injury';
+import { injuryRecordKey } from '../../utils/injuryBadges';
 import { renderWithProviders } from '../../test/helpers';
 import InjuryTable from '../injuries/InjuryTable';
 
@@ -27,6 +28,33 @@ describe('InjuryTable', () => {
     renderWithProviders(<InjuryTable records={[rec({ player: 'Kyrie' })]} totalCount={1} />);
     expect(screen.getAllByText('Kyrie').length).toBeGreaterThan(0);
     expect(screen.getAllByText('DAL').length).toBeGreaterThan(0);
+  });
+
+  it('marks new report entries in both the table and legacy mobile cards', () => {
+    const newEntry = rec({ player: 'New Player' });
+    const { container } = renderWithProviders(<InjuryTable
+      records={[rec(), newEntry]}
+      totalCount={2}
+      recentlyAdded={new Map([[injuryRecordKey(newEntry), 30_000]])}
+    />);
+    const highlighted = container.querySelectorAll('[data-recently-added]');
+    expect(highlighted).toHaveLength(2);
+    expect(Array.from(highlighted, row => row.tagName)).toEqual(['TR', 'DIV']);
+    highlighted.forEach(row => expect(row).toHaveTextContent('New Player'));
+  });
+
+  it('uses initials if a matched player photo fails to load', () => {
+    renderWithProviders(<InjuryTable
+      records={[rec({ player: 'Kyrie Irving' })]}
+      totalCount={1}
+      playerIdFor={() => 6442}
+    />);
+    const playerCell = screen.getByRole('cell', { name: 'Kyrie Irving' });
+    const photo = playerCell.querySelector('img')!;
+    expect(photo).toHaveAttribute('src', expect.stringContaining('/6442.png'));
+    fireEvent.error(photo);
+    expect(playerCell.querySelector('img')).toBeNull();
+    expect(within(playerCell).getByText('KI')).toBeInTheDocument();
   });
 
   it('sorts by team when header clicked and toggles direction', async () => {

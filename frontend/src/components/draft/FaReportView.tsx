@@ -65,7 +65,7 @@ export default function FaReportView(props: Props) {
     <div className="far-report">
       <header className="far-hero">
         <div>
-          <h1>FA Report</h1>
+          <h1>Undrafted Report</h1>
           <p>Find the season’s best undrafted players and see who’s still available.</p>
         </div>
         <div className="far-mode">

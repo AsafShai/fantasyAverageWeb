@@ -1,29 +1,36 @@
 import { useMemo } from 'react'
+import { Link, useLocation } from 'react-router'
 import { useGetLeagueActivityQuery } from '../store/api/fantasyApi'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import { usePersistedState } from '../hooks/usePersistedState'
-import { enumParam, intParam, stringParam, useUrlState } from '../hooks/useUrlState'
+import { enumParam, intParam, stringParam, useUrlState, type UrlParam } from '../hooks/useUrlState'
 import { orderCategories, type StatMode, type TradeOverrides } from '../utils/leagueActivity'
+import { TRADE_DETAIL_ID } from '../utils/tradeLeaderboard'
 import ActivityFeed from '../components/activity/ActivityFeed'
+import MostTradedPlayers from '../components/activity/MostTradedPlayers'
 import TradesTab from '../components/activity/TradesTab'
 import TradeTree from '../components/activity/TradeTree'
-import ReleasedPlayers from '../components/activity/ReleasedPlayers'
+import Pickups from '../components/activity/Pickups'
 import PendingTradesTab from '../components/activity/PendingTradesTab'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileActivity from '../mobile/activity/MobileActivity'
 import MobileActivityFeed from '../mobile/activity/MobileActivityFeed'
 
-const TABS = ['activity', 'trades', 'pending', 'tree', 'released'] as const
+const TABS = ['activity', 'trades', 'pending', 'tree', 'pickups'] as const
 type Tab = (typeof TABS)[number]
+
+const TRADE_VIEWS = ['history', 'most-traded'] as const
+type TradeView = (typeof TRADE_VIEWS)[number]
+const TRADE_VIEW_LABEL: Record<TradeView, string> = { history: 'Trade history', 'most-traded': 'Most traded' }
 
 const TAB_LABEL: Record<Tab, string> = {
   activity: 'Activity',
   trades: 'Trades',
   pending: 'Pending trades',
   tree: 'Trade tree',
-  released: 'Released players',
+  pickups: 'Pickups',
 }
 
 // Phone widths fit all the tabs only with short labels.
@@ -32,11 +39,18 @@ const TAB_SHORT: Record<Tab, string> = {
   trades: 'Trades',
   pending: 'Pending',
   tree: 'Tree',
-  released: 'Released',
+  pickups: 'Pickups',
+}
+
+// The Pickups tab took the place of "Released players"; old links still open it.
+const tabParam: UrlParam<Tab> = {
+  ...enumParam(TABS, 'activity'),
+  parse: raw => TABS.find(t => t === (raw === 'released' ? 'pickups' : raw)),
 }
 
 const URL_SCHEMA = {
-  tab: enumParam(TABS, 'activity'),
+  tab: tabParam,
+  view: enumParam(TRADE_VIEWS, 'history'),
   trade: stringParam(''),
   team: intParam(0),
 }
@@ -44,6 +58,7 @@ const URL_SCHEMA = {
 export default function LeagueActivity() {
   const { data, isLoading, error } = useGetLeagueActivityQuery()
   const [url, setUrl] = useUrlState(URL_SCHEMA)
+  const { search } = useLocation()
   const [mode, setMode] = usePersistedState<StatMode>('activity.statMode', 'totals')
   // Players the viewer left out of (or pulled into) a trade's comparison.
   // Kept in this browser only; nobody else sees them.
@@ -51,7 +66,15 @@ export default function LeagueActivity() {
   const categories = useMemo(() => orderCategories(data?.categories ?? []), [data?.categories])
   const pendingCount = data?.pending_trades?.length ?? 0
 
-  const selectTrade = (id: string) => setUrl({ tab: 'trades', trade: id })
+  const selectTrade = (id: string) => setUrl({ tab: 'trades', view: 'history', trade: id })
+  const tradeViewLink = (view: TradeView, tradeId?: string) => {
+    const params = new URLSearchParams(search)
+    params.set('tab', 'trades')
+    if (view === 'history') params.delete('view')
+    else params.set('view', view)
+    if (tradeId) params.set('trade', tradeId)
+    return { search: `?${params}`, hash: tradeId ? `#${TRADE_DETAIL_ID}` : '' }
+  }
   const openTree = (tradeId: string, teamId: number) => setUrl({ tab: 'tree', trade: tradeId, team: teamId })
   const mobileRedesign = useMobileRedesign()
 
@@ -68,17 +91,36 @@ export default function LeagueActivity() {
     >
       {url.tab === 'activity' && (mobileRedesign ? <MobileActivityFeed activity={data} /> : <ActivityFeed activity={data} />)}
       {url.tab === 'trades' && (
-        <TradesTab
-          activity={data}
-          categories={categories}
-          selectedId={url.trade || null}
-          onSelect={selectTrade}
-          onOpenTree={openTree}
-          mode={mode}
-          onModeChange={setMode}
-          overrides={overrides}
-          onOverridesChange={setOverrides}
-        />
+        <>
+          <nav aria-label="Trades views" className="inline-flex max-w-full items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-900">
+            {TRADE_VIEWS.map(view => (
+              <Link key={view} to={tradeViewLink(view)} aria-current={url.view === view ? 'page' : undefined}
+                className={`flex min-h-9 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 ${
+                  url.view === view
+                    ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-700 dark:text-blue-200'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {TRADE_VIEW_LABEL[view]}
+              </Link>
+            ))}
+          </nav>
+          {url.view === 'most-traded' ? (
+            <MostTradedPlayers activity={data} tradeLink={id => tradeViewLink('history', id)} />
+          ) : (
+            <TradesTab
+              activity={data}
+              categories={categories}
+              selectedId={url.trade || null}
+              onSelect={selectTrade}
+              onOpenTree={openTree}
+              mode={mode}
+              onModeChange={setMode}
+              overrides={overrides}
+              onOverridesChange={setOverrides}
+            />
+          )}
+        </>
       )}
       {url.tab === 'pending' && <PendingTradesTab activity={data} />}
       {url.tab === 'tree' && (
@@ -90,9 +132,7 @@ export default function LeagueActivity() {
           onSelectTrade={selectTrade}
         />
       )}
-      {url.tab === 'released' && (
-        <ReleasedPlayers activity={data} categories={categories} mode={mode} onModeChange={setMode} />
-      )}
+      {url.tab === 'pickups' && <Pickups activity={data} categories={categories} />}
     </div>
   )
 

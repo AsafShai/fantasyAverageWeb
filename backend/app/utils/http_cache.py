@@ -10,6 +10,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 CACHE_RULES: dict[str, str] = {
     # rebuilt at most daily (24h server cache)
     "/api/nba/schedule": "public, max-age=3600, stale-while-revalidate=86400",
+    # read from the same cache; a game drops out about three hours after tip-off
+    "/api/nba/next-games": "public, max-age=300, stale-while-revalidate=600",
     # draft picks are fixed after draft night
     "/api/league/draft-report": "public, max-age=300, stale-while-revalidate=3600",
     # same policy the ADP routes already set themselves

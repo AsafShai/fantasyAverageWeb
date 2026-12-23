@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router'
 import { useGlobalSearch, highlightMatch } from '../hooks/useGlobalSearch'
 import type { SearchResult } from '../hooks/useGlobalSearch'
 import { injuryBadgeTitle } from '../utils/injuryBadges'
+import { nextGameText } from '../utils/nextGame'
+import type { NextGame } from '../types/api'
 
 interface CommandPaletteProps {
   isOpen: boolean
@@ -67,6 +69,17 @@ function ResultImage({ result }: { result: SearchResult }) {
         onError={() => setFailed(image.src)}
         className={`h-full w-full ${headshot ? 'object-cover object-top' : 'object-contain'}`}
       />
+    </span>
+  )
+}
+
+/** Text only: the whole row opens the player. */
+function NextGameNote({ game }: { game: NextGame }) {
+  const { when, time } = nextGameText(game)
+  return (
+    <span className="shrink-0 text-right text-xs leading-snug text-gray-600 dark:text-gray-400" title="Next game">
+      <span className="block">{when}</span>
+      {time && <span className="block">{time}</span>}
     </span>
   )
 }
@@ -227,6 +240,7 @@ const CommandPalette = ({ isOpen, onClose, onNavigate }: CommandPaletteProps) =>
                           {result.badge.label}
                         </span>
                       )}
+                      {result.nextGame && <NextGameNote game={result.nextGame} />}
                     </div>
                   )
                 })}

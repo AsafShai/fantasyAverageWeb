@@ -352,6 +352,27 @@ export interface ScheduleGame {
   high_volume: boolean;
 }
 
+/** An NBA team's current or next game, from /nba/next-games. */
+export interface NextGame {
+  game_id: string;
+  /** NBA (Eastern) calendar day. */
+  date: string;
+  /** UTC; null until the time is announced. */
+  start_time: string | null;
+  opponent_abbreviation: string;
+  is_home: boolean;
+}
+
+export interface NextGames {
+  /** By NBA team code, as players carry it in pro_team. */
+  teams: Partial<Record<string, NextGame>>;
+}
+
+/** Lineup slot (PG, UTIL, BE, IR, ...) of every rostered player, by player id. */
+export interface LineupSlots {
+  slots: Partial<Record<number, string>>;
+}
+
 /** A finished game with its final score, from /nba-teams/{id}/results. */
 export interface TeamGameResult {
   game_id: string;

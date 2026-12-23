@@ -96,7 +96,7 @@ export function getNavGroups(): NavGroupDef[] {
         ...(FF_DRAFT_REPORT
           ? [
               { path: '/draft-report', label: 'Draft Report', icon: '📝' },
-              { path: '/fa-report', label: 'FA Report', icon: '🆓' },
+              { path: '/fa-report', label: 'Undrafted Report', icon: '🆓' },
             ]
           : []),
       ],

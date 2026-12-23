@@ -1,7 +1,8 @@
 from app.models import LeagueSummary
 from app.models import LeagueShotsData
-from app.models import DraftReport
-from unittest.mock import patch
+from app.models import DraftReport, LineupSlots
+from app.exceptions import DataSourceError
+from unittest.mock import AsyncMock, patch
 
 def test_league_summary(test_client):
     response = test_client.get("/api/league/summary")
@@ -43,3 +44,16 @@ def test_draft_report_error(mock_get_draft_report, test_client):
     mock_get_draft_report.side_effect = ResourceNotFoundError("No draft picks found for this league")
     response = test_client.get("/api/league/draft-report")
     assert response.status_code == 404
+
+@patch('app.services.league_service.LeagueService.get_lineup_slots', new_callable=AsyncMock)
+def test_lineup_slots(mock_slots, test_client):
+    mock_slots.return_value = LineupSlots(slots={10: 'BE'})
+    response = test_client.get("/api/league/lineup-slots")
+    assert response.status_code == 200
+    assert response.json() == {"slots": {"10": "BE"}}
+
+
+@patch('app.services.league_service.LeagueService.get_lineup_slots', new_callable=AsyncMock)
+def test_lineup_slots_espn_down(mock_slots, test_client):
+    mock_slots.side_effect = DataSourceError("down")
+    assert test_client.get("/api/league/lineup-slots").status_code == 503

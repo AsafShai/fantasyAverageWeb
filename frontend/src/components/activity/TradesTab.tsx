@@ -1,8 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import type { LeagueActivity } from '../../types/activity'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import { formatDay, type StatMode, type TradeOverrides } from '../../utils/leagueActivity'
+import { TRADE_DETAIL_ID } from '../../utils/tradeLeaderboard'
 import { MyTeamMark } from '../MyTeamMark'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import TradeDetail from './TradeDetail'
@@ -34,6 +36,17 @@ const TradesTab = ({
   )
   const selected = activity.trades.find(t => t.id === selectedId) ?? list[0]
   const detailRef = useRef<HTMLDivElement>(null)
+  const { hash } = useLocation()
+  const selectedTradeId = selected?.id
+
+  useEffect(() => {
+    if (hash !== `#${TRADE_DETAIL_ID}` || !selectedTradeId) return
+    const frame = requestAnimationFrame(() => {
+      detailRef.current?.focus({ preventScroll: true })
+      detailRef.current?.scrollIntoView?.({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [hash, selectedTradeId])
 
   // List and detail stack below lg, so take the reader to the trade they picked.
   const pick = (id: string) => {
@@ -114,7 +127,7 @@ const TradesTab = ({
       </div>
 
       {selected && (
-        <div ref={detailRef} className="min-w-0 scroll-mt-4">
+        <div id={TRADE_DETAIL_ID} ref={detailRef} tabIndex={-1} className="min-w-0 scroll-mt-24">
           <TradeDetail
             trade={selected}
             trades={activity.trades}

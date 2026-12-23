@@ -1,7 +1,7 @@
 import { Route, Routes } from 'react-router'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
 import PlayerProfile from '../PlayerProfile'
 import type { NbaPlayerBio } from '../../types/api'
@@ -54,6 +54,19 @@ const renderProfile = () =>
     </Routes>,
     { route: '/player/1' },
   )
+
+describe('PlayerProfile next game', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('links to the box score of his next game', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: Request) => input.url.includes('/nba/next-games')
+      ? Response.json({ teams: { BOS: { game_id: '401', date: '2026-12-25', start_time: null, opponent_abbreviation: 'LAL', is_home: false } } })
+      : new Response('not found', { status: 404 })))
+    renderProfile()
+    const link = await screen.findByRole('link', { name: 'Next game: Fri, Dec 25 @ LAL. Open box score' })
+    expect(link).toHaveAttribute('href', '/box-scores?date=2026-12-25&game=401')
+  })
+})
 
 describe('PlayerProfile tabs', () => {
   it('opens on Stats and shows the game log only after Games is selected', async () => {

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { useGetAllPlayersQuery, useGetTeamsListQuery, useGetNbaTeamsListQuery } from '../store/api/fantasyApi'
+import { useGetAllPlayersQuery, useGetTeamsListQuery, useGetNbaTeamsListQuery, useGetNextGamesQuery } from '../store/api/fantasyApi'
 import { SEARCHABLE_PAGES } from '../constants/searchablePages'
-import type { Player, Team, NbaTeamInfo } from '../types/api'
+import type { NextGame, Player, Team, NbaTeamInfo } from '../types/api'
 import type { SearchablePage } from '../constants/searchablePages'
 import { nbaTeamLogoUrl, playerHeadshotUrl } from '../utils/nbaImages'
 import { useInjuryBadges } from './useInjuryBadges'
@@ -23,6 +23,7 @@ export interface SearchResult {
   /** Today's injury status: the shared injury badge (NBA report when the
    *  team submitted it, otherwise ESPN), as on every other page. */
   injury?: InjuryBadgeInfo
+  nextGame?: NextGame
 }
 
 const MAX_PER_GROUP = 6
@@ -56,7 +57,7 @@ function playerOwnerText(player: Player): string {
   return player.fantasy_team_name || 'On a team'
 }
 
-function toPlayerResult(player: Player, injuryBadges: Map<string, InjuryBadgeInfo>): SearchResult {
+function toPlayerResult(player: Player, injuryBadges: Map<string, InjuryBadgeInfo>, nextGame?: NextGame): SearchResult {
   const injury = injuryBadgeFor(injuryBadges, player.player_name) ?? undefined
   const badge: SearchResult['badge'] =
     !injury && player.status === 'FREEAGENT' ? { label: 'FA', tone: 'fa' } : undefined
@@ -70,6 +71,7 @@ function toPlayerResult(player: Player, injuryBadges: Map<string, InjuryBadgeInf
     path: player.player_id != null ? `/player/${player.player_id}` : '',
     badge,
     injury,
+    nextGame,
   }
 }
 
@@ -121,6 +123,7 @@ export function useGlobalSearch(query: string) {
   })
   const { data: teams, isFetching: teamsLoading } = useGetTeamsListQuery()
   const { data: nbaTeams, isFetching: nbaTeamsLoading } = useGetNbaTeamsListQuery()
+  const { data: nextGames } = useGetNextGamesQuery()
   const injuryBadges = useInjuryBadges()
 
   const trimmed = query.trim()
@@ -134,7 +137,7 @@ export function useGlobalSearch(query: string) {
         score: bestScore([p.player_name], trimmed),
       })),
       MAX_PER_GROUP
-    ).map((p) => toPlayerResult(p, injuryBadges))
+    ).map((p) => toPlayerResult(p, injuryBadges, nextGames?.teams[p.pro_team]))
 
     const teamResults = rankAndCap(
       (teams ?? []).map((t) => ({
@@ -161,7 +164,7 @@ export function useGlobalSearch(query: string) {
     ).map(toPageResult)
 
     return [...playerResults, ...teamResults, ...nbaTeamResults, ...pageResults]
-  }, [playersData, teams, nbaTeams, injuryBadges, trimmed])
+  }, [playersData, teams, nbaTeams, nextGames, injuryBadges, trimmed])
 
   const groups = useMemo(() => {
     const order: SearchResultGroup[] = ['Players', 'Fantasy teams', 'NBA teams', 'Pages']

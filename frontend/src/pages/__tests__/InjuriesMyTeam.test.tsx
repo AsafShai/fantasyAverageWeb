@@ -11,7 +11,7 @@ import Injuries from '../Injuries';
 const { mockUseInjuryData } = vi.hoisted(() => ({ mockUseInjuryData: vi.fn() }));
 
 vi.mock('../../hooks/useInjuryData', () => ({
-  useInjuryData: () => mockUseInjuryData(),
+  useInjuryData: () => ({ recentlyAdded: new Map(), ...mockUseInjuryData() }),
 }));
 
 vi.mock('../../context/MyTeamContext', () => {

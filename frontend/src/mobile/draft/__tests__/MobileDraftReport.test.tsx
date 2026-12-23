@@ -147,7 +147,7 @@ const ROWS: FaReportRow[] = [
   },
 ]
 
-describe('FA Report', () => {
+describe('Undrafted Report', () => {
   it('keeps player images, rank, roster status, and history in both layouts', async () => {
     const onStatus = vi.fn()
     const onPickupFilter = vi.fn()
@@ -165,7 +165,7 @@ describe('FA Report', () => {
         rows={ROWS}
       />,
     )
-    expect(screen.getByRole('heading', { level: 1, name: 'FA Report' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Undrafted Report' })).toBeInTheDocument()
     expect(screen.getByText('3 players')).toBeInTheDocument()
     const table = screen.getByRole('table', { name: 'Undrafted player rankings' })
     const cards = screen.getByRole('list', { name: 'Undrafted player rankings' })

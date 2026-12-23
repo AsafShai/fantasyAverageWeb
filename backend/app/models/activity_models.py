@@ -105,6 +105,25 @@ class ReleasedPlayer(BaseModel):
     stint: PlayerStint
 
 
+class Pickup(BaseModel):
+    """One free-agent add or waiver claim, and how he did for that team until it
+    traded or released him (or to date)."""
+    player_id: int
+    name: str
+    kind: Literal['add', 'waiver']
+    team_id: int
+    from_team_id: Optional[int] = None  # the last fantasy team he was on before, if any
+    now_team_id: Optional[int] = None  # the fantasy team he is on now, None for a free agent
+    start: date
+    end: date
+    exit: StintExit
+    games_played: int
+    totals: dict[str, float]
+    # Per-game value among all players over the same dates (see StintValue).
+    rank: Optional[int] = None
+    z: Optional[float] = None
+
+
 class PendingTradeSide(BaseModel):
     team_id: int
     received: list[ActivityPlayer]
@@ -139,6 +158,7 @@ class LeagueActivity(BaseModel):
     # waivers: the stint since that pickup, valued against the league over the
     # same dates.
     current_pickups: list[PlayerStint] = []
+    pickups: list[Pickup] = []  # every pickup this season, oldest first per player
     last_updated: datetime
 
 
@@ -192,6 +212,7 @@ class StintRoleLine(BaseModel):
     # Mean of his per-game USG% over these games (never from summed totals).
     # None when no game's team box was found.
     usg: Optional[float] = None
+    usage_games: int = 0  # denominator for combining USG% across stretches
     # Per-game z-score of this line against the league over the stretch's
     # dates, scored like Player Rankings. None when the pool is not loaded.
     z: Optional[float] = None
@@ -212,6 +233,7 @@ class PlayerStintStats(BaseModel):
     # Played games whose lineup slot could not be loaded. Counted in the stretch, not in a role.
     unsplit_games: int = 0
     usg: Optional[float] = None  # as on StintRoleLine
+    usage_games: int = 0  # as on StintRoleLine
     z: Optional[float] = None  # as on StintRoleLine
 
 

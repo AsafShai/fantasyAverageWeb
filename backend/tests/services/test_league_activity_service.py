@@ -342,6 +342,37 @@ class TestCurrentPickups:
         assert value.z > 0
 
 
+class TestPickups:
+    TXS = [
+        tx('d', 'DRAFT', lock(1) - 9, [('DRAFT', 10, 0, 1)]),
+        tx('r', 'ROSTER', lock(2) - 5, [('DROP', 10, 1, 0)]),
+        tx('w', 'WAIVER', lock(3) - 5, [('ADD', 10, 0, 2)]),
+        tx('t', 'TRADE_ACCEPT', lock(5) - 5, [('TRADE', 10, 2, 3)], related='T'),
+        tx('a', 'FREEAGENT', lock(4) - 5, [('ADD', 20, 0, 1)]),
+        tx('b', 'FREEAGENT', lock(6) - 5, [('ADD', 30, 0, 1), ('DROP', 20, 1, 0)]),
+        tx('c', 'FREEAGENT', lock(8) - 5, [('ADD', 20, 0, 1), ('DROP', 30, 1, 0)]),
+    ]
+
+    def test_every_pickup_with_where_he_came_from_and_is_now(self):
+        r = build(self.TXS, games({10: [1, 3, 4, 5, 6], 20: [4, 5, 6, 9], 30: [6, 7]}))
+        got = [(p.player_id, p.kind, p.team_id, p.from_team_id, p.now_team_id, p.exit, p.games_played) for p in r.pickups]
+        assert got == [
+            # drafted by 1, claimed by 2, then traded to 3: the draft and the trade are not pickups
+            (10, 'waiver', 2, 1, 3, 'traded', 2),
+            (20, 'add', 1, None, 1, 'released', 2),
+            (20, 'add', 1, 1, 1, 'on_roster', 1),
+            (30, 'add', 1, None, None, 'released', 2),
+        ]
+        assert r.pickups[0].totals['PTS'] == 20.0
+
+    def test_ranked_against_the_pool_over_his_own_dates(self):
+        logs = games({20: [4, 5]})
+        pool = {**logs, 21: [GameLine(p, f'g{p}', {'PTS': 5.0}) for p in (4, 5)]}
+        first = next(p for p in build(self.TXS, logs, pool_logs=pool).pickups if p.player_id == 20)
+        assert first.rank == 1
+        assert first.z > 0
+
+
 class TestServiceCaching:
     LEAGUE = {'status': {'firstScoringPeriod': 1, 'latestScoringPeriod': 3, 'finalScoringPeriod': 10},
               'teams': [{'id': 1, 'name': 'One', 'abbrev': 'ONE'}],
@@ -642,11 +673,20 @@ class TestStintStats:
         assert line.totals['MIN'] == 90.0
         assert line.usg == 20.0
         assert line.started.usg == 25.0 and line.bench.usg == 10.0
+        assert (line.usage_games, line.started.usage_games, line.bench.usage_games) == (3, 2, 1)
         assert line.z is None and line.started.z is None
+
+    def test_usage_observation_counts_exclude_missing_boxes_but_include_zero(self):
+        slots = {(1, 1): 'PG', (1, 2): 'PG', (1, 3): 'BE'}
+        [line] = self.builder().stint_stats(7, slots, {1: 0.0, 3: 20.0})
+        assert line.games_played == 3 and line.started.gp == 2
+        assert (line.usage_games, line.started.usage_games, line.bench.usage_games) == (2, 1, 1)
+        assert line.usg == 10.0 and line.started.usg == 0.0
 
     def test_usage_is_none_without_any_game_matched(self):
         [line] = self.builder().stint_stats(7, {(1, 1): 'PG'}, {})
         assert line.usg is None and line.started.usg is None
+        assert line.usage_games == line.started.usage_games == 0
 
     def test_z_comes_from_the_pool_valuer(self):
         pool = {i: [GameLine(period=p, game_id=f'g{p}', box={'PTS': float(i)}) for p in (1, 2, 3)] for i in range(1, 21)}
