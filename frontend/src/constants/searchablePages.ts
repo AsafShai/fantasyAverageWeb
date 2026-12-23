@@ -28,7 +28,7 @@ export const SEARCHABLE_PAGES: SearchablePage[] = [
   ...(FF_DRAFT_REPORT
     ? [
         { label: 'Draft Report', path: '/draft-report', icon: '📝', group: 'League' },
-        { label: 'FA Report', path: '/fa-report', icon: '🆓', group: 'League' },
+        { label: 'Undrafted Report', path: '/fa-report', icon: '🆓', group: 'League' },
       ]
     : []),
   { label: 'Players', path: '/players', icon: '⛹️', group: 'Players' },

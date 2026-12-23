@@ -2,7 +2,7 @@ import { draftMocks } from './support/draftMocks'
 import { mockApi } from './support/mockApi'
 import { expect, expectNoHorizontalScroll, isMobile, test } from './support/test'
 
-test.skip(!process.env.MR_DRAFT_PAGES, 'Set MR_DRAFT_PAGES=1 to enable FA Report.')
+test.skip(!process.env.MR_DRAFT_PAGES, 'Set MR_DRAFT_PAGES=1 to enable Undrafted Report.')
 
 function faMocks() {
   const mocks = draftMocks()
@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
   }))
 })
 
-test('FA Report shows headshots, roster status, and historical pickups without sideways scrolling', async ({ page }) => {
+test('Undrafted Report shows headshots, roster status, and historical pickups without sideways scrolling', async ({ page }) => {
   const mobile = isMobile(page)
   if (mobile) {
     await page.setViewportSize({ width: 320, height: 720 })
@@ -49,7 +49,7 @@ test('FA Report shows headshots, roster status, and historical pickups without s
   await mockApi(page, mocks)
   await page.goto('/fa-report?ff=mobile')
 
-  await expect(page.getByRole('heading', { name: 'FA Report', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Undrafted Report', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Undrafted Rankings', exact: true }).getByRole('searchbox')).toHaveCount(0)
   const rankings = page.getByRole(mobile ? 'list' : 'table', { name: 'Undrafted player rankings' })
   await expect(rankings).toBeVisible()
