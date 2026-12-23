@@ -3,13 +3,13 @@ import logging
 import polars as pl
 from datetime import date
 from typing import Dict, List, Optional
-from app.models import LeagueSummary, HeatmapData, LeagueShotsData, AverageStats, RankingStats, with_live
+from app.models import LeagueSummary, HeatmapData, LeagueShotsData, LineupSlots, AverageStats, RankingStats, with_live
 from app.services.data_provider import DataProvider
 from app.services.stats_calculator import StatsCalculator
 from app.services.nba_stats_service import NBAStatsService
 from app.services import tonight_changes
 from app.builders.response_builder import ResponseBuilder, sort_frame
-from app.exceptions import ResourceNotFoundError
+from app.exceptions import DataSourceError, ResourceNotFoundError
 from app.config import settings
 
 
@@ -29,6 +29,12 @@ class LeagueService:
         self.response_builder = ResponseBuilder()
         self.logger = logging.getLogger(__name__)
     
+    async def get_lineup_slots(self) -> LineupSlots:
+        slots = await self.data_provider.get_lineup_slots()
+        if not slots:  # the provider answers {} when ESPN failed and nothing is cached
+            raise DataSourceError("Lineups are unavailable from ESPN API")
+        return LineupSlots(slots=slots)
+
     async def get_league_summary(self) -> LeagueSummary:
         """Get league summary statistics"""
         # None while LIVE_STANDINGS_ENABLED is off: official frames, no ``live`` block.

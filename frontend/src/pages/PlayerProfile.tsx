@@ -18,6 +18,7 @@ import PlayerLeagueHistoryCard from '../components/leagueHistory/PlayerLeagueHis
 import { backLabel, usePlayerProfileData } from '../hooks/usePlayerProfileData'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { FoldTitle } from '../components/FoldTitle'
+import { NextGameLink } from '../components/NextGameLink'
 import InjuryBadge from '../components/InjuryBadge'
 import { usePlayerInjuryBadge } from '../hooks/useInjuryBadges'
 import { useMobileRedesign } from '../mobile/flag'
@@ -172,6 +173,9 @@ const PlayerProfileDesktop = () => {
               </button>
             </>)}
             <PlayerShareButton playerId={playerId} playerName={bio.display_name} />
+          </div>
+          <div className="mb-3 empty:hidden">
+            <NextGameLink proTeam={fantasyEntry?.pro_team ?? bio.team_abbr} />
           </div>
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-sm">
             <div>

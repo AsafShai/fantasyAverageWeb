@@ -10,6 +10,7 @@ import { orderCategories } from '../../utils/statOrder'
 import { BottomSheet, PeriodChips, StatusPill } from '../ui'
 import { usePlayerSheet } from './usePlayerSheet'
 import { tradeLinkForPlayer } from './tradePreset'
+import { NextGameLink } from '../../components/NextGameLink'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { usePlayerInjuryBadge } from '../../hooks/useInjuryBadges'
 import { injuryBadgeTitle } from '../../utils/injuryBadges'
@@ -137,6 +138,7 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
         </div>
         {player && <OwnerBadge player={player} onGo={(path) => sheet.leaveTo(path)} />}
       </div>
+      <NextGameLink proTeam={player?.pro_team ?? bio?.team_abbr} row onGo={sheet.leaveTo} />
 
       {player && (
         <>

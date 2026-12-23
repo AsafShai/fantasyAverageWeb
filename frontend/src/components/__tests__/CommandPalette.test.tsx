@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
+import { localClock } from '../boxScores/tipTime'
 import CommandPalette from '../CommandPalette'
 
 function jsonResponse(body: unknown) {
@@ -57,6 +58,43 @@ describe('CommandPalette images', () => {
     fireEvent.error(logo)
     expect(team.querySelector('img')).toBeNull()
     expect(team).toHaveTextContent('🏟️')
+  })
+})
+
+describe('CommandPalette next game', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('shows it as plain text: the row still opens the player', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-23T17:00:00Z'), toFake: ['Date'] })
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      if (url.includes('/players/')) {
+        return jsonResponse({
+          players: [player('Joel Embiid', 3059318), { ...player('Joel Tomorrow', 5), pro_team: 'BOS' }, { ...player('Joel Free', 6), pro_team: 'FA' }],
+          total_count: 3, page: 1, limit: 1200, has_more: false,
+        })
+      }
+      if (url.includes('/nba/next-games')) {
+        return jsonResponse({ teams: {
+          PHL: { game_id: '1', date: '2026-12-23', start_time: '2026-12-24T03:30:00Z', opponent_abbreviation: 'LAC', is_home: false },
+          BOS: { game_id: '2', date: '2026-12-25', start_time: '2026-12-26T01:00:00Z', opponent_abbreviation: 'LAL', is_home: true },
+        } })
+      }
+      return new Response('not found', { status: 404 })
+    }))
+    const user = userEvent.setup()
+    renderWithProviders(<CommandPalette isOpen onClose={() => {}} />)
+    const dialog = screen.getByRole('dialog', { name: 'Search' })
+    await user.type(within(dialog).getByPlaceholderText(/Search players/), 'joel')
+    const row = async (name: string) => (await within(dialog).findByText(name, { exact: false })).closest('div.flex')!
+    expect(await within(dialog).findByText('Tonight @ LAC')).toBeInTheDocument()
+    expect(await row('Embiid')).toHaveTextContent(`Tonight @ LAC${localClock('2026-12-24T03:30:00Z')}`)
+    expect(await row('Tomorrow')).toHaveTextContent('Fri, Dec 25 vs LAL')
+    expect(await row('Free')).not.toHaveTextContent(/vs|@/)
+    expect(within(dialog).queryByRole('link')).toBeNull()
   })
 })
 

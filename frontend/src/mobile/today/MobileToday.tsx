@@ -22,6 +22,7 @@ import { RankMoversCard } from './RankMoversCard'
 import { RosterHealthCard } from './RosterHealthCard'
 import { LatestMovesCard } from './LatestMovesCard'
 import { arrowDelta } from './groupMovers'
+import BenchedStars from '../../components/today/BenchedStars'
 import { DailyRecapShare } from '../../components/today/DailyRecapShare'
 import './today.css'
 
@@ -239,6 +240,8 @@ export default function MobileToday() {
           />
         </>
       )}
+
+      <BenchedStars />
 
       {FF_LEAGUE_ACTIVITY && <LatestMovesCard />}
 

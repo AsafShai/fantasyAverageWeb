@@ -72,8 +72,8 @@ export function seasonRecord(results: readonly TeamGameResult[]): ScheduleRecord
   }
 }
 
-/** Box score page for a played game. */
-export function boxScoreHref(game: ScheduleGame): string {
+/** Box score page for a game, played or not. */
+export function boxScoreHref(game: Pick<ScheduleGame, 'date' | 'game_id'>): string {
   return `/box-scores?date=${game.date}&game=${encodeURIComponent(game.game_id)}`
 }
 

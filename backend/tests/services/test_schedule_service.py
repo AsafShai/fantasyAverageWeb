@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -381,3 +381,42 @@ async def test_season_start_date_is_none_when_the_endpoint_fails(monkeypatch):
     monkeypatch.setattr(schedule_module, "get_data_provider", lambda: _FailingProvider())
 
     assert await schedule_module.get_season_start_date() is None
+
+
+class TestNextGames:
+    TIP = datetime(2026, 12, 24, 3, 30, tzinfo=timezone.utc)  # 10:30 PM ET on Dec 23
+
+    def games(self, tip_off=TIP):
+        return {2: [
+            schedule_module.ScheduledGame("g1", date(2026, 12, 23), 5, False, tip_off),
+            schedule_module.ScheduledGame("g2", date(2026, 12, 25), 13, True),
+        ]}
+
+    @pytest.mark.parametrize("hours_after_tip, expected", [(-20, "g1"), (1, "g1"), (3, "g2")])
+    def test_a_game_gives_way_to_the_next_once_it_is_over(self, hours_after_tip, expected):
+        now = self.TIP + timedelta(hours=hours_after_tip)
+        assert schedule_module.next_games(self.games(), now)["BOS"].game_id == expected
+
+    def test_a_game_without_a_time_counts_until_its_eastern_day_ends(self):
+        late = datetime(2026, 12, 24, 4, 59, tzinfo=timezone.utc)  # still Dec 23 in New York
+        game = schedule_module.next_games(self.games(tip_off=None), late)["BOS"]
+        assert (game.game_id, game.start_time) == ("g1", None)
+        later = late + timedelta(minutes=1)
+        assert schedule_module.next_games(self.games(tip_off=None), later)["BOS"].game_id == "g2"
+
+    def test_a_team_with_no_games_left_is_left_out(self):
+        assert schedule_module.next_games(self.games(), datetime(2027, 6, 1, tzinfo=timezone.utc)) == {}
+
+    @pytest.mark.asyncio
+    async def test_reads_the_cached_schedule_with_tip_off_times(self, monkeypatch):
+        provider = _StubProvider(_load_pro_team_schedules())
+        monkeypatch.setattr(schedule_module, "get_data_provider", lambda: provider)
+        entry = await schedule_module._get_entry(schedule_module.season_label())
+        assert all(g.tip_off is not None for games in entry.games_by_team.values() for g in games)
+        await schedule_module.get_next_games()
+        assert provider.calls == 1
+
+    def test_time_to_be_announced_has_no_tip_off(self):
+        game = {"date": 1792627200000}
+        assert schedule_module._pro_game_tip_off(game) == datetime(2026, 10, 22, tzinfo=timezone.utc)
+        assert schedule_module._pro_game_tip_off({**game, "startTimeTBD": True}) is None

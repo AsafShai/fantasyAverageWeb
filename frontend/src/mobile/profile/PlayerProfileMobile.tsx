@@ -24,6 +24,7 @@ import PastSeasonsCard from './PastSeasonsCard'
 import LeagueHistoryCard from './LeagueHistoryCard'
 import ShootingTabMobile from './ShootingTabMobile'
 import { CategoryWeightsPanel } from '../../components/playerRankings/CategoryWeightsPanel'
+import { NextGameLink } from '../../components/NextGameLink'
 import { PlayerShareButton } from '../../components/share/PlayerShareButton'
 import './profile.css'
 
@@ -164,6 +165,7 @@ export default function PlayerProfileMobile() {
           )}
           <PlayerShareButton playerId={playerId} playerName={bio.display_name} sheet />
         </div>
+        <NextGameLink proTeam={fantasyEntry?.pro_team ?? bio.team_abbr} row />
       </Card>
 
       <details className="mr-card mr-pp-bio">

@@ -38,7 +38,7 @@ test.describe('phone League pages', () => {
     await page.goto('/activity?ff=mobile')
     await expect(page.getByRole('heading', { level: 1, name: 'League Activity' })).toBeVisible()
     const tabs = page.getByRole('group', { name: 'League activity views' })
-    await expect(tabs.getByRole('button')).toHaveText(['Activity', 'Trades', /^Pending trades/, 'Trade tree', 'Released players'])
+    await expect(tabs.getByRole('button')).toHaveText(['Activity', 'Trades', /^Pending trades/, 'Trade tree', 'Pickups'])
     await expect(page.getByText(/^\d+ moves · \d+ adds · \d+ drops · \d+ waiver claims · \d+ trades$/)).toBeVisible()
     await expect(page.locator('li[data-mine]').first()).toBeVisible()
     await expectNoHorizontalScroll(page)
@@ -62,12 +62,12 @@ test.describe('phone League pages', () => {
     await expect(page.getByRole('heading', { name: /⇄/ }).first()).toBeVisible()
     await expectNoHorizontalScroll(page)
     await shots(page, 'activity-trades')
-    for (const name of ['Trade tree', 'Released players']) {
+    for (const name of ['Trade tree', 'Pickups']) {
       await page.getByRole('group', { name: 'League activity views' }).getByRole('button', { name, exact: true }).click()
       await expectNoHorizontalScroll(page)
     }
     // Same URL as desktop: switching views replaces ?tab= (no history entry per tab).
-    await expect(page).toHaveURL(/tab=released/)
+    await expect(page).toHaveURL(/tab=pickups/)
   })
 
   test('Activity dark', async ({ page }) => {
