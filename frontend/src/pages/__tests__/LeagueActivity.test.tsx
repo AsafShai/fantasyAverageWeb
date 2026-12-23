@@ -208,10 +208,10 @@ describe('League Activity page', () => {
   describe('Pickups', () => {
     const pickup = (over: Partial<Pickup>): Pickup => ({
       player_id: 3908845, name: 'John Collins', kind: 'add', team_id: 1, from_team_id: 8, now_team_id: 4,
-      start: '2025-12-10', end: '2026-01-12', exit: 'traded', games_played: 10, totals: { PTS: 150 }, rank: 40, z: 0.6, ...over,
+      start: '2025-12-10', end: '2026-01-12', exit: 'traded', games_played: 10, totals: { PTS: 150 }, rank: 40, z: 0.2, ...over,
     })
     const pickups = [
-      pickup({ start: '2025-11-01', end: '2025-11-09', exit: 'released', from_team_id: null, games_played: 4, totals: { PTS: 40 }, rank: 90, z: 0.1 }),
+      pickup({ start: '2025-11-01', end: '2025-11-09', exit: 'released', from_team_id: null, games_played: 4, totals: { PTS: 40 }, rank: 90, z: -0.6 }),
       pickup({}),
       pickup({ player_id: 4278562, name: 'Paul Reed', kind: 'waiver', team_id: 8, now_team_id: null, exit: 'released', games_played: 5, totals: { PTS: 100 }, rank: 45, z: 0.9 }),
       pickup({ player_id: 9, name: 'Two Games', games_played: 2, rank: 1, z: 2 }),
@@ -226,7 +226,7 @@ describe('League Activity page', () => {
       expect(await screen.findByRole('heading', { name: 'Pickups' })).toBeInTheDocument()
       expect(screen.getByRole('tab', { name: 'Pickups', selected: true })).toBeInTheDocument()
       expect(names()).toEqual(['Paul Reed', 'John Collins'])
-      expect(within(table()).getByRole('columnheader', { name: /Z-score/ })).toHaveAttribute('aria-sort', 'descending')
+      expect(within(table()).getByRole('columnheader', { name: /Z-score with team/ })).toHaveAttribute('aria-sort', 'descending')
       expect(screen.getByText('2 players')).toBeInTheDocument()
 
       const collins = within(table()).getByRole('row', { name: /John Collins/ })
@@ -236,6 +236,7 @@ describe('League Activity page', () => {
       expect(collins).toHaveTextContent('Traded Jan 12')
       expect(within(collins).getByText('15.0')).toBeInTheDocument()
       const reed = within(table()).getByRole('row', { name: /Paul Reed/ })
+      expect(within(reed).getByText('+0.90')).toHaveClass('text-green-600')
       expect(reed).toHaveTextContent('Waiver claim')
       expect(reed).toHaveTextContent('Free agentReleased Jan 12')
     })
@@ -247,6 +248,8 @@ describe('League Activity page', () => {
 
       await user.click(screen.getByRole('radio', { name: 'Every pickup' }))
       expect(names()).toEqual(['Paul Reed', 'John Collins', 'John Collins'])
+      expect(within(table()).getByText('+0.20')).not.toHaveAttribute('class')
+      expect(within(table()).getByText('-0.60')).toHaveClass('text-red-500')
       expect(screen.getByText('3 pickups')).toBeInTheDocument()
       await user.click(screen.getByRole('radio', { name: 'Totals' }))
       expect(within(table()).getByText('150')).toBeInTheDocument()

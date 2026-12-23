@@ -12,6 +12,7 @@ import {
 } from '../../utils/pickups'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
+import { signedZ, zTone } from './stintValue'
 import { teamAbbrev, teamLookup, teamName } from './teams'
 import '../draft/faReport.css'
 import './pickups.css'
@@ -35,12 +36,14 @@ const DEFAULT_SORT: PickupSort = { key: 'z', dir: 'desc' }
 interface Column {
   key: string
   label: string
+  /** Second line of the header. */
+  note?: string
   className: string
   cell: (row: PickupRow) => ReactNode
 }
 
 const rankText = (rank: number | null) => (rank === null ? '—' : `#${rank}`)
-const zText = (p: Pickup) => p.z?.toFixed(2) ?? '—'
+const zScore = ({ z }: Pickup) => (z === null ? '—' : <span className={zTone(z)}>{signedZ(z)}</span>)
 
 /** Every free-agent add and waiver claim, and how the player did for the team
  *  that made it. Shares the look of the Undrafted Report. */
@@ -90,8 +93,8 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
   )
 
   const columns: Column[] = [
-    { key: 'rank', label: 'Rank with team', className: 'pk-mid pk-period', cell: ({ pickup: p }) => <><span className="far-rank">{rankText(p.rank)}</span><small>{pickupPeriod(p)}</small></> },
-    { key: 'z', label: 'Z-score', className: 'pk-mid', cell: ({ pickup: p }) => zText(p) },
+    { key: 'rank', label: 'Rank', note: 'with team', className: 'pk-mid pk-period', cell: ({ pickup: p }) => <><span className="far-rank">{rankText(p.rank)}</span><small>{pickupPeriod(p)}</small></> },
+    { key: 'z', label: 'Z-score', note: 'with team', className: 'pk-mid pk-z', cell: ({ pickup: p }) => zScore(p) },
     { key: 'season', label: 'Season rank', className: 'pk-mid', cell: r => rankText(r.seasonRank) },
     { key: 'name', label: 'Player', className: 'pk-player', cell: player },
     { key: 'date', label: 'Pickup', className: 'pk-nowrap', cell: ({ pickup: p }) => <>{formatDay(p.start)}<small>{KIND[p.kind]}</small></> },
@@ -101,7 +104,7 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
     ...categories.map(cat => ({ key: cat, label: cat, className: 'pk-num', cell: ({ pickup: p }: PickupRow) => stat(p, cat) })),
   ]
   const sortOptions = [
-    ['z', 'Z-score'], ['rank', 'Rank with team'], ['season', 'Season rank'], ['date', 'Newest pickup'], ['gp', 'Games played'],
+    ['z', 'Z-score with team'], ['rank', 'Rank with team'], ['season', 'Season rank'], ['date', 'Newest pickup'], ['gp', 'Games played'],
     ...categories.map(cat => [cat, cat]),
   ]
   const visible = rows.slice(0, shown)
@@ -114,7 +117,7 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
           <div className="far-toolbar-controls">
             <div className="pk-intro">
               <h2 id="pickups-title">Pickups</h2>
-              <p>How each player did for the team that picked him up. His rank and stats count from the pickup until that team traded or released him, or until today if he is still there.</p>
+              <p>How each player did for the team that picked him up. His rank, z-score and stats count from the pickup until that team traded or released him, or until today if he is still there.</p>
             </div>
             <div className="pk-switches">
               <Segmented label="Which pickups" options={WHICH} value={which} onChange={v => { setWhich(v); setShown(PAGE) }} className="mr-fit" />
@@ -178,6 +181,7 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
                       <th key={c.key} scope="col" className={c.className} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                         <button type="button" onClick={() => sortBy(c.key)}>
                           {c.label}{sort.key === c.key && <span aria-hidden="true">{sort.dir === 'asc' ? ' ↑' : ' ↓'}</span>}
+                          {c.note && <> <small>{c.note}</small></>}
                         </button>
                       </th>
                     ))}
@@ -208,7 +212,7 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
                     </div>
                     <div className="far-mobile-stats">
                       <dl>
-                        <div><dt>Z-score</dt><dd>{zText(p)}</dd></div>
+                        <div><dt>Z-score with {teamAbbrev(teams, p.team_id)}</dt><dd>{zScore(p)}</dd></div>
                         <div><dt>GP</dt><dd>{p.games_played}</dd></div>
                         <div><dt>Season rank</dt><dd>{rankText(row.seasonRank)}</dd></div>
                       </dl>

@@ -19,6 +19,13 @@ export function rankTone(rank: number): string {
   return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
 }
 
+/** Green / red for a total z-score, with the player page's Fantasy Value cutoffs. */
+export function zTone(z: number): string | undefined {
+  if (z >= 0.25) return 'text-green-600 dark:text-green-400'
+  if (z <= -0.25) return 'text-red-500 dark:text-red-400'
+  return undefined
+}
+
 export function valueTitle(stint: PlayerStint): string | undefined {
   const v = stint.value
   if (!v) return undefined

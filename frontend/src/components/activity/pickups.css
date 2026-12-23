@@ -6,6 +6,7 @@
 
 .pk .far-table small { display: block; color: var(--far-muted); font-size: .6875rem; }
 .pk .far-table th { white-space: nowrap; }
+.pk .far-table th small { font-weight: 500; }
 .pk .far-table th button { color: inherit; font: inherit; cursor: pointer; }
 .pk .far-table th button:hover { color: var(--far-accent); }
 
@@ -19,6 +20,8 @@
   white-space: nowrap;
 }
 .pk .far-player-line { align-items: start; }
+.pk .far-mobile-stats dl { flex-wrap: wrap; row-gap: .125rem; }
+.pk .far-mobile-stats dt { white-space: nowrap; }
 .pk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .1875rem .75rem; margin: 0; font-size: .75rem; }
 .pk-stats > div { display: flex; justify-content: space-between; gap: .25rem; }
 .pk-stats dt { color: var(--far-muted); }
@@ -42,8 +45,9 @@
   .pk .far-table :is(th, td) { padding-inline: .5rem; }
   .pk .far-table .pk-num { text-align: end; font-variant-numeric: tabular-nums; }
   .pk .far-table .pk-mid { text-align: center; }
+  .pk .far-table td.pk-z { font-weight: 600; font-variant-numeric: tabular-nums; }
   .pk .far-table .pk-nowrap { white-space: nowrap; }
-  .pk .far-table .pk-period small { max-width: 6.75rem; margin-inline: auto; }
+  .pk .far-table td.pk-period small { width: 6rem; margin-inline: auto; }
   .pk .far-table .pk-player { min-width: 11rem; }
   .pk .far-table .pk-team { min-width: 8.375rem; }
   .pk .far-player-label { overflow-wrap: normal; }
