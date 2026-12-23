@@ -211,21 +211,22 @@ describe('League Activity page', () => {
       start: '2025-12-10', end: '2026-01-12', exit: 'traded', games_played: 10, totals: { PTS: 150 }, rank: 40, z: 0.6, ...over,
     })
     const pickups = [
-      pickup({ start: '2025-11-01', end: '2025-11-09', exit: 'released', from_team_id: null, games_played: 4, totals: { PTS: 40 }, rank: 90 }),
+      pickup({ start: '2025-11-01', end: '2025-11-09', exit: 'released', from_team_id: null, games_played: 4, totals: { PTS: 40 }, rank: 90, z: 0.1 }),
       pickup({}),
-      pickup({ player_id: 4278562, name: 'Paul Reed', kind: 'waiver', team_id: 8, now_team_id: null, exit: 'released', games_played: 5, totals: { PTS: 100 }, rank: 22 }),
-      pickup({ player_id: 9, name: 'Two Games', games_played: 2, rank: 1 }),
+      pickup({ player_id: 4278562, name: 'Paul Reed', kind: 'waiver', team_id: 8, now_team_id: null, exit: 'released', games_played: 5, totals: { PTS: 100 }, rank: 45, z: 0.9 }),
+      pickup({ player_id: 9, name: 'Two Games', games_played: 2, rank: 1, z: 2 }),
     ]
     const table = () => screen.getByRole('table')
     const names = () => within(table()).getAllByRole('row').slice(1).map(r => within(r).getByRole('link').querySelector('strong')?.textContent)
 
     beforeEach(() => stubApi({ ...fixture, pickups }))
 
-    it('shows one row per player from 3 games up, best rank with the team first, with the team he is on now', async () => {
+    it('shows one row per player from 3 games up, best z-score first (not best rank), with the team he is on now', async () => {
       renderPage('/activity?tab=released') // the tab's old address
       expect(await screen.findByRole('heading', { name: 'Pickups' })).toBeInTheDocument()
       expect(screen.getByRole('tab', { name: 'Pickups', selected: true })).toBeInTheDocument()
       expect(names()).toEqual(['Paul Reed', 'John Collins'])
+      expect(within(table()).getByRole('columnheader', { name: /Z-score/ })).toHaveAttribute('aria-sort', 'descending')
       expect(screen.getByText('2 players')).toBeInTheDocument()
 
       const collins = within(table()).getByRole('row', { name: /John Collins/ })

@@ -28,7 +28,9 @@ const STATUSES = [
 ] as const
 const MIN_GAMES = [0, 1, 3, 5, 10]
 const DEFAULT_FILTERS: Omit<PickupFilters, 'which'> = { status: 'all', teamId: null, kind: 'all', minGames: 3 }
-const DEFAULT_SORT: PickupSort = { key: 'rank', dir: 'asc' }
+// Not the rank: it depends on how many players had a game over those dates,
+// so a short pickup's rank looks better than it was.
+const DEFAULT_SORT: PickupSort = { key: 'z', dir: 'desc' }
 
 interface Column {
   key: string
@@ -89,17 +91,17 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
 
   const columns: Column[] = [
     { key: 'rank', label: 'Rank with team', className: 'pk-mid pk-period', cell: ({ pickup: p }) => <><span className="far-rank">{rankText(p.rank)}</span><small>{pickupPeriod(p)}</small></> },
+    { key: 'z', label: 'Z-score', className: 'pk-mid', cell: ({ pickup: p }) => zText(p) },
     { key: 'season', label: 'Season rank', className: 'pk-mid', cell: r => rankText(r.seasonRank) },
     { key: 'name', label: 'Player', className: 'pk-player', cell: player },
     { key: 'date', label: 'Pickup', className: 'pk-nowrap', cell: ({ pickup: p }) => <>{formatDay(p.start)}<small>{KIND[p.kind]}</small></> },
     { key: 'team', label: 'Picked up by', className: 'pk-team', cell: ({ pickup: p }) => <>{team(p.team_id)}<small>{cameFrom(p)}</small></> },
     { key: 'now', label: 'Now with', className: 'pk-team', cell: ({ pickup: p }) => <>{nowWith(p)}<small>{pickupOutcome(p)}</small></> },
     { key: 'gp', label: 'GP', className: 'pk-num', cell: ({ pickup: p }) => p.games_played },
-    { key: 'z', label: 'Z-score', className: 'pk-num', cell: ({ pickup: p }) => zText(p) },
     ...categories.map(cat => ({ key: cat, label: cat, className: 'pk-num', cell: ({ pickup: p }: PickupRow) => stat(p, cat) })),
   ]
   const sortOptions = [
-    ['rank', 'Rank with team'], ['season', 'Season rank'], ['date', 'Newest pickup'], ['gp', 'Games played'], ['z', 'Z-score'],
+    ['z', 'Z-score'], ['rank', 'Rank with team'], ['season', 'Season rank'], ['date', 'Newest pickup'], ['gp', 'Games played'],
     ...categories.map(cat => [cat, cat]),
   ]
   const visible = rows.slice(0, shown)
@@ -206,8 +208,8 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
                     </div>
                     <div className="far-mobile-stats">
                       <dl>
-                        <div><dt>GP</dt><dd>{p.games_played}</dd></div>
                         <div><dt>Z-score</dt><dd>{zText(p)}</dd></div>
+                        <div><dt>GP</dt><dd>{p.games_played}</dd></div>
                         <div><dt>Season rank</dt><dd>{rankText(row.seasonRank)}</dd></div>
                       </dl>
                     </div>
