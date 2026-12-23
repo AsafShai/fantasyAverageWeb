@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import type { InjuryBadgeInfo, InjuryRecord, StoredNotification } from '../../types/injury'
-import { injuryBadgeTitle, sortEspnBadges } from '../../utils/injuryBadges'
+import { injuryBadgeTitle, injuryRecordKey, sortEspnBadges } from '../../utils/injuryBadges'
 import {
   fmtTimestamp, formatNotification, notificationIcon, parseGameParts, sortInjuries, useDepthChartTeamId,
   type InjurySortDir, type InjurySortKey,
 } from '../../components/injuries/injuryFormat'
-import { useInjuryTeamAbbr } from '../../components/injuries/injuryVisualHooks'
-import { InjuryTeamLogo } from '../../components/injuries/injuryVisuals'
+import { useInjuryTeamAbbr, type InjuryPlayerIdLookup } from '../../components/injuries/injuryVisualHooks'
+import { InjuryPlayerPhoto, InjuryTeamLogo } from '../../components/injuries/injuryVisuals'
 import '../../components/injuries/injuryVisuals.css'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
@@ -38,6 +38,7 @@ interface MobileInjuriesProps {
   error: string | null
   records: InjuryRecord[]
   filteredRecords: InjuryRecord[]
+  recentlyAdded: ReadonlyMap<string, number>
   notifications: StoredNotification[]
   lastReportTime: string | null
   filters: InjuryFiltersState
@@ -52,6 +53,7 @@ interface MobileInjuriesProps {
   rosterError: boolean
   teamsError: boolean
   rosterLoading: boolean
+  playerIdFor: InjuryPlayerIdLookup
   /** Today's players the NBA report does not cover, with ESPN's status. */
   espnBadges?: InjuryBadgeInfo[]
 }
@@ -63,7 +65,7 @@ interface MobileInjuriesProps {
  * player with the status pill and the Roster link. State stays in pages/Injuries.
  */
 export default function MobileInjuries(props: MobileInjuriesProps) {
-  const { loading, error, records, filteredRecords, notifications, lastReportTime, filters, onFilters, teamOptions, teamsDisabled, teamsPlaceholder, scopes, scope, onScope, rosterError, teamsError, rosterLoading, espnBadges = [] } = props
+  const { loading, error, records, filteredRecords, recentlyAdded, notifications, lastReportTime, filters, onFilters, teamOptions, teamsDisabled, teamsPlaceholder, scopes, scope, onScope, rosterError, teamsError, rosterLoading, playerIdFor, espnBadges = [] } = props
   const [sortKey, setSortKey] = useState<InjurySortKey>('last_update')
   const [sortDir, setSortDir] = useState<InjurySortDir>('desc')
   const depthChartTeamId = useDepthChartTeamId()
@@ -195,14 +197,22 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
             <div className="mr-card mr-nba-empty">No results match your filters</div>
           ) : (
             <ul className="mr-nba-inj-list">
-              {sorted.map((r, i) => {
+              {sorted.map((r) => {
+                const key = injuryRecordKey(r)
                 const { gameTime, matchup } = parseGameParts(r)
                 const game = [gameTime, matchup].filter(Boolean).join(' ')
                 const teamId = depthChartTeamId(r.team)
                 return (
-                  <li key={`${r.team}|${r.player}|${i}`} className="mr-card mr-nba-inj">
+                  <li
+                    key={key}
+                    data-recently-added={recentlyAdded.has(key) || undefined}
+                    className="mr-card mr-nba-inj inj-arrival-row"
+                  >
                     <div className="mr-card-head">
-                      <b className="mr-nba-inj-name">{r.player}</b>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <InjuryPlayerPhoto name={r.player} playerId={playerIdFor(r.player, r.team)} size={36} />
+                        <b className="mr-nba-inj-name">{r.player}</b>
+                      </span>
                       <StatusPill status={r.status}>{r.status}</StatusPill>
                     </div>
                     <span className="mr-meta mr-nba-inj-team">
@@ -237,8 +247,11 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
               <ul className="mr-nba-note-list mr-nba-espn-list">
                 {sortEspnBadges(espnBadges).map((b) => (
                   <li key={`${b.team}|${b.player}`}>
-                    <span className="mr-nba-note-text">
-                      <b>{b.player}</b> <span className="mr-meta">{b.team_name || b.team || 'FA'}</span>
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <InjuryPlayerPhoto name={b.player} playerId={playerIdFor(b.player, b.team)} />
+                      <span className="mr-nba-note-text min-w-0 [overflow-wrap:anywhere]">
+                        <b>{b.player}</b> <span className="mr-meta">{b.team_name || b.team || 'FA'}</span>
+                      </span>
                     </span>
                     <StatusPill status={b.status} source="espn" title={injuryBadgeTitle(b)} />
                   </li>

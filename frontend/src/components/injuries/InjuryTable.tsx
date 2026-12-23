@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { InjuryRecord } from '../../types/injury';
+import { injuryRecordKey } from '../../utils/injuryBadges';
 import { fmtTimestamp, parseGameParts, sortInjuries, useDepthChartTeamId, type InjurySortDir, type InjurySortKey } from './injuryFormat';
-import { useInjuryTeamAbbr } from './injuryVisualHooks';
-import { InjuryTeamLogo } from './injuryVisuals';
+import { useInjuryTeamAbbr, type InjuryPlayerIdLookup } from './injuryVisualHooks';
+import { InjuryPlayerPhoto, InjuryTeamLogo } from './injuryVisuals';
 import './injuryVisuals.css';
 
 const STATUS_STYLES: Record<string, string> = {
@@ -42,9 +43,11 @@ function RosterLink({ team, teamId }: { team: string; teamId: string }) {
 interface Props {
   records: InjuryRecord[];
   totalCount: number;
+  playerIdFor?: InjuryPlayerIdLookup;
+  recentlyAdded?: ReadonlyMap<string, number>;
 }
 
-export default function InjuryTable({ records, totalCount }: Props) {
+export default function InjuryTable({ records, totalCount, playerIdFor, recentlyAdded }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('last_update');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const depthChartTeamId = useDepthChartTeamId();
@@ -87,12 +90,17 @@ export default function InjuryTable({ records, totalCount }: Props) {
               <th className={thSortClass} onClick={() => handleSort('last_update')}>Last Update<SortIcon col="last_update" sortKey={sortKey} sortDir={sortDir} /></th>
             </tr>
           </thead>
-          <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-100 dark:divide-gray-800">
-            {sorted.map((r, i) => {
+          <tbody className="inj-row-dividers bg-white dark:bg-gray-900">
+            {sorted.map(r => {
+              const key = injuryRecordKey(r);
               const { gameTime, matchup } = parseGameParts(r);
               const teamId = depthChartTeamId(r.team);
               return (
-                <tr key={`${r.team}|${r.player}|${i}`} className="hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+                <tr
+                  key={key}
+                  data-recently-added={recentlyAdded?.has(key) || undefined}
+                  className="inj-arrival-row hover:bg-gray-50 dark:hover:bg-gray-800"
+                >
                   <td className="px-4 py-3 whitespace-nowrap">
                     <span className="inj-team-row">
                       <InjuryTeamLogo abbr={teamAbbr(r.team)} />
@@ -102,7 +110,12 @@ export default function InjuryTable({ records, totalCount }: Props) {
                   </td>
                   <td className="px-4 py-3 text-gray-600 dark:text-gray-300 whitespace-nowrap">{gameTime || '—'}</td>
                   <td className="px-4 py-3 text-gray-600 dark:text-gray-300 whitespace-nowrap">{matchup || '—'}</td>
-                  <td className="px-4 py-3 text-gray-800 dark:text-gray-100 whitespace-nowrap">{r.player}</td>
+                  <td className="px-4 py-2 text-gray-800 dark:text-gray-100 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-2.5">
+                      <InjuryPlayerPhoto name={r.player} playerId={playerIdFor?.(r.player, r.team)} />
+                      {r.player}
+                    </span>
+                  </td>
                   <td className="px-4 py-3">
                     <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${statusStyle(r.status)}`}>
                       {r.status}
@@ -144,13 +157,19 @@ export default function InjuryTable({ records, totalCount }: Props) {
 
       {/* Mobile cards */}
       <div className="sm:hidden flex flex-col gap-2 w-full">
-        {sorted.map((r, i) => {
+        {sorted.map(r => {
+          const key = injuryRecordKey(r);
           const { gameTime, matchup } = parseGameParts(r);
           const gameDisplay = [gameTime, matchup].filter(Boolean).join(' ');
           const teamId = depthChartTeamId(r.team);
           return (
-            <div key={`${r.team}|${r.player}|${i}`} className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2.5 shadow-sm w-full min-w-0">
+            <div
+              key={key}
+              data-recently-added={recentlyAdded?.has(key) || undefined}
+              className="inj-arrival-row inj-arrival-legacy-card bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2.5 shadow-sm w-full min-w-0"
+            >
               <div className="flex items-start justify-between gap-2 min-w-0">
+                <InjuryPlayerPhoto name={r.player} playerId={playerIdFor?.(r.player, r.team)} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm truncate">{r.player}</p>
                   <p className="mt-0.5 inj-team-row min-w-0 text-xs text-gray-500 dark:text-gray-400">
