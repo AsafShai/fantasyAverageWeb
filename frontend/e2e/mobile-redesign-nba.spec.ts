@@ -1,3 +1,4 @@
+import type { Route } from '@playwright/test'
 import { test, expect, isMobile, expectNoHorizontalScroll } from './support/test'
 import { mockApi } from './support/mockApi'
 
@@ -64,6 +65,144 @@ const INJURIES = [
   { game: '07:00(ET) BOS@CHA', team: 'Charlotte Hornets', player: 'Michael Ajayi', status: 'Out', injury: 'G League-Two-Way', last_update: '2026-11-05T22:00:00Z', game_time_utc: '2026-11-06T00:00:00Z' },
   { game: '', team: 'Boston Celtics', player: 'Jayson Tatum', status: 'Questionable', injury: 'Ankle', last_update: '2026-11-04T22:00:00Z' },
 ]
+
+test('Injuries: report and ESPN player photos, with initials when a player cannot be matched', async ({ page }) => {
+  const phone = isMobile(page)
+  await mockApi(page, {
+    '/nba-teams/': NBA_TEAMS,
+    '/injuries/notifications': [],
+    '/injuries/status': null,
+    '/injuries': INJURIES,
+    '/injuries/badges': {
+      date: '2026-11-05',
+      badges: [{ player: 'LeBron James', team: 'LAL', team_name: 'Los Angeles Lakers', status: 'Out', source: 'espn', injury: '', reason: 'no_game' }],
+    },
+    '/players/': {
+      players: [
+        { player_id: 999, player_name: 'Jayson Tatum Jr.', pro_team: 'LAL', positions: ['SF'] },
+        { player_id: 4065648, player_name: 'Jayson Tatum', pro_team: 'BOS', positions: ['SF'] },
+        { player_id: 1966, player_name: 'LeBron James', pro_team: 'LAL', positions: ['SF'] },
+      ],
+      total_count: 3, has_more: false, page: 1, limit: 1200,
+    },
+  })
+  await page.route(/a\.espncdn\.com\/combiner\/i\?img=\/i\/headshots\/nba\/players\/full\//, route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16" fill="navy"/></svg>',
+  }))
+  if (phone) await page.setViewportSize({ width: 320, height: 664 })
+  await page.goto(`/injuries${phone ? '?ff=mobile' : ''}`)
+  const reportRows = phone ? page.locator('.mr-nba-inj') : page.getByRole('row')
+  const tatumPhoto = reportRows.filter({ hasText: 'Jayson Tatum' }).locator('img[src*="/headshots/"]')
+  await expect(tatumPhoto).toHaveAttribute('src', /\/4065648\.png/)
+  const noPhoto = reportRows.filter({ hasText: 'Michael Ajayi' })
+  await expect(noPhoto.getByText('MA', { exact: true })).toBeVisible()
+  await expect(noPhoto.locator('img[src*="/headshots/"]')).toHaveCount(0)
+  const espnPhoto = page.getByTestId('espn-status-section').locator('img[src*="/headshots/"]')
+  await expect(espnPhoto).toHaveAttribute('src', /\/1966\.png/)
+  await expect(espnPhoto).toBeVisible()
+  await expectNoHorizontalScroll(page)
+})
+
+test('Injuries: dark desktop report and notifications have consistent dividers', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop layout only')
+  await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
+  const report = [...INJURIES, { ...INJURIES[1]!, player: 'Another Player' }]
+  await mockApi(page, {
+    '/injuries/notifications': report.map(row => ({
+      type: 'added', player: row.player, team: row.team, new_status: row.status, timestamp: row.last_update,
+    })),
+    '/injuries/status': null,
+    '/injuries': report,
+    '/nba-teams/': NBA_TEAMS,
+  })
+  await page.goto('/injuries')
+  const rows = page.locator('tbody tr')
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  await expect(rows).toHaveCount(3)
+  await expect(rows.first()).toHaveCSS('border-bottom-width', '1px')
+  await expect(rows.nth(1)).toHaveCSS('border-bottom-width', '1px')
+  await expect(rows.last()).toHaveCSS('border-bottom-width', '0px')
+  const firstColor = await rows.first().evaluate(row => getComputedStyle(row).borderBottomColor)
+  await expect(rows.nth(1)).toHaveCSS('border-bottom-color', firstColor, { timeout: 1000 })
+  await expect(page.locator('tbody')).not.toHaveCSS('background-color', firstColor)
+
+  const notices = page.getByRole('list').filter({ hasText: 'Another Player' }).getByRole('listitem')
+  await expect(notices).toHaveCount(3)
+  for (const index of [0, 1]) {
+    await expect(notices.nth(index)).toHaveCSS('border-bottom-width', '1px')
+    await expect(notices.nth(index)).toHaveCSS('border-bottom-color', firstColor)
+  }
+  await expect(notices.last()).toHaveCSS('border-bottom-width', '0px')
+})
+
+test('Injuries: new report entries are tinted for 30 seconds per batch', async ({ page }) => {
+  const phone = isMobile(page)
+  await page.clock.install({ time: new Date('2026-11-05T22:00:00Z') })
+  await page.addInitScript(() => {
+    class MockInjuryStream extends EventTarget {
+      private report = () => this.dispatchEvent(new MessageEvent('fetch_update', {
+        data: JSON.stringify({ report_time: new Date().toISOString() }),
+      }))
+
+      constructor() {
+        super()
+        window.addEventListener('mock-injury-report', this.report)
+      }
+
+      close() {
+        window.removeEventListener('mock-injury-report', this.report)
+      }
+    }
+    Object.defineProperty(window, 'EventSource', { value: MockInjuryStream })
+  })
+
+  const baseline = INJURIES[1]!
+  const firstBatch = [
+    { ...INJURIES[0]!, player: 'First Arrival' },
+    { ...INJURIES[0]!, player: 'Second Arrival' },
+  ]
+  const laterArrival = { ...INJURIES[0]!, player: 'Later Arrival' }
+  let report = [baseline]
+  await mockApi(page, {
+    '/injuries/notifications': [],
+    '/injuries/status': { last_report_time: baseline.last_update },
+    '/injuries': (route: Route) => route.fulfill({ json: report }),
+    '/injuries/badges': { date: '2026-11-05', badges: [] },
+    '/nba-teams/': NBA_TEAMS,
+  })
+  const publish = () => page.evaluate(() => window.dispatchEvent(new Event('mock-injury-report')))
+
+  await page.goto(`/injuries${phone ? '?ff=mobile' : ''}`)
+  const rows = phone ? page.locator('.mr-nba-inj') : page.getByRole('row')
+  const existing = rows.filter({ hasText: baseline.player })
+  const highlighted = page.locator(phone ? '.mr-nba-inj[data-recently-added]' : 'tr[data-recently-added]')
+  await expect(existing).toBeVisible()
+  await expect(highlighted).toHaveCount(0)
+  const restColor = await existing.evaluate(row => getComputedStyle(row).backgroundColor)
+
+  report = [{ ...baseline, status: 'Out' }, ...firstBatch]
+  await publish()
+  await expect(existing).toContainText('Out')
+  await expect(existing).not.toHaveAttribute('data-recently-added', 'true')
+  await expect(highlighted).toHaveCount(2)
+  await expect(highlighted.filter({ hasText: 'First Arrival' })).not.toHaveCSS('background-color', restColor)
+
+  await page.clock.fastForward(15_000)
+  report = [...report, laterArrival]
+  await publish()
+  await expect(highlighted).toHaveCount(3)
+
+  await page.clock.fastForward(15_000)
+  await expect(highlighted).toHaveCount(1)
+  await expect(highlighted).toContainText('Later Arrival')
+  await expect(rows.filter({ hasText: 'First Arrival' })).toHaveCSS('background-color', restColor)
+
+  await page.clock.fastForward(15_000)
+  await expect(highlighted).toHaveCount(0)
+  await expect(rows.filter({ hasText: 'Later Arrival' })).toBeVisible()
+  await expectNoHorizontalScroll(page)
+})
 
 test.describe('phone NBA pages', () => {
   test.skip(({ page }) => !isMobile(page), 'phone only')

@@ -1,5 +1,9 @@
-import type { InjuryBadgeInfo } from '../types/injury'
+import type { InjuryBadgeInfo, InjuryRecord } from '../types/injury'
 import { normalizePlayerName } from './playerName'
+
+export function injuryRecordKey({ team, player }: Pick<InjuryRecord, 'team' | 'player'>): string {
+  return `${team}|${player}`
+}
 
 /** Badges keyed by normalized player name. */
 export function buildInjuryBadgeMap(badges: readonly InjuryBadgeInfo[] | undefined): Map<string, InjuryBadgeInfo> {

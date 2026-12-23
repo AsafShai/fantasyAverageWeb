@@ -1,99 +1,82 @@
-import { useState, useEffect, useCallback } from 'react';
-import type { InjuryRecord, InjuryNotification, StoredNotification } from '../types/injury';
+import { useState, useEffect } from 'react';
+import type { InjuryRecord, InjuryNotification } from '../types/injury';
+import { injuryRecordKey } from '../utils/injuryBadges';
 import { useInjuryNotifications } from './useInjuryNotifications';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api';
+const HIGHLIGHT_MS = 30_000;
+const EMPTY_RECORDS: InjuryRecord[] = [];
+const EMPTY_HIGHLIGHTS: ReadonlyMap<string, number> = new Map();
 
-function applyNotificationToRecords(
-  records: InjuryRecord[],
-  notif: InjuryNotification,
-): InjuryRecord[] {
-  switch (notif.type) {
-    case 'added': {
-      const exists = records.some(r => r.team === notif.team && r.player === notif.player);
-      if (exists) return records;
-      return [
-        ...records,
-        {
-          game: '',
-          team: notif.team,
-          player: notif.player,
-          status: notif.new_status ?? '',
-          injury: '',
-          last_update: notif.timestamp,
-        },
-      ];
-    }
-    case 'removed':
-      return records.filter(r => !(r.team === notif.team && r.player === notif.player));
-
-    case 'status_change':
-      return records.map(r =>
-        r.team === notif.team && r.player === notif.player
-          ? { ...r, status: notif.new_status ?? r.status, last_update: notif.timestamp }
-          : r,
-      );
-
-    default:
-      return records;
-  }
+interface InjurySnapshot {
+  records: InjuryRecord[];
+  recentlyAdded: ReadonlyMap<string, number>;
 }
 
-export function useInjuryData(): {
-  records: InjuryRecord[];
-  loading: boolean;
-  error: string | null;
-  notifications: StoredNotification[];
-  lastReportTime: string | null;
-} {
-  const [records, setRecords] = useState<InjuryRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+function updateSnapshot(prev: InjurySnapshot | null, records: InjuryRecord[], now: number): InjurySnapshot {
+  // The first successful load is the baseline, even if it is empty.
+  if (!prev) return { records, recentlyAdded: EMPTY_HIGHLIGHTS };
+
+  const previousKeys = new Set(prev.records.map(injuryRecordKey));
+  const recentlyAdded = new Map<string, number>();
+  for (const record of records) {
+    const key = injuryRecordKey(record);
+    const expiresAt = previousKeys.has(key) ? prev.recentlyAdded.get(key) : now + HIGHLIGHT_MS;
+    if (expiresAt !== undefined && expiresAt > now) recentlyAdded.set(key, expiresAt);
+  }
+  return { records, recentlyAdded };
+}
+
+export function useInjuryData() {
+  const [snapshot, setSnapshot] = useState<InjurySnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastReportTime, setLastReportTime] = useState<string | null>(null);
   const { notifications, loadHistory, addNotification } = useInjuryNotifications();
 
-  const fetchAll = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await fetch(`${API_BASE}/injuries/`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: InjuryRecord[] = await res.json();
-      setRecords(data);
-      setError(null);
-    } catch {
-      setError('Failed to load injury data. Retrying on reconnect.');
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    const initialRequest = new AbortController();
+    let reportRequest: AbortController | undefined;
+    let receivedReportUpdate = false;
+    let reconnecting = false;
+
+    async function refreshReport() {
+      reportRequest?.abort();
+      const request = new AbortController();
+      reportRequest = request;
+      try {
+        const res = await fetch(`${API_BASE}/injuries/`, { signal: request.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const records: InjuryRecord[] = await res.json();
+        if (request.signal.aborted) return;
+        const now = Date.now();
+        setSnapshot(prev => updateSnapshot(prev, records, now));
+        setError(null);
+      } catch {
+        if (!request.signal.aborted) setError('Failed to load injury data. Retrying on reconnect.');
+      }
     }
-  }, []);
 
-  // Initial fetch — records + past notifications + last report time from backend
-  useEffect(() => {
-    // Initial fetch; fetchAll flips the loading flag before the request goes out.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchAll();
-    fetch(`${API_BASE}/injuries/notifications`)
+    void refreshReport();
+    fetch(`${API_BASE}/injuries/notifications`, { signal: initialRequest.signal })
       .then(r => r.ok ? r.json() : [])
-      .then((past: InjuryNotification[]) => loadHistory(past))
+      .then((past: InjuryNotification[]) => {
+        if (!initialRequest.signal.aborted) loadHistory(past);
+      })
       .catch(() => {});
-    fetch(`${API_BASE}/injuries/status`)
+    fetch(`${API_BASE}/injuries/status`, { signal: initialRequest.signal })
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.last_report_time) setLastReportTime(data.last_report_time); })
+      .then(data => {
+        if (!initialRequest.signal.aborted && !receivedReportUpdate && data?.last_report_time) {
+          setLastReportTime(data.last_report_time);
+        }
+      })
       .catch(() => {});
-  }, [fetchAll, loadHistory]);
 
-  // SSE subscription
-  useEffect(() => {
     const es = new EventSource(`${API_BASE}/injuries/stream`);
 
     es.onmessage = event => {
       try {
         const notif: InjuryNotification = JSON.parse(event.data as string);
-        if (notif.type === 'added') {
-          fetchAll();
-        } else {
-          setRecords(prev => applyNotificationToRecords(prev, notif));
-        }
         addNotification(notif);
       } catch {
         // Malformed event — ignore
@@ -102,20 +85,54 @@ export function useInjuryData(): {
 
     es.addEventListener('fetch_update', (event: MessageEvent) => {
       try {
-        const data = JSON.parse(event.data as string);
-        setLastReportTime(data.report_time);
+        const { report_time } = JSON.parse(event.data as string);
+        if (typeof report_time === 'string') {
+          receivedReportUpdate = true;
+          setLastReportTime(report_time);
+        }
       } catch {
-        void 0
+        // Even without a usable timestamp, this signals a new snapshot.
       }
+      // The server emits this after all player events for a report.
+      void refreshReport();
     });
 
     es.onerror = () => {
-      // Browser auto-reconnects; refresh the full table once the connection is back
-      es.addEventListener('open', () => fetchAll(), { once: true });
+      reconnecting = true;
+    };
+    es.onopen = () => {
+      if (!reconnecting) return;
+      reconnecting = false;
+      void refreshReport();
     };
 
-    return () => es.close();
-  }, [addNotification, fetchAll]);
+    return () => {
+      es.close();
+      initialRequest.abort();
+      reportRequest?.abort();
+    };
+  }, [addNotification, loadHistory]);
 
-  return { records, loading, error, notifications, lastReportTime };
+  const recentlyAdded = snapshot?.recentlyAdded ?? EMPTY_HIGHLIGHTS;
+  useEffect(() => {
+    if (!recentlyAdded.size) return;
+    const nextExpiry = Math.min(...recentlyAdded.values());
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      setSnapshot(prev => prev && {
+        ...prev,
+        recentlyAdded: new Map([...prev.recentlyAdded].filter(([, expiresAt]) => expiresAt > now)),
+      });
+    }, Math.max(0, nextExpiry - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [recentlyAdded]);
+
+  return {
+    records: snapshot?.records ?? EMPTY_RECORDS,
+    recentlyAdded,
+    loading: snapshot === null && error === null,
+    error: snapshot === null ? error : null,
+    notifications,
+    lastReportTime,
+  };
 }

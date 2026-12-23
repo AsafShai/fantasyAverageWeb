@@ -14,6 +14,7 @@ import { useGetNbaTeamsListQuery, useGetTeamDetailQuery } from '../store/api/fan
 import { normalizePlayerName } from '../utils/playerName';
 import { useMobileRedesign } from '../mobile/flag';
 import MobileInjuries from '../mobile/nba/MobileInjuries';
+import { useInjuryPlayerId } from '../components/injuries/injuryVisualHooks';
 
 interface Filters {
   search: string;
@@ -85,7 +86,7 @@ function InjuryScopeControl({
 }
 
 export default function Injuries() {
-  const { records, loading, error, notifications, lastReportTime } = useInjuryData();
+  const { records, recentlyAdded, loading, error, notifications, lastReportTime } = useInjuryData();
   const [filters, setFilters] = useState<Filters>({ search: '', teams: [], statuses: [] });
   const [notifOpen, setNotifOpen] = useState(false);
   const { myTeam, myTeamId } = useMyTeam();
@@ -169,6 +170,7 @@ export default function Injuries() {
     if (filters.statuses.length > 0 && !filters.statuses.includes(b.status)) return false;
     return true;
   }), [espnInScope, debouncedSearch, filters.teams, filters.statuses]);
+  const playerIdFor = useInjuryPlayerId(records.length === 0 && espnInScope.length === 0);
 
   useEffect(() => {
     const allowed = new Set(teamOptions);
@@ -199,10 +201,12 @@ export default function Injuries() {
     return (
       <MobileInjuries
         espnBadges={espnBadges}
+        playerIdFor={playerIdFor}
         loading={loading}
         error={error}
         records={records}
         filteredRecords={filteredRecords}
+        recentlyAdded={recentlyAdded}
         notifications={notifications}
         lastReportTime={lastReportTime}
         filters={filters}
@@ -309,7 +313,12 @@ export default function Injuries() {
                 {myTeam && rosterNeeded && (rosterQuery.isLoading || (scope === 'teams' && nbaTeamsQuery.isLoading)) ? (
                   <p className="py-6 text-sm text-gray-500">Loading your roster…</p>
                 ) : (
-                  <InjuryTable records={filteredRecords} totalCount={records.length} />
+                  <InjuryTable
+                    records={filteredRecords}
+                    totalCount={records.length}
+                    playerIdFor={playerIdFor}
+                    recentlyAdded={recentlyAdded}
+                  />
                 )}
               </div>
               {records.length > 0 && (
@@ -317,7 +326,7 @@ export default function Injuries() {
                   Showing {filteredRecords.length} of {records.length} player(s)
                 </p>
               )}
-              <EspnStatusSection badges={espnBadges} />
+              <EspnStatusSection badges={espnBadges} playerIdFor={playerIdFor} />
             </div>
 
             {/* Desktop sidebar — notifications */}
