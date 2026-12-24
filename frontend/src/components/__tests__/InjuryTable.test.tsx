@@ -30,14 +30,14 @@ describe('InjuryTable', () => {
     expect(screen.getAllByText('DAL').length).toBeGreaterThan(0);
   });
 
-  it('marks new report entries in both the table and legacy mobile cards', () => {
+  it('highlights updated report entries in both the table and legacy mobile cards', () => {
     const newEntry = rec({ player: 'New Player' });
     const { container } = renderWithProviders(<InjuryTable
       records={[rec(), newEntry]}
       totalCount={2}
-      recentlyAdded={new Map([[injuryRecordKey(newEntry), 30_000]])}
+      recentlyUpdated={new Map([[injuryRecordKey(newEntry), 30_000]])}
     />);
-    const highlighted = container.querySelectorAll('[data-recently-added]');
+    const highlighted = container.querySelectorAll('[data-recently-updated]');
     expect(highlighted).toHaveLength(2);
     expect(Array.from(highlighted, row => row.tagName)).toEqual(['TR', 'DIV']);
     highlighted.forEach(row => expect(row).toHaveTextContent('New Player'));

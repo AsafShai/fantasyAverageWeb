@@ -38,7 +38,7 @@ interface MobileInjuriesProps {
   error: string | null
   records: InjuryRecord[]
   filteredRecords: InjuryRecord[]
-  recentlyAdded: ReadonlyMap<string, number>
+  recentlyUpdated: ReadonlyMap<string, number>
   notifications: StoredNotification[]
   lastReportTime: string | null
   filters: InjuryFiltersState
@@ -65,7 +65,7 @@ interface MobileInjuriesProps {
  * player with the status pill and the Roster link. State stays in pages/Injuries.
  */
 export default function MobileInjuries(props: MobileInjuriesProps) {
-  const { loading, error, records, filteredRecords, recentlyAdded, notifications, lastReportTime, filters, onFilters, teamOptions, teamsDisabled, teamsPlaceholder, scopes, scope, onScope, rosterError, teamsError, rosterLoading, playerIdFor, espnBadges = [] } = props
+  const { loading, error, records, filteredRecords, recentlyUpdated, notifications, lastReportTime, filters, onFilters, teamOptions, teamsDisabled, teamsPlaceholder, scopes, scope, onScope, rosterError, teamsError, rosterLoading, playerIdFor, espnBadges = [] } = props
   const [sortKey, setSortKey] = useState<InjurySortKey>('last_update')
   const [sortDir, setSortDir] = useState<InjurySortDir>('desc')
   const depthChartTeamId = useDepthChartTeamId()
@@ -205,7 +205,7 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
                 return (
                   <li
                     key={key}
-                    data-recently-added={recentlyAdded.has(key) || undefined}
+                    data-recently-updated={recentlyUpdated.has(key) || undefined}
                     className="mr-card mr-nba-inj inj-arrival-row"
                   >
                     <div className="mr-card-head">

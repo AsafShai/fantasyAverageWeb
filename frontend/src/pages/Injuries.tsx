@@ -86,7 +86,7 @@ function InjuryScopeControl({
 }
 
 export default function Injuries() {
-  const { records, recentlyAdded, loading, error, notifications, lastReportTime } = useInjuryData();
+  const { records, recentlyUpdated, loading, error, notifications, lastReportTime } = useInjuryData();
   const [filters, setFilters] = useState<Filters>({ search: '', teams: [], statuses: [] });
   const [notifOpen, setNotifOpen] = useState(false);
   const { myTeam, myTeamId } = useMyTeam();
@@ -206,7 +206,7 @@ export default function Injuries() {
         error={error}
         records={records}
         filteredRecords={filteredRecords}
-        recentlyAdded={recentlyAdded}
+        recentlyUpdated={recentlyUpdated}
         notifications={notifications}
         lastReportTime={lastReportTime}
         filters={filters}
@@ -317,7 +317,7 @@ export default function Injuries() {
                     records={filteredRecords}
                     totalCount={records.length}
                     playerIdFor={playerIdFor}
-                    recentlyAdded={recentlyAdded}
+                    recentlyUpdated={recentlyUpdated}
                   />
                 )}
               </div>

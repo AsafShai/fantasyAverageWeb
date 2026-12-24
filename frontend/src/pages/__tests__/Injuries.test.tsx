@@ -10,7 +10,7 @@ const { mockUseInjuryData } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../hooks/useInjuryData', () => ({
-  useInjuryData: () => ({ recentlyAdded: new Map(), ...mockUseInjuryData() }),
+  useInjuryData: () => ({ recentlyUpdated: new Map(), ...mockUseInjuryData() }),
 }));
 
 function rec(p: Partial<InjuryRecord>): InjuryRecord {
