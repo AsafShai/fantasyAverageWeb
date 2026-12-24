@@ -58,48 +58,11 @@ const OWN_STYLES = [
   'pages/withWithout/withWithout.css',
 ]
 
-/** Raw <table>: share cards (drawn as pictures), and grids with their own cell layout. */
+/** Raw <table>, and why. Share cards are drawn as pictures: fixed sizes, nothing to scroll, their own stylesheet. */
 const OWN_TABLES = [
-  'components/PlayerGameLog.tsx',
-  'components/PlayerNextGameCard.tsx',
-  'components/RosterDayView.tsx',
-  'components/SlotUsageTable.tsx',
-  'components/TeamNightGrid.tsx',
-  'components/TeamScheduleView.tsx',
-  'components/activity/Pickups.tsx',
-  'components/boomOrBust/SurpriseTable.tsx',
-  'components/boxScores/BoxScorePanel.tsx',
-  'components/draft/DraftReportBoard.tsx',
-  'components/draft/DraftReportPicks.tsx',
-  'components/draft/DraftTeamValue.tsx',
-  'components/draft/FaReportView.tsx',
-  'components/fantasyNight/NightMapPins.tsx',
-  'components/leagueHistory/StintStats.tsx',
-  'components/minigames/LeaderboardCard.tsx',
-  'components/playerRankings/RankingsTable.tsx',
-  'components/rosterLab/TradeImpact.tsx',
   'components/share/EstimatorShareCards.tsx',
   'components/share/RankingsShareCard.tsx',
   'components/share/WithWithoutShareCard.tsx',
-  'components/today/RankMovers.tsx',
-  'components/today/RosterHealth.tsx',
-  'mobile/minigames/MobileLeaderboard.tsx',
-  'mobile/nba/MobileNbaTeams.tsx',
-  'mobile/nba/MobileSchedule.tsx',
-  'mobile/profile/NextGameCard.tsx',
-  'mobile/team/MobileRoster.tsx',
-  'pages/Analytics.tsx',
-  'pages/Players.tsx',
-  'pages/Schedule.tsx',
-  'pages/TeamDetail.tsx',
-  'pages/Trade/components/TeamRankingsBar.tsx',
-  'pages/TradeMerge/AnalysisTabs.tsx',
-  'pages/Trends.tsx',
-  'pages/draft/MockDraftRoom.tsx',
-  'pages/draft/MockProjectedStandings.tsx',
-  'pages/minigames/WhoAmIGame.tsx',
-  'pages/withWithout/WithWithoutGames.tsx',
-  'pages/withWithout/WithWithoutResults.tsx',
 ]
 
 const SRC = join(__dirname, '..', '..')
@@ -113,7 +76,7 @@ describe('new code uses the kit', () => {
     expect(files.filter(f => f.endsWith('.css'))).toEqual(OWN_STYLES)
   })
 
-  it('draws tables with Table (desktop) or DataTable (phone)', () => {
+  it('draws tables with Table (desktop) or DataTable / PhoneTable (phone)', () => {
     expect(files.filter(f => f.endsWith('.tsx') && /<table\b/.test(readFileSync(join(SRC, f), 'utf8')))).toEqual(OWN_TABLES)
   })
 })
