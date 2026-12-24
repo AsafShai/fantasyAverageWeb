@@ -300,6 +300,7 @@ def _patched_day(service, today):
         patch.object(svc, "get_data_provider", return_value=provider),
         patch.object(svc.schedule_service, "get_season_start_date", AsyncMock(return_value=date(2026, 10, 20))),
         patch.object(svc, "eastern_today", return_value=today),
+        patch.object(svc, "_now_eastern", return_value=datetime(today.year, today.month, today.day, 12, tzinfo=svc.EASTERN)),
         patch.object(svc.settings, "live_standings_enabled", False),
         patch.object(svc.box_score_service, "scoreboard_for", AsyncMock(return_value={"games": []})),
         patch.object(service, "_get", side_effect=fake_get),
@@ -380,3 +381,29 @@ async def test_a_failed_moves_read_is_not_kept_as_no_moves():
         day = await service.get_roster_day(1, date(2026, 11, 4))
         assert [m.id for m in day.moves] == ["tx16"]
         assert service._stored_moves.get(16) is not None
+
+
+@pytest.mark.asyncio
+async def test_last_night_is_not_stored_while_its_games_may_still_be_on():
+    """12:20 am Eastern: the date has moved on, but the West Coast games are
+    still being played and ESPN is still on last night's period. Stored now,
+    the half-finished stat lines and moves would be kept for good."""
+    from contextlib import ExitStack
+
+    service = svc.RosterDayService()
+    db = service._db = _SavingDB()
+    patches, espn = _patched_day(service, today=date(2026, 11, 5))   # last night is period 16
+    after_midnight = datetime(2026, 11, 5, 0, 20, tzinfo=svc.EASTERN)
+    with ExitStack() as stack:
+        for p in patches:
+            stack.enter_context(p)
+        with patch.object(svc, "_now_eastern", return_value=after_midnight):
+            day = await service.get_roster_day(1, date(2026, 11, 4))
+            assert day.scoring_period_id == 16 and day.players
+            assert db.rosters == {} and set(db.moves) == {15}
+
+        # In the morning ESPN has closed the night: now it is stored.
+        service.clear_cache()
+        with patch.object(svc, "_now_eastern", return_value=after_midnight.replace(hour=9)):
+            await service.get_roster_day(1, date(2026, 11, 4))
+        assert (16, 1) in db.rosters and set(db.moves) == {15, 16}

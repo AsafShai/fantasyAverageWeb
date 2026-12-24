@@ -534,3 +534,18 @@ async def test_rows_carry_the_fantasy_teams_current_name(monkeypatch):
     out = await svc.night(NIGHT)
     got = {r["player_id"]: (r["fantasy_team"], r["fantasy_team_name"]) for r in out["good"]}
     assert got == {1: ("HHT", "Trust the process"), 2: ("99", "99"), 3: (None, None), 4: (None, None)}
+
+
+@pytest.mark.asyncio
+async def test_a_failed_read_does_not_hide_the_nights_until_the_next_nightly(monkeypatch):
+    """The DB helpers answer None / [] when the read fails; kept, the page
+    would say no night was ever scored for up to a day."""
+    svc = SurpriseService()
+    monkeypatch.setattr(svc._db, "get_latest_surprise_date", _async_return(None))
+    monkeypatch.setattr(svc._db, "get_surprise_dates", _async_return([]))
+    assert await svc.latest_date() is None and await svc.dates() == []
+
+    monkeypatch.setattr(svc._db, "get_latest_surprise_date", _async_return(NIGHT))   # the database is back
+    monkeypatch.setattr(svc._db, "get_surprise_dates", _async_return([NIGHT]))
+    assert await svc.latest_date() == NIGHT
+    assert await svc.dates() == [NIGHT.isoformat()]

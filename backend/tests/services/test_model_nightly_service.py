@@ -190,6 +190,16 @@ async def test_leakage_guard_when_rows_already_ingested_refreshes_vectors(servic
 
 
 @pytest.mark.asyncio
+async def test_recovery_is_not_recorded_while_the_history_cannot_be_read(service):
+    """A failed history read comes back as empty frames. The night has rows, so
+    that is a failure: recorded as done, its vectors would never be rebuilt here."""
+    service._db.has_date = True
+    service._db.player_recs = service._db.team_recs = pl.DataFrame()
+    assert await service.run_for_date(GAME_DATE) == "db_unavailable"
+    assert service._db.marked == [] and service._db.vectors_written is None
+
+
+@pytest.mark.asyncio
 async def test_leakage_guard_holds_even_with_force(service):
     service._db.run = {"game_date": GAME_DATE, "status": "processed"}
     service._db.has_date = True
