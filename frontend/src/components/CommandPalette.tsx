@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useState, useId, useRef, useMemo, useCallback, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { useGlobalSearch, highlightMatch } from '../hooks/useGlobalSearch'
 import type { SearchResult } from '../hooks/useGlobalSearch'
 import { injuryBadgeTitle } from '../utils/injuryBadges'
 import { nextGameText } from '../utils/nextGame'
 import type { NextGame } from '../types/api'
-import { Button, Dialog } from '../ui'
+import { Button, Dialog, useAnnounce } from '../ui'
 
 interface CommandPaletteProps {
   isOpen: boolean
@@ -95,7 +95,8 @@ const CommandPalette = ({ isOpen, onClose, onNavigate }: CommandPaletteProps) =>
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
-  const previouslyFocused = useRef<HTMLElement | null>(null)
+  const listId = useId()
+  const optionId = (index: number) => `${listId}-${index}`
 
   const { groups } = useGlobalSearch(query)
   const go = useCallback(
@@ -119,35 +120,21 @@ const CommandPalette = ({ isOpen, onClose, onNavigate }: CommandPaletteProps) =>
     }
   }
 
-  useEffect(() => {
-    if (isOpen) {
-      previouslyFocused.current = document.activeElement as HTMLElement | null
-      requestAnimationFrame(() => inputRef.current?.focus())
-    } else {
-      previouslyFocused.current?.focus()
+  // The count, once typing stops; the rows themselves are read as the arrows reach them.
+  useAnnounce(isOpen && query ? `${flatResults.length} ${flatResults.length === 1 ? 'result' : 'results'}` : null)
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      const next = e.key === 'ArrowDown' ? Math.min(selected + 1, flatResults.length - 1) : Math.max(selected - 1, 0)
+      setSelected(next)
+      document.getElementById(optionId(next))?.scrollIntoView?.({ block: 'nearest' })
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const result = flatResults[selected]
+      if (result?.path) go(result.path)
     }
-  }, [isOpen])
-
-  useEffect(() => {
-    if (!isOpen) return
-
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault()
-        setSelected((s) => Math.min(s + 1, flatResults.length - 1))
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        setSelected((s) => Math.max(s - 1, 0))
-      } else if (e.key === 'Enter') {
-        e.preventDefault()
-        const result = flatResults[selected]
-        if (result?.path) go(result.path)
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, flatResults, selected, go])
+  }
 
   if (!isOpen) return null
 
@@ -159,9 +146,9 @@ const CommandPalette = ({ isOpen, onClose, onNavigate }: CommandPaletteProps) =>
   let rowIndex = -1
 
   return (
-    <Dialog onClose={onClose} label="Search" look="page" layerClassName="z-[100]">
+    <Dialog onClose={onClose} label="Search" look="page" initialFocus={inputRef} layerClassName="z-[100]">
         <div className="flex items-center gap-2 border-b border-line px-3 py-3">
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0 text-faint">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0 text-faint">
             <circle cx="9" cy="9" r="6.5" stroke="currentColor" strokeWidth="1.6" />
             <path d="M14 14L18 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
@@ -172,27 +159,40 @@ const CommandPalette = ({ isOpen, onClose, onNavigate }: CommandPaletteProps) =>
               setQuery(e.target.value)
               setSelected(0)
             }}
+            onKeyDown={onKeyDown}
+            role="combobox"
+            aria-label="Search players, teams, pages"
+            aria-autocomplete="list"
+            aria-expanded={flatResults.length > 0}
+            aria-controls={flatResults.length > 0 ? listId : undefined}
+            aria-activedescendant={flatResults.length > 0 ? optionId(selected) : undefined}
             placeholder="Search players, teams, pages…"
             autoComplete="off"
             className="flex-1 bg-transparent text-sm text-ink placeholder:text-faint outline-none"
           />
           <Button size="bare"
             onClick={onClose}
+            aria-label="Close search (esc)"
             className="rounded px-1.5 py-0.5 text-3xs text-faint"
           >
             esc
           </Button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-1 md:max-h-[300px] md:flex-none">
+        <div
+          id={listId}
+          role={flatResults.length > 0 ? 'listbox' : undefined}
+          aria-label={flatResults.length > 0 ? 'Search results' : undefined}
+          className="flex-1 overflow-y-auto p-1 md:max-h-[300px] md:flex-none"
+        >
           {flatResults.length === 0 ? (
             <div className="py-10 text-center text-sm text-faint">
               {query ? `No matches for "${query}"` : 'Start typing to search'}
             </div>
           ) : (
             groups.map((group) => (
-              <div key={group.group}>
-                <div className="px-2 pt-2 pb-1 text-3xs font-bold uppercase tracking-wide text-faint">
+              <div key={group.group} role="group" aria-label={group.group}>
+                <div aria-hidden="true" className="px-2 pt-2 pb-1 text-3xs font-bold uppercase tracking-wide text-faint">
                   {group.group}
                 </div>
                 {group.items.map((result) => {
@@ -201,6 +201,10 @@ const CommandPalette = ({ isOpen, onClose, onNavigate }: CommandPaletteProps) =>
                   return (
                     <div
                       key={result.key}
+                      id={optionId(rowIndex)}
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-disabled={!result.path || undefined}
                       onMouseEnter={() => setSelected(rowIndex)}
                       onClick={() => handleSelect(result)}
                       className={`flex min-h-[44px] items-center gap-2 rounded-md px-2 py-2 md:min-h-0 ${
@@ -238,7 +242,7 @@ const CommandPalette = ({ isOpen, onClose, onNavigate }: CommandPaletteProps) =>
           )}
         </div>
 
-        <div className="hidden gap-3 border-t border-line px-3 py-2 text-3xs text-faint md:flex">
+        <div aria-hidden="true" className="hidden gap-3 border-t border-line px-3 py-2 text-3xs text-faint md:flex">
           <span>↑↓ navigate</span>
           <span>↵ open</span>
           <span>esc close</span>

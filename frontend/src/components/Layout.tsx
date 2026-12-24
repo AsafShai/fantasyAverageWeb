@@ -8,7 +8,10 @@ import { getNavGroups, prefetchRoute, type NavGroupDef } from './navConfig'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileShell from '../mobile/shell/MobileShell'
 import { NavIcon } from './NavIcon'
-import { Button, useClickAway } from '../ui'
+import { SkipLink, MAIN_ID } from './SkipLink'
+import { arrowKeys, Button, useClickAway, useEscape } from '../ui'
+
+const MENU_KEYS = arrowKeys({ items: '[role="menuitem"]' })
 
 function useGlobalSearchShortcut(setSearchOpen: (open: boolean) => void) {
   useEffect(() => {
@@ -28,7 +31,7 @@ function useGlobalSearchShortcut(setSearchOpen: (open: boolean) => void) {
 }
 
 const SearchIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0">
+  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0" aria-hidden="true">
     <circle cx="9" cy="9" r="6.5" stroke="currentColor" strokeWidth="1.6" />
     <path d="M14 14L18 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
   </svg>
@@ -39,6 +42,8 @@ const SearchButton = ({ onClick }: { onClick: () => void }) => {
     <Button variant="plain" size="bare"
       onClick={onClick}
       title="Search (Ctrl K)"
+      aria-label="Search"
+      aria-keyshortcuts="Control+K"
       className="hidden md:flex items-center gap-2 flex-1 min-w-0 max-w-[10rem] lg:max-w-[14rem] rounded-full border border-line bg-sunken-2 px-3.5 py-1.5 text-faint hover:border-focus hover:bg-surface hover:text-muted"
     >
       <SearchIcon />
@@ -53,7 +58,7 @@ const SearchButton = ({ onClick }: { onClick: () => void }) => {
 const MobileSearchIconButton = ({ onClick }: { onClick: () => void }) => {
   return (
     <Button variant="ghost" size="icon" onClick={onClick} aria-label="Search">
-      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <circle cx="9" cy="9" r="6.5" stroke="currentColor" strokeWidth="1.6" />
         <path d="M14 14L18 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       </svg>
@@ -126,7 +131,6 @@ interface DesktopNavGroupProps {
 const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGroupProps) => {
   const location = useLocation()
   const groupRef = useRef<HTMLDivElement>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // True while the menu is open only because the pointer hovered the group, so the
@@ -193,30 +197,15 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
   }, [isOpen])
 
   const handleButtonKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === 'Escape') {
+    if (e.key !== 'ArrowDown' && e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    if (isOpen && e.key !== 'ArrowDown') {
       clearCloseTimeout()
       setOpenKey(null)
-      buttonRef.current?.focus()
-    } else if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      openMenu()
-      requestAnimationFrame(() => {
-        const firstLink = menuRef.current?.querySelector('a')
-        ;(firstLink as HTMLAnchorElement | null)?.focus()
-      })
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      clearCloseTimeout()
-      setOpenKey(isOpen ? null : group.key)
+      return
     }
-  }
-
-  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      clearCloseTimeout()
-      setOpenKey(null)
-      buttonRef.current?.focus()
-    }
+    openMenu()
+    requestAnimationFrame(() => menuRef.current?.querySelector('a')?.focus())
   }
 
   return (
@@ -227,7 +216,6 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
       onMouseLeave={scheduleCloseMenu}
     >
       <button
-        ref={buttonRef}
         type="button"
         aria-haspopup="menu"
         aria-expanded={isOpen}
@@ -241,9 +229,9 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
         className={desktopItemClass(isActive)}
         title={group.label}
       >
-        <span className="text-sm"><NavIcon icon={group.icon} /></span>
+        <span className="text-sm" aria-hidden="true"><NavIcon icon={group.icon} /></span>
         <span>{group.label}</span>
-        <span className="hidden lg:inline text-3xs">▾</span>
+        <span className="hidden lg:inline text-3xs" aria-hidden="true">▾</span>
       </button>
       {isOpen && menuPos && (
         // Outer shell includes a top padding bridge so hover stays active while
@@ -257,7 +245,8 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
         >
           <div
             role="menu"
-            onKeyDown={handleMenuKeyDown}
+            aria-label={group.label}
+            onKeyDown={MENU_KEYS}
             className="min-w-[11rem] bg-surface border border-line rounded-md shadow-lg py-1"
           >
             {group.items.map((item) => (
@@ -265,6 +254,7 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
                 key={item.path}
                 role="menuitem"
                 to={item.path}
+                aria-current={location.pathname === item.path ? 'page' : undefined}
                 onMouseEnter={() => prefetchRoute(item.path)}
                 onTouchStart={() => prefetchRoute(item.path)}
                 onClick={() => {
@@ -277,7 +267,7 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
                     : 'text-ink-4 hover:text-link hover:bg-row-blue'
                 }`}
               >
-                <span className="text-sm"><NavIcon icon={item.icon} /></span>
+                <span className="text-sm" aria-hidden="true"><NavIcon icon={item.icon} /></span>
                 <span>{item.label}</span>
               </Link>
             ))}
@@ -309,10 +299,10 @@ const MobileNavGroup = ({ group, openKey, setOpenKey, isActive, onNavigate }: Mo
         className={mobileItemClass(isActive) + ' justify-between w-full'}
       >
         <span className="flex items-center">
-          <span className="mr-3 text-xl"><NavIcon icon={group.icon} /></span>
+          <span className="mr-3 text-xl" aria-hidden="true"><NavIcon icon={group.icon} /></span>
           {group.label}
         </span>
-        <span className={`text-sm transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>▾</span>
+        <span aria-hidden="true" className={`text-sm transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}>▾</span>
       </button>
       {isOpen && (
         <div className="flex flex-col space-y-1 pl-6">
@@ -320,11 +310,12 @@ const MobileNavGroup = ({ group, openKey, setOpenKey, isActive, onNavigate }: Mo
             <Link
               key={item.path}
               to={item.path}
+              aria-current={location.pathname === item.path ? 'page' : undefined}
               onClick={onNavigate}
               onTouchStart={() => prefetchRoute(item.path)}
               className={mobileItemClass(location.pathname === item.path)}
             >
-              <span className="mr-3 text-xl"><NavIcon icon={item.icon} /></span>
+              <span className="mr-3 text-xl" aria-hidden="true"><NavIcon icon={item.icon} /></span>
               {item.label}
             </Link>
           ))}
@@ -347,15 +338,23 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
     setMobileOpenGroup(null)
   }
 
+  const hamburger = useRef<HTMLButtonElement>(null)
+  useEscape(mobileMenuOpen, () => {
+    closeMobileMenu()
+    hamburger.current?.focus()
+  })
+
   const isGroupActive = (group: NavGroupDef) => group.items.some((item) => item.path === location.pathname)
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-tint-gray to-tint-blue flex flex-col">
-      <nav className="sticky top-0 z-40 bg-surface shadow-lg border-b border-line">
+      <SkipLink />
+      <nav aria-label="Main" className="sticky top-0 z-40 bg-surface shadow-lg border-b border-line">
         <div className="w-full px-3">
           <div className="flex items-center justify-between h-14 gap-2">
             <Link
               to="/"
+              aria-label="Fantasy League"
               className="text-sm font-bold bg-gradient-to-r from-brand-from to-brand-to bg-clip-text text-transparent whitespace-nowrap shrink-0"
             >
               🏀 Fantasy League
@@ -373,7 +372,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
                 />
               ))}
 
-              <div className="mx-3 h-6 w-0.5 bg-track-3 dark:bg-mark shrink-0 rounded-full" />
+              <div aria-hidden="true" className="mx-3 h-6 w-0.5 bg-track-3 dark:bg-mark shrink-0 rounded-full" />
               <MyTeamSelect />
               <SearchButton onClick={() => setSearchOpen(true)} />
               <Button
@@ -381,9 +380,10 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
                 onClick={() => setDarkMode(d => !d)}
                 className="px-1.5 text-base shrink-0"
                 aria-label="Toggle dark mode"
+                aria-pressed={darkMode}
                 title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               >
-                <span className="text-sm">{darkMode ? '☀️' : '🌙'}</span>
+                <span className="text-sm" aria-hidden="true">{darkMode ? '☀️' : '🌙'}</span>
               </Button>
             </div>
 
@@ -395,16 +395,19 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
                 size="icon"
                 onClick={() => setDarkMode(d => !d)}
                 aria-label="Toggle dark mode"
+                aria-pressed={darkMode}
               >
-                <span className="text-base">{darkMode ? '☀️' : '🌙'}</span>
+                <span className="text-base" aria-hidden="true">{darkMode ? '☀️' : '🌙'}</span>
               </Button>
               <button
+                ref={hamburger}
+                type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="inline-flex items-center justify-center p-2 rounded-md text-ink-4 hover:text-accent hover:bg-row-blue focus:outline-none focus:ring-2 focus:ring-inset focus:ring-focus transition-all"
                 aria-expanded={mobileMenuOpen}
                 aria-label="Toggle navigation menu"
               >
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
+                <svg aria-hidden="true" className="h-6 w-6" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                   {mobileMenuOpen ? (
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                   ) : (
@@ -436,7 +439,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
         </div>
       </nav>
 
-      <main className="relative z-10 py-8 flex-1">
+      <main id={MAIN_ID} tabIndex={-1} className="relative z-10 py-8 flex-1 outline-none">
         <PageFrame />
       </main>
 

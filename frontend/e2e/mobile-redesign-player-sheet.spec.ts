@@ -125,7 +125,7 @@ test.describe('phone player sheet', () => {
     await mockPlayerApis(page)
     await page.goto('/teams?ff=mobile')
     await page.getByRole('banner').getByRole('button', { name: 'Search' }).click()
-    await page.getByRole('dialog', { name: 'Search' }).getByRole('textbox').fill('Alpha')
+    await page.getByRole('dialog', { name: 'Search' }).getByRole('combobox').fill('Alpha')
     await page.getByRole('dialog', { name: 'Search' }).getByText('Alpha Star').click()
     await expect(page).toHaveURL(/\/teams\?player=100$/)
     await expect(page.getByRole('dialog', { name: 'Alpha Star' })).toBeVisible()

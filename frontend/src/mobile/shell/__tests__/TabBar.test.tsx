@@ -109,7 +109,8 @@ describe('Settings page', () => {
   it('opens from the header gear', async () => {
     renderShell('/teams')
     await userEvent.click(screen.getByRole('link', { name: 'Settings' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+    // The frame's spoken page name is there too: the stylesheet that drops it is absent here.
+    expect(screen.getAllByRole('heading', { level: 1, name: 'Settings' }).at(-1)).toHaveClass('mr-h1')
   })
 
   it('edits the bar live: remove, add, reorder, preset, labels, reset', async () => {
