@@ -37,6 +37,8 @@ LINE_FIELDS = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "3PM", "FGM", "FGA", "F
 _COLUMNS = ["min", "pts", "reb", "ast", "stl", "blk", "fg3m", "fgm", "fga", "ftm", "fta", "tov", "fg3a", "oreb", "dreb", "pf"]
 _APPROX_SOURCES = {"box", "box_only"}
 CACHE_TTL = 30 * 60
+# A team without rows: no games yet, or the database could not be read.
+EMPTY_TTL = 60
 
 # Keyed by the stints build too, so each rebuild orphaned 30 teams' payloads;
 # expired ones are swept on write and the count stays one per team.
@@ -261,5 +263,5 @@ async def team_payload(team_id: int) -> dict:
         team_id, season, games, rows, stints, owners, out_today_by_team().get(team_id, {}),
         list(categories), [c for c in categories if c in reverse],
     )
-    ttl_dict.store(_cache, key, time.monotonic() + CACHE_TTL, payload, _MAX_ENTRIES)
+    ttl_dict.store(_cache, key, time.monotonic() + (CACHE_TTL if games and rows else EMPTY_TTL), payload, _MAX_ENTRIES)
     return payload
