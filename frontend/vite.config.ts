@@ -27,9 +27,15 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     // Playwright specs live in e2e/ and run with `npm run test:e2e`.
     exclude: [...configDefaults.exclude, 'e2e/**'],
+    projects: [
+      // Plain logic runs without a browser environment: starting jsdom took far
+      // longer than the tests. A .test.ts that needs one starts with
+      // `// @vitest-environment jsdom`.
+      { extends: true, test: { name: 'logic', include: ['src/**/*.test.ts'], environment: 'node' } },
+      { extends: true, test: { name: 'components', include: ['src/**/*.test.tsx'], environment: 'jsdom' } },
+    ],
   },
 })

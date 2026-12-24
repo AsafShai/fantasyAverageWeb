@@ -1,7 +1,6 @@
 """The live overlay: tonight's stat lines summed per team on top of ESPN's
 official totals, computed in memory and never stored (plan section 3)."""
 import json
-from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd

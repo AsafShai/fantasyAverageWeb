@@ -1,5 +1,4 @@
 import pytest
-import pandas as pd
 import polars as pl
 from datetime import datetime
 from app.builders.response_builder import ResponseBuilder

@@ -1,5 +1,4 @@
 import pytest
-import pandas as pd
 import polars as pl
 from unittest.mock import AsyncMock, MagicMock
 from fastapi.testclient import TestClient

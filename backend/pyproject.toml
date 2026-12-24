@@ -43,3 +43,14 @@ markers = [
     "live: hits a real external API (ESPN); excluded by default, run with -m live",
 ]
 
+
+# Real mistakes only (unused or undefined names, broken syntax), not style.
+# CI runs `uvx ruff check .` from this folder.
+[tool.ruff.lint]
+select = ["F", "E9"]
+
+[tool.ruff.lint.per-file-ignores]
+# These collect names for other modules to import.
+"__init__.py" = ["F401", "F403", "F405"]
+# Fixtures are imported and then named as arguments.
+"tests/**" = ["F811"]

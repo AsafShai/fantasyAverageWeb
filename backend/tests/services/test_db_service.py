@@ -3,7 +3,6 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import pandas as pd
 
 import polars as pl
 import pytest
