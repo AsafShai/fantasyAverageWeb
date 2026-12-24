@@ -324,13 +324,13 @@ class DBService:
     async def upsert_rankings_averages(
         self, scoring_period_id: int, rankings_df: pl.DataFrame, league_id: int, season_id: int,
         extras_by_team: Optional[dict] = None,
-    ) -> None:
+    ) -> bool:
         """extras_by_team: {team_id: {category: rank}} for categories with no
         rk_* column, plus TOTAL. None (the default) writes NULL, which is what a
         league on the fixed categories stores."""
         pool = await self._get_pool()
         if pool is None:
-            return
+            return not settings.active_database_url
         snap_date = settings.season_start + timedelta(days=scoring_period_id - 1)
         try:
             async with pool.acquire() as conn:
@@ -373,20 +373,22 @@ class DBService:
                 f"Upserted team_rankings_averages for league_id={league_id} season_id={season_id} "
                 f"scoring_period_id={scoring_period_id}"
             )
+            return True
         except Exception as e:
             logger.error(f"Failed to upsert team_rankings_averages: {type(e).__name__}: {e}")
+            return False
 
     @_bumps(data_generation.STANDINGS)
     async def upsert_rankings_totals(
         self, scoring_period_id: int, rankings_totals_df: pl.DataFrame, league_id: int, season_id: int,
         extras_by_team: Optional[dict] = None,
-    ) -> None:
+    ) -> bool:
         """extras_by_team: {team_id: {category: rank}} for categories with no
         rk_* column, plus TOTAL. None (the default) writes NULL, which is what a
         league on the fixed categories stores."""
         pool = await self._get_pool()
         if pool is None:
-            return
+            return not settings.active_database_url
         snap_date = settings.season_start + timedelta(days=scoring_period_id - 1)
         try:
             async with pool.acquire() as conn:
@@ -429,16 +431,18 @@ class DBService:
                 f"Upserted team_rankings_totals for league_id={league_id} season_id={season_id} "
                 f"scoring_period_id={scoring_period_id}"
             )
+            return True
         except Exception as e:
             logger.error(f"Failed to upsert team_rankings_totals: {type(e).__name__}: {e}")
+            return False
 
     @_bumps(data_generation.STANDINGS)
     async def upsert_daily_snapshot(
         self, scoring_period_id: int, totals_df: pl.DataFrame, league_id: int, season_id: int
-    ) -> None:
+    ) -> bool:
         pool = await self._get_pool()
         if pool is None:
-            return
+            return not settings.active_database_url
         snap_date = settings.season_start + timedelta(days=scoring_period_id - 1)
         try:
             async with pool.acquire() as conn:
@@ -493,8 +497,10 @@ class DBService:
                 f"Upserted team_daily_snapshot for league_id={league_id} season_id={season_id} "
                 f"scoring_period_id={scoring_period_id}"
             )
+            return True
         except Exception as e:
             logger.error(f"Failed to upsert team_daily_snapshot: {type(e).__name__}: {e}")
+            return False
 
     async def get_latest_snapshot(self, league_id: int, season_id: int):
         """
