@@ -890,8 +890,8 @@ class DataProvider:
                                  standings_updated_ms: Optional[int] = None) -> Optional[bool]:
         """Write day ``scoring_period_id - 1`` the first time a new period is
         seen. Returns False when guard G1 held the write back (ESPN rolled the
-        period before its standings absorbed the finished day); the next
-        payload retries."""
+        period before its standings absorbed the finished day) or a write
+        failed; the next payload retries."""
         completed_period = scoring_period_id - 1
         async with self._db_sync_lock:
             if self._last_synced_period >= completed_period:
@@ -943,7 +943,11 @@ class DataProvider:
                     self.logger.info(f"DB sync: writing {len(tasks)} table(s) for completed period {completed_period}")
                     # Each write bumps data_generation.STANDINGS itself, so
                     # readers caching these tables (TodayService) read them again.
-                    await asyncio.gather(*tasks)
+                    results = await asyncio.gather(*tasks)
+                    # A read-only database rejects every write: retrying is no use.
+                    if any(ok is False for ok in results) and not settings.db_read_only:
+                        self.logger.error(f"DB sync incomplete for period {completed_period}; the next payload retries it")
+                        return False
                     # The Today page's movers and rank changes read what was
                     # just written: read them now, while the database is awake.
                     from app.services import read_prewarm
@@ -951,6 +955,7 @@ class DataProvider:
                 self._last_synced_period = completed_period
             except Exception as e:
                 self.logger.error(f"DB sync failed for scoring_period_id={scoring_period_id}: {type(e).__name__}: {e}", exc_info=True)
+                return False
 
     async def close(self):
         """Close the httpx client and DB pool to clean up connections"""

@@ -3,6 +3,7 @@ import httpx
 from bisect import bisect_left
 from typing import Optional
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 import logging
 
 from app.utils.ssl_context import shared_ssl_context
@@ -16,6 +17,9 @@ _FAILURE_RETRY_AFTER = timedelta(minutes=2)
 # published (a season doesn't grow new game days mid-day), so they are kept far
 # longer than the day counts derived from them against today's date.
 _CALENDAR_TTL = timedelta(hours=24)
+# NBA days are US dates; the server clock is UTC, already on the next date
+# while the evening's games are being played.
+_EASTERN = ZoneInfo("America/New_York")
 
 
 class NBAStatsService:
@@ -208,27 +212,32 @@ class NBAStatsService:
 
         return await coalesced(self._inflight, ('calendar', season_id), _compute)
 
+    async def _fetch_event_season_type(self, day) -> Optional[int]:
+        """_get_event_season_type, raising when the fetch fails."""
+        url = f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={day.strftime('%Y%m%d')}"
+        response = await site_host.get(self._client, url)
+        response.raise_for_status()
+        events = response.json().get('events', [])
+        return events[0].get('season', {}).get('type') if events else None
+
     async def _get_event_season_type(self, day) -> Optional[int]:
         """season.type for the first event on `day` (1=preseason, 2=regular, 3+=postseason/play-in),
         or None if the fetch fails / no events that day."""
         try:
-            url = f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates={day.strftime('%Y%m%d')}"
-            response = await site_host.get(self._client, url)
-            response.raise_for_status()
-            events = response.json().get('events', [])
-            return events[0].get('season', {}).get('type') if events else None
+            return await self._fetch_event_season_type(day)
         except Exception as e:
             self.logger.warning(f"Failed to fetch season type for {day}: {type(e).__name__}: {e}")
             return None
 
     async def _binary_search_first(self, calendar_dates: list, min_type: int) -> Optional[int]:
         """Leftmost index in sorted `calendar_dates` whose season.type >= min_type,
-        or None if no probed date qualifies."""
+        or None if no probed date qualifies. Raises when a probe can't be read:
+        taken as "not yet", it would move the boundary."""
         lo, hi = 0, len(calendar_dates) - 1
         result = None
         while lo <= hi:
             mid = (lo + hi) // 2
-            season_type = await self._get_event_season_type(calendar_dates[mid])
+            season_type = await self._fetch_event_season_type(calendar_dates[mid])
             if season_type is not None and season_type >= min_type:
                 result = mid
                 hi = mid - 1
@@ -356,7 +365,7 @@ class NBAStatsService:
     async def _fetch_nba_game_days(self, season_id: int) -> Optional[tuple[int, int]]:
         try:
             all_game_dates, start_idx, end_idx = await self._get_cached_regular_season_calendar(season_id)
-            today = datetime.now().date()
+            today = datetime.now(_EASTERN).date()
             regular_season_dates = all_game_dates[start_idx:end_idx + 1]
             future_game_dates = [d for d in regular_season_dates if d >= today]
             return len(regular_season_dates) - len(future_game_dates), len(future_game_dates)

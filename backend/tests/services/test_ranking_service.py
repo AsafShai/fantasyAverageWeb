@@ -680,6 +680,20 @@ class TestPlayedOnlyDateRange(TestDynamicCategoriesDateRange):
         assert points == [1, 2]
 
     @pytest.mark.asyncio
+    async def test_a_night_nobody_played_is_no_data_not_an_error(self, real_ranking_service):
+        """An off night (All-Star break): there is nothing to rank, which the
+        route answers as 404, not as a server error."""
+        from datetime import date as _date
+        from app.exceptions import ResourceNotFoundError
+        same = [self._snapshot(1, "Alpha", 1000, 120, 40, 400, 850), self._snapshot(2, "Beta", 950, 60, 40, 380, 800)]
+        self._stub_range(real_ranking_service, same, same)
+
+        with pytest.raises(ResourceNotFoundError):
+            await real_ranking_service.get_league_rankings(
+                start_date=_date(2026, 2, 14), end_date=_date(2026, 2, 14), played_only=True,
+            )
+
+    @pytest.mark.asyncio
     async def test_default_keeps_every_team(self, real_ranking_service):
         from datetime import date as _date
         self._night(real_ranking_service)

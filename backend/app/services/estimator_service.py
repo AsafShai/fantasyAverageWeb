@@ -159,17 +159,26 @@ class EstimatorService:
                 FantasyEstimator().estimate, df, nba_avg_pace, slot_proj_df
             )
 
-            await asyncio.gather(
-                self.db_service.upsert_estimator_prediction(prediction_df, settings.league_id, settings.season_id),
+            # The predictions last: their as_of_date is what marks a snapshot
+            # as done, so it must not be stored without the rest.
+            written = await asyncio.gather(
                 self.db_service.upsert_estimator_ranking(ranking_df, settings.league_id, settings.season_id),
                 self.db_service.upsert_estimator_rank_probability(rank_prob_df, settings.league_id, settings.season_id),
             )
+            if False not in written:
+                written = [await self.db_service.upsert_estimator_prediction(
+                    prediction_df, settings.league_id, settings.season_id)]
 
             self._cache = {
                 "predictions": prediction_df.to_dicts(),
                 "rankings": ranking_df.to_dicts(),
                 "rank_probabilities": rank_prob_df.to_dicts(),
             }
+            if False in written and not settings.db_read_only:
+                logger.error(f"Estimator results for snapshot {latest} not fully stored; the next run does them again")
+                self._cache_date = None
+                self._results_current = False
+                return True
             self._cache_date = latest
             self._results_current = True
             logger.info(

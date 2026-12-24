@@ -914,3 +914,26 @@ async def test_no_recent_game_dates_are_not_kept(db_service, monkeypatch):
     await db_service.get_recent_game_dates()
     await db_service.get_recent_game_dates()
     assert conn.fetch.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_first_queries_at_the_same_time_open_one_pool(db_service, monkeypatch):
+    """The standings sync's first use of the database is three reads at once:
+    each opened its own pool, and all but the last were never closed."""
+    import asyncio
+
+    import app.services.db_service as module
+
+    opened = []
+
+    async def create_pool(*_a, **_k):
+        await asyncio.sleep(0)
+        opened.append(object())
+        return opened[-1]
+
+    monkeypatch.setattr(module.settings, "database_url", "postgres://test/x")
+    monkeypatch.setattr(module.settings, "db_enabled", True)
+    monkeypatch.setattr(module.settings, "db_allowed_hosts", "")
+    monkeypatch.setattr(module.asyncpg, "create_pool", create_pool)
+    pools = await asyncio.gather(*(db_service._get_pool() for _ in range(3)))
+    assert len(opened) == 1 and set(pools) == {opened[0]}
