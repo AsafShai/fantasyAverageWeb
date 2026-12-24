@@ -13,6 +13,7 @@ from app.utils.category_storage import SNAPSHOT_FIXED_CATEGORIES, TOTAL_KEY
 from app.utils.constants import DERIVED_CATEGORIES
 from app.models.injury_models import InjuryRecord
 from app.utils.frames import dicts_frame, records_frame
+from app.utils.single_flight import coalesced
 from model_stats_inference.research import config as rconfig
 
 logger = logging.getLogger(__name__)
@@ -244,6 +245,8 @@ class DBService:
     # probe every upsert would raise UndefinedColumnError into a log line and
     # snapshots would quietly stop being written.
     _dynamic_columns: Optional[bool] = None
+    # The pool being opened now, so first uses at the same moment share one.
+    _opening: dict = {}
 
     def __new__(cls):
         if cls._instance is None:
@@ -255,6 +258,11 @@ class DBService:
         url = settings.active_database_url
         if not url:
             return None
+        if self._pool is not None:
+            return self._pool
+        return await coalesced(DBService._opening, url, lambda: self._open_pool(url))
+
+    async def _open_pool(self, url: str) -> Optional[asyncpg.Pool]:
         if self._pool is None:
             if not _database_host_allowed(url):
                 return None
