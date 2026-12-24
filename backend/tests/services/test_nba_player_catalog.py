@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -44,23 +45,28 @@ class _Pool:
         return _Ctx()
 
 
+def _database(monkeypatch, *pools):
+    """The pools successive reads get. A stand-in service rather than a patch on
+    DBService: that one is a singleton other tests leave attributes on."""
+    get_pool = AsyncMock(side_effect=pools)
+    monkeypatch.setattr(catalog, "DBService", lambda: SimpleNamespace(_get_pool=get_pool))
+
+
 @pytest.mark.parametrize("pool", [_Pool(fail=True), None])
 @pytest.mark.asyncio
 async def test_a_failed_reload_keeps_the_players_already_loaded(monkeypatch, pool):
     """The daily refresh reloads the catalog; a database hiccup there must not
     turn every player page into a 404 until the next day."""
-    monkeypatch.setattr(catalog.DBService, "_get_pool", AsyncMock(return_value=_Pool()))
+    _database(monkeypatch, _Pool(), pool)
     assert await catalog.warm_cache() == 1
 
-    monkeypatch.setattr(catalog.DBService, "_get_pool", AsyncMock(return_value=pool))
     assert await catalog.warm_cache() == 0
     assert catalog.get_player_bio(1).display_name == "P One"
 
 
 @pytest.mark.asyncio
 async def test_a_failed_startup_load_is_tried_again(monkeypatch):
-    pools = [_Pool(fail=True), None, _Pool()]
-    monkeypatch.setattr(catalog.DBService, "_get_pool", AsyncMock(side_effect=pools))
+    _database(monkeypatch, _Pool(fail=True), None, _Pool())
     monkeypatch.setattr(catalog.asyncio, "sleep", AsyncMock())
     assert await catalog.warm_cache() == 0
     assert catalog.get_player_bio(1) is None
