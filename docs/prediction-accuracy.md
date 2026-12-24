@@ -6,7 +6,7 @@ before the game it was scored on.
 | Prediction | Verdict |
 |---|---|
 | Player stats | Slightly better than simple averages, once minutes are guessed well. The old guess at minutes cancelled the gain; **fixed here**. |
-| Boom or Bust | A good ranking on a fair scale, but extreme nights were rarer than the score claims. **Recalibrated here**, partly closed. |
+| Boom or Bust | A good ranking on a fair scale, but extreme nights were rarer than the score claims. The bust side is **mostly fixed here**; the boom side is not. |
 | Standings estimator | The chances of each finishing place are honest. The projected points are no better than using each team's season average. **Left as is**; one season is too little to prove a change. |
 
 "Typical miss" below is the root-mean-square miss: big misses count more. Square
@@ -113,7 +113,8 @@ Rebuilt on 2025-26 with the live rule, weights untouched, the four shares are on
 average 0.47 points from their claims instead of 0.72: -0.26 [-0.30, -0.19].
 
 - 25 busts and 2 booms change verdict. All of the 20 best nights stay and 18 of the 20 worst.
-- **Booms are still rarer than claimed**: about 3 for every 4 the score implies.
+- **Only busts really improved.** Booms went from 1.34% to 1.36% against a claimed 1.79%:
+  no real change, still about 3 for every 4 the score implies.
 - Not checked: agreement with the league's ballots. The votes are not in the repo.
 - **To do after deploying:** `scripts/rescore_boom_or_bust.py`, or the page mixes two scales.
 

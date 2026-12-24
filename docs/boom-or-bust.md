@@ -74,8 +74,9 @@ before and after).
 **Recalibrated in December 2026.** The first calibration was built from a replay
 that gave a player a model estimate only after 10 games *that season*; the live
 rule is 10 career games. Rebuilt from a replay with the live rule (weights and
-rules untouched), so scores stored before it need the rescore above. How it was
-measured: [prediction-accuracy.md](prediction-accuracy.md).
+rules untouched), so scores stored before it need the rescore above. Busts are now
+close to as rare as the score claims; booms did not change and are still about a
+quarter rarer. How it was measured: [prediction-accuracy.md](prediction-accuracy.md).
 
 **Per-stat verdicts** (the coloured cells): for every stat of a scored row the same
 two ingredients are blended for that stat alone, its z against his own windows and
@@ -102,7 +103,7 @@ page pulls 364 KB from ESPN on every visit.
 
 Weights and blend: `backend/model_stats_inference/serving/surprise.py` (module constants).
 Reference season: `surprise_calibration.json` next to it, built by
-`scripts/build_surprise_calibration.py` from the walk-forward parquet. Thresholds
+`research/accuracy/boom.py --write-calibration` from the season's replay. Thresholds
 for "worth mentioning": server settings (below). The page has two sliders that only
 filter what the viewer sees; the server's verdict is stored per row.
 

@@ -3,11 +3,11 @@
 This is the web process's (pandas-free) implementation: frames are Polars,
 the arithmetic is the same NumPy operations in the same order as the pandas
 original in research/surprise_pandas.py (which the offline backtest and
-scripts/build_surprise_calibration.py use), so the scores are bit-identical;
+research/accuracy/boom.py use), so the scores are bit-identical;
 test_surprise_parity.py pins that.
 
 Two ingredients per player-game, both standardized against a reference season
-(``surprise_calibration.json``, built by scripts/build_surprise_calibration.py
+(``surprise_calibration.json``, built by research/accuracy/boom.py
 from the walk-forward research parquet) so a night's scores are comparable
 across the season rather than relative to that one night:
 
@@ -48,7 +48,7 @@ across the season rather than relative to that one night:
 The stat weights: shooting through the two impacts, threes at half weight
 (October 2026); the window weights and the blend were set by the league in October 2026. They live
 here on purpose: a server-side decision, not a UI control. Changing any of
-them means re-training the calibration (scripts/build_surprise_calibration.py).
+them means re-training the calibration (research/accuracy/boom.py --write-calibration).
 """
 
 from __future__ import annotations
@@ -162,7 +162,7 @@ CALIBRATION_PATH = Path(__file__).parent / "surprise_calibration.json"
 # The score maps the blend onto N(0,1) with a trained transform: the rank of
 # the blend among last season's blends (the walk-forward backtest, scored with
 # the same math and weights), stored in the calibration. It is fitted once and
-# re-trained only when the math or a weight changes (build_surprise_calibration),
+# re-trained only when the math or a weight changes (research/accuracy/boom.py),
 # never per night. On 2025-26 it turns a skewed blend (+0.57) into a symmetric
 # score: 3.6% booms / 3.6% busts at +-1.8.
 # Per-stat verdicts on a row ("reasons"): every stat whose per-stat surprise is
