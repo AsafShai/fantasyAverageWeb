@@ -22,7 +22,7 @@ import { orderCategories } from '../utils/statOrder'
 import { useMobileRedesign } from '../mobile/flag'
 import { useUrlState, enumParam } from '../hooks/useUrlState'
 import { AnalyticsMobile, type AnalyticsUrlTab } from '../mobile/pages/analytics/AnalyticsMobile'
-import { TextInput, Button, Heading, Toggle, Card, Notice } from '../ui'
+import { TextInput, Button, Heading, Toggle, Card, Notice, Table } from '../ui'
 
 type AnalyticsTab = 'heatmap' | 'rankingsOverTime' | 'shootingStats'
 
@@ -285,99 +285,97 @@ const Analytics = () => {
 
         <p className="text-ink-4 mb-4">{description}</p>
 
-        <div className="overflow-auto max-h-[70vh]">
-          <table className="min-w-full">
-            <thead className="sticky top-0 z-20 bg-surface">
-              <tr>
+        <Table size="own" head="own" boxClassName="overflow-auto max-h-[70vh]">
+          <thead className="sticky top-0 z-20 bg-surface">
+            <tr>
+              <th
+                className="px-4 py-2 text-left cursor-pointer hover:bg-sunken-2 transition-colors duration-150"
+                onClick={() => handleSort('team')}
+              >
+                <div className="flex items-center">
+                  Team
+                  {sortBy === 'team' && (
+                    <span className="ml-1">
+                      {sortOrder === 'asc' ? '↑' : '↓'}
+                    </span>
+                  )}
+                </div>
+              </th>
+              {sortedData.categories.map((category: string) => (
                 <th
-                  className="px-4 py-2 text-left cursor-pointer hover:bg-sunken-2 transition-colors duration-150"
-                  onClick={() => handleSort('team')}
+                  key={category}
+                  className="px-2 py-2 text-center text-xs cursor-pointer hover:bg-sunken-2 transition-colors duration-150 border-l border-line"
+                  onClick={() => handleSort(category)}
                 >
-                  <div className="flex items-center">
-                    Team
-                    {sortBy === 'team' && (
+                  <div className="flex items-center justify-center">
+                    {category}
+                    {sortBy === category && (
                       <span className="ml-1">
                         {sortOrder === 'asc' ? '↑' : '↓'}
                       </span>
                     )}
                   </div>
                 </th>
-                {sortedData.categories.map((category: string) => (
-                  <th
-                    key={category}
-                    className="px-2 py-2 text-center text-xs cursor-pointer hover:bg-sunken-2 transition-colors duration-150 border-l border-line"
-                    onClick={() => handleSort(category)}
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sortedData.teams.map((team: Team, teamIndex: number) => {
+              const isHighlighted = highlightedTeamId === team.team_id
+              return (
+                <tr
+                  key={team.team_id}
+                  className={`transition-all duration-150 ${
+                    isHighlighted ? 'border-[3px] border-black dark:border-white' : ''
+                  }`}
+                >
+                  <td
+                    className={`px-4 py-2 cursor-pointer transition-colors duration-150 ${
+                      isHighlighted ? 'font-bold' : 'font-medium hover:bg-sunken-2'
+                    } ${myTeamRowClass(isMyTeam(team.team_id))}`}
+                    onClick={() => handleTeamClick(team.team_id)}
                   >
-                    <div className="flex items-center justify-center">
-                      {category}
-                      {sortBy === category && (
-                        <span className="ml-1">
-                          {sortOrder === 'asc' ? '↑' : '↓'}
-                        </span>
-                      )}
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sortedData.teams.map((team: Team, teamIndex: number) => {
-                const isHighlighted = highlightedTeamId === team.team_id
-                return (
-                  <tr
-                    key={team.team_id}
-                    className={`transition-all duration-150 ${
-                      isHighlighted ? 'border-[3px] border-black dark:border-white' : ''
-                    }`}
-                  >
-                    <td
-                      className={`px-4 py-2 cursor-pointer transition-colors duration-150 ${
-                        isHighlighted ? 'font-bold' : 'font-medium hover:bg-sunken-2'
-                      } ${myTeamRowClass(isMyTeam(team.team_id))}`}
-                      onClick={() => handleTeamClick(team.team_id)}
-                    >
-                      {team.team_name}
-                      <MyTeamMark teamId={team.team_id} />
-                    </td>
-                    {sortedData.normalized_data[teamIndex]?.map((value: number, catIndex: number) => {
-                      const cellValue: number | undefined = sortedData.data[teamIndex]?.[catIndex]
-                      const rank: number | undefined = sortedData.ranks_data[teamIndex]?.[catIndex]
-                      const category = sortedData.categories[catIndex]
-                      const isPercentage = category === 'FG%' || category === 'FT%'
-                      const displayValue = category === 'GP'
-                        ? Math.round(cellValue ?? 0)
-                        : isPercentage
-                        ? ((cellValue ?? 0) * 100).toFixed(4) + '%'
-                        : (cellValue?.toFixed(4) ?? '0.0000')
-                      return (
-                        <td
-                          key={catIndex}
-                          className={`px-2 py-2 text-center text-xs relative ${
-                            category === 'GP' ? 'border-l-4 border-ink-3 dark:border-line-strong' : 'border-l border-line-strong'
-                          }`}
-                          style={{
-                            backgroundColor: getHeatmapColor(value, isDark),
-                            color: getTextColor(value, isDark)
-                          }}
-                        >
-                          <span>{displayValue}</span>
-                          {category === 'GP' && gpTonight.has(team.team_id) && (
-                            <span className="ml-1 text-3xs font-semibold opacity-80">{gpTonight.get(team.team_id)}</span>
-                          )}
-                          {rank !== undefined && rank > 0 && (
-                            <span className="absolute bottom-0.5 right-0.5 text-2xs opacity-85 font-semibold">
-                              ({rank})
-                            </span>
-                          )}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+                    {team.team_name}
+                    <MyTeamMark teamId={team.team_id} />
+                  </td>
+                  {sortedData.normalized_data[teamIndex]?.map((value: number, catIndex: number) => {
+                    const cellValue: number | undefined = sortedData.data[teamIndex]?.[catIndex]
+                    const rank: number | undefined = sortedData.ranks_data[teamIndex]?.[catIndex]
+                    const category = sortedData.categories[catIndex]
+                    const isPercentage = category === 'FG%' || category === 'FT%'
+                    const displayValue = category === 'GP'
+                      ? Math.round(cellValue ?? 0)
+                      : isPercentage
+                      ? ((cellValue ?? 0) * 100).toFixed(4) + '%'
+                      : (cellValue?.toFixed(4) ?? '0.0000')
+                    return (
+                      <td
+                        key={catIndex}
+                        className={`px-2 py-2 text-center text-xs relative ${
+                          category === 'GP' ? 'border-l-4 border-ink-3 dark:border-line-strong' : 'border-l border-line-strong'
+                        }`}
+                        style={{
+                          backgroundColor: getHeatmapColor(value, isDark),
+                          color: getTextColor(value, isDark)
+                        }}
+                      >
+                        <span>{displayValue}</span>
+                        {category === 'GP' && gpTonight.has(team.team_id) && (
+                          <span className="ml-1 text-3xs font-semibold opacity-80">{gpTonight.get(team.team_id)}</span>
+                        )}
+                        {rank !== undefined && rank > 0 && (
+                          <span className="absolute bottom-0.5 right-0.5 text-2xs opacity-85 font-semibold">
+                            ({rank})
+                          </span>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </Table>
       </div>
     )
   }

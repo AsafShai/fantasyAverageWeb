@@ -1,5 +1,5 @@
 import { useMyTeam } from '../../context/MyTeamContext'
-import { Segmented } from '../../ui'
+import { Segmented, Table } from '../../ui'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import { REPORT_MIN_GP } from '../../utils/draftReport'
 import {
@@ -140,37 +140,34 @@ export default function FaReportView(props: Props) {
           </div>
         ) : (
           <>
-            <div className="far-desktop" role="region" aria-label="Scrollable undrafted rankings" tabIndex={0}>
-              <table className="far-table">
-                <caption className="sr-only">Undrafted player rankings</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" data-col="valueRank" aria-sort="ascending">Season rank <span aria-hidden="true">↑</span></th>
-                    <th scope="col">Player</th>
-                    <th scope="col">Status</th>
-                    <th scope="col" data-col="gp">GP</th>
-                    <th scope="col" data-col="zTotal">Z-score</th>
-                    <th scope="col">Last pickup</th>
-                    <th scope="col">Picked up by</th>
-                    <th scope="col">Since pickup</th>
+            <Table size="own" head="own" className="far-table" caption="Undrafted player rankings" box={{ role: 'region', 'aria-label': 'Scrollable undrafted rankings', tabIndex: 0 }} boxClassName="far-desktop">
+              <thead>
+                <tr>
+                  <th scope="col" data-col="valueRank" aria-sort="ascending">Season rank <span aria-hidden="true">↑</span></th>
+                  <th scope="col">Player</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" data-col="gp">GP</th>
+                  <th scope="col" data-col="zTotal">Z-score</th>
+                  <th scope="col">Last pickup</th>
+                  <th scope="col">Picked up by</th>
+                  <th scope="col">Since pickup</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(row => (
+                  <tr key={row.player_id ?? row.player_name}>
+                    <td data-col="valueRank"><span className="far-rank">{rank(row)}</span></td>
+                    <th scope="row"><PlayerIdentity row={row} /></th>
+                    <td><RosterStatus row={row} /></td>
+                    <td data-col="gp">{row.gp}</td>
+                    <td data-col="zTotal">{zScore(row)}</td>
+                    <td className="far-pickup-date">{row.lastFaPickup ? <><PickupDate pickup={row.lastFaPickup} /><span>{PICKUP_TYPES[row.lastFaPickup.kind]}</span></> : '—'}</td>
+                    <td>{row.lastFaPickup ? <PickupTeam pickup={row.lastFaPickup} mine={isMyTeam(row.lastFaPickup.team_id)} /> : '—'}</td>
+                    <td><SincePickupCell row={row} /></td>
                   </tr>
-                </thead>
-                <tbody>
-                  {rows.map(row => (
-                    <tr key={row.player_id ?? row.player_name}>
-                      <td data-col="valueRank"><span className="far-rank">{rank(row)}</span></td>
-                      <th scope="row"><PlayerIdentity row={row} /></th>
-                      <td><RosterStatus row={row} /></td>
-                      <td data-col="gp">{row.gp}</td>
-                      <td data-col="zTotal">{zScore(row)}</td>
-                      <td className="far-pickup-date">{row.lastFaPickup ? <><PickupDate pickup={row.lastFaPickup} /><span>{PICKUP_TYPES[row.lastFaPickup.kind]}</span></> : '—'}</td>
-                      <td>{row.lastFaPickup ? <PickupTeam pickup={row.lastFaPickup} mine={isMyTeam(row.lastFaPickup.team_id)} /> : '—'}</td>
-                      <td><SincePickupCell row={row} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
 
             <ul className="far-mobile-list" aria-label="Undrafted player rankings">
               {rows.map(row => (

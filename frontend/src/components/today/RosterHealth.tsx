@@ -5,7 +5,7 @@ import type { TeamRosterHealth } from '../../types/api'
 import { MyTeamMark } from '../MyTeamMark'
 import { leadWithMyTeam, myTeamRowClass } from '../../myTeam/display'
 import { useMyTeam } from '../../context/MyTeamContext'
-import { Card, Heading, SortHeader } from '../../ui'
+import { Card, Heading, SortHeader, Table } from '../../ui'
 import { PROBABLE_CHIP } from '../../ui/tones'
 
 interface RosterHealthProps {
@@ -99,72 +99,70 @@ export default function RosterHealth({ slateDate, gamesCount, teams }: RosterHea
           Injury report unavailable — rosters will show once the league is set.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="border-b border-line">
-                <SortableHeaderCell
-                  label="Team"
-                  active={sortKey === 'team'}
-                  direction={direction}
-                  onSort={() => toggle('team')}
-                  className="sticky left-0 z-20 bg-surface"
-                />
-                <SortableHeaderCell
-                  label="GAMES"
-                  active={sortKey === 'games_tonight'}
-                  direction={direction}
-                  align="right"
-                  onSort={() => toggle('games_tonight')}
-                />
+        <Table size="own" head="own" className="w-full">
+          <thead>
+            <tr className="border-b border-line">
+              <SortableHeaderCell
+                label="Team"
+                active={sortKey === 'team'}
+                direction={direction}
+                onSort={() => toggle('team')}
+                className="sticky left-0 z-20 bg-surface"
+              />
+              <SortableHeaderCell
+                label="GAMES"
+                active={sortKey === 'games_tonight'}
+                direction={direction}
+                align="right"
+                onSort={() => toggle('games_tonight')}
+              />
+              {COLUMNS.map(column => (
+                <SortHeader
+                  key={column.key}
+                  active={sortKey === column.key}
+                  dir={direction}
+                  onSort={() => toggle(column.key)}
+                  mark={{ up: '▲', down: '▼', className: 'text-5xs leading-none' }}
+                  title={column.full}
+                  className="whitespace-nowrap px-0.5 pb-1.5 text-center text-3xs font-bold uppercase tracking-wider text-faint sm:px-1.5"
+                  buttonClassName={`relative hover:text-ink-4 ${sortKey === column.key ? 'text-ink-3' : ''}`}
+                >
+                  <span className="sr-only">{column.full}</span>
+                  <span aria-hidden="true" className="sm:hidden">
+                    {column.short}
+                  </span>
+                  <span aria-hidden="true" className="hidden normal-case sm:inline">
+                    {column.full}
+                  </span>
+                </SortHeader>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map(team => (
+              <tr
+                key={team.team_id}
+                onClick={() => navigate(`/team/${team.team_id}`)}
+                className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-sunken"
+              >
+                <td className={`sticky left-0 z-10 max-w-[6rem] bg-surface px-1.5 py-1.5 text-xs text-ink sm:max-w-[8rem] sm:px-2 sm:text-sm ${myTeamRowClass(isMyTeam(team.team_id))}`}>
+                  <span className="inline-flex max-w-full items-center">
+                    <span className="truncate">{team.team_name}</span>
+                    <MyTeamMark teamId={team.team_id} />
+                  </span>
+                </td>
+                <td className="px-0.5 py-1.5 text-right text-xs font-bold tabular-nums text-ink sm:px-2 sm:text-sm">
+                  {team.games_tonight}
+                </td>
                 {COLUMNS.map(column => (
-                  <SortHeader
-                    key={column.key}
-                    active={sortKey === column.key}
-                    dir={direction}
-                    onSort={() => toggle(column.key)}
-                    mark={{ up: '▲', down: '▼', className: 'text-5xs leading-none' }}
-                    title={column.full}
-                    className="whitespace-nowrap px-0.5 pb-1.5 text-center text-3xs font-bold uppercase tracking-wider text-faint sm:px-1.5"
-                    buttonClassName={`relative hover:text-ink-4 ${sortKey === column.key ? 'text-ink-3' : ''}`}
-                  >
-                    <span className="sr-only">{column.full}</span>
-                    <span aria-hidden="true" className="sm:hidden">
-                      {column.short}
-                    </span>
-                    <span aria-hidden="true" className="hidden normal-case sm:inline">
-                      {column.full}
-                    </span>
-                  </SortHeader>
+                  <td key={column.key} className="px-0.5 py-1.5 text-center sm:px-1.5">
+                    <Chip value={team[column.key]} tone={column.tone} />
+                  </td>
                 ))}
               </tr>
-            </thead>
-            <tbody>
-              {sorted.map(team => (
-                <tr
-                  key={team.team_id}
-                  onClick={() => navigate(`/team/${team.team_id}`)}
-                  className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-sunken"
-                >
-                  <td className={`sticky left-0 z-10 max-w-[6rem] bg-surface px-1.5 py-1.5 text-xs text-ink sm:max-w-[8rem] sm:px-2 sm:text-sm ${myTeamRowClass(isMyTeam(team.team_id))}`}>
-                    <span className="inline-flex max-w-full items-center">
-                      <span className="truncate">{team.team_name}</span>
-                      <MyTeamMark teamId={team.team_id} />
-                    </span>
-                  </td>
-                  <td className="px-0.5 py-1.5 text-right text-xs font-bold tabular-nums text-ink sm:px-2 sm:text-sm">
-                    {team.games_tonight}
-                  </td>
-                  {COLUMNS.map(column => (
-                    <td key={column.key} className="px-0.5 py-1.5 text-center sm:px-1.5">
-                      <Chip value={team[column.key]} tone={column.tone} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </Table>
       )}
 
       {slateDate && (

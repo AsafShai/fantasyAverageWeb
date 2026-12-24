@@ -39,7 +39,7 @@ import { readMockQueue, writeMockQueue } from '../../utils/mockDraftPersistence'
 import type { AdpIndexPlayer, AdpPlayer, LastYearStats } from '../../types/api'
 import { MockProjectedStandings } from './MockProjectedStandings'
 import type { StatsFrom } from '../../utils/mockProjectedStandings'
-import { Button, Select, Heading, Toggle, TextInput, Card, SortHeader, Dialog, CloseIcon, StatTile, STEADY_ARROWS, useClickAway } from '../../ui'
+import { Button, Select, Heading, Toggle, TextInput, Card, SortHeader, Dialog, CloseIcon, StatTile, STEADY_ARROWS, useClickAway, Table } from '../../ui'
 import { CLOCK_WAITING, PICK_TOAST, ROW_EDGE, TOAST_NOTE } from './draftRoom.tones'
 
 const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const
@@ -604,7 +604,7 @@ function RosterPanel({
           })}
         </div>
       </div>
-      <table className="w-full text-sm">
+      <Table size="own" head="own" box={false} className="w-full text-sm">
         <thead>
           <tr className="text-3xs uppercase text-faint">
             <th className="text-left px-3 py-1 font-semibold">Slot</th>
@@ -680,7 +680,7 @@ function RosterPanel({
             )
           })}
         </tbody>
-      </table>
+      </Table>
       <div className="px-3 py-2 text-xs text-muted border-t border-line">
         {filled}/{session.rounds} players
       </div>
@@ -1545,7 +1545,7 @@ export default function MockDraftRoom({
     <div>
       {listPager('border-b border-line')}
     <div className="overflow-auto max-h-[70vh]">
-      <table className="min-w-full text-sm">
+      <Table size="own" head="own" box={false} className="text-sm">
         <thead className="sticky top-0 bg-sunken text-3xs uppercase text-muted">
           <tr>
             <PlayerSortHeader
@@ -1606,7 +1606,7 @@ export default function MockDraftRoom({
             )
           })}
         </tbody>
-      </table>
+      </Table>
       {listed.length === 0 ? (
         <p className="px-4 py-6 text-sm text-faint">
           {isSearching ? 'No players match that name.' : 'No remaining players match those filters.'}

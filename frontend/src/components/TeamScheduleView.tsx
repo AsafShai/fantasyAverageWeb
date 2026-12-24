@@ -19,7 +19,7 @@ import {
   type ScheduleRow,
   type ScheduleView,
 } from '../utils/teamSchedule'
-import { Heading, Toggle, Tray, Notice } from '../ui'
+import { Heading, Toggle, Tray, Notice, Table } from '../ui'
 import { SOFT_BLUE_FILL } from '../ui/tones'
 
 interface TeamScheduleViewProps {
@@ -158,87 +158,85 @@ function ScheduleBody({ team }: { team: ScheduleTeam }) {
         <p className="mb-2 text-xs text-muted">Scores could not be loaded; box score links still work.</p>
       )}
 
-      <div ref={scrollRef} data-testid="team-schedule-scroll" className="max-h-[34rem] overflow-auto rounded-lg border border-line">
-        <table className="min-w-[650px] w-full table-fixed border-collapse text-sm" aria-label={`${team.team_name} schedule`}>
-          <colgroup>
-            <col className="w-40 sm:w-1/4" />
-            <col className="sm:w-1/4" />
-            <col className="w-36 sm:w-1/4" />
-            <col className="w-32 sm:w-1/4" />
-          </colgroup>
-          <thead className="sticky top-0 z-20 bg-sunken text-xs uppercase tracking-wide text-muted">
+      <Table size="roomy" head="own" className="min-w-[650px] w-full table-fixed" aria-label={`${team.team_name} schedule`} box={{ ref: scrollRef, 'data-testid': 'team-schedule-scroll' }} boxClassName="max-h-[34rem] overflow-auto rounded-lg border border-line">
+        <colgroup>
+          <col className="w-40 sm:w-1/4" />
+          <col className="sm:w-1/4" />
+          <col className="w-36 sm:w-1/4" />
+          <col className="w-32 sm:w-1/4" />
+        </colgroup>
+        <thead className="sticky top-0 z-20 bg-sunken text-xs uppercase tracking-wide text-muted">
+          <tr>
+            <th className="border-b border-line text-left sm:text-center">{headings[0]}</th>
+            <th className="border-b border-line text-center">{headings[1]}</th>
+            <th className="border-b border-line text-right sm:text-center">{headings[2]}</th>
+            <th className="border-b border-line text-right sm:text-center">{headings[3]}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.length === 0 && (
             <tr>
-              <th className="border-b border-line px-3 py-3 text-left sm:text-center">{headings[0]}</th>
-              <th className="border-b border-line px-3 py-3 text-center">{headings[1]}</th>
-              <th className="border-b border-line px-3 py-3 text-right sm:text-center">{headings[2]}</th>
-              <th className="border-b border-line px-3 py-3 text-right sm:text-center">{headings[3]}</th>
+              <td colSpan={4} className="px-3 py-8 text-center text-sm text-muted">{empty}</td>
             </tr>
-          </thead>
-          <tbody>
-            {shown.length === 0 && (
-              <tr>
-                <td colSpan={4} className="px-3 py-8 text-center text-sm text-muted">{empty}</td>
-              </tr>
-            )}
-            {shown.map((row, index) => {
-              const { game } = row
-              const previous = shown[index - 1]
-              const showMonth = !previous || monthKey(previous.game.date) !== monthKey(game.date)
-              const href = boxScoreHref(game)
-              // Today's line sits on the top edge of the first game still to play (or its month heading).
-              const marksToday = showToday && index === todayIndex
-              return (
-                <Fragment key={game.game_id}>
-                  {showMonth && (
-                    <tr className={`bg-selected ${marksToday ? TODAY_LINE : ''}`}>
-                      <th colSpan={4} className="relative px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-on-chip-blue">
-                        {marksToday && <TodayPill />}
-                        {monthLabel(game.date)}
-                      </th>
-                    </tr>
-                  )}
-                  <tr
-                    data-row-index={index}
-                    onClick={row.played ? () => navigate(href) : undefined}
-                    className={`border-b border-line-soft last:border-0 hover:bg-sunken ${row.played ? 'cursor-pointer' : ''} ${marksToday && !showMonth ? TODAY_LINE : ''}`}
-                  >
-                    <td className="relative whitespace-nowrap px-3 py-3 text-left text-ink-3 sm:text-center">
-                      {marksToday && !showMonth && <TodayPill />}{formatDate(game.date, { weekday: 'short', month: 'short', day: 'numeric' })}</td>
-                    <td className="px-3 py-3 font-medium text-ink-2">
-                      <span className="flex items-center justify-center gap-2">
-                        <span className="w-5 text-xs font-bold text-faint">{game.is_home ? 'vs' : '@'}</span>
-                        <NbaTeamLogo abbr={game.opponent_abbreviation} size={22} />
-                        <span className="truncate">{game.opponent}</span>
-                      </span>
-                    </td>
-                    {row.played ? (
-                      <>
-                        <td className="px-3 py-3 text-right sm:text-center"><ResultMark row={row} /></td>
-                        <td className="px-3 py-3 text-right sm:text-center">
-                          <Link
-                            to={href}
-                            onClick={event => event.stopPropagation()}
-                            aria-label={resultLabel(row)}
-                            className="inline-flex items-center gap-1 text-sm font-semibold text-link hover:text-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                          >
-                            Box score
-                            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3l5 5-5 5" /></svg>
-                          </Link>
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td className={`px-3 py-3 text-right sm:text-center ${game.rest_days === 0 ? 'font-semibold text-bad' : 'text-ink-3'}`}>{restLabel(game)}</td>
-                        <td className={`px-3 py-3 text-right sm:text-center font-medium ${slateClass(game)}`}>{game.slate_size}</td>
-                      </>
-                    )}
+          )}
+          {shown.map((row, index) => {
+            const { game } = row
+            const previous = shown[index - 1]
+            const showMonth = !previous || monthKey(previous.game.date) !== monthKey(game.date)
+            const href = boxScoreHref(game)
+            // Today's line sits on the top edge of the first game still to play (or its month heading).
+            const marksToday = showToday && index === todayIndex
+            return (
+              <Fragment key={game.game_id}>
+                {showMonth && (
+                  <tr className={`bg-selected ${marksToday ? TODAY_LINE : ''}`}>
+                    <th colSpan={4} className="relative px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-on-chip-blue">
+                      {marksToday && <TodayPill />}
+                      {monthLabel(game.date)}
+                    </th>
                   </tr>
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+                )}
+                <tr
+                  data-row-index={index}
+                  onClick={row.played ? () => navigate(href) : undefined}
+                  className={`border-b border-line-soft last:border-0 hover:bg-sunken ${row.played ? 'cursor-pointer' : ''} ${marksToday && !showMonth ? TODAY_LINE : ''}`}
+                >
+                  <td className="relative whitespace-nowrap text-left text-ink-3 sm:text-center">
+                    {marksToday && !showMonth && <TodayPill />}{formatDate(game.date, { weekday: 'short', month: 'short', day: 'numeric' })}</td>
+                  <td className="font-medium text-ink-2">
+                    <span className="flex items-center justify-center gap-2">
+                      <span className="w-5 text-xs font-bold text-faint">{game.is_home ? 'vs' : '@'}</span>
+                      <NbaTeamLogo abbr={game.opponent_abbreviation} size={22} />
+                      <span className="truncate">{game.opponent}</span>
+                    </span>
+                  </td>
+                  {row.played ? (
+                    <>
+                      <td className="text-right sm:text-center"><ResultMark row={row} /></td>
+                      <td className="text-right sm:text-center">
+                        <Link
+                          to={href}
+                          onClick={event => event.stopPropagation()}
+                          aria-label={resultLabel(row)}
+                          className="inline-flex items-center gap-1 text-sm font-semibold text-link hover:text-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                        >
+                          Box score
+                          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3l5 5-5 5" /></svg>
+                        </Link>
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className={`text-right sm:text-center ${game.rest_days === 0 ? 'font-semibold text-bad' : 'text-ink-3'}`}>{restLabel(game)}</td>
+                      <td className={`text-right sm:text-center font-medium ${slateClass(game)}`}>{game.slate_size}</td>
+                    </>
+                  )}
+                </tr>
+              </Fragment>
+            )
+          })}
+        </tbody>
+      </Table>
     </div>
   )
 }

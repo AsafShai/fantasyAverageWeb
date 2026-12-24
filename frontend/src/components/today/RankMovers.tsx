@@ -9,7 +9,7 @@ import { moversSubtitle, type MoversView } from '../../utils/liveTonight'
 import { MyTeamMark } from '../MyTeamMark'
 import { leadWithMyTeam, myTeamRowClass } from '../../myTeam/display'
 import { useMyTeam } from '../../context/MyTeamContext'
-import { Card, Heading, Toggle } from '../../ui'
+import { Card, Heading, Toggle, Table } from '../../ui'
 
 interface RankMoversProps {
   /** Day over day (the latest official day vs the day before). */
@@ -112,72 +112,70 @@ export default function RankMovers({ movers: lastNight, tonightMovers, live }: R
         <p className="py-3 text-xs text-muted">No movers match the selected filters.</p>
       ) : (
         <div className="relative min-h-[60vh] flex-1 md:min-h-0">
-          <div className="absolute inset-0 overflow-x-auto overflow-y-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-line">
-                  <SortableHeaderCell
-                    label="Team"
-                    active={sortKey === 'team'}
-                    direction={direction}
-                    onSort={() => toggle('team')}
-                    className="sticky top-0 z-10"
-                  />
-                  <SortableHeaderCell
-                    label="Cat"
-                    active={sortKey === 'category'}
-                    direction={direction}
-                    onSort={() => toggle('category')}
-                    className="sticky top-0 z-10"
-                  />
-                  <SortableHeaderCell
-                    label="Δ"
-                    active={sortKey === 'delta'}
-                    direction={direction}
-                    align="right"
-                    onSort={() => toggle('delta')}
-                    className="sticky top-0 z-10"
-                  />
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map(mover => (
-                  <tr
-                    key={`${mover.team_id}-${mover.category}`}
-                    onClick={() => navigate(`/team/${mover.team_id}`)}
-                    className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-sunken"
-                  >
-                    <td className={`max-w-[8rem] px-1.5 py-1.5 text-xs text-ink sm:max-w-[11rem] sm:px-3 sm:text-sm ${myTeamRowClass(isMyTeam(mover.team_id))}`}>
-                      <span className="inline-flex max-w-full items-center">
-                        <span className="truncate">{mover.team_name}</span>
-                        <MyTeamMark teamId={mover.team_id} />
-                      </span>
-                    </td>
-                    <td className="px-1.5 py-1.5 sm:px-2">
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-3xs font-semibold ${
-                          mover.category === 'TOTAL'
-                            ? 'bg-inverse text-on-inverse'
-                            : 'bg-chip-blue text-on-chip-blue'
-                        }`}
-                      >
-                        {mover.category}
-                      </span>
-                    </td>
-                    <td
-                      className={`px-1.5 py-1.5 text-right text-xs font-bold tabular-nums sm:px-2 sm:text-sm ${
-                        mover.delta > 0
-                          ? 'text-good'
-                          : 'text-bad'
+          <Table size="own" head="own" className="w-full" boxClassName="absolute inset-0 overflow-auto">
+            <thead>
+              <tr className="border-b border-line">
+                <SortableHeaderCell
+                  label="Team"
+                  active={sortKey === 'team'}
+                  direction={direction}
+                  onSort={() => toggle('team')}
+                  className="sticky top-0 z-10"
+                />
+                <SortableHeaderCell
+                  label="Cat"
+                  active={sortKey === 'category'}
+                  direction={direction}
+                  onSort={() => toggle('category')}
+                  className="sticky top-0 z-10"
+                />
+                <SortableHeaderCell
+                  label="Δ"
+                  active={sortKey === 'delta'}
+                  direction={direction}
+                  align="right"
+                  onSort={() => toggle('delta')}
+                  className="sticky top-0 z-10"
+                />
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map(mover => (
+                <tr
+                  key={`${mover.team_id}-${mover.category}`}
+                  onClick={() => navigate(`/team/${mover.team_id}`)}
+                  className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-sunken"
+                >
+                  <td className={`max-w-[8rem] px-1.5 py-1.5 text-xs text-ink sm:max-w-[11rem] sm:px-3 sm:text-sm ${myTeamRowClass(isMyTeam(mover.team_id))}`}>
+                    <span className="inline-flex max-w-full items-center">
+                      <span className="truncate">{mover.team_name}</span>
+                      <MyTeamMark teamId={mover.team_id} />
+                    </span>
+                  </td>
+                  <td className="px-1.5 py-1.5 sm:px-2">
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-3xs font-semibold ${
+                        mover.category === 'TOTAL'
+                          ? 'bg-inverse text-on-inverse'
+                          : 'bg-chip-blue text-on-chip-blue'
                       }`}
                     >
-                      {formatDelta(mover.delta)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      {mover.category}
+                    </span>
+                  </td>
+                  <td
+                    className={`px-1.5 py-1.5 text-right text-xs font-bold tabular-nums sm:px-2 sm:text-sm ${
+                      mover.delta > 0
+                        ? 'text-good'
+                        : 'text-bad'
+                    }`}
+                  >
+                    {formatDelta(mover.delta)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         </div>
       )}
     </Card>

@@ -15,7 +15,7 @@ import { ZScoreButton, type ZScoreSource } from './ZScoreBreakdown'
 import type { BoxPlayerLine, BoxTeamBox, BoxTeamTotals, FantasyNightContext, GameBoxScore, SlatePlayerValue } from '../../types/boxScore'
 import { fantasyLineupState, FantasyLineupMark, ON_COURT_DOT_CLASS, ON_COURT_MARK_TEXT_CLASS, resolveFantasyContext } from './fantasyLineupMark'
 import './boxScoreSections.css'
-import { Heading, Toggle, Card, Tray, Button, Checkbox } from '../../ui'
+import { Heading, Toggle, Card, Tray, Button, Checkbox, Table } from '../../ui'
 
 export type PlayerValues = Map<string, SlatePlayerValue>
 
@@ -143,24 +143,21 @@ function Linescore({ game, hideScores }: { game: GameBoxScore; hideScores: boole
     </tr>
   )
   return (
-    <div className="overflow-x-auto">
-      <table className="mx-auto text-xs">
-        <caption className="sr-only">Score by period</caption>
-        <thead>
-          <tr className="text-2xs uppercase tracking-wide text-faint">
-            <th className="px-2 py-1" />
-            {game.periods.map(period => (
-              <th key={period} className="px-2 py-1 text-center font-medium">{period}</th>
-            ))}
-            <th className="px-2 py-1 text-center font-semibold text-muted">T</th>
-          </tr>
-        </thead>
-        <tbody>
-          {row(game.away)}
-          {row(game.home)}
-        </tbody>
-      </table>
-    </div>
+    <Table size="own" head="own" caption="Score by period" className="mx-auto min-w-0 text-xs">
+      <thead>
+        <tr className="text-2xs uppercase tracking-wide text-faint">
+          <th className="px-2 py-1" />
+          {game.periods.map(period => (
+            <th key={period} className="px-2 py-1 text-center font-medium">{period}</th>
+          ))}
+          <th className="px-2 py-1 text-center font-semibold text-muted">T</th>
+        </tr>
+      </thead>
+      <tbody>
+        {row(game.away)}
+        {row(game.home)}
+      </tbody>
+    </Table>
   )
 }
 
@@ -255,75 +252,72 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live, 
       ) : hideScores ? (
         <NameList groups={groups} teamName={team.name} mineIds={mineIds} live={live} starterIds={starterIds} values={values} fantasyPlayers={fantasyPlayers} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line">
-          <table className="min-w-full text-xs">
-            <caption className="sr-only">{team.name} box score</caption>
-            <thead className="bg-sunken text-2xs uppercase tracking-wide text-muted">
+        <Table size="own" head="own" caption={`${team.name} box score`} className="text-xs" boxClassName="rounded-lg border border-line">
+          <thead className="bg-sunken text-2xs uppercase tracking-wide text-muted">
+            <tr>
+              {live && <th className="p-0" aria-hidden="true" />}
+              <th className="p-0" aria-hidden="true" />
+              <th className="sticky left-0 z-20 whitespace-nowrap bg-sunken px-3 py-2 text-left font-semibold">Player</th>
+              <th className="p-0" aria-hidden="true" />
+              {values && (
+                <>
+                  <th className="px-2 py-2 text-left font-semibold" title="Fantasy team that rostered him on the night of the game">Fantasy</th>
+                  <th className="px-2 py-2 text-right font-semibold" title="This game versus the league average, equal weights. The average of each category's z-score. 0 matches the league average.">Z</th>
+                </>
+              )}
+              {BOX_LINE_COLUMNS.map(column => (
+                <th
+                  key={column.key}
+                  className="px-2 py-2 text-right font-semibold"
+                  title={column.key === 'usg' ? "Share of the team's possessions used while he was on the floor" : undefined}
+                >
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {groups.map(group => (
+            <tbody key={group.label}>
               <tr>
-                {live && <th className="p-0" aria-hidden="true" />}
-                <th className="p-0" aria-hidden="true" />
-                <th className="sticky left-0 z-20 whitespace-nowrap bg-sunken px-3 py-2 text-left font-semibold">Player</th>
-                <th className="p-0" aria-hidden="true" />
-                {values && (
-                  <>
-                    <th className="px-2 py-2 text-left font-semibold" title="Fantasy team that rostered him on the night of the game">Fantasy</th>
-                    <th className="px-2 py-2 text-right font-semibold" title="This game versus the league average, equal weights. The average of each category's z-score. 0 matches the league average.">Z</th>
-                  </>
-                )}
-                {BOX_LINE_COLUMNS.map(column => (
-                  <th
-                    key={column.key}
-                    className="px-2 py-2 text-right font-semibold"
-                    title={column.key === 'usg' ? "Share of the team's possessions used while he was on the floor" : undefined}
-                  >
-                    {column.label}
-                  </th>
-                ))}
+                <th
+                  colSpan={BOX_LINE_COLUMNS.length + lead}
+                  className="bg-sunken px-3 py-1 text-left text-3xs font-semibold uppercase tracking-wider text-faint"
+                >
+                  <span className={`sticky left-3 inline-flex items-center gap-1.5 ${group.label === 'On the court' ? 'text-good' : ''}`}>
+                    {group.label === 'On the court' && <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ON_COURT_DOT_CLASS}`} />}
+                    {group.label}
+                  </span>
+                </th>
               </tr>
-            </thead>
-            {groups.map(group => (
-              <tbody key={group.label}>
-                <tr>
-                  <th
-                    colSpan={BOX_LINE_COLUMNS.length + lead}
-                    className="bg-sunken px-3 py-1 text-left text-3xs font-semibold uppercase tracking-wider text-faint"
-                  >
-                    <span className={`sticky left-3 inline-flex items-center gap-1.5 ${group.label === 'On the court' ? 'text-good' : ''}`}>
-                      {group.label === 'On the court' && <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ON_COURT_DOT_CLASS}`} />}
-                      {group.label}
-                    </span>
-                  </th>
-                </tr>
-                {group.players.map(player => (
-                  <PlayerRow
-                    key={player.player_id || player.name}
-                    player={player}
-                    values={values}
-                    fantasyPlayers={fantasyPlayers}
-                    mine={isMine(mineIds, player.player_id)}
-                    live={live}
-                    started={starterIds?.has(player.player_id || player.name) ?? false}
-                    zSource={zSource}
-                  />
-                ))}
-              </tbody>
-            ))}
-            <tfoot>
-              <tr className="border-t-2 border-line font-semibold">
-                {live && <td />}
-                <td />
-                <th className="sticky left-0 z-10 bg-surface px-3 py-2 text-left text-ink-2">Total</th>
-                <td />
-                {values && <td colSpan={2} />}
-                {BOX_LINE_COLUMNS.map(column => (
-                  <td key={column.key} className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-ink-2">
-                    {column.key === 'usg' ? null : <StatCell value={team.totals[column.key]} hide={false} />}
-                  </td>
-                ))}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+              {group.players.map(player => (
+                <PlayerRow
+                  key={player.player_id || player.name}
+                  player={player}
+                  values={values}
+                  fantasyPlayers={fantasyPlayers}
+                  mine={isMine(mineIds, player.player_id)}
+                  live={live}
+                  started={starterIds?.has(player.player_id || player.name) ?? false}
+                  zSource={zSource}
+                />
+              ))}
+            </tbody>
+          ))}
+          <tfoot>
+            <tr className="border-t-2 border-line font-semibold">
+              {live && <td />}
+              <td />
+              <th className="sticky left-0 z-10 bg-surface px-3 py-2 text-left text-ink-2">Total</th>
+              <td />
+              {values && <td colSpan={2} />}
+              {BOX_LINE_COLUMNS.map(column => (
+                <td key={column.key} className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-ink-2">
+                  {column.key === 'usg' ? null : <StatCell value={team.totals[column.key]} hide={false} />}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </Table>
       )}
       {!hideScores && <Shooting team={team} />}
       {team.did_not_play.length > 0 && (

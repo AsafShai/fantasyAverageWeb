@@ -5,6 +5,7 @@ import { nameCellWrapClass, wrapFriendlyName } from '../../utils/wrapName';
 import { driverColumns } from '../share/boomOrBustMessage';
 import { markClass } from './marks';
 import { LINEUP_DOT } from '../../ui/tones'
+import { Table } from '../../ui'
 
 function fmtScore(score: number): string {
   const s = Math.abs(score).toFixed(1);
@@ -143,66 +144,64 @@ export function SurpriseTable({
     // Each table scrolls on its own: overscroll-x-contain stops a fast swipe
     // past its edge from spilling into the page (or the browser's back
     // gesture), and the rank + player columns stay pinned while the stats scroll.
-    <div className={share ? 'overflow-visible' : 'overflow-auto max-h-[70vh] overscroll-x-contain'}>
-      <table className="min-w-full text-sm">
-        <thead className={`bg-sunken ${share ? '' : 'sticky top-0 z-20'}`}>
-          <tr>
-            <th className={`${th} text-right ${stickyRank} ${stickyHead}`}>#</th>
-            <th className={`${th} text-left ${stickyPlayer} ${stickyHead}`}>Player</th>
-            {showDate && <th className={`${th} text-left`}>Date</th>}
-            <th className={`${th} text-left`}>Matchup</th>
-            <th className={th}>MIN</th>
-            {STAT_COLS.map(([, label]) => <th key={label} className={th}>{label}</th>)}
-            <th className={th}>FG%</th>
-            <th className={th}>FT%</th>
-            <th className={`${th} text-left`}>Score</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {rows.map((row, i) => {
-            const drivers = driverColumns(row);
-            const markOf = (col: string) => {
-              const d = drivers.get(col);
-              return d ? markClass(d.sign, d.z) : undefined;
-            };
-            return (
-            // One player can have two rows over a period (two big nights): the key is the player-night.
-            <tr key={`${row.player_id}-${row.game_date}`} className="group hover:bg-sunken">
-              <td className={`${td} text-right text-faint ${stickyRank} ${stickyCell}`}>{startRank + i}</td>
-              <td className={`px-1.5 py-2 sm:px-2 ${share ? 'min-w-[12rem]' : `sm:min-w-[12rem] ${nameCellWrapClass(row.player_name)}`} ${stickyPlayer} ${stickyCell}`}>
-                <PlayerCell row={row} eager={eager} share={share} />
+    <Table size="own" head="own" className="text-sm" boxClassName={share ? 'overflow-visible' : 'overflow-auto max-h-[70vh] overscroll-x-contain'}>
+      <thead className={`bg-sunken ${share ? '' : 'sticky top-0 z-20'}`}>
+        <tr>
+          <th className={`${th} text-right ${stickyRank} ${stickyHead}`}>#</th>
+          <th className={`${th} text-left ${stickyPlayer} ${stickyHead}`}>Player</th>
+          {showDate && <th className={`${th} text-left`}>Date</th>}
+          <th className={`${th} text-left`}>Matchup</th>
+          <th className={th}>MIN</th>
+          {STAT_COLS.map(([, label]) => <th key={label} className={th}>{label}</th>)}
+          <th className={th}>FG%</th>
+          <th className={th}>FT%</th>
+          <th className={`${th} text-left`}>Score</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-line">
+        {rows.map((row, i) => {
+          const drivers = driverColumns(row);
+          const markOf = (col: string) => {
+            const d = drivers.get(col);
+            return d ? markClass(d.sign, d.z) : undefined;
+          };
+          return (
+          // One player can have two rows over a period (two big nights): the key is the player-night.
+          <tr key={`${row.player_id}-${row.game_date}`} className="group hover:bg-sunken">
+            <td className={`${td} text-right text-faint ${stickyRank} ${stickyCell}`}>{startRank + i}</td>
+            <td className={`px-1.5 py-2 sm:px-2 ${share ? 'min-w-[12rem]' : `sm:min-w-[12rem] ${nameCellWrapClass(row.player_name)}`} ${stickyPlayer} ${stickyCell}`}>
+              <PlayerCell row={row} eager={eager} share={share} />
+            </td>
+            {showDate && <td className={`${td} text-left tabular-nums`}>{fmtNight(row.game_date)}</td>}
+            <td className={`${td} text-left`}>{row.is_home ? `vs ${row.opponent_abbr}` : `@ ${row.opponent_abbr}`}</td>
+            <td className={td}>{Math.round(row.minutes)}</td>
+            {STAT_COLS.map(([key, label]) => (
+              <td key={label} className={td}>
+                {markOf(key) ? <span className={markOf(key)}>{row[key] as number}</span> : (row[key] as number)}
               </td>
-              {showDate && <td className={`${td} text-left tabular-nums`}>{fmtNight(row.game_date)}</td>}
-              <td className={`${td} text-left`}>{row.is_home ? `vs ${row.opponent_abbr}` : `@ ${row.opponent_abbr}`}</td>
-              <td className={td}>{Math.round(row.minutes)}</td>
-              {STAT_COLS.map(([key, label]) => (
-                <td key={label} className={td}>
-                  {markOf(key) ? <span className={markOf(key)}>{row[key] as number}</span> : (row[key] as number)}
-                </td>
-              ))}
-              <td className={td}><ShootingCell made={row.fgm} att={row.fga} mark={markOf('fg')} /></td>
-              <td className={td}><ShootingCell made={row.ftm} att={row.fta} mark={markOf('ft')} /></td>
-              <td className="px-2 py-2 whitespace-nowrap">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold tabular-nums text-ink w-10">{fmtScore(row.score)}</span>
-                  <div className="w-16 h-1.5 rounded bg-track overflow-hidden">
-                    <div className={`h-full ${barColor}`} style={{ width: `${Math.min(Math.abs(row.score) / 4, 1) * 100}%` }} />
-                  </div>
-                  {!row.has_estimate && (
-                    <span
-                      className="text-3xs uppercase tracking-wide text-faint"
-                      title="No model estimate yet (fewer than 10 career games, or new to the model) — scored on his own history only"
-                    >
-                      history only
-                    </span>
-                  )}
+            ))}
+            <td className={td}><ShootingCell made={row.fgm} att={row.fga} mark={markOf('fg')} /></td>
+            <td className={td}><ShootingCell made={row.ftm} att={row.fta} mark={markOf('ft')} /></td>
+            <td className="px-2 py-2 whitespace-nowrap">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold tabular-nums text-ink w-10">{fmtScore(row.score)}</span>
+                <div className="w-16 h-1.5 rounded bg-track overflow-hidden">
+                  <div className={`h-full ${barColor}`} style={{ width: `${Math.min(Math.abs(row.score) / 4, 1) * 100}%` }} />
                 </div>
-              </td>
-            </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                {!row.has_estimate && (
+                  <span
+                    className="text-3xs uppercase tracking-wide text-faint"
+                    title="No model estimate yet (fewer than 10 career games, or new to the model) — scored on his own history only"
+                  >
+                    history only
+                  </span>
+                )}
+              </div>
+            </td>
+          </tr>
+          );
+        })}
+      </tbody>
+    </Table>
   );
 }

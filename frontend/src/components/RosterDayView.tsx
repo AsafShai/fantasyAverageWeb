@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
-import { Chip, ChipRow, Tray } from '../ui'
+import { Chip, ChipRow, Tray, Table } from '../ui'
 import type { PlayerMatchup, PlayerStats, RosterDay, RosterDayGame, RosterDayPlayer, RosterDayStats } from '../types/api'
 import PlayerNameLink from './PlayerNameLink'
 import { PlayerHeadshot } from './PlayerHeadshot'
@@ -228,7 +228,7 @@ export function MovesStrip({ day, highlight, onPick }: { day: RosterDay; highlig
   )
 }
 
-const TH = 'px-3 py-3 text-xs font-medium text-muted uppercase tracking-wider'
+const TH = 'text-xs font-medium text-muted uppercase tracking-wider'
 const INFO_COLUMNS: { label: string; align: 'left' | 'right'; key: string }[] = [
   { label: 'Position', align: 'left', key: 'pos' },
   { label: 'Pro Team', align: 'left', key: 'team' },
@@ -320,18 +320,18 @@ function RosterDayDesktopStartersTotalsRow({
       className="bg-gradient-to-r from-tint-blue to-tint-indigo font-bold [&_td]:border-t-2 [&_td]:border-t-focus [&_td]:border-b-0"
       data-testid="roster-day-totals"
     >
-      <td className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
-      <td className="sticky left-0 z-10 border-r border-line-card bg-gradient-to-r from-tint-blue to-tint-indigo px-3 py-3 text-sm font-bold whitespace-nowrap text-title-blue">
+      <td className="whitespace-nowrap text-link-strong">-</td>
+      <td className="sticky left-0 z-10 border-r border-line-card bg-gradient-to-r from-tint-blue to-tint-indigo font-bold whitespace-nowrap text-title-blue">
         Starters<span className="hidden sm:inline"> ({startersDayLabel(day)})</span>
       </td>
-      <td className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">
+      <td className="whitespace-nowrap text-link-strong">
         {totals.games} {totals.games === 1 ? 'game' : 'games'}
       </td>
-      <td className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
-      <td className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
+      <td className="whitespace-nowrap text-link-strong">-</td>
+      <td className="whitespace-nowrap text-link-strong">-</td>
       {/* Today's table has Status and Matchup columns too. */}
       {day.is_today && [0, 1].map(i => (
-        <td key={`today-${i}`} className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
+        <td key={`today-${i}`} className="whitespace-nowrap text-link-strong">-</td>
       ))}
       {showStatColumns &&
         (totals.games
@@ -348,7 +348,7 @@ function RosterDayDesktopStartersTotalsRow({
             ]
           : Array(9).fill('—')
         ).map((value, i) => (
-          <td key={i} className="px-3 py-3 whitespace-nowrap text-sm text-right text-title-blue">
+          <td key={i} className="whitespace-nowrap text-right text-title-blue">
             {value}
           </td>
         ))}
@@ -639,10 +639,10 @@ export function RosterDayContent({
     return (
       <Fragment key={player.player_id}>
         <tr className={lit ? 'bg-tint-blue' : onCourt ? 'bg-tint-emerald' : 'hover:bg-sunken'} data-testid="roster-day-row" data-on-court={onCourt || undefined}>
-          <td className="px-3 py-3 whitespace-nowrap text-sm text-faint">
+          <td className="whitespace-nowrap text-faint">
             <SlotPill slot={player.lineup_slot} activeTitle="Lineup slot at lock" />
           </td>
-          <td className={`px-3 py-3 ${nameCellWrapClass(player.player_name)} text-sm font-medium text-ink sticky left-0 z-10 border-r border-line-card ${stickyBg}`}>
+          <td className={`${nameCellWrapClass(player.player_name)} font-medium text-ink sticky left-0 z-10 border-r border-line-card ${stickyBg}`}>
             <span className="inline-flex items-center gap-2 align-middle">
               <PlayerHeadshot playerId={player.player_id} />
               <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
@@ -659,12 +659,12 @@ export function RosterDayContent({
             )}
           </td>
           {day.is_today && (
-            <td className="px-3 py-3 whitespace-nowrap align-top text-sm">
+            <td className="whitespace-nowrap align-top">
               <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} />
             </td>
           )}
           {day.is_today && (
-            <td className="px-3 py-3 whitespace-nowrap align-top text-sm">
+            <td className="whitespace-nowrap align-top">
               <MatchupCell
                 matchup={matchup}
                 isExpanded={isExpanded}
@@ -673,9 +673,9 @@ export function RosterDayContent({
               />
             </td>
           )}
-          <td className="px-3 py-3 whitespace-nowrap text-sm text-muted">{player.positions.join(', ')}</td>
-          <td className="px-3 py-3 whitespace-nowrap text-sm text-muted">{player.pro_team}</td>
-          <td className={`px-3 py-3 whitespace-nowrap text-sm ${bench ? 'text-faint' : 'text-ink'}`}>
+          <td className="whitespace-nowrap text-muted">{player.positions.join(', ')}</td>
+          <td className="whitespace-nowrap text-muted">{player.pro_team}</td>
+          <td className={`whitespace-nowrap ${bench ? 'text-faint' : 'text-ink'}`}>
             {player.opponent ? (
               <span className="inline-flex items-center gap-1.5">
                 <span className="mq-opp">vs {player.opponent}</span>
@@ -688,7 +688,7 @@ export function RosterDayContent({
             )}
           </td>
           {cells.map((value, i) => (
-            <td key={i} className={`px-3 py-3 whitespace-nowrap text-sm text-right ${tone}`}>{value}</td>
+            <td key={i} className={`whitespace-nowrap text-right ${tone}`}>{value}</td>
           ))}
         </tr>
         {day.is_today && isExpanded && matchup && (
@@ -770,42 +770,40 @@ export function RosterDayContent({
             </div>
           )}
         </div>
-        <div className="mr-tm-daily hidden sm:block mq-scroll-container">
-          <table className="min-w-full border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-line-card [&_td]:border-line-card" data-testid="roster-day-table">
-            <thead className="sticky top-0 z-20 bg-sunken">
-              <tr>
-                <th className={`${TH} text-left`}>Slot</th>
-                <th className={`${TH} sticky left-0 z-10 border-r border-line-card bg-sunken text-left`}>
-                  Player
+        <Table size="roomy" head="own" data-testid="roster-day-table" boxClassName="mr-tm-daily hidden sm:block mq-scroll-container" className="border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-line-card [&_td]:border-line-card">
+          <thead className="sticky top-0 z-20 bg-sunken">
+            <tr>
+              <th className={`${TH} text-left`}>Slot</th>
+              <th className={`${TH} sticky left-0 z-10 border-r border-line-card bg-sunken text-left`}>
+                Player
+              </th>
+              {day.is_today && (
+                <th className={`${TH} text-left`}>Status</th>
+              )}
+              {day.is_today && (
+                <th className={`${TH} text-left`}>Matchup</th>
+              )}
+              {INFO_COLUMNS.map(column => (
+                <th key={column.key} className={`${TH} text-${column.align}`}>
+                  {column.label}
                 </th>
-                {day.is_today && (
-                  <th className={`${TH} text-left`}>Status</th>
-                )}
-                {day.is_today && (
-                  <th className={`${TH} text-left`}>Matchup</th>
-                )}
-                {INFO_COLUMNS.map(column => (
-                  <th key={column.key} className={`${TH} text-${column.align}`}>
+              ))}
+              {showStatColumns &&
+                STAT_HEADER_COLUMNS.map(column => (
+                  <th key={column.label} className={`${TH} text-${column.align}`}>
                     {column.label}
                   </th>
                 ))}
-                {showStatColumns &&
-                  STAT_HEADER_COLUMNS.map(column => (
-                    <th key={column.label} className={`${TH} text-${column.align}`}>
-                      {column.label}
-                    </th>
-                  ))}
-              </tr>
-            </thead>
-            <tbody className="bg-surface">
-              {mobileGroups.starters.map(renderDesktopPlayerRow)}
-              {showStatColumns && (
-                <RosterDayDesktopStartersTotalsRow day={day} totals={totals} showStatColumns={showStatColumns} />
-              )}
-              {mobileGroups.bench.map(renderDesktopPlayerRow)}
-            </tbody>
-          </table>
-        </div>
+            </tr>
+          </thead>
+          <tbody className="bg-surface">
+            {mobileGroups.starters.map(renderDesktopPlayerRow)}
+            {showStatColumns && (
+              <RosterDayDesktopStartersTotalsRow day={day} totals={totals} showStatColumns={showStatColumns} />
+            )}
+            {mobileGroups.bench.map(renderDesktopPlayerRow)}
+          </tbody>
+        </Table>
         </>
       )}
     </>

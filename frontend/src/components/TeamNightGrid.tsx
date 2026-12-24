@@ -4,6 +4,7 @@ import { NbaTeamLogo } from './NbaTeamSelect'
 import TeamTraceButton from './TeamTraceButton'
 import { METRIC_GLOSSARY } from '../constants/metricGlossary'
 import { formatSlateDate, type SlateDay, type SlateTeamRow } from '../utils/slateWindow'
+import { Table } from '../ui'
 
 interface TeamNightGridProps {
   days: SlateDay[]
@@ -68,73 +69,71 @@ export default function TeamNightGrid({
   )
 
   return (
-    <div className="max-h-[470px] overflow-auto rounded-lg border border-line">
-      <table className="w-full border-collapse text-xs">
-        <thead className="sticky top-0 z-30 bg-sunken">
-          <tr>
-            {sortableHead('abbreviation', 'Team', `${STICKY.team} text-left`)}
-            {sortableHead('games', 'G', STICKY.games)}
-            {sortableHead('delta', 'Δ', STICKY.delta, 'slateDelta')}
-            {sortableHead('b2b', 'B2B', STICKY.b2b, 'slateB2B')}
-            {sortableHead('nextIndex', 'Next', STICKY.next)}
-            {days.map((day, index) => (
-              <th
-                key={day.date}
-                scope="col"
-                onClick={() => onSelectDay(index)}
-                title={`${formatSlateDate(day.date, { weekday: 'long', month: 'short', day: 'numeric' })} — ${day.slateSize} games`}
-                className={`w-[24px] min-w-[24px] cursor-pointer px-1 py-2 text-center text-3xs font-semibold leading-tight sm:w-[28px] sm:min-w-[28px] sm:text-2xs ${
-                  index === selectedDayIndex ? 'bg-chip-blue text-on-chip-blue' : day.slateSize === 0 ? 'bg-track text-faint' : 'text-muted'
-                }`}
-              >
-                {formatSlateDate(day.date, { weekday: 'narrow' })}
-                <br />
-                {formatSlateDate(day.date, { day: 'numeric' })}
+    <Table size="own" head="own" className="w-full text-xs" boxClassName="max-h-[470px] overflow-auto rounded-lg border border-line">
+      <thead className="sticky top-0 z-30 bg-sunken">
+        <tr>
+          {sortableHead('abbreviation', 'Team', `${STICKY.team} text-left`)}
+          {sortableHead('games', 'G', STICKY.games)}
+          {sortableHead('delta', 'Δ', STICKY.delta, 'slateDelta')}
+          {sortableHead('b2b', 'B2B', STICKY.b2b, 'slateB2B')}
+          {sortableHead('nextIndex', 'Next', STICKY.next)}
+          {days.map((day, index) => (
+            <th
+              key={day.date}
+              scope="col"
+              onClick={() => onSelectDay(index)}
+              title={`${formatSlateDate(day.date, { weekday: 'long', month: 'short', day: 'numeric' })} — ${day.slateSize} games`}
+              className={`w-[24px] min-w-[24px] cursor-pointer px-1 py-2 text-center text-3xs font-semibold leading-tight sm:w-[28px] sm:min-w-[28px] sm:text-2xs ${
+                index === selectedDayIndex ? 'bg-chip-blue text-on-chip-blue' : day.slateSize === 0 ? 'bg-track text-faint' : 'text-muted'
+              }`}
+            >
+              {formatSlateDate(day.date, { weekday: 'narrow' })}
+              <br />
+              {formatSlateDate(day.date, { day: 'numeric' })}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map(row => {
+          const traced = row.abbreviation === tracedTeam
+          const dimmed = tracedTeam !== null && !traced
+          const rowTone = traced ? 'bg-tint-blue' : 'bg-surface'
+          return (
+            <tr key={row.abbreviation} className={`border-b border-line-soft last:border-0 ${dimmed ? 'opacity-60' : ''}`}>
+              <th scope="row" className={`${STICKY.team} ${rowTone} px-1 py-1 text-left font-normal`}>
+                <span className="inline-flex max-w-full items-center gap-0.5 sm:gap-1" title={row.teamName}>
+                  <NbaTeamLogo abbr={row.abbreviation} size={16} />
+                  <span className="hidden min-w-0 truncate text-3xs font-semibold text-ink-2 sm:inline">{row.teamName}</span>
+                  <TeamTraceButton abbreviation={row.abbreviation} traced={traced} onToggle={onToggleTeam} />
+                </span>
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map(row => {
-            const traced = row.abbreviation === tracedTeam
-            const dimmed = tracedTeam !== null && !traced
-            const rowTone = traced ? 'bg-tint-blue' : 'bg-surface'
-            return (
-              <tr key={row.abbreviation} className={`border-b border-line-soft last:border-0 ${dimmed ? 'opacity-60' : ''}`}>
-                <th scope="row" className={`${STICKY.team} ${rowTone} px-1 py-1 text-left font-normal`}>
-                  <span className="inline-flex max-w-full items-center gap-0.5 sm:gap-1" title={row.teamName}>
-                    <NbaTeamLogo abbr={row.abbreviation} size={16} />
-                    <span className="hidden min-w-0 truncate text-3xs font-semibold text-ink-2 sm:inline">{row.teamName}</span>
-                    <TeamTraceButton abbreviation={row.abbreviation} traced={traced} onToggle={onToggleTeam} />
-                  </span>
-                </th>
-                <td className={`${STICKY.games} ${rowTone} px-1 py-1 text-center font-bold tabular-nums text-ink-2`}>{row.games}</td>
-                <td className={`${STICKY.delta} ${rowTone} px-1 py-1 text-center font-bold tabular-nums ${deltaTone(row.delta)}`}>
-                  {deltaLabel(row.delta)}
+              <td className={`${STICKY.games} ${rowTone} px-1 py-1 text-center font-bold tabular-nums text-ink-2`}>{row.games}</td>
+              <td className={`${STICKY.delta} ${rowTone} px-1 py-1 text-center font-bold tabular-nums ${deltaTone(row.delta)}`}>
+                {deltaLabel(row.delta)}
+              </td>
+              <td className={`${STICKY.b2b} ${rowTone} px-1 py-1 text-center tabular-nums text-ink-4`}>{row.b2b}</td>
+              <td className={`${STICKY.next} ${rowTone} px-1 py-1 text-center text-3xs text-muted`}>
+                {row.nextIndex < 0 ? '—' : formatSlateDate(days[row.nextIndex].date, { weekday: 'short', day: 'numeric' })}
+              </td>
+              {row.plays.map((playing, index) => (
+                <td
+                  key={days[index].date}
+                  className={`w-[24px] min-w-[24px] px-1 py-1.5 text-center sm:w-[28px] sm:min-w-[28px] ${index === selectedDayIndex ? 'bg-tint-blue' : ''}`}
+                >
+                  <span
+                    className={`inline-block h-[14px] w-[14px] rounded-[3px] sm:h-[16px] sm:w-[16px] ${dotTone(
+                      playing,
+                      playing && index > 0 && row.plays[index - 1],
+                      days[index].slateSize === 0
+                    )}`}
+                  />
                 </td>
-                <td className={`${STICKY.b2b} ${rowTone} px-1 py-1 text-center tabular-nums text-ink-4`}>{row.b2b}</td>
-                <td className={`${STICKY.next} ${rowTone} px-1 py-1 text-center text-3xs text-muted`}>
-                  {row.nextIndex < 0 ? '—' : formatSlateDate(days[row.nextIndex].date, { weekday: 'short', day: 'numeric' })}
-                </td>
-                {row.plays.map((playing, index) => (
-                  <td
-                    key={days[index].date}
-                    className={`w-[24px] min-w-[24px] px-1 py-1.5 text-center sm:w-[28px] sm:min-w-[28px] ${index === selectedDayIndex ? 'bg-tint-blue' : ''}`}
-                  >
-                    <span
-                      className={`inline-block h-[14px] w-[14px] rounded-[3px] sm:h-[16px] sm:w-[16px] ${dotTone(
-                        playing,
-                        playing && index > 0 && row.plays[index - 1],
-                        days[index].slateSize === 0
-                      )}`}
-                    />
-                  </td>
-                ))}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+              ))}
+            </tr>
+          )
+        })}
+      </tbody>
+    </Table>
   )
 }

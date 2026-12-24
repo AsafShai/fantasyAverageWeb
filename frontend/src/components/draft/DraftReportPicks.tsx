@@ -1,7 +1,7 @@
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../myTeam/display'
 import { valueTag, type ScoredPick, type buildDraftBoard } from '../../utils/draftReport'
 import { ReportDiff, ReportPlayer, ReportSection, ReportSelect, ReportVerdict } from './DraftReportUi'
-import { SortHeader } from '../../ui'
+import { SortHeader, Table } from '../../ui'
 
 export type DraftSortCol = 'pick' | 'diff' | 'valueRank'
 
@@ -66,42 +66,39 @@ export function DraftAllPicks({ picks, teams, myTeamId, sortCol, sortAsc, onSort
       description={`${picks.length} ${picks.length === 1 ? 'pick' : 'picks'} · Sort by pick, value or rank change.`}
       action={<ReportSelect id="draft-team" label="Team" options={teamOptions} value={teamFilter === null ? '' : String(teamFilter)} onChange={v => onTeamFilterChange(v ? Number(v) : null)} sheet={sheet} />}
     >
-      <div className="dr-scroll dr-picks-scroll" role="region" aria-label="Scrollable all picks" tabIndex={0}>
-        <table className="dr-table dr-picks-table">
-          <caption className="sr-only">All picks</caption>
-          <thead>
-            <tr>
-              <th scope="col" className="dr-pin">Player</th>
-              {sortable('pick', 'Pick')}
-              <th scope="col" className="dr-num">Rd</th>
-              <th scope="col">Team</th>
-              <th scope="col" className="dr-num">GP</th>
-              <th scope="col" className="dr-num">MPG</th>
-              <th scope="col" className="dr-num">zTotal</th>
-              {sortable('valueRank', 'Value')}
-              {sortable('diff', 'Diff')}
-              <th scope="col">Verdict</th>
+      <Table size="own" head="own" className="dr-table dr-picks-table" caption="All picks" box={{ role: 'region', 'aria-label': 'Scrollable all picks', tabIndex: 0 }} boxClassName="dr-scroll dr-picks-scroll">
+        <thead>
+          <tr>
+            <th scope="col" className="dr-pin">Player</th>
+            {sortable('pick', 'Pick')}
+            <th scope="col" className="dr-num">Rd</th>
+            <th scope="col">Team</th>
+            <th scope="col" className="dr-num">GP</th>
+            <th scope="col" className="dr-num">MPG</th>
+            <th scope="col" className="dr-num">zTotal</th>
+            {sortable('valueRank', 'Value')}
+            {sortable('diff', 'Diff')}
+            <th scope="col">Verdict</th>
+          </tr>
+        </thead>
+        <tbody>
+          {picks.map(p => (
+            <tr key={p.pick} data-mine={p.team_id === myTeamId || undefined}>
+              <th scope="row" className="dr-pin"><ReportPlayer player={p} size={28} /></th>
+              <td className="dr-num">#{p.pick}</td>
+              <td className="dr-num">{p.round}</td>
+              <td className="dr-picks-team">{p.team_name}</td>
+              <td className="dr-num">{p.gp ?? '—'}</td>
+              <td className="dr-num">{p.mpg?.toFixed(1) ?? '—'}</td>
+              <td className="dr-num">{p.totalZ?.toFixed(2) ?? '—'}</td>
+              <td className="dr-num">{valueTag(p)}</td>
+              <td className="dr-num"><ReportDiff value={p.diff} /></td>
+              <td><ReportVerdict badge={p.badge} /></td>
             </tr>
-          </thead>
-          <tbody>
-            {picks.map(p => (
-              <tr key={p.pick} data-mine={p.team_id === myTeamId || undefined}>
-                <th scope="row" className="dr-pin"><ReportPlayer player={p} size={28} /></th>
-                <td className="dr-num">#{p.pick}</td>
-                <td className="dr-num">{p.round}</td>
-                <td className="dr-picks-team">{p.team_name}</td>
-                <td className="dr-num">{p.gp ?? '—'}</td>
-                <td className="dr-num">{p.mpg?.toFixed(1) ?? '—'}</td>
-                <td className="dr-num">{p.totalZ?.toFixed(2) ?? '—'}</td>
-                <td className="dr-num">{valueTag(p)}</td>
-                <td className="dr-num"><ReportDiff value={p.diff} /></td>
-                <td><ReportVerdict badge={p.badge} /></td>
-              </tr>
-            ))}
-            {!picks.length && <tr><td className="dr-empty" colSpan={10}>No picks match this team.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+          ))}
+          {!picks.length && <tr><td className="dr-empty" colSpan={10}>No picks match this team.</td></tr>}
+        </tbody>
+      </Table>
     </ReportSection>
   )
 }

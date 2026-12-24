@@ -34,7 +34,7 @@ import { parseStatFilterValue, passesStatFilter } from '../utils/statFilter';
 import { FF_PAST_SLATES } from '../config/featureFlags';
 import './Players.css';
 import { useMobileRedesign } from '../mobile/flag';
-import { Chip, PositionFilter, SearchInput } from '../ui';
+import { Chip, PositionFilter, SearchInput, Table } from '../ui';
 import MobilePlayers from '../mobile/pages/players/MobilePlayers';
 import '../mobile/pages/playerRankings/playerRankings.css';
 
@@ -770,7 +770,7 @@ const PlayerTable = ({
   };
 
   return (
-    <table className="player-table">
+    <Table size="own" head="own" box={false} className="player-table">
       <thead>
         <tr>
           <th onClick={() => handleSort('player_name')}>Name {sortBy === 'player_name' && (sortOrder === 'asc' ? '↑' : '↓')}</th>
@@ -869,7 +869,7 @@ const PlayerTable = ({
           );
         })}
       </tbody>
-    </table>
+    </Table>
   );
 };
 

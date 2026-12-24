@@ -13,7 +13,7 @@ import {
 import { analyzeSlotUsage, paceBarLevel, projectedShortBarLevel } from '../utils/slotUsageAnalysis'
 import SlotUsageGuidanceBlock from './SlotUsageGuidanceBlock'
 import { SLOT_BALANCE_PANEL_CLASS } from './slotBalanceStyles'
-import { Heading } from '../ui'
+import { Heading, Table } from '../ui'
 import { B2B_FILL, SOFT_BLUE_FILL } from '../ui/tones'
 
 interface SlotUsageTableProps {
@@ -183,7 +183,7 @@ export default function SlotUsageTable({
         </div>
       )}
 
-      <table className="w-full border-collapse">
+      <Table size="own" head="own" box={false} className="w-full">
         <thead>
           <tr className="border-b border-line">
             <th scope="col" className="pb-1.5 text-left text-3xs font-bold uppercase tracking-wider text-faint">
@@ -263,7 +263,7 @@ export default function SlotUsageTable({
             )
           })}
         </tbody>
-      </table>
+      </Table>
     </div>
   )
 }

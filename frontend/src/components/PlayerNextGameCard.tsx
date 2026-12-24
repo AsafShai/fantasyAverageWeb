@@ -7,7 +7,7 @@ import { FF_PAST_SLATES } from '../config/featureFlags'
 import type { ProjectionStats } from '../types/api'
 import { coherentInts } from '../utils/coherentRound'
 import { fmtStat, formatGameDate, pctCell, relativeDay } from '../utils/nextGameFormat'
-import { Card, Heading, Button, Checkbox } from '../ui'
+import { Card, Heading, Button, Checkbox, Table } from '../ui'
 import { StatusDot } from './StatusDot'
 
 function Skeleton() {
@@ -136,54 +136,52 @@ const PlayerNextGameCard = ({ playerId }: { playerId: string }) => {
         </label>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-muted">
-              <th className="hidden sm:table-cell text-left font-medium pr-2 pb-1.5"></th>
-              <th className="px-1 pb-1.5 font-medium">MIN</th>
-              <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGM</th>
-              <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGA</th>
-              <th className="px-1 pb-1.5 font-medium">FG%</th>
-              <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FTM</th>
-              <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FTA</th>
-              <th className="px-1 pb-1.5 font-medium">FT%</th>
-              <th className="px-1 pb-1.5 font-medium">3PM</th>
-              <th className="px-1 pb-1.5 font-medium">REB</th>
-              <th className="px-1 pb-1.5 font-medium">AST</th>
-              <th className="px-1 pb-1.5 font-medium">STL</th>
-              <th className="px-1 pb-1.5 font-medium">BLK</th>
-              <th className="px-1 pb-1.5 font-medium">PTS</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="bg-selected rounded">
-              <td className="hidden sm:table-cell text-left font-semibold text-ink-3 pr-2 py-2 whitespace-nowrap">
-                Projected {data.is_home ? 'vs' : '@'} {data.opponent}
-              </td>
-              <td className="px-1 py-2 text-center tabular-nums font-semibold">{Math.round(minutes)}</td>
-              <td className="hidden sm:table-cell px-1 py-2 text-center tabular-nums font-semibold">{fgm}</td>
-              <td className="hidden sm:table-cell px-1 py-2 text-center tabular-nums font-semibold">{fga}</td>
-              <td className="px-1 py-2 text-center tabular-nums font-semibold">
-                {fg.pct}
-                {fg.frac && <span className="sm:hidden block text-4xs font-normal text-faint">{fg.frac}</span>}
-              </td>
-              <td className="hidden sm:table-cell px-1 py-2 text-center tabular-nums font-semibold">{ftm}</td>
-              <td className="hidden sm:table-cell px-1 py-2 text-center tabular-nums font-semibold">{fta}</td>
-              <td className="px-1 py-2 text-center tabular-nums font-semibold">
-                {ft.pct}
-                {ft.frac && <span className="sm:hidden block text-4xs font-normal text-faint">{ft.frac}</span>}
-              </td>
-              <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('three_pm')}</td>
-              <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('reb')}</td>
-              <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('ast')}</td>
-              <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('stl')}</td>
-              <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('blk')}</td>
-              <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('pts')}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <Table size="own" head="own" className="w-full text-xs">
+        <thead>
+          <tr className="text-muted">
+            <th className="hidden sm:table-cell text-left font-medium pr-2 pb-1.5"></th>
+            <th className="px-1 pb-1.5 font-medium">MIN</th>
+            <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGM</th>
+            <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGA</th>
+            <th className="px-1 pb-1.5 font-medium">FG%</th>
+            <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FTM</th>
+            <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FTA</th>
+            <th className="px-1 pb-1.5 font-medium">FT%</th>
+            <th className="px-1 pb-1.5 font-medium">3PM</th>
+            <th className="px-1 pb-1.5 font-medium">REB</th>
+            <th className="px-1 pb-1.5 font-medium">AST</th>
+            <th className="px-1 pb-1.5 font-medium">STL</th>
+            <th className="px-1 pb-1.5 font-medium">BLK</th>
+            <th className="px-1 pb-1.5 font-medium">PTS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="bg-selected rounded">
+            <td className="hidden sm:table-cell text-left font-semibold text-ink-3 pr-2 py-2 whitespace-nowrap">
+              Projected {data.is_home ? 'vs' : '@'} {data.opponent}
+            </td>
+            <td className="px-1 py-2 text-center tabular-nums font-semibold">{Math.round(minutes)}</td>
+            <td className="hidden sm:table-cell px-1 py-2 text-center tabular-nums font-semibold">{fgm}</td>
+            <td className="hidden sm:table-cell px-1 py-2 text-center tabular-nums font-semibold">{fga}</td>
+            <td className="px-1 py-2 text-center tabular-nums font-semibold">
+              {fg.pct}
+              {fg.frac && <span className="sm:hidden block text-4xs font-normal text-faint">{fg.frac}</span>}
+            </td>
+            <td className="hidden sm:table-cell px-1 py-2 text-center tabular-nums font-semibold">{ftm}</td>
+            <td className="hidden sm:table-cell px-1 py-2 text-center tabular-nums font-semibold">{fta}</td>
+            <td className="px-1 py-2 text-center tabular-nums font-semibold">
+              {ft.pct}
+              {ft.frac && <span className="sm:hidden block text-4xs font-normal text-faint">{ft.frac}</span>}
+            </td>
+            <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('three_pm')}</td>
+            <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('reb')}</td>
+            <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('ast')}</td>
+            <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('stl')}</td>
+            <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('blk')}</td>
+            <td className="px-1 py-2 text-center tabular-nums font-semibold">{val('pts')}</td>
+          </tr>
+        </tbody>
+      </Table>
       </>)}
     </Card>
   )
