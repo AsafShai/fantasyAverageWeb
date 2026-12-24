@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PlayerNameLink from '../../../components/PlayerNameLink'
 import { createTestStore } from '../../../test/helpers'
+import { DEFAULT_CATEGORIES } from '../../../utils/playerRankings'
 import PlayerSheet from '../PlayerSheet'
 import { playerFromSearch, playerIdFromPath, searchWithPlayer, searchWithoutPlayer } from '../playerParam'
 
@@ -16,7 +17,7 @@ const PLAYERS = {
     {
       player_name: 'Alpha Star', player_id: 7, pro_team: 'LAL', positions: ['PG', 'SG'], team_id: 1, status: 'ONTEAM',
       fantasy_team_name: 'Trust the process',
-      stats: { pts: 250, reb: 80, ast: 40, stl: 10, blk: 5, fgm: 100, fga: 200, ftm: 40, fta: 50, fg_percentage: 0.5, ft_percentage: 0.8, three_pm: 30, minutes: 320, gp: 10 },
+      stats: { pts: 250, reb: 80, ast: 40, stl: 10, blk: 5, fgm: 100, fga: 200, ftm: 40, fta: 50, fg_percentage: 0.5, ft_percentage: 0.8, three_pm: 30, minutes: 320, gp: 10, usg_pct: 27.4 },
     },
     {
       player_name: 'Free Guy', player_id: 9, pro_team: 'BOS', positions: ['C'], team_id: 0, status: 'FREEAGENT',
@@ -34,13 +35,19 @@ const fetchMock = vi.fn(async (input: Request | string) => {
     const period = new URL(req.url).searchParams.get('time_period')
     if (period === 'last_7') {
       // Alpha played 2 games (60 pts); Free Guy none in the window.
-      const alpha = { ...PLAYERS.players[0], stats: { ...PLAYERS.players[0].stats, pts: 60, minutes: 70, gp: 2 } }
+      const alpha = {
+        ...PLAYERS.players[0],
+        stats: { ...PLAYERS.players[0].stats, pts: 60, fgm: 12, fga: 24, ftm: 4, fta: 5, minutes: 70, gp: 2, usg_pct: null, stats: { TO: 2, 'USG%': 18.6 } },
+      }
       // Hot Hand (SG) out-plays everyone over the window, so Alpha drops to #2.
       const hot = {
         ...PLAYERS.players[1], player_name: 'Hot Hand', player_id: 11, positions: ['SG'],
-        stats: { pts: 120, reb: 100, ast: 60, stl: 14, blk: 8, fgm: 48, fga: 80, ftm: 18, fta: 20, fg_percentage: 0.6, ft_percentage: 0.9, three_pm: 40, minutes: 72, gp: 2 },
+        stats: { pts: 120, reb: 100, ast: 60, stl: 14, blk: 8, fgm: 48, fga: 80, ftm: 18, fta: 20, fg_percentage: 0.6, ft_percentage: 0.9, three_pm: 40, minutes: 72, gp: 2, stats: { TO: 6 } },
       }
-      return json({ ...PLAYERS, players: [alpha, hot, { ...PLAYERS.players[1], has_data: false }] })
+      return json({
+        ...PLAYERS, categories: [...DEFAULT_CATEGORIES, 'TO'], reverse_categories: ['TO'],
+        players: [alpha, hot, { ...PLAYERS.players[1], has_data: false }],
+      })
     }
     return json(PLAYERS)
   }
@@ -142,10 +149,30 @@ describe('player sheet', () => {
     expect(sheet.querySelector('img')).toHaveAttribute('src', expect.stringContaining('/full/7.png'))
     expect(within(sheet).getByRole('link', { name: 'Trust the process' })).toHaveAttribute('href', '/team/1')
 
+    const summary = within(sheet).getByLabelText('Fantasy value')
+    expect(within(summary).getAllByRole('term').map(term => term.textContent)).toEqual(['Rank', 'Z-score', 'MPG', 'USG%'])
+    expect(within(summary).getByText('32.0')).toBeInTheDocument()
+    expect(within(summary).getByText('27.4%')).toBeInTheDocument()
+    expect(summary).not.toHaveTextContent(/#\d+ (PG|SG)/)
+    expect(within(sheet).queryByRole('region', { name: 'Role' })).not.toBeInTheDocument()
+
     const tiles = within(within(sheet).getByRole('list', { name: 'Per game' })).getAllByRole('listitem')
-    expect(tiles.map((t) => t.textContent)).toEqual([
-      'MPG32.0', 'PTS25.0', 'REB8.0', 'AST4.0', 'STL1.0', 'BLK0.5', '3PM3.0', 'FG%.500', 'FT%.800',
-    ])
+    const stats = [
+      ['PTS', '25.0'], ['REB', '8.0'], ['AST', '4.0'], ['STL', '1.0'],
+      ['BLK', '0.5'], ['3PM', '3.0'], ['FG%', '.500'], ['FT%', '.800'],
+    ]
+    expect(tiles).toHaveLength(stats.length)
+    stats.forEach(([label, value], i) => {
+      expect(within(tiles[i]).getByText(label)).toBeInTheDocument()
+      expect(within(tiles[i]).getByText(value)).toBeInTheDocument()
+    })
+    expect(within(tiles[6]).getByText('10.0/20.0')).toBeInTheDocument()
+    expect(within(tiles[7]).getByText('4.0/5.0')).toBeInTheDocument()
+    for (const tile of tiles) {
+      expect(tile).toHaveAttribute('data-z-direction', 'up')
+      expect(tile).toHaveTextContent('Z-score +1.00')
+      expect(tile.querySelector('.mr-ps-z-fill')).toBeInTheDocument()
+    }
 
     // No projection in the sheet (it stays on the full profile), and none is fetched.
     expect(within(sheet).queryByRole('region', { name: 'Next game projection' })).toBeNull()
@@ -160,7 +187,8 @@ describe('player sheet', () => {
     expect(within(sheet).getByText('Free Agent')).toBeInTheDocument()
     expect(within(sheet).queryByText('Questionable')).not.toBeInTheDocument()
     expect(within(sheet).getByText('BOS · C · 0 GP')).toBeInTheDocument()
-    expect(within(sheet).getAllByText('—')).toHaveLength(9)
+    expect(within(within(sheet).getByLabelText('Fantasy value')).getAllByText('—')).toHaveLength(4)
+    expect(within(within(sheet).getByRole('list', { name: 'Per game' })).getAllByText('—')).toHaveLength(8)
   })
 
   it('period chips (shared PeriodChips) switch the per-game grid', async () => {
@@ -171,18 +199,25 @@ describe('player sheet', () => {
     expect(chips.map((c) => c.textContent)).toEqual(['📅 Full Season', '🔥 Last 7 Days', '📊 Last 15 Days', '📈 Last 30 Days', '📆 Custom'])
     expect(chips[0]).toHaveAttribute('aria-pressed', 'true')
     expect(within(sheet).getByText('SEASON · PER GAME')).toBeInTheDocument()
-    expect(within(sheet).getByTestId('sheet-rank')).toHaveTextContent('#1 of')
-    expect(within(sheet).getByText('#1 PG · #1 SG')).toBeInTheDocument()
+    const summary = within(sheet).getByLabelText('Fantasy value')
+    expect(within(summary).getByText('#1', { exact: true })).toBeInTheDocument()
     const seasonZ = within(sheet).getByTestId('sheet-z').textContent
     expect(seasonZ).toMatch(/^[+-]\d\.\d\d$/)
 
     await user.click(chips[1])
     await within(sheet).findByText('LAST 7 DAYS · PER GAME · 2 GP')
+    const periodSummary = within(sheet).getByLabelText('Fantasy value')
+    expect(within(periodSummary).getByText('35.0')).toBeInTheDocument()
+    expect(within(periodSummary).getByText('18.6%')).toBeInTheDocument()
     const tiles = within(within(sheet).getByRole('list', { name: 'Per game' })).getAllByRole('listitem')
-    expect(tiles.slice(0, 2).map((t) => t.textContent)).toEqual(['MPG35.0', 'PTS30.0'])
+    expect(tiles).toHaveLength(8)
+    expect(within(tiles[0]).getByText('30.0')).toBeInTheDocument()
+    expect(tiles[0]).toHaveTextContent('Z-score -1.00')
+    expect(tiles[0]).toHaveAttribute('data-z-direction', 'down')
+    expect(within(tiles[6]).getByText('6.0/12.0')).toBeInTheDocument()
+    expect(within(tiles[7]).getByText('2.0/2.5')).toBeInTheDocument()
     // rank follows the period too
-    await within(sheet).findByText('#1 PG · #2 SG')
-    expect(within(sheet).getByTestId('sheet-rank')).toHaveTextContent('#2 of')
+    expect(within(periodSummary).getByText('#2', { exact: true })).toBeInTheDocument()
     expect(within(sheet).getByTestId('sheet-z').textContent).not.toBe(seasonZ)
     // the header line stays the season's
     expect(within(sheet).getByText('LAL · PG/SG · Bench · 10 GP')).toBeInTheDocument()
