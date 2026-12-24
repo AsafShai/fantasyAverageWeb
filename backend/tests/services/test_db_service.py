@@ -71,6 +71,16 @@ def db_service():
 
 
 @pytest.mark.asyncio
+async def test_failed_category_probe_is_tried_again(db_service):
+    conn = FakeConn(dynamic_columns=True)
+    conn.fetchval.side_effect = [ConnectionResetError("gone"), True]
+    assert await db_service._supports_dynamic_categories(conn) is False
+    assert await db_service._supports_dynamic_categories(conn) is True
+    assert await db_service._supports_dynamic_categories(conn) is True
+    assert conn.fetchval.await_count == 2  # a real answer is remembered
+
+
+@pytest.mark.asyncio
 async def test_aggregate_player_games_no_pool_returns_empty(db_service, monkeypatch):
     monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=None))
 

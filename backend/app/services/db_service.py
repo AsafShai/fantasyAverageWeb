@@ -254,6 +254,13 @@ class DBService:
             cls._instance._pool: Optional[asyncpg.Pool] = None
         return cls._instance
 
+    @staticmethod
+    def is_configured() -> bool:
+        """Whether this server is meant to have a database. When it is, a None
+        from _get_pool means the connection failed, not that there is none."""
+        url = settings.active_database_url
+        return bool(url) and _database_host_allowed(url)
+
     async def _get_pool(self) -> Optional[asyncpg.Pool]:
         url = settings.active_database_url
         if not url:
@@ -308,8 +315,10 @@ class DBService:
                         "stored. Apply migrations/add_dynamic_category_columns.sql."
                     )
             except Exception as e:
+                # Not cached: one failed probe would otherwise stop the extra
+                # categories from being stored until the next restart.
                 logger.error(f"Failed to probe for dynamic category columns: {type(e).__name__}: {e}")
-                DBService._dynamic_columns = False
+                return False
         return DBService._dynamic_columns
 
     async def get_db_max_scoring_period(self, table: str, league_id: int, season_id: int) -> int:
