@@ -97,7 +97,7 @@ async function open(browser, view, path, text) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   await page.addInitScript(wanted => {
     const look = () => {
-      if (document.getElementById('root')?.textContent.includes(wanted)) window.__content = performance.now()
+      if (document.querySelector('main')?.textContent.includes(wanted)) window.__content = performance.now()
       else requestAnimationFrame(look)
     }
     look()
