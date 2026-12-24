@@ -46,6 +46,7 @@ function FeatureTable({ title, features, quicks }: { title: string; features: Re
           </Toggle>
         ))}
         <TextInput
+          aria-label="Filter features"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="filter…"
@@ -53,17 +54,17 @@ function FeatureTable({ title, features, quicks }: { title: string; features: Re
         />
         <span className="text-xs text-faint w-full sm:w-auto">{populated} / {Object.keys(features).length} populated</span>
       </div>
-      <Table size="lg" head="plain" tall boxClassName="max-h-[50vh] border border-line-soft rounded">
+      <Table aria-label={title} size="lg" head="plain" tall boxClassName="max-h-[50vh] border border-line-soft rounded">
         <thead>
           <tr>
-            <th className="py-2">Feature ({rows.length})</th>
-            <th className="text-right py-2">Value</th>
+            <th scope="col" className="py-2">Feature ({rows.length})</th>
+            <th scope="col" className="text-right py-2">Value</th>
           </tr>
         </thead>
         <tbody>
           {rows.map(([k, v]) => (
             <tr key={k} className="border-t border-line-soft">
-              <td className="py-1.5 font-mono text-xs text-ink-3">{k}</td>
+              <th scope="row" className="py-1.5 font-mono text-xs text-ink-3">{k}</th>
               <td className={`py-1.5 text-right tabular-nums ${v == null ? 'text-ghost' : 'text-ink'}`}>{fmt(v)}</td>
             </tr>
           ))}
@@ -116,6 +117,7 @@ export default function FeatureStore() {
         <div className="flex-1 min-w-[220px]">
           <label className="block text-xs uppercase tracking-wide text-faint mb-1">Filter players</label>
           <TextInput
+            aria-label="Filter players"
             value={playerFilter}
             onChange={(e) => setPlayerFilter(e.target.value)}
             placeholder="name or team…"
@@ -125,6 +127,7 @@ export default function FeatureStore() {
         <div className="flex-1 min-w-[260px]">
           <label className="block text-xs uppercase tracking-wide text-faint mb-1">Player ({visiblePlayers.length})</label>
           <Select
+            aria-label="Player"
             value={playerId ?? ''}
             onChange={(e) => setPlayerId(e.target.value ? Number(e.target.value) : null)}
             className="rounded-lg px-3 py-2 text-base w-full"
@@ -159,6 +162,7 @@ export default function FeatureStore() {
           <div className="flex-1 min-w-[260px]">
             <label className="block text-xs uppercase tracking-wide text-faint mb-1">Team</label>
             <Select
+              aria-label="Team"
               value={teamId ?? ''}
               onChange={(e) => setTeamId(e.target.value ? Number(e.target.value) : null)}
               className="rounded-lg px-3 py-2 text-base w-full"

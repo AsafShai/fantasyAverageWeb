@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import type { RegressionMode, RegressionPlayerGroup, RegressionStat } from '../../types/api'
-import { Select, Toggle } from '../../ui'
+import { RowButton, Select, Toggle } from '../../ui'
 import { BASELINE_LABEL } from '../../utils/trendBaseline'
 import { NORMALIZES_COL, sortRegressionGroups, type Filters, type StatFilter } from '../../utils/trendsShared'
 import { RangeLegend } from '../shooting/RangeStrip'
@@ -39,6 +39,7 @@ export function ShootingTable({ items, filters, windowDays, baselineSeasons, mod
     <div>
       <div className="flex flex-wrap items-center gap-3 mb-3">
         <Select
+          aria-label="Shooting stat"
           value={statFilter}
           onChange={e => setStatFilter(e.target.value as typeof statFilter)}
           className="rounded-lg py-2 text-xs w-full sm:w-auto sm:py-1.5"
@@ -65,7 +66,7 @@ export function ShootingTable({ items, filters, windowDays, baselineSeasons, mod
           : 'Shows players whose gap is worth at least 0.35 makes a game (attempts a game × gap). A player’s stats are listed together, biggest gap first. How unusual: his season % against his Baseline for this many attempts.'}
       </p>
       {!isForm && <div className="mb-2"><RangeLegend /></div>}
-      <TrendTable>
+      <TrendTable caption={isForm ? 'Hot and cold shooting' : 'Shooting against the baseline'}>
         <thead>
           <tr className="border-b border-line bg-sunken">
             <PlayerTh sort={sort} />
@@ -114,23 +115,20 @@ export function ShootingTable({ items, filters, windowDays, baselineSeasons, mod
               <tr
                 key={`${group.player_id}-${s.stat}`}
                 onClick={() => toggle(s.stat)}
-                tabIndex={0}
-                role="button"
-                aria-expanded={active}
-                onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggle(s.stat)}
                 className={`cursor-pointer border-b border-line-soft hover:bg-sunken ${active ? 'bg-tint-blue' : i > 0 ? 'bg-well' : ''}`}
               >
                 {i === 0 && (
                   <>
-                    <td rowSpan={stats.length} className="align-top font-medium text-ink whitespace-nowrap sticky left-0 z-10 bg-surface border-r border-line">
+                    <th scope="row" rowSpan={stats.length} className="align-top font-medium text-ink whitespace-nowrap sticky left-0 z-10 bg-surface border-r border-line">
                       <Caret open={openStat !== undefined} />{group.player_name}
-                    </td>
+                    </th>
                     <td rowSpan={stats.length} className="hidden sm:table-cell align-top text-muted">{group.pro_team}</td>
                     <td rowSpan={stats.length} className="hidden sm:table-cell align-top text-ink-3">{group.games_last_15d}</td>
                   </>
                 )}
                 <td className={`text-ink-3 ${i > 0 ? 'pl-5 sm:pl-3' : ''}`}>
-                  {i > 0 && <span className="text-faint">↳ </span>}{s.stat}
+                  {i > 0 && <span aria-hidden="true" className="text-faint">↳ </span>}
+                  <RowButton aria-expanded={active} aria-label={`${group.player_name} ${s.stat}`} onClick={() => toggle(s.stat)}>{s.stat}</RowButton>
                 </td>
                 <td className="text-ink-3">
                   {s.current_pct.toFixed(1)}%

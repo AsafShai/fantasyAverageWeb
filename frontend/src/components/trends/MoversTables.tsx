@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import TrendGameLogChart from '../TrendGameLogChart'
 import type { CategoryMoverItem, CountingCategory, MinutesMoverItem, UsageRoleItem } from '../../types/api'
+import { RowButton } from '../../ui'
 import { isGoodChange } from '../../utils/categoryTrends'
 import {
   CAT_SORT_VAL, MIN_SORT_VAL, USG_SORT_VAL, filterAndSort, flaggedRows, passesShared,
@@ -28,7 +29,8 @@ interface Mover {
 }
 
 /** Minutes, Usage and Categories: one row per player, his chart opens under it. */
-function MoversTable<R>({ rows: all, playerOf, sortValues, filters, columns, afterColumns, renderChart }: {
+function MoversTable<R>({ caption, rows: all, playerOf, sortValues, filters, columns, afterColumns, renderChart }: {
+  caption: string
   rows: R[]
   playerOf: (row: R) => Mover & Parameters<typeof passesShared>[0]
   sortValues: Record<string, (row: R) => number | string>
@@ -52,7 +54,7 @@ function MoversTable<R>({ rows: all, playerOf, sortValues, filters, columns, aft
   const colSpan = columns.length + (afterColumns ? 3 : 2)
 
   return (
-    <TrendTable>
+    <TrendTable caption={caption}>
       <thead>
         <tr className="border-b border-line bg-sunken">
           <PlayerTh sort={sort} />
@@ -70,17 +72,13 @@ function MoversTable<R>({ rows: all, playerOf, sortValues, filters, columns, aft
             <Fragment key={player.player_id}>
               <tr
                 onClick={() => toggle(player.player_id)}
-                tabIndex={0}
-                role="button"
-                aria-expanded={isOpen}
-                onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggle(player.player_id)}
                 className="group cursor-pointer border-b border-line-soft hover:bg-sunken"
               >
-                <td className={`${PINNED} font-medium text-ink whitespace-nowrap bg-surface group-hover:bg-sunken`}>
+                <th scope="row" className={`${PINNED} font-medium text-ink whitespace-nowrap bg-surface group-hover:bg-sunken`}>
                   <Caret open={isOpen} />
-                  {player.player_name}
+                  <RowButton aria-expanded={isOpen} onClick={() => toggle(player.player_id)}>{player.player_name}</RowButton>
                   {player.low_sample && <PartialMark />}
-                </td>
+                </th>
                 {columns.map(c => <td key={c.key} className={`${c.wide ? WIDE_ONLY : ''} ${c.tone ?? 'text-ink-3'}`}>{c.cell(row)}</td>)}
                 {afterColumns && <td>{afterColumns.cell(row)}</td>}
                 <td><StatusBadge fantasyStatus={player.fantasy_status} /></td>
@@ -100,6 +98,7 @@ const mpgChange = (d: number) => `${d >= 0 ? '+' : ''}${d.toFixed(1)}mpg`
 export function MinutesTable({ items, filters, windowDays }: { items: MinutesMoverItem[]; filters: Filters; windowDays: number }) {
   return (
     <MoversTable
+      caption="Minutes changes"
       rows={items}
       playerOf={itself}
       sortValues={MIN_SORT_VAL}
@@ -126,6 +125,7 @@ export function UsageTable({ items, filters, windowDays }: { items: UsageRoleIte
         <b>Usage ↑/↓</b> = usage moved on flat minutes. Δ USG / Δ MPG columns show the raw numbers behind each label. Click any row for the game-by-game chart.
       </p>
       <MoversTable
+        caption="Usage changes"
         rows={items}
         playerOf={itself}
         sortValues={USG_SORT_VAL}
@@ -188,6 +188,7 @@ export function CategoryTable({ items, cat, cats, reverse, filters, windowDays }
         Δ MPG shows whether the minutes moved with it.{reverse.has(cat) && <> For {cat}, fewer is better.</>} Click any row for the game-by-game chart.
       </p>
       <MoversTable
+        caption={`${cat} changes`}
         rows={rows}
         playerOf={itemOf}
         sortValues={CAT_SORT_VAL}

@@ -31,7 +31,7 @@ export default function Trends() {
             initialStart={t.customStartIso ?? ''}
             onApply={t.handleCustomApply}
           />
-          {t.customError && <p className="mt-1 text-xs text-danger">⚠ {t.customError}</p>}
+          {t.customError && <p role="alert" className="mt-1 text-xs text-danger"><span aria-hidden="true">⚠</span> {t.customError}</p>}
         </>
       )}
     </>
@@ -42,7 +42,7 @@ export default function Trends() {
   return (
     <div className="min-h-screen bg-sunken p-4">
       <div className="max-w-screen-2xl mx-auto">
-        <Heading as="h1" size="page" className="mb-1">📈 Trends</Heading>
+        <Heading as="h1" size="page" className="mb-1"><span aria-hidden="true">📈 </span>Trends</Heading>
         <p className="text-sm text-muted mb-6">Whose situation just changed — minutes, usage, scoring categories, shooting. Click any player for their game-by-game chart.</p>
 
         <div className="bg-surface rounded-xl shadow p-4 sm:p-4 mb-6 space-y-4">
@@ -50,7 +50,7 @@ export default function Trends() {
               common edge; desktop keeps the flowing single row */}
           <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-2 sm:gap-y-3 sm:items-center">
             {/* five tabs overflow one row at 390px, so mobile gets a 2-column grid, the odd last tab full width */}
-            <div className="col-span-2 grid grid-cols-2 sm:flex rounded-lg border border-line-strong overflow-hidden text-xs sm:text-sm">
+            <div role="group" aria-label="What changed" className="col-span-2 grid grid-cols-2 sm:flex rounded-lg border border-line-strong overflow-hidden text-xs sm:text-sm">
               {TABS.map(([key, label, help]) => (
                 <Toggle
                   on={t.tab === key}
@@ -65,12 +65,14 @@ export default function Trends() {
             </div>
             <TextInput
               type="text"
+              aria-label="Search player"
               placeholder="Search player…"
               value={t.filters.nameFilter}
               onChange={e => t.setSearch(e.target.value)}
               className="rounded-lg py-2 sm:py-1.5 sm:min-w-[150px]"
             />
             <Select
+              aria-label="Position"
               value={t.position ?? ''}
               onChange={e => t.setPosition(e.target.value || null)}
               className="rounded-lg py-2 sm:py-1.5"
@@ -84,6 +86,8 @@ export default function Trends() {
                 <span className="text-xs text-faint whitespace-nowrap">Activity window</span>
               )}
               <div
+                role="group"
+                aria-label="Activity window"
                 className={`flex rounded-lg border overflow-hidden text-xs sm:text-sm ${t.isShootingSeasonTab ? 'border-line opacity-70' : 'border-line-strong'}`}
                 title={t.isShootingSeasonTab
                   ? "Doesn't change who is flagged or the Season% / baseline numbers. Only sets the G column, the Min games filter, and the highlighted stretch in the player chart."
@@ -102,10 +106,11 @@ export default function Trends() {
                 <Toggle
                   on={!!t.customStartIso}
                   onClick={t.toggleCustom}
+                  aria-expanded={t.customOpen}
                   title="Pick a custom start date — the window always ends on the latest game day"
                   className="flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap"
                 >
-                  📆 Custom
+                  <span aria-hidden="true">📆 </span>Custom
                 </Toggle>
               </div>
               {t.customStartIso && !t.customOpen && (
@@ -123,7 +128,7 @@ export default function Trends() {
               </p>
             )}
             {t.customOpen && <div className="col-span-2">{customPanel}</div>}
-            <div className="col-span-2 flex rounded-lg border border-line-strong overflow-hidden text-xs sm:text-sm" title="Which players to show: everyone, free agents only, or rostered only">
+            <div role="group" aria-label="Ownership" className="col-span-2 flex rounded-lg border border-line-strong overflow-hidden text-xs sm:text-sm" title="Which players to show: everyone, free agents only, or rostered only">
               {OWNERSHIP_OPTIONS.map(([key, label]) => (
                 <Toggle
                   on={t.filters.ownership === key}
@@ -136,6 +141,7 @@ export default function Trends() {
               ))}
             </div>
             <Select
+              aria-label="Fantasy team"
               value={t.fantasyTeam ?? ''}
               onChange={e => t.setFantasyTeam(e.target.value || null)}
               title="Show only players on one fantasy team"
@@ -176,7 +182,9 @@ export default function Trends() {
               </div>
             )}
             {t.isShooting && (
-              <label
+              <div
+                role="group"
+                aria-label="Baseline"
                 className="col-span-2 flex flex-col items-stretch gap-1 sm:flex-row sm:items-center sm:gap-1.5 sm:ml-4 text-xs sm:text-sm text-ink-4"
                 title={t.isFormTab
                   ? 'What the last-N-days window is judged against. Whichever past seasons you pick are pooled with this season up to the start of the window — never the window itself.'
@@ -196,7 +204,7 @@ export default function Trends() {
                     </Toggle>
                   ))}
                 </div>
-              </label>
+              </div>
             )}
           </div>
 
