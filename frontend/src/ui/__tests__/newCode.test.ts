@@ -7,56 +7,48 @@ import { describe, expect, it } from 'vitest'
  * These are the ones from before that rule. The lists only get shorter: a new
  * name here means the kit is missing something, so add it there first.
  */
-const OWN_STYLES = [
-  'components/MatchupDisplay.css',
-  'components/activity/activityLedger.css',
-  'components/activity/pickups.css',
-  'components/activity/transactions.css',
-  'components/boxScores/boxScoreSections.css',
-  'components/boxScores/scoreboardGameTile.css',
-  'components/draft/draftReport.css',
-  'components/draft/faReport.css',
-  'components/fantasyNight/nightComparison.css',
-  'components/fantasyNight/nightMap.css',
-  'components/hints/hints.css',
-  'components/injuries/injuryVisuals.css',
-  'components/nba/depthChartExclude.css',
-  'components/rosterLab/rosterLab.css',
-  'components/share/DailyRecapShareCard.css',
-  'components/share/FantasyNightShareCard.css',
-  'components/share/NightMapShareCard.css',
-  'components/share/PlayerDossierShareCard.css',
-  'components/share/ShareCard.css',
-  'components/share/ShootingShareCard.css',
-  'components/share/TeamDossierShareCard.css',
-  'components/share/WithWithoutShareCard.css',
-  'components/shootingMap/shootingMap.css',
-  'components/teamB2bRest.css',
-  'components/today/benchedStars.css',
-  'index.css',
-  'mobile/activity/activity.css',
-  'mobile/bob/bob.css',
-  'mobile/minigames/minigames.css',
-  'mobile/mobile.css',
-  'mobile/nba/nba.css',
-  'mobile/pages/analytics/analytics.css',
-  'mobile/pages/fantasyNight/fantasyNight.css',
-  'mobile/pages/playerRankings/playerRankings.css',
-  'mobile/pages/players/players.css',
-  'mobile/pages/rankings/rankings.css',
-  'mobile/profile/profile.css',
-  'mobile/projections/projections.css',
-  'mobile/settings/settings.css',
-  'mobile/team/team.css',
-  'mobile/today/today.css',
-  'mobile/tokens.css',
-  'mobile/trends/trends.css',
-  'pages/Players.css',
-  'pages/Trade/mobile/trade-mobile.css',
-  'pages/Trade/trade-comparison.css',
-  'pages/TradeMerge/tradeMerge.css',
-  'pages/withWithout/withWithout.css',
-]
+
+/** Stylesheets, and what each does that the components and Tailwind classes do not. */
+const OWN_STYLES: Record<string, string> = {
+  'components/MatchupDisplay.css': 'one matchup cell and panel in many tables: sizes itself to its container',
+  'components/activity/activityLedger.css': 'day groups that lay out by the width of their container',
+  'components/activity/pickups.css': 'the Undrafted Report look (faReport.css) for Pickups, by container width',
+  'components/activity/transactions.css': 'move badges and trade packages: one colour pair per kind of move',
+  'components/boxScores/boxScoreSections.css': "container layouts, heat mixed from the player's z, forced colours",
+  'components/boxScores/scoreboardGameTile.css': 'game rail: snap scrolling and tiles sized from the rail',
+  'components/draft/draftReport.css': 'report drawn like a page: pinned board, resizable columns, container layouts',
+  'components/draft/faReport.css': 'report drawn like a page: table or cards by container width',
+  'components/fantasyNight/nightMap.css': 'player map: chart, tooltip and touch areas drawn by hand',
+  'components/hints/hints.css': 'hint sheet with its own animation and phone and desktop layouts',
+  'components/injuries/injuryVisuals.css': 'the flash of a changed injury (@starting-style)',
+  'components/rosterLab/rosterLab.css': 'drag and drop board, container layouts',
+  'components/share/DailyRecapShareCard.css': 'a share card, drawn as a picture at a fixed size',
+  'components/share/FantasyNightShareCard.css': 'a share card, drawn as a picture at a fixed size',
+  'components/share/NightMapShareCard.css': 'a share card, drawn as a picture at a fixed size',
+  'components/share/PlayerDossierShareCard.css': 'a share card, drawn as a picture at a fixed size',
+  'components/share/ShareCard.css': 'a share card, drawn as a picture at a fixed size',
+  'components/share/ShootingShareCard.css': 'a share card, drawn as a picture at a fixed size',
+  'components/share/TeamDossierShareCard.css': 'a share card, drawn as a picture at a fixed size',
+  'components/share/WithWithoutShareCard.css': 'a share card, drawn as a picture at a fixed size',
+  'components/shootingMap/shootingMap.css': 'colours and cursor the chart engine reads',
+  'components/teamB2bRest.css': 'back-to-back squares, tips and lines drawn by hand',
+  'index.css': 'the entry file: Tailwind, the theme, page-wide rules',
+  'mobile/minigames/minigames.css': 'game boards, keyboard and map sheet',
+  'mobile/mobile.css': 'the phone kit itself',
+  'mobile/nba/nba.css': 'schedule bars, night grid and depth chart drawn by hand',
+  'mobile/pages/analytics/analytics.css': "heat cells and the frame around the picked team's row",
+  'mobile/pages/playerRankings/playerRankings.css': 'the filter panel and ranking table four pages share',
+  'mobile/pages/rankings/rankings.css': 'standings table with places for the change beside each number',
+  'mobile/profile/profile.css': 'z bars, minutes and value cards of the profile',
+  'mobile/team/team.css': "team page grid and the roster table's row states, desktop and phone",
+  'mobile/today/today.css': 'the dark standings card, deadline banner and lists',
+  'mobile/tokens.css': 'the phone theme',
+  'pages/Players.css': 'header, pinned name and hover have to reach the matchup row another component draws',
+  'pages/Trade/mobile/trade-mobile.css': 'restyles the desktop comparison for a phone',
+  'pages/Trade/trade-comparison.css': 'versus board, z slider and the trade picture',
+  'pages/TradeMerge/tradeMerge.css': 'deal board with lanes: container layouts, desktop and phone',
+  'pages/withWithout/withWithout.css': 'table or cards by container width',
+}
 
 /** Raw <table>, and why. Share cards are drawn as pictures: fixed sizes, nothing to scroll, their own stylesheet. */
 const OWN_TABLES = [
@@ -73,7 +65,7 @@ const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
 
 describe('new code uses the kit', () => {
   it('adds no stylesheet: use the components and Tailwind classes', () => {
-    expect(files.filter(f => f.endsWith('.css'))).toEqual(OWN_STYLES)
+    expect(files.filter(f => f.endsWith('.css'))).toEqual(Object.keys(OWN_STYLES).sort())
   })
 
   it('draws tables with Table (desktop) or DataTable / PhoneTable (phone)', () => {
