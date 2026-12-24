@@ -65,6 +65,7 @@ of the site in light and dark without extra work.
 | Table | `Table` with plain `th`/`td`, `SortHeader` for sorting | `DataTable` |
 | Label over a number | `StatTile` | `StatTile` |
 | Tinted message | `Notice` | `Notice` |
+| Content on its way | `Skeleton` and `SkeletonRows` in the content's own shape, inside `Loading` | same |
 | Loading, failed | `components/LoadingSpinner`, `components/ErrorMessage` | same |
 | What does this number mean | `components/InfoTip` | same |
 
@@ -79,5 +80,6 @@ Start from `artifact-template.html`: one file with this theme and these looks (`
 - `theme.css`: colours and shadows. `tones.css`: data colours. `ui.css`: how each desktop component looks.
 - `useClickAway`: closes your own popup on an outside press or Escape. `SearchMenu`: a searchable list of teams or players.
 - `hooks/useDateRangeFilter`: from–to fields with quick ranges and their check.
+- `components/PageSkeleton`, `mobile/PhoneSkeletons`: the main pages' placeholders, shown while a page's code and data load. Change a page's top, change its placeholder.
 - `components/minigames/MinigamePage`: the frame of every minigame.
 - One file per component. A new one is exported from `index.ts` and added to the table above.

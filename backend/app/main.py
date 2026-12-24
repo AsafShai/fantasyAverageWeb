@@ -29,6 +29,7 @@ from app.routes.box_scores import router as box_scores_router
 from app.routes.with_without import router as with_without_router
 from app.routes.adp import router as adp_router
 from app.routes.surprises import router as surprises_router
+from app.routes.client_errors import router as client_errors_router
 from dotenv import load_dotenv
 from app.config import settings
 import logging
@@ -291,6 +292,7 @@ app.include_router(box_scores_router, prefix='/api/nba', tags=['NBA Box Scores']
 app.include_router(with_without_router, prefix='/api/nba/with-without', tags=['With / Without'])
 app.include_router(adp_router, prefix='/api/adp', tags=['ADP'])
 app.include_router(surprises_router, prefix='/api/surprises', tags=['Surprises'])
+app.include_router(client_errors_router, prefix='/api/client-errors', tags=['Client Errors'])
 
 
 

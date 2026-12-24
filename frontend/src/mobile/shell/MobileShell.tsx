@@ -1,12 +1,12 @@
 /* eslint-disable react-refresh/only-export-components -- exports helpers next to components; only affects dev hot reload */
-import { useEffect, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router'
-import CommandPalette from '../../components/CommandPalette'
+import { Suspense, useEffect, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import PageFrame from '../../components/PageFrame'
+import { CommandPalette, PlayerSheet, loadPalette, loadSheet, useOpenedOnce } from '../../components/lazyOverlays'
 import { SocialLinks } from '../../components/Footer'
 import { getNavGroups, prefetchRoute, type NavGroupDef } from '../../components/navConfig'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { ensureMobileFonts } from '../fonts'
-import PlayerSheet from '../player/PlayerSheet'
 import { playerIdFromPath } from '../player/playerParam'
 import { usePlayerSheet } from '../player/usePlayerSheet'
 import { useSheetHistory } from '../../ui'
@@ -35,6 +35,8 @@ const MobileShell = ({ darkMode, setDarkMode }: MobileShellProps) => {
   const menu = useSheetHistory(MENU_SHEET_ID)
   const search = useSheetHistory(SEARCH_SHEET_ID)
   const playerSheet = usePlayerSheet()
+  const searchUsed = useOpenedOnce(search.open, loadPalette)
+  const sheetUsed = useOpenedOnce(playerSheet.playerId != null, loadSheet)
   const { labels } = useTabPrefs()
 
   useEffect(() => ensureMobileFonts(), [])
@@ -54,13 +56,13 @@ const MobileShell = ({ darkMode, setDarkMode }: MobileShellProps) => {
       </div>
 
       <main className="mr-shell-main">
-        <Outlet />
+        <PageFrame />
       </main>
 
       <MobileFooter />
       <MobileTabBar onSearch={search.show} onMenu={menu.show} />
 
-      <CommandPalette
+      {searchUsed && <Suspense fallback={null}><CommandPalette
         isOpen={search.open}
         onClose={search.hide}
         // Replace the search entry, so back from the result returns to the page
@@ -71,8 +73,8 @@ const MobileShell = ({ darkMode, setDarkMode }: MobileShellProps) => {
           if (playerId) playerSheet.open(playerId, { replace: true })
           else navigate(path, { replace: true })
         }}
-      />
-      <PlayerSheet />
+      /></Suspense>}
+      {sheetUsed && <Suspense fallback={null}><PlayerSheet /></Suspense>}
     </div>
   )
 }

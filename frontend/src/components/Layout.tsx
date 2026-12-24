@@ -1,8 +1,9 @@
-import { Outlet, Link, useLocation } from 'react-router'
-import { useState, useEffect, useRef } from 'react'
+import { Link, useLocation } from 'react-router'
+import { Suspense, useState, useEffect, useRef } from 'react'
 import Footer from './Footer'
 import { MyTeamSelect } from './MyTeamSelect'
-import CommandPalette from './CommandPalette'
+import PageFrame from './PageFrame'
+import { CommandPalette, loadPalette, useOpenedOnce } from './lazyOverlays'
 import { getNavGroups, prefetchRoute, type NavGroupDef } from './navConfig'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileShell from '../mobile/shell/MobileShell'
@@ -62,6 +63,7 @@ const MobileSearchIconButton = ({ onClick }: { onClick: () => void }) => {
 
 const Layout = () => {
   const [searchOpen, setSearchOpen] = useState(false)
+  const searchUsed = useOpenedOnce(searchOpen, loadPalette)
   const mobileRedesign = useMobileRedesign()
   const [darkMode, setDarkMode] = useState(() => {
     return localStorage.getItem('theme') === 'dark'
@@ -84,7 +86,11 @@ const Layout = () => {
 
   return (
     <>
-      <CommandPalette isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+      {searchUsed && (
+        <Suspense fallback={null}>
+          <CommandPalette isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+        </Suspense>
+      )}
       <NavShell darkMode={darkMode} setDarkMode={setDarkMode} setSearchOpen={setSearchOpen} />
     </>
   )
@@ -431,7 +437,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
       </nav>
 
       <main className="relative z-10 py-8 flex-1">
-        <Outlet />
+        <PageFrame />
       </main>
 
       <Footer />

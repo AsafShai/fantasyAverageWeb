@@ -2,13 +2,19 @@ import { defineConfig } from 'vite'
 import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { bootPlugin } from './scripts/bootPlugin.ts'
+
+// The commit a build was made from, so a crash report says which release it came from.
+const APP_VERSION = process.env.RENDER_GIT_COMMIT?.slice(0, 7) || 'local'
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    ...bootPlugin(APP_VERSION),
   ],
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   build: {
     rollupOptions: {
       output: {
