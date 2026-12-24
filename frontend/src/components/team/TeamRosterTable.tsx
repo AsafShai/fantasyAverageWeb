@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import type { TeamDetailPage } from '../../hooks/useTeamDetailPage'
-import { Checkbox, Table } from '../../ui'
+import { ariaSort, Checkbox, SortButton, Table, spokenSign } from '../../ui'
 import { injuryBadgeFor } from '../../utils/injuryBadges'
 import { rosterScheduleCellClass } from '../../utils/rosterScheduleTone'
 import { isBackToBackGameDay, weekGameCount, weekOpponent } from '../../utils/slateWindow'
@@ -18,12 +18,14 @@ const isPercentage = (key: string) => key === 'fg_percentage' || key === 'ft_per
 /** Desktop roster table of the Team page: Stats and Schedule. Daily is RosterDayView. */
 export function TeamRosterTable({ t }: { t: TeamDetailPage }) {
   return (
-    <Table size="lg" head="own" boxClassName="mr-tm-table-wrap" className="border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-line-card [&_td]:border-line-card">
+    <Table aria-label="Roster" size="lg" head="own" boxClassName="mr-tm-table-wrap" className="border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-line-card [&_td]:border-line-card">
       <thead className="sticky top-0 z-20 bg-sunken">
         <tr>
           {t.columns.map((column) => (
             <th
+              scope="col"
               key={column.key}
+              aria-sort={column.sortable !== false ? ariaSort(t.sortBy === column.key ? t.sortOrder : null) : undefined}
               onClick={column.sortable !== false ? () => t.handleSort(column.key) : undefined}
               className={`text-${column.align} text-xs font-medium text-muted uppercase tracking-wider ${
                 column.sortable !== false ? 'cursor-pointer hover:bg-sunken-2' : ''
@@ -40,6 +42,7 @@ export function TeamRosterTable({ t }: { t: TeamDetailPage }) {
                     checked={t.allIncluded}
                     onChange={t.toggleAllPlayers}
                     className="mr-tm-check"
+                    aria-label="Include all players"
                     title="Toggle all players"
                   />
                 </div>
@@ -53,11 +56,15 @@ export function TeamRosterTable({ t }: { t: TeamDetailPage }) {
                 </button>
               ) : (
                 <div className={`flex items-center ${column.align === 'right' ? 'justify-end' : column.align === 'center' ? 'justify-center' : ''}`}>
-                  {column.label}
-                  {t.sortBy === column.key && (
-                    <span className="ml-1">
-                      {t.sortOrder === 'asc' ? '↑' : '↓'}
-                    </span>
+                  {column.sortable === false ? column.label : (
+                    <SortButton dir={t.sortBy === column.key ? t.sortOrder : null} aria-label={spokenSign(column.label)} className="flex items-center">
+                      {column.label}
+                      {t.sortBy === column.key && (
+                        <span aria-hidden="true" className="ml-1">
+                          {t.sortOrder === 'asc' ? '↑' : '↓'}
+                        </span>
+                      )}
+                    </SortButton>
                   )}
                 </div>
               )}
@@ -81,16 +88,17 @@ export function TeamRosterTable({ t }: { t: TeamDetailPage }) {
                     disabled={noData}
                     onChange={() => t.togglePlayerInclusion(player.player_name)}
                     className="mr-tm-check"
+                    aria-label={`Include ${player.player_name}`}
                     title={noData ? 'Excluded from average — no data for this range' : undefined}
                   />
                 </td>
                 )}
-                <td className={`${nameCellWrapClass(player.player_name)} font-medium text-ink sticky left-0 z-10 border-r border-line-card bg-surface`}>
+                <th scope="row" className={`${nameCellWrapClass(player.player_name)} font-medium text-ink sticky left-0 z-10 border-r border-line-card bg-surface`}>
                   <span className="inline-flex items-center gap-2">
                     <PlayerHeadshot playerId={player.player_id} />
                     <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
                   </span>
-                </td>
+                </th>
                 {!t.showSchedule && (
                   <td className="whitespace-nowrap align-top text-ink-4">
                     <InjuryBadge info={injuryBadgeFor(t.injuryBadges, player.player_name)} />

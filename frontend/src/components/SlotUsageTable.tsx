@@ -183,7 +183,7 @@ export default function SlotUsageTable({
         </div>
       )}
 
-      <Table size="own" head="own" box={false} className="w-full">
+      <Table aria-label="Lineup slot use" size="own" head="own" box={false} className="w-full">
         <thead>
           <tr className="border-b border-line">
             <th scope="col" className="pb-1.5 text-left text-3xs font-bold uppercase tracking-wider text-faint">

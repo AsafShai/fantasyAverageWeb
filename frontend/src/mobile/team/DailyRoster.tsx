@@ -254,7 +254,7 @@ export function DailyRoster(p: MobileTeamDetailProps) {
             {onlyPlayed && day.players.length > 0 ? 'No players logged a game this day.' : 'No roster for this day.'}
           </span>
         ) : (
-          <PhoneTable data-testid="roster-day-table" boxClassName="mr-noscroll" box={{ role: 'region', 'aria-label': 'Roster for the day', tabIndex: 0 }}>
+          <PhoneTable aria-label="Roster for the day" data-testid="roster-day-table" boxClassName="mr-noscroll" box={{ role: 'region', 'aria-label': 'Roster for the day', tabIndex: 0 }}>
             <thead>
               <tr>
                 <Th label="SLOT" className="mr-l" />

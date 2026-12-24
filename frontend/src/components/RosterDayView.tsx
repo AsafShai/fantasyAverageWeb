@@ -90,7 +90,7 @@ export function RosterDayContent({
           <td className="whitespace-nowrap text-faint">
             <SlotPill slot={player.lineup_slot} activeTitle="Lineup slot at lock" />
           </td>
-          <td className={`${nameCellWrapClass(player.player_name)} font-medium text-ink sticky left-0 z-10 border-r border-line-card ${stickyBg}`}>
+          <th scope="row" className={`${nameCellWrapClass(player.player_name)} font-medium text-ink sticky left-0 z-10 border-r border-line-card ${stickyBg}`}>
             <span className="inline-flex items-center gap-2 align-middle">
               <PlayerHeadshot playerId={player.player_id} />
               <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
@@ -105,7 +105,7 @@ export function RosterDayContent({
                 )}
               </span>
             )}
-          </td>
+          </th>
           {day.is_today && (
             <td className="whitespace-nowrap align-top">
               <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} />
@@ -218,27 +218,27 @@ export function RosterDayContent({
             </div>
           )}
         </div>
-        <Table size="roomy" head="own" data-testid="roster-day-table" boxClassName="mr-tm-daily hidden sm:block mq-scroll-container" className="border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-line-card [&_td]:border-line-card">
+        <Table aria-label="Roster of the day" size="roomy" head="own" data-testid="roster-day-table" boxClassName="mr-tm-daily hidden sm:block mq-scroll-container" className="border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-line-card [&_td]:border-line-card">
           <thead className="sticky top-0 z-20 bg-sunken">
             <tr>
-              <th className={`${TH} text-left`}>Slot</th>
-              <th className={`${TH} sticky left-0 z-10 border-r border-line-card bg-sunken text-left`}>
+              <th scope="col" className={`${TH} text-left`}>Slot</th>
+              <th scope="col" className={`${TH} sticky left-0 z-10 border-r border-line-card bg-sunken text-left`}>
                 Player
               </th>
               {day.is_today && (
-                <th className={`${TH} text-left`}>Status</th>
+                <th scope="col" className={`${TH} text-left`}>Status</th>
               )}
               {day.is_today && (
-                <th className={`${TH} text-left`}>Matchup</th>
+                <th scope="col" className={`${TH} text-left`}>Matchup</th>
               )}
               {INFO_COLUMNS.map(column => (
-                <th key={column.key} className={`${TH} text-${column.align}`}>
+                <th scope="col" key={column.key} className={`${TH} text-${column.align}`}>
                   {column.label}
                 </th>
               ))}
               {showStatColumns &&
                 STAT_HEADER_COLUMNS.map(column => (
-                  <th key={column.label} className={`${TH} text-${column.align}`}>
+                  <th scope="col" key={column.label} className={`${TH} text-${column.align}`}>
                     {column.label}
                   </th>
                 ))}
