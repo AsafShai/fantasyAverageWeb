@@ -123,7 +123,7 @@ const AdpTableRow = memo(function AdpTableRow({
   return (
     <tr className="border-b border-line-soft hover:bg-sunken">
       <td className="text-right text-muted">{listRank}</td>
-      <td className="sticky left-0 z-10 bg-surface">
+      <th scope="row" className="sticky left-0 z-10 bg-surface">
         <PlayerIdentityCell
           name={player.name}
           playerId={player.espn_id}
@@ -131,7 +131,7 @@ const AdpTableRow = memo(function AdpTableRow({
           teamAbbr={player.team_abbr}
           positions={player.positions}
         />
-      </td>
+      </th>
       {sites.map((site) => {
         const value = siteValue(player, site, metric)
         return (
@@ -386,6 +386,7 @@ export default function AdpPage() {
         <BlendWeightsPanel sites={visibleSites} weights={weights} />
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
           <TextInput
+aria-label="Search player"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search player…"
@@ -393,6 +394,7 @@ export default function AdpPage() {
           />
           <div className="flex flex-wrap items-center gap-2">
             <Select
+              aria-label="NBA team"
               value={teamFilter}
               onChange={(e) => setTeamFilter(e.target.value)}
               className="py-2 text-base sm:py-1.5 sm:text-sm"
@@ -456,6 +458,7 @@ export default function AdpPage() {
           <div className="flex items-center gap-1.5 px-3 py-2 bg-sunken border-b border-line text-2xs font-medium uppercase tracking-wider text-muted">
             <button
               type="button"
+              aria-label="Reverse the order"
               className="w-8 shrink-0 text-right"
               title={sortDir === 'asc' ? 'Reverse current sort' : 'Restore current sort'}
               onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')}
@@ -485,17 +488,20 @@ export default function AdpPage() {
           {/* Changing page scrolls the list top into view, so the pager has to exist up here
               too -- otherwise every click leaves the controls off-screen below the fold. */}
           {listPager('border-b border-line')}
-          <Table size="xl" tall>
+          <Table aria-label={metric === 'adp' ? 'Players by draft position' : 'Player rankings'} size="xl" tall>
           <thead>
             <tr>
               <th
+                scope="col"
                 className="text-right w-12 cursor-pointer select-none whitespace-nowrap"
                 title={sortDir === 'asc' ? 'Reverse current sort' : 'Restore current sort'}
                 onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')}
               >
-                #{sortDir === 'asc' ? <span className="ml-1">↑</span> : <span className="ml-1">↓</span>}
+                <button type="button" aria-label="Reverse the order" className="ui-sort-text">
+                  #{sortDir === 'asc' ? <span className="ml-1">↑</span> : <span className="ml-1">↓</span>}
+                </button>
               </th>
-              <th className="sticky left-0 z-10 bg-sunken">Player</th>
+              <th scope="col" className="sticky left-0 z-10 bg-sunken">Player</th>
               {visibleSites.map((site) => (
                 <SortHeader
                   key={site}

@@ -35,7 +35,7 @@ import { usePagedList } from '../../../hooks/usePagedList'
 import { useAdpDetails } from '../useAdpDetails'
 import { useDebounce } from '../../../hooks/useDebounce'
 import { pingEspnHelper, sendEspnRankings, toEspnRankingsPayload } from '../../../utils/espnRankingsBridge'
-import { useClickAway } from '../../../ui'
+import { useClickAway, useOpenFocus } from '../../../ui'
 
 /** The pre-draft board: order, undo, saving, filters, paging, drag and drop, import and export. */
 export function usePreDraftRankings() {
@@ -119,6 +119,8 @@ export function usePreDraftRankings() {
 
   useClickAway(resetMenuRef, () => setResetOpen(false), { open: resetOpen })
   useClickAway(moreMenuRef, () => setMoreOpen(false), { open: moreOpen })
+  useOpenFocus(resetMenuRef, resetOpen)
+  useOpenFocus(moreMenuRef, moreOpen)
 
   const commit = useCallback(
     (next: DraftRankingsState) => {

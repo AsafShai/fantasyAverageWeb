@@ -250,7 +250,7 @@ export function MockProjectedStandings({
         </p>
       ) : null}
 
-      <Table size="own" head="own" className="min-w-0 text-sm border-separate border-spacing-0" boxClassName="min-h-0 flex-1 overflow-auto overscroll-x-contain">
+      <Table aria-label="Projected standings" size="own" head="own" className="min-w-0 text-sm border-separate border-spacing-0" boxClassName="min-h-0 flex-1 overflow-auto overscroll-x-contain">
         <thead className="bg-sunken text-3xs uppercase text-muted sticky top-0 z-40">
           <tr>
             <SortHeader

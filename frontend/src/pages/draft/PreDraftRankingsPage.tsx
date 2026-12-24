@@ -13,7 +13,7 @@ SITE_LABEL,
 LAST_YEAR_COLS
 } from '../../utils/adp'
 import { SortableRankRow, RankRowBody, RankRowFooter } from './preDraft/RankRow'
-import { Heading, Card, TextInput, Select, Toggle, Checkbox, Button, MenuItem, Dialog } from '../../ui'
+import { Heading, Card, TextInput, Select, Toggle, Checkbox, Button, MenuItem, Dialog, arrowKeys } from '../../ui'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { getErrorMessage } from '../../utils/errorMessage'
@@ -26,6 +26,8 @@ import { usePreDraftRankings } from './preDraft/usePreDraftRankings'
 
 const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const
 const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 })
+
+const MENU_KEYS = arrowKeys({ items: '[role="menuitem"]' })
 
 export default function PreDraftRankingsPage() {
   const {
@@ -72,6 +74,7 @@ export default function PreDraftRankingsPage() {
       <Card look="raised" className="p-3 sm:p-4 mb-4 space-y-3">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
           <TextInput
+aria-label="Search player"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search player…"
@@ -79,6 +82,7 @@ export default function PreDraftRankingsPage() {
           />
           <div className="flex flex-wrap items-center gap-2">
             <Select
+              aria-label="NBA team"
               value={teamFilter}
               onChange={(e) => setTeamFilter(e.target.value)}
               className="py-2 text-base sm:py-1.5 sm:text-sm"
@@ -173,11 +177,12 @@ export default function PreDraftRankingsPage() {
                 aria-expanded={resetOpen}
                 aria-haspopup="menu"
               >
-                Reset ▾
+                Reset <span aria-hidden="true">▾</span>
               </Button>
               {resetOpen && (
                 <div
                   role="menu"
+                  onKeyDown={MENU_KEYS}
                   className="absolute left-0 mt-1 z-20 min-w-[13rem] rounded-md border border-line bg-surface shadow-lg py-1"
                 >
                   <MenuItem role="menuitem" disabled={!dirty} onClick={restoreSaved} className="py-2.5 text-ink-3 sm:py-2 sm:text-xs">
@@ -224,6 +229,7 @@ export default function PreDraftRankingsPage() {
             {moreOpen && (
               <div
                 role="menu"
+                  onKeyDown={MENU_KEYS}
                 className="absolute right-0 mt-1 z-20 min-w-[13rem] rounded-md border border-line bg-surface shadow-lg py-1"
               >
                 <MenuItem
@@ -292,6 +298,7 @@ export default function PreDraftRankingsPage() {
           </div>
           <input
             ref={fileRef}
+            aria-label="Import CSV"
             type="file"
             accept=".csv,text/csv"
             className="hidden"

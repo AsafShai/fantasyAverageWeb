@@ -1,11 +1,11 @@
-import { memo } from 'react'
+import { memo, useCallback } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { LastYearStats, AdpPlayer, AdpMetric } from '../../../types/api'
 import { LAST_YEAR_COLS, formatLastYearStat, blendRankValue, BLEND_LABEL, formatAdp, blendValue } from '../../../utils/adp'
 import FooterStat from '../../../components/draft/FooterStat'
 import PlayerIdentityCell from '../../../components/draft/PlayerIdentityCell'
-import { Button } from '../../../ui'
+import { Button, RowButton } from '../../../ui'
 
 /** One player of the pre-draft rankings, as a sortable row. */
 
@@ -84,19 +84,22 @@ export const RankRowBody = memo(function RankRowBody({
   lastRank,
   stats,
   metric,
+  onOpen,
 }: {
   player: AdpPlayer
   rank: number
   lastRank: number | null
   stats?: LastYearStats | null
   metric: AdpMetric
+  /** The keyboard's way to what a press on the row does. */
+  onOpen?: () => void
 }) {
   const other: AdpMetric = metric === 'adp' ? 'rank' : 'adp'
   return (
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-2 sm:gap-3">
         <div className="w-6 lg:w-10 shrink-0 text-right tabular-nums text-sm font-semibold text-ink-3">
-          {rank}
+          {onOpen ? <RowButton aria-label={`${rank}, ${player.name}, select`} onClick={onOpen}>{rank}</RowButton> : rank}
         </div>
         <div className="min-w-0 flex-1">
           <PlayerIdentityCell
@@ -162,6 +165,7 @@ export const SortableRankRow = memo(function SortableRankRow({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: player.id,
   })
+  const select = useCallback(() => onSelect(player.id), [onSelect, player.id])
   const style = {
     transform: CSS.Translate.toString(transform),
     transition: isDragging ? undefined : transition,
@@ -170,7 +174,7 @@ export const SortableRankRow = memo(function SortableRankRow({
     <div
       ref={setNodeRef}
       style={style}
-      onClick={() => onSelect(player.id)}
+      onClick={select}
       className={`flex flex-col gap-0 px-3 py-2.5 sm:py-2 border-b border-line-soft select-none ${
         isDragging ? 'opacity-30' : ''
       } ${
@@ -197,9 +201,10 @@ export const SortableRankRow = memo(function SortableRankRow({
             <circle cx="11" cy="13" r="1.4" />
           </svg>
         </Button>
-        <RankRowBody player={player} rank={rank} lastRank={lastRank} stats={stats} metric={metric} />
+        <RankRowBody player={player} rank={rank} lastRank={lastRank} stats={stats} metric={metric} onOpen={select} />
         <Button
           size="xs"
+          aria-label={`Move ${player.name} to a rank`}
           onClick={(e) => {
             e.stopPropagation()
             onMoveTo(player.id)

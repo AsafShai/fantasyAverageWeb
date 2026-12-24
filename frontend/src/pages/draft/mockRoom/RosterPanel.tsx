@@ -43,6 +43,7 @@ export function RosterPanel({
       <div className="px-3 py-2 border-b border-line">
         <label className="text-3xs uppercase tracking-wide text-muted font-semibold">Roster</label>
         <Select
+          aria-label="Roster of"
           value={viewTeam}
           onChange={(e) => setViewTeam(Number(e.target.value))}
           className={`text-base mt-1 w-full ${largeHit ? 'text-base min-h-11' : 'text-sm'}`}
@@ -76,13 +77,13 @@ export function RosterPanel({
           })}
         </div>
       </div>
-      <Table size="own" head="own" box={false} className="w-full text-sm">
+      <Table aria-label="Roster" size="own" head="own" box={false} className="w-full text-sm">
         <thead>
           <tr className="text-3xs uppercase text-faint">
-            <th className="text-left px-3 py-1 font-semibold">Slot</th>
-            <th className="text-left px-1 py-1 font-semibold">Player</th>
-            <th className="text-left px-2 py-1 font-semibold">Pos</th>
-            <th className="w-7 p-0" />
+            <th scope="col" className="text-left px-3 py-1 font-semibold">Slot</th>
+            <th scope="col" className="text-left px-1 py-1 font-semibold">Player</th>
+            <th scope="col" className="text-left px-2 py-1 font-semibold">Pos</th>
+            <th scope="col" className="w-7 p-0"><span className="sr-only">Move</span></th>
           </tr>
         </thead>
         <tbody>
