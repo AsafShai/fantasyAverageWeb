@@ -6,13 +6,6 @@ of the site in light and dark without extra work.
 - See everything: `npm run dev`, then `/kit.html` (desktop) and `/mobile-kit.html` (phone).
 - Import from `src/ui`: `import { Button, Card, Heading } from '../ui'`.
 
-## A new page
-
-1. Desktop: copy `kit/ExamplePage.tsx` (title, filter, loading and error, card, search, sorted table). It is shown at the end of `/kit.html`.
-2. Phone: build it under `.mr-root` from the phone column of the table below; `/mobile-kit.html` shows the parts.
-3. Need a look the kit lacks? Add it to `src/ui` and to `kit/Kit.tsx`, then use it. Do not write it in the page.
-4. `npm run lint` and `npm test` name what to use instead when something is off.
-
 ## Rules
 
 1. **Colours have names.** `src/ui/theme.css` lists them with their light and dark value.
@@ -27,7 +20,6 @@ of the site in light and dark without extra work.
    A page's own CSS file has no raw colours: a test checks it.
 5. **Phone and desktop look different on purpose.** Phone pages live under `.mr-root` and use
    `src/mobile/tokens.css` (`--mr-*`). Do not bring that look to desktop.
-
 6. **Text sizes have names too**: `text-base`, `text-sm` (14px), `text-compact` (13px), `text-xs` (12px), `text-2xs` (11px),
    `text-3xs` (10px), `text-4xs` (9px), `text-5xs` (8px).
 7. **No new stylesheet and no raw `<table>`** in a page. `__tests__/newCode.test.ts` lists the old ones; the list only gets shorter.

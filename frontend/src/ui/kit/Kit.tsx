@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Card, Checkbox, Dialog, Heading, MenuItem, Notice, Popover, SearchInput, Select, SelectButton, SortHeader, StatTile, SwitchTrack, Table, TextInput, Toggle, Tray } from '..'
-import ExamplePage from './ExamplePage'
 
 const COLOURS: Record<string, string[]> = {
   Text: ['ink', 'ink-2', 'ink-3', 'ink-4', 'muted', 'faint', 'ghost', 'link', 'link-strong'],
@@ -12,7 +11,6 @@ const COLOURS: Record<string, string[]> = {
   Chips: ['chip-blue', 'chip-green', 'chip-emerald', 'chip-yellow', 'chip-amber', 'chip-orange', 'chip-red', 'chip-rose', 'chip-indigo'],
 }
 const SMALL_TEXT = ['text-sm', 'text-compact', 'text-xs', 'text-2xs', 'text-3xs', 'text-4xs', 'text-5xs']
-const EXAMPLE = [{ id: 1, team: 'Team Ash', points: 71, change: 3 }, { id: 2, team: 'Team Birch', points: 64.5, change: -2 }]
 const TEAMS = [['Team Ash', 71], ['Team Birch', 64.5], ['Team Cedar', 58]] as const
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
@@ -146,9 +144,6 @@ export default function Kit() {
           <Notice tone="info">Extra context.</Notice>
           <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Open dialog</Button>
         </Block>
-
-        <Heading as="h2" size="section">A page to copy (ExamplePage.tsx)</Heading>
-        <ExamplePage data={EXAMPLE} isLoading={false} />
       </div>
       {open && (
         <Dialog labelledBy="kit-dialog" onClose={() => setOpen(false)}>
