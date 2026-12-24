@@ -1,17 +1,4 @@
-.inj-team-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.inj-team-filter-menu {
-  width: max-content;
-  min-width: 100%;
-}
-
-.inj-row-dividers > :not(:last-child) { border-bottom: 1px solid var(--ui-line-soft); }
-
+/* An injury that just changed flashes: tinted on arrival, fading back to its own background. */
 .inj-arrival-row {
   --inj-arrival-accent: var(--ui-link);
   transition: background-color 650ms ease-out;

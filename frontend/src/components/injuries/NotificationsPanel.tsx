@@ -1,6 +1,5 @@
 import type { StoredNotification } from '../../types/injury';
 import { fmtTimestamp, formatNotification as formatMessage, notificationIcon as typeIcon } from './injuryFormat';
-import './injuryVisuals.css';
 import { Card, Heading } from '../../ui'
 
 interface Props {
@@ -25,7 +24,7 @@ export default function NotificationsPanel({ notifications }: Props) {
             No notifications yet
           </div>
         ) : (
-          <ul className="inj-row-dividers">
+          <ul className="divide-y divide-line-soft">
             {notifications.map(n => (
               <li key={n.id} className="px-3 py-3 hover:bg-sunken transition-colors">
                 <div className="flex gap-2 items-start">

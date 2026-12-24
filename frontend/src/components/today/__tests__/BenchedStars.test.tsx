@@ -51,7 +51,7 @@ describe.each([['desktop', false], ['phone', true]])('Benched stars (%s)', (_, i
     expect(steph).toHaveTextContent(isMobile ? 'Q' : 'Questionable')
     // Only the rank that earned the spot is marked.
     const bones = within(card()).getByRole('link', { name: 'Bones' }).closest('li')!
-    expect([...bones.querySelectorAll('.bs-hit')].map(e => e.textContent)).toEqual(['#47'])
+    expect([...bones.querySelectorAll('b.text-link-strong')].map(e => e.textContent)).toEqual(['#47'])
   })
 
   it('filters by rank, period and fantasy team', async () => {

@@ -4,7 +4,7 @@ import { useSectionOpen } from '../hooks/useSectionOpen'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import type { PlayerGameLogGame } from '../types/api'
-import { ZValue, FantasyTeamTag } from './boxScores/BoxScorePanel'
+import { ZValue, FantasyTeamTag } from './boxScores/panel/playerMarks'
 import { GameLogZ } from './boxScores/ZScoreBreakdown'
 import {
   COUNT_COLS,

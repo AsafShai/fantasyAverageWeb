@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { useInjuryTeamAbbr } from './injuryVisualHooks';
 import { InjuryTeamLogo } from './injuryVisuals';
-import './injuryVisuals.css';
 import { SelectButton, TextInput, useClickAway, Checkbox } from '../../ui'
 
 interface Filters {
@@ -69,7 +68,7 @@ function MultiSelectDropdown({
         onClick={() => !disabled && setOpen(o => !o)}
         className={`gap-2 rounded-md px-3 py-2 ${selected.length > 0 ? 'text-link-strong' : 'text-ink-4'} ${isTeamPicker ? 'whitespace-nowrap' : ''}`}
       >
-        <span className={optionLogo ? 'inj-team-row' : undefined}>
+        <span className={optionLogo ? 'inline-flex min-w-0 items-center gap-2' : undefined}>
           {selected.length === 1 && optionLogo ? (
             <>
               <InjuryTeamLogo abbr={optionLogo(selected[0])} />
@@ -95,7 +94,7 @@ function MultiSelectDropdown({
       {open && !disabled && (
         <div
           className={`absolute z-20 mt-1 left-0 bg-surface border border-line rounded-md shadow-lg max-h-60 overflow-y-auto ${
-            isTeamPicker ? 'inj-team-filter-menu' : 'w-48'
+            isTeamPicker ? 'w-max min-w-full' : 'w-48'
           }`}
         >
           {options.length === 0 && emptyMessage ? (
@@ -111,7 +110,7 @@ function MultiSelectDropdown({
                 onChange={() => toggle(opt)}
                 className="accent-focus"
               />
-              <span className={optionLogo ? 'inj-team-row' : undefined}>
+              <span className={optionLogo ? 'inline-flex min-w-0 items-center gap-2' : undefined}>
                 {optionLogo ? <InjuryTeamLogo abbr={optionLogo(opt)} /> : null}
                 <span className={isTeamPicker ? 'whitespace-nowrap' : 'truncate'}>{opt}</span>
               </span>

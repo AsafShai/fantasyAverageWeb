@@ -1,7 +1,7 @@
 import PlayerNameLink from '../PlayerNameLink'
 import InjuryBadge from '../InjuryBadge'
 import { badgeFromStatus } from '../../utils/injuryBadges'
-import { SlotPill as DesktopSlotPill } from '../RosterDayView'
+import { SlotPill as DesktopSlotPill } from '../rosterDay/rosterDayCells'
 import { InjuryMark } from '../../ui'
 import type { HintPlayerLine, HintPlayerRanks } from '../../utils/teamHints/types'
 

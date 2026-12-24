@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useId, useMemo, useState, type MouseEvent } from 'react'
 import PlayerNameLink from '../PlayerNameLink'
 import { usePhoneViewport } from '../../mobile/flag'
 import { useGetRankingsQuery } from '../../store/api/fantasyApi'
@@ -18,7 +18,6 @@ import {
   type NightTeam,
   type NightTeamStat,
 } from './fantasyNight'
-import './nightComparison.css'
 import { Heading, Tray, Toggle } from '../../ui'
 import { CELL_CLASS, NIGHT_TONE_CLASS } from './night.tones'
 import { ZBar } from '../ZBar'
@@ -292,11 +291,11 @@ function StarterStatGrid({ team, view, comparison }: { team: NightTeam; view: Sl
         return (
           <div
             key={stat.category}
-            className={`flex min-w-0 flex-col items-center rounded-md px-0.5 py-1 text-center ${compared ? 'night-season-stat' : tone.wash}`}
+            className={`flex min-w-0 flex-col items-center rounded-md px-0.5 py-1 text-center ${compared ? 'bg-sunken-2' : tone.wash}`}
             data-testid="night-starter-stat"
             data-comparison={heat?.direction}
             data-heat={heat ? (favorable ? 'good' : 'poor') : undefined}
-            style={heat ? { '--night-heat': `${6 + 26 * heat.strength}%` } as CSSProperties : undefined}
+            style={heat ? { backgroundColor: `color-mix(in srgb, var(${favorable ? '--ui-good-solid' : '--ui-bad-solid'}) ${6 + 26 * heat.strength}%, var(--ui-sunken-2))` } : undefined}
           >
             <dt className="text-2xs leading-4 font-semibold text-ink-4">{stat.label}</dt>
             <dd className="text-sm leading-5 font-bold tabular-nums text-ink">
