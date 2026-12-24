@@ -32,7 +32,7 @@ export default function MobileSchedule({ data, grain, onGrain, columns, valueFor
   const currentColumn = scheduleGrainColumnKey(grain, easternToday())
   const isNowColumn = (column: string) => column === currentColumn
   return (
-    <div className="mr-root mr-nba" data-testid="mobile-schedule">
+    <div className="mr-root mr-page" data-testid="mobile-schedule">
       <div className="mr-nba-head">
         <h1 className="mr-page-title mr-gradient-text">Season schedule</h1>
         <p className="mr-nba-lede">A full-season NBA schedule through a fantasy lens: density, rest, back-to-backs, and where each team’s games land by month.</p>

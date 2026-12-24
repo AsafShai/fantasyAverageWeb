@@ -6,7 +6,7 @@ import type { PlayerGameLogGame } from '../../types/api'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { getErrorMessage } from '../../utils/errorMessage'
-import { ZValue, FantasyTeamTag } from '../../components/boxScores/BoxScorePanel'
+import { ZValue, FantasyTeamTag } from '../../components/boxScores/panel/playerMarks'
 import { GameLogZ } from '../../components/boxScores/ZScoreBreakdown'
 import {
   COUNT_COLS,

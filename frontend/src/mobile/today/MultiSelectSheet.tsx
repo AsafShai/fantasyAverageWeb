@@ -2,7 +2,6 @@ import { BottomSheet } from '../../ui/BottomSheet'
 import { Checkbox } from '../../ui'
 import { useSheetHistory } from '../../ui/useSheetHistory'
 import { InjuryTeamLogo } from '../../components/injuries/injuryVisuals'
-import '../../components/injuries/injuryVisuals.css'
 
 interface MultiSelectSheetProps {
   /** Plural noun: "teams", "categories". */
@@ -34,13 +33,13 @@ export function MultiSelectSheet({ label, title, options, selected, onChange, id
     <>
       <button
         type="button"
-        className={`mr-select ${selected.length ? 'mr-today-sel-on' : ''}`.trim()}
+        className={`mr-select ${selected.length ? 'border-mr-primary! text-mr-primary!' : ''}`.trim()}
         aria-haspopup="dialog"
         aria-expanded={sheet.open}
         aria-label={`Filter ${label}: ${buttonLabel}`}
         onClick={sheet.show}
       >
-        <span className={`mr-select-label${optionLogo && selected.length === 1 ? ' inj-team-row' : ''}`.trim()}>
+        <span className={`mr-select-label${optionLogo && selected.length === 1 ? ' inline-flex min-w-0 items-center gap-2' : ''}`.trim()}>
           {optionLogo && selected.length === 1 ? (
             <>
               <InjuryTeamLogo abbr={optionLogo(selected[0])} />
@@ -57,7 +56,7 @@ export function MultiSelectSheet({ label, title, options, selected, onChange, id
         onClose={sheet.hide}
         title={title}
         action={
-          <span className="mr-today-sheet-actions">
+          <span className="inline-flex gap-3.5">
             {selected.length > 0 && (
               <button type="button" className="mr-link" onClick={() => onChange([])}>
                 Clear
@@ -71,9 +70,9 @@ export function MultiSelectSheet({ label, title, options, selected, onChange, id
       >
         <div role="group" aria-label={title}>
           {options.map((o) => (
-            <label key={o} className="mr-opt mr-today-check">
-              <Checkbox checked={selected.includes(o)} onChange={() => toggle(o)} />
-              <span className={optionLogo ? 'inj-team-row' : undefined}>
+            <label key={o} className="mr-opt flex! items-center gap-2.5">
+              <Checkbox className="size-4.5 accent-mr-primary" checked={selected.includes(o)} onChange={() => toggle(o)} />
+              <span className={optionLogo ? 'inline-flex min-w-0 items-center gap-2' : undefined}>
                 {optionLogo ? <InjuryTeamLogo abbr={optionLogo(o)} /> : null}
                 <span>{o}</span>
               </span>

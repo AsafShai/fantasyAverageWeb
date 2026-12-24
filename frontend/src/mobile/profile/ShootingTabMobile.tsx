@@ -36,14 +36,14 @@ export function ShootingTabMobileContent({ data, baselineSeasons, onBaselineChan
             <div className="flex justify-end"><ShootingShareButton playerId={String(data.player_id)} data={data} baselineSeasons={baselineSeasons} refreshing={refreshing} sheet /></div>
             {!p.season && p.range && p.range !== p.title && <p className="mr-meta m-0">{p.range}</p>}
             {line && <p className="m-0 text-[15px] font-bold">{line}</p>}
-            {layer?.quality[1]?.xefg != null && <div className="mr-pp-tiles mr-c2"><QualitySummary layer={layer} chipClassName="mr-pp-tile" /></div>}
+            {layer?.quality[1]?.xefg != null && <div className="mr-tiles mr-c2"><QualitySummary layer={layer} chipClassName="mr-tile" /></div>}
             {note && <p className="mr-meta m-0">{note}</p>}
             <FilterGroup label="Baseline">
               <Segmented size="sm" label="Baseline" value={String(baselineSeasons)} onChange={v => onBaselineChange(Number(v))}
                 options={BASELINE_OPTIONS.map(([n, label]) => ({ value: String(n), label }))} />
             </FilterGroup>
             <div className="flex flex-col gap-1.5">
-              {data.stats.map(s => <BreakdownTile key={s.stat} line={s} baselineSeasons={baselineSeasons} className="mr-pp-tile" />)}
+              {data.stats.map(s => <BreakdownTile key={s.stat} line={s} baselineSeasons={baselineSeasons} className="mr-tile" />)}
             </div>
             <RangeLegend now={p.legend} tip={<InfoTip title="Baseline and normal range" body={normalRangeTip(p)} />} />
           </>

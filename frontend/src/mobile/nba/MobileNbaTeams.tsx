@@ -41,7 +41,7 @@ export default function MobileNbaTeams({ teams, isLoading, error, selectedTeamId
   )
 
   return (
-    <div className="mr-root mr-nba" data-testid="mobile-nba-teams">
+    <div className="mr-root mr-page" data-testid="mobile-nba-teams">
       <div className="mr-nba-head">
         <h1 className="mr-page-title mr-gradient-text">NBA Teams</h1>
         <p className="mr-nba-lede">Select a team to explore its depth chart and schedule</p>
@@ -171,9 +171,9 @@ function DepthChartCard({ teamId }: { teamId: string }) {
 function Kpi({ label, value, metric }: { label: string; value: number | string; metric?: keyof typeof METRIC_GLOSSARY }) {
   const info = metric ? METRIC_GLOSSARY[metric] : null
   return (
-    <div className="mr-nba-tile">
-      <span className="mr-nba-tile-label">{label}{info && <InfoTip title={info.title} body={info.body} />}</span>
-      <span className="mr-nba-tile-value">{value}</span>
+    <div className="mr-tile">
+      <span className="mr-tile-k inline-flex items-start gap-0.5 leading-tight">{label}{info && <InfoTip title={info.title} body={info.body} />}</span>
+      <span className="mr-tile-v text-xl/normal!">{value}</span>
     </div>
   )
 }
@@ -230,7 +230,7 @@ function TeamScheduleBody({ team }: { team: ScheduleTeam }) {
           <b>{team.total_games} games are published.</b> Two Cup knockout slots are held for mid-December and will be added when scheduled.
         </div>
       )}
-      <div className="mr-nba-tiles">
+      <div className="mr-tiles mr-c3">
         {s.kpis.filter(kpi => !kpi.desktopOnly).map(({ label, value, metric }) => <Kpi key={label} label={label} value={value} metric={metric} />)}
       </div>
       {s.resultsFailed && view !== 'upcoming' && <p className="mr-meta">Scores could not be loaded; box score links still work.</p>}

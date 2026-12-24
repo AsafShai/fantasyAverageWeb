@@ -5,7 +5,6 @@ import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import type { PlayerMatchup, ProjectionStats } from '../../types/api'
 import { coherentInts } from '../../utils/coherentRound'
 import { ActiveFilterChips, PhoneButton, PhoneCard, Chip, ChipRow, FilterGroup, FilterSearchRow, FiltersSheet, MinutesStepper, SelectSheet, StatusPill, useSheetHistory, type ActiveFilter, Checkbox } from '../../ui'
-import './projections.css'
 
 export interface MobileProjectionsProps {
   isLoading: boolean
@@ -91,7 +90,7 @@ export default function MobileProjections(p: MobileProjectionsProps) {
   ]
 
   return (
-    <div className="mr-root mr-page mr-proj">
+    <div className="mr-root mr-page">
       <div>
         <h1 className="mr-h1">Projections</h1>
         <p className="mr-meta">
@@ -111,8 +110,8 @@ export default function MobileProjections(p: MobileProjectionsProps) {
           onChange={(v) => p.setSlateDate(v.startsWith('past:') ? v.slice(5) : v)}
         />
       </div>
-      <label className="mr-pj-check">
-        <Checkbox checked={p.integerMode} onChange={(e) => p.setIntegerMode(e.target.checked)} />
+      <label className="inline-flex min-h-8 items-center gap-2 text-sm/normal text-mr-text-2">
+        <Checkbox className="size-4.5 accent-(--mr-primary-2)" checked={p.integerMode} onChange={(e) => p.setIntegerMode(e.target.checked)} />
         Integer projections
       </label>
 
@@ -127,11 +126,11 @@ export default function MobileProjections(p: MobileProjectionsProps) {
       <ActiveFilterChips active={active} idle={['All NBA Teams', 'All Fantasy Teams']} onOpen={sheet.show} />
 
       <div className="mr-frow">
-        <span className="mr-meta mr-pj-grow" aria-live="polite">{p.matchups.length} players</span>
+        <span className="mr-meta flex-1" aria-live="polite">{p.matchups.length} players</span>
         <PhoneButton size="sm" onClick={() => setResetKey((k) => k + 1)}>↺ Reset to default minutes</PhoneButton>
       </div>
 
-      <div className="mr-frow mr-pj-sort">
+      <div className="mr-frow flex-nowrap!">
         <span className="mr-meta">Sort</span>
         <ChipRow label="Sort by">
           {SORTS.map((s) => (
@@ -143,7 +142,7 @@ export default function MobileProjections(p: MobileProjectionsProps) {
       {p.isLoading ? (
         <PhoneCard><p className="mr-meta" role="status">Loading projections...</p></PhoneCard>
       ) : p.error ? (
-        <PhoneCard><p className="mr-pj-error" role="alert">Failed to load projections.</p></PhoneCard>
+        <PhoneCard><p className="text-sm/normal text-mr-down" role="alert">Failed to load projections.</p></PhoneCard>
       ) : rows.length === 0 ? (
         <PhoneCard>
           <p className="mr-meta">
@@ -153,7 +152,7 @@ export default function MobileProjections(p: MobileProjectionsProps) {
           </p>
         </PhoneCard>
       ) : (
-        <div className="mr-pj-list">
+        <div className="flex flex-col gap-2.5">
           {rows.map((m) => (
             <ProjectionCard
               key={m.player_name}
@@ -207,6 +206,10 @@ const LINE: { key: keyof ProjectionStats; label: string }[] = [
   { key: 'blk', label: 'BLK' },
 ]
 
+const DOT = { green: 'bg-success-solid', amber: 'bg-warning-solid', red: 'bg-danger-solid' }
+const LABEL = 'text-2xs font-bold tracking-[0.02em] text-mr-muted'
+const NUMBER = 'flex items-baseline gap-1 font-mr-num text-[17px] font-bold text-mr-text tabular-nums'
+
 function ProjectionCard({ matchup, integerMode, resetKey, playerId }: {
   matchup: PlayerMatchup
   integerMode: boolean
@@ -220,19 +223,19 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId }: {
   const def = Math.round(defaultMinutes)
 
   const head = (
-    <div className="mr-pj-head">
-      <span className={`mr-pj-dot mr-pj-${status}`} role="img" aria-label={`Projection status: ${status}`} title={proj?.reason || undefined} />
-      <PlayerNameLink name={matchup.player_name} playerId={playerId} className="mr-pj-name" />
+    <div className="flex min-w-0 items-center gap-1.5 [&>.mr-pill]:shrink-0 [&>.mr-pill]:text-3xs/[1.4]!">
+      <span className={`size-[9px] shrink-0 rounded-full ${DOT[status]}`} role="img" aria-label={`Projection status: ${status}`} title={proj?.reason || undefined} />
+      <PlayerNameLink name={matchup.player_name} playerId={playerId} className="min-w-0 truncate font-mr-num text-base/normal font-bold text-mr-primary no-underline" />
       {matchup.injury_status && <StatusPill status={matchup.injury_status} source={matchup.injury_source ?? undefined}>{matchup.injury_status}</StatusPill>}
-      <span className="mr-meta mr-pj-mu">{mu}</span>
+      <span className="mr-meta ml-auto shrink-0 whitespace-nowrap">{mu}</span>
     </div>
   )
 
   if (noData) {
     return (
-      <section className="mr-card mr-pj-card">
+      <section className="mr-card">
         {head}
-        <p className="mr-pj-nodata">not enough data{proj?.reason ? ` · ${proj.reason}` : ''}</p>
+        <p className="text-compact text-mr-faint italic">not enough data{proj?.reason ? ` · ${proj.reason}` : ''}</p>
       </section>
     )
   }
@@ -244,7 +247,7 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId }: {
     coherent && (key === 'pts' || key === 'three_pm') ? String(coherent[key]) : fmtProjStat(stats[key] as number, integerMode)
 
   return (
-    <section className="mr-card mr-pj-card">
+    <section className="mr-card">
       {head}
       <div className="mr-frow">
         <MinutesStepper
@@ -253,27 +256,27 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId }: {
           playerName={matchup.player_name}
           onChange={(v) => (v === def ? resetToDefault() : setMinutes(v))}
         />
-        {proj.status !== 'green' && proj.reason && <span className="mr-meta mr-pj-note">{proj.reason}</span>}
+        {proj.status !== 'green' && proj.reason && <span className="mr-meta">{proj.reason}</span>}
       </div>
-      <dl className="mr-pj-line">
+      <dl className="grid grid-cols-4 gap-x-1.5 gap-y-2">
         {LINE.map((s) => (
           <div key={s.key}>
-            <dt>{s.label}</dt>
-            <dd>{val(s.key)}</dd>
+            <dt className={LABEL}>{s.label}</dt>
+            <dd className={NUMBER}>{val(s.key)}</dd>
           </div>
         ))}
         <div>
-          <dt>FG%</dt>
-          <dd>
+          <dt className={LABEL}>FG%</dt>
+          <dd className={NUMBER}>
             {fg.pct}
-            {fg.ok && <small>{fg.m}/{fg.a}</small>}
+            {fg.ok && <small className="font-mr text-2xs font-medium text-mr-muted">{fg.m}/{fg.a}</small>}
           </dd>
         </div>
         <div>
-          <dt>FT%</dt>
-          <dd>
+          <dt className={LABEL}>FT%</dt>
+          <dd className={NUMBER}>
             {ft.pct}
-            {ft.ok && <small>{ft.m}/{ft.a}</small>}
+            {ft.ok && <small className="font-mr text-2xs font-medium text-mr-muted">{ft.m}/{ft.a}</small>}
           </dd>
         </div>
       </dl>

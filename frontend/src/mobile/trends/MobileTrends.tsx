@@ -22,8 +22,8 @@ import {
 import {
   ActiveFilterChips, PhoneCard, Chip, ChipRow, DataTable, FilterGroup, FilterSearchRow, FiltersSheet, PositionFilter, Segmented,
   useSheetHistory, type ActiveFilter, type Column, type SortState,
+  PhoneNotice,
 } from '../../ui'
-import './trends.css'
 
 type MobileTrendsProps = TrendsPage & {
   /** The page's date picker for a custom window start. */
@@ -37,17 +37,22 @@ function Change({ value, unit = '', digits = 1, good }: { value: number; unit?: 
   const up = value >= 0
   const ok = good ?? up
   return (
-    <span className={`mr-tr-delta ${ok ? 'mr-tr-good' : 'mr-tr-bad'}`}>
+    <span className={`font-bold whitespace-nowrap ${ok ? 'text-mr-up' : 'text-mr-down'}`}>
       {up ? '▲' : '▼'} {signed(value, digits)}{unit}
     </span>
   )
 }
 
 function Owner({ status }: { status: string }) {
-  return status === 'FA' ? <span className="mr-pill mr-fa mr-pill-fa">FA</span> : <span className="mr-tr-owner">{status}</span>
+  return status === 'FA' ? <span className="mr-pill mr-fa mr-pill-fa">FA</span> : <span className="text-mr-muted">{status}</span>
 }
 
-const Partial = () => <span className="mr-pill mr-pill-bench mr-tr-partial">partial</span>
+/** The player's name or a shooting stat: opens the chart under the row. */
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--mr-primary-2)'
+const NAME_BUTTON = `inline-flex max-w-[170px] cursor-pointer items-center gap-1.5 truncate font-semibold text-mr-primary! ${FOCUS}`
+const STAT_BUTTON = `inline-flex min-h-8 cursor-pointer items-center font-semibold ${FOCUS}`
+
+const Partial = () => <span className="mr-pill mr-pill-bench text-3xs/[1.4]!">partial</span>
 
 interface ShootRow {
   group: RegressionPlayerGroup
@@ -85,7 +90,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
     setSelected((cur) => (cur && cur.id === id && cur.stat === stat ? null : { id, name, stat }))
 
   const nameCell = (id: number, name: string, extra?: ReactNode, stat?: RegressionStat) => (
-    <button type="button" className="mr-tr-name" aria-expanded={selected?.id === id} onClick={() => open(id, name, stat)}>
+    <button type="button" className={NAME_BUTTON} aria-expanded={selected?.id === id} onClick={() => open(id, name, stat)}>
       {name}
       {extra}
     </button>
@@ -110,9 +115,9 @@ export default function MobileTrends(p: MobileTrendsProps) {
     <PhoneCard
       title={selected.name}
       action={<button type="button" className="mr-link" onClick={() => setSelected(null)}>Close</button>}
-      className="mr-tr-chart"
+      className="overflow-hidden"
     >
-      <div className="mr-tr-links">
+      <div className="-mt-1 mb-2 flex gap-4 text-compact">
         <button type="button" className="mr-link" onClick={() => playerSheet.open(String(selected.id))}>Player sheet</button>
         <Link className="mr-link" to={`/player/${selected.id}`}>Full profile →</Link>
       </div>
@@ -138,9 +143,9 @@ export default function MobileTrends(p: MobileTrendsProps) {
   function chartRow(id: number, last: boolean, colSpan: number) {
     if (!chart || selected?.id !== id || !last) return null
     return (
-      <tr className="mr-tr-chart-row">
-        <td colSpan={colSpan}>
-          <div className="mr-tr-inline" ref={chartRef}>{chart}</div>
+      <tr>
+        <td colSpan={colSpan} className="border-b border-mr-border! p-0!">
+          <div className="sticky left-0 w-[100cqw] p-2 text-left whitespace-normal" ref={chartRef}>{chart}</div>
         </td>
       </tr>
     )
@@ -149,8 +154,8 @@ export default function MobileTrends(p: MobileTrendsProps) {
   function moverTable<R>(caption: string, columns: Column<R>[], rows: R[], playerOf: (row: R) => number, none: boolean) {
     return (
       <DataTable caption={caption} columns={columns} rows={rows} rowKey={r => String(playerOf(r))} sort={sort} onSortChange={onSort}
-        isHighlighted={r => selected?.id === playerOf(r)} className="mr-tr-scroll" renderAfterRow={r => chartRow(playerOf(r), true, columns.length)}
-        empty={<span className="mr-tr-empty">{none ? 'No players qualify yet.' : 'No players match current filters.'}</span>} />
+        isHighlighted={r => selected?.id === playerOf(r)} className="@container" renderAfterRow={r => chartRow(playerOf(r), true, columns.length)}
+        empty={<span className="mr-empty-stay">{none ? 'No players qualify yet.' : 'No players match current filters.'}</span>} />
     )
   }
 
@@ -220,9 +225,9 @@ export default function MobileTrends(p: MobileTrendsProps) {
     // Shooting · Season on a phone: the gap and the luck test first, so they're on the first screen;
     // the Baseline rides under the gap, attempts under the stat and makes under Season%.
     const seasonCols: Column<ShootRow>[] = [
-      { ...sortable('player', 'PLAYER', 'Player'), pinned: true, align: 'left', cell: (r) => (r.first ? nameCell(r.group.player_id, r.group.player_name, undefined, r.stat.stat) : <span className="mr-tr-sub">↳</span>) },
+      { ...sortable('player', 'PLAYER', 'Player'), pinned: true, align: 'left', cell: (r) => (r.first ? nameCell(r.group.player_id, r.group.player_name, undefined, r.stat.stat) : <span className="text-mr-muted">↳</span>) },
       { ...sortable('stat', 'STAT', 'Shooting category'), align: 'left', cell: (r) => (
-        <button type="button" className="mr-tr-stat" aria-expanded={selected?.id === r.group.player_id && selected.stat === r.stat.stat} onClick={() => open(r.group.player_id, r.group.player_name, r.stat.stat)}>
+        <button type="button" className={STAT_BUTTON} aria-expanded={selected?.id === r.group.player_id && selected.stat === r.stat.stat} onClick={() => open(r.group.player_id, r.group.player_name, r.stat.stat)}>
           {r.stat.stat}<span className={sub}>{r.stat.attempts_per_game.toFixed(1)} att/g</span>
         </button>
       ) },
@@ -236,12 +241,12 @@ export default function MobileTrends(p: MobileTrendsProps) {
       ) },
       { ...sortable('sigma', 'HOW UNUSUAL', 'How unusual: season % against the Baseline for this many attempts'), cell: (r) => {
         const sg = r.stat.sigma
-        if (sg == null) return <span className="mr-tr-sub">—</span>
+        if (sg == null) return <span className="text-mr-muted">—</span>
         const out = Math.abs(sg) >= k
         return (
           <span className="inline-flex items-center gap-1.5" title={verdict(sg, k)}>
             <RangeStrip className="h-4 w-16" min={-3} max={3} bandLo={-k} bandHi={k} baseline={0} value={sg} outside={out} />
-            <span className={`text-2xs ${out ? 'font-semibold' : 'mr-tr-sub'}`}>{signed(sg, 1)}σ</span>
+            <span className={`text-2xs ${out ? 'font-semibold' : 'text-mr-muted'}`}>{signed(sg, 1)}σ</span>
           </span>
         )
       } },
@@ -250,10 +255,10 @@ export default function MobileTrends(p: MobileTrendsProps) {
       ) },
       ...(shotLayer ? [{ ...sortable('making', 'MAKES VS LEAGUE', 'Makes vs the league on the same shots, eFG% points, FG% rows only'), cell: (r: ShootRow) => {
         const m = r.stat.shot_making
-        if (m == null) return <span className="mr-tr-sub">—</span>
+        if (m == null) return <span className="text-mr-muted">—</span>
         return (
           <span>
-            <span className={`mr-tr-delta ${m >= 0 ? 'mr-tr-good' : 'mr-tr-bad'}`}>{signed(m, 1)}</span>
+            <span className={`font-bold whitespace-nowrap ${m >= 0 ? 'text-mr-up' : 'text-mr-down'}`}>{signed(m, 1)}</span>
             {r.stat.xefg_change != null && <span className={sub}>{shotsWord(r.stat.xefg_change)}</span>}
           </span>
         )
@@ -262,7 +267,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
         ...sortable(NORMALIZES_COL, 'IF IT NORMALIZES', 'Makes per game if it normalizes'),
         cell: (r) => {
           const d = normalizeDelta(r.stat)
-          return <span className={d >= 0 ? 'mr-tr-good' : 'mr-tr-bad'}>{signed(d, 2)} {MAKES_LABEL[r.stat.stat]}/g</span>
+          return <span className={d >= 0 ? 'text-mr-up' : 'text-mr-down'}>{signed(d, 2)} {MAKES_LABEL[r.stat.stat]}/g</span>
         },
       },
       { ...sortable('team', 'TEAM', 'Team'), align: 'left', cell: (r) => (r.first ? r.group.pro_team : '') },
@@ -270,11 +275,11 @@ export default function MobileTrends(p: MobileTrendsProps) {
       { key: 'owner', header: 'OWNER', headerLabel: 'Fantasy owner', align: 'left', cell: (r) => (r.first ? <Owner status={r.group.fantasy_status} /> : '') },
     ]
     const formCols: Column<ShootRow>[] = [
-      { ...sortable('player', 'PLAYER', 'Player'), pinned: true, align: 'left', cell: (r) => (r.first ? nameCell(r.group.player_id, r.group.player_name, undefined, r.stat.stat) : <span className="mr-tr-sub">↳</span>) },
+      { ...sortable('player', 'PLAYER', 'Player'), pinned: true, align: 'left', cell: (r) => (r.first ? nameCell(r.group.player_id, r.group.player_name, undefined, r.stat.stat) : <span className="text-mr-muted">↳</span>) },
       { ...sortable('team', 'TEAM', 'Team'), align: 'left', cell: (r) => (r.first ? r.group.pro_team : '') },
       { ...sortable('g15', `G(${w}D)`, `Games in the last ${w} days`), cell: (r) => (r.first ? r.group.games_last_15d : '') },
       { ...sortable('stat', 'STAT', 'Shooting category'), align: 'left', cell: (r) => (
-        <button type="button" className="mr-tr-stat" aria-expanded={selected?.id === r.group.player_id && selected.stat === r.stat.stat} onClick={() => open(r.group.player_id, r.group.player_name, r.stat.stat)}>{r.stat.stat}</button>
+        <button type="button" className={STAT_BUTTON} aria-expanded={selected?.id === r.group.player_id && selected.stat === r.stat.stat} onClick={() => open(r.group.player_id, r.group.player_name, r.stat.stat)}>{r.stat.stat}</button>
       ) },
       { ...sortable('cur', isForm ? `LAST ${w}D %` : 'SEASON%', isForm ? `Last ${w} days percentage` : 'Season percentage'), cell: (r) => `${r.stat.current_pct.toFixed(1)}%` },
       { ...sortable('base', isForm ? 'BASELINE %' : `BASELINE (${BASELINE_LABEL[p.baselineSeasons]})`, 'Baseline percentage'), cell: (r) => `${r.stat.baseline_pct.toFixed(1)}%` },
@@ -285,7 +290,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
         ...sortable(NORMALIZES_COL, 'IF IT NORMALIZES', 'Makes per game if it normalizes'),
         cell: (r) => {
           const d = normalizeDelta(r.stat)
-          return <span className={d >= 0 ? 'mr-tr-good' : 'mr-tr-bad'}>{signed(d, 2)} {MAKES_LABEL[r.stat.stat]}/g</span>
+          return <span className={d >= 0 ? 'text-mr-up' : 'text-mr-down'}>{signed(d, 2)} {MAKES_LABEL[r.stat.stat]}/g</span>
         },
       },
       { key: 'owner', header: 'OWNER', headerLabel: 'Fantasy owner', align: 'left', cell: (r) => (r.first ? <Owner status={r.group.fantasy_status} /> : '') },
@@ -293,9 +298,9 @@ export default function MobileTrends(p: MobileTrendsProps) {
     const cols = isForm ? formCols : seasonCols
     table = <DataTable caption="Shooting trends" columns={cols} rows={rows} rowKey={(r) => `${r.group.player_id}-${r.stat.stat}`} sort={sort} onSortChange={onSort}
       isHighlighted={(r) => selected?.id === r.group.player_id && selected.stat === r.stat.stat}
-      className="mr-tr-scroll"
+      className="@container"
       renderAfterRow={(r, i) => chartRow(r.group.player_id, rows[i + 1]?.group.player_id !== r.group.player_id, cols.length)}
-      empty={<span className="mr-tr-empty">{noneQualify ? 'No players qualify yet.' : 'No players match current filters.'}</span>} />
+      empty={<span className="mr-empty-stay">{noneQualify ? 'No players qualify yet.' : 'No players match current filters.'}</span>} />
   }
 
   // ---- filters -------------------------------------------------------------
@@ -315,7 +320,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
   const baselineOptions = p.isFormTab ? FORM_BASELINE_OPTIONS : BASELINE_OPTIONS
 
   return (
-    <div className="mr-root mr-page mr-trends">
+    <div className="mr-root mr-page">
       <div>
         <h1 className="mr-h1">📈 Trends</h1>
         <p className="mr-meta">Whose situation just changed — minutes, usage, scoring categories, shooting. Tap any player for their game-by-game chart.</p>
@@ -339,7 +344,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       />
       <ActiveFilterChips active={active} idle={['All positions', 'All fantasy teams']} onOpen={sheet.show} />
 
-      <div className="mr-two mr-tr-seg2">
+      <div className="mr-two flex-col! [&>.mr-seg]:w-full">
         <Segmented
           size="sm"
           label={p.isShootingSeasonTab ? 'Activity window' : 'Window'}
@@ -367,7 +372,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       ) : null}
       {p.customOpen && <PhoneCard>{p.customPanel}</PhoneCard>}
       {!p.isShootingSeasonTab && w < 10 && (
-        <p className="mr-tr-warn">⚠ Short window ({w}d) — most rows will be based on very few games and marked <b>partial</b>.</p>
+        <PhoneNotice className="rounded-mr-ctl px-2.5">⚠ Short window ({w}d) — most rows will be based on very few games and marked <b>partial</b>.</PhoneNotice>
       )}
 
       {p.tab === 'categories' && (
@@ -401,7 +406,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       {p.isLoading ? (
         <PhoneCard><p className="mr-meta" role="status">Loading trends…</p></PhoneCard>
       ) : p.errorMessage ? (
-        <PhoneCard><p className="mr-tr-err" role="alert">{p.errorMessage}</p></PhoneCard>
+        <PhoneCard><p className="text-sm/normal text-mr-down" role="alert">{p.errorMessage}</p></PhoneCard>
       ) : (
         <>
           {p.eligibilityRule && <p className="mr-meta">{p.eligibilityRule}</p>}

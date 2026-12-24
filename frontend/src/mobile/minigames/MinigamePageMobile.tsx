@@ -36,7 +36,7 @@ export default function MinigamePageMobile({
   const navigate = useNavigate()
   useEffect(() => ensureMobileFonts(), [])
   return (
-    <div className="mr-root mr-mg" data-testid="mobile-minigame">
+    <div className="mr-root mr-page" data-testid="mobile-minigame">
       <button type="button" className="mr-link mr-mg-back" onClick={() => navigate('/minigames')}>
         ‹ Minigames
       </button>

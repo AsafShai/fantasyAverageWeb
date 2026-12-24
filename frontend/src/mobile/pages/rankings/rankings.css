@@ -35,19 +35,7 @@
 .mr-rk-err { margin: 0; font-size: 12.5px; color: var(--mr-down); }
 .mr-rk .mr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.mr-rk-note {
-  margin: 0; padding: 8px 12px; border-radius: 12px; font-size: 12.5px;
-  background: var(--mr-pill-quest-bg); color: var(--mr-pill-quest-fg);
-}
-.mr-rk-note-err { background: var(--mr-pill-out-bg); color: var(--mr-pill-out-fg); }
 
-.mr-rk-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.mr-rk-tile {
-  background: var(--mr-card); border-radius: 10px; padding: 8px 10px;
-  display: flex; flex-direction: column; gap: 2px; min-width: 0;
-}
-.mr-rk-tl { font-size: 10px; font-weight: 700; color: var(--mr-muted); letter-spacing: 0.04em; text-transform: uppercase; }
-.mr-rk-tv { font-family: var(--mr-font-num); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* table: "#rank team" pinned, Total bold */
 .mr-rk-pinhead { display: flex; align-items: center; }
