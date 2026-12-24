@@ -6,7 +6,6 @@ import pytest
 
 from app.exceptions import DataSourceError
 from app.minigames import leaderboard as lb
-from app.services.db_service import DBService
 
 T0 = datetime(2026, 12, 1, tzinfo=timezone.utc)
 
@@ -54,10 +53,15 @@ def _empty_memory(monkeypatch):
 @pytest.fixture
 def use_db(monkeypatch):
     def use(pool, configured=True):
-        async def get_pool(_self):
-            return pool
-        monkeypatch.setattr(DBService, "_get_pool", get_pool)
-        monkeypatch.setattr(DBService, "is_configured", staticmethod(lambda: configured))
+        class FakeDB:
+            async def _get_pool(self):
+                return pool
+
+            @staticmethod
+            def is_configured():
+                return configured
+
+        monkeypatch.setattr(lb, "DBService", FakeDB)
         return pool
     return use
 
