@@ -1,12 +1,13 @@
 import asyncio
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import List, Mapping, Optional
 
 import polars as pl
 
 from app.models import TeamTonight, TeamDetail, TeamPlayers, Team, TeamRosterPlayer, StatTimePeriod, with_live
 from app.exceptions import InvalidParameterError, ResourceNotFoundError, DataSourceError
+from app.services import freshness
 from app.services.data_provider import DataProvider
 from app.services.player_service import compute_windowed_agg, merge_windowed_players_df, _window_usg_lookup
 from app.builders.response_builder import ResponseBuilder
@@ -188,14 +189,15 @@ class TeamService:
             raise Exception("Unable to process player data")
 
         team_players = self._filter_team_players(players_df, team_id)
+        as_of = datetime.now() - timedelta(seconds=freshness.players_frame_age_s(players_df))
 
         if team_players.is_empty():
             # A valid team with no roster yet (e.g. pre-draft) is a real, empty
             # state — not a lookup failure. team_id validity is already checked
             # by the caller via is_team_exists.
-            return TeamPlayers(team_id=team_id, players=[], last_updated=datetime.now())
+            return TeamPlayers(team_id=team_id, players=[], last_updated=as_of)
 
-        return self.response_builder.build_team_players_response(team_players)
+        return self.response_builder.build_team_players_response(team_players, last_updated=as_of)
     
     async def _with_abbrevs(self, teams: List[Team]) -> List[Team]:
         """ESPN's short team code (DOR, ASAF, …). Missing codes leave the name as-is."""

@@ -150,11 +150,15 @@ def _parse_roster(payload: dict) -> dict[int, dict]:
         logger.warning(f"Fantasy rosters: got season {payload.get('seasonId')}, expected {settings.season_id}")
         return {}
     out: dict[int, dict] = {}
+    # One dict per (team, slot), shared by its players: a season of nights is
+    # kept in memory. Readers never change them.
+    owners: dict[tuple, dict] = {}
     for team in payload.get("teams", []):
         for entry in (team.get("roster") or {}).get("entries", []):
             pid = entry.get("playerId")
             if pid is not None:
-                out[int(pid)] = {"team_id": team.get("id"), "slot": LINEUP_SLOT_MAP.get(entry.get("lineupSlotId"))}
+                owner = (team.get("id"), LINEUP_SLOT_MAP.get(entry.get("lineupSlotId")))
+                out[int(pid)] = owners.setdefault(owner, {"team_id": owner[0], "slot": owner[1]})
     return out
 
 

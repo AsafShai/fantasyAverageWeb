@@ -6,17 +6,17 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 import logging
 
+from app.services import freshness
 from app.utils.ssl_context import shared_ssl_context
-from app.utils.single_flight import coalesced
+from app.utils.single_flight import Saved, coalesced, serve_saved
 from model_stats_inference.espn import site_host
 
-_CACHE_TTL = timedelta(minutes=30)
+_CACHE_TTL = timedelta(seconds=freshness.NBA_PACE.fresh_s)
 # After a failed fetch, try ESPN again this soon rather than waiting a full TTL.
 _FAILURE_RETRY_AFTER = timedelta(minutes=2)
 # The season's game-day calendar and its regular-season window are static once
 # published (a season doesn't grow new game days mid-day), so they are kept far
-# longer than the day counts derived from them against today's date.
-_CALENDAR_TTL = timedelta(hours=24)
+# longer (freshness.SCHEDULE) than the day counts derived from them against today's date.
 # NBA days are US dates; the server clock is UTC, already on the next date
 # while the evening's games are being played.
 _EASTERN = ZoneInfo("America/New_York")
@@ -65,13 +65,21 @@ class NBAStatsService:
             Average games played across all 30 NBA teams, or None if fetch fails
         """
         cache = self._pace_cache
+        saved = None
         if (
             cache['season_id'] == season_id
             and cache['ts'] is not None
-            and datetime.now() - cache['ts'] < _CACHE_TTL
         ):
-            return cache['value']
+            age_s = (datetime.now() - cache['ts']).total_seconds()
+            if cache['value'] is not None:
+                saved = freshness.NBA_PACE.saved(cache['value'], age_s)
+            else:   # a failed fetch: only worth waiting out its short retry time
+                saved = Saved(None, age_s, freshness.NBA_PACE.fresh_s, freshness.NBA_PACE.fresh_s)
+        return await serve_saved(self._inflight, ('pace', season_id), saved,
+                                 lambda: self._refresh_pace(season_id), name='nba-pace-refresh')
 
+    async def _refresh_pace(self, season_id: int) -> Optional[float]:
+        cache = self._pace_cache
         value = await self._fetch_nba_average_pace(season_id)
         if value is None:
             # ESPN intermittently 403s us. Keep serving the last good value for
@@ -178,7 +186,13 @@ class NBAStatsService:
 
         async def _compute():
             value = await self._fetch_nba_game_days(season_id)
-            self._game_days_cache = {'season_id': season_id, 'value': value, 'ts': datetime.now()}
+            checked = datetime.now()
+            if value is None:
+                # As for the pace: keep the last good counts and retry soon.
+                last = self._game_days_cache
+                value = last['value'] if last['season_id'] == season_id else None
+                checked += _FAILURE_RETRY_AFTER - _CACHE_TTL
+            self._game_days_cache = {'season_id': season_id, 'value': value, 'ts': checked}
             return value
 
         return await coalesced(self._inflight, ('game_days', season_id), _compute)
@@ -195,22 +209,20 @@ class NBAStatsService:
             return None
 
     async def _get_cached_regular_season_calendar(self, season_id: int) -> tuple[list, int, int]:
-        """_get_regular_season_calendar, kept for _CALENDAR_TTL. Failures are not
+        """_get_regular_season_calendar, kept as freshness.SCHEDULE says. Failures are not
         cached, so the next call retries."""
         cache = self._calendar_cache
-        if (
-            cache['season_id'] == season_id
-            and cache['ts'] is not None
-            and datetime.now() - cache['ts'] < _CALENDAR_TTL
-        ):
-            return cache['value']
+        saved = None
+        if cache['season_id'] == season_id and cache['ts'] is not None:
+            saved = freshness.SCHEDULE.saved(cache['value'], (datetime.now() - cache['ts']).total_seconds())
 
         async def _compute():
             value = await self._get_regular_season_calendar(season_id)
             self._calendar_cache = {'season_id': season_id, 'value': value, 'ts': datetime.now()}
             return value
 
-        return await coalesced(self._inflight, ('calendar', season_id), _compute)
+        return await serve_saved(self._inflight, ('calendar', season_id), saved, _compute,
+                                 name='nba-calendar-refresh')
 
     async def _fetch_event_season_type(self, day) -> Optional[int]:
         """_get_event_season_type, raising when the fetch fails."""

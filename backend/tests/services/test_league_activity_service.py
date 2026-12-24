@@ -517,6 +517,13 @@ class TestConditionalRefresh:
         svc._client = client
         return svc, sent, state
 
+    @staticmethod
+    def age_feed(seconds):
+        """As if the feed had last been confirmed ``seconds`` ago."""
+        las._cache.cards_at -= seconds
+        las._cache.stats_at -= seconds
+        las._cache.result_checked = (las._cache.cards_at, las._cache.stats_at, las._cache.schedule_at)
+
     def expire_all(self):
         las._cache.cards_at -= las.CARDS_TTL_SECONDS + 1
         las._cache.stats_at -= las.STATS_TTL_SECONDS + 1
@@ -570,8 +577,7 @@ class TestConditionalRefresh:
     async def test_feed_unchecked_for_long_refreshes_in_foreground(self):
         svc, sent, state = self.service()
         first = await svc.get_activity()
-        las._cache.cards_at -= las.STALE_SERVE_SECONDS + 1
-        las._cache.stats_at -= las.STALE_SERVE_SECONDS + 1
+        self.age_feed(las.STALE_SERVE_SECONDS + 1)
         second = await svc.get_activity()  # every source answers 200 again
         assert second is not first
 

@@ -39,6 +39,7 @@ from app.services.nba_matchup_service import get_shared_matchup_service
 from app.services.league_activity_service import get_league_activity_service
 from app.services.roster_day_service import get_roster_day_service
 from app.services.live_projection_service import LiveProjectionService
+from app.services import box_score_value_service
 from app.services import schedule_service
 from app.services import injury_service
 from app.services import team_results_service
@@ -106,7 +107,14 @@ def start_background_jobs() -> None:
     else:
         logger.info("ADP snapshot scheduler disabled via ADP_SCHEDULER_ENABLED=false")
     if settings.league_activity_warm:
-        background_tasks.spawn(get_league_activity_service().warm(), name="league-activity-warm")
+        background_tasks.spawn(warm_after_startup(), name="league-activity-warm")
+
+
+async def warm_after_startup() -> None:
+    """The slow ESPN reads the first visitors after a restart would wait for,
+    one after the other."""
+    await get_league_activity_service().warm()
+    await box_score_value_service.warm_roster_nights(settings.season_start)
 
 
 @asynccontextmanager

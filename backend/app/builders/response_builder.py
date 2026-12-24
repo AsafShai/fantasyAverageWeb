@@ -8,6 +8,7 @@ from app.models import (
     TeamDetail, LeagueRankings, LeagueSummary, HeatmapData,
     TeamShotStats, LeagueShotsData, TeamPlayers, Player, PlayerStats, Team, SlotUsage
 )
+from app.services import freshness
 from app.services.data_transformer import SLOT_CAPS
 from app.utils.constants import RANKING_CATEGORIES
 from app.config import settings
@@ -69,7 +70,8 @@ class ResponseBuilder:
             averages_rankings=averages_rankings,
             totals_rankings=totals_rankings,
             categories=categories + ['TOTAL_POINTS'],
-            last_updated=datetime.now(),
+            # A date range comes from stored snapshots, read now.
+            last_updated=datetime.now() if date_range_start else freshness.standings_as_of(),
             data_date=data_date,
             date_range_start=date_range_start,
             date_range_end=date_range_end,
@@ -143,7 +145,7 @@ class ResponseBuilder:
             nba_game_days_elapsed=nba_game_days_elapsed,
             category_leaders=category_leaders,
             league_averages=league_averages,
-            last_updated=datetime.now(),
+            last_updated=freshness.standings_as_of(),
             data_date=data_date,
             season_start=settings.season_start,
             trade_deadline=trade_deadline,
@@ -192,7 +194,7 @@ class ResponseBuilder:
 
         return LeagueShotsData(
             shots=shots,
-            last_updated=datetime.now(),
+            last_updated=freshness.standings_as_of(),
             data_date=data_date,
         )
     
@@ -250,13 +252,13 @@ class ResponseBuilder:
             ))
         return players
 
-    def build_team_players_response(self, team_players: pl.DataFrame) -> TeamPlayers:
+    def build_team_players_response(self, team_players: pl.DataFrame, last_updated: Optional[datetime] = None) -> TeamPlayers:
         """Build TeamPlayers response from players DataFrame"""
         players = self.build_players_list(team_players)
         return TeamPlayers(
             team_id=team_players.row(0, named=True)['team_id'],
             players=players,
-            last_updated=datetime.now()
+            last_updated=last_updated or datetime.now()
         )
     
     # Helper methods for data transformation

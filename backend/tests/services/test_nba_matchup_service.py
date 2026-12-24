@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from app.services import freshness
 from app.services.nba_matchup_service import NbaMatchupService
 from app.config import settings
 
@@ -344,7 +345,7 @@ async def test_ensure_whitelist_caches_for_24_hours(service):
 @pytest.mark.asyncio
 async def test_ensure_whitelist_refetches_after_ttl_expiry(service):
     calendar = ['2025-10-02T07:00Z']
-    service._whitelist_cache = {'dates': {date(2020, 1, 1)}, 'ts': datetime.now() - timedelta(hours=25)}
+    service._whitelist_cache = {'dates': {date(2020, 1, 1)}, 'ts': datetime.now() - timedelta(days=8)}
 
     with patch.object(
         service._client, 'get', new_callable=AsyncMock, side_effect=_whitelist_get(calendar),
@@ -456,13 +457,12 @@ async def test_explicit_date_is_cached_briefly(service):
 
 @pytest.mark.asyncio
 async def test_explicit_date_refetched_after_ttl(service):
-    from app.services import nba_matchup_service as module
     with patch.object(
         service._client, 'get', new_callable=AsyncMock, side_effect=_client_get_by_day({}),
     ) as get:
         await service.get_games_today(date='20260412')
         stamped, games = service._explicit_cache['20260412']
-        service._explicit_cache['20260412'] = (stamped - module._EXPLICIT_DATE_TTL, games)
+        service._explicit_cache['20260412'] = (stamped - timedelta(seconds=freshness.SLATE_FUTURE.quiet_s), games)
         await service.get_games_today(date='20260412')
 
     assert get.await_count == 2
@@ -570,7 +570,6 @@ async def test_upcoming_game_dates_reads_only_the_days_it_needs(service):
 
 @pytest.mark.asyncio
 async def test_day_events_refetched_after_ttl(service):
-    from app.services import nba_matchup_service as module
     today = _today()
     events_by_day = {today: [_scoreboard_event(13, 30, 'LAL', 'CHA', completed=False, game_date=today)]}
     with patch.object(
@@ -581,7 +580,7 @@ async def test_day_events_refetched_after_ttl(service):
         await service.get_games_today()
         assert get.await_count == calls
         stamped, events = service._day_events[today]
-        service._day_events[today] = (stamped - module._DAY_EVENTS_TTL, events)
+        service._day_events[today] = (stamped - timedelta(seconds=freshness.SLATE_TODAY.quiet_s), events)
         await service.get_games_today()
 
     assert get.await_count == calls + 1

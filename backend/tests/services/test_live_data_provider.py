@@ -76,6 +76,8 @@ def provider(monkeypatch):
     p.data_transformer = DataTransformer()
     # Every request revalidates, as if 30 s had passed.
     monkeypatch.setattr(data_provider_module, "TOTALS_TTL_SECONDS", 0)
+    monkeypatch.setattr(data_provider_module.freshness, "standings_limits",
+                        lambda updated_ms: data_provider_module.freshness.Limits(0, 0, 0))
     spawned = []
 
     def fake_spawn(coro, *, name):
@@ -87,7 +89,7 @@ def provider(monkeypatch):
     p._client = MagicMock()
     p._client.get = AsyncMock(side_effect=p.espn.get)
     p.scoreboard = AsyncMock(return_value={"games": []})
-    monkeypatch.setattr(data_provider_module.box_score_service, "scoreboard_for", p.scoreboard)
+    monkeypatch.setattr(data_provider_module.box_score_service, "scoreboard_for_finals", p.scoreboard)
     monkeypatch.setattr(live_overlay_service, "_now_ms", lambda: TIP_24 + 3 * HOUR_MS)
     yield p
     p.cache_manager.invalidate_cache()
