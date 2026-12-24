@@ -25,7 +25,6 @@ os.environ.setdefault("SEASON_ID", "2026")
 os.environ.setdefault("LEAGUE_ID", "1")
 
 from app.fantsy_estimator import FantasyEstimator  # noqa: E402
-from app.fantsy_estimator.estimation import WindowEstimator  # noqa: E402
 from app.fantsy_estimator.output_tables.column_names import OutputColumnNames  # noqa: E402
 from app.services.slot_games_estimator import SlotGamesEstimator  # noqa: E402
 from app.utils.roster_slots import SLOT_CAPS  # noqa: E402
