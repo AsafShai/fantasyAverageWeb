@@ -13,9 +13,16 @@ instead of today's nav; pages that are not converted yet render unchanged inside
 - **Components** `src/ui/` (shared with desktop, see its README): `PhoneCard`, `PhoneButton`, `Segmented`, `Chip`/`ChipRow`/`ChipSelect`,
   `SelectSheet`, `StatusPill`/`SlotPill`/`MoveKindPill`/`FaMark`, `Delta`,
   `DataTable` (sticky header, pinned first column, sortable, my-team row),
+  `PhoneTable` (the same frame for a table that brings its own rows), `PhoneNotice`,
   `BottomSheet` + `useSheetHistory` (browser back closes the sheet first),
   `MinutesStepper`. Wrap redesigned screens in `.mr-root`; call
   `ensureMobileFonts()` once (Inter + Space Grotesk).
+- **Styles** `mobile.css` holds what more than one page uses: `.mr-page`, `.mr-page-head`,
+  the stat tiles (`.mr-tiles`), `.mr-switch`. Use these and Tailwind classes before adding
+  a page stylesheet.
+- **Shared logic** a page's calculations live in one hook used by both sizes, e.g.
+  `hooks/usePlayerRows`, `hooks/useRankMovers`, `hooks/useNextGameProjection`,
+  `utils/rosterHealth`, `utils/heatmapOrder`.
 - **Shell** `shell/`: logo header (search, dark mode, ⚙ settings, ☰), bottom tab bar,
   ☰ menu sheet with Select my team and the same groups as desktop
   (`components/navConfig.ts` is shared by both), site footer. The menu and the search
@@ -65,7 +72,7 @@ instead of today's nav; pages that are not converted yet render unchanged inside
   window/scope segmented controls, pinned-player tables, tap a player: chart opens in a row under it, with sheet + profile links;
   shared sort/filter helpers in `utils/trendsShared.ts`), `projections/MobileProjections` (one card per
   player; row logic in `hooks/useAdjustableProjection.ts`), and Boom or Bust, whose phone layout lives in
-  `pages/BoomOrBust.tsx` (`mobile/bob/bob.css`).
+  `pages/BoomOrBust.tsx` and `components/boomOrBust/`.
 - **NBA pages** `nba/` (step 5): NBA Teams, Box Scores, Season Schedule and Injuries render
   `MobileNbaTeams` / `MobileBoxScores` / `MobileSchedule` / `MobileInjuries` on a phone. State and
   URL stay in `src/pages/*`; shared logic moved to hooks (`useNbaDepthChart`, `useSlateCalendar`,
