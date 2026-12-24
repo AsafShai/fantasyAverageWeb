@@ -106,7 +106,7 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
                 ['FT%', pct3(t.shot_chart.ft_percentage)],
               ].map(([k, v]) => (
                 <div key={k} className="mr-tile">
-                  <span className="mr-tile-k">{k}</span>
+                  <span className="mr-tile-k truncate">{k}</span>
                   <span className="mr-tile-v">{v}</span>
                 </div>
               ))}
@@ -116,7 +116,7 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
             <div className="mr-tiles mr-c4">
               {p.perGameCategories.map((k) => (
                 <div key={k} className="mr-tile" title={p.categoryNames[k] ?? k}>
-                  <span className="mr-tile-k">{k}</span>
+                  <span className="mr-tile-k truncate">{k}</span>
                   <span className="mr-tile-v">{(t.raw_averages.stats?.[k] ?? 0).toFixed(2)}</span>
                 </div>
               ))}

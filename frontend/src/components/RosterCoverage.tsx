@@ -17,7 +17,6 @@ interface RosterCoverageProps {
   horizon: ScheduleHorizon
   onHorizonChange: (horizon: ScheduleHorizon) => void
   onSelectDate?: (date: string) => void
-  onActiveDate?: (date: string) => void
   /** When set to a date in the visible window, highlights that column (e.g. roster Schedule day picker). */
   externalSelectedDate?: string | null
   /** Skip card shell when nested in a collapsible. */
@@ -41,7 +40,6 @@ export default function RosterCoverage({
   horizon,
   onHorizonChange,
   onSelectDate,
-  onActiveDate,
   externalSelectedDate,
   embedded = false,
 }: RosterCoverageProps) {
@@ -82,10 +80,6 @@ export default function RosterCoverage({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing; syncs state to a changed input, refactor separately
     setSelectedDate(externalSelectedDate)
   }, [externalSelectedDate, visibleDays])
-
-  useEffect(() => {
-    if (activeDate) onActiveDate?.(activeDate)
-  }, [activeDate, onActiveDate])
 
   if (isLoading) {
     return embedded
