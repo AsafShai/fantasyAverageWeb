@@ -4,7 +4,9 @@ import { PlayerHeadshot } from '../../../components/PlayerHeadshot';
 import { formatStatValue } from '../utils/tradeCalculations';
 import { isTradePending } from '../utils/pendingIncoming';
 import { SendToDialog } from './SendToDialog';
-import { Button, SelectButton, useClickAway } from '../../../ui'
+import { arrowKeys, Button, SelectButton, useClickAway, useOpenFocus } from '../../../ui'
+
+const LIST_KEYS = arrowKeys({ items: '[role="option"]' })
 
 interface PlayerDropdownProps {
   players: Player[];
@@ -29,6 +31,7 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState<Player | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   const availablePlayers = players.filter(
     player => !selectedPlayers.some(selected => selected.player_name === player.player_name)
@@ -36,6 +39,7 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
   const chosen = availablePlayers.find(player => player.player_name === selectedPlayerId);
 
   useClickAway(rootRef, () => setOpen(false), { open });
+  useOpenFocus(listRef, open);
 
   const handleAddPlayer = () => {
     if (!chosen) return;
@@ -86,6 +90,8 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
         </SelectButton>
         {open && (
           <ul
+            ref={listRef}
+            onKeyDown={LIST_KEYS}
             role="listbox"
             aria-label="Add Players"
             className="absolute z-40 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-line-strong bg-surface shadow-lg"

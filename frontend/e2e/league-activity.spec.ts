@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 const tableRow = (page: Page, cat: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('cell', { name: cat, exact: true }) })
+  page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: cat, exact: true }) })
 
 async function expectPackageLayout(first: Locator, second: Locator, stacked = false) {
   const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()])
@@ -79,7 +79,7 @@ test('Trades: GP per side, leaving a player out, per-game and the open spot', as
   await page.goto(`/activity?tab=trades&trade=${MAR17}`)
   await expect(page.getByRole('heading', { name: 'ASAF ⇄ DOR' })).toBeVisible()
 
-  const gp = tableRow(page, 'GP').getByRole('cell')
+  const gp = tableRow(page, 'GP').locator('th, td')
   await expect(gp.nth(1)).toHaveText('18') // Adebayo 13 + Collins 5
   await expect(gp.nth(3)).toHaveText('12') // Mobley
 
@@ -93,7 +93,7 @@ test('Trades: GP per side, leaving a player out, per-game and the open spot', as
   await expect(gp.nth(3)).toHaveText('13')
 
   await page.getByRole('button', { name: 'Per Game' }).first().click()
-  await expect(tableRow(page, 'PTS').getByRole('cell').nth(1)).toHaveText('20.5') // 266 / 13
+  await expect(tableRow(page, 'PTS').locator('th, td').nth(1)).toHaveText('20.5') // 266 / 13
 
   await page.getByRole('button', { name: 'Reset' }).click()
   await expect(gp.nth(1)).toHaveText('18')

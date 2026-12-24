@@ -238,25 +238,25 @@ const TradeDetail = ({
           {mode === 'totals' ? 'Totals' : 'Per-game averages'} from the counted players while they were on the receiving roster.
           The bar splits each category between the two sides. FG% and FT% are made / attempted across those games.
         </p>
-        <Table size="sm" className="w-full">
+        <Table aria-label="Trade by category" size="sm" className="w-full">
           <thead className="bg-transparent">
             <tr className="border-b border-line text-xs text-muted uppercase">
-              <th>Cat</th>
-              <th className="text-right whitespace-nowrap"><SideDot side={0} />{teamAbbrev(teams, sides[0])}</th>
-              <th className="w-2/5 min-w-[4rem] sm:min-w-[8rem]">Share</th>
-              <th className="text-right whitespace-nowrap"><SideDot side={1} />{teamAbbrev(teams, sides[1])}</th>
+              <th scope="col">Cat</th>
+              <th scope="col" className="text-right whitespace-nowrap"><SideDot side={0} />{teamAbbrev(teams, sides[0])}</th>
+              <th scope="col" className="w-2/5 min-w-[4rem] sm:min-w-[8rem]">Share</th>
+              <th scope="col" className="text-right whitespace-nowrap"><SideDot side={1} />{teamAbbrev(teams, sides[1])}</th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
             <tr className="border-b border-line-soft font-semibold">
-              <td className="text-ink">GP</td>
+              <th scope="row" className="text-ink">GP</th>
               <td className="text-right">{gpCell(lines[0])}</td>
               <td>{shareBar(lines[0].gp, lines[1].gp)}</td>
               <td className="text-right">{gpCell(lines[1])}</td>
             </tr>
             {categories.map(cat => (
               <tr key={cat} className="border-b border-line-soft">
-                <td className="text-ink">{cat}</td>
+                <th scope="row" className="text-ink">{cat}</th>
                 <td className="text-right whitespace-nowrap">{cell(lines[0], cat)}</td>
                 <td>
                   {isPctCategory(cat) ? (
@@ -306,15 +306,15 @@ const TradeDetail = ({
             )),
           )}
         </ul>
-        <Table size="sm" className="w-full" boxClassName="hidden sm:block">
+        <Table aria-label="Trade by player" size="sm" className="w-full" boxClassName="hidden sm:block">
           <thead className="bg-transparent">
             <tr className="border-b border-line text-xs text-muted uppercase">
-              <th>Player</th>
-              <th className="text-right">GP</th>
-              <th className="text-right" title={VALUE_EXPLAINER}>Rank</th>
-              <th className="text-right" title={VALUE_EXPLAINER}>Z-score</th>
+              <th scope="col">Player</th>
+              <th scope="col" className="text-right">GP</th>
+              <th scope="col" className="text-right" title={VALUE_EXPLAINER}>Rank</th>
+              <th scope="col" className="text-right" title={VALUE_EXPLAINER}>Z-score</th>
               {categories.map(cat => (
-                <th key={cat} className="text-right">{cat}</th>
+                <th scope="col" key={cat} className="text-right">{cat}</th>
               ))}
             </tr>
           </thead>
@@ -325,12 +325,12 @@ const TradeDetail = ({
                   key={`${i}-${row.openSpot}-${row.stint.player_id}`}
                   className={`border-b border-line-soft ${row.counted ? '' : 'text-faint italic'}`}
                 >
-                  <td className="whitespace-nowrap">
+                  <th scope="row" className="whitespace-nowrap">
                     <SideDot side={i as 0 | 1} />
                     {row.stint.name}
                     {row.openSpot && <span className="ml-1 text-xs text-faint">open spot</span>}
                     {!row.counted && <span className="ml-1 text-xs">not counted</span>}
-                  </td>
+                  </th>
                   <td className="text-right font-semibold">{row.stint.games_played}</td>
                   <td className="text-right" title={valueTitle(row.stint)}>
                     {row.stint.value ? (

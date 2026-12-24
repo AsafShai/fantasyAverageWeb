@@ -97,11 +97,13 @@ export const PlayerStatsCard: React.FC<PlayerStatsCardProps> = ({
                 <Heading as="h4" size="hero" className="text-base truncate">{player.player_name}</Heading>
               </div>
               <button
+                type="button"
+                aria-label={`Remove ${player.player_name}`}
                 onClick={onRemove}
                 className="text-danger hover:text-danger-strong hover:bg-tint-red p-1 rounded-full transition-colors"
                 title="Remove player"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg aria-hidden="true" className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
@@ -143,6 +145,7 @@ export const PlayerStatsCard: React.FC<PlayerStatsCardProps> = ({
   return (
     <div className="flex items-center p-3 hover:bg-sunken rounded-lg transition-colors">
       <Checkbox
+        aria-label={`Select ${player.player_name}`}
         checked={isSelected}
         onChange={onSelect}
         className="mr-3 h-4 w-4"

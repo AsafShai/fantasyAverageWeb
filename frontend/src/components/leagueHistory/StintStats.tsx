@@ -276,7 +276,7 @@ function TeamTable({
   })
   const headBg = 'bg-sunken font-semibold'
   return (
-    <Table size="own" head="own" className="w-full border-separate border-spacing-0 text-2xs md:text-xs" boxClassName="rounded-lg border border-line" box={{ 'data-testid': 'stint-table' }}>
+    <Table aria-label="Stats with each team" size="own" head="own" className="w-full border-separate border-spacing-0 text-2xs md:text-xs" boxClassName="rounded-lg border border-line" box={{ 'data-testid': 'stint-table' }}>
       <thead>
         <tr className="text-3xs uppercase tracking-wide text-faint">
           <SortHead label="Team" column="team" sort={sort} onSort={onSort} align="left" className={`px-2 py-2 text-left ${headBg} ${STICKY}`} />

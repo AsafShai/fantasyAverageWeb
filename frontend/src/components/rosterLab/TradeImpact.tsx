@@ -36,7 +36,7 @@ const signed = (z: number) => `${z >= 0 ? '+' : '−'}${Math.abs(z).toFixed(2)}`
 /** A player's own numbers per game, one small cell per category, and his Z. */
 function StatStrip({ player, categories }: { player: ScoredPlayer; categories: RankingCategory[] }) {
   return (
-    <span className="rl-stats mr-num" aria-label={`${player.player.player_name}, per game`}>
+    <span role="group" className="rl-stats mr-num" aria-label={`${player.player.player_name}, per game`}>
       {categories.map(cat => {
         const value = getRawValue(player.player, cat, 'per_game')
         return (
@@ -95,7 +95,7 @@ const shortName = (name: string) => {
 function TradedStats({ out, incoming, categories }: { out: ScoredPlayer[]; incoming: ScoredPlayer[]; categories: RankingCategory[] }) {
   const rows = [...out.map(p => ['give', p] as const), ...incoming.map(p => ['get', p] as const)]
   return (
-    <Table size="own" head="own" className="rl-traded-table mr-num" boxClassName="rl-traded">
+    <Table aria-label="Traded players" size="own" head="own" className="rl-traded-table mr-num" boxClassName="rl-traded">
       <caption className="rl-traded-caption">Games played, and per game</caption>
       <thead>
         <tr>

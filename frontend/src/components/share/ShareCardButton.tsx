@@ -5,7 +5,7 @@ import { usePersistedState } from '../../hooks/usePersistedState'
 import { canCopyImage, canShareFile, downloadBlob, shareFileName, useShareImage, type ShareImageResult } from '../../hooks/useShareImage'
 import { todayIso } from '../../utils/dateRange'
 import './ShareCard.css'
-import { Toggle, Tray, Button, Popover, useClickAway, Checkbox } from '../../ui'
+import { Toggle, Tray, Button, Popover, useClickAway, Checkbox, radioKeys, radioProps } from '../../ui'
 
 export interface ShareCardOptions {
   /** Site theme at the moment the menu opened; the card follows it. */
@@ -238,7 +238,7 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
             )}
             <div className="min-w-0 flex-1">
               {status === 'error' ? (
-                <p className="text-xs text-danger">Couldn't create the image: {error}</p>
+                <p role="alert" className="text-xs text-danger">Couldn't create the image: {error}</p>
               ) : (
                 <p className="text-xs text-muted">{ready ? <><span className="sm:hidden">Tap</span><span className="hidden sm:inline">Click</span> the image to see it full size</> : pending ? 'Loading the data…' : 'Preparing image…'}</p>
               )}
@@ -246,14 +246,13 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
           </div>
 
           {versions && (
-            <Tray role="radiogroup" aria-label={versions.label} className="mb-3 grid grid-cols-2 gap-1">
+            <Tray role="radiogroup" aria-label={versions.label} onKeyDown={radioKeys} className="mb-3 grid grid-cols-2 gap-1">
               {versions.options.map(option => (
                 <Toggle
                   on={option.value === versions.value}
                   look="tray"
                   key={option.value}
-                  role="radio"
-                  aria-checked={option.value === versions.value}
+                  {...radioProps(option.value === versions.value)}
                   onClick={() => versions.onChange(option.value)}
                   className={`min-h-11 sm:min-h-9 min-w-0 truncate px-2 text-sm font-semibold ${option.value === versions.value ? 'text-link-strong' : 'text-ink-4'}`}
                 >

@@ -115,7 +115,7 @@ export const TeamComparisonTable: React.FC<TeamComparisonTableProps> = ({
       <Table head="plain" tall>
         <thead>
           <tr>
-            <th className="text-ink border-b">Team</th>
+            <th scope="col" className="text-ink border-b">Team</th>
             <StatHeads />
           </tr>
         </thead>

@@ -27,7 +27,7 @@ function TradedPlayerRow({ entry, rank, teams, tradeLink }: {
   return (
     <li className="border-t border-line-card">
       <div className={`grid items-center px-3 py-2 sm:px-5 ${COLUMNS}`}>
-        <span className="text-center text-xs font-medium text-muted tabular-nums" aria-label={`Rank ${rank}`}>{rank}</span>
+        <span className="text-center text-xs font-medium text-muted tabular-nums" role="img" aria-label={`Rank ${rank}`}>{rank}</span>
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <PlayerHeadshot
             playerId={player.player_id > 0 ? player.player_id : undefined}

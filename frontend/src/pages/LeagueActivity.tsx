@@ -17,7 +17,7 @@ import PendingTradesTab from '../components/activity/PendingTradesTab'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileActivity from '../mobile/activity/MobileActivity'
 import MobileActivityFeed from '../mobile/activity/MobileActivityFeed'
-import { Heading } from '../ui'
+import { Heading, tabKeys, tabProps, tabPanelProps } from '../ui'
 
 const TABS = ['activity', 'trades', 'pending', 'tree', 'pickups'] as const
 type Tab = (typeof TABS)[number]
@@ -161,14 +161,12 @@ export default function LeagueActivity() {
         </p>
       </div>
 
-      <div role="tablist" aria-label="League activity views" className="-mx-4 flex gap-0.5 overflow-x-auto sm:gap-1 border-b border-line px-4 sm:mx-0 sm:px-0">
+      <div role="tablist" onKeyDown={tabKeys} aria-label="League activity views" className="-mx-4 flex gap-0.5 overflow-x-auto sm:gap-1 border-b border-line px-4 sm:mx-0 sm:px-0">
         {TABS.map(t => (
           <button
             key={t}
-            role="tab"
             type="button"
-            id={`activity-tab-${t}`}
-            aria-selected={url.tab === t}
+            {...tabProps('activity', t, url.tab === t)}
             aria-label={t === 'pending' && pendingCount > 0 ? `${TAB_LABEL[t]} (${pendingCount})` : TAB_LABEL[t]}
             onClick={() => setUrl({ tab: t })}
             className={`-mb-px shrink-0 border-b-2 px-2 py-2.5 sm:px-3 text-sm font-medium whitespace-nowrap ${
@@ -188,7 +186,7 @@ export default function LeagueActivity() {
         ))}
       </div>
 
-      {panel}
+      <div {...tabPanelProps('activity', url.tab)}>{panel}</div>
     </div>
   )
 }

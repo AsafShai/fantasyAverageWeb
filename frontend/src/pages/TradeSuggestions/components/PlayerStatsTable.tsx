@@ -35,10 +35,10 @@ export const PlayerStatsTable: React.FC<PlayerStatsTableProps> = ({
       <Table head="plain" tall>
         <thead>
           <tr>
-            <th className="text-ink border-b">Team</th>
-            <th className="text-ink border-b">Player</th>
-            <th className="text-ink border-b">Pos</th>
-            <th className="text-ink border-b">NBA</th>
+            <th scope="col" className="text-ink border-b">Team</th>
+            <th scope="col" className="text-ink border-b">Player</th>
+            <th scope="col" className="text-ink border-b">Pos</th>
+            <th scope="col" className="text-ink border-b">NBA</th>
             <StatHeads />
           </tr>
         </thead>

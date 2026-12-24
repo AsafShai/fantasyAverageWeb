@@ -20,11 +20,12 @@ export const TeamRankingsBar: React.FC<TeamRankingsBarProps> = ({ categoryRanks 
   };
 
   return (
-    <Table size="own" head="own" className="w-full text-xs" boxClassName="mb-3 border border-line rounded-lg">
+    <Table aria-label="Category ranks" size="own" head="own" className="w-full text-xs" boxClassName="mb-3 border border-line rounded-lg">
       <thead>
         <tr className="bg-sunken">
           {categoryKeys.map((key) => (
             <th
+              scope="col"
               key={key}
               className="px-2 py-1 text-center font-semibold text-ink-3 border-r border-line last:border-r-0"
             >
