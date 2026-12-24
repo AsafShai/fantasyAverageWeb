@@ -1,25 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
-import { FF_PAST_SLATES } from '../../config/featureFlags'
-import { useGetPlayerNextGameProjectionQuery, usePredictProjectionMutation } from '../../store/api/fantasyApi'
-import type { PlayerNextGameProjection, ProjectionStats } from '../../types/api'
+import { FF_PAST_SLATES } from '../config/featureFlags'
+import { useGetPlayerNextGameProjectionQuery, usePredictProjectionMutation } from '../store/api/fantasyApi'
+import type { PlayerNextGameProjection, ProjectionStats } from '../types/api'
 
-export interface SheetProjection {
+export interface NextGameProjection {
   data: PlayerNextGameProjection
   minutes: number
   defaultMinutes: number
   stats: ProjectionStats
   setMinutes: (minutes: number) => void
+  /** Back to the default minutes and their line. */
+  reset: () => void
 }
 
 /**
- * Next-game projection for the player sheet, with the same rules as the
- * profile's PlayerNextGameCard: no line (unknown player, too little history,
- * no game) means no block; the unscheduled fallback is a debug view behind
- * FF_PAST_SLATES. Changing minutes re-asks the model (POST /projections/predict),
- * debounced like the profile's slider; going back to the default minutes
- * shows the original line again.
+ * A player's next-game projection for the profile (desktop and phone) and the player sheet.
+ * No line (unknown player, too little history, no game) means no block; the unscheduled
+ * fallback is a debug view behind FF_PAST_SLATES. Changing minutes re-asks the model
+ * (POST /projections/predict), debounced. `wholeMinutes` is for the phone's stepper: it counts
+ * in whole minutes, and stepping back to the default shows the original line again.
  */
-export function useSheetProjection(playerId: string | null): { loading: boolean; projection: SheetProjection | null } {
+export function useNextGameProjection(
+  playerId: string | null,
+  { wholeMinutes }: { wholeMinutes: boolean },
+): { loading: boolean; projection: NextGameProjection | null } {
   const { data, isLoading, isError } = useGetPlayerNextGameProjectionQuery(playerId ?? '', { skip: !playerId })
   const [predict] = usePredictProjectionMutation()
   const [minutes, setMinutesState] = useState(0)
@@ -28,7 +32,8 @@ export function useSheetProjection(playerId: string | null): { loading: boolean;
 
   // Keyed on stable primitives, not the response object: a background
   // refetch must not wipe adjusted minutes.
-  const defaultMinutes = Math.round(data?.default_minutes ?? 0)
+  const given = data?.default_minutes ?? 0
+  const defaultMinutes = wholeMinutes ? Math.round(given) : given
   const slateKey = `${playerId}|${data?.opponent ?? null}|${defaultMinutes}`
   const [syncedKey, setSyncedKey] = useState<string | null>(null)
   if (slateKey !== syncedKey) {
@@ -43,13 +48,15 @@ export function useSheetProjection(playerId: string | null): { loading: boolean;
   if (isError || !data || !hasLine) return { loading: false, projection: null }
   if (!data.scheduled && !FF_PAST_SLATES) return { loading: false, projection: null }
 
+  const reset = () => {
+    clearTimeout(timer.current)
+    setMinutesState(defaultMinutes)
+    setStats(data.stats)
+  }
   const setMinutes = (v: number) => {
+    if (wholeMinutes && v === defaultMinutes) return reset()
     setMinutesState(v)
     clearTimeout(timer.current)
-    if (v === defaultMinutes) {
-      setStats(data.stats)
-      return
-    }
     timer.current = setTimeout(async () => {
       try {
         const res = await predict({
@@ -67,6 +74,6 @@ export function useSheetProjection(playerId: string | null): { loading: boolean;
 
   return {
     loading: false,
-    projection: { data, minutes, defaultMinutes, stats: stats ?? data.stats!, setMinutes },
+    projection: { data, minutes, defaultMinutes, stats: stats ?? data.stats!, setMinutes, reset },
   }
 }

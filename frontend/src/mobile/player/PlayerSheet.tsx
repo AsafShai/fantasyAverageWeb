@@ -87,8 +87,8 @@ function PlayerSummary({ player, rank, busy }: { player: Player; rank: PlayerRan
   return (
     <dl className="mr-ps-value" aria-label="Fantasy value" data-testid="sheet-rank" aria-busy={busy || undefined}>
       <div className="mr-ps-summary-stat">
-        <dt className="mr-ps-tl">Rank</dt>
-        <dd className="mr-ps-tv">
+        <dt className="mr-tile-k">Rank</dt>
+        <dd className="mr-tile-v">
           {rank?.rank != null ? (
             `#${rank.rank}`
           ) : rank ? (
@@ -97,18 +97,18 @@ function PlayerSummary({ player, rank, busy }: { player: Player; rank: PlayerRan
         </dd>
       </div>
       <div className="mr-ps-summary-stat">
-        <dt className="mr-ps-tl">Z<span className="sr-only">-score</span></dt>
-        <dd className={`mr-ps-tv ${rank ? zTone(rank.totalZ) : ''}`} data-testid="sheet-z">
+        <dt className="mr-tile-k">Z<span className="sr-only">-score</span></dt>
+        <dd className={`mr-tile-v ${rank ? zTone(rank.totalZ) : ''}`} data-testid="sheet-z">
           {rank ? `${rank.totalZ >= 0 ? '+' : ''}${rank.totalZ.toFixed(2)}` : '—'}
         </dd>
       </div>
       <div className="mr-ps-summary-stat">
-        <dt className="mr-ps-tl">MPG</dt>
-        <dd className="mr-ps-tv">{perGame(minutes, gp)}</dd>
+        <dt className="mr-tile-k">MPG</dt>
+        <dd className="mr-tile-v">{perGame(minutes, gp)}</dd>
       </div>
       <div className="mr-ps-summary-stat">
-        <dt className="mr-ps-tl">USG%</dt>
-        <dd className="mr-ps-tv">{usage === null ? '—' : `${f1(usage)}%`}</dd>
+        <dt className="mr-tile-k">USG%</dt>
+        <dd className="mr-tile-v">{usage === null ? '—' : `${f1(usage)}%`}</dd>
       </div>
     </dl>
   )
@@ -123,8 +123,8 @@ function StatTile({ label, value, shots, z }: SheetStat) {
     : undefined
   return (
     <div className="mr-ps-tile" role="listitem" data-z-direction={direction} style={style}>
-      <span className="mr-ps-tl">{label}</span>
-      <span className="mr-ps-tv">{value}</span>
+      <span className="mr-tile-k">{label}</span>
+      <span className="mr-tile-v">{value}</span>
       {shots && (
         <span className="mr-ps-shots" title="Made / attempted per game">
           <span className="sr-only">Made / attempted per game: </span>{shots}

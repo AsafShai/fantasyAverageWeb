@@ -1,3 +1,4 @@
+import { ROSTER_HEALTH_ORDER, rosterHealthTotals, type RosterHealthKey } from '../../utils/rosterHealth'
 import { useNavigate } from 'react-router'
 import { useSort } from '../../hooks/useSort'
 import SortableHeaderCell from './SortableHeaderCell'
@@ -33,18 +34,6 @@ const COLUMNS: Column[] = [
 
 const ZERO_TONE = 'bg-sunken-2 text-faint'
 
-type SortKey = 'team' | 'games_tonight' | StatusKey
-
-const COMPARATORS: Record<SortKey, (a: TeamRosterHealth, b: TeamRosterHealth) => number> = {
-  team: (a, b) => a.team_name.localeCompare(b.team_name),
-  games_tonight: (a, b) => a.games_tonight - b.games_tonight,
-  available_tonight: (a, b) => a.available_tonight - b.available_tonight,
-  probable: (a, b) => a.probable - b.probable,
-  questionable: (a, b) => a.questionable - b.questionable,
-  doubtful: (a, b) => a.doubtful - b.doubtful,
-  out: (a, b) => a.out - b.out,
-}
-
 function Chip({ value, tone }: { value: number; tone: string }) {
   return (
     <span
@@ -74,10 +63,9 @@ export default function RosterHealth({ slateDate, gamesCount, teams }: RosterHea
   const navigate = useNavigate()
   const { myTeamId, isMyTeam } = useMyTeam()
   const ordered = leadWithMyTeam(teams, myTeamId)
-  const { sorted, sortKey, direction, toggle } = useSort<TeamRosterHealth, SortKey>(ordered, COMPARATORS)
+  const { sorted, sortKey, direction, toggle } = useSort<TeamRosterHealth, RosterHealthKey>(ordered, ROSTER_HEALTH_ORDER)
 
-  const availableTotal = teams.reduce((sum, team) => sum + team.available_tonight, 0)
-  const outTotal = teams.reduce((sum, team) => sum + team.out, 0)
+  const { availableTotal, outTotal } = rosterHealthTotals(teams)
 
   return (
     <Card look="soft" className="flex min-w-0 flex-col p-4">

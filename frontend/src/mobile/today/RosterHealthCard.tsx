@@ -1,3 +1,4 @@
+import { ROSTER_HEALTH_ORDER, rosterHealthTotals, type RosterHealthKey } from '../../utils/rosterHealth'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { TeamRosterHealth } from '../../types/api'
@@ -23,8 +24,8 @@ function CountPill({ value, tone }: { value: number; tone: string }) {
 
 function Tile({ value, label, warn = false }: { value: number; label: string; warn?: boolean }) {
   return (
-    <div className={`mr-today-tile mr-today-edge ${warn ? 'mr-today-warn' : ''}`.trim()}>
-      <span className="mr-today-tv mr-num">{value}</span>
+    <div className={`mr-tile mr-today-edge ${warn ? 'mr-today-warn' : ''}`.trim()}>
+      <span className="mr-tile-v">{value}</span>
       <span className="mr-meta">{label}</span>
     </div>
   )
@@ -45,15 +46,11 @@ export function RosterHealthCard({ slateDate, gamesCount, teams }: RosterHealthC
   const rows = useMemo(() => {
     const ordered = leadWithMyTeam(teams, myTeamId)
     if (!sort) return ordered
-    const key = sort.key as 'team' | 'games_tonight' | CountKey
-    const cmp = (a: TeamRosterHealth, b: TeamRosterHealth) =>
-      key === 'team' ? a.team_name.localeCompare(b.team_name) : a[key] - b[key]
-    const copy = [...ordered].sort(cmp)
+    const copy = [...ordered].sort(ROSTER_HEALTH_ORDER[sort.key as RosterHealthKey])
     return sort.dir === 'asc' ? copy : copy.reverse()
   }, [teams, myTeamId, sort])
 
-  const availableTotal = teams.reduce((s, t) => s + t.available_tonight, 0)
-  const outTotal = teams.reduce((s, t) => s + t.out, 0)
+  const { availableTotal, outTotal } = rosterHealthTotals(teams)
 
   const columns: Column<TeamRosterHealth>[] = [
     {
@@ -94,7 +91,7 @@ export function RosterHealthCard({ slateDate, gamesCount, teams }: RosterHealthC
       {gamesCount === 0 ? (
         <p className="mr-meta">No NBA games scheduled.</p>
       ) : (
-        <div className="mr-today-tiles mr-today-c2">
+        <div className="mr-tiles mr-c2">
           <Tile value={gamesCount} label="NBA games" />
           <Tile value={gamesCount * 2} label="teams playing" />
           <Tile value={availableTotal} label="available" />

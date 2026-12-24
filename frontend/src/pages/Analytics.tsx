@@ -1,3 +1,4 @@
+import { orderHeatmap } from '../utils/heatmapOrder'
 import { useState, type JSX } from 'react'
 import { useDateRangeFilter } from '../hooks/useDateRangeFilter'
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme'
@@ -18,7 +19,6 @@ import { todayIso, presetRangeStart } from '../utils/dateRange'
 import { MyTeamMark } from '../components/MyTeamMark'
 import { myTeamRowClass } from '../myTeam/display'
 import { useMyTeam } from '../context/MyTeamContext'
-import { orderCategories } from '../utils/statOrder'
 import { useMobileRedesign } from '../mobile/flag'
 import { useUrlState, enumParam } from '../hooks/useUrlState'
 import { AnalyticsMobile, type AnalyticsUrlTab } from '../mobile/pages/analytics/AnalyticsMobile'
@@ -31,21 +31,6 @@ const ANALYTICS_TABS: { key: AnalyticsTab; label: string }[] = [
   { key: 'rankingsOverTime', label: 'Rankings Over Time' },
   { key: 'shootingStats', label: 'Shooting Stats' },
 ]
-
-interface SortedHeatmapData {
-  teams: Team[]
-  categories: string[]
-  data: number[][]
-  normalized_data: number[][]
-  ranks_data: number[][]
-}
-interface TeamDataItem {
-  team: Team
-  index: number
-  data: number[]
-  normalized_data: number[]
-  ranks_data: number[]
-}
 
 // Phone layout only: the tab is in the URL (?tab=heat|race|shots) so a view has
 // its own link; desktop keeps today's in-page tab state.
@@ -100,65 +85,8 @@ const Analytics = () => {
     if (plus) gpTonight.set(t.team_id, plus)
   })
 
-  const getSortedHeatmapData = (heatmapData: HeatmapData): SortedHeatmapData | null => {
-    if (!heatmapData) return null
-
-    // Reorder the category columns (and every row's cells with them) into the
-    // app-wide stat order; the backend sends them in ESPN's settings order.
-    const columnOrder = orderCategories(heatmapData.categories).map(c => heatmapData.categories.indexOf(c))
-    const pick = (row: number[] | undefined) => row && columnOrder.map(i => row[i])
-    const { teams } = heatmapData
-    const categories = columnOrder.map(i => heatmapData.categories[i])
-    const data = heatmapData.data.map(row => pick(row) ?? [])
-    const normalized_data = heatmapData.normalized_data.map(row => pick(row) ?? [])
-    const ranks_data = heatmapData.ranks_data?.map(row => pick(row) ?? [])
-
-    const teamData: TeamDataItem[] = teams.map((team: Team, index: number) => ({
-      team,
-      index,
-      data: data[index] ?? [],
-      normalized_data: normalized_data[index] ?? [],
-      ranks_data: ranks_data?.[index] ?? []
-    }))
-
-    if (sortBy === null) {
-      return {
-        teams,
-        categories,
-        data,
-        normalized_data,
-        ranks_data: ranks_data ?? []
-      }
-    }
-
-    const sortedTeamData: TeamDataItem[] = teamData.sort((a: TeamDataItem, b: TeamDataItem) => {
-      if (sortBy === 'team') {
-        const aValue = a.team.team_name.toLowerCase()
-        const bValue = b.team.team_name.toLowerCase()
-        if (aValue < bValue) return sortOrder === 'asc' ? -1 : 1
-        if (aValue > bValue) return sortOrder === 'asc' ? 1 : -1
-        return 0
-      } else {
-        const categoryIndex = categories.indexOf(sortBy)
-        if (categoryIndex === -1) return 0
-
-        const aValue: number = a.data[categoryIndex] ?? 0
-        const bValue: number = b.data[categoryIndex] ?? 0
-        return sortOrder === 'asc' ? aValue - bValue : bValue - aValue
-      }
-    })
-
-    return {
-      teams: sortedTeamData.map((item: TeamDataItem) => item.team),
-      categories,
-      data: sortedTeamData.map((item: TeamDataItem) => item.data),
-      normalized_data: sortedTeamData.map((item: TeamDataItem) => item.normalized_data),
-      ranks_data: sortedTeamData.map((item: TeamDataItem) => item.ranks_data)
-    }
-  }
-
   if (mobile) {
-    const sorted = heatmapData ? getSortedHeatmapData(heatmapData) : null
+    const sorted = heatmapData ? orderHeatmap(heatmapData, sortBy, sortOrder) : null
     return (
       <AnalyticsMobile
         tab={urlState.tab}
@@ -198,7 +126,7 @@ const Analytics = () => {
   const renderHeatmapTable = (data: HeatmapData | undefined, title: string, description: string): JSX.Element | null => {
     if (!data) return null
 
-    const sortedData: SortedHeatmapData | null = getSortedHeatmapData(data)
+    const sortedData = data ? orderHeatmap(data, sortBy, sortOrder) : null
     if (!sortedData) return null
 
     const titleWithRange = isDateRangeActive

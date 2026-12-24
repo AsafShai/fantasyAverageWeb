@@ -1,11 +1,10 @@
-import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useRankMovers } from '../../hooks/useRankMovers'
 import { useSort } from '../../hooks/useSort'
 import SortableHeaderCell from './SortableHeaderCell'
 import MultiSelectFilter from './MultiSelectFilter'
 import type { LiveBlock, RankMover } from '../../types/api'
-import { liveMoment } from '../../utils/live'
-import { moversSubtitle, type MoversView } from '../../utils/liveTonight'
+import { type MoversView } from '../../utils/liveTonight'
 import { MyTeamMark } from '../MyTeamMark'
 import { leadWithMyTeam, myTeamRowClass } from '../../myTeam/display'
 import { useMyTeam } from '../../context/MyTeamContext'
@@ -47,35 +46,14 @@ function formatDelta(delta: number): string {
   return `${delta > 0 ? '▲' : '▼'} ${rounded}`
 }
 
-export default function RankMovers({ movers: lastNight, tonightMovers, live }: RankMoversProps) {
-  const [view, setView] = useState<MoversView>('tonight')
-  const switchable = !!liveMoment(live) && tonightMovers !== undefined
-  const movers = switchable && view === 'tonight' ? tonightMovers : lastNight
-  const subtitle = switchable ? moversSubtitle(live, view) : null
+export default function RankMovers(props: RankMoversProps) {
+  const {
+    view, setView, switchable, movers, filtered, subtitle,
+    teams: selectedTeams, setTeams: setSelectedTeams, teamOptions,
+    categories: selectedCategories, setCategories: setSelectedCategories, categoryOptions,
+  } = useRankMovers(props)
   const navigate = useNavigate()
   const { myTeamId, isMyTeam } = useMyTeam()
-  const [selectedTeams, setSelectedTeams] = useState<string[]>([])
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([])
-
-  const teamOptions = useMemo(
-    () => Array.from(new Set(movers.map(m => m.team_name))).sort((a, b) => a.localeCompare(b)),
-    [movers],
-  )
-
-  const categoryOptions = useMemo(
-    () => Array.from(new Set(movers.map(m => m.category))).sort((a, b) => a.localeCompare(b)),
-    [movers],
-  )
-
-  const filtered = useMemo(
-    () =>
-      movers.filter(
-        m =>
-          (selectedTeams.length === 0 || selectedTeams.includes(m.team_name)) &&
-          (selectedCategories.length === 0 || selectedCategories.includes(m.category)),
-      ),
-    [movers, selectedTeams, selectedCategories],
-  )
 
   const ordered = leadWithMyTeam(filtered, myTeamId)
   const { sorted, sortKey, direction, toggle } = useSort<RankMover, SortKey>(ordered, COMPARATORS)
@@ -112,7 +90,7 @@ export default function RankMovers({ movers: lastNight, tonightMovers, live }: R
         <p className="py-3 text-xs text-muted">No movers match the selected filters.</p>
       ) : (
         <div className="relative min-h-[60vh] flex-1 md:min-h-0">
-          <Table size="own" head="own" className="w-full" boxClassName="absolute inset-0 overflow-auto">
+          <Table size="own" head="own" className="w-full" boxClassName="absolute inset-0 overflow-x-auto overflow-y-auto">
             <thead>
               <tr className="border-b border-line">
                 <SortableHeaderCell
