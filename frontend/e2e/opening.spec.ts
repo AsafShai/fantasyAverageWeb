@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { Page, Route } from '@playwright/test'
 import { test, expect, isMobile } from './support/test'
 import { API_BASE_URL, mockApi } from './support/mockApi'
@@ -98,4 +102,60 @@ test('a page that crashes keeps the header, is reported once, and other pages st
 test('player and team pages carry the name in the title', async ({ page }) => {
   await page.goto(phone(page, '/team/1'))
   await expect(page).toHaveTitle('Fantasy One · Fantasy League')
+})
+
+/*
+ * The dev server loads styles its own way, so these run on a production build,
+ * answered from disk in place of the server.
+ */
+test.describe('production build', () => {
+  let dist: string
+
+  test.beforeAll(() => {
+    dist = mkdtempSync(join(tmpdir(), 'opening-build-'))
+    execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error'], { cwd: join(import.meta.dirname, '..') })
+  })
+  test.afterAll(() => rmSync(dist, { recursive: true, force: true }))
+
+  test.beforeEach(async ({ page, baseURL }) => {
+    await page.route(`${baseURL}/**`, route => {
+      const file = join(dist, new URL(route.request().url()).pathname)
+      return route.fulfill({ path: existsSync(file) && statSync(file).isFile() ? file : join(dist, 'index.html') })
+    })
+  })
+
+  /** 'main' for the app's stylesheets, 'page' for the ones pages bring, in cascade order. */
+  const cascade = (page: Page) => page.evaluate(() => [...document.styleSheets]
+    .filter(sheet => sheet.href?.startsWith(location.origin))
+    .map(sheet => ((sheet.ownerNode as Element).hasAttribute('data-main-styles') ? 'main' : 'page')))
+
+  test('page styles come after the main ones, on the first page and the next', async ({ page }) => {
+    await page.goto(phone(page, '/'))
+    await expect(page.getByText('Rank movers')).toBeVisible()
+    const first = await cascade(page)
+    expect(first).toContain('page')
+    expect(first).toEqual([...first].sort())
+
+    if (isMobile(page)) await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Player Ranks' }).click()
+    else {
+      await page.getByRole('navigation').getByRole('button', { name: /Players/ }).click()
+      await page.getByRole('menuitem', { name: /Player Rankings/ }).click()
+    }
+    await expect(page).toHaveURL(/player-rankings/)
+    await expect.poll(async () => (await cascade(page)).length).toBeGreaterThan(first.length)
+    const second = await cascade(page)
+    expect(second).toEqual([...second].sort())
+  })
+
+  test('the frame shows while the styles load, and the app waits for them', async ({ page }) => {
+    let release = () => {}
+    const held = new Promise<void>(done => { release = done })
+    await page.route('**/assets/index-*.css', async route => { await held; await route.fallback() })
+    await page.goto(phone(page, '/'), { waitUntil: 'commit' })
+    await expect(page.locator(isMobile(page) ? '.b-phone' : '.b-bar')).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(page.locator('#boot')).toHaveCount(1)
+    release()
+    await expect(page.locator('#boot')).toHaveCount(0)
+  })
 })

@@ -4,8 +4,9 @@
  *   - src/boot/boot.ts, bundled and inlined
  *   - the colours the frame uses, copied from the site's own theme files
  *   - an early connection to the API host, and the site's address for link previews
- * and, in a build, moves the stylesheet below the frame: the browser then
- * paints the frame at once and still waits for the styles before the app runs.
+ * and, in a build, loads the app's stylesheets without holding up the first
+ * paint. They stay first in <head>: Vite adds each page's own styles after them,
+ * and those must win. src/boot/mainStyles.ts keeps the app waiting for them.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -120,7 +121,10 @@ export function bootPlugin(version: string): Plugin[] {
         handler(html, { bundle }) {
           if (!html.includes('__PAGE_FILES__')) return html
           const files = bundle ? pageFiles(bundle as Rolldown.OutputBundle) : []
-          const styles = [...html.matchAll(/\s*<link rel="stylesheet"[^>]*>/g)].map(m => m[0].trim())
+          const styles = [...html.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g)].map(([, href]) =>
+            `<link rel="preload" as="style" crossorigin href="${href}">\n    ` +
+            // "print" is loaded but blocks nothing; it becomes a normal stylesheet on arrival.
+            `<link rel="stylesheet" crossorigin href="${href}" media="print" data-main-styles onload="this.media='all'">`)
           return html
             .replace(/\s*<link rel="stylesheet"[^>]*>/g, '')
             .replace('__PAGE_FILES__', () => JSON.stringify(files))

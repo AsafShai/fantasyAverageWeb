@@ -1,6 +1,7 @@
 import { FF_MOBILE_REDESIGN } from '../config/featureFlags'
 import { describeError, isOurError, reportCrash } from '../utils/crashReport'
 import { startEarlyRequests } from './earlyRequests'
+import { MAIN_STYLES } from './mainStyles'
 
 /*
  * Runs inline in <head>, before the first paint and before any other script:
@@ -58,6 +59,11 @@ function showStartFailed() {
 function watchForFailures() {
   window.addEventListener('error', (event) => {
     const script = event.target
+    if (script instanceof HTMLLinkElement && script.matches(MAIN_STYLES)) {
+      reportCrash(`Stylesheet failed to load: ${new URL(script.href).pathname}`)
+      showStartFailed()
+      return
+    }
     if (script instanceof HTMLScriptElement) {
       // A script file that did not load. Files of extensions and others are not ours.
       if (!script.src.startsWith(location.origin)) return
