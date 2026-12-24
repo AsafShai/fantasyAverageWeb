@@ -24,18 +24,18 @@
 .dark .inj-arrival-row { --inj-arrival-accent: #60a5fa; }
 .dark .inj-arrival-legacy-card { --inj-arrival-base: var(--color-gray-800); }
 
-.inj-arrival-row[data-recently-added] {
+.inj-arrival-row[data-recently-updated] {
   background-color: color-mix(in srgb, var(--inj-arrival-accent) 12%, var(--inj-arrival-base, transparent));
   transition-duration: 240ms;
 }
 
 @starting-style {
-  .inj-arrival-row[data-recently-added] {
+  .inj-arrival-row[data-recently-updated] {
     background-color: var(--inj-arrival-base, transparent);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .inj-arrival-row,
-  .inj-arrival-row[data-recently-added] { transition: none; }
+  .inj-arrival-row[data-recently-updated] { transition: none; }
 }

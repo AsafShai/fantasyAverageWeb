@@ -10,21 +10,23 @@ const EMPTY_HIGHLIGHTS: ReadonlyMap<string, number> = new Map();
 
 interface InjurySnapshot {
   records: InjuryRecord[];
-  recentlyAdded: ReadonlyMap<string, number>;
+  recentlyUpdated: ReadonlyMap<string, number>;
 }
 
 function updateSnapshot(prev: InjurySnapshot | null, records: InjuryRecord[], now: number): InjurySnapshot {
   // The first successful load is the baseline, even if it is empty.
-  if (!prev) return { records, recentlyAdded: EMPTY_HIGHLIGHTS };
+  if (!prev) return { records, recentlyUpdated: EMPTY_HIGHLIGHTS };
 
-  const previousKeys = new Set(prev.records.map(injuryRecordKey));
-  const recentlyAdded = new Map<string, number>();
+  const previousStatuses = new Map(prev.records.map(record => [injuryRecordKey(record), record.status]));
+  const recentlyUpdated = new Map<string, number>();
   for (const record of records) {
     const key = injuryRecordKey(record);
-    const expiresAt = previousKeys.has(key) ? prev.recentlyAdded.get(key) : now + HIGHLIGHT_MS;
-    if (expiresAt !== undefined && expiresAt > now) recentlyAdded.set(key, expiresAt);
+    const expiresAt = previousStatuses.get(key) === record.status
+      ? prev.recentlyUpdated.get(key)
+      : now + HIGHLIGHT_MS;
+    if (expiresAt !== undefined && expiresAt > now) recentlyUpdated.set(key, expiresAt);
   }
-  return { records, recentlyAdded };
+  return { records, recentlyUpdated };
 }
 
 export function useInjuryData() {
@@ -113,23 +115,23 @@ export function useInjuryData() {
     };
   }, [addNotification, loadHistory]);
 
-  const recentlyAdded = snapshot?.recentlyAdded ?? EMPTY_HIGHLIGHTS;
+  const recentlyUpdated = snapshot?.recentlyUpdated ?? EMPTY_HIGHLIGHTS;
   useEffect(() => {
-    if (!recentlyAdded.size) return;
-    const nextExpiry = Math.min(...recentlyAdded.values());
+    if (!recentlyUpdated.size) return;
+    const nextExpiry = Math.min(...recentlyUpdated.values());
     const timer = window.setTimeout(() => {
       const now = Date.now();
       setSnapshot(prev => prev && {
         ...prev,
-        recentlyAdded: new Map([...prev.recentlyAdded].filter(([, expiresAt]) => expiresAt > now)),
+        recentlyUpdated: new Map([...prev.recentlyUpdated].filter(([, expiresAt]) => expiresAt > now)),
       });
     }, Math.max(0, nextExpiry - Date.now()));
     return () => window.clearTimeout(timer);
-  }, [recentlyAdded]);
+  }, [recentlyUpdated]);
 
   return {
     records: snapshot?.records ?? EMPTY_RECORDS,
-    recentlyAdded,
+    recentlyUpdated,
     loading: snapshot === null && error === null,
     error: snapshot === null ? error : null,
     notifications,

@@ -136,7 +136,7 @@ test('Injuries: dark desktop report and notifications have consistent dividers',
   await expect(notices.last()).toHaveCSS('border-bottom-width', '0px')
 })
 
-test('Injuries: new report entries are tinted for 30 seconds per batch', async ({ page }) => {
+test('Injuries: new entries and status changes are tinted for 30 seconds', async ({ page }) => {
   const phone = isMobile(page)
   await page.clock.install({ time: new Date('2026-11-05T22:00:00Z') })
   await page.addInitScript(() => {
@@ -158,12 +158,12 @@ test('Injuries: new report entries are tinted for 30 seconds per batch', async (
   })
 
   const baseline = INJURIES[1]!
+  const unchanged = INJURIES[0]!
   const firstBatch = [
     { ...INJURIES[0]!, player: 'First Arrival' },
     { ...INJURIES[0]!, player: 'Second Arrival' },
   ]
-  const laterArrival = { ...INJURIES[0]!, player: 'Later Arrival' }
-  let report = [baseline]
+  let report = [baseline, unchanged]
   await mockApi(page, {
     '/injuries/notifications': [],
     '/injuries/status': { last_report_time: baseline.last_update },
@@ -176,31 +176,34 @@ test('Injuries: new report entries are tinted for 30 seconds per batch', async (
   await page.goto(`/injuries${phone ? '?ff=mobile' : ''}`)
   const rows = phone ? page.locator('.mr-nba-inj') : page.getByRole('row')
   const existing = rows.filter({ hasText: baseline.player })
-  const highlighted = page.locator(phone ? '.mr-nba-inj[data-recently-added]' : 'tr[data-recently-added]')
+  const untouched = rows.filter({ hasText: unchanged.player })
+  const highlighted = page.locator(phone ? '.mr-nba-inj[data-recently-updated]' : 'tr[data-recently-updated]')
   await expect(existing).toBeVisible()
   await expect(highlighted).toHaveCount(0)
   const restColor = await existing.evaluate(row => getComputedStyle(row).backgroundColor)
 
-  report = [{ ...baseline, status: 'Out' }, ...firstBatch]
+  report = [{ ...baseline, status: 'Out' }, unchanged, ...firstBatch]
   await publish()
   await expect(existing).toContainText('Out')
-  await expect(existing).not.toHaveAttribute('data-recently-added', 'true')
-  await expect(highlighted).toHaveCount(2)
+  await expect(existing).toHaveAttribute('data-recently-updated', 'true')
+  await expect(existing).not.toHaveCSS('background-color', restColor)
+  await expect(untouched).not.toHaveAttribute('data-recently-updated', 'true')
+  await expect(highlighted).toHaveCount(3)
   await expect(highlighted.filter({ hasText: 'First Arrival' })).not.toHaveCSS('background-color', restColor)
 
   await page.clock.fastForward(15_000)
-  report = [...report, laterArrival]
+  report = [{ ...baseline, status: 'Available' }, unchanged, ...firstBatch]
   await publish()
-  await expect(highlighted).toHaveCount(3)
+  await expect(existing).toContainText('Available')
 
   await page.clock.fastForward(15_000)
   await expect(highlighted).toHaveCount(1)
-  await expect(highlighted).toContainText('Later Arrival')
+  await expect(highlighted).toContainText(baseline.player)
   await expect(rows.filter({ hasText: 'First Arrival' })).toHaveCSS('background-color', restColor)
 
   await page.clock.fastForward(15_000)
   await expect(highlighted).toHaveCount(0)
-  await expect(rows.filter({ hasText: 'Later Arrival' })).toBeVisible()
+  await expect(existing).toHaveCSS('background-color', restColor)
   await expectNoHorizontalScroll(page)
 })
 

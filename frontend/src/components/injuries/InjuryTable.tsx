@@ -44,10 +44,10 @@ interface Props {
   records: InjuryRecord[];
   totalCount: number;
   playerIdFor?: InjuryPlayerIdLookup;
-  recentlyAdded?: ReadonlyMap<string, number>;
+  recentlyUpdated?: ReadonlyMap<string, number>;
 }
 
-export default function InjuryTable({ records, totalCount, playerIdFor, recentlyAdded }: Props) {
+export default function InjuryTable({ records, totalCount, playerIdFor, recentlyUpdated }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('last_update');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const depthChartTeamId = useDepthChartTeamId();
@@ -98,7 +98,7 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
               return (
                 <tr
                   key={key}
-                  data-recently-added={recentlyAdded?.has(key) || undefined}
+                  data-recently-updated={recentlyUpdated?.has(key) || undefined}
                   className="inj-arrival-row hover:bg-gray-50 dark:hover:bg-gray-800"
                 >
                   <td className="px-4 py-3 whitespace-nowrap">
@@ -165,7 +165,7 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
           return (
             <div
               key={key}
-              data-recently-added={recentlyAdded?.has(key) || undefined}
+              data-recently-updated={recentlyUpdated?.has(key) || undefined}
               className="inj-arrival-row inj-arrival-legacy-card bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2.5 shadow-sm w-full min-w-0"
             >
               <div className="flex items-start justify-between gap-2 min-w-0">
