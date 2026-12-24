@@ -4,9 +4,10 @@ import time
 
 import httpx
 
+from app.services import freshness
 from app.utils.constants import PRO_TEAM_MAP
 from app.utils.name_matching import normalize_player_name
-from app.utils.single_flight import coalesced
+from app.utils.single_flight import serve_saved
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn import site_host
 
@@ -15,7 +16,6 @@ logger = logging.getLogger(__name__)
 _ABBREV_TO_TEAM_ID = {v: k for k, v in PRO_TEAM_MAP.items() if k != 0}
 _DEPTHCHART_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/{team_id}/depthcharts"
 _CONCURRENCY = 30
-_DEPTH_CHART_TTL_S = 7200
 
 
 class DepthChartFetchError(Exception):
@@ -66,9 +66,11 @@ class DepthChartService:
 
     async def get_depth_chart_raw(self, team_id: int) -> dict:
         cached = self._cache.get(team_id)
-        if cached is not None and time.monotonic() - cached[0] < _DEPTH_CHART_TTL_S:
-            return cached[1]
-        return await coalesced(self._inflight, team_id, lambda: self._fetch_depth_chart(team_id))
+        saved = None
+        if cached is not None:
+            saved = freshness.DEPTH_CHARTS.saved(cached[1], time.monotonic() - cached[0])
+        return await serve_saved(self._inflight, team_id, saved, lambda: self._fetch_depth_chart(team_id),
+                                 name=f"depth-chart-refresh-{team_id}")
 
     async def _fetch_depth_chart(self, team_id: int) -> dict:
         try:

@@ -11,6 +11,7 @@ import polars as pl
 from polars.testing import assert_frame_equal as assert_pl_frame_equal
 
 import app.services.data_provider as data_provider_module
+from app.services import freshness
 from app.services.data_provider import DataProvider
 
 pytestmark = pytest.mark.real_dataprovider
@@ -206,7 +207,7 @@ async def test_get_players_df_304_returns_cached(provider):
     # Force the TTL check to be bypassed by expiring the timestamp, so the
     # 304 branch (not the fresh in-memory hit) is what's under test.
     from datetime import timedelta
-    provider.cache_manager.players_0["timestamp"] = datetime.now() - timedelta(minutes=10)
+    provider.cache_manager.players_0["timestamp"] = datetime.now() - timedelta(hours=3)
 
     mock_resp = MagicMock()
     mock_resp.status_code = 304
@@ -225,7 +226,7 @@ async def test_get_players_df_sends_if_none_match(provider):
     provider.cache_manager.players_0 = {
         "data": cached,
         "etag": "e1",
-        "timestamp": datetime.now() - timedelta(minutes=10),
+        "timestamp": datetime.now() - timedelta(hours=3),
     }
 
     mock_resp = MagicMock()
@@ -249,7 +250,7 @@ async def test_get_players_df_keeps_cached_frame_when_new_body_parses_equal(prov
     cached = pl.DataFrame({"Name": ["A"], "team_id": [1], "PTS": [10.0]})
     provider.cache_manager.totals_cache["data"] = pl.DataFrame({"team_id": [1], "team_name": ["A"]})
     provider.cache_manager.players_0 = {
-        "data": cached, "etag": "e1", "timestamp": datetime.now() - timedelta(minutes=10),
+        "data": cached, "etag": "e1", "timestamp": datetime.now() - timedelta(hours=3),
     }
     parsed = cached.clone() if same_frame else cached.with_columns(pl.Series('PTS', [12.0]))
     provider.data_transformer.raw_all_players_to_df.return_value = parsed
@@ -656,7 +657,7 @@ async def test_get_pro_team_schedules_refetches_after_ttl(pro_schedules_provider
     pro_schedules_provider._client.get = AsyncMock(return_value=mock_resp)
 
     await pro_schedules_provider.get_pro_team_schedules()
-    clock += data_provider_module.PRO_TEAM_SCHEDULES_TTL_SECONDS + 1
+    clock += freshness.SCHEDULE.quiet_s + 1
     await pro_schedules_provider.get_pro_team_schedules()
 
     assert pro_schedules_provider._client.get.await_count == 2
@@ -671,7 +672,7 @@ async def test_get_pro_team_schedules_304_keeps_cached_payload(pro_schedules_pro
     pro_schedules_provider.cache_manager.pro_team_schedules_cache = {
         "etag": "pts-1", "data": cached, "fetched_at": clock,
     }
-    clock += data_provider_module.PRO_TEAM_SCHEDULES_TTL_SECONDS + 1
+    clock += freshness.SCHEDULE.quiet_s + 1
 
     mock_resp = MagicMock()
     mock_resp.status_code = 304
@@ -688,7 +689,7 @@ async def test_get_pro_team_schedules_serves_stale_payload_on_failure(pro_schedu
     pro_schedules_provider.cache_manager.pro_team_schedules_cache = {
         "etag": "pts-1", "data": cached, "fetched_at": clock,
     }
-    clock += data_provider_module.PRO_TEAM_SCHEDULES_TTL_SECONDS + 1
+    clock += freshness.SCHEDULE.quiet_s + 1
     pro_schedules_provider._client.get = AsyncMock(side_effect=httpx.RequestError("boom"))
 
     assert await pro_schedules_provider.get_pro_team_schedules() is cached
@@ -741,7 +742,7 @@ async def test_get_totals_after_ttl_revalidates_with_etag(ttl_provider):
     ttl_provider._client.get = AsyncMock(return_value=_standings_resp())
     await ttl_provider.get_totals_df()
 
-    ttl_provider.clock["now"] += data_provider_module.TOTALS_TTL_SECONDS + 1
+    ttl_provider.clock["now"] += freshness.STANDINGS.games_s + 1
     ttl_provider._client.get = AsyncMock(return_value=_standings_resp(status=304))
     await ttl_provider.get_totals_df()
 
@@ -931,7 +932,7 @@ async def test_get_lineup_slots_revalidates_with_etag_after_ttl(lineup_provider)
     lineup_provider._client.get = AsyncMock(return_value=_roster_resp())
     first = await lineup_provider.get_lineup_slots()
 
-    lineup_provider.clock["now"] += data_provider_module.LINEUP_SLOTS_TTL_SECONDS + 1
+    lineup_provider.clock["now"] += freshness.LINEUPS.quiet_s + 1
     lineup_provider._client.get = AsyncMock(return_value=_roster_resp(status_code=304))
     second = await lineup_provider.get_lineup_slots()
 
@@ -946,7 +947,7 @@ async def test_get_lineup_slots_failure_serves_last_good_or_empty(lineup_provide
 
     lineup_provider._client.get = AsyncMock(return_value=_roster_resp())
     good = await lineup_provider.get_lineup_slots()
-    lineup_provider.clock["now"] += data_provider_module.LINEUP_SLOTS_TTL_SECONDS + 1
+    lineup_provider.clock["now"] += freshness.LINEUPS.quiet_s + 1
     lineup_provider._client.get = AsyncMock(side_effect=httpx.ConnectError("down"))
     assert await lineup_provider.get_lineup_slots() is good
 

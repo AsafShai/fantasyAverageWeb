@@ -235,7 +235,7 @@ class TestPlayersETag:
         assert response.status_code == 200
         assert "etag" not in response.headers
 
-    def test_expired_cache_with_unchanged_inputs_still_answers_304(self):
+    def test_list_being_refreshed_is_sent_in_full_and_not_kept(self):
         from app.services.player_service import _windowed_players_cache, _WINDOWED_PLAYERS_TTL
         client.get("/api/players/?time_period=season&limit=1200")
         etag = client.get("/api/players/?time_period=season&limit=1200").headers["etag"]
@@ -246,8 +246,9 @@ class TestPlayersETag:
             "/api/players/?time_period=season&limit=1200",
             headers={"If-None-Match": etag},
         )
-        assert response.status_code == 304
-        assert response.headers["etag"] == etag
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        assert "etag" not in response.headers
 
     def test_if_none_match_ignored_on_cold_cache(self):
         response = client.get(

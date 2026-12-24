@@ -365,7 +365,7 @@ class TestNBAStatsServiceGameDaysRemaining:
             assert calendar.await_count == 1
 
             stamped = nba_stats_service._calendar_cache['ts']
-            nba_stats_service._calendar_cache['ts'] = stamped - module._CALENDAR_TTL - timedelta(seconds=1)
+            nba_stats_service._calendar_cache['ts'] = stamped - timedelta(days=8)
             nba_stats_service._game_days_cache = {'season_id': None, 'value': None, 'ts': None}
             await nba_stats_service.get_nba_game_days_remaining(2026)
             assert calendar.await_count == 2

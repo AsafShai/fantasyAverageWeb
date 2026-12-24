@@ -8,6 +8,7 @@ import numpy as np
 import polars as pl
 from app.models import PaginatedPlayers, Player, PlayerAvailability, StatTimePeriod
 from app.exceptions import ResourceNotFoundError
+from app.services import freshness
 from app.services.data_provider import DataProvider
 from app.services.db_service import DBService
 from app.builders.response_builder import ResponseBuilder
@@ -15,7 +16,8 @@ from app.utils.name_matching import resolve_join_key
 from app.utils.constants import RATIO_CATEGORIES
 from app.config import settings
 from app.utils.log_once import warn_on_change
-from app.utils import background_tasks, data_generation
+from app.utils import data_generation
+from app.utils.single_flight import Saved, note_stale, refresh_in_background, serve_saved
 
 logger = logging.getLogger(__name__)
 
@@ -79,13 +81,10 @@ _season_anchor_cache: dict = {'season': None, 'date': None, 'ts': None}
 # same ESPN frame object, an equal DB aggregate) the built list is kept, and
 # so is its ETag: 'ts' is when the inputs were last checked, 'built_ts' when
 # the list was last built.
-_WINDOWED_PLAYERS_TTL = timedelta(minutes=5)
-# Past the TTL, up to this age the cached list is still served while a rebuild
-# runs in the background (stale-while-revalidate): the rebuild downloads and
-# parses ~2.8 MB from ESPN, ~1-1.5 s at Render's 0.15 CPU, which the visitor
-# who happened to arrive after expiry used to wait for. Older than this (an
-# idle stretch), the request rebuilds in the foreground as before.
-_WINDOWED_PLAYERS_STALE = timedelta(minutes=30)
+_WINDOWED_PLAYERS_TTL = timedelta(seconds=freshness.PLAYERS_LIST.fresh_s)
+# Past the TTL the cached list is still served while a rebuild runs in the
+# background: the rebuild downloads and parses ~2.8 MB from ESPN, 1-4 s at
+# Render's 0.15 CPU. How old it may be: freshness.PLAYERS_LIST.
 # The DB half of a preset list (the fs_player_games aggregate and its window)
 # only changes when box scores are written (the nightly, its correction sweep),
 # which bumps data_generation.BOX_SCORES. So it is read once per preset and
@@ -125,7 +124,7 @@ def players_etag(
     A list past its TTL but within the stale window keeps its ETag while it is
     served (the route starts its refresh, see players_stale)."""
     entry = _windowed_players_cache.get(time_period)
-    if entry is None or datetime.now() - entry['ts'] >= _WINDOWED_PLAYERS_STALE:
+    if entry is None or not _servable(entry):
         return None
     raw = f"{time_period.value}|{page}|{limit}|{entry['built_ts'].isoformat()}"
     if availability != PlayerAvailability.ALL:
@@ -396,13 +395,23 @@ async def build_windowed_players_df(
     return merged, actual_start, actual_end
 
 
-_refreshing: set[StatTimePeriod] = set()
+# List builds running now, for a visitor or behind one.
+_building: dict = {}
+
+
+def _saved_list(entry: dict) -> Saved[dict]:
+    return freshness.PLAYERS_LIST.saved(entry, (datetime.now() - entry['ts']).total_seconds())
+
+
+def _servable(entry: dict) -> bool:
+    saved = _saved_list(entry)
+    return saved.age_s < saved.max_age_s
 
 
 def players_stale(time_period: StatTimePeriod) -> bool:
-    """Past the TTL but still served (see _WINDOWED_PLAYERS_STALE)."""
+    """Past the TTL but still served."""
     entry = _windowed_players_cache.get(time_period)
-    return entry is not None and _WINDOWED_PLAYERS_TTL <= datetime.now() - entry['ts'] < _WINDOWED_PLAYERS_STALE
+    return entry is not None and _servable(entry) and datetime.now() - entry['ts'] >= _WINDOWED_PLAYERS_TTL
 
 
 def refresh_calendar_rolling_players_in_background() -> None:
@@ -415,21 +424,23 @@ def refresh_calendar_rolling_players_in_background() -> None:
 
 
 def refresh_players_in_background(time_period: StatTimePeriod, service: "PlayerService") -> None:
-    """Rebuild a preset list past its TTL without making a visitor wait for
-    ESPN and the DB: the stale list is served meanwhile (see _WINDOWED_PLAYERS_STALE).
-    At most one refresh per period runs at a time."""
-    if time_period in _refreshing or time_period == StatTimePeriod.CUSTOM:
+    """Rebuild a preset list without making a visitor wait for ESPN and the
+    DB: the saved list is served meanwhile. At most one build per period runs
+    at a time."""
+    if time_period == StatTimePeriod.CUSTOM:
         return
-    _refreshing.add(time_period)
 
-    async def run() -> None:
-        try:
-            categories = await service.data_provider.get_ranking_categories()
-            await service._build_players(time_period, categories)
-        finally:
-            _refreshing.discard(time_period)
+    async def rebuild() -> dict:
+        categories = await service.data_provider.get_ranking_categories()
+        return await service._build_players(time_period, categories)
 
-    background_tasks.spawn(run(), name=f"players-refresh-{time_period.value}")
+    refresh_in_background(_building, _build_key(time_period), rebuild, name=f"players-refresh-{time_period.value}")
+    note_stale()
+
+
+def _build_key(time_period: StatTimePeriod) -> tuple:
+    # With the generation: nobody joins a build the nightly's clear overtook.
+    return time_period, _cache_generation
 
 
 def filter_by_availability(players: list[Player], availability: PlayerAvailability) -> list[Player]:
@@ -477,24 +488,17 @@ class PlayerService:
         categories = await self.data_provider.get_ranking_categories()
         reverse_categories = await self.data_provider.get_reverse_categories()
 
-        cached = _windowed_players_cache.get(time_period) if is_preset else None
-        if cached is not None and cached['categories'] != categories:
-            cached = None
-        if cached is not None:
-            age = datetime.now() - cached['ts']
-            if age >= _WINDOWED_PLAYERS_STALE:
-                cached = None
-            elif age >= _WINDOWED_PLAYERS_TTL:
-                refresh_players_in_background(time_period, self)
-
-        if cached is not None:
-            all_players = cached['players']
-            total_count = cached['total_count']
-            actual_start, actual_end = cached['start'], cached['end']
-        else:
-            all_players, total_count, actual_start, actual_end = await self._build_players(
-                time_period, categories, start, end
+        if is_preset:
+            cached = _windowed_players_cache.get(time_period)
+            saved = _saved_list(cached) if cached is not None and cached['categories'] == categories else None
+            built = await serve_saved(
+                _building, _build_key(time_period), saved, lambda: self._build_players(time_period, categories),
+                name=f"players-refresh-{time_period.value}",
             )
+        else:
+            built = await self._build_players(time_period, categories, start, end)
+        all_players, total_count = built['players'], built['total_count']
+        actual_start, actual_end = built['start'], built['end']
 
         if availability != PlayerAvailability.ALL:
             all_players = filter_by_availability(all_players, availability)
@@ -521,9 +525,9 @@ class PlayerService:
         categories: list[str],
         start: Optional[date] = None,
         end: Optional[date] = None,
-    ):
-        """Fetch both inputs and build the full list; a preset is stored in
-        _windowed_players_cache. Returns (players, total_count, start, end)."""
+    ) -> dict:
+        """Fetch both inputs and build the full list: a _windowed_players_cache
+        entry, stored there for a preset."""
         is_preset = time_period != StatTimePeriod.CUSTOM
         generation = _cache_generation
         stat_split_id = StatTimePeriod.to_stat_split_id(time_period)
@@ -564,11 +568,14 @@ class PlayerService:
                 f"Players list built: time_period={time_period.value}, {total_count} players, "
                 f"window {actual_start}..{actual_end}"
             )
+        # As old as the ESPN frame it was built from, not as new as the build.
+        checked = datetime.now() - timedelta(seconds=freshness.players_frame_age_s(espn_players_df))
+        built = {
+            'players': all_players, 'total_count': total_count,
+            'start': actual_start, 'end': actual_end,
+            'categories': categories, 'ts': checked, 'built_ts': built_ts,
+            'espn_df': espn_players_df, 'agg_df': agg_df,
+        }
         if is_preset and generation == _cache_generation:
-            _windowed_players_cache[time_period] = {
-                'players': all_players, 'total_count': total_count,
-                'start': actual_start, 'end': actual_end,
-                'categories': categories, 'ts': datetime.now(), 'built_ts': built_ts,
-                'espn_df': espn_players_df, 'agg_df': agg_df,
-            }
-        return all_players, total_count, actual_start, actual_end
+            _windowed_players_cache[time_period] = built
+        return built

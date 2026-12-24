@@ -274,7 +274,10 @@ def test_clear_matchup_response_cache_empties_dict(monkeypatch):
 
 import asyncio  # noqa: E402
 
+from datetime import date  # noqa: E402
+
 import app.routes.matchups as matchups_route  # noqa: E402
+from app.services import freshness  # noqa: E402
 from app.utils import background_tasks  # noqa: E402
 
 
@@ -287,7 +290,9 @@ async def _drain_background():
 def swr_clock(monkeypatch):
     clock = {'now': 10_000.0}
     monkeypatch.setattr(matchups_route.time, 'monotonic', lambda: clock['now'])
-    monkeypatch.setattr(matchups_route, '_rebuilding', set())
+    monkeypatch.setattr(matchups_route, '_building', {})
+    # The mocked slate's own day: yesterday's slate is never served as today's.
+    monkeypatch.setattr(matchups_route.injury_service, 'today_et', lambda: date(2026, 1, 15))
     return clock
 
 
@@ -328,10 +333,19 @@ async def test_slate_past_stale_window_is_rebuilt_before_answering(mock_services
     svc, _ = mock_services
     first = await matchups_route.get_matchups_today(date=None)
 
-    swr_clock['now'] += matchups_route._RESPONSE_STALE_WINDOW_S + 1
+    swr_clock['now'] += freshness.MATCHUPS.quiet_s + 1
     again = await matchups_route.get_matchups_today(date=None)
 
     assert again is not first
+    assert svc.get_games_today.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_yesterdays_default_slate_is_not_served_as_the_upcoming_one(mock_services, swr_clock, monkeypatch):
+    svc, _ = mock_services
+    await matchups_route.get_matchups_today(date=None)
+    monkeypatch.setattr(matchups_route.injury_service, 'today_et', lambda: date(2026, 1, 16))
+    await matchups_route.get_matchups_today(date=None)
     assert svc.get_games_today.await_count == 2
 
 
@@ -346,7 +360,7 @@ async def test_background_rebuild_failure_keeps_serving_cached_slate(mock_servic
     await _drain_background()
 
     assert matchups_route._response_cache['today'][1] is first
-    assert matchups_route._rebuilding == set()
+    assert matchups_route._building == {}
 
 
 @pytest.mark.asyncio

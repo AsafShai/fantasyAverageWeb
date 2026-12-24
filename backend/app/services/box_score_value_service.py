@@ -16,14 +16,17 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import date
+from datetime import date, timedelta
 
 from app.exceptions import DataSourceError
-from app.services.box_score_service import _eastern_today, _minutes as _clock_minutes, boxscore_for, scoreboard_for
+from app.services.box_score_service import (
+    _due, _eastern_today, _minutes as _clock_minutes, _now, boxscore_for, scoreboard_for,
+)
 from app.services.data_provider import get_data_provider
 from app.services.surprise_service import NOT_STARTED_SLOTS, fantasy_roster_for
 from app.utils import ttl_dict
 from app.utils.constants import RANKING_CATEGORIES
+from app.utils.single_flight import Saved, serve_saved
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +41,12 @@ _COUNTING = {
 # Percentage code -> (makes, attempts).
 _PERCENTAGES = {"FG%": ("FGM", "FGA"), "FT%": ("FTM", "FTA"), "3P%": ("3PM", "3PA")}
 
-_cache: dict[str, tuple[float, dict]] = {}
-_roster_cache: dict[str, tuple[float, dict]] = {}
+MINUTE, HOUR, DAY = 60, 60 * 60, 24 * 60 * 60
+
+# day -> (when to drop it, (when it was built, what it was built from)).
+_cache: dict[str, tuple[float, tuple]] = {}
+_roster_cache: dict[str, tuple[float, tuple]] = {}
+_inflight: dict = {}
 # Slate payloads hold every player row of a night: keep the few nights in use.
 _MAX_SLATES = 8
 # Rosters are small (~200 owners a night) and a player's game log asks for every
@@ -51,6 +58,7 @@ _MAX_ROSTER_NIGHTS = 200
 def clear_box_score_value_cache() -> None:
     _cache.clear()
     _roster_cache.clear()
+    _inflight.clear()
 
 
 def _number(raw: str) -> float | None:
@@ -145,17 +153,61 @@ async def _fantasy_teams() -> tuple[dict[int, str], dict[int, str]]:
         return {}, {}
 
 
+def _roster_limits(day: date, roster: dict) -> tuple[float, float]:
+    """(fresh, maximum age) in seconds."""
+    today = _eastern_today()
+    if day >= today or not roster:
+        # Today's rosters change until lock; an empty one is a failed read.
+        return 5 * MINUTE, (15 * MINUTE if roster else 5 * MINUTE)
+    if day == today - timedelta(days=1):
+        return 6 * HOUR, DAY
+    return 7 * DAY, 14 * DAY
+
+
 async def _roster_on(day: date) -> dict[int, dict]:
-    """Who owned whom on that night. A past night's rosters never change; today's
-    can until lock, so they are refetched every few minutes."""
+    """Who owned whom on that night. A past night's rosters never change, so
+    they are kept for days: a player's game log needs one per game he played."""
     key = day.isoformat()
+    saved = None
     hit = _roster_cache.get(key)
+    # The drop time counts: a copy read while the day was open must not become
+    # its record at midnight.
     if hit is not None and time.monotonic() < hit[0]:
-        return hit[1]
-    roster = await fantasy_roster_for(day)
-    ttl = 6 * 60 * 60 if day < _eastern_today() and roster else 5 * 60
-    ttl_dict.store(_roster_cache, key, time.monotonic() + ttl, roster, _MAX_ROSTER_NIGHTS)
-    return roster
+        read_at, roster = hit[1]
+        saved = Saved(roster, time.monotonic() - read_at, *_roster_limits(day, roster))
+
+    async def read() -> dict[int, dict]:
+        roster = await fantasy_roster_for(day)
+        now = time.monotonic()
+        if not roster and saved is not None and saved.value and saved.age_s < saved.max_age_s:
+            return saved.value   # ESPN failed: the good copy stays, and the next view asks again
+        ttl_dict.store(_roster_cache, key, now + _roster_limits(day, roster)[1], (now, roster), _MAX_ROSTER_NIGHTS)
+        return roster
+
+    return await serve_saved(_inflight, ("roster", key), saved, read, name=f"fantasy-rosters-{key}")
+
+
+# Pause between nights while the past ones are read after a restart: the
+# server has a fraction of a CPU and visitors come first.
+_WARM_PAUSE_S = 1.0
+_WARM_GIVE_UP_AFTER = 3
+
+
+async def warm_roster_nights(first_day: date) -> int:
+    """Read every past night's rosters after a restart, newest first and one
+    at a time, so the first game log does not wait for one ESPN call per game.
+    Stops when ESPN keeps failing. Returns how many nights are held."""
+    held = empty = 0
+    day = _eastern_today() - timedelta(days=1)
+    while day >= first_day and held < _MAX_ROSTER_NIGHTS - 1 and empty < _WARM_GIVE_UP_AFTER:
+        if await _roster_on(day):
+            held, empty = held + 1, 0
+        else:
+            empty += 1
+        day -= timedelta(days=1)
+        await asyncio.sleep(_WARM_PAUSE_S)
+    logger.info(f"Fantasy rosters of {held} past nights read")
+    return held
 
 
 def _started(slot: str | None) -> bool | None:
@@ -186,22 +238,42 @@ def _fantasy_player_context(
     }
 
 
-def _ttl(games: list[dict], day: date, complete: bool) -> float:
+def _slate_limits(games: list[dict], day: date, complete: bool) -> tuple[float, float]:
+    """(fresh, maximum age) in seconds, by the clock now. ``games``: the slate's
+    games as they were when it was built."""
     if complete and day < _eastern_today():
-        return 6 * 60 * 60
-    if any(game["status"] == "live" for game in games):
-        # Rebuilding this asks ESPN for every started box on the slate.
-        return 120
-    return 120
+        return 6 * HOUR, DAY
+    now = _now()
+    if any(game["status"] == "live" or _due(game, now) for game in games):
+        return MINUTE, 2 * MINUTE
+    return 2 * MINUTE, HOUR
 
 
 async def slate_values(day: date) -> dict:
     key = day.isoformat()
+    saved = None
     hit = _cache.get(key)
-    if hit is not None and time.monotonic() < hit[0]:
-        return hit[1]
+    if hit is not None:
+        built_at, games, complete, payload = hit[1]
+        saved = Saved(payload, time.monotonic() - built_at, *_slate_limits(games, day, complete))
+    return await serve_saved(_inflight, ("slate", key), saved, lambda: _build_slate(day, hit and hit[1][1]),
+                             name=f"slate-values-{key}")
 
-    board = await scoreboard_for(day)
+
+async def _prefetch_box(game_id: str) -> None:
+    try:
+        await boxscore_for(game_id)
+    except Exception:
+        pass   # the build asks again and reports it
+
+
+async def _build_slate(day: date, last_games: list[dict] | None = None) -> dict:
+    key = day.isoformat()
+    built_at = time.monotonic()
+    # The boxes known to be on are asked for along with the board, not after it.
+    now = _now()
+    on = [game["game_id"] for game in last_games or [] if game["status"] == "live" or _due(game, now)]
+    board, *_ = await asyncio.gather(scoreboard_for(day), *(_prefetch_box(game_id) for game_id in on))
     games = board["games"]
     # The NBA Cup final is on the scoreboard but not in fantasy scoring: its
     # lines are no fantasy team's night and stay out of the slate's values.
@@ -281,7 +353,10 @@ async def slate_values(day: date) -> dict:
         "players": rows,
         "fantasy_players": fantasy_players,
     }
-    ttl_dict.store(_cache, key, time.monotonic() + _ttl(games, day, complete), payload, _MAX_SLATES)
+    # A slate missing a box is not the finished night yet, even when every game is over.
+    settled = complete and payload["games_counted"] == len(started)
+    timing = [{"game_id": game["game_id"], "status": game["status"], "start_time": game.get("start_time")} for game in games]
+    ttl_dict.store(_cache, key, built_at + DAY, (built_at, timing, settled, payload), _MAX_SLATES)
     return payload
 
 
@@ -295,7 +370,7 @@ async def fantasy_nights_for(player_id: int, days: list[date]) -> dict[date, dic
     if not unique:
         return {}
     abbrevs, names = await _fantasy_teams()
-    sem = asyncio.Semaphore(6)
+    sem = asyncio.Semaphore(10)
 
     async def one(day: date) -> tuple[date, dict | None]:
         async with sem:

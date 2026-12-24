@@ -520,5 +520,5 @@ def test_a_past_night_without_games_is_cached_like_a_finished_one(monkeypatch):
     from app.services import box_score_service as svc
 
     monkeypatch.setattr(svc, "_eastern_today", lambda: date(2026, 12, 25))
-    assert svc._scoreboard_ttl({"games": []}, date(2026, 12, 24)) == 6 * 60 * 60
-    assert svc._scoreboard_ttl({"games": []}, date(2026, 12, 25)) == 60
+    assert svc._scoreboard_limits({"games": []}, date(2026, 12, 24)) == svc._FINAL
+    assert svc._scoreboard_limits({"games": []}, date(2026, 12, 25))[0] == 60

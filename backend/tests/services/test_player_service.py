@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 
@@ -98,6 +98,10 @@ def fixed_anchor_date(monkeypatch):
     monkeypatch.setattr(
         player_service_module, "get_season_anchor_date", AsyncMock(return_value=date(2026, 7, 10))
     )
+
+
+# Past this no saved list is served, games on or not.
+STALE_WINDOW = timedelta(hours=2)
 
 
 class TestGetAllPlayers:
@@ -744,7 +748,7 @@ class TestWindowedPlayersCache:
 
         first = await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
         player_service.data_provider.get_players_df = AsyncMock(return_value=many_players_df.clone())
 
         second = await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
@@ -759,7 +763,7 @@ class TestWindowedPlayersCache:
 
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
         player_service_module._preset_agg_cache[StatTimePeriod.SEASON]['ts'] -= \
             player_service_module._WINDOWED_AGG_TTL                                     # aggregate due again
         player_service.data_provider.db_service.aggregate_player_games = AsyncMock(return_value=(
@@ -782,7 +786,7 @@ class TestWindowedPlayersCache:
 
         first = await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
 
         second = await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
 
@@ -942,7 +946,7 @@ class TestPlayersEtag:
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
 
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
 
         assert player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200) is None
 
@@ -954,7 +958,7 @@ class TestPlayersEtag:
         before = player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200)
 
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
         player_service.data_provider.get_players_df = AsyncMock(return_value=sample_window_players_df.clone())
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
 
@@ -968,7 +972,7 @@ class TestPlayersEtag:
         before = player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200)
 
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
 
         assert player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200) == before
@@ -977,7 +981,7 @@ class TestPlayersEtag:
 def test_clear_night_caches_forgets_the_anchor_and_the_built_lists():
     """Called when the nightly records a night: last night / last 7 must move
     to it at once, not when the 1 h anchor cache expires."""
-    from datetime import date, datetime
+    from datetime import date, datetime, timedelta
     from app.services import player_service as ps
     ps._season_anchor_cache.update({'season': '2026-27', 'date': date(2026, 11, 18), 'ts': datetime.now()})
     ps._windowed_players_cache['x'] = {'players': []}
@@ -993,7 +997,7 @@ class TestAnchorAfterClearing:
 
     @pytest.mark.asyncio
     async def test_after_clearing_the_anchor_is_read_again_from_the_store(self):
-        from datetime import date, datetime
+        from datetime import date, datetime, timedelta
         from unittest.mock import AsyncMock, MagicMock
         from app.services import player_service as ps
         ps._season_anchor_cache.update({'season': '2026-27', 'date': date(2026, 11, 18), 'ts': datetime.now(),

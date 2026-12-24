@@ -5,6 +5,7 @@ from app.services.team_service import TeamService
 from app.services.roster_day_service import get_roster_day_service
 from app.models.roster_day_models import RosterDay
 from typing import Annotated, List, Optional
+from app.utils.single_flight import served_stale
 from app.utils.utils import latest_client_date
 from datetime import date
 from app.config import settings
@@ -93,6 +94,8 @@ async def get_team_detail(
             return hit[1]
 
         detail = await team_service.get_team_detail(team_id, time_period, start, end)
+        if served_stale():
+            return detail   # built on a copy being refreshed: the next request builds on the new one
         if len(_response_cache) >= _MAX_ENTRIES:
             _response_cache.clear()
         _response_cache[key] = (time.monotonic(), detail)

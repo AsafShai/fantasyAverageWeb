@@ -37,7 +37,7 @@ from app.models.live import LiveBlock
 from app.models.roster_day_models import (
     RosterDay, RosterDayGame, RosterDayMove, RosterDayMovePlayer, RosterDayPlayer, RosterDayStats,
 )
-from app.services import box_score_service, schedule_service
+from app.services import box_score_service, freshness, schedule_service
 from app.services import live_overlay as lo
 from app.services import live_overlay_service
 from app.services.data_provider import get_data_provider
@@ -45,6 +45,7 @@ from app.services.db_service import DBService
 from app.services.league_activity_service import parse_schedule
 from app.utils import data_generation
 from app.utils.constants import LINEUP_SLOT_MAP, POSITION_MAP, PRO_TEAM_MAP
+from app.utils.single_flight import serve_saved
 from app.utils.ssl_context import shared_ssl_context
 
 logger = logging.getLogger(__name__)
@@ -77,11 +78,9 @@ MOVE_TYPES = {"FREEAGENT": "free_agent", "WAIVER": "waiver", "TRADE_ACCEPT": "tr
 ITEM_TYPES = ("ADD", "DROP", "TRADE")
 
 LIVE_TTL_S = 5 * 60           # today's roster / moves
-LIVE_RESPONSE_TTL_S = 20      # today while games are counted (the page polls every 60 s)
 # A game is not asked about before it could have ended (as live_overlay).
 FINAL_CHECK_AFTER_TIP_MS = lo.FINAL_CHECK_AFTER_TIP_MS
-RESPONSE_TTL_PAST_S = 6 * 60 * 60
-RESPONSE_TTL_RECENT_S = 60    # yesterday's tags still depend on today's moves
+RESPONSE_TTL_PAST_S = freshness.ROSTER_PAST.fresh_s
 MEMORY_PERIODS = 120          # no-DB fallback: trimmed team-days (~16 rows each) kept in process
 RESPONSE_CACHE_SIZE = 128
 # Past team-days and periods' moves as read back from the database. Once saved
@@ -322,6 +321,8 @@ class RosterDayService:
         # Saved past data as read from the database (see STORED_CACHE_SIZE).
         self._stored_rosters = _TTLCache(STORED_CACHE_SIZE)
         self._stored_moves = _TTLCache(STORED_CACHE_SIZE)
+        # Days being built now, shared by requests and background refreshes.
+        self._building: dict = {}
         self._locks: dict[tuple, asyncio.Lock] = {}
         # Final games already read off the scoreboard: never asked about again.
         self._final_games: dict[str, dict] = {}
@@ -495,29 +496,65 @@ class RosterDayService:
         if team_id not in teams:
             raise ResourceNotFoundError(f"Team {team_id} not found")
 
+        if live_today and live_state is not None and live_state.active:
+            limits = freshness.ROSTER_TODAY_LIVE
+        elif is_today:
+            limits = freshness.ROSTER_TODAY
+        elif period + 1 >= today_period:
+            limits = freshness.ROSTER_YESTERDAY
+        else:
+            limits = freshness.ROSTER_PAST
         key = (team_id, period)
+        days_ago = min(today_period - period, 2)
+        saved = None
         hit = self._responses.get(key)
         if hit is not None:
-            return hit
+            built_at, built_days_ago, response = hit
+            # Built when the day was today, or yesterday (its tags still depended
+            # on the day after): not the record of a past day.
+            if built_days_ago == days_ago:
+                saved = limits.saved(response, time.monotonic() - built_at)
+
+        async def build() -> RosterDay:
+            built_at = time.monotonic()
+            state = await provider.get_live_state() if live_today else None
+            if state is None or state.period != espn_period:
+                state = live_state
+            response = await self._build_day(
+                team_id, day, period, today_period, live_today, state, season_start, max(last_day, season_start))
+            self._responses.set(key, (built_at, days_ago, response), freshness.ROSTER_PAST.quiet_s)
+            return response
+
+        return await serve_saved(self._building, key, saved, build, name=f"roster-day-refresh-{team_id}-{period}")
+
+    async def _build_day(
+        self, team_id: int, day: date, period: int, today_period: int, live_today: bool,
+        live_state, season_start: date, last_date: date,
+    ) -> RosterDay:
+        provider = get_data_provider()
+        is_today = period == today_period
+
+        async def player_names() -> dict[int, str]:
+            try:
+                return await provider.get_players_directory()
+            except DataSourceError:
+                return {}
 
         schedule_payload = await provider.get_pro_team_schedules()
         locks = parse_schedule(schedule_payload, max(1, period - 1), max(period, today_period)).period_lock
         opponents = opponents_for_period(schedule_payload, period)
         pro_games = games_for_period(schedule_payload, period)
 
-        roster, txs = await asyncio.gather(
+        roster, txs, directory = await asyncio.gather(
             self._team_roster(period, team_id, live=is_today),
             self._moves_around(period, today_period),
+            player_names(),
         )
         tonight: dict[int, lo.TonightPlayer] = {}
         if live_today:
             roster, tonight = self._with_tonight(roster, provider.cached_totals_raw(), team_id, period)
         roster_ids = {r[0] for r in roster}
         names = {r[0]: r[1] for r in roster}
-        try:
-            directory = await provider.get_players_directory()
-        except DataSourceError:
-            directory = {}
         moves, added, dropped = build_moves(txs, team_id, period, locks, roster_ids, {**directory, **names})
 
         now_ms = live_overlay_service._now_ms()
@@ -572,7 +609,7 @@ class RosterDayService:
 
         has_games = bool(opponents)
         lock_ms = locks.get(period) if has_games else None
-        result = RosterDay(
+        return RosterDay(
             team_id=team_id,
             date=day,
             scoring_period_id=period,
@@ -580,22 +617,11 @@ class RosterDayService:
             has_games=has_games,
             lock_at=datetime.fromtimestamp(lock_ms / 1000, tz=timezone.utc) if lock_ms else None,
             first_date=season_start,
-            last_date=max(last_day, season_start),
+            last_date=last_date,
             players=players,
             moves=moves,
             live=LiveBlock(**live_state.to_dict()) if live_today and live_state is not None else None,
         )
-        if live_today and live_state is not None and live_state.active:
-            ttl = LIVE_RESPONSE_TTL_S
-        elif is_today:
-            ttl = 60
-        elif period + 1 >= today_period:
-            ttl = RESPONSE_TTL_RECENT_S
-        else:
-            ttl = RESPONSE_TTL_PAST_S
-        self._responses.set(key, result, ttl)
-        return result
-
     @staticmethod
     def _with_tonight(roster: list[tuple], raw: Optional[dict], team_id: int, period: int):
         """Today's rows with the slots and stat lines from the league payload
