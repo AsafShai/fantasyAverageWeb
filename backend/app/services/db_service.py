@@ -1222,11 +1222,11 @@ class DBService:
             logger.error(f"Failed to aggregate team defense for {season}: {type(e).__name__}: {e}")
             return []
 
-    async def get_last5_minutes(self) -> dict[int, float]:
-        """player_id -> plain average minutes over his last 5 appearances,
-        UNGATED (sub-MIN_MINUTES games count — the slider default should show
-        real recent playing time, unlike the feature windows which treat them
-        as DNPs)."""
+    async def get_recent_minutes(self) -> dict[int, tuple[float, float]]:
+        """player_id -> (average minutes over his last 5 appearances, average
+        over the season of his latest one). UNGATED: sub-MIN_MINUTES games
+        count, because the slider default should show real playing time, unlike
+        the feature windows which treat them as DNPs."""
         pool = await self._get_pool()
         if pool is None:
             return {}
@@ -1234,20 +1234,22 @@ class DBService:
             async with pool.acquire() as conn:
                 rows = await conn.fetch(
                     """
-                    SELECT player_id, AVG(min) AS avg_min FROM (
-                        SELECT player_id, min,
-                               ROW_NUMBER() OVER (
-                                   PARTITION BY player_id
-                                   ORDER BY game_date DESC, game_id DESC
-                               ) AS rn
+                    SELECT player_id,
+                           AVG(min) FILTER (WHERE rn <= 5) AS last5,
+                           AVG(min) FILTER (WHERE season = latest_season) AS season_avg
+                    FROM (
+                        SELECT player_id, min, season,
+                               ROW_NUMBER() OVER w AS rn,
+                               FIRST_VALUE(season) OVER w AS latest_season
                         FROM fs_player_games
-                    ) t WHERE rn <= 5
+                        WINDOW w AS (PARTITION BY player_id ORDER BY game_date DESC, game_id DESC)
+                    ) t
                     GROUP BY player_id
                     """
                 )
-                return {int(r["player_id"]): float(r["avg_min"]) for r in rows}
+                return {int(r["player_id"]): (float(r["last5"]), float(r["season_avg"])) for r in rows}
         except Exception as e:
-            logger.error(f"Failed to compute last-5 minutes averages: {type(e).__name__}: {e}")
+            logger.error(f"Failed to compute recent minutes averages: {type(e).__name__}: {e}")
             return {}
 
     # limit -> (box-score generation, time.monotonic() stored, dates).
