@@ -22,7 +22,7 @@ from app.utils import data_generation
 from app.utils.ssl_context import shared_ssl_context
 from app.utils.team_abbr_map import TEAM_ID_TO_ABBR, canonical_abbr
 from model_stats_inference.espn import client as espn_client
-from model_stats_inference.espn.games import event_game_date, is_countable, is_final
+from model_stats_inference.espn.games import event_game_date, expected_events, is_final
 
 # How far forward the default view searches for the next slate. Covers the
 # All-Star break (~6 days); anything longer (offseason) is genuinely "no games".
@@ -177,9 +177,10 @@ class NbaMatchupService:
             if hit is not None and datetime.now() - hit[0] < _EXPLICIT_DATE_TTL:
                 return dict(hit[1])
             resp = await espn_client.scoreboard_async(self._client, date)
-            # The same countability filter as the default slate: no NBA Cup
-            # final or All-Star game, which count in no fantasy matchup.
-            games = self._games_from([e for e in resp.get('events', []) if is_countable(e)])
+            # The same filter as the default slate: no NBA Cup final or
+            # All-Star game, which count in no fantasy matchup, and no
+            # postponed game, which ESPN keeps on its original date.
+            games = self._games_from(expected_events(resp))
             if len(self._explicit_cache) >= _EXPLICIT_DATE_MAX_ENTRIES:
                 self._explicit_cache.clear()
             self._explicit_cache[date] = (datetime.now(), games)
@@ -314,8 +315,7 @@ class NbaMatchupService:
                 for d, resp in zip(missing, responses):
                     self._day_events[d] = (fetched_at, [
                         (event_game_date(event), self._slim_event(event))
-                        for event in resp.get('events', [])
-                        if is_countable(event)
+                        for event in expected_events(resp)
                     ])
             read.extend(chunk)
             for d in chunk:

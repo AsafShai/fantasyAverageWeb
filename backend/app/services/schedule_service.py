@@ -22,7 +22,7 @@ from app.models.schedule_models import NextGame
 from app.services.data_provider import get_data_provider
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn import client as espn_client
-from model_stats_inference.espn.games import event_game_date, is_countable, season_months
+from model_stats_inference.espn.games import event_game_date, expected_events, season_months
 from model_stats_inference.espn.teams import TEAM_ID_TO_ABBR, TEAM_ID_TO_NAME, TEAM_IDS
 
 logger = logging.getLogger(__name__)
@@ -100,9 +100,9 @@ def _extract_games(scoreboards: list[dict[str, Any]]) -> dict[int, list[Schedule
     seen_game_ids: set[str] = set()
 
     for scoreboard in scoreboards:
-        for event in scoreboard.get("events", []):
+        for event in expected_events(scoreboard):
             game_id = str(event.get("id", ""))
-            if not game_id or game_id in seen_game_ids or not is_countable(event):
+            if not game_id or game_id in seen_game_ids:
                 continue
             teams = _event_teams(event)
             if teams is None:
