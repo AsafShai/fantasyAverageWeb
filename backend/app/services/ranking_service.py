@@ -176,6 +176,8 @@ class RankingService:
         if played_only:
             settled_delta = self._played(settled_delta)
             progress_delta = self._played(progress_delta)
+            if settled_delta.is_empty() or progress_delta.is_empty():
+                raise ResourceNotFoundError("No team played in the requested date range")
 
         categories = await self.data_provider.get_ranking_categories()
         reverse_categories = await self.data_provider.get_reverse_categories()

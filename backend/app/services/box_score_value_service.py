@@ -281,7 +281,10 @@ async def slate_values(day: date) -> dict:
         "players": rows,
         "fantasy_players": fantasy_players,
     }
-    ttl_dict.store(_cache, key, time.monotonic() + _ttl(games, day, complete), payload, _MAX_SLATES)
+    # A box or the rosters that could not be read may be there in a moment:
+    # only a night with nothing missing is kept for hours.
+    whole = complete and bool(roster) and not any(isinstance(box, Exception) for box in boxes)
+    ttl_dict.store(_cache, key, time.monotonic() + _ttl(games, day, whole), payload, _MAX_SLATES)
     return payload
 
 

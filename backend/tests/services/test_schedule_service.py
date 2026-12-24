@@ -420,3 +420,18 @@ class TestNextGames:
         game = {"date": 1792627200000}
         assert schedule_module._pro_game_tip_off(game) == datetime(2026, 10, 22, tzinfo=timezone.utc)
         assert schedule_module._pro_game_tip_off({**game, "startTimeTBD": True}) is None
+
+
+def test_scoreboard_scan_leaves_out_a_postponed_game_and_keeps_its_makeup():
+    from app.services.schedule_service import _extract_games
+
+    def event(game_id, day, status):
+        return {"id": game_id, "date": f"{day}T17:00Z", "season": {"type": 2}, "status": {"type": status},
+                "competitions": [{"competitors": [
+                    {"homeAway": "home", "team": {"id": "13"}}, {"homeAway": "away", "team": {"id": "2"}}]}]}
+
+    games = _extract_games([{"events": [
+        event("1", "2027-01-08", {"name": "STATUS_POSTPONED", "state": "post", "completed": False}),
+        event("2", "2027-03-02", {"name": "STATUS_SCHEDULED", "state": "pre", "completed": False}),
+    ]}])
+    assert [g.game_id for g in games[13]] == ["2"]

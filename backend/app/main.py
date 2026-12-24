@@ -151,6 +151,7 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Failed to derive regular-season end, keeping configured SEASON_END={settings.season_end}: {type(e).__name__}: {e}")
     await injury_service.initialize()
+    catalog_count = 0
     try:
         catalog_count = await nba_player_catalog.warm_cache()
         if catalog_count == 0:
@@ -162,6 +163,8 @@ async def lifespan(app: FastAPI):
             logger.info("NBA player catalog warm: %d players", catalog_count)
     except Exception as e:
         logger.warning("Failed to warm NBA player catalog: %s: %s", type(e).__name__, e)
+    if catalog_count == 0 and settings.active_database_url:
+        background_tasks.spawn(nba_player_catalog.retry_warm_cache(), name="nba-player-catalog-retry")
     if settings.jobs_enabled:
         start_background_jobs()
     else:

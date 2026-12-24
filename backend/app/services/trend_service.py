@@ -65,6 +65,9 @@ MAX_RECENCY_WINDOW_DAYS = 60
 # the next box-score write, or the data generations' safety cap: a read after
 # five idle minutes wakes the scale-to-zero database.
 _TREND_CACHE_TTL = timedelta(hours=6)
+# An empty read is what a failed one returns too (or no games yet): what was
+# kept while one came back is read again this soon, not a day later.
+_EMPTY_READ_MAX_AGE = timedelta(minutes=5)
 _TREND_DATA_MAX_AGE = timedelta(seconds=data_generation.MAX_AGE_S)
 
 # current_min_att / baseline_min_att: sample-size gates below which a pct is
@@ -809,6 +812,8 @@ class TrendService:
         # and since when: see _sync_anchor.
         self._data_stamp: Optional[tuple] = None
         self._data_since: Optional[datetime] = None
+        # A read since then came back empty: see _EMPTY_READ_MAX_AGE.
+        self._empty_read = False
         # ESPN shot layer (Shooting Breakdown). A None read (tables not created
         # yet) is not cached, so the layer appears as soon as the migration runs.
         self._shot_quality_cache = _TTLLRUCache(maxsize=4, ttl=_TREND_CACHE_TTL)
@@ -873,8 +878,9 @@ class TrendService:
         of the three, not on a timer."""
         stamp = (anchor, data_generation.current(data_generation.BOX_SCORES))
         now = datetime.now()
+        max_age = _EMPTY_READ_MAX_AGE if self._empty_read else _TREND_DATA_MAX_AGE
         if (self._data_stamp == stamp and self._data_since is not None
-                and now - self._data_since < _TREND_DATA_MAX_AGE):
+                and now - self._data_since < max_age):
             return
         if self._anchor is not None and self._anchor != anchor:
             logger.info(f"Trend anchor date moved {self._anchor} -> {anchor}; clearing trend caches")
@@ -882,6 +888,7 @@ class TrendService:
             logger.info("Box scores written; clearing trend caches")
         self._data_stamp = stamp
         self._data_since = now
+        self._empty_read = False
         self._window_shooting_cache.clear()
         self._games_since_cache.clear()
         self._season_shooting_cache.clear()
@@ -920,6 +927,7 @@ class TrendService:
             df = await self._db.aggregate_shooting_by_player(
                 [season], start=settings.season_start, end=anchor
             )
+            self._empty_read |= df.is_empty()
             self._keep(self._season_shooting_cache, season, df, stamp)
             return df
 
@@ -932,6 +940,7 @@ class TrendService:
         async def _compute():
             stamp = self._data_stamp
             df = await player_box_store.usage_components(season, settings.season_start, anchor, self._db)
+            self._empty_read |= df.is_empty()
             self._keep(self._season_usage_cache, season, df, stamp)
             return df
 
@@ -946,6 +955,7 @@ class TrendService:
         async def _compute():
             stamp = self._data_stamp
             df = await self._db.aggregate_shooting_by_player([season], start=start, end=end)
+            self._empty_read |= df.is_empty()
             if not df.is_empty():
                 self._keep(self._window_shooting_cache, start, df, stamp)
             return df
@@ -1131,6 +1141,7 @@ class TrendService:
             stamp = self._data_stamp
             seasons = prior_season_strings(baseline_seasons)
             df = await self._db.aggregate_shooting_by_player(seasons) if seasons else pl.DataFrame()
+            self._empty_read |= bool(seasons) and df.is_empty()
             self._keep(self._baseline_cache, baseline_seasons, df, stamp)
             return df
 
