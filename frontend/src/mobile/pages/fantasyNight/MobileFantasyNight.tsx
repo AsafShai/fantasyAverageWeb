@@ -90,7 +90,7 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
     teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, weights, ledeWeights, body,
   } = props
   return (
-    <div className="mr-root mr-page pb-4!" data-testid="mobile-fantasy-night">
+    <div className="mr-root mr-page" data-testid="mobile-fantasy-night">
       <div className="mr-nba-head">
         <div className="flex items-center justify-between gap-2">
           <h1 className="mr-page-title mr-gradient-text">Fantasy Night</h1>

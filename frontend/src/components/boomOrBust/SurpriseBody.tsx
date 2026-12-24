@@ -53,7 +53,7 @@ export function NightBody({ night, isLatest, good, bad, filters, filtered }: { n
           )}
         />
       </div>
-      <div className={mobile ? 'space-y-3' : 'space-y-6'}>
+      <div className="space-y-6">
         <SurpriseCard title="💥 Booms" kind="good" slider={<ScoreSlider kind="good" threshold={good} />} resetKey={`${good.value}|${filterKey(filters)}`} shown={booms} />
         <SurpriseCard title="💩 Busts" kind="bad" slider={<ScoreSlider kind="bad" threshold={bad} />} resetKey={`${bad.value}|${filterKey(filters)}`} shown={busts} />
       </div>
@@ -115,7 +115,7 @@ export function PeriodBody({ start, end, kicker, good, bad, filters, filtered }:
           )}
         />
       </div>
-      <div className={mobile ? 'space-y-3' : 'space-y-6'}>
+      <div className="space-y-6">
         <SurpriseCard title="💥 Booms" kind="good" slider={<ScoreSlider kind="good" threshold={good} />} resetKey={`${good.value}|${filterKey(filters)}`} shown={booms} showDate />
         <SurpriseCard title="💩 Busts" kind="bad" slider={<ScoreSlider kind="bad" threshold={bad} />} resetKey={`${bad.value}|${filterKey(filters)}`} shown={busts} showDate />
       </div>

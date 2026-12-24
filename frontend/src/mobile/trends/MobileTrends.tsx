@@ -90,7 +90,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
     setSelected((cur) => (cur && cur.id === id && cur.stat === stat ? null : { id, name, stat }))
 
   const nameCell = (id: number, name: string, extra?: ReactNode, stat?: RegressionStat) => (
-    <button type="button" className={NAME_BUTTON} aria-expanded={selected?.id === id} onClick={() => open(id, name, stat)}>
+    <button type="button" className={NAME_BUTTON} data-testid="trend-name" aria-expanded={selected?.id === id} onClick={() => open(id, name, stat)}>
       {name}
       {extra}
     </button>
@@ -116,6 +116,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       title={selected.name}
       action={<button type="button" className="mr-link" onClick={() => setSelected(null)}>Close</button>}
       className="overflow-hidden"
+      data-testid="trend-chart"
     >
       <div className="-mt-1 mb-2 flex gap-4 text-compact">
         <button type="button" className="mr-link" onClick={() => playerSheet.open(String(selected.id))}>Player sheet</button>

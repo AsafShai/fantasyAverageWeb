@@ -173,7 +173,7 @@ function Kpi({ label, value, metric }: { label: string; value: number | string; 
   return (
     <div className="mr-tile">
       <span className="mr-tile-k inline-flex items-start gap-0.5 leading-tight">{label}{info && <InfoTip title={info.title} body={info.body} />}</span>
-      <span className="mr-tile-v text-xl/normal!">{value}</span>
+      <span className="mr-tile-v text-xl/normal! normal-nums!">{value}</span>
     </div>
   )
 }

@@ -430,7 +430,7 @@ button.mr-tab { border: none; background: none; padding: 0; cursor: pointer; fon
   .mr-ps-grid { gap: 4px; }
   .mr-ps-tile { padding-block: 6px; }
   .mr-ps-value { padding-block: 6px; }
-  .mr-ps-sheet .mr-tile-v { font-size: 15px; }
+  :where(.mr-ps-sheet) .mr-tile-v { font-size: 15px; }
   .mr-ps-sheet .mr-ps-actions { padding-top: 8px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 }
 

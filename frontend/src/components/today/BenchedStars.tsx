@@ -81,7 +81,7 @@ export default function BenchedStars() {
         <div className="mt-2.5 grid gap-2 md:grid-cols-[repeat(auto-fit,minmax(20.5rem,1fr))] md:items-start">
           {teams.map(t => (
             <section key={t.teamId} className="min-w-0 overflow-hidden rounded-[.625rem] border border-line-card" aria-label={teamName(t.teamId)}>
-              <Heading as="h3" size="small" className="flex items-baseline justify-between gap-2.5 border-b border-line-card bg-(--ui-well-solid) px-3 py-2 text-compact">
+              <Heading as="h3" size="small" className="flex items-baseline justify-between gap-2.5 border-b border-line-card bg-(--ui-well-solid) px-3 py-2 text-compact/normal">
                 <span>{teamName(t.teamId)}<MyTeamMark teamId={t.teamId} /></span>
                 <small className="flex-none text-xs/normal font-medium text-ink-4">{plural(t.stars.length, 'player')}</small>
               </Heading>

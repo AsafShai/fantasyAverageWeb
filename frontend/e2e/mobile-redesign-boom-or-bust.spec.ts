@@ -45,7 +45,7 @@ async function shots(page: Page, name: string) {
 test('desktop: Boom or Bust keeps the old layout with the flag on', async ({ page }) => {
   test.skip(isMobile(page), 'desktop only')
   await openBob(page)
-  await expect(page.locator('.mr-bob')).toHaveCount(0)
+  await expect(page.locator('.mr-page')).toHaveCount(0)
 })
 
 test.describe('phone Boom or Bust', () => {

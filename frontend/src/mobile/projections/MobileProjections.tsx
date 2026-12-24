@@ -233,7 +233,7 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId }: {
 
   if (noData) {
     return (
-      <section className="mr-card">
+      <section className="mr-card" data-testid="projection-card">
         {head}
         <p className="text-compact text-mr-faint italic">not enough data{proj?.reason ? ` · ${proj.reason}` : ''}</p>
       </section>
@@ -247,7 +247,7 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId }: {
     coherent && (key === 'pts' || key === 'three_pm') ? String(coherent[key]) : fmtProjStat(stats[key] as number, integerMode)
 
   return (
-    <section className="mr-card">
+    <section className="mr-card" data-testid="projection-card">
       {head}
       <div className="mr-frow">
         <MinutesStepper

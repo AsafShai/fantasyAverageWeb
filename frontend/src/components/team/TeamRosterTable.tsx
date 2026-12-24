@@ -75,7 +75,7 @@ export function TeamRosterTable({ t }: { t: TeamDetailPage }) {
                   <SlotPill slot={player.lineup_slot} />
                 </td>
                 {!t.showSchedule && (
-                <td className="whitespace-nowrap text-center">
+                <td className="whitespace-nowrap text-center text-base">
                   <Checkbox
                     checked={!noData && t.isPlayerIncluded(player.player_name)}
                     disabled={noData}
@@ -155,7 +155,7 @@ export function TeamRosterTable({ t }: { t: TeamDetailPage }) {
             <td className="whitespace-nowrap text-link-strong">—</td>
           )}
           <td className="whitespace-nowrap text-link-strong">
-            {t.showStats ? t.playersForAverage.length : t.includedCount} players
+            {`${t.showStats ? t.playersForAverage.length : t.includedCount} players`}
           </td>
           <td className="whitespace-nowrap text-link-strong">-</td>
           {t.showSchedule ? (
@@ -171,7 +171,9 @@ export function TeamRosterTable({ t }: { t: TeamDetailPage }) {
               <td className="whitespace-nowrap text-right text-link-strong">—</td>
               {VALUE_COLUMNS.map(key => key !== 'usg_pct' && (
                 <td key={key} className="whitespace-nowrap text-right text-title-blue">
-                  {key === 'gp' ? t.teamAverage.gp : t.formatStat(t.teamAverage[key], t.showAverages ? 1 : t.teamAverage.gp, isPercentage(key))}
+                  {key === 'gp' ? t.teamAverage.gp
+                    : isPercentage(key) ? <>{t.formatNumber(t.teamAverage[key] * 100)}%</>
+                      : t.formatStat(t.teamAverage[key], t.showAverages ? 1 : t.teamAverage.gp)}
                 </td>
               ))}
             </>

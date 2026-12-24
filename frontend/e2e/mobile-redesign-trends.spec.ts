@@ -100,7 +100,7 @@ test.describe('phone Trends', () => {
     await expect(page.getByRole('radio', { name: '15d' })).toBeChecked()
     await expect(page.getByRole('radio', { name: 'All players' })).toBeChecked()
     // sorted by Δ MPG descending
-    await expect(page.locator('.mr-tr-name').first()).toContainText('Jalen Suggs')
+    await expect(page.getByTestId('trend-name').first()).toContainText('Jalen Suggs')
     await expect(page.getByText('partial')).toBeVisible()
     await expect(page.getByText('Shows players with 10+ games')).toBeVisible()
     await expectNoHorizontalScroll(page)
@@ -110,25 +110,25 @@ test.describe('phone Trends', () => {
   test('scope: Free agents only', async ({ page }) => {
     await openTrends(page)
     await page.getByRole('radio', { name: 'Free agents' }).click()
-    await expect(page.locator('.mr-tr-name')).toHaveCount(2)
+    await expect(page.getByTestId('trend-name')).toHaveCount(2)
   })
 
   test('tap a player for the game-by-game chart', async ({ page }) => {
     await openTrends(page)
-    await page.locator('.mr-tr-name').first().click()
-    await expect(page.locator('.mr-tr-chart')).toBeVisible()
-    await expect(page.locator('.mr-tr-chart')).toContainText('Jalen Suggs')
+    await page.getByTestId('trend-name').first().click()
+    await expect(page.getByTestId('trend-chart')).toBeVisible()
+    await expect(page.getByTestId('trend-chart')).toContainText('Jalen Suggs')
     await shots(page, 'trends-chart')
   })
 
   test('chart opens right under the tapped row and links to the player', async ({ page }) => {
     await openTrends(page)
-    await page.locator('.mr-tr-name', { hasText: 'Scottie Barnes' }).click()
-    const chart = page.locator('.mr-tr-chart')
+    await page.getByTestId('trend-name').filter({ hasText: 'Scottie Barnes' }).click()
+    const chart = page.getByTestId('trend-chart')
     await expect(chart).toContainText('Scottie Barnes')
     // the chart's row follows the tapped player's row
-    const after = page.locator('tr', { has: page.locator('.mr-tr-name', { hasText: 'Scottie Barnes' }) }).locator('+ tr')
-    await expect(after.locator('.mr-tr-chart')).toBeVisible()
+    const after = page.locator('tr', { has: page.getByTestId('trend-name').filter({ hasText: 'Scottie Barnes' }) }).locator('+ tr')
+    await expect(after.getByTestId('trend-chart')).toBeVisible()
     await expectNoHorizontalScroll(page)
     await shots(page, 'trends-inline-chart')
     await chart.getByRole('link', { name: /Full profile/ }).click()
@@ -137,8 +137,8 @@ test.describe('phone Trends', () => {
 
   test('chart links to the player sheet', async ({ page }) => {
     await openTrends(page)
-    await page.locator('.mr-tr-name').nth(1).click()
-    await page.locator('.mr-tr-chart').getByRole('button', { name: 'Player sheet' }).click()
+    await page.getByTestId('trend-name').nth(1).click()
+    await page.getByTestId('trend-chart').getByRole('button', { name: 'Player sheet' }).click()
     await expect(page).toHaveURL(/player=2/)
   })
 
@@ -150,7 +150,7 @@ test.describe('phone Trends', () => {
     if (process.env.MR_SHOTS) await page.screenshot({ path: `${process.env.MR_SHOTS}/trends-filters.png` })
     await page.goBack()
     await expect(sheet).toHaveCount(0)
-    await expect(page.locator('.mr-tr-name')).toHaveCount(1)
+    await expect(page.getByTestId('trend-name')).toHaveCount(1)
   })
 
   test('position filter picks several positions; chip and Reset clear them', async ({ page }) => {
@@ -160,18 +160,18 @@ test.describe('phone Trends', () => {
     const group = sheet.getByRole('group', { name: 'Position' })
     await group.getByRole('button', { name: 'PG', exact: true }).click()
     await group.getByRole('button', { name: 'C', exact: true }).click()
-    await expect(page.locator('.mr-tr-name')).toHaveCount(2)
+    await expect(page.getByTestId('trend-name')).toHaveCount(2)
     await sheet.getByRole('button', { name: 'Reset' }).click()
-    await expect(page.locator('.mr-tr-name')).toHaveCount(4)
+    await expect(page.getByTestId('trend-name')).toHaveCount(4)
     await group.getByRole('button', { name: 'SG', exact: true }).click()
     await group.getByRole('button', { name: 'PF', exact: true }).click()
-    await expect(page.locator('.mr-tr-name')).toHaveCount(2)
+    await expect(page.getByTestId('trend-name')).toHaveCount(2)
     await page.goBack()
     await page.getByRole('button', { name: 'Remove filter SG' }).click()
-    await expect(page.locator('.mr-tr-name')).toHaveCount(1)
+    await expect(page.getByTestId('trend-name')).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Remove filter PF' })).toBeVisible()
     await page.getByRole('button', { name: 'Remove filter PF' }).click()
-    await expect(page.locator('.mr-tr-name')).toHaveCount(4)
+    await expect(page.getByTestId('trend-name')).toHaveCount(4)
   })
 
   test('usage, categories and both shooting tabs', async ({ page }) => {
@@ -194,7 +194,7 @@ test.describe('phone Trends', () => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
     await openTrends(page)
-    await page.locator('.mr-tr-name').first().click()
+    await page.getByTestId('trend-name').first().click()
     await expectNoHorizontalScroll(page)
     await shots(page, 'trends-dark')
   })
