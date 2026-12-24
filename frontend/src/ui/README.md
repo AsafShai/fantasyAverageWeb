@@ -3,7 +3,7 @@
 One theme and one set of components. New pages use these, so they look like the rest
 of the site in light and dark without extra work.
 
-- See everything: `npm run dev`, then `/kit.html` (desktop) and `/mobile-kit.html` (phone).
+- Every part is listed under "Which component"; the real pages show them in use.
 - Import from `src/ui`: `import { Button, Card, Heading } from '../ui'`.
 
 ## Rules
@@ -80,4 +80,4 @@ Start from `artifact-template.html`: one file with this theme and these looks (`
 - `useClickAway`: closes your own popup on an outside press or Escape. `SearchMenu`: a searchable list of teams or players.
 - `hooks/useDateRangeFilter`: from–to fields with quick ranges and their check.
 - `components/minigames/MinigamePage`: the frame of every minigame.
-- One file per component. A new one is exported from `index.ts` and shown in `kit/Kit.tsx`.
+- One file per component. A new one is exported from `index.ts` and added to the table above.
