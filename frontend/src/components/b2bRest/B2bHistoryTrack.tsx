@@ -2,6 +2,7 @@ import { useId, useState, useRef, useCallback, useEffect, type CSSProperties, ty
 import { createPortal } from 'react-dom'
 import type { B2bLegSummary, B2bSetSummary } from '../../types/api'
 import { MOBILE_B2B_VISIBLE_MAX, DESKTOP_B2B_VISIBLE_MAX } from './useB2bPlayers'
+import { useEscape } from '../../ui'
 
 export function B2bSetHighlightBar({
   count,
@@ -74,7 +75,7 @@ function B2bSetTip({ legs, style }: { legs: B2bLegSummary[]; style: { top: numbe
 
 export function B2bFrac({ satOnce, participated }: { satOnce: number; participated: number }) {
   return (
-    <span className="b2b-rest-frac" title="Split nights / B2Bs played">
+    <span className="b2b-rest-frac" title="Split nights / B2Bs played" role="img" aria-label={`${satOnce} split nights of ${participated} back-to-backs`}>
       {satOnce}
       <span className="b2b-rest-frac-dim">/</span>
       {participated}
@@ -141,12 +142,14 @@ export function B2bHistoryTrack({
     }
   }, [pinnedIndex])
 
+  useEscape(pinnedIndex !== null, () => setPinnedIndex(null))
+
   const stopRowNav = (e: SyntheticEvent) => {
     e.stopPropagation()
   }
 
   return (
-    <div className="b2b-rest-history" aria-label={aria} onClick={mobile ? stopRowNav : undefined}>
+    <div className="b2b-rest-history" role="group" aria-label={aria} onClick={mobile ? stopRowNav : undefined}>
       <div className="b2b-rest-track-wrap" onClick={mobile ? stopRowNav : undefined}>
         <div
           className="b2b-rest-track"
@@ -176,8 +179,8 @@ export function B2bHistoryTrack({
                     segRefs.current[index] = el
                   }}
                   className={`b2b-seg${set.split ? ' b2b-seg--split' : ' b2b-seg--played'}${activeIndex === index ? ' b2b-seg--active' : ''}${spotlight ? ' b2b-seg--spotlight' : ''}${dim ? ' b2b-seg--dim' : ''}`}
-                  aria-label={role}
-                  aria-expanded={activeIndex === index && set.legs.length > 0}
+                  // The games are in the note under the bar, which only shows them.
+                  aria-label={[role, ...set.legs.map(formatB2bLegLine)].join('. ')}
                   onMouseEnter={() => {
                     setHoverIndex(index)
                     if (set.legs.length > 0) placeTip(index)

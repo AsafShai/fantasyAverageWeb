@@ -144,12 +144,13 @@ export default function Schedule() {
       </div>
 
       <Card className="max-h-[70vh] overflow-auto">
-        <Table size="roomy" head="own" box={false} className={`${grain === 'months' ? 'min-w-[980px]' : 'min-w-[1500px]'} w-full`}>
+        <Table aria-label="Games per team" size="roomy" head="own" box={false} className={`${grain === 'months' ? 'min-w-[980px]' : 'min-w-[1500px]'} w-full`}>
           <thead className="sticky top-0 z-20 bg-sunken text-xs uppercase tracking-wide text-muted">
             <tr>
-              <th className="sticky left-0 z-30 border-b border-line bg-sunken text-left">Team</th>
+              <th scope="col" className="sticky left-0 z-30 border-b border-line bg-sunken text-left">Team</th>
               {columns.map(column => (
                 <th
+                  scope="col"
                   key={column}
                   className={`border-b border-line text-right whitespace-nowrap ${isNowColumn(column) ? nowHeaderClass : ''}`}
                   aria-current={isNowColumn(column) ? 'date' : undefined}
@@ -157,15 +158,15 @@ export default function Schedule() {
                   {grain === 'months' ? column : formatSlateDate(column, { month: 'short', day: 'numeric' })}
                 </th>
               ))}
-              <th className="border-b border-line text-right"><MetricHeader label="Total" metric="scheduleTotal" /></th>
-              <th className="border-b border-line text-right"><MetricHeader label="B2B" metric="scheduleB2B" /></th>
-              <th className="border-b border-line text-right"><MetricHeader label="High volume" metric="scheduleHighVolume" /></th>
+              <th scope="col" className="border-b border-line text-right"><MetricHeader label="Total" metric="scheduleTotal" /></th>
+              <th scope="col" className="border-b border-line text-right"><MetricHeader label="B2B" metric="scheduleB2B" /></th>
+              <th scope="col" className="border-b border-line text-right"><MetricHeader label="High volume" metric="scheduleHighVolume" /></th>
             </tr>
           </thead>
           <tbody>
             {data.teams.map(team => (
               <tr key={team.team_id} className="border-b border-line-soft last:border-0 hover:bg-selected">
-                <th className="sticky left-0 z-10 whitespace-nowrap border-r border-line-soft bg-surface text-left font-semibold text-ink-2">
+                <th scope="row" className="sticky left-0 z-10 whitespace-nowrap border-r border-line-soft bg-surface text-left font-semibold text-ink-2">
                   {team.team_name}
                 </th>
                 {columns.map(column => {

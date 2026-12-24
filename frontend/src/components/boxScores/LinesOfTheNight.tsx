@@ -9,6 +9,7 @@ import { PlayerStatGrid } from './BoxScoreStats'
 import { ZScoreButton, type ZScoreSource } from './ZScoreBreakdown'
 import type { SlatePlayerValue } from '../../types/boxScore'
 import SlatePanelHeader from './SlatePanelHeader'
+import { tabKeys, tabProps, tabPanelProps } from '../../ui'
 
 const TOP = 5
 const TABS = ['lines', 'fa'] as const
@@ -51,7 +52,6 @@ export default function LinesOfTheNight({
   const [tab, setTab] = useState<NightTab>('lines')
   const id = useId()
   const contentId = `${id}-leaders`
-  const panelId = `${id}-tab-panel`
   const lines = players.slice(0, TOP)
   const freeAgents = players.filter(player => player.fantasy_team == null).slice(0, TOP)
   const shown = tab === 'lines' ? lines : freeAgents
@@ -88,24 +88,13 @@ export default function LinesOfTheNight({
         {open && (
           <>
             <div className="bxs-leaders-toolbar">
-              <div role="tablist" aria-label="Night rankings" className="bxs-segmented">
+              <div role="tablist" onKeyDown={tabKeys} aria-label="Night rankings" className="bxs-segmented">
                 {TABS.map(item => (
                   <button
                     key={item}
                     type="button"
-                    role="tab"
-                    id={`${id}-${item}`}
-                    aria-controls={panelId}
-                    aria-selected={item === tab}
-                    tabIndex={item === tab ? 0 : -1}
+                    {...tabProps(id, item, item === tab)}
                     onClick={() => setTab(item)}
-                    onKeyDown={event => {
-                      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-                      event.preventDefault()
-                      const next = event.key === 'Home' ? 'lines' : event.key === 'End' ? 'fa' : item === 'lines' ? 'fa' : 'lines'
-                      setTab(next)
-                      document.getElementById(`${id}-${next}`)?.focus()
-                    }}
                   >
                     {item === 'fa' ? 'FA of the night' : 'Lines of the night'}
                   </button>
@@ -113,7 +102,7 @@ export default function LinesOfTheNight({
               </div>
               <p className="bxs-meta">{hint}</p>
             </div>
-            <div id={panelId} role="tabpanel" aria-labelledby={`${id}-${tab}`}>
+            <div {...tabPanelProps(id, tab)}>
               {shown.length > 0 ? (
                 <ol className="bxs-leaders" role="list">
                   {shown.map((player, index) => (

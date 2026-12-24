@@ -24,7 +24,7 @@ export default function SlatePanelHeader({ title, icon, description, open, onTog
           onClick={onToggle}
         >
           <span className="bxs-panel-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
               {icon === 'rank'
                 ? <path d="M3 19h18M5 19v-6h5v6m0 0V6h5v13m0 0v-9h4v9" />
                 : <><circle cx="10" cy="8" r="3" /><path d="M4 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-14a3 3 0 0 1 0 6m1 3a3 3 0 0 1 2 3v2" /></>}

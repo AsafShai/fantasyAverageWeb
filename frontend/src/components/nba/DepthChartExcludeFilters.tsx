@@ -146,7 +146,7 @@ export default function DepthChartExcludeFilters({
   }
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-card pb-3" aria-label="Depth chart filters">
+    <div role="group" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line-card pb-3" aria-label="Depth chart filters">
       <span className="text-compact font-semibold whitespace-nowrap text-muted">Hide</span>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label="Hide injury status">
         {statusChips}

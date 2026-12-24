@@ -74,15 +74,15 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
   return (
     <>
       {/* Desktop table */}
-      <Table size="lg" lines tall boxClassName="hidden sm:block rounded-lg border border-line">
+      <Table aria-label="Injuries" size="lg" lines tall boxClassName="hidden sm:block rounded-lg border border-line">
         <thead>
           <tr>
             <SortHeader active={sortKey === 'team'} dir={sortDir} onSort={() => handleSort('team')} mark={SORT_MARK} className={thSortClass}>Team</SortHeader>
             <SortHeader active={sortKey === 'gameTime'} dir={sortDir} onSort={() => handleSort('gameTime')} mark={SORT_MARK} className={thSortClass}>Game Time</SortHeader>
-            <th className="whitespace-nowrap">Matchup</th>
-            <th className="whitespace-nowrap">Player</th>
+            <th scope="col" className="whitespace-nowrap">Matchup</th>
+            <th scope="col" className="whitespace-nowrap">Player</th>
             <SortHeader active={sortKey === 'status'} dir={sortDir} onSort={() => handleSort('status')} mark={SORT_MARK} className={thSortClass}>Status</SortHeader>
-            <th className="whitespace-nowrap">Injury</th>
+            <th scope="col" className="whitespace-nowrap">Injury</th>
             <SortHeader active={sortKey === 'last_update'} dir={sortDir} onSort={() => handleSort('last_update')} mark={SORT_MARK} className={thSortClass}>Last Update</SortHeader>
           </tr>
         </thead>
@@ -106,12 +106,12 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
                 </td>
                 <td className="text-ink-4 whitespace-nowrap">{gameTime || '—'}</td>
                 <td className="text-ink-4 whitespace-nowrap">{matchup || '—'}</td>
-                <td className="text-ink-2 whitespace-nowrap py-2">
+                <th scope="row" className="text-ink-2 whitespace-nowrap py-2">
                     <span className="inline-flex items-center gap-2.5">
                       <InjuryPlayerPhoto name={r.player} playerId={playerIdFor?.(r.player, r.team)} />
                       {r.player}
                     </span>
-                  </td>
+                  </th>
                 <td>
                   <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${statusStyle(r.status)}`}>
                     {r.status}
@@ -129,6 +129,7 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
       <div className="sm:hidden flex items-center gap-2 mb-2">
         <span className="text-xs text-muted shrink-0">Sort by:</span>
         <Select
+          aria-label="Sort by"
           value={sortKey}
           onChange={e => {
             const key = e.target.value as SortKey;
@@ -142,7 +143,7 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
         </Select>
         <Button size="bare"
           onClick={() => setSortDir(d => d === 'asc' ? 'desc' : 'asc')}
-          aria-label="Toggle sort direction"
+          aria-label={sortDir === 'asc' ? 'Sorted ascending, reverse' : 'Sorted descending, reverse'}
           className="shrink-0 bg-surface px-2 py-1.5 text-sm"
         >
           {sortDir === 'asc' ? '↑' : '↓'}

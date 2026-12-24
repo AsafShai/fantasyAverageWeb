@@ -8,7 +8,7 @@ import PlayerNameLink from '../../PlayerNameLink'
 
 function Hidden({ label = 'Score hidden' }: { label?: string }) {
   return (
-    <span className="text-ghost" aria-label={label} title="Hidden while No spoilers is on">
+    <span role="img" className="text-ghost" aria-label={label} title="Hidden while No spoilers is on">
       –
     </span>
   )
@@ -36,6 +36,7 @@ export function OnCourtDot() {
     <span
       className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${ON_COURT_DOT_CLASS}`}
       title="On court"
+      role="img"
       aria-label="On court"
     />
   )
