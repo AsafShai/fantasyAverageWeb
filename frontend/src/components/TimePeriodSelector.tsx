@@ -91,7 +91,7 @@ const TimePeriodSelector: React.FC<TimePeriodSelectorProps> = ({
       on={value === 'custom'}
       onClick={() => setPanelOpen((o) => !o)}
       aria-expanded={panelOpen}
-      className={`col-span-2 border border-dashed sm:col-span-1 ${value === 'custom' ? 'border-focus' : 'border-mark'}`}
+      className={`col-span-2 border border-dashed sm:col-span-1 ${value === 'custom' ? 'border-focus' : 'border-line-dash'}`}
     >
       <span className={plain ? undefined : 'mr-1'} aria-hidden="true">📆</span>
       Custom
