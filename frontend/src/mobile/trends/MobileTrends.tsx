@@ -4,19 +4,20 @@ import { usePlayerSheet } from '../player/usePlayerSheet'
 import TrendGameLogChart from '../../components/TrendGameLogChart'
 import { RangeLegend, RangeStrip } from '../../components/shooting/RangeStrip'
 import { shotsWord, verdict } from '../../components/shooting/format'
+import type { TrendsPage } from '../../hooks/useTrendsPage'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import { BASELINE_LABEL } from '../../utils/trendBaseline'
 import { formatShort } from '../../utils/dateRange'
 import { isGoodChange } from '../../utils/categoryTrends'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import type {
-  CategoryMoverItem, CategoryStatItem, CountingCategory, MinutesMoverItem, RegressionMode, RegressionPlayerGroup,
+  CountingCategory, MinutesMoverItem, RegressionPlayerGroup,
   RegressionStat, RegressionStatItem, UsageRoleItem,
 } from '../../types/api'
 import {
   ALL_POSITIONS, BASELINE_OPTIONS, CAT_SORT_VAL, FORM_BASELINE_OPTIONS, MAKES_LABEL, MIN_SORT_VAL, OWNERSHIP_OPTIONS,
-  NORMALIZES_COL, TABS, USG_SORT_VAL, WINDOW_OPTIONS, filterAndSort, normalizeDelta, passesShared, sortRegressionGroups,
-  type CategoryRow, type Filters, type Ownership, type StatFilter, type TabKey,
+  NORMALIZES_COL, TABS, USG_SORT_VAL, WINDOW_OPTIONS, filterAndSort, flaggedRows, normalizeDelta, passesShared, sortRegressionGroups,
+  type CategoryRow, type Ownership, type StatFilter, type TabKey,
 } from '../../utils/trendsShared'
 import {
   ActiveFilterChips, PhoneCard, Chip, ChipRow, DataTable, FilterGroup, FilterSearchRow, FiltersSheet, PositionFilter, Segmented,
@@ -24,47 +25,9 @@ import {
 } from '../../ui'
 import './trends.css'
 
-export interface MobileTrendsProps {
-  tab: TabKey
-  setTab: (t: TabKey) => void
-  isLoading: boolean
-  errorMessage: string | null
-  filters: Filters
-  setSearch: (v: string) => void
-  positions: string[]
-  setPositions: (v: string[]) => void
-  setOwnership: (v: Ownership) => void
-  fantasyTeam: string | null
-  setFantasyTeam: (v: string | null) => void
-  teamOptions: string[]
-  myTeamName: string | undefined
-  minGames: number
-  setMinGames: (n: number) => void
-  minGamesFloor: number
-  minGamesOptions: number[]
-  windowDays: number
-  customStartIso: string | null
-  selectPreset: (d: number) => void
-  customOpen: boolean
-  toggleCustom: () => void
+type MobileTrendsProps = TrendsPage & {
   /** The page's date picker for a custom window start. */
   customPanel: ReactNode
-  gameNights: number | null
-  eligibilityRule: string | null
-  isShootingSeasonTab: boolean
-  // data per tab
-  minutes?: MinutesMoverItem[]
-  usage?: UsageRoleItem[]
-  categories?: CategoryMoverItem[]
-  leagueCats: CountingCategory[]
-  reverseCats: ReadonlySet<string>
-  activeCategory: CountingCategory
-  setCategory: (c: CountingCategory) => void
-  regression?: { items: RegressionPlayerGroup[]; mode: RegressionMode; baseline_seasons: number; normal_range_sigma?: number; shot_layer?: boolean }
-  isShooting: boolean
-  isFormTab: boolean
-  baselineSeasons: number
-  setBaselineSeasons: (n: number) => void
 }
 
 const signed = (n: number, digits = 1) => `${n >= 0 ? '+' : ''}${n.toFixed(digits)}`
@@ -230,10 +193,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
     ]
     table = moverTable('Usage and role', cols, rows, r => r.player_id, noneQualify)
   } else if (p.tab === 'categories' && p.categories) {
-    const flagged: CategoryRow[] = p.categories.flatMap((item) => {
-      const stat = item.stats.find((s: CategoryStatItem) => s.cat === p.activeCategory)
-      return stat?.flagged ? [{ item, stat }] : []
-    })
+    const flagged = flaggedRows(p.categories, p.activeCategory)
     noneQualify = flagged.length === 0
     const rows = filterAndSort(flagged, (r) => passesShared(r.item, p.filters), CAT_SORT_VAL[sort.key] ?? CAT_SORT_VAL.delta, asc)
     const cat = p.activeCategory
