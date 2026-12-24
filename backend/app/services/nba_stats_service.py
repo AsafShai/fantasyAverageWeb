@@ -3,6 +3,7 @@ import httpx
 from bisect import bisect_left
 from typing import Optional
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 import logging
 
 from app.utils.ssl_context import shared_ssl_context
@@ -16,6 +17,9 @@ _FAILURE_RETRY_AFTER = timedelta(minutes=2)
 # published (a season doesn't grow new game days mid-day), so they are kept far
 # longer than the day counts derived from them against today's date.
 _CALENDAR_TTL = timedelta(hours=24)
+# NBA days are US dates; the server clock is UTC, already on the next date
+# while the evening's games are being played.
+_EASTERN = ZoneInfo("America/New_York")
 
 
 class NBAStatsService:
@@ -356,7 +360,7 @@ class NBAStatsService:
     async def _fetch_nba_game_days(self, season_id: int) -> Optional[tuple[int, int]]:
         try:
             all_game_dates, start_idx, end_idx = await self._get_cached_regular_season_calendar(season_id)
-            today = datetime.now().date()
+            today = datetime.now(_EASTERN).date()
             regular_season_dates = all_game_dates[start_idx:end_idx + 1]
             future_game_dates = [d for d in regular_season_dates if d >= today]
             return len(regular_season_dates) - len(future_game_dates), len(future_game_dates)

@@ -4,7 +4,7 @@ import pytest
 import httpx
 from pathlib import Path
 from unittest.mock import Mock, patch, AsyncMock
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from app.services.nba_stats_service import NBAStatsService
 
 
@@ -700,3 +700,26 @@ class TestNBAStatsServiceSeasonBoundariesFromFixtures:
         assert days_left == len([d for d in dates[16:182] if d >= date(2026, 3, 1)])
         assert days_elapsed == len([d for d in dates[16:182] if d < date(2026, 3, 1)])
         assert days_elapsed + days_left == 182 - 16
+
+
+class TestGameDaysFollowTheUsDate:
+    """NBA days are US Eastern days; the server clock is UTC."""
+
+    @pytest.mark.parametrize("utc_now,elapsed,remaining", [
+        # 8:30 pm ET on Mar 1: that night's games are being played, not over.
+        (datetime(2026, 3, 2, 1, 30, tzinfo=timezone.utc), 1, 2),
+        # 1:30 am ET on Mar 2: Mar 1 is behind us.
+        (datetime(2026, 3, 2, 6, 30, tzinfo=timezone.utc), 2, 1),
+    ])
+    @pytest.mark.asyncio
+    async def test_tonight_counts_as_remaining_until_midnight_eastern(self, nba_stats_service, utc_now,
+                                                                      elapsed, remaining):
+        class _Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return utc_now.astimezone(tz) if tz else utc_now.replace(tzinfo=None)
+
+        days = [date(2026, 2, 28), date(2026, 3, 1), date(2026, 3, 2)]
+        nba_stats_service._get_cached_regular_season_calendar = AsyncMock(return_value=(days, 0, 2))
+        with patch('app.services.nba_stats_service.datetime', _Clock):
+            assert await nba_stats_service._fetch_nba_game_days(2026) == (elapsed, remaining)
