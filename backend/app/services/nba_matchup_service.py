@@ -48,6 +48,7 @@ def _season_str(season_id: int) -> str:
 class GameInfo:
     opponent: str  # canonical abbreviation
     is_home: bool
+    finished: bool = False  # already final, on a slate with other games still to end
 
 
 # stat key served to the UI -> aggregate column from get_team_defense_aggregates
@@ -351,8 +352,9 @@ class NbaMatchupService:
                 # scoreboard abbreviations are site dialect (NY/GS/…) — normalize
                 a_abbr = canonical_abbr(a['team']['abbreviation'])
                 b_abbr = canonical_abbr(b['team']['abbreviation'])
-                games[a_abbr] = GameInfo(opponent=b_abbr, is_home=a.get('homeAway') == 'home')
-                games[b_abbr] = GameInfo(opponent=a_abbr, is_home=b.get('homeAway') == 'home')
+                over = is_final(event)
+                games[a_abbr] = GameInfo(opponent=b_abbr, is_home=a.get('homeAway') == 'home', finished=over)
+                games[b_abbr] = GameInfo(opponent=a_abbr, is_home=b.get('homeAway') == 'home', finished=over)
         return games
 
     async def close(self) -> None:
