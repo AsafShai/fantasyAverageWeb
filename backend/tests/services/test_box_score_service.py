@@ -522,3 +522,33 @@ def test_a_past_night_without_games_is_cached_like_a_finished_one(monkeypatch):
     monkeypatch.setattr(svc, "_eastern_today", lambda: date(2026, 12, 25))
     assert svc._scoreboard_ttl({"games": []}, date(2026, 12, 24)) == 6 * 60 * 60
     assert svc._scoreboard_ttl({"games": []}, date(2026, 12, 25)) == 60
+
+
+def _postponed_event():
+    return {
+        "id": "401909999",
+        "date": "2027-01-09T00:00Z",
+        # What ESPN sends for a game it called off: "post", not completed.
+        "status": {"type": {"name": "STATUS_POSTPONED", "state": "post", "completed": False, "shortDetail": "Postponed"}},
+        "competitions": [{"competitors": [
+            _team("24", "SA", "San Antonio Spurs", "Spurs", "away", score="0"),
+            _team("2", "BOS", "Boston Celtics", "Celtics", "home", score="0"),
+        ]}],
+    }
+
+
+def test_a_postponed_game_has_no_score_and_does_not_count():
+    game = parse_scoreboard({"events": [_postponed_event()]}, date(2027, 1, 8))["games"][0]
+    assert game["counts"] is False
+    assert game["away"]["score"] is None and game["home"]["score"] is None
+    assert game["status_detail"] == "Postponed"
+
+
+@pytest.mark.asyncio
+async def test_a_night_with_only_a_postponed_game_is_not_the_current_night(monkeypatch):
+    postponed = parse_scoreboard({"events": [_postponed_event()]}, date(2027, 1, 8))["games"]
+    svc, _ = _nights(monkeypatch, date(2027, 1, 8), {
+        date(2027, 1, 7): [_night_game("final")],
+        date(2027, 1, 8): postponed,
+    }, now=datetime(2027, 1, 9, 3, 0, tzinfo=UTC))
+    assert (await svc.current_night())["date"] == "2027-01-07"

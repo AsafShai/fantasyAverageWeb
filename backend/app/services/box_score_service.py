@@ -21,7 +21,7 @@ import httpx
 from app.utils import ttl_dict
 from model_stats_inference.espn import site_host
 from app.utils.ssl_context import shared_ssl_context
-from model_stats_inference.espn.games import is_excluded_by_notes
+from model_stats_inference.espn.games import is_called_off, is_excluded_by_notes
 
 logger = logging.getLogger(__name__)
 
@@ -371,6 +371,11 @@ def _game_card(event: dict) -> dict | None:
     if away_comp is None or home_comp is None:
         return None
     status, detail = _status(event.get("status") or {})
+    # A postponed game reads as over ("post") with a 0-0 score; it was not played.
+    called_off = is_called_off({"status": event.get("status") or {}})
+    away, home = _side(away_comp, status), _side(home_comp, status)
+    if called_off:
+        away["score"] = home["score"] = None
     return {
         "game_id": str(event.get("id") or ""),
         "status": status,
@@ -378,11 +383,12 @@ def _game_card(event: dict) -> dict | None:
         "start_time": str(event.get("date") or ""),
         "broadcast": _broadcast(competition),
         "venue": str((competition.get("venue") or {}).get("fullName") or ""),
-        "away": _side(away_comp, status),
-        "home": _side(home_comp, status),
+        "away": away,
+        "home": home,
         # False for the NBA Cup final (and All-Star games): shown like any
         # game, but outside regular-season stats and ESPN fantasy scoring.
-        "counts": not is_excluded_by_notes(competition),
+        # False for a postponed game too: its makeup is its own game.
+        "counts": not called_off and not is_excluded_by_notes(competition),
     }
 
 
