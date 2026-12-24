@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -14,6 +15,9 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SOURCE = "ESPN roster API (nba players refresh)"
 DEFAULT_SEASON = "2025-26"
+# When the startup load fails: seconds before each new try. Without one every
+# player page is a 404 until the daily refresh, if that runs at all.
+STARTUP_RETRY_DELAYS = (15, 60, 300, 900)
 
 _by_id: Optional[dict[int, NbaPlayerBio]] = None
 _meta: Optional[dict[str, Any]] = None
@@ -138,12 +142,12 @@ def get_bundle_dict() -> dict[str, Any]:
 
 
 async def warm_cache() -> int:
-    """Load catalog from Postgres into memory. Returns player count."""
+    """Load catalog from Postgres into memory. Returns player count. 0 when it
+    could not be read: what was loaded before then stays."""
     db = DBService()
     pool = await db._get_pool()
     if pool is None:
-        logger.warning("NBA player catalog: database unavailable; cache empty")
-        reset_catalog_cache()
+        logger.warning(f"NBA player catalog: database unavailable; {len(_by_id or {})} players in memory")
         return 0
     try:
         async with pool.acquire() as conn:
@@ -160,7 +164,6 @@ async def warm_cache() -> int:
             )
     except Exception as e:
         logger.error("Failed to load NBA player catalog from database: %s", e)
-        reset_catalog_cache()
         return 0
 
     if meta_row is None or not rows:
@@ -178,6 +181,14 @@ async def warm_cache() -> int:
     players = [_row_to_raw(r) for r in rows]
     _apply_cache(meta, players)
     return len(players)
+
+
+async def retry_warm_cache() -> None:
+    """Load the catalog again after a failed startup load."""
+    for delay in STARTUP_RETRY_DELAYS:
+        await asyncio.sleep(delay)
+        if _by_id or await warm_cache():
+            return
 
 
 async def load_previous_players_by_id() -> dict[str, dict[str, Any]]:

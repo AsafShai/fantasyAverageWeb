@@ -124,12 +124,10 @@ def _player_from_athlete(a: dict, team_name: str, abbr: str) -> dict[str, Any] |
 
 
 def _dedupe_and_preserve(players: list[dict], previous_by_id: dict[str, dict]) -> list[dict]:
-    by_name: dict[str, dict] = {}
+    by_id: dict[str, dict] = {}
     for p in players:
-        key = p["displayName"].lower()
-        if key not in by_name:
-            by_name[key] = p
-    unique = list(by_name.values())
+        by_id.setdefault(p["id"], p)   # by id: two players can share a name
+    unique = list(by_id.values())
     preserved = 0
     for p in unique:
         prev = previous_by_id.get(p.get("id"))

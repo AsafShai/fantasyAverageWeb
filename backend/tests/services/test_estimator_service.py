@@ -360,3 +360,49 @@ class TestSkipsDbWhileNoNewSnapshot:
         svc._run_and_store_checked = AsyncMock(return_value=True)
         await svc.run_and_store(force=True)
         svc._run_and_store_checked.assert_awaited_once_with(True)
+
+
+@pytest.mark.asyncio
+async def test_a_half_written_run_is_done_again(estimator_service, monkeypatch):
+    """The three result tables are written separately and a failed write only
+    logs. The prediction row's date is what says "this snapshot is done": with
+    it stored and the ranking lost, a restart kept yesterday's ranking (or
+    none) until the next snapshot."""
+    svc = estimator_service
+    _stub_run_inputs(svc, monkeypatch, _estimate_result)
+    stored = {}
+
+    def upsert(table, ok=True):
+        async def write(*_a):
+            if ok:
+                stored[table] = date(2026, 1, 1)
+            return ok
+        return write
+
+    svc.db_service.get_estimator_as_of = AsyncMock(side_effect=lambda *_a: stored.get('prediction'))
+    svc.db_service.upsert_estimator_prediction = upsert('prediction')
+    svc.db_service.upsert_estimator_rank_probability = upsert('probability')
+    svc.db_service.upsert_estimator_ranking = upsert('ranking', ok=False)
+    await svc.run_and_store()
+    assert 'prediction' not in stored
+    assert await svc.get_latest()          # still served from memory meanwhile
+
+    svc.db_service.upsert_estimator_ranking = upsert('ranking')
+    assert await svc.run_and_store() is True
+    assert set(stored) == {'prediction', 'probability', 'ranking'}
+
+
+@pytest.mark.asyncio
+async def test_estimator_writes_report_a_database_failure(monkeypatch):
+    from app.config import settings
+    from app.services.db_service import DBService
+
+    class _DownPool:
+        def acquire(self):
+            raise ConnectionError("down")
+
+    monkeypatch.setattr(settings, 'database_url', 'postgres://test/x')
+    db = DBService.__new__(DBService)
+    monkeypatch.setattr(db, '_get_pool', AsyncMock(return_value=_DownPool()))
+    for write in (db.upsert_estimator_prediction, db.upsert_estimator_ranking, db.upsert_estimator_rank_probability):
+        assert await write(pl.DataFrame({'team_id': [1]}), 1, 2026) is False

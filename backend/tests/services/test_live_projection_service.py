@@ -137,3 +137,21 @@ def test_default_minutes(meta, features, expected):
     store.player_meta.return_value = meta
     store.player_features.return_value = features
     assert _default_minutes(store, 1) == expected
+
+
+def test_today_is_the_us_date_during_the_evening_games():
+    """8:30 pm Eastern is already the next day in UTC, the server's clock. A
+    player on the second night of a back-to-back must still read as one day of
+    rest then, not two."""
+    from datetime import date, datetime, timezone
+
+    from app.services import live_projection_service
+
+    class _UtcServerClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            now = datetime(2026, 1, 15, 1, 30, tzinfo=timezone.utc)
+            return now.astimezone(tz) if tz else now.replace(tzinfo=None)
+
+    with patch.object(live_projection_service, 'datetime', _UtcServerClock):
+        assert live_projection_service._today() == date(2026, 1, 14)

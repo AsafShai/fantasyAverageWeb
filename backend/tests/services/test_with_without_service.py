@@ -164,3 +164,19 @@ async def test_no_team_rows_are_not_kept():
         svc._cache.clear()
         await svc.team_payload(IND)
     assert query.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_an_empty_team_is_not_served_for_the_whole_cache_time():
+    """No rows is also what an unreachable database gives: the page must
+    recover soon after it does, not half an hour later."""
+    svc.clear_cache()
+    with patch.object(svc, "_query", AsyncMock(return_value=([], []))), \
+         patch.object(svc.RosterStintsService, "team_stints", AsyncMock(return_value=[])), \
+         patch.object(svc, "_owners", AsyncMock(return_value={})), \
+         patch.object(svc, "_league_categories", AsyncMock(return_value=(["PTS"], set()))):
+        before = svc.time.monotonic()
+        await svc.team_payload(IND)
+    (expires_at, _), = svc._cache.values()
+    svc.clear_cache()
+    assert expires_at - before <= 120
