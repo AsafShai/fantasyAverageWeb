@@ -29,6 +29,7 @@ import { useInjuryBadges } from '../hooks/useInjuryBadges';
 import { injuryBadgeFor } from '../utils/injuryBadges';
 import type { InjuryBadgeInfo } from '../types/injury';
 import WaiverClearTag from '../components/WaiverClearTag';
+import { PlayersTableSkeleton } from '../components/PageSkeleton';
 import PlayerNameLink from '../components/PlayerNameLink';
 import { parseStatFilterValue, passesStatFilter } from '../utils/statFilter';
 import { FF_PAST_SLATES } from '../config/featureFlags';
@@ -289,7 +290,6 @@ const Players = () => {
       />
     );
   }
-  if (isLoading) return <div className="p-10 text-center text-lg text-muted">Loading players...</div>;
   if (error) return <div className="p-10 text-center text-lg text-danger">Error loading players</div>;
 
   const slateUsable = !!selectedSlateDate && !!playingTeamsOnSlate;
@@ -324,7 +324,7 @@ const Players = () => {
         setIntegerMode={setIntegerMode}
         actualStart={data?.actual_start}
         actualEnd={data?.actual_end}
-        resultCount={filteredPlayers.length}
+        resultCount={isLoading ? null : filteredPlayers.length}
       />
 
       {tableMode !== 'schedule' && timePeriod === 'custom' && customRange && (
@@ -337,7 +337,7 @@ const Players = () => {
       )}
 
       <div className="table-container">
-        <PlayerTable
+        {isLoading ? <PlayersTableSkeleton /> : <PlayerTable
           players={filteredPlayers}
           teamMap={teamMap}
           showAverages={showAverages}
@@ -348,7 +348,7 @@ const Players = () => {
           scheduleHorizon={scheduleHorizon}
           highlightDate={selectedSlateDate}
           schedule={schedule}
-        />
+        />}
       </div>
     </div>
   );
@@ -380,7 +380,8 @@ interface PlayersFilterCardProps {
   setIntegerMode: (value: boolean) => void
   actualStart?: string
   actualEnd?: string
-  resultCount: number
+  /** null while the list loads. */
+  resultCount: number | null
 }
 
 const PlayersFilterCard = ({
@@ -641,7 +642,7 @@ const PlayersFilterCard = ({
           placeholder="Search players..."
           className="pr-search w-full"
         />
-        <p className="pr-search-note">Showing {resultCount} players</p>
+        <p className="pr-search-note">{resultCount === null ? 'Loading players…' : `Showing ${resultCount} players`}</p>
       </div>
     </section>
   );

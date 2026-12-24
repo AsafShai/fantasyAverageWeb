@@ -8,7 +8,7 @@ export function SlateOptions({ value, current, upcoming, past }: {
   upcoming: string[]
   past: string[]
 }) {
-  const live = value !== '' || current === undefined ? '' : current ? ` — ${current}` : ' — no games scheduled'
+  const live = value !== '' ? '' : current === undefined ? ' — loading…' : current ? ` — ${current}` : ' — no games scheduled'
   return (
     <>
       <option value="">Upcoming (live){live}</option>

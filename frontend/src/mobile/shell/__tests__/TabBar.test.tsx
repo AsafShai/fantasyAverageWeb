@@ -89,7 +89,7 @@ describe('tab bar from saved settings', () => {
     localStorage.setItem(TAB_PREFS_KEY, JSON.stringify({ tabs: ['home', 'search', 'standings'], labels: true }))
     renderShell('/')
     await userEvent.click(within(bar()).getByRole('button', { name: 'Search' }))
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
   it('Recent goes back and forth between the last two pages opened from outside the bar', async () => {

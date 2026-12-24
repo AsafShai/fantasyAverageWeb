@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router'
 import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import ErrorMessage from '../components/ErrorMessage'
 import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
-import LoadingSpinner from '../components/LoadingSpinner'
+import { NightListSkeleton } from '../components/PageSkeleton'
+import { PhoneNightListSkeleton } from '../mobile/PhoneSkeletons'
 import { FantasyNightPlayersTable } from '../components/fantasyNight/FantasyNightPlayersTable'
 import { FantasyNightTeamCard } from '../components/fantasyNight/FantasyNightTeamCard'
 import { FantasyNightViewTabs, type FantasyNightView } from '../components/fantasyNight/FantasyNightViewTabs'
@@ -301,11 +302,12 @@ export default function FantasyNight() {
       className={switchClass}
     />
   )
+  const loadingList = mobileRedesign ? <PhoneNightListSkeleton /> : <NightListSkeleton />
   let body: ReactNode
   if (board.isError) {
     body = <ErrorMessage message={getErrorMessage(board.error, 'Could not load this night')} />
   } else if (!games) {
-    body = <LoadingSpinner />
+    body = loadingList
   } else if (uncountedOnly) {
     body = <div className={EMPTY_BOX}>The only game on {label} is the NBA Cup final, which doesn’t count in fantasy, so no fantasy team played.</div>
   } else if (games.length === 0) {
@@ -317,7 +319,7 @@ export default function FantasyNight() {
   } else if (seasonList.isError) {
     body = <ErrorMessage message={getErrorMessage(seasonList.error, 'Could not load the season’s players, so there is no Night Z')} />
   } else if (byPlayers) {
-    body = !playerRows ? <LoadingSpinner /> : (
+    body = !playerRows ? loadingList : (
       <>
         {playerRows.some(row => row.ownership === 'unknown') && (
           <p className="mb-2 text-sm text-muted">Fantasy rosters are unavailable for this date.</p>
@@ -351,7 +353,7 @@ export default function FantasyNight() {
       </>
     )
   } else if (!night) {
-    body = <LoadingSpinner />
+    body = loadingList
   } else if (night.teams.length === 0 && finishedOnly) {
     body = (
       <div className={EMPTY_BOX}>

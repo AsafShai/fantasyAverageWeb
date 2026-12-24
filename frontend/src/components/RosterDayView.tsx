@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
-import { Chip, ChipRow, Tray } from '../ui'
+import { Chip, ChipRow, Loading, SkeletonRows, Tray } from '../ui'
 import type { PlayerMatchup, PlayerStats, RosterDay, RosterDayGame, RosterDayPlayer, RosterDayStats } from '../types/api'
 import PlayerNameLink from './PlayerNameLink'
 import { PlayerHeadshot } from './PlayerHeadshot'
@@ -7,7 +7,6 @@ import InjuryBadge from './InjuryBadge'
 import { useInjuryBadges } from '../hooks/useInjuryBadges'
 import { injuryBadgeFor } from '../utils/injuryBadges'
 import type { InjuryBadgeInfo } from '../types/injury'
-import LoadingSpinner from './LoadingSpinner'
 import { MatchupCell, MatchupExpandPanel, MatchupExpandRow } from './MatchupDisplay'
 import { nameCellWrapClass, wrapFriendlyName } from '../utils/wrapName'
 import { addDays } from '../utils/slateWindow'
@@ -605,7 +604,7 @@ export function RosterDayContent({
     return { starters, bench }
   }, [players])
 
-  if (loading || !day) return <LoadingSpinner />
+  if (loading || !day) return <Loading><SkeletonRows count={13} row="h-12" className="px-3.5" /></Loading>
 
   const pick = (id: number) => {
     setHighlightDate(day.date)

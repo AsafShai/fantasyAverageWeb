@@ -6,7 +6,9 @@ import { usePersistedState } from '../hooks/usePersistedState'
 import { useUrlState, enumParam, isoDateParam, stringParam } from '../hooks/useUrlState'
 import { useGetAllPlayersQuery, useGetTeamDetailQuery, useGetLeagueSummaryQuery, useGetMatchupsTodayQuery, useGetScheduleQuery, useGetTeamRosterDayQuery } from '../store/api/fantasyApi'
 import type { TimePeriod, PlayerMatchup, CustomDateRange, PlayerStatKey, Player } from '../types/api'
-import LoadingSpinner from '../components/LoadingSpinner'
+import { TeamSkeleton } from '../components/PageSkeleton'
+import { usePageTitle } from '../hooks/usePageTitle'
+import { PhoneTeamSkeleton } from '../mobile/PhoneSkeletons'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import TimePeriodSelector from '../components/TimePeriodSelector'
@@ -116,6 +118,7 @@ const TeamDetail = () => {
     ...(timePeriod === 'custom' && customRange ? { start: customRange.start, end: customRange.end } : {}),
   })
   const { data: leagueSummary } = useGetLeagueSummaryQuery()
+  usePageTitle(team_detail?.team.team_name ?? 'Team')
   const slotPace = useMemo((): PaceContext | undefined => {
     if (leagueSummary == null) return undefined
     return {
@@ -368,7 +371,7 @@ const TeamDetail = () => {
     }
   }, [playersForAverage, showAverages])
 
-  if (isLoading) return <LoadingSpinner />
+  if (isLoading) return mobileRedesign ? <PhoneTeamSkeleton /> : <TeamSkeleton />
   if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load team details')} />
   if (!team_detail) return <ErrorMessage message="Team not found" />
 

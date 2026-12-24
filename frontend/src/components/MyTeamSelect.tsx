@@ -9,20 +9,23 @@ export function MyTeamSelect({
   fullWidth?: boolean
   onNavigate?: () => void
 }) {
-  const { teams, myTeam, myTeamId, setMyTeamId } = useMyTeam()
+  const { teams, myTeam, myTeamId, expectedTeamId, setMyTeamId } = useMyTeam()
+  // The header keeps its layout while the team names are on their way.
+  const expected = fullWidth ? null : expectedTeamId
+  const linkId = myTeam?.team_id ?? expected
 
   return (
     <div className={`flex min-w-0 items-center gap-1.5 ${fullWidth ? 'w-full px-2 py-2' : 'shrink-0'}`}>
-      {myTeam && (
+      {linkId != null && (
         <Link
-          to={`/team/${myTeam.team_id}`}
+          to={`/team/${linkId}`}
           onClick={onNavigate}
-          title={myTeam.team_name}
+          title={myTeam?.team_name}
           className={`text-xs font-semibold text-link-strong hover:underline ${
             fullWidth ? 'min-w-0 flex-1 truncate' : 'whitespace-nowrap'
           }`}
         >
-          {fullWidth ? myTeam.team_name : 'Go to my team ›'}
+          {fullWidth ? myTeam?.team_name : 'Go to my team ›'}
         </Link>
       )}
       <Select
@@ -32,7 +35,7 @@ export function MyTeamSelect({
           const value = event.target.value
           setMyTeamId(value === '' ? null : Number(value))
         }}
-        className={`px-1.5 py-1 text-xs text-ink-3 truncate ${fullWidth ? 'min-w-0 flex-1' : 'max-w-[9rem]'}`}
+        className={`px-1.5 py-1 text-xs text-ink-3 truncate ${fullWidth ? 'min-w-0 flex-1' : `max-w-[9rem] ${expected != null ? 'w-36' : ''}`}`}
       >
         <option value="">{myTeam ? 'Clear' : 'Select my team'}</option>
         {teams.map(team => (

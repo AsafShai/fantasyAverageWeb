@@ -8,7 +8,8 @@ import LiveRangeNote from '../components/live/LiveRangeNote'
 import { useGetRankingsQuery, useGetLeagueSummaryQuery, useGetRankChangesQuery } from '../store/api/fantasyApi'
 import { usePersistedState } from '../hooks/usePersistedState'
 import { Link } from 'react-router'
-import LoadingSpinner from '../components/LoadingSpinner'
+import { RankingsSkeleton } from '../components/PageSkeleton'
+import { PhoneRankingsSkeleton } from '../mobile/PhoneSkeletons'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import DataDateBadge from '../components/DataDateBadge'
@@ -180,7 +181,7 @@ const Rankings = () => {
     }
   }
 
-  if (isLoading || summaryLoading) return <LoadingSpinner />
+  if (isLoading || summaryLoading) return mobile ? <PhoneRankingsSkeleton /> : <RankingsSkeleton />
   // A custom-range failure (e.g. no data for that window) shouldn't blow away
   // the whole page — the date controls and default-season data stay usable;
   // only a failure on the default (no range) query is page-fatal.
