@@ -981,7 +981,7 @@ class TestPlayersEtag:
 def test_clear_night_caches_forgets_the_anchor_and_the_built_lists():
     """Called when the nightly records a night: last night / last 7 must move
     to it at once, not when the 1 h anchor cache expires."""
-    from datetime import date, datetime, timedelta
+    from datetime import date, datetime
     from app.services import player_service as ps
     ps._season_anchor_cache.update({'season': '2026-27', 'date': date(2026, 11, 18), 'ts': datetime.now()})
     ps._windowed_players_cache['x'] = {'players': []}
@@ -997,7 +997,7 @@ class TestAnchorAfterClearing:
 
     @pytest.mark.asyncio
     async def test_after_clearing_the_anchor_is_read_again_from_the_store(self):
-        from datetime import date, datetime, timedelta
+        from datetime import date, datetime
         from unittest.mock import AsyncMock, MagicMock
         from app.services import player_service as ps
         ps._season_anchor_cache.update({'season': '2026-27', 'date': date(2026, 11, 18), 'ts': datetime.now(),

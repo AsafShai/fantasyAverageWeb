@@ -355,7 +355,6 @@ class TestNBAStatsServiceGameDaysRemaining:
         """The day counts are recomputed every 30 min against today's date, but
         the season calendar behind them is fetched once a day."""
         from datetime import timedelta
-        from app.services import nba_stats_service as module
         calendar = AsyncMock(return_value=([date(2026, 1, 1), date(2026, 2, 1), date(2026, 3, 1)], 0, 2))
         nba_stats_service._get_regular_season_calendar = calendar
         try:

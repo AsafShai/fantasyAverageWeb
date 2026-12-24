@@ -570,7 +570,6 @@ async def test_upcoming_game_dates_reads_only_the_days_it_needs(service):
 
 @pytest.mark.asyncio
 async def test_day_events_refetched_after_ttl(service):
-    from app.services import nba_matchup_service as module
     today = _today()
     events_by_day = {today: [_scoreboard_event(13, 30, 'LAL', 'CHA', completed=False, game_date=today)]}
     with patch.object(
