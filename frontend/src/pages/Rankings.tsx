@@ -222,7 +222,7 @@ const Rankings = () => {
         <div className="rounded-t-lg border-b border-accent-deep bg-gradient-to-r from-brand-from to-accent-hover">
         <div className="flex min-w-0 flex-col gap-2 px-3 py-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Heading size="base" className="text-white shrink-0">
+            <Heading as="h1" size="base" className="text-white shrink-0">
               Team {titleWord} ({modeLabel})
             </Heading>
             <div className="inline-flex shrink-0 gap-1 rounded-lg bg-accent-deep/40 p-0.5" role="group" aria-label="Layout">
@@ -304,7 +304,7 @@ const Rankings = () => {
         )}
 
         {error && isDateRangeActive && (
-          <div className="px-6 py-2 bg-tint-red border-b border-line-red text-sm text-danger-strong">
+          <div role="alert" className="px-6 py-2 bg-tint-red border-b border-line-red text-sm text-danger-strong">
             {getErrorMessage(error, 'Could not load rankings for this date range.')}
           </div>
         )}
@@ -421,7 +421,7 @@ const Rankings = () => {
             </ul>
           </div>
         ) : (
-        <Table size="xl" lines tall boxClassName="max-w-full">
+        <Table aria-label="League standings" size="xl" lines tall boxClassName="max-w-full">
           <thead className="z-30">
             <tr>
               {columns.map((column) => (
@@ -451,7 +451,7 @@ const Rankings = () => {
                     <Delta value={movesByTeam.get(team.team.team_id)?.rank_delta} showSame />
                   </span>
                 </td>
-                <td className={`${TEAM_NAME_CELL_CLASS} sticky left-0 z-10 bg-surface group-hover:bg-tint-blue ${isMyTeam(team.team.team_id) ? 'shadow-mine-pinned' : 'shadow-pinned'}`}>
+                <th scope="row" className={`${TEAM_NAME_CELL_CLASS} sticky left-0 z-10 bg-surface group-hover:bg-tint-blue ${isMyTeam(team.team.team_id) ? 'shadow-mine-pinned' : 'shadow-pinned'}`}>
                   <div className={TEAM_NAME_BOX_CLASS}>
                     <Link
                       to={`/team/${team.team.team_id}`}
@@ -461,7 +461,7 @@ const Rankings = () => {
                     </Link>
                     <MyTeamMark teamId={team.team.team_id} />
                   </div>
-                </td>
+                </th>
                 {columns.slice(2).map((column) => {
                   const move = movesByTeam.get(team.team.team_id)
                   const isCategoryColumn = categoryKeys.includes(column.key)

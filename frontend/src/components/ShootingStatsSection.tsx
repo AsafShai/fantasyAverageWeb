@@ -116,7 +116,7 @@ const ShootingStatsSection = () => {
         </div>
       </div>
 
-      <Table size="xl" lines tall>
+      <Table aria-label="League shooting" size="xl" lines tall>
         <thead>
           <tr>
             {columns.map((column) => (
@@ -136,7 +136,7 @@ const ShootingStatsSection = () => {
         <tbody className="bg-surface divide-y divide-line">
           {shots.map((team: TeamShotStats) => (
             <tr key={team.team.team_id} className="hover:bg-tint-orange-hover transition-colors duration-150 border-b border-line-soft">
-              <td className={myTeamRowClass(isMyTeam(team.team.team_id))}>
+              <th scope="row" className={myTeamRowClass(isMyTeam(team.team.team_id))}>
                 <Link
                   to={`/team/${team.team.team_id}`}
                   className="text-accent hover:text-accent-hover font-semibold transition-colors duration-150 hover:underline"
@@ -144,7 +144,7 @@ const ShootingStatsSection = () => {
                   {team.team.team_name}
                 </Link>
                 <MyTeamMark teamId={team.team.team_id} />
-              </td>
+              </th>
               <td className="font-medium">{team.fgm}</td>
               <td className="font-medium">{team.fga}</td>
               <td className={`font-medium ${getPercentageColor(team.fg_percentage, 'fg')}`}>
