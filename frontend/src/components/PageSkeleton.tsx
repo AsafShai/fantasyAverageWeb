@@ -49,8 +49,8 @@ export function RankingsSkeleton() {
     <Loading className={`${PAGE} min-h-screen py-3`}>
       <Card look="raised">
         <div className="flex h-[94px] flex-col justify-center gap-3 rounded-t-lg border-b border-accent-deep bg-gradient-to-r from-brand-from to-accent-hover px-3">
-          <Skeleton className="h-7 w-2/3 opacity-25" />
-          <Skeleton className="h-7 w-1/2 opacity-25" />
+          <Skeleton className="h-7 w-2/3 bg-white/25" />
+          <Skeleton className="h-7 w-1/2 bg-white/25" />
         </div>
         <div className="h-10 border-b border-line bg-table-head" />
         <SkeletonRows count={12} row="h-[53px] border-b border-line-soft px-6" />

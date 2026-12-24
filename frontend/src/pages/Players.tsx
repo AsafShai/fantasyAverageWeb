@@ -642,7 +642,7 @@ const PlayersFilterCard = ({
           placeholder="Search players..."
           className="pr-search w-full"
         />
-        <p className="pr-search-note">{resultCount === null ? 'Loading players…' : `Showing ${resultCount} players`}</p>
+        <p className="pr-search-note">{resultCount === null ? 'Loading players…' : <>Showing {resultCount} players</>}</p>
       </div>
     </section>
   );

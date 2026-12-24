@@ -36,9 +36,9 @@ export function PhoneHomeSkeleton() {
   return (
     <div className={PAGE}>
       <TitleRow title="Today" />
-      <div className="flex h-[304px] flex-col gap-3 rounded-[18px] bg-[var(--mr-hero)] p-3.5">
-        <Skeleton className="h-5 w-44 opacity-25" />
-        <SkeletonRows count={5} row="h-7" className="flex flex-col gap-3 opacity-25" />
+      <div className="flex h-[304px] flex-col gap-3 rounded-[18px] bg-[var(--mr-hero)] p-3.5 [&_.ui-skeleton]:bg-white/20">
+        <Skeleton className="h-5 w-44" />
+        <SkeletonRows count={5} row="h-7" className="flex flex-col gap-3" />
       </div>
       <PhoneTodayCardsSkeleton />
     </div>

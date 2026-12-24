@@ -323,7 +323,7 @@ export default function MobilePlayers(p: MobilePlayersProps) {
       <ActiveFilterChips active={active} idle={['All Teams', 'All positions', 'All status']} onOpen={sheet.show} />
 
       <span className="mr-meta" aria-live="polite">
-        {p.isLoading ? 'Loading players…' : `Showing ${p.players.length} players`}
+        {p.isLoading ? 'Loading players…' : <>Showing {p.players.length} players</>}
       </span>
 
       <div className="mr-two">
