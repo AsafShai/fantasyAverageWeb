@@ -1615,3 +1615,34 @@ async def test_time_frames_share_the_board_window_and_custom_dates_keep_their_ow
     svc._sync_anchor(anchor)
     await svc._period_shooting("2025-26", date(2026, 1, 1), date(2026, 1, 10), anchor)
     assert svc._db.calls.count("shooting") == 3
+
+
+@pytest.mark.asyncio
+async def test_a_failed_read_does_not_empty_the_trends_until_the_next_box_scores(service):
+    """The DB helpers return an empty frame when a read fails. Kept, the board
+    and the movers stay empty for hours although the database is back."""
+    from app.services import player_box_store
+
+    season = pl.DataFrame([{"player_id": 1, "player_name": "P", "gp": 40, "min": 1200.0}])
+    window = pl.DataFrame([{"player_id": 1, "player_name": "P", "gp": 5, "min": 190.0}])
+    players_df = pl.DataFrame([{"Name": "P", "Pro Team": "DAL", "Positions": "SG", "fantasy_team_name": None}])
+    down = True
+
+    async def aggregate(seasons, start=None, end=None):
+        if down:
+            return pl.DataFrame()
+        return window if start is not None and start > date(2026, 1, 1) else season
+
+    with patch.object(service, "_db") as db, \
+         patch.object(player_box_store, "usage_components", AsyncMock(side_effect=lambda *a: pl.DataFrame())), \
+         patch("app.services.trend_service.get_season_anchor_date", AsyncMock(return_value=date(2026, 6, 1))):
+        db.aggregate_shooting_by_player = AsyncMock(side_effect=aggregate)
+        db.get_games_since = AsyncMock(return_value={})
+        assert (await service.get_minutes_movers(players_df)).items == []
+        assert (await service.get_usage_role(players_df)).items == []
+        assert (await service._prior_shooting(2)).is_empty()
+
+        down = False
+        service._data_since -= timedelta(minutes=6)   # a few minutes later
+        assert [i.player_id for i in (await service.get_minutes_movers(players_df)).items] == [1]
+        assert not (await service._prior_shooting(2)).is_empty()
