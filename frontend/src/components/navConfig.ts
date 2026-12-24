@@ -2,7 +2,6 @@ import { FF_LEAGUE_ACTIVITY, FF_WITH_WITHOUT } from '../config/featureFlags'
 import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST, FF_ROSTER_LAB, FF_TRADE_MERGE } from '../config/featureFlags'
 import { store } from '../store/store'
 import { fantasyApi } from '../store/api/fantasyApi'
-import { DEFAULT_DRAFT_METRIC, defaultAdpIndexArgs } from '../utils/adp'
 import { FANTASY_NIGHT_ICON } from './NavIcon'
 
 /*
@@ -42,7 +41,8 @@ const prefetchMap: Record<string, () => Promise<unknown>> = {
   '/draft/movers': () => import('../pages/draft/MoversPage'),
 }
 
-const prefetchDraftData = () => {
+const prefetchDraftData = async () => {
+  const { DEFAULT_DRAFT_METRIC, defaultAdpIndexArgs } = await import('../utils/adp')
   const indexArgs = defaultAdpIndexArgs()
   store.dispatch(fantasyApi.util.prefetch('getAdpIndex', indexArgs, { force: false }))
   store.dispatch(
@@ -64,8 +64,9 @@ const prefetchDraftData = () => {
 }
 
 export const prefetchRoute = (path: string) => {
-  prefetchMap[path]?.()
-  if (path.startsWith('/draft/')) prefetchDraftData()
+  // A head start only: opening the page itself asks again and shows any failure.
+  prefetchMap[path]?.().catch(() => {})
+  if (path.startsWith('/draft/')) prefetchDraftData().catch(() => {})
 }
 
 const DRAFT_NAV_GROUP: NavGroupDef = {

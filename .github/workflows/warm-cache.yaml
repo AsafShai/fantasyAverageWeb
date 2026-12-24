@@ -1,0 +1,43 @@
+name: Warm CI cache
+
+# PR checks can read a cache saved on dev or master, but not one saved by
+# another PR. This installs the frontend packages once per lockfile so that
+# every PR starts with them (about 1 minute less per job).
+on:
+  push:
+    branches: [dev, master]
+    paths:
+      - 'frontend/package-lock.json'
+      - '.nvmrc'
+      - '.github/actions/frontend-deps/**'
+      - '.github/workflows/warm-cache.yaml'
+  # GitHub drops a cache nobody used for a week.
+  schedule:
+    - cron: '17 3 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/frontend-deps
+        with:
+          save: 'true'
+
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Same image as e2e-frontend in pr-check.yaml.
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/frontend-deps
+        with:
+          environment: playwright
+          save: 'true'

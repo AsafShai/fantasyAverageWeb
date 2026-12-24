@@ -1,4 +1,6 @@
-import LoadingSpinner from '../components/LoadingSpinner'
+import { TeamSkeleton } from '../components/PageSkeleton'
+import { PhoneTeamSkeleton } from '../mobile/PhoneSkeletons'
+import { usePageTitle } from '../hooks/usePageTitle'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import TimePeriodSelector from '../components/TimePeriodSelector'
@@ -33,7 +35,8 @@ import { TeamRosterTable } from '../components/team/TeamRosterTable'
 const TeamDetail = () => {
   const mobileRedesign = useMobileRedesign()
   const t = useTeamDetailPage(mobileRedesign)
-  if (t.isLoading) return <LoadingSpinner />
+  usePageTitle(t.team_detail?.team.team_name ?? 'Team')
+  if (t.isLoading) return mobileRedesign ? <PhoneTeamSkeleton /> : <TeamSkeleton />
   if (t.error) return <ErrorMessage message={getErrorMessage(t.error, 'Failed to load team details')} />
   const team = t.team_detail
   if (!team) return <ErrorMessage message="Team not found" />

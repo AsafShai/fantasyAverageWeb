@@ -36,6 +36,7 @@ import {
 import { usePlayerRows } from '../../../hooks/usePlayerRows'
 import type { PlayersPage } from '../../../hooks/usePlayersPage'
 import { OPERATOR_OPTIONS, POSITIONS, STATUS_OPTIONS, STAT_OPTIONS, operatorLabel, playerTeamLabel, shownStat } from '../../../utils/playerList'
+import { PhonePlayerRowsSkeleton } from '../../PhoneSkeletons'
 import { ensureMobileFonts } from '../../fonts'
 
 const statLabel = (k: PlayerStatKey) => STAT_OPTIONS.find((o) => o.value === k)?.label ?? k.toUpperCase()
@@ -212,7 +213,7 @@ export default function MobilePlayers(p: PlayersPage) {
       <ActiveFilterChips active={active} idle={['All Teams', 'All positions', 'All status']} onOpen={sheet.show} />
 
       <span className="mr-meta" aria-live="polite">
-        Showing {p.players.length} players
+        {p.isLoading ? 'Loading players…' : <>Showing {p.players.length} players</>}
       </span>
 
       <div className="mr-two">
@@ -254,9 +255,7 @@ export default function MobilePlayers(p: PlayersPage) {
       )}
 
       {p.isLoading ? (
-        <PhoneCard>
-          <p className="mr-meta" role="status">Loading players...</p>
-        </PhoneCard>
+        <PhonePlayerRowsSkeleton />
       ) : p.error ? (
         <PhoneCard>
           <p className="text-sm/normal text-mr-down" role="alert">Error loading players</p>

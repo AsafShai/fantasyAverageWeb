@@ -17,8 +17,10 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.config import settings
+from app.services import freshness
 from app.services.db_service import DBService
 from app.utils import data_generation
+from app.utils.single_flight import serve_saved
 from app.utils.ssl_context import shared_ssl_context
 from app.utils.team_abbr_map import TEAM_ID_TO_ABBR, canonical_abbr
 from model_stats_inference.espn import client as espn_client
@@ -28,12 +30,6 @@ from model_stats_inference.espn.games import event_game_date, expected_events, i
 # All-Star break (~6 days); anything longer (offseason) is genuinely "no games".
 _UPCOMING_LOOKAHEAD_DAYS = 7
 
-# Same freshness as the shared day-events cache. A pinned date's team -> opponent
-# map does not change as its games progress, so this only saves repeat fetches
-# (the player card walks up to ~10 dates per view).
-_EXPLICIT_DATE_TTL = timedelta(minutes=5)
-# Freshness of one whitelist day's scoreboard in the default-view scan.
-_DAY_EVENTS_TTL = timedelta(minutes=5)
 # Team defense aggregates that came back empty: tried again after this.
 _EMPTY_DEF_TTL = timedelta(minutes=5)
 # Backstop only: keys are dates the UI offers (upcoming + stored), a few dozen.
@@ -84,6 +80,8 @@ class NbaMatchupService:
         self._explicit_cache: dict[str, tuple[datetime, dict[str, 'GameInfo']]] = {}
         self._resolved_date: str | None = None
         self._whitelist_cache: dict = {'dates': None, 'ts': None}
+        # Running schedule fetches, shared by requests and background refreshes.
+        self._inflight: dict = {}
 
     def _def_cache_valid(self) -> bool:
         """Season-to-date defense only changes when box scores are written: kept
@@ -175,17 +173,15 @@ class NbaMatchupService:
             # Explicit/testing date: trusted verbatim, bypasses the whitelist
             # and the shared events cache entirely.
             hit = self._explicit_cache.get(date)
-            if hit is not None and datetime.now() - hit[0] < _EXPLICIT_DATE_TTL:
-                return dict(hit[1])
-            resp = await espn_client.scoreboard_async(self._client, date)
-            # The same filter as the default slate: no NBA Cup final or
-            # All-Star game, which count in no fantasy matchup, and no
-            # postponed game, which ESPN keeps on its original date.
-            games = self._games_from(expected_events(resp))
-            if len(self._explicit_cache) >= _EXPLICIT_DATE_MAX_ENTRIES:
-                self._explicit_cache.clear()
-            self._explicit_cache[date] = (datetime.now(), games)
-            return dict(games)
+            saved = None
+            if hit is not None:
+                # Its games also say which are over.
+                today = datetime.now(ZoneInfo('America/New_York')).strftime('%Y%m%d')
+                limits = freshness.SLATE_FUTURE if date > today else freshness.SLATE_TODAY
+                saved = limits.saved(hit[1], (datetime.now() - hit[0]).total_seconds())
+            return dict(await serve_saved(
+                self._inflight, ('pinned', date), saved, lambda: self._fetch_pinned_date(date),
+                name=f'slate-refresh-{date}'))
 
         # Default view = the UPCOMING slate. The date is always pinned (ESPN's
         # dateless scoreboard returns the NEAREST game day — the season finale
@@ -221,6 +217,17 @@ class NbaMatchupService:
                 resolved_date = settings.season_start
 
         self._resolved_date = resolved_date.isoformat() if resolved_date else None
+        return games
+
+    async def _fetch_pinned_date(self, date: str) -> dict[str, GameInfo]:
+        resp = await espn_client.scoreboard_async(self._client, date)
+        # The same filter as the default slate: no NBA Cup final or
+        # All-Star game, which count in no fantasy matchup, and no
+        # postponed game, which ESPN keeps on its original date.
+        games = self._games_from(expected_events(resp))
+        if len(self._explicit_cache) >= _EXPLICIT_DATE_MAX_ENTRIES:
+            self._explicit_cache.clear()
+        self._explicit_cache[date] = (datetime.now(), games)
         return games
 
     def get_schedule_date(self) -> str | None:
@@ -260,11 +267,13 @@ class NbaMatchupService:
         """Every game date of the season, from ESPN's whitelist calendar —
         static once published, so this is worth caching far longer than the
         5-min schedule caches (a season doesn't grow new game days mid-day)."""
-        if (
-            self._whitelist_cache['ts'] is not None
-            and datetime.now() - self._whitelist_cache['ts'] < timedelta(hours=24)
-        ):
-            return
+        saved = None
+        if self._whitelist_cache['ts'] is not None:
+            age_s = (datetime.now() - self._whitelist_cache['ts']).total_seconds()
+            saved = freshness.SCHEDULE.saved(None, age_s)
+        await serve_saved(self._inflight, 'whitelist', saved, self._fetch_whitelist, name='game-days-refresh')
+
+    async def _fetch_whitelist(self) -> None:
         raw = await espn_client.calendar_whitelist_async(self._client)
         self._whitelist_cache.update({
             'dates': {
@@ -289,8 +298,8 @@ class NbaMatchupService:
         Days are fetched in date order and the scan stops once ``enough(found)``
         is true for the days read so far (``first_batch`` days first, then the
         rest of the window at once), so the default view reads today and
-        tomorrow instead of every day of the week ahead. Each day is cached for
-        5 minutes and shared by get_games_today and get_upcoming_game_dates, so
+        tomorrow instead of every day of the week ahead. Each day is cached
+        (freshness.SLATE_TODAY / SLATE_FUTURE) and shared by get_games_today and get_upcoming_game_dates, so
         a page load calling both never double-fetches a day."""
         await self._ensure_whitelist()
         end = start + timedelta(days=lookahead_days)
@@ -298,29 +307,18 @@ class NbaMatchupService:
         if not candidates:
             return {}
 
-        now = datetime.now()
-        self._day_events = {
-            d: entry for d, entry in self._day_events.items() if now - entry[0] < _DAY_EVENTS_TTL
-        }
+        # Days that have passed are not asked for again.
+        today = datetime.now(ZoneInfo('America/New_York')).date()
+        self._day_events = {d: entry for d, entry in self._day_events.items() if d >= today}
         read: list[date] = []
         by_day: dict[date, list[dict]] = {}
         batch = first_batch
         while len(read) < len(candidates):
             chunk = candidates[len(read):len(read) + batch]
-            missing = [d for d in chunk if d not in self._day_events]
-            if missing:
-                responses = await asyncio.gather(
-                    *(espn_client.scoreboard_async(self._client, d.strftime('%Y%m%d')) for d in missing)
-                )
-                fetched_at = datetime.now()
-                for d, resp in zip(missing, responses):
-                    self._day_events[d] = (fetched_at, [
-                        (event_game_date(event), self._slim_event(event))
-                        for event in expected_events(resp)
-                    ])
+            events_of_chunk = await asyncio.gather(*(self._events_on(d, today) for d in chunk))
             read.extend(chunk)
-            for d in chunk:
-                for day, event in self._day_events[d][1]:
+            for events in events_of_chunk:
+                for day, event in events:
                     if start <= day <= end:
                         by_day.setdefault(day, []).append(event)
             if enough is not None and enough({d: by_day.get(d, []) for d in read}):
@@ -328,6 +326,25 @@ class NbaMatchupService:
             batch = len(candidates)
 
         return {d: by_day.get(d, []) for d in read}
+
+    async def _events_on(self, day: date, today: date) -> list[tuple[date, dict]]:
+        """One day's (game date, slim countable event) pairs, saved or fetched."""
+        hit = self._day_events.get(day)
+        saved = None
+        if hit is not None:
+            limits = freshness.SLATE_FUTURE if day > today else freshness.SLATE_TODAY
+            saved = limits.saved(hit[1], (datetime.now() - hit[0]).total_seconds())
+        return await serve_saved(self._inflight, ('day', day), saved, lambda: self._fetch_day(day),
+                                 name=f'slate-refresh-{day}')
+
+    async def _fetch_day(self, day: date) -> list[tuple[date, dict]]:
+        resp = await espn_client.scoreboard_async(self._client, day.strftime('%Y%m%d'))
+        events = [
+            (event_game_date(event), self._slim_event(event))
+            for event in expected_events(resp)
+        ]
+        self._day_events[day] = (datetime.now(), events)
+        return events
 
     @staticmethod
     def _slim_event(event: dict) -> dict:

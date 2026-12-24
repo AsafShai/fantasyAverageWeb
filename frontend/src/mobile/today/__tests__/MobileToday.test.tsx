@@ -119,7 +119,8 @@ describe('Today page on a phone (redesign on)', () => {
   it('renders the redesigned cards in the design order', async () => {
     stubApi()
     renderWithProviders(<Today />)
-    await waitFor(() => expect(screen.getByText('Rank movers')).toBeInTheDocument())
+    await screen.findByText('Benched stars')
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
 
     const headings = screen.getAllByRole('heading').map((h) => h.textContent)
     expect(headings).toEqual([

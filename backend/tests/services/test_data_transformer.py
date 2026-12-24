@@ -1,4 +1,3 @@
-import polars as pl
 import pytest
 from datetime import datetime, timezone
 
@@ -516,7 +515,6 @@ class TestStatColumnsToKeep:
         assert '3PA' in keep and '3PM' in keep
 
     def test_leaves_non_stat_columns_untouched(self, transformer):
-        import pandas as pd
         import polars as pl
         df = pl.DataFrame([{
             'Name': 'A', 'player_id': 1, 'status': 'ACTIVE',

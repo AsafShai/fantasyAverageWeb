@@ -7,7 +7,7 @@ import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, WEIGHTS_NOTE, timeFrameS
 import type { CustomDateRange, TimePeriod } from '../types/api'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import { CoverageNotice } from '../components/DateRangePicker'
-import LoadingSpinner from '../components/LoadingSpinner'
+import { PlayerSkeleton } from '../components/PageSkeleton'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import PlayerTrendsCard from '../components/PlayerTrendsCard'
@@ -17,6 +17,7 @@ import PlayerFantasyValueCard from '../components/PlayerFantasyValueCard'
 import PlayerPastSeasonsCard from '../components/PlayerPastSeasonsCard'
 import PlayerLeagueHistoryCard from '../components/leagueHistory/PlayerLeagueHistoryCard'
 import { backLabel, usePlayerProfileData } from '../hooks/usePlayerProfileData'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { FoldTitle } from '../components/FoldTitle'
 import { NextGameLink } from '../components/NextGameLink'
@@ -29,7 +30,7 @@ import PlayerProfileMobile from '../mobile/profile/PlayerProfileMobile'
 import { PlayerShareButton } from '../components/share/PlayerShareButton'
 import ShootingTab from '../components/shooting/ShootingTab'
 import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
-import { Button, Heading, Card, Toggle, Table } from '../ui'
+import { Button, Heading, Card, Loading, Skeleton, Toggle, Table } from '../ui'
 
 const PlayerProfile = () => {
   // Phones with the redesign on get the mobile layout; desktop is unchanged.
@@ -67,10 +68,11 @@ const PlayerProfileDesktop = () => {
     allPlayers, allPlayersLoading, fantasyEntry, nbaTeamId, periodPlayersFetching,
     apiCategories, rankCategories, rankSummary, weights, setWeights, weighted, periodLabel,
   } = usePlayerProfileData(playerId, timePeriod, customRange)
+  usePageTitle(bio?.display_name ?? 'Player')
   const injury = usePlayerInjuryBadge(bio?.display_name)
 
   if (!playerId) return <ErrorMessage message="Missing player id" />
-  if (bioLoading) return <LoadingSpinner />
+  if (bioLoading) return <PlayerSkeleton />
   if (bioError || !bio) return <ErrorMessage message={getErrorMessage(bioError, 'Failed to load player')} />
 
   const stats = showAverages ? statsResponse?.averages : statsResponse?.totals
@@ -273,9 +275,7 @@ const PlayerProfileDesktop = () => {
         )}
 
         {statsLoading || statsFetching ? (
-          <div className="py-10">
-            <LoadingSpinner />
-          </div>
+          <Loading><Skeleton className="h-[78px] w-full" /></Loading>
         ) : statsError ? (
           <ErrorMessage message={getErrorMessage(statsError, 'Failed to load player stats')} />
         ) : !hasData || !stats ? (

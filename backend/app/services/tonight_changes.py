@@ -22,7 +22,7 @@ from app.config import settings
 from app.models import RankChanges, RankMover
 from app.services import rank_moves
 from app.utils.category_storage import (
-    RANKINGS_FIXED_CATEGORIES, SNAPSHOT_FIXED_CATEGORIES, TOTAL_KEY, extra_categories,
+    RANKINGS_FIXED_CATEGORIES, TOTAL_KEY,
 )
 from app.utils.constants import DERIVED_CATEGORIES, RATIO_CATEGORIES
 

@@ -127,7 +127,7 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
                       } ${playing === true ? 'ring-2 ring-inset ring-inverse' : ''}`}
                       style={{ height: `${(day.slateSize / maxSlate) * 100}%` }}
                     />
-                    {day.slateSize === 0 && <span className="mx-auto w-1/2 border-t-2 border-dotted border-mark" />}
+                    {day.slateSize === 0 && <span className="mx-auto w-1/2 border-t-2 border-dotted border-line-dash" />}
                   </span>
                   <span
                     className={`mt-1 block text-xs font-bold tabular-nums ${
@@ -162,7 +162,7 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
           <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-accent align-[-2px]" />games that night</span>
           <span><span className={`mr-1 inline-block h-3 w-3 rounded-sm align-[-2px] ${PEAK_FILL}`} />high-volume night ({HIGH_VOLUME_GAMES}+)</span>
           <span><span className="mr-1 inline-block w-3 border-t border-dashed border-muted align-[3px]" />the {HIGH_VOLUME_GAMES}-game line</span>
-          <span><span className="mr-1 inline-block w-3 border-t-2 border-dotted border-mark align-[3px]" />no games</span>
+          <span><span className="mr-1 inline-block w-3 border-t-2 border-dotted border-line-dash align-[3px]" />no games</span>
         </div>
 
         <div className="mt-4 border-t border-line-soft pt-3">

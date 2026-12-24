@@ -4,6 +4,8 @@ import re
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.utils import single_flight
+
 # Endpoints whose data changes at most a few times a day. Every 200 gets a weak
 # ETag of its body, so a browser revalidating after max-age gets an empty 304
 # instead of the full payload. A route that sets its own Cache-Control keeps it.
@@ -53,10 +55,20 @@ def _matches(if_none_match: str, etag: str) -> bool:
     return "*" in candidates or etag in candidates
 
 
+def do_not_keep(headers: MutableHeaders) -> None:
+    """Keep the response out of every browser cache."""
+    headers["Cache-Control"] = "no-store"
+    del headers["ETag"]
+
+
 class HttpCacheMiddleware:
     """ETag + Cache-Control for the GET paths in `rules`, with 304 on a matching
     If-None-Match. Must sit inside GZipMiddleware so it hashes the uncompressed
-    body (gzip output embeds a timestamp). Only buffers the listed paths."""
+    body (gzip output embeds a timestamp). Only buffers the listed paths.
+
+    A response built from a saved copy that is being refreshed (single_flight)
+    is sent in full with Cache-Control: no-store and no ETag, on every path:
+    the next reload must get the new data, not the browser's old copy."""
 
     def __init__(self, app: ASGIApp, rules: dict[str, str] | None = None) -> None:
         self.app = app
@@ -67,8 +79,17 @@ class HttpCacheMiddleware:
             cache_control_for(scope["path"], self.rules)
             if scope["type"] == "http" and scope["method"] == "GET" else None
         )
-        if cache_control is None:
+        if scope["type"] != "http":
             await self.app(scope, receive, send)
+            return
+        single_flight.track_stale()
+        if cache_control is None:
+            async def marked_send(message: Message) -> None:
+                if message["type"] == "http.response.start" and single_flight.served_stale():
+                    do_not_keep(MutableHeaders(scope=message))
+                await send(message)
+
+            await self.app(scope, receive, marked_send)
             return
 
         if_none_match = Headers(scope=scope).get("if-none-match")
@@ -89,6 +110,11 @@ class HttpCacheMiddleware:
             body = b"".join(chunks)
             headers = MutableHeaders(scope=start)
             if start["status"] != 200:
+                await send(start)
+                await send({"type": "http.response.body", "body": body})
+                return
+            if single_flight.served_stale():
+                do_not_keep(headers)
                 await send(start)
                 await send({"type": "http.response.body", "body": body})
                 return

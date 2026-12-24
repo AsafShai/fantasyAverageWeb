@@ -62,7 +62,6 @@ def test_model_with_missing_store_feature_degrades_gracefully(store, models_dir,
     # HGB must know the extra column at fit time for names to match; retrain the
     # tiny model with an all-NaN extra column.
     import numpy as np
-    import pandas as pd
     from model_stats_inference.training import models as registry
 
     n = 50

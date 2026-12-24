@@ -224,7 +224,7 @@ export default function WhoAmIGame() {
     <Button size="xs"
       disabled={photoHint || phase !== 'playing'}
       onClick={usePhotoHint}
-      className="border-dashed border-mark px-3 py-2 font-normal text-inherit"
+      className="border-dashed border-line-dash px-3 py-2 font-normal text-inherit"
     >
       Photo hint
     </Button>

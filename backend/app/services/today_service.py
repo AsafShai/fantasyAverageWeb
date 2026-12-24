@@ -14,6 +14,7 @@ from app.services import tonight_changes
 from app.utils import category_storage, data_generation
 from app.utils.category_storage import TOTAL_KEY
 from app.utils.name_matching import normalize_player_name
+from app.utils.single_flight import served_stale
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +185,9 @@ class TodayService:
             roster_health=roster_health,
             last_nightly=nightly,
         )
-        if injury_generation == _injury_generation:
+        # One built on a copy that is being refreshed is not kept: the next
+        # request builds on the new one.
+        if injury_generation == _injury_generation and not served_stale():
             _hub_cache.update({'ts': time.monotonic(), 'value': hub, 'inputs': self._tonight_inputs})
         return hub
 

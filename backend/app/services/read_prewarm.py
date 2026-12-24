@@ -19,6 +19,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from datetime import timedelta
 
 from app.utils import background_tasks
 
@@ -63,7 +64,7 @@ def _standings_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
 
 def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
     from app.models import StatTimePeriod
-    from app.services import player_box_store
+    from app.services import box_score_value_service, player_box_store
     from app.services.db_service import get_db_service
     from app.services.nba_matchup_service import get_shared_matchup_service
     from app.services.player_service import compute_windowed_agg
@@ -90,8 +91,13 @@ def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
     async def box_scores() -> None:
         await player_box_store.get_store(player_box_store.current_season(), db)
 
+    async def roster_night() -> None:
+        # Last night's fantasy rosters, which every game log then asks for.
+        await box_score_value_service._roster_on(box_score_value_service._eastern_today() - timedelta(days=1))
+
     return [
         ("players lists", players),
+        ("last night's rosters", roster_night),
         ("player profiles", box_scores),
         ("matchups defense", get_shared_matchup_service().get_all_def_data),
         ("surprises", surprises),

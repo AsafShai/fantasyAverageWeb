@@ -1,0 +1,37 @@
+name: Frontend dependencies
+description: Node and frontend/node_modules, from the cache that warm-cache.yaml keeps on dev and master.
+
+inputs:
+  # The Playwright container packs its cache differently, so it has its own.
+  environment:
+    description: runner, or playwright inside the Playwright container
+    default: runner
+  save:
+    description: Save the cache after a fresh install (only warm-cache.yaml does)
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      id: node
+      with:
+        node-version-file: .nvmrc
+        # A cache saved by a PR is only visible to that PR, so npm's own cache
+        # was never there for the next one.
+        package-manager-cache: false
+    - uses: actions/cache/restore@v5
+      id: cache
+      with:
+        path: frontend/node_modules
+        key: frontend-modules-${{ inputs.environment }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('frontend/package-lock.json') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      run: npm ci
+      shell: bash
+      working-directory: frontend
+    # Right after the install, before builds and tests write into node_modules.
+    - if: inputs.save == 'true' && steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: frontend/node_modules
+        key: ${{ steps.cache.outputs.cache-primary-key }}

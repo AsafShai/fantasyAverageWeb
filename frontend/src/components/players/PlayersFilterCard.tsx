@@ -28,6 +28,7 @@ export function PlayersFilterCard({
   scheduleHorizon,
   setScheduleHorizon,
   slateDate,
+  isLoading,
   setSlateDate,
   upcomingDates,
   pastDates,
@@ -259,7 +260,7 @@ export function PlayersFilterCard({
           placeholder="Search players..."
           className="pr-search w-full"
         />
-        <p className="pr-search-note">Showing {players.length} players</p>
+        <p className="pr-search-note">{isLoading ? 'Loading players…' : <>Showing {players.length} players</>}</p>
       </div>
     </section>
   )

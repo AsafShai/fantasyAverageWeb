@@ -13,7 +13,8 @@ import { nbaTeamId } from '../components/boxScores/proTeam'
 import { slatePlayerValues, slateReferencePool } from '../components/boxScores/slateValues'
 import type { ZScoreSource } from '../components/boxScores/ZScoreBreakdown'
 import ErrorMessage from '../components/ErrorMessage'
-import LoadingSpinner from '../components/LoadingSpinner'
+import { BoxPanelSkeleton, GameCardsSkeleton, LinesSkeleton } from '../components/PageSkeleton'
+import { PhoneGameCardsSkeleton } from '../mobile/PhoneSkeletons'
 import { useMyTeam } from '../context/MyTeamContext'
 import { usePersistedState } from '../hooks/usePersistedState'
 import { useGetAllPlayersQuery, useGetBoxScoreboardQuery, useGetBoxSlateValuesQuery, useGetGameBoxScoreQuery, useGetInjuryBadgesQuery, useGetNbaSeasonWindowQuery, useGetNbaTeamDepthChartQuery, useGetTeamRosterDayQuery, useGetTeamsListQuery } from '../store/api/fantasyApi'
@@ -239,9 +240,13 @@ export default function BoxScores() {
     mineCount: slateRoster ? mineCount(game, slateRoster, outIds, playedByGame, liveByGame) : null,
   }))
 
+  // Lines of the night opens above the games: keep its place while it loads.
+  const linesLoading = ranked.length === 0 && games?.some(game => game.status !== 'scheduled')
+    && (slateValues.isLoading || seasonList.isLoading) ? <LinesSkeleton /> : null
+
   const boxPanel = (
     <>
-      {selectedId && !boxReady && (boxScore.isLoading || boxScore.isFetching) && <LoadingSpinner />}
+      {selectedId && !boxReady && (boxScore.isLoading || boxScore.isFetching) && <BoxPanelSkeleton />}
       {boxScore.isError && <ErrorMessage message={getErrorMessage(boxScore.error, 'Could not load this box score')} />}
       {boxReady && (
         <BoxScorePanel
@@ -278,7 +283,7 @@ export default function BoxScores() {
         onGoToday={() => goTo(today)}
         status={
           <>
-            {board.isLoading && <LoadingSpinner />}
+            {board.isLoading && <PhoneGameCardsSkeleton />}
             {board.isError && <ErrorMessage message={getErrorMessage(board.error, 'Could not load this slate')} />}
             {games && games.length === 0 && (
               <div className="mr-card mr-nba-empty">No NBA games on {formatSlateLabel(date)}.</div>
@@ -299,6 +304,7 @@ export default function BoxScores() {
         }
         extras={
           <>
+            {linesLoading}
             {games && ranked.length > 0 && (
               <LinesOfTheNight
                 key={`${date}-${noSpoilers}`}
@@ -381,7 +387,7 @@ export default function BoxScores() {
         )}
       </div>
 
-      {board.isLoading && <LoadingSpinner />}
+      {board.isLoading && <GameCardsSkeleton />}
       {board.isError && <ErrorMessage message={getErrorMessage(board.error, 'Could not load this slate')} />}
 
       {games && games.length === 0 && (
@@ -392,6 +398,7 @@ export default function BoxScores() {
 
       {cards && cards.length > 0 && (
         <>
+          {linesLoading}
           {ranked.length > 0 && (
             <LinesOfTheNight
               key={`${date}-${noSpoilers}`}

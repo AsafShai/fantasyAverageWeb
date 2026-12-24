@@ -1,7 +1,5 @@
 import pytest
 import pytest_asyncio
-import pandas as pd
-import polars as pl
 from unittest.mock import Mock, patch, AsyncMock, MagicMock
 from app.services.league_service import LeagueService
 from app.models import LeagueSummary, HeatmapData, LeagueShotsData, AverageStats, RankingStats
@@ -15,7 +13,7 @@ async def _no_memo(name, params, build):
 @pytest.fixture
 def league_service():
     """Create LeagueService instance with mocked dependencies"""
-    with patch('app.services.league_service.DataProvider') as mock_data_provider, \
+    with patch('app.services.league_service.DataProvider'), \
          patch('app.services.league_service.StatsCalculator') as mock_stats_calculator, \
          patch('app.services.league_service.ResponseBuilder') as mock_response_builder:
         service = LeagueService()
@@ -121,7 +119,7 @@ class TestLeagueServiceResponseBuilding:
     @pytest.fixture
     def response_building_league_service(self, sample_averages_df, sample_totals_df, sample_rankings_df):
         """Create LeagueService with mocked DataProvider and StatsCalculator but real ResponseBuilder"""
-        with patch('app.services.league_service.DataProvider') as mock_data_provider, \
+        with patch('app.services.league_service.DataProvider'), \
              patch('app.services.league_service.StatsCalculator') as mock_stats_calculator:
             service = LeagueService()
             service.data_provider = AsyncMock()

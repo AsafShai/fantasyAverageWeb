@@ -254,6 +254,13 @@ class DBService:
             cls._instance._pool: Optional[asyncpg.Pool] = None
         return cls._instance
 
+    @staticmethod
+    def is_configured() -> bool:
+        """Whether this server is meant to have a database. When it is, a None
+        from _get_pool means the connection failed, not that there is none."""
+        url = settings.active_database_url
+        return bool(url) and _database_host_allowed(url)
+
     async def _get_pool(self) -> Optional[asyncpg.Pool]:
         url = settings.active_database_url
         if not url:
@@ -308,8 +315,10 @@ class DBService:
                         "stored. Apply migrations/add_dynamic_category_columns.sql."
                     )
             except Exception as e:
+                # Not cached: one failed probe would otherwise stop the extra
+                # categories from being stored until the next restart.
                 logger.error(f"Failed to probe for dynamic category columns: {type(e).__name__}: {e}")
-                DBService._dynamic_columns = False
+                return False
         return DBService._dynamic_columns
 
     async def get_db_max_scoring_period(self, table: str, league_id: int, season_id: int) -> int:
@@ -1222,11 +1231,11 @@ class DBService:
             logger.error(f"Failed to aggregate team defense for {season}: {type(e).__name__}: {e}")
             return []
 
-    async def get_last5_minutes(self) -> dict[int, float]:
-        """player_id -> plain average minutes over his last 5 appearances,
-        UNGATED (sub-MIN_MINUTES games count — the slider default should show
-        real recent playing time, unlike the feature windows which treat them
-        as DNPs)."""
+    async def get_recent_minutes(self) -> dict[int, tuple[float, float]]:
+        """player_id -> (average minutes over his last 5 appearances, average
+        over the season of his latest one). UNGATED: sub-MIN_MINUTES games
+        count, because the slider default should show real playing time, unlike
+        the feature windows which treat them as DNPs."""
         pool = await self._get_pool()
         if pool is None:
             return {}
@@ -1234,20 +1243,22 @@ class DBService:
             async with pool.acquire() as conn:
                 rows = await conn.fetch(
                     """
-                    SELECT player_id, AVG(min) AS avg_min FROM (
-                        SELECT player_id, min,
-                               ROW_NUMBER() OVER (
-                                   PARTITION BY player_id
-                                   ORDER BY game_date DESC, game_id DESC
-                               ) AS rn
+                    SELECT player_id,
+                           AVG(min) FILTER (WHERE rn <= 5) AS last5,
+                           AVG(min) FILTER (WHERE season = latest_season) AS season_avg
+                    FROM (
+                        SELECT player_id, min, season,
+                               ROW_NUMBER() OVER w AS rn,
+                               FIRST_VALUE(season) OVER w AS latest_season
                         FROM fs_player_games
-                    ) t WHERE rn <= 5
+                        WINDOW w AS (PARTITION BY player_id ORDER BY game_date DESC, game_id DESC)
+                    ) t
                     GROUP BY player_id
                     """
                 )
-                return {int(r["player_id"]): float(r["avg_min"]) for r in rows}
+                return {int(r["player_id"]): (float(r["last5"]), float(r["season_avg"])) for r in rows}
         except Exception as e:
-            logger.error(f"Failed to compute last-5 minutes averages: {type(e).__name__}: {e}")
+            logger.error(f"Failed to compute recent minutes averages: {type(e).__name__}: {e}")
             return {}
 
     # limit -> (box-score generation, time.monotonic() stored, dates).

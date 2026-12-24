@@ -91,7 +91,6 @@ def _snapdir(path: Path) -> Path:
 
 async def _seed(args) -> None:
     from golden.pg import LocalPostgres
-    from golden.run import run_jobs
 
     snapdir = _snapdir(Path(args.snapdir))
     pg = LocalPostgres(port=args.pg_port).start()

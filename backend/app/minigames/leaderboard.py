@@ -5,11 +5,11 @@ from __future__ import annotations
 import logging
 import re
 import threading
-import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from app.exceptions import DataSourceError
 from app.minigames import GAME_SLUGS, HINTS_GAMES
 from app.services.db_service import DBService
 
@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 
 MAX_NAME_LEN = 24
 TOP_N = 5
+
+UNAVAILABLE = "The leaderboard can't be reached right now. Please try again in a moment."
+NOT_TOP = "score does not qualify for top 5"
 
 _NAME_RE = re.compile(r"\s+")
 
@@ -31,7 +34,7 @@ class LeaderboardEntry:
     achieved_at: datetime
 
 
-# In-memory store when DATABASE_URL is unavailable.
+# In-memory store for a server without a database.
 _mem_lock = threading.Lock()
 _mem_rows: list[LeaderboardEntry] = []
 _mem_next_id = 1
@@ -95,36 +98,42 @@ def _row_to_api(rank: int, row: LeaderboardEntry, include_hints: bool) -> dict[s
     return out
 
 
-async def _fetch_from_db(game_slug: str) -> Optional[list[LeaderboardEntry]]:
-    db = DBService()
-    pool = await db._get_pool()
+async def _db_pool():
+    """The pool, or None when this server has no database (scores then live in
+    memory). Raises when there should be one but it can't be reached: falling
+    back to memory would accept a score and lose it on the next restart."""
+    pool = await DBService()._get_pool()
+    if pool is None and DBService.is_configured():
+        raise DataSourceError(UNAVAILABLE)
+    return pool
+
+
+async def _select_top(conn, game_slug: str) -> list[LeaderboardEntry]:
+    """The game's top rows, best first: the same order as sort_key."""
+    tie_break = "hints_used ASC NULLS LAST" if game_slug in HINTS_GAMES else "achieved_at DESC"
+    rows = await conn.fetch(
+        f"""
+        SELECT id, game_slug, display_name, best_streak, hints_used, achieved_at
+        FROM minigame_leaderboard
+        WHERE game_slug = $1
+        ORDER BY best_streak DESC, {tie_break}, id
+        LIMIT {TOP_N}
+        """,
+        game_slug,
+    )
+    return [LeaderboardEntry(**dict(r)) for r in rows]
+
+
+async def _fetch_top(game_slug: str) -> list[LeaderboardEntry]:
+    pool = await _db_pool()
     if pool is None:
-        return None
+        return _fetch_from_mem(game_slug)[:TOP_N]
     try:
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
-                SELECT id, game_slug, display_name, best_streak, hints_used, achieved_at
-                FROM minigame_leaderboard
-                WHERE game_slug = $1
-                """,
-                game_slug,
-            )
-        entries = [
-            LeaderboardEntry(
-                id=int(r["id"]),
-                game_slug=r["game_slug"],
-                display_name=r["display_name"],
-                best_streak=int(r["best_streak"]),
-                hints_used=r["hints_used"],
-                achieved_at=r["achieved_at"],
-            )
-            for r in rows
-        ]
-        return rank_rows(entries, game_slug)
+            return await _select_top(conn, game_slug)
     except Exception as e:
-        logger.error("Failed to fetch leaderboard for %s: %s", game_slug, e)
-        return None
+        logger.error("Failed to fetch leaderboard for %s: %s: %s", game_slug, type(e).__name__, e)
+        raise DataSourceError(UNAVAILABLE) from e
 
 
 def _fetch_from_mem(game_slug: str) -> list[LeaderboardEntry]:
@@ -133,13 +142,14 @@ def _fetch_from_mem(game_slug: str) -> list[LeaderboardEntry]:
     return rank_rows(rows, game_slug)
 
 
+def _to_api(game_slug: str, rows: list[LeaderboardEntry]) -> list[dict[str, Any]]:
+    return [_row_to_api(i + 1, r, game_slug in HINTS_GAMES) for i, r in enumerate(rows)]
+
+
 async def get_top5(game_slug: str) -> list[dict[str, Any]]:
     if game_slug not in GAME_SLUGS:
         raise ValueError("invalid game_slug")
-    include_hints = game_slug in HINTS_GAMES
-    db_rows = await _fetch_from_db(game_slug)
-    rows = db_rows if db_rows is not None else _fetch_from_mem(game_slug)
-    return [_row_to_api(i + 1, r, include_hints) for i, r in enumerate(rows[:TOP_N])]
+    return _to_api(game_slug, await _fetch_top(game_slug))
 
 
 async def check_qualifies(
@@ -147,9 +157,13 @@ async def check_qualifies(
 ) -> bool:
     if game_slug not in GAME_SLUGS:
         raise ValueError("invalid game_slug")
-    db_rows = await _fetch_from_db(game_slug)
-    rows = db_rows if db_rows is not None else _fetch_from_mem(game_slug)
-    return qualifies(game_slug, best_streak, hints_used, rows[:TOP_N])
+    try:
+        top = await _fetch_top(game_slug)
+    except DataSourceError:
+        # Let the player enter a name anyway: the submit checks again, and until
+        # it succeeds the form stays open for another try. A "no" loses the score.
+        return best_streak > 0
+    return qualifies(game_slug, best_streak, hints_used, top)
 
 
 async def submit_score(
@@ -170,30 +184,29 @@ async def submit_score(
     else:
         hints_used = None
 
-    db_rows = await _fetch_from_db(game_slug)
-    using_db = db_rows is not None
-    current = db_rows if using_db else _fetch_from_mem(game_slug)
+    pool = await _db_pool()
+    if pool is not None:
+        top = await _submit_to_db(pool, game_slug, name, best_streak, hints_used)
+        if top is None:
+            raise ValueError(NOT_TOP)
+        return _to_api(game_slug, top)
 
-    if not qualifies(game_slug, best_streak, hints_used, current[:TOP_N]):
-        raise ValueError("score does not qualify for top 5")
-
-    if using_db:
-        await _insert_and_trim_db(game_slug, name, best_streak, hints_used)
-    else:
-        _insert_and_trim_mem(game_slug, name, best_streak, hints_used)
-
-    return await get_top5(game_slug)
+    if not qualifies(game_slug, best_streak, hints_used, _fetch_from_mem(game_slug)[:TOP_N]):
+        raise ValueError(NOT_TOP)
+    _insert_and_trim_mem(game_slug, name, best_streak, hints_used)
+    return _to_api(game_slug, _fetch_from_mem(game_slug)[:TOP_N])
 
 
-async def _insert_and_trim_db(
-    game_slug: str, name: str, best_streak: int, hints_used: Optional[int]
-) -> None:
-    db = DBService()
-    pool = await db._get_pool()
-    if pool is None:
-        raise RuntimeError("database unavailable")
-    async with pool.acquire() as conn:
-        async with conn.transaction():
+async def _submit_to_db(
+    pool, game_slug: str, name: str, best_streak: int, hints_used: Optional[int]
+) -> Optional[list[LeaderboardEntry]]:
+    """Save the score and return the new top, or None when it doesn't qualify.
+    Rows that drop out of the top are kept, so deleting a made-up score brings
+    the real one below it back."""
+    try:
+        async with pool.acquire() as conn, conn.transaction():
+            if not qualifies(game_slug, best_streak, hints_used, await _select_top(conn, game_slug)):
+                return None
             await conn.execute(
                 """
                 INSERT INTO minigame_leaderboard (game_slug, display_name, best_streak, hints_used)
@@ -204,32 +217,10 @@ async def _insert_and_trim_db(
                 best_streak,
                 hints_used,
             )
-            rows = await conn.fetch(
-                """
-                SELECT id, game_slug, display_name, best_streak, hints_used, achieved_at
-                FROM minigame_leaderboard
-                WHERE game_slug = $1
-                """,
-                game_slug,
-            )
-            entries = [
-                LeaderboardEntry(
-                    id=int(r["id"]),
-                    game_slug=r["game_slug"],
-                    display_name=r["display_name"],
-                    best_streak=int(r["best_streak"]),
-                    hints_used=r["hints_used"],
-                    achieved_at=r["achieved_at"],
-                )
-                for r in rows
-            ]
-            keep = {r.id for r in rank_rows(entries, game_slug)[:TOP_N]}
-            drop = [r.id for r in entries if r.id not in keep]
-            if drop:
-                await conn.execute(
-                    "DELETE FROM minigame_leaderboard WHERE id = ANY($1::int[])",
-                    drop,
-                )
+            return await _select_top(conn, game_slug)
+    except Exception as e:
+        logger.error("Failed to save a %s score: %s: %s", game_slug, type(e).__name__, e)
+        raise DataSourceError(UNAVAILABLE) from e
 
 
 def _insert_and_trim_mem(

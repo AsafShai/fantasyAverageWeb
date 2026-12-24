@@ -1,5 +1,6 @@
 import { PlayersFilterCard } from '../components/players/PlayersFilterCard'
 import { PlayersTable } from '../components/players/PlayersTable'
+import { PlayersTableSkeleton } from '../components/PageSkeleton'
 import { CoverageNotice } from '../components/DateRangePicker'
 import { usePlayersPage } from '../hooks/usePlayersPage'
 import { useMobileRedesign } from '../mobile/flag'
@@ -11,7 +12,6 @@ export default function Players() {
   const { isLoading, error, tableMode, timePeriod, customRange, actualStart, actualEnd } = page
 
   if (mobile) return <MobilePlayers {...page} />
-  if (isLoading) return <div className="p-10 text-center text-lg text-muted">Loading players...</div>
   if (error) return <div className="p-10 text-center text-lg text-danger">Error loading players</div>
 
   return (
@@ -30,7 +30,7 @@ export default function Players() {
       )}
 
       <div className="max-h-[70vh] overflow-auto rounded-xl border border-mr-border bg-mr-card">
-        <PlayersTable {...page} />
+        {isLoading ? <PlayersTableSkeleton /> : <PlayersTable {...page} />}
       </div>
     </div>
   )

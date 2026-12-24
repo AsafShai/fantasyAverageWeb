@@ -289,7 +289,7 @@ describe('index route', () => {
     );
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument());
-    expect(screen.getByText('Rank movers')).toBeInTheDocument();
+    expect(await screen.findByText('Rank movers')).toBeInTheDocument();
   });
 
   it('shows the LIVE badge from the summary in place of the ESPN note, and says league averages count finished games', async () => {

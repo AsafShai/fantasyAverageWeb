@@ -2,7 +2,6 @@ import { useState, useMemo, Fragment } from 'react'
 import type { RosterDay, PlayerMatchup } from '../types/api'
 import { useInjuryBadges } from '../hooks/useInjuryBadges'
 import { lineupSlotOrder, rosterDayPlayerPlayed, starterTotals, liveRosterMoment, isBench, rosterDayMatchup } from '../utils/rosterDay'
-import LoadingSpinner from './LoadingSpinner'
 import { SlotPill, GameTag } from './rosterDay/rosterDayCells'
 import { INFO_COLUMNS, STAT_HEADER_COLUMNS, hasLine, statCells, rosterDayStatsToPlayerStats, NO_GAME_TODAY, TH } from './rosterDay/rosterDayLine'
 import { nameCellWrapClass, wrapFriendlyName } from '../utils/wrapName'
@@ -15,7 +14,7 @@ import { MatchupCell, MatchupExpandRow } from './MatchupDisplay'
 import { MovesStrip } from './rosterDay/MovesStrip'
 import { RosterDayMobilePlayerCard } from './rosterDay/RosterDayPlayerCard'
 import { RosterDayMobileStartersTotals, RosterDayDesktopStartersTotalsRow } from './rosterDay/RosterDayTotals'
-import { Table } from '../ui'
+import { Loading, SkeletonRows, Table } from '../ui'
 import './MatchupDisplay.css'
 
 export function RosterDayContent({
@@ -54,7 +53,7 @@ export function RosterDayContent({
     return { starters, bench }
   }, [players])
 
-  if (loading || !day) return <LoadingSpinner />
+  if (loading || !day) return <Loading><SkeletonRows count={13} row="h-12" className="px-3.5" /></Loading>
 
   const pick = (id: number) => {
     setHighlightDate(day.date)

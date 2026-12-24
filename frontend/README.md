@@ -88,3 +88,13 @@ export default tseslint.config([
   },
 ])
 ```
+
+## How fast it opens
+
+`index.html` draws the header itself and starts the page's first requests (`src/boot`, put in place by
+`scripts/bootPlugin.ts`), before the app's code has arrived. To measure it:
+
+```bash
+VITE_API_BASE_URL=http://localhost:8000/api npx vite build
+node scripts/measure-opening.mjs dist
+```

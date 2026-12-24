@@ -1,6 +1,7 @@
 from datetime import date
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic_core import to_json
 
 from app.config import settings
 
@@ -40,7 +41,9 @@ async def scoreboard(game_date: date | None = Query(None, alias="date")):
 @router.get("/scoreboard/values")
 async def scoreboard_values(game_date: date = Query(..., alias="date")):
     try:
-        return await slate_values(game_date)
+        # Straight to JSON: a night is ~250 plain rows, and FastAPI's generic
+        # encoder spends about ten times the CPU walking them.
+        return Response(to_json(await slate_values(game_date)), media_type="application/json")
     except BoxScoreUnavailable as exc:
         raise HTTPException(status_code=503, detail="Box scores are temporarily unavailable") from exc
 

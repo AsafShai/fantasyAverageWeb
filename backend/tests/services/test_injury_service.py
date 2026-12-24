@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.models.injury_models import InjuryRecord, InjuryNotification
+from app.models.injury_models import InjuryRecord
 from app.services import injury_service as inj
 
 

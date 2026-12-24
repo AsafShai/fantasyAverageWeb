@@ -110,6 +110,8 @@ test.describe('phone Today', () => {
 
   test('cards in design order, no sideways page scroll', async ({ page }) => {
     await openToday(page)
+    await expect(page.getByText('▼6').first()).toBeVisible()
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0)
     const headings = await page.locator('main h1, main h2').allTextContents()
     expect(headings).toEqual(['Today', 'Top 5 Teams (average)', 'Rank movers', 'Roster health today', 'Benched stars', 'Latest moves', 'League averages'])
     await expect(page.getByText('▼6').first()).toBeVisible()

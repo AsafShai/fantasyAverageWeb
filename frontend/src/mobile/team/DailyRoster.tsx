@@ -16,7 +16,7 @@ import {
   moveTime,
   startersDayLabel,
 } from '../../utils/rosterDay'
-import { useSheetHistory, BottomSheet, PhoneButton, Segmented, PhoneCard, PhoneTable } from '../../ui'
+import { useSheetHistory, BottomSheet, PhoneButton, Segmented, PhoneCard, PhoneTable, Loading, SkeletonRows } from '../../ui'
 import { MatchupExpandPanel } from '../../components/MatchupDisplay'
 import type { MobileTeamDetailProps } from './types'
 import { useInjuryBadges } from '../../hooks/useInjuryBadges'
@@ -129,7 +129,7 @@ export function DailyRoster(p: MobileTeamDetailProps) {
     return (
       <>
         {stepper}
-        <span className="mr-meta">Loading this day…</span>
+        <Loading className="min-h-screen"><PhoneCard><SkeletonRows count={13} row="h-9" /></PhoneCard></Loading>
       </>
     )
 

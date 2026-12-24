@@ -6,8 +6,7 @@ from fastapi.exception_handlers import http_exception_handler, request_validatio
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -30,6 +29,7 @@ from app.routes.box_scores import router as box_scores_router
 from app.routes.with_without import router as with_without_router
 from app.routes.adp import router as adp_router
 from app.routes.surprises import router as surprises_router
+from app.routes.client_errors import router as client_errors_router
 from dotenv import load_dotenv
 from app.config import settings
 import logging
@@ -40,6 +40,7 @@ from app.services.nba_matchup_service import get_shared_matchup_service
 from app.services.league_activity_service import get_league_activity_service
 from app.services.roster_day_service import get_roster_day_service
 from app.services.live_projection_service import LiveProjectionService
+from app.services import box_score_value_service
 from app.services import schedule_service
 from app.services import injury_service
 from app.services import team_results_service
@@ -56,6 +57,7 @@ from app.utils.http_cache import HttpCacheMiddleware
 from app.utils import background_tasks
 from app.utils.memory import log_memory
 from app.exceptions import ResourceNotFoundError, DataSourceError
+from app.utils.rate_limit import limiter
 
 # Each line reads "LEVEL [request_id trigger] module: message" -- trigger is
 # the endpoint or scheduled job on our side that caused it.
@@ -69,8 +71,6 @@ logging.basicConfig(
 logging.getLogger("httpx").addFilter(HttpxTallyFilter())
 logging.getLogger("uvicorn.error").addFilter(DropDuplicateAsgiTraceback())
 logger = logging.getLogger(__name__)
-
-limiter = Limiter(key_func=get_remote_address)
 
 async def derive_season_start():
     """First regular-season game date: one fantasy request, falling back to the
@@ -108,7 +108,14 @@ def start_background_jobs() -> None:
     else:
         logger.info("ADP snapshot scheduler disabled via ADP_SCHEDULER_ENABLED=false")
     if settings.league_activity_warm:
-        background_tasks.spawn(get_league_activity_service().warm(), name="league-activity-warm")
+        background_tasks.spawn(warm_after_startup(), name="league-activity-warm")
+
+
+async def warm_after_startup() -> None:
+    """The slow ESPN reads the first visitors after a restart would wait for,
+    one after the other."""
+    await get_league_activity_service().warm()
+    await box_score_value_service.warm_roster_nights(settings.season_start)
 
 
 @asynccontextmanager
@@ -285,6 +292,7 @@ app.include_router(box_scores_router, prefix='/api/nba', tags=['NBA Box Scores']
 app.include_router(with_without_router, prefix='/api/nba/with-without', tags=['With / Without'])
 app.include_router(adp_router, prefix='/api/adp', tags=['ADP'])
 app.include_router(surprises_router, prefix='/api/surprises', tags=['Surprises'])
+app.include_router(client_errors_router, prefix='/api/client-errors', tags=['Client Errors'])
 
 
 

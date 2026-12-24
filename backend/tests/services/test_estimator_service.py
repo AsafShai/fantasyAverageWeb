@@ -66,7 +66,6 @@ async def test_get_nba_avg_pace_falls_back_on_exception(estimator_service, monke
 
 def _stub_run_inputs(svc, monkeypatch, estimate):
     """Everything around the Monte Carlo stubbed; `estimate` stands in for it."""
-    import pandas as pd
     import polars as pl
     svc.db_service = MagicMock()
     svc.db_service.get_latest_snapshot_date = AsyncMock(return_value=date(2026, 1, 1))
@@ -83,7 +82,6 @@ def _stub_run_inputs(svc, monkeypatch, estimate):
 
 
 def _estimate_result(*_args):
-    import pandas as pd
     import time
     time.sleep(0.05)  # long enough for concurrent callers to overlap
     frame = pl.DataFrame({"team_id": [1]})

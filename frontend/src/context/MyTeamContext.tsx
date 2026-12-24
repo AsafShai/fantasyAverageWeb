@@ -7,6 +7,8 @@ interface MyTeamContextValue {
   teams: Team[]
   myTeam: Team | null
   myTeamId: number | null
+  /** The saved team while the team list is still loading: enough for a link to it. */
+  expectedTeamId: number | null
   isMyTeam: (teamId: number | null | undefined) => boolean
   setMyTeamId: (teamId: number | null) => void
 }
@@ -15,6 +17,7 @@ const EMPTY: MyTeamContextValue = {
   teams: [],
   myTeam: null,
   myTeamId: null,
+  expectedTeamId: null,
   isMyTeam: () => false,
   setMyTeamId: () => {},
 }
@@ -22,7 +25,7 @@ const EMPTY: MyTeamContextValue = {
 const MyTeamContext = createContext<MyTeamContextValue | null>(null)
 
 export function MyTeamProvider({ children }: { children: ReactNode }) {
-  const { data: teams = [], isSuccess } = useGetTeamsListQuery()
+  const { data: teams = [], isSuccess, isLoading } = useGetTeamsListQuery()
   const [storedId, setStoredId] = usePersistedState<number | null>('myTeam.id', null)
 
   const myTeam = useMemo(
@@ -40,10 +43,11 @@ export function MyTeamProvider({ children }: { children: ReactNode }) {
       teams,
       myTeam,
       myTeamId,
+      expectedTeamId: isLoading ? storedId : null,
       isMyTeam: (teamId) => teamId != null && teamId === myTeamId,
       setMyTeamId: setStoredId,
     }
-  }, [teams, myTeam, setStoredId])
+  }, [teams, myTeam, isLoading, storedId, setStoredId])
 
   return <MyTeamContext.Provider value={value}>{children}</MyTeamContext.Provider>
 }
