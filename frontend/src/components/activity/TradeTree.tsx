@@ -14,6 +14,7 @@ import { Pill, SELECT_CLASS, ValueChips } from './shared'
 import ActivityPlayerLink from './ActivityPlayerLink'
 import { VALUE_EXPLAINER } from './stintValue'
 import { teamAbbrev, teamLookup, type TeamLookup } from './teams'
+import { Toggle, Heading, Button } from '../../ui'
 
 // Only a guard against runaway chains; real ones are a handful of trades deep.
 const MAX_DEPTH = 50
@@ -66,7 +67,7 @@ function Branch(props: BranchProps) {
   const { nodes, teams, teamId, seasonOver, collapsed, onToggle, onSelectTrade } = props
   const abbrev = teamAbbrev(teams, teamId)
   return (
-    <ul className="space-y-1 border-l border-gray-300 pl-3 sm:pl-5 dark:border-gray-600">
+    <ul className="space-y-1 border-l border-line-strong pl-3 sm:pl-5">
       {nodes.map(({ stint: s, next }) => {
         const key = stintKey(s)
         const isCollapsed = collapsed.has(key)
@@ -75,64 +76,65 @@ function Branch(props: BranchProps) {
         const direct = next ? next.received.length : 0
         const hidden = next ? countStints(next.received) : 0
         return (
-        <li key={key} className="relative pt-1 before:absolute before:top-5 before:-left-3 before:w-2 sm:before:-left-5 sm:before:w-4 before:border-t before:border-gray-300 dark:before:border-gray-600">
-          <div className={`${NODE} border-gray-300 bg-white dark:border-gray-600 dark:bg-gray-800`}>
-            <span className="flex flex-wrap items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100">
+        <li key={key} className="relative pt-1 before:absolute before:top-5 before:-left-3 before:w-2 sm:before:-left-5 sm:before:w-4 before:border-t before:border-line-strong">
+          <div className={`${NODE} border-line-strong bg-surface`}>
+            <span className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
               <ActivityPlayerLink player={s} size={28} />
               <ValueChips stint={s} />
               {s.games_played < SMALL_SAMPLE_GAMES ? <Pill tone="warn">Small sample</Pill> : missedGames(s) && <Pill tone="warn">Missed games</Pill>}
             </span>
-            <span className="text-xs text-gray-600 tabular-nums dark:text-gray-300">
+            <span className="text-xs text-ink-4 tabular-nums">
               {formatDay(s.start)} – {formatDay(s.end)} · {s.games_played} GP for {abbrev} · {perGameSummary(s)}
             </span>
           </div>
           {next ? (
-            <ul className="mt-1 border-l border-gray-300 pl-3 sm:pl-5 dark:border-gray-600">
-              <li className="relative pt-1 before:absolute before:top-5 before:-left-3 before:w-2 sm:before:-left-5 sm:before:w-4 before:border-t before:border-gray-300 dark:before:border-gray-600">
+            <ul className="mt-1 border-l border-line-strong pl-3 sm:pl-5">
+              <li className="relative pt-1 before:absolute before:top-5 before:-left-3 before:w-2 sm:before:-left-5 sm:before:w-4 before:border-t before:border-line-strong">
                 <div className="flex max-w-full items-start gap-1.5">
                   {!next.shownWith && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="bare"
                       onClick={() => onToggle(key)}
                       aria-expanded={!isCollapsed}
                       aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} trade to ${teamAbbrev(teams, next.otherTeamId)} on ${formatDay(next.trade.date)}`}
-                      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-gray-300 text-gray-600 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                      className="text-ink-4 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center border border-line-strong"
                     >
                       <span aria-hidden="true" className={`inline-block text-xs transition-transform ${isCollapsed ? '-rotate-90' : ''}`}>▼</span>
-                    </button>
+                    </Button>
                   )}
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
                     onClick={() => onSelectTrade(next.trade.id)}
-                    className={`${NODE} min-w-0 border-gray-300 bg-gray-50 text-left hover:border-blue-400 dark:border-gray-600 dark:bg-gray-700`}
+                    className="bg-sunken px-2.5 inline-grid max-w-full min-w-0 gap-0.5 text-left text-inherit hover:border-focus"
                   >
-                    <span className="font-semibold text-gray-900 dark:text-gray-100">
+                    <span className="font-semibold text-ink">
                       Traded to {teamAbbrev(teams, next.otherTeamId)} · {formatDay(next.trade.date)}
                     </span>
-                    <span className="text-xs text-gray-600 dark:text-gray-300">
+                    <span className="text-xs text-ink-4">
                       {!next.shownWith && next.sentAlongside.length > 0 && `sent with ${next.sentAlongside.map(p => p.name).join(', ')}; `}
                       {next.shownWith ? `Same trade as ${next.shownWith} (shown above)` : <>{abbrev} got back
                       {isCollapsed
                         ? ` ${direct} ${direct === 1 ? 'player' : 'players'} (${hidden > direct ? `${hidden} in this branch, ` : ''}hidden)`
                         : ':'}</>}
                     </span>
-                  </button>
+                  </Button>
                 </div>
                 {!isCollapsed && !next.shownWith && <Branch {...props} nodes={next.received} />}
               </li>
             </ul>
           ) : (
-            <ul className="mt-1 border-l border-gray-300 pl-3 sm:pl-5 dark:border-gray-600">
-              <li className="relative pt-1 before:absolute before:top-5 before:-left-3 before:w-2 sm:before:-left-5 sm:before:w-4 before:border-t before:border-gray-300 dark:before:border-gray-600">
+            <ul className="mt-1 border-l border-line-strong pl-3 sm:pl-5">
+              <li className="relative pt-1 before:absolute before:top-5 before:-left-3 before:w-2 sm:before:-left-5 sm:before:w-4 before:border-t before:border-line-strong">
                 {s.exit === 'released' ? (
                   <>
-                    <div className={`${NODE} border-dashed border-gray-400 text-gray-700 dark:border-gray-500 dark:text-gray-300`}>
+                    <div className={`${NODE} border-dashed border-mark text-ink-3`}>
                       Released {formatDay(s.end)}
                     </div>
                     {s.picked_up_after && (
-                      <ul className="mt-1 border-l border-dotted border-gray-300 pl-3 sm:pl-5 dark:border-gray-600">
+                      <ul className="mt-1 border-l border-dotted border-line-strong pl-3 sm:pl-5">
                         <li className="pt-1">
-                          <div className={`${NODE} border-dotted border-gray-400 text-gray-500 dark:border-gray-500 dark:text-gray-400`}>
+                          <div className={`${NODE} border-dotted border-mark text-muted`}>
                             <span>┄ {teamAbbrev(teams, s.picked_up_after.team_id)} picked him up {formatDay(s.picked_up_after.date)}</span>
                             <span className="text-xs">{s.picked_up_after.games_played} GP there · not counted for this trade</span>
                           </div>
@@ -141,7 +143,7 @@ function Branch(props: BranchProps) {
                     )}
                   </>
                 ) : (
-                  <div className={`${NODE} border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-300`}>
+                  <div className={`${NODE} border-line-strong text-ink-3`}>
                     {seasonOver ? `On ${abbrev} at season end` : `Still on ${abbrev}`}
                   </div>
                 )}
@@ -191,7 +193,7 @@ const TradeTree = ({ activity, tradeId, teamId, onChange, onSelectTrade }: Trade
 
   if (!trade || follow == null || !tree) {
     return (
-      <div className="rounded-lg bg-white p-6 text-center text-sm text-gray-500 shadow-md dark:bg-gray-800 dark:text-gray-400">
+      <div className="rounded-lg bg-surface p-6 text-center text-sm text-muted shadow-md">
         No trades yet this season, so there is no tree to show.
       </div>
     )
@@ -204,8 +206,8 @@ const TradeTree = ({ activity, tradeId, teamId, onChange, onSelectTrade }: Trade
   const names = (stints: { name: string }[]) => (stints.length ? stints.map(p => p.name).join(', ') : 'No players')
 
   return (
-    <div className="space-y-4 rounded-lg bg-white p-4 shadow-md dark:bg-gray-800">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-700 dark:text-gray-300">
+    <div className="space-y-4 rounded-lg bg-surface p-4 shadow-md">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-3">
         <label className="flex min-w-0 items-center gap-2">
           Trade
           <select
@@ -223,21 +225,18 @@ const TradeTree = ({ activity, tradeId, teamId, onChange, onSelectTrade }: Trade
         </label>
         <div className="flex items-center gap-2">
           <span id="tree-follow-label">Follow</span>
-          <div role="group" aria-labelledby="tree-follow-label" className="flex overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600">
+          <div role="group" aria-labelledby="tree-follow-label" className="flex overflow-hidden rounded-lg border border-line-strong">
             {trade.sides.map(s => (
-              <button
+              <Toggle
+                on={s.team_id === follow}
                 key={s.team_id}
-                type="button"
-                aria-pressed={s.team_id === follow}
                 title={teams.get(s.team_id)?.name}
                 onClick={() => onChange(trade.id, s.team_id)}
-                className={`min-w-[4.5rem] px-3 py-1.5 font-medium ${
-                  s.team_id === follow ? 'bg-blue-600 text-white' : 'bg-white text-gray-700 dark:bg-gray-700 dark:text-gray-200'
-                }`}
+                className="min-w-[4.5rem] px-3 py-1.5 font-medium"
               >
                 {teamAbbrev(teams, s.team_id)}
-                {s.team_id === myTeamId && <span className="ml-1 text-[10px] font-semibold uppercase opacity-80">you</span>}
-              </button>
+                {s.team_id === myTeamId && <span className="ml-1 text-3xs font-semibold uppercase opacity-80">you</span>}
+              </Toggle>
             ))}
           </div>
         </div>
@@ -245,7 +244,7 @@ const TradeTree = ({ activity, tradeId, teamId, onChange, onSelectTrade }: Trade
 
       {/* The followed trade is the title; what came back hangs under it. */}
       <div className="space-y-1">
-        <h2 className="flex items-center gap-1 text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <Heading size="card" className="font-semibold flex items-center gap-1">
           <button type="button" onClick={() => onSelectTrade(trade.id)} className="text-left hover:underline">
             {abbrev} ⇄ {otherAbbrev} · {formatDay(trade.date)}
           </button>
@@ -253,36 +252,29 @@ const TradeTree = ({ activity, tradeId, teamId, onChange, onSelectTrade }: Trade
             title="Trade tree"
             body={`Follows the players ${abbrev} got in this trade. When one was traded on, the branch continues with what came back. Stats count only games played for ${abbrev}. ${VALUE_EXPLAINER}`}
           />
-        </h2>
+        </Heading>
         {/* Both sides of the trade, before the tree follows what came back. */}
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md border border-gray-200 px-3 py-2 text-sm dark:border-gray-700">
-          <dt className="font-semibold whitespace-nowrap text-gray-500 dark:text-gray-400">Sent to {otherAbbrev}</dt>
-          <dd className="min-w-0 text-gray-900 dark:text-gray-100">{names(sent)}</dd>
-          <dt className="font-semibold whitespace-nowrap text-gray-500 dark:text-gray-400">Got from {otherAbbrev}</dt>
-          <dd className="min-w-0 text-gray-900 dark:text-gray-100">{names(tree.root.map(n => n.stint))}</dd>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md border border-line px-3 py-2 text-sm">
+          <dt className="font-semibold whitespace-nowrap text-muted">Sent to {otherAbbrev}</dt>
+          <dd className="min-w-0 text-ink">{names(sent)}</dd>
+          <dt className="font-semibold whitespace-nowrap text-muted">Got from {otherAbbrev}</dt>
+          <dd className="min-w-0 text-ink">{names(tree.root.map(n => n.stint))}</dd>
         </dl>
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <p className="text-sm text-gray-600 tabular-nums dark:text-gray-400">
+          <p className="text-sm text-ink-4 tabular-nums">
             {tree.stints} players · {tree.games} GP for {abbrev}
           </p>
           {allFollowUps.length > 0 && (
             <div className="flex gap-2">
-              <button
-                type="button"
+              <Button
                 onClick={() => setCollapsed(new Set(allFollowUps))}
                 disabled={collapsed.size === allFollowUps.length}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
               >
                 Collapse all
-              </button>
-              <button
-                type="button"
-                onClick={() => setCollapsed(new Set())}
-                disabled={collapsed.size === 0}
-                className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-              >
+              </Button>
+              <Button onClick={() => setCollapsed(new Set())} disabled={collapsed.size === 0}>
                 Expand all
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -290,7 +282,7 @@ const TradeTree = ({ activity, tradeId, teamId, onChange, onSelectTrade }: Trade
 
       <div className="overflow-x-auto pb-1">
         {tree.root.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">{abbrev} got no players back.</p>
+          <p className="text-sm text-muted">{abbrev} got no players back.</p>
         ) : (
           <>
             <Branch

@@ -17,4 +17,3 @@
   border: 1px solid var(--mr-border); color: var(--mr-text);
   font: inherit; font-size: 14px; color-scheme: light;
 }
-.dark .mr-act-date { color-scheme: dark; }

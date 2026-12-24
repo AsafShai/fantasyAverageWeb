@@ -150,14 +150,14 @@ export const formatStatValue = (
 
 export const getStatColor = (value: number, isPercentage: boolean = false): string => {
   if (isPercentage) {
-    if (value >= 80) return 'text-green-600';
-    if (value >= 70) return 'text-yellow-600';
-    return 'text-red-600';
+    if (value >= 80) return 'text-success';
+    if (value >= 70) return 'text-warning';
+    return 'text-danger';
   }
   
-  if (value >= 20) return 'text-green-600';
-  if (value >= 10) return 'text-yellow-600';
-  return 'text-gray-600';
+  if (value >= 20) return 'text-success';
+  if (value >= 10) return 'text-warning';
+  return 'text-ink-4';
 };
 // Scoring categories the fixed stat fields above already cover.
 const FIXED_FIELD_CATEGORIES = new Set(['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%']);

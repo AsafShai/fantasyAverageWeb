@@ -10,19 +10,15 @@
   min-width: 100%;
 }
 
-.inj-row-dividers { --inj-divider: var(--color-gray-100); }
-.dark .inj-row-dividers { --inj-divider: #4b5563; }
-.inj-row-dividers > :not(:last-child) { border-bottom: 1px solid var(--inj-divider); }
+.inj-row-dividers > :not(:last-child) { border-bottom: 1px solid var(--ui-line-soft); }
 
 .inj-arrival-row {
-  --inj-arrival-accent: #2563eb;
+  --inj-arrival-accent: var(--ui-link);
   transition: background-color 650ms ease-out;
 }
 
-.inj-arrival-legacy-card { --inj-arrival-base: white; }
+.inj-arrival-legacy-card { --inj-arrival-base: var(--ui-surface); }
 .inj-arrival-row.mr-card { --inj-arrival-base: var(--mr-card); }
-.dark .inj-arrival-row { --inj-arrival-accent: #60a5fa; }
-.dark .inj-arrival-legacy-card { --inj-arrival-base: var(--color-gray-800); }
 
 .inj-arrival-row[data-recently-updated] {
   background-color: color-mix(in srgb, var(--inj-arrival-accent) 12%, var(--inj-arrival-base, transparent));

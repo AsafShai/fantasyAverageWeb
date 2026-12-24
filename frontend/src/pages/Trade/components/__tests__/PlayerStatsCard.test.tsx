@@ -22,7 +22,7 @@ const renderCard = (value?: { rank: number; of: number; z: number }) =>
 describe('PlayerStatsCard rank and z-score', () => {
   it('shows the rank and signed z-score next to games played', () => {
     const { container } = renderCard({ rank: 12, of: 412, z: 1.234 });
-    expect(screen.getByText('#12')).toHaveClass('bg-emerald-100');
+    expect(screen.getByText('#12')).toHaveClass('bg-chip-emerald');
     expect(screen.getByText('Z +1.23')).toBeInTheDocument();
     expect(screen.getByTitle(/Rank 12 of 412 players over these dates, Z-score \+1\.23/)).toBeInTheDocument();
     expect(container.querySelector('img')).toHaveAttribute('src', expect.stringContaining('1630163'));
@@ -30,7 +30,7 @@ describe('PlayerStatsCard rank and z-score', () => {
 
   it('tones a low rank red and shows a negative z-score', () => {
     renderCard({ rank: 230, of: 412, z: -0.456 });
-    expect(screen.getByText('#230')).toHaveClass('bg-red-100');
+    expect(screen.getByText('#230')).toHaveClass('bg-chip-red');
     expect(screen.getByText('Z -0.46')).toBeInTheDocument();
   });
 

@@ -1,6 +1,6 @@
 import PlayerNameLink from '../PlayerNameLink'
 import { CATEGORY_LABELS, type RankedPlayer, type RankingCategory } from '../../utils/playerRankings'
-import type { Column } from '../../mobile/ui'
+import type { Column } from '../../ui'
 import type { ReactNode } from 'react'
 import type { Player } from '../../types/api'
 import type { RankedRow } from './rankingsTableShared'

@@ -12,7 +12,7 @@ import '../../components/injuries/injuryVisuals.css'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { MultiSelectSheet } from '../today/MultiSelectSheet'
-import { Segmented, SelectSheet, StatusPill } from '../ui'
+import { Segmented, SelectSheet, StatusPill } from '../../ui'
 import './nba.css'
 
 export type InjuryScope = 'all' | 'teams' | 'players'

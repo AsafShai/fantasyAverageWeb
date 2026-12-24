@@ -19,14 +19,14 @@ export const TeamRankingsBar: React.FC<TeamRankingsBarProps> = ({ categoryRanks 
   };
 
   return (
-    <div className="mb-3 border border-gray-200 rounded-lg overflow-x-auto">
+    <div className="mb-3 border border-line rounded-lg overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
-          <tr className="bg-gray-50">
+          <tr className="bg-sunken">
             {categoryKeys.map((key) => (
               <th
                 key={key}
-                className="px-2 py-1 text-center font-semibold text-gray-700 border-r border-gray-200 last:border-r-0"
+                className="px-2 py-1 text-center font-semibold text-ink-3 border-r border-line last:border-r-0"
               >
                 {key}
               </th>
@@ -44,7 +44,7 @@ export const TeamRankingsBar: React.FC<TeamRankingsBarProps> = ({ categoryRanks 
               return (
                 <td
                   key={key}
-                  className="px-2 py-1.5 text-center font-bold border-r border-gray-200 last:border-r-0"
+                  className="px-2 py-1.5 text-center font-bold border-r border-line last:border-r-0"
                   style={{
                     backgroundColor,
                     color: textColor,

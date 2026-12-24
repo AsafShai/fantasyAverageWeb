@@ -1,16 +1,10 @@
+import { HISTORY_COLORS } from '../ui/series.tones'
 import type { PlayerHistoryMove, PlayerHistoryStint } from '../types/activity'
-
-/** Hand-picked, most distinct first. A player's teams take them in the order he
- *  joined them, so the 2-4 teams most players have get blue, orange, green, purple. */
-export const TEAM_COLORS = [
-  '#3b82f6', '#f97316', '#22a06b', '#8b5cf6', '#eab308', '#ef4444',
-  '#14b8a6', '#a16207', '#6366f1', '#84cc16', '#06b6d4',
-] as const
 
 export function teamColors(stints: PlayerHistoryStint[]): Map<number, string> {
   const colors = new Map<number, string>()
   for (const s of stints) {
-    if (!colors.has(s.team_id)) colors.set(s.team_id, TEAM_COLORS[colors.size % TEAM_COLORS.length])
+    if (!colors.has(s.team_id)) colors.set(s.team_id, HISTORY_COLORS[colors.size % HISTORY_COLORS.length])
   }
   return colors
 }

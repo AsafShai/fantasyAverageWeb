@@ -7,6 +7,7 @@ import { getNavGroups, prefetchRoute, type NavGroupDef } from './navConfig'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileShell from '../mobile/shell/MobileShell'
 import { NavIcon } from './NavIcon'
+import { Button, useClickAway } from '../ui'
 
 function useGlobalSearchShortcut(setSearchOpen: (open: boolean) => void) {
   useEffect(() => {
@@ -34,34 +35,28 @@ const SearchIcon = () => (
 
 const SearchButton = ({ onClick }: { onClick: () => void }) => {
   return (
-    <button
-      type="button"
+    <Button variant="plain" size="bare"
       onClick={onClick}
       title="Search (Ctrl K)"
-      className="hidden md:flex items-center gap-2 flex-1 min-w-0 max-w-[10rem] lg:max-w-[14rem] rounded-full border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3.5 py-1.5 text-gray-400 dark:text-gray-500 transition-colors hover:border-blue-300 hover:bg-white hover:text-gray-500 dark:hover:border-blue-500 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+      className="hidden md:flex items-center gap-2 flex-1 min-w-0 max-w-[10rem] lg:max-w-[14rem] rounded-full border border-line bg-sunken-2 px-3.5 py-1.5 text-faint hover:border-focus hover:bg-surface hover:text-muted"
     >
       <SearchIcon />
       <span className="hidden lg:inline flex-1 min-w-0 text-left text-sm truncate">Search…</span>
-      <kbd className="hidden xl:inline rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-1.5 py-0.5 text-[10px] font-medium text-gray-400 dark:text-gray-500">
+      <kbd className="hidden xl:inline rounded border border-line-strong bg-surface px-1.5 py-0.5 text-3xs font-medium text-faint">
         Ctrl K
       </kbd>
-    </button>
+    </Button>
   )
 }
 
 const MobileSearchIconButton = ({ onClick }: { onClick: () => void }) => {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label="Search"
-      className="inline-flex h-10 w-10 items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-    >
+    <Button variant="ghost" size="icon" onClick={onClick} aria-label="Search">
       <svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
         <circle cx="9" cy="9" r="6.5" stroke="currentColor" strokeWidth="1.6" />
         <path d="M14 14L18 18" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       </svg>
-    </button>
+    </Button>
   )
 }
 
@@ -104,15 +99,15 @@ interface NavShellProps {
 const desktopItemClass = (active: boolean) =>
   `inline-flex items-center gap-0.5 lg:gap-1 px-1.5 lg:px-2 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-all duration-200 ${
     active
-      ? 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 shadow-sm'
-      : 'text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-800'
+      ? 'bg-chip-blue text-link-strong shadow-sm'
+      : 'text-ink-4 hover:text-link hover:bg-row-blue'
   }`
 
 const mobileItemClass = (active: boolean) =>
   `inline-flex items-center px-4 py-3 rounded-md text-base font-medium transition-all duration-200 ${
     active
-      ? 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 shadow-sm'
-      : 'text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-800'
+      ? 'bg-chip-blue text-link-strong shadow-sm'
+      : 'text-ink-4 hover:text-link hover:bg-row-blue'
   }`
 
 interface DesktopNavGroupProps {
@@ -168,21 +163,10 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
     if (!isOpen) openedByHoverRef.current = false
   }, [isOpen])
 
-  useEffect(() => {
-    if (!isOpen) return
-    const handleClickOutside = (e: MouseEvent) => {
-      if (
-        groupRef.current &&
-        !groupRef.current.contains(e.target as Node) &&
-        !menuRef.current?.contains(e.target as Node)
-      ) {
-        clearCloseTimeout()
-        setOpenKey(null)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [isOpen, setOpenKey])
+  useClickAway([groupRef, menuRef], () => {
+    clearCloseTimeout()
+    setOpenKey(null)
+  }, { open: isOpen })
 
   useEffect(() => {
     if (!isOpen) return
@@ -253,7 +237,7 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
       >
         <span className="text-sm"><NavIcon icon={group.icon} /></span>
         <span>{group.label}</span>
-        <span className="hidden lg:inline text-[10px]">▾</span>
+        <span className="hidden lg:inline text-3xs">▾</span>
       </button>
       {isOpen && menuPos && (
         // Outer shell includes a top padding bridge so hover stays active while
@@ -268,7 +252,7 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
           <div
             role="menu"
             onKeyDown={handleMenuKeyDown}
-            className="min-w-[11rem] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg py-1"
+            className="min-w-[11rem] bg-surface border border-line rounded-md shadow-lg py-1"
           >
             {group.items.map((item) => (
               <Link
@@ -283,8 +267,8 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
                 }}
                 className={`flex items-center gap-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
                   location.pathname === item.path
-                    ? 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300'
-                    : 'text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-800'
+                    ? 'bg-chip-blue text-link-strong'
+                    : 'text-ink-4 hover:text-link hover:bg-row-blue'
                 }`}
               >
                 <span className="text-sm"><NavIcon icon={item.icon} /></span>
@@ -360,13 +344,13 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
   const isGroupActive = (group: NavGroupDef) => group.items.some((item) => item.path === location.pathname)
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50 dark:from-gray-900 dark:to-gray-800 flex flex-col">
-      <nav className="sticky top-0 z-40 bg-white dark:bg-gray-900 shadow-lg border-b border-gray-200 dark:border-gray-700">
+    <div className="min-h-screen bg-gradient-to-br from-tint-gray to-tint-blue flex flex-col">
+      <nav className="sticky top-0 z-40 bg-surface shadow-lg border-b border-line">
         <div className="w-full px-3">
           <div className="flex items-center justify-between h-14 gap-2">
             <Link
               to="/"
-              className="text-sm font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent whitespace-nowrap shrink-0"
+              className="text-sm font-bold bg-gradient-to-r from-brand-from to-brand-to bg-clip-text text-transparent whitespace-nowrap shrink-0"
             >
               🏀 Fantasy League
             </Link>
@@ -383,32 +367,34 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
                 />
               ))}
 
-              <div className="mx-3 h-6 w-0.5 bg-gray-300 dark:bg-gray-500 shrink-0 rounded-full" />
+              <div className="mx-3 h-6 w-0.5 bg-track-3 dark:bg-mark shrink-0 rounded-full" />
               <MyTeamSelect />
               <SearchButton onClick={() => setSearchOpen(true)} />
-              <button
+              <Button
+                variant="ghost"
                 onClick={() => setDarkMode(d => !d)}
-                className="p-1.5 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors shrink-0"
+                className="px-1.5 text-base shrink-0"
                 aria-label="Toggle dark mode"
                 title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               >
                 <span className="text-sm">{darkMode ? '☀️' : '🌙'}</span>
-              </button>
+              </Button>
             </div>
 
             {/* Mobile: search + dark toggle + hamburger */}
             <div className="md:hidden flex items-center gap-1">
               <MobileSearchIconButton onClick={() => setSearchOpen(true)} />
-              <button
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => setDarkMode(d => !d)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                 aria-label="Toggle dark mode"
               >
                 <span className="text-base">{darkMode ? '☀️' : '🌙'}</span>
-              </button>
+              </Button>
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="inline-flex items-center justify-center p-2 rounded-md text-gray-600 dark:text-gray-300 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 transition-all"
+                className="inline-flex items-center justify-center p-2 rounded-md text-ink-4 hover:text-accent hover:bg-row-blue focus:outline-none focus:ring-2 focus:ring-inset focus:ring-focus transition-all"
                 aria-expanded={mobileMenuOpen}
                 aria-label="Toggle navigation menu"
               >

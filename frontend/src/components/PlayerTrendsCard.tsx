@@ -1,25 +1,25 @@
 import { FoldTitle } from './FoldTitle'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { useState } from 'react'
-import TrendGameLogChart from './TrendGameLogChart'
-import type { CustomDateRange, CountingCategory, TimePeriod } from '../types/api'
+import { PlayerTrendChart } from './PlayerTrendChart'
+import type { CustomDateRange, TimePeriod } from '../types/api'
 import { LOW_SAMPLE_GP } from '../utils/trendBaseline'
-import { summarize, fmtValue, fmtDelta, fmtMadeAtt, type CardMode } from '../utils/playerTrendsSummary'
-import { isCountingCategory, isGoodChange } from '../utils/categoryTrends'
+import { summarize, trendChange, fmtValue, fmtDelta, fmtMadeAtt, type CardMode } from '../utils/playerTrendsSummary'
 import { usePlayerTrends } from '../hooks/usePlayerTrends'
+import { Card, Heading, Button } from '../ui'
 
 const MODE_LABEL: Partial<Record<CardMode, string>> = { minutes: 'Minutes', usage: 'Usage' }
 
 function Skeleton() {
   return (
     <div className="h-[300px] sm:h-[320px] animate-pulse">
-      <div className="h-5 w-40 bg-gray-200 dark:bg-gray-700 rounded mb-4" />
+      <div className="h-5 w-40 bg-track rounded mb-4" />
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-16 bg-gray-200 dark:bg-gray-700 rounded-lg" />
+          <div key={i} className="h-16 bg-track rounded-lg" />
         ))}
       </div>
-      <div className="h-[180px] bg-gray-200 dark:bg-gray-700 rounded-lg" />
+      <div className="h-[180px] bg-track rounded-lg" />
     </div>
   )
 }
@@ -43,10 +43,10 @@ export default function PlayerTrendsCard({ playerId, categories, reverseCategori
     usePlayerTrends({ playerId, categories, reverseCategories, timePeriod, customRange })
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-5 sm:p-6 mt-6">
-      <h2 className={`text-xl font-bold text-gray-900 dark:text-gray-100 ${open ? 'mb-3' : ''}`}>
+    <Card className="mt-6 p-5 sm:p-6">
+      <Heading className={open ? 'mb-3' : ''}>
         <FoldTitle open={open} onToggle={toggle}>Trends</FoldTitle>
-      </h2>
+      </Heading>
       {open && (<>
 
       {isLoading && <Skeleton />}
@@ -54,17 +54,13 @@ export default function PlayerTrendsCard({ playerId, categories, reverseCategori
       {!isLoading && error && (
         <div className="h-[300px] sm:h-[320px] flex items-center justify-center text-center px-4">
           {is404 ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">No game log this season.</p>
+            <p className="text-sm text-muted">No game log this season.</p>
           ) : (
-            <div className="text-sm text-gray-500 dark:text-gray-400">
+            <div className="text-sm text-muted">
               Failed to load trends.{' '}
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="text-blue-600 dark:text-blue-400 hover:underline"
-              >
+              <Button variant="link" onClick={() => refetch()}>
                 Retry
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -76,88 +72,77 @@ export default function PlayerTrendsCard({ playerId, categories, reverseCategori
         return (
         <>
           <div className="mb-3">
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-muted">
               Last {windowDays} days vs season · {windowGames} {windowGames === 1 ? 'game' : 'games'}
-              {partial && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">partial</span>}
+              {partial && <span className="ml-1.5 text-3xs font-semibold px-1.5 py-0.5 rounded bg-sunken-2 text-muted">partial</span>}
               <span className="hidden sm:inline"> · Click a stat for its game-by-game chart</span>
             </p>
           </div>
           {fallback && (
-            <p className="-mt-2 mb-3 text-xs text-gray-400 dark:text-gray-500">
+            <p className="-mt-2 mb-3 text-xs text-faint">
               {fallback === 'season'
                 ? 'Full Season has no recent stretch to compare, so Trends shows the last 15 days.'
                 : 'Trends compares a stretch that ends on the latest game day, so for this range it shows the last 15 days.'}
             </p>
           )}
 
-          <p className="sm:hidden text-xs text-gray-500 dark:text-gray-400 mb-2">Tap a stat for its game-by-game chart</p>
+          <p className="sm:hidden text-xs text-muted mb-2">Tap a stat for its game-by-game chart</p>
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-4">
             {modes.map((key) => {
               const s = summarize(log, key)
               const open = mode === key
-              const moved = s.delta !== null && Math.abs(s.delta) >= 0.05
-              const good = s.delta !== null && (isCountingCategory(key) ? isGoodChange(s.delta, key, reverse) : s.delta >= 0)
-              const deltaClass = !moved
-                ? 'text-gray-500 dark:text-gray-400'
-                : good
-                  ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 font-bold'
-                  : 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 font-bold'
+              const change = trendChange(s.delta, key, reverse)
+              const deltaClass = change === 'none'
+                ? 'text-muted'
+                : change === 'good'
+                  ? 'bg-chip-emerald text-good-strong font-bold'
+                  : 'bg-chip-red text-danger font-bold'
               const label = MODE_LABEL[key] ?? key
               const madeAtt = fmtMadeAtt(s.windowShooting)
               return (
-                <button
+                <Button variant="plain" size="bare"
                   key={key}
-                  type="button"
+                 
                   aria-expanded={open}
                   onClick={() => setMode(open ? null : key)}
                   title={`${label}: season ${fmtValue(s.seasonValue, key)}, last ${windowDays}d ${fmtValue(s.windowValue, key)}. ${open ? 'Click to close the chart' : 'Click for the game-by-game chart'}`}
-                  className={`group text-left rounded-lg border px-2.5 py-2 cursor-pointer transition-colors ${
+                  className={`group text-left rounded-lg border px-2.5 py-2 ${
                     open
-                      ? 'border-blue-600 ring-1 ring-blue-600 bg-blue-50/60 dark:bg-blue-900/20'
-                      : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 hover:border-blue-400 hover:bg-white dark:hover:bg-gray-700'
+                      ? 'border-accent ring-1 ring-accent bg-selected'
+                      : 'border-line bg-sunken hover:border-focus hover:bg-surface'
                   }`}
                 >
                   <span className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] uppercase tracking-wide text-gray-500 dark:text-gray-400">{label}</span>
+                    <span className="text-3xs uppercase tracking-wide text-muted">{label}</span>
                     <svg
                       viewBox="0 0 8 10"
                       aria-hidden="true"
-                      className={`w-2 h-2.5 transition-transform ${open ? 'rotate-90 text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500 group-hover:text-blue-500'}`}
+                      className={`w-2 h-2.5 transition-transform ${open ? 'rotate-90 text-link' : 'text-faint group-hover:text-focus'}`}
                     >
                       <path d="M0 0 L8 5 L0 10 Z" fill="currentColor" />
                     </svg>
                   </span>
-                  <span className="block text-base font-semibold text-gray-900 dark:text-gray-100 tabular-nums">{fmtValue(s.windowValue, key)}</span>
+                  <span className="block text-base font-semibold text-ink tabular-nums">{fmtValue(s.windowValue, key)}</span>
                   {madeAtt && (
-                    <span className="block text-[10px] text-gray-500 dark:text-gray-400 tabular-nums" title={`Per game, last ${windowDays} days`}>
+                    <span className="block text-3xs text-muted tabular-nums" title={`Per game, last ${windowDays} days`}>
                       {madeAtt}
                     </span>
                   )}
-                  <span className={`inline-block mt-0.5 rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${deltaClass}`}>
+                  <span className={`inline-block mt-0.5 rounded-full px-1.5 py-0.5 text-2xs tabular-nums ${deltaClass}`}>
                     {fmtDelta(s.delta, key)}
                   </span>
-                </button>
+                </Button>
               )
             })}
           </div>
 
           {mode && (
-            <TrendGameLogChart
-              playerId={playerId}
-              playerName={log.player_name}
-              mode={mode === 'minutes' || mode === 'usage' ? mode : isCountingCategory(mode) ? 'category' : 'shooting'}
-              regressionMode="form"
-              windowDays={windowDays}
-              baselineSeasons={0}
-              stat={mode === 'minutes' || mode === 'usage' || isCountingCategory(mode) ? undefined : mode}
-              qualifiedStats={availableShootingStats}
-              category={isCountingCategory(mode) ? (mode as CountingCategory) : undefined}
-            />
+            <PlayerTrendChart playerId={playerId} playerName={log.player_name} mode={mode} windowDays={windowDays} qualifiedStats={availableShootingStats} />
           )}
         </>
         )
       })()}
       </>)}
-    </div>
+    </Card>
   )
 }

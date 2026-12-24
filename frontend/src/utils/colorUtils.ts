@@ -1,3 +1,25 @@
+/** '#1d4ed8' → [29, 78, 216] */
+export function hexToRgb(hex: string): [number, number, number] {
+  const n = parseInt(hex.replace('#', ''), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+/** Color between two hex colors: 0 is the first, 1 is the second. */
+export function mixColors(from: string, to: string, t: number): string {
+  const a = hexToRgb(from)
+  const b = hexToRgb(to)
+  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('')}`
+}
+
+/** WCAG relative luminance, 0 (black) to 1 (white). */
+export function luminance(hex: string): number {
+  const weights = [0.2126, 0.7152, 0.0722]
+  return hexToRgb(hex).reduce((sum, v, i) => {
+    const c = v / 255
+    return sum + weights[i] * (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
+  }, 0)
+}
+
 export const getHeatmapColor = (normalizedValue: number, isDark = false): string => {
   const adjustedValue = normalizedValue < 0.5
     ? 0.5 * Math.pow(normalizedValue * 2, 1.5)

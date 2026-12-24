@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { PAGE_SIZES, pageItems, type PageSize } from '../../utils/pagination'
+import { TextInput, Select } from '../../ui'
 
 function pagerButtonClass(active: boolean, disabled?: boolean) {
   if (disabled)
-    return 'px-2 py-1.5 sm:py-1 rounded text-xs border border-gray-200 dark:border-gray-700 text-gray-300 dark:text-gray-600 cursor-not-allowed'
-  if (active) return 'px-2 py-1.5 sm:py-1 rounded text-xs font-semibold border bg-blue-600 text-white border-blue-600'
-  return 'px-2 py-1.5 sm:py-1 rounded text-xs font-semibold border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+    return 'px-2 py-1.5 sm:py-1 rounded text-xs border border-line text-ghost cursor-not-allowed'
+  if (active) return 'px-2 py-1.5 sm:py-1 rounded text-xs font-semibold border bg-accent text-white border-accent'
+  return 'px-2 py-1.5 sm:py-1 rounded text-xs font-semibold border border-line-strong text-ink-4 hover:bg-sunken'
 }
 
 function JumpToPage({ page, totalPages, onPage }: { page: number; totalPages: number; onPage: (page: number) => void }) {
@@ -31,9 +32,9 @@ function JumpToPage({ page, totalPages, onPage }: { page: number; totalPages: nu
 
   if (totalPages <= 1) return null
   return (
-    <label className="inline-flex items-center gap-1.5 text-xs text-gray-500">
+    <label className="inline-flex items-center gap-1.5 text-xs text-muted">
       <span className="hidden sm:inline">Go to</span>
-      <input
+      <TextInput
         type="number"
         inputMode="numeric"
         min={1}
@@ -46,7 +47,7 @@ function JumpToPage({ page, totalPages, onPage }: { page: number; totalPages: nu
           if (e.key === 'Escape') setDraft(String(page))
         }}
         aria-label={`Go to page, 1 to ${totalPages}`}
-        className="w-14 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 sm:py-1 text-sm tabular-nums"
+        className="w-14 sm:py-1 tabular-nums"
       />
       <span className="whitespace-nowrap">/ {totalPages}</span>
     </label>
@@ -87,24 +88,24 @@ export default function PaginationBar({
   const label = countLabel ?? `${from}–${to} of ${total}`
   return (
     <div className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${className}`}>
-      <p className="text-sm text-gray-500 dark:text-gray-400">
+      <p className="text-sm text-muted">
         <span className="sm:hidden">{label}</span>
         <span className="hidden sm:inline">Showing {label}</span>
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex items-center gap-1.5 text-xs text-gray-500">
+        <label className="inline-flex items-center gap-1.5 text-xs text-muted">
           Per page
-          <select
+          <Select
             value={pageSize}
             onChange={(e) => onPageSize(Number(e.target.value) as PageSize)}
-            className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1.5 sm:py-1 text-sm"
+            className="sm:py-1"
           >
             {PAGE_SIZES.map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <JumpToPage page={page} totalPages={totalPages} onPage={onPage} />
         <button type="button" className={pagerButtonClass(false, page <= 1)} disabled={page <= 1} onClick={() => onPage(page - 1)}>
@@ -113,7 +114,7 @@ export default function PaginationBar({
         <div className="hidden sm:flex flex-wrap items-center gap-2">
           {pageItems(page, totalPages).map((item, i) =>
             item === 'ellipsis' ? (
-              <span key={`e${i}`} className="px-1 text-xs text-gray-400">
+              <span key={`e${i}`} className="px-1 text-xs text-faint">
                 …
               </span>
             ) : (

@@ -63,11 +63,11 @@ export function RankingsTable({
   }
 
   return (
-    <div className="pr-rankings scroll-mt-20 bg-white dark:bg-gray-800 rounded-xl shadow overflow-auto max-h-[70vh]">
+    <div className="pr-rankings scroll-mt-20 bg-surface rounded-xl shadow overflow-auto max-h-[70vh]">
       <table className="w-full text-sm">
-        <thead className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900">
-          <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-            <Th col="rank" label="#" sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} className="sticky left-0 z-30 !w-11 !min-w-11 !max-w-11 !px-1 bg-gray-50 dark:bg-gray-900" />
+        <thead className="sticky top-0 z-20 bg-sunken">
+          <tr className="border-b border-line bg-sunken">
+            <Th col="rank" label="#" sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} className="sticky left-0 z-30 !w-11 !min-w-11 !max-w-11 !px-1 bg-sunken" />
             {showGain && columnShown('gain') && (
               <Th col="gain" label="Gain #" sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} title="Places moved versus equal weights. Positive is a better rank." />
             )}
@@ -77,15 +77,15 @@ export function RankingsTable({
             {showGain && columnShown('gainZ') && (
               <Th col="gainZ" label="Gain Z" sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} title="Z-score change versus equal weights. Positive is a higher total Z." />
             )}
-            <th className="px-1.5 sm:px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 sticky left-11 z-30 bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700">Player</th>
+            <th className="px-1.5 sm:px-3 py-2 text-left text-xs font-semibold text-muted sticky left-11 z-30 bg-sunken border-r border-line">Player</th>
             {columnShown('fantasy') && (
-              <th className="px-1.5 sm:px-2 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap" title="Fantasy team">Fantasy</th>
+              <th className="px-1.5 sm:px-2 py-2 text-left text-xs font-semibold text-muted whitespace-nowrap" title="Fantasy team">Fantasy</th>
             )}
             {columnShown('team') && (
-              <th className="hidden sm:table-cell px-3 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400">Team</th>
+              <th className="hidden sm:table-cell px-3 py-2 text-left text-xs font-semibold text-muted">Team</th>
             )}
             {columnShown('pos') && (
-              <th className="hidden sm:table-cell px-2 py-2 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap">Pos</th>
+              <th className="hidden sm:table-cell px-2 py-2 text-left text-xs font-semibold text-muted whitespace-nowrap">Pos</th>
             )}
             {columnShown('min') && (
               <Th col="min" label={minutesLabel} sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} />
@@ -105,23 +105,23 @@ export function RankingsTable({
           {rows.map(({ ranked, rank, gain, gainZ, isAverage, noStats, unscored, locked }) => (
             <tr
               key={isAverage ? 'avg' : playerRankKey(ranked.player)}
-              className={`group border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50${ranked.player.team_id !== 0 && isMyTeam(ranked.player.team_id) ? ' mr-me' : ''}`}
+              className={`group border-b border-line-soft hover:bg-sunken${ranked.player.team_id !== 0 && isMyTeam(ranked.player.team_id) ? ' mr-me' : ''}`}
             >
-              <td className="sticky left-0 z-10 w-11 min-w-11 max-w-11 px-1 py-1.5 sm:py-2 text-gray-500 dark:text-gray-400 text-center font-mono text-xs bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50">{isAverage ? '' : rank ?? '—'}</td>
+              <td className="sticky left-0 z-10 w-11 min-w-11 max-w-11 px-1 py-1.5 sm:py-2 text-muted text-center font-mono text-xs bg-surface group-hover:bg-sunken">{isAverage ? '' : rank ?? '—'}</td>
               {showGain && columnShown('gain') && (
-                <td className={`px-1.5 sm:px-3 py-1.5 sm:py-2 text-center font-mono text-xs ${gain == null || gain === 0 ? 'text-gray-400 dark:text-gray-500' : gain > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
+                <td className={`px-1.5 sm:px-3 py-1.5 sm:py-2 text-center font-mono text-xs ${gain == null || gain === 0 ? 'text-faint' : gain > 0 ? 'text-success' : 'text-danger'}`}>
                   {formatGain(gain ?? null)}
                 </td>
               )}
               {columnShown('totalZ') && (
-                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-center font-semibold text-blue-600 dark:text-blue-400 text-xs sm:text-sm">{unscored ? '—' : fmt(ranked.totalZ)}</td>
+                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-center font-semibold text-link text-xs sm:text-sm">{unscored ? '—' : fmt(ranked.totalZ)}</td>
               )}
               {showGain && columnShown('gainZ') && (
-                <td className={`px-1.5 sm:px-3 py-1.5 sm:py-2 text-center font-mono text-xs ${gainZ == null || gainZ === 0 ? 'text-gray-400 dark:text-gray-500' : gainZ > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
+                <td className={`px-1.5 sm:px-3 py-1.5 sm:py-2 text-center font-mono text-xs ${gainZ == null || gainZ === 0 ? 'text-faint' : gainZ > 0 ? 'text-success' : 'text-danger'}`}>
                   {formatGain(gainZ ?? null, 2)}
                 </td>
               )}
-              <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap text-xs sm:text-sm sticky left-11 z-10 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 border-r border-gray-200 dark:border-gray-700">
+              <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-ink whitespace-nowrap text-xs sm:text-sm sticky left-11 z-10 bg-surface group-hover:bg-sunken border-r border-line">
                 <span className={`inline-flex flex-col items-start gap-0.5 max-w-full${onToggleLock ? ' w-full' : ''}`}>
                   <span className={`inline-flex items-center gap-1.5 max-w-full${onToggleLock ? ' pr-locked-name' : ''}`}>
                   {isAverage ? <span className="font-semibold">Avg</span> : <PlayerNameLink name={ranked.player.player_name} playerId={ranked.player.player_id} />}
@@ -134,7 +134,7 @@ export function RankingsTable({
                       aria-label={`Remove ${ranked.player.player_name}`}
                       title="Remove player"
                       onClick={() => onRemove(ranked.player)}
-                      className="shrink-0 inline-flex h-5 w-5 items-center justify-center rounded text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      className="shrink-0 inline-flex h-5 w-5 items-center justify-center rounded text-faint hover:bg-tint-red hover:text-danger"
                     >
                       ×
                     </button>
@@ -146,31 +146,31 @@ export function RankingsTable({
               </td>
               {columnShown('fantasy') && (
                 <td
-                  className={`px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs font-medium whitespace-nowrap ${ranked.player.team_id === 0 ? 'text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-200'}`}
+                  className={`px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs font-medium whitespace-nowrap ${ranked.player.team_id === 0 ? 'text-faint' : 'text-ink-3'}`}
                   title={isAverage || noStats || ranked.player.team_id !== 0 ? (ranked.player.fantasy_team_name ?? undefined) : 'Free agent'}
                 >
                   {isAverage || noStats ? '—' : fantasyAbbrev(ranked.player.team_id)}
                 </td>
               )}
               {columnShown('team') && (
-                <td className="hidden sm:table-cell px-3 py-2 text-gray-500 dark:text-gray-400 text-xs">{ranked.player.pro_team}</td>
+                <td className="hidden sm:table-cell px-3 py-2 text-muted text-xs">{ranked.player.pro_team}</td>
               )}
               {columnShown('pos') && (
-                <td className="hidden sm:table-cell px-2 py-2 text-gray-500 dark:text-gray-400 text-xs whitespace-nowrap">{ranked.player.positions.join(', ')}</td>
+                <td className="hidden sm:table-cell px-2 py-2 text-muted text-xs whitespace-nowrap">{ranked.player.positions.join(', ')}</td>
               )}
               {columnShown('min') && (
-                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-right text-gray-700 dark:text-gray-300 text-xs sm:text-sm">{!noStats && ranked.player.stats.gp > 0 ? fmt(minutesValue(ranked, displayMode), displayMode === 'totals' ? 0 : 1) : '—'}</td>
+                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-right text-ink-3 text-xs sm:text-sm">{!noStats && ranked.player.stats.gp > 0 ? fmt(minutesValue(ranked, displayMode), displayMode === 'totals' ? 0 : 1) : '—'}</td>
               )}
               {categories.filter(cat => columnShown(`${cat}_raw`)).map(cat => (
-                <td key={`raw-${cat}`} className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-right text-gray-700 dark:text-gray-300 text-xs sm:text-sm">
+                <td key={`raw-${cat}`} className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-right text-ink-3 text-xs sm:text-sm">
                   {noStats ? '—' : rawDisplay(ranked.player, cat)}
                 </td>
               ))}
               {columnShown('gp') && (
-                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-right text-gray-700 dark:text-gray-300 text-xs sm:text-sm">{noStats ? '—' : ranked.player.stats.gp}</td>
+                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-right text-ink-3 text-xs sm:text-sm">{noStats ? '—' : ranked.player.stats.gp}</td>
               )}
               {categories.filter(cat => columnShown(cat)).map(cat => (
-                <td key={`z-${cat}`} className={`px-1.5 sm:px-3 py-1.5 sm:py-2 text-right font-mono text-xs ${unscored ? 'text-gray-400 dark:text-gray-500' : isPunted(cat) ? 'text-gray-300 dark:text-gray-600' : ranked.zScores[cat] >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
+                <td key={`z-${cat}`} className={`px-1.5 sm:px-3 py-1.5 sm:py-2 text-right font-mono text-xs ${unscored ? 'text-faint' : isPunted(cat) ? 'text-ghost' : ranked.zScores[cat] >= 0 ? 'text-success' : 'text-danger'}`}>
                   {unscored ? '—' : fmt(ranked.zScores[cat])}
                 </td>
               ))}
@@ -198,7 +198,7 @@ function Th({ col, label, sortCol, sortAsc, onSort, punted, className = '', tip,
     <th
       scope="col"
       aria-sort={active ? (sortAsc ? 'ascending' : 'descending') : undefined}
-      className={`px-1.5 py-2 sm:px-3 text-right text-xs font-semibold select-none whitespace-nowrap ${punted ? 'text-gray-300 dark:text-gray-600' : active ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'} ${className}`}
+      className={`px-1.5 py-2 sm:px-3 text-right text-xs font-semibold select-none whitespace-nowrap ${punted ? 'text-ghost' : active ? 'text-link' : 'text-muted hover:text-ink-3'} ${className}`}
     >
       <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
         <span

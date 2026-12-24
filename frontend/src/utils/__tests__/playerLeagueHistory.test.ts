@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerHistoryMove, PlayerHistoryStint } from '../../types/activity'
-import { TEAM_COLORS, formatSpan, historySummary, teamColors, timelineSegments } from '../playerLeagueHistory'
+import { HISTORY_COLORS } from '../../ui/series.tones'
+import { formatSpan, historySummary, teamColors, timelineSegments } from '../playerLeagueHistory'
 
 const iso = (ms: number) => new Date(ms).toISOString()
 const DAY = 86_400_000
@@ -14,7 +15,7 @@ const move = (kind: PlayerHistoryMove['kind'], extra: Partial<PlayerHistoryMove>
 describe('teamColors', () => {
   it('gives teams colors in the order he joined them, repeating none', () => {
     const colors = teamColors([stint(6, 0, 1), stint(8, 2, 3), stint(6, 4, 5), stint(4, 6, null)])
-    expect([...colors.entries()]).toEqual([[6, TEAM_COLORS[0]], [8, TEAM_COLORS[1]], [4, TEAM_COLORS[2]]])
+    expect([...colors.entries()]).toEqual([[6, HISTORY_COLORS[0]], [8, HISTORY_COLORS[1]], [4, HISTORY_COLORS[2]]])
   })
 })
 

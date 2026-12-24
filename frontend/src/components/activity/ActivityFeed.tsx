@@ -6,6 +6,7 @@ import { MOVE_FILTERS, filterMoves, moveMatchesKind, type MoveFilter } from '../
 import ActivityFeedSummary from './ActivityFeedSummary'
 import TransactionTimeline from './TransactionTimeline'
 import { teamLookup } from './teams'
+import { Button } from '../../ui'
 
 const PAGE = 100
 
@@ -74,13 +75,9 @@ const ActivityFeed = ({ activity }: { activity: LeagueActivity }) => {
       />
 
       {visible.length > shown && (
-        <button
-          type="button"
-          onClick={() => setShown(s => s + PAGE)}
-          className="rounded-md border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
-        >
+        <Button onClick={() => setShown(s => s + PAGE)}>
           Show more ({visible.length - shown} left)
-        </button>
+        </Button>
       )}
     </div>
   )

@@ -4,21 +4,7 @@ import { useAdjustableProjection, fmtProjStat, projPctParts } from '../../hooks/
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import type { PlayerMatchup, ProjectionStats } from '../../types/api'
 import { coherentInts } from '../../utils/coherentRound'
-import {
-  ActiveFilterChips,
-  Button,
-  Card,
-  Chip,
-  ChipRow,
-  FilterGroup,
-  FilterSearchRow,
-  FiltersSheet,
-  MinutesStepper,
-  SelectSheet,
-  StatusPill,
-  useSheetHistory,
-  type ActiveFilter,
-} from '../ui'
+import { ActiveFilterChips, PhoneButton, PhoneCard, Chip, ChipRow, FilterGroup, FilterSearchRow, FiltersSheet, MinutesStepper, SelectSheet, StatusPill, useSheetHistory, type ActiveFilter, Checkbox } from '../../ui'
 import './projections.css'
 
 export interface MobileProjectionsProps {
@@ -126,7 +112,7 @@ export default function MobileProjections(p: MobileProjectionsProps) {
         />
       </div>
       <label className="mr-pj-check">
-        <input type="checkbox" checked={p.integerMode} onChange={(e) => p.setIntegerMode(e.target.checked)} />
+        <Checkbox checked={p.integerMode} onChange={(e) => p.setIntegerMode(e.target.checked)} />
         Integer projections
       </label>
 
@@ -142,7 +128,7 @@ export default function MobileProjections(p: MobileProjectionsProps) {
 
       <div className="mr-frow">
         <span className="mr-meta mr-pj-grow" aria-live="polite">{p.matchups.length} players</span>
-        <Button size="sm" onClick={() => setResetKey((k) => k + 1)}>↺ Reset to default minutes</Button>
+        <PhoneButton size="sm" onClick={() => setResetKey((k) => k + 1)}>↺ Reset to default minutes</PhoneButton>
       </div>
 
       <div className="mr-frow mr-pj-sort">
@@ -155,17 +141,17 @@ export default function MobileProjections(p: MobileProjectionsProps) {
       </div>
 
       {p.isLoading ? (
-        <Card><p className="mr-meta" role="status">Loading projections...</p></Card>
+        <PhoneCard><p className="mr-meta" role="status">Loading projections...</p></PhoneCard>
       ) : p.error ? (
-        <Card><p className="mr-pj-error" role="alert">Failed to load projections.</p></Card>
+        <PhoneCard><p className="mr-pj-error" role="alert">Failed to load projections.</p></PhoneCard>
       ) : rows.length === 0 ? (
-        <Card>
+        <PhoneCard>
           <p className="mr-meta">
             {p.totalWithGames === 0
               ? p.slateDate ? `No games on ${p.slateDate}.` : 'No games today.'
               : 'No players match the filters.'}
           </p>
-        </Card>
+        </PhoneCard>
       ) : (
         <div className="mr-pj-list">
           {rows.map((m) => (

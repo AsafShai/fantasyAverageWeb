@@ -11,6 +11,8 @@ import { myTeamRowClass } from '../myTeam/display'
 import { useMyTeam } from '../context/MyTeamContext'
 import { useMobileRedesign } from '../mobile/flag'
 import { ShootingStatsMobile } from '../mobile/pages/analytics/ShootingStatsMobile'
+import { Card, Heading, Table, ARROWS, SortHeader } from '../ui'
+import { BANNER } from '../ui/tones'
 
 const ShootingStatsSection = () => {
   const { isMyTeam } = useMyTeam()
@@ -42,14 +44,14 @@ const ShootingStatsSection = () => {
 
   const getPercentageColor = (percentage: number, type: 'fg' | 'ft') => {
     if (type === 'fg') {
-      if (percentage >= leagueAverageFG) return 'text-green-600'
-      if (percentage >= leagueAverageFG - 0.03) return 'text-yellow-600'
-      return 'text-red-600'
+      if (percentage >= leagueAverageFG) return 'text-success'
+      if (percentage >= leagueAverageFG - 0.03) return 'text-warning'
+      return 'text-danger'
     }
     if (type === 'ft') {
-      if (percentage >= leagueAverageFT) return 'text-green-600'
-      if (percentage >= leagueAverageFT - 0.03) return 'text-yellow-600'
-      return 'text-red-600'
+      if (percentage >= leagueAverageFT) return 'text-success'
+      if (percentage >= leagueAverageFT - 0.03) return 'text-warning'
+      return 'text-danger'
     }
   }
 
@@ -74,14 +76,14 @@ const ShootingStatsSection = () => {
   })
 
   const columns = [
-    { key: 'team', label: 'Team', sortable: true },
-    { key: 'fgm', label: 'FGM', sortable: true },
-    { key: 'fga', label: 'FGA', sortable: true },
-    { key: 'fg_percentage', label: 'FG%', sortable: true },
-    { key: 'ftm', label: 'FTM', sortable: true },
-    { key: 'fta', label: 'FTA', sortable: true },
-    { key: 'ft_percentage', label: 'FT%', sortable: true },
-    { key: 'gp', label: 'GP', sortable: true },
+    { key: 'team', label: 'Team' },
+    { key: 'fgm', label: 'FGM' },
+    { key: 'fga', label: 'FGA' },
+    { key: 'fg_percentage', label: 'FG%' },
+    { key: 'ftm', label: 'FTM' },
+    { key: 'fta', label: 'FTA' },
+    { key: 'ft_percentage', label: 'FT%' },
+    { key: 'gp', label: 'GP' },
   ]
 
   if (mobile) {
@@ -101,12 +103,12 @@ const ShootingStatsSection = () => {
   }
 
   return (
-    <div className="card">
-      <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-orange-600 to-red-600 rounded-t-lg">
+    <Card look="raised">
+      <div className={`px-6 py-4 border-b border-line rounded-t-lg ${BANNER.shooting}`}>
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
           <div>
-            <h2 className="text-2xl font-bold text-white">League Shooting Statistics</h2>
-            <p className="text-orange-100 mt-1">
+            <Heading size="page" className="text-white">League Shooting Statistics</Heading>
+            <p className="text-white/85 mt-1">
               Field goal and free throw shooting stats for all teams. Click column headers to sort.
             </p>
           </div>
@@ -114,59 +116,51 @@ const ShootingStatsSection = () => {
         </div>
       </div>
 
-      <div className="overflow-auto max-h-[70vh]">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="sticky top-0 z-20 bg-gray-50">
-            <tr>
-              {columns.map((column) => (
-                <th
-                  key={column.key}
-                  className={`table-header ${
-                    column.sortable ? 'cursor-pointer hover:bg-gray-100 transition-colors duration-150' : ''
-                  }`}
-                  onClick={() => column.sortable && handleSort(column.key)}
-                >
-                  <div className="flex items-center">
-                    {column.label}
-                    {column.sortable && sortBy === column.key && (
-                      <span className="ml-1">
-                        {sortOrder === 'asc' ? '↑' : '↓'}
-                      </span>
-                    )}
-                  </div>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {shots.map((team: TeamShotStats) => (
-              <tr key={team.team.team_id} className="hover:bg-orange-50 dark:hover:bg-gray-700 transition-colors duration-150 border-b border-gray-100">
-                <td className={`table-cell ${myTeamRowClass(isMyTeam(team.team.team_id))}`}>
-                  <Link
-                    to={`/team/${team.team.team_id}`}
-                    className="text-blue-600 hover:text-blue-800 font-semibold transition-colors duration-150 hover:underline"
-                  >
-                    {team.team.team_name}
-                  </Link>
-                  <MyTeamMark teamId={team.team.team_id} />
-                </td>
-                <td className="table-cell font-medium">{team.fgm}</td>
-                <td className="table-cell font-medium">{team.fga}</td>
-                <td className={`table-cell font-medium ${getPercentageColor(team.fg_percentage, 'fg')}`}>
-                  {formatPercentage(team.fg_percentage)}
-                </td>
-                <td className="table-cell font-medium">{team.ftm}</td>
-                <td className="table-cell font-medium">{team.fta}</td>
-                <td className={`table-cell font-medium ${getPercentageColor(team.ft_percentage, 'ft')}`}>
-                  {formatPercentage(team.ft_percentage)}
-                </td>
-                <td className="table-cell font-medium">{team.gp}</td>
-              </tr>
+      <Table size="xl" lines tall>
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <SortHeader
+                key={column.key}
+                active={sortBy === column.key}
+                dir={sortOrder}
+                onSort={() => handleSort(column.key)}
+                mark={ARROWS}
+                className="hover:bg-sunken-2"
+              >
+                {column.label}
+              </SortHeader>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+          </tr>
+        </thead>
+        <tbody className="bg-surface divide-y divide-line">
+          {shots.map((team: TeamShotStats) => (
+            <tr key={team.team.team_id} className="hover:bg-tint-orange-hover transition-colors duration-150 border-b border-line-soft">
+              <td className={myTeamRowClass(isMyTeam(team.team.team_id))}>
+                <Link
+                  to={`/team/${team.team.team_id}`}
+                  className="text-accent hover:text-accent-hover font-semibold transition-colors duration-150 hover:underline"
+                >
+                  {team.team.team_name}
+                </Link>
+                <MyTeamMark teamId={team.team.team_id} />
+              </td>
+              <td className="font-medium">{team.fgm}</td>
+              <td className="font-medium">{team.fga}</td>
+              <td className={`font-medium ${getPercentageColor(team.fg_percentage, 'fg')}`}>
+                {formatPercentage(team.fg_percentage)}
+              </td>
+              <td className="font-medium">{team.ftm}</td>
+              <td className="font-medium">{team.fta}</td>
+              <td className={`font-medium ${getPercentageColor(team.ft_percentage, 'ft')}`}>
+                {formatPercentage(team.ft_percentage)}
+              </td>
+              <td className="font-medium">{team.gp}</td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+    </Card>
   )
 }
 

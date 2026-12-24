@@ -4,6 +4,7 @@ import { calculatePlayerAverages, formatStatValue, getStatColor } from '../utils
 import type { PlayerValue } from '../utils/playerValues';
 import { rankTone, signedZ } from '../../../components/activity/stintValue';
 import { PlayerHeadshot } from '../../../components/PlayerHeadshot';
+import { Card, Heading, Checkbox } from '../../../ui'
 
 interface PlayerStatsCardProps {
   player: Player;
@@ -34,10 +35,10 @@ const StatItem: React.FC<StatItemProps> = ({
   viewMode = 'totals',
   field,
 }) => (
-  <div className="flex flex-col items-center p-1 bg-gray-50 rounded text-center">
+  <div className="flex flex-col items-center p-1 bg-sunken rounded text-center">
     <div className="flex items-center space-x-0.5 mb-0.5">
       <span className="text-xs">{icon}</span>
-      <span className="text-xs font-medium text-gray-600">{label}</span>
+      <span className="text-xs font-medium text-ink-4">{label}</span>
     </div>
     <span className={`text-xs font-bold ${getStatColor(value, isPercentage)}`}>
       {field !== 'gp' ? formatStatValue(value, isPercentage, viewMode) : value}
@@ -51,7 +52,7 @@ export const PlayerValueChips: React.FC<{ value: PlayerValue }> = ({ value }) =>
     title={`Rank ${value.rank} of ${value.of} players over these dates, Z-score ${signedZ(value.z)} (per game, as on Player Rankings)`}
   >
     <span className={`rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${rankTone(value.rank)}`}>#{value.rank}</span>
-    <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-gray-700">Z {signedZ(value.z)}</span>
+    <span className="rounded bg-sunken-2 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-ink-3">Z {signedZ(value.z)}</span>
   </span>
 );
 
@@ -87,17 +88,17 @@ export const PlayerStatsCard: React.FC<PlayerStatsCardProps> = ({
 
   if (showStats) {
     return (
-      <div className="bg-white rounded-lg p-2 border border-gray-200 shadow-sm hover:shadow-md transition-shadow duration-200">
+      <Card look="outlined" className="shadow-sm hover:shadow-md p-2">
         <div className="flex justify-between items-start mb-2">
           <div className="flex-1">
             <div className="flex items-center justify-between mb-1 gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <PlayerHeadshot playerId={player.player_id} size={36} />
-                <h4 className="text-md font-bold text-gray-900 truncate">{player.player_name}</h4>
+                <Heading as="h4" size="hero" className="text-base truncate">{player.player_name}</Heading>
               </div>
               <button
                 onClick={onRemove}
-                className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1 rounded-full transition-colors"
+                className="text-danger hover:text-danger-strong hover:bg-tint-red p-1 rounded-full transition-colors"
                 title="Remove player"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -109,14 +110,14 @@ export const PlayerStatsCard: React.FC<PlayerStatsCardProps> = ({
             <div className="flex items-center space-x-2 mb-2">
               <div className="flex space-x-1">
                 {player.positions.map((pos) => (
-                  <span key={pos} className="bg-blue-100 text-blue-800 px-1 py-0.5 rounded text-xs font-medium">
+                  <span key={pos} className="bg-chip-blue text-on-chip-blue px-1 py-0.5 rounded text-xs font-medium">
                     {pos}
                   </span>
                 ))}
               </div>
-              <span className="text-xs text-gray-500">{player.pro_team}</span>
-              <span className="text-xs text-gray-400">•</span>
-              <span className="text-xs text-gray-500">{player.stats.gp} GP</span>
+              <span className="text-xs text-muted">{player.pro_team}</span>
+              <span className="text-xs text-faint">•</span>
+              <span className="text-xs text-muted">{player.stats.gp} GP</span>
               {value && <PlayerValueChips value={value} />}
             </div>
           </div>
@@ -135,41 +136,40 @@ export const PlayerStatsCard: React.FC<PlayerStatsCardProps> = ({
             />
           ))}
         </div>
-      </div>
+      </Card>
     );
   }
 
   return (
-    <div className="flex items-center p-3 hover:bg-gray-50 rounded-lg transition-colors">
-      <input
-        type="checkbox"
+    <div className="flex items-center p-3 hover:bg-sunken rounded-lg transition-colors">
+      <Checkbox
         checked={isSelected}
         onChange={onSelect}
-        className="mr-3 h-4 w-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+        className="mr-3 h-4 w-4"
       />
       <div className="flex-1">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3 min-w-0">
             <PlayerHeadshot playerId={player.player_id} size={32} />
             <div className="min-w-0">
-              <span className="font-medium text-gray-900">{player.player_name}</span>
+              <span className="font-medium text-ink">{player.player_name}</span>
               <div className="flex items-center space-x-2 mt-1">
                 <div className="flex space-x-1">
                   {player.positions.map((pos) => (
-                    <span key={pos} className="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-xs">
+                    <span key={pos} className="bg-sunken-2 text-ink-3 px-2 py-0.5 rounded text-xs">
                       {pos}
                     </span>
                   ))}
                 </div>
-                <span className="text-xs text-gray-500">{player.pro_team}</span>
+                <span className="text-xs text-muted">{player.pro_team}</span>
               </div>
             </div>
           </div>
           <div className="text-right">
-            <div className="text-sm font-medium text-gray-900">
+            <div className="text-sm font-medium text-ink">
               {formatStatValue(displayStats.pts, false, viewMode)} PTS
             </div>
-            <div className="text-xs text-gray-500">
+            <div className="text-xs text-muted">
               {formatStatValue(displayStats.reb, false, viewMode)} REB • {formatStatValue(displayStats.ast, false, viewMode)} AST
             </div>
           </div>

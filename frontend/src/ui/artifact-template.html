@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly category report</title>
+<meta name="claude:search" content="Starter page in the look of the fantasy league site: a title, a view switch, stat tiles, a sortable table, a chart and a notice, in light and dark. The numbers are samples.">
+<!-- Made by `npm run artifact:template` from src/ui (theme.css, ui.css, artifact-page.html). Do not edit this copy's styles.
+     To make a page: keep everything down to </head>, replace the body.
+     Colours: bg-surface, text-ink, text-muted, border-line, bg-accent, text-good, text-bad ... Never gray-500, hex or dark:.
+     Looks: ui-btn, ui-toggle, ui-card, ui-heading, ui-table, ui-tile, ui-notice, ui-field, used as in the body below. -->
+<script>
+  // The viewer's theme, or the system's when it sets none, as the site's .dark class.
+  {
+    const root = document.documentElement, system = matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => root.classList.toggle('dark', root.dataset.theme ? root.dataset.theme === 'dark' : system.matches)
+    apply()
+    system.addEventListener('change', apply)
+    new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+  }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+<style type="text/tailwindcss">
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * The site's colours. One name per job, with its light and dark value.
+ *
+ * Use them as Tailwind classes: bg-surface, text-muted, border-line, bg-accent,
+ * text-good ... They switch with the .dark class by themselves, so a component
+ * never needs a dark: variant for colour. Need a colour that is not here? Reuse
+ * the closest one; add a name only for a new job.
+ *
+ * Phone screens have their own values: src/mobile/tokens.css (--mr-*).
+ */
+:root {
+  /* Text */
+  --ui-ink: var(--color-gray-900);  /* Headings and key numbers */
+  --ui-ink-2: var(--color-gray-800);  /* Strong body text */
+  --ui-ink-3: var(--color-gray-700);  /* Body text */
+  --ui-ink-4: var(--color-gray-600);  /* Secondary text */
+  --ui-muted: var(--color-gray-500);  /* Captions, column headers */
+  --ui-faint: var(--color-gray-400);  /* Placeholders, dashes, disabled */
+  --ui-ghost: var(--color-gray-300);  /* Barely-there marks */
+
+  /* Surfaces and lines */
+  --ui-surface: #fff;  /* Cards, panels, menus */
+  --ui-sunken: var(--color-gray-50);  /* Areas set into a card, row hover */
+  --ui-sunken-2: var(--color-gray-100);  /* Neutral chips, stronger hover */
+  --ui-line: var(--color-gray-200);  /* Default borders */
+  --ui-line-soft: var(--color-gray-100);  /* Quiet dividers */
+  --ui-line-strong: var(--color-gray-300);  /* Input and button borders */
+  --ui-field: #fff;  /* Text inputs and selects */
+  --ui-track: var(--color-gray-200);  /* Slider and progress tracks, skeletons */
+  --ui-track-2: var(--color-gray-200);  /* Unselected buttons, stronger tracks */
+  --ui-track-3: var(--color-gray-300);  /* Off switches */
+  --ui-mark: var(--color-gray-400);  /* Dots and heavy outlines */
+  --ui-line-card: var(--color-gray-200);  /* Card outline */
+  --ui-table-head: var(--color-gray-50);  /* Table header row */
+  --ui-inverse: var(--color-gray-900);  /* Dark chip in light mode, light chip in dark */
+  --ui-on-inverse: #fff;  /* Text on inverse */
+  --ui-scrim: color-mix(in oklab, #000 40%, transparent);  /* Behind dialogs */
+  --ui-well: color-mix(in oklab, var(--color-gray-50) 80%, transparent);  /* Quiet area inside a card */
+  --ui-tray: var(--color-gray-100);  /* Dark-set tray and count badge */
+  --ui-overlay: color-mix(in oklab, #fff 95%, transparent);  /* Bars that content scrolls under */
+  --ui-selected: color-mix(in oklab, var(--color-blue-50) 70%, transparent);  /* Selected or current row and tile */
+  --ui-highlight: var(--color-yellow-200);  /* Matched text in search */
+  --ui-well-solid: var(--color-gray-50);  /* Table heads and quiet areas that content scrolls under */
+
+  /* Actions */
+  --ui-accent-bright: var(--color-blue-500);  /* Dots and counters */
+  --ui-accent: var(--color-blue-600);  /* Primary action, selected state */
+  --ui-accent-hover: var(--color-blue-700);  /* Primary action, hovered */
+  --ui-on-accent-soft: var(--color-blue-100);  /* Quiet text on accent */
+  --ui-focus: var(--color-blue-500);  /* Focus rings and focused fields */
+  --ui-brand-from: var(--color-blue-600);  /* Page title gradient, start */
+  --ui-brand-to: var(--color-purple-600);  /* Page title gradient, end */
+  --ui-link: var(--color-blue-600);  /* Links */
+  --ui-link-strong: var(--color-blue-700);  /* Links and selected text on a tint */
+  --ui-alt: var(--color-indigo-600);  /* Second accent: hidden scores, comparison */
+  --ui-alt-ink: var(--color-indigo-700);  /* Text of the second accent */
+  --ui-glow: var(--color-blue-300);  /* Ring that says: your move */
+  --ui-accent-deep: var(--color-blue-800);  /* Controls set into a blue bar */
+  --ui-whatsapp: #25D366;  /* WhatsApp button */
+  --ui-whatsapp-hover: #1ebe5d;  /* WhatsApp button, hovered */
+
+  /* Good, bad, status */
+  --ui-danger: var(--color-red-600);  /* Errors, losses */
+  --ui-danger-strong: var(--color-red-700);  /* Errors on a tint */
+  --ui-success: var(--color-green-600);  /* Gains, OK */
+  --ui-warning: var(--color-yellow-600);  /* Caution */
+  --ui-warning-strong: var(--color-amber-700);  /* Caution on a tint */
+  --ui-good: var(--color-emerald-600);  /* Good numbers */
+  --ui-good-strong: var(--color-emerald-700);  /* Good numbers, stronger */
+  --ui-bad: var(--color-rose-600);  /* Bad numbers */
+  --ui-bad-strong: var(--color-rose-700);  /* Bad numbers, stronger */
+  --ui-good-solid: var(--color-emerald-500);  /* Solid green fill */
+  --ui-bad-solid: var(--color-rose-500);  /* Solid rose fill */
+  --ui-danger-solid: var(--color-red-500);  /* Solid red fill */
+  --ui-warning-solid: var(--color-amber-500);  /* Solid amber fill */
+  --ui-success-strong: var(--color-green-700);  /* Gains on a tint */
+  --ui-caution: var(--color-amber-600);  /* Close calls, almost */
+  --ui-success-solid: var(--color-green-500);  /* Solid green status dot */
+  --ui-caution-strong: var(--color-orange-700);  /* Running short */
+  --ui-good-soft: var(--color-emerald-50);  /* Pale green: above, gained, available */
+  --ui-bad-soft: var(--color-rose-50);  /* Pale red: below, lost */
+  --ui-warning-soft: var(--color-amber-50);  /* Pale amber: heads-up */
+
+  /* Tints: pale card backgrounds */
+  --ui-tint-amber: var(--color-amber-50);  /* Pale amber card background */
+  --ui-tint-orange: var(--color-orange-50);  /* Pale orange card background */
+  --ui-tint-emerald: var(--color-emerald-50);  /* Pale emerald card background */
+  --ui-tint-teal: var(--color-teal-50);  /* Pale teal card background */
+  --ui-tint-blue: var(--color-blue-50);  /* Pale blue card background */
+  --ui-tint-indigo: var(--color-indigo-50);  /* Pale indigo card background */
+  --ui-tint-green: var(--color-green-50);  /* Pale green card background */
+  --ui-tint-purple: var(--color-purple-50);  /* Pale purple card background */
+  --ui-tint-pink: var(--color-pink-50);  /* Pale pink card background */
+  --ui-tint-yellow: var(--color-yellow-50);  /* Pale yellow card background */
+  --ui-tint-red: var(--color-red-50);  /* Pale red card background */
+  --ui-tint-cyan: var(--color-cyan-50);  /* Pale cyan card background */
+  --ui-tint-rose: var(--color-rose-50);  /* Pale rose card background */
+  --ui-tint-gray: var(--color-gray-50);  /* Pale gray gradient stop */
+  --ui-row-blue: var(--color-blue-50);  /* Blue row or button: hovered, or yours */
+  --ui-tint-orange-hover: var(--color-orange-50);  /* Hover on an orange-tinted row */
+
+  /* Chips: badge backgrounds and their text */
+  --ui-chip-blue: var(--color-blue-100);  /* blue badge background */
+  --ui-chip-red: var(--color-red-100);  /* red badge background */
+  --ui-chip-yellow: var(--color-yellow-100);  /* yellow badge background */
+  --ui-chip-orange: var(--color-orange-100);  /* orange badge background */
+  --ui-chip-green: var(--color-green-100);  /* green badge background */
+  --ui-chip-amber: var(--color-amber-100);  /* amber badge background */
+  --ui-chip-emerald: var(--color-emerald-100);  /* emerald badge background */
+  --ui-on-chip-blue: var(--color-blue-800);  /* Text on chip-blue */
+  --ui-on-chip-red: var(--color-red-800);  /* Text on chip-red */
+  --ui-on-chip-yellow: var(--color-yellow-800);  /* Text on chip-yellow */
+  --ui-on-chip-orange: var(--color-orange-800);  /* Text on chip-orange */
+  --ui-on-chip-green: var(--color-green-800);  /* Text on chip-green */
+  --ui-on-chip-amber: var(--color-amber-800);  /* Text on chip-amber */
+  --ui-on-chip-emerald: var(--color-emerald-800);  /* Text on chip-emerald */
+  --ui-chip-rose: var(--color-rose-100);  /* rose badge background */
+  --ui-chip-indigo: var(--color-indigo-100);  /* indigo badge background */
+
+  /* Coloured headings */
+  --ui-title-amber: var(--color-amber-900);  /* Coloured heading, amber */
+  --ui-title-orange: var(--color-orange-900);  /* Coloured heading, orange */
+  --ui-title-emerald: var(--color-emerald-900);  /* Coloured heading, emerald */
+  --ui-title-teal: var(--color-teal-900);  /* Coloured heading, teal */
+  --ui-title-blue: var(--color-blue-900);  /* Coloured heading, blue */
+  --ui-title-indigo: var(--color-indigo-900);  /* Coloured heading, indigo */
+  --ui-title-green: var(--color-green-900);  /* Coloured heading, green */
+  --ui-title-purple: var(--color-purple-900);  /* Coloured heading, purple */
+  --ui-title-pink: var(--color-pink-900);  /* Coloured heading, pink */
+  --ui-title-yellow: var(--color-yellow-900);  /* Coloured heading, yellow */
+  --ui-title-red: var(--color-red-900);  /* Coloured heading, red */
+  --ui-title-cyan: var(--color-cyan-900);  /* Coloured heading, cyan */
+
+  /* Tinted borders */
+  --ui-line-amber: var(--color-amber-200);  /* Border on a tint */
+  --ui-line-emerald: var(--color-emerald-200);  /* Border on a tint */
+  --ui-line-blue: var(--color-blue-200);  /* Border on a tint */
+  --ui-line-amber-strong: var(--color-amber-400);  /* Border on a tint */
+  --ui-line-red: var(--color-red-200);  /* Border on a tint */
+  --ui-line-emerald-strong: var(--color-emerald-300);  /* Border on a tint */
+  --ui-line-indigo: var(--color-indigo-200);  /* Border on a tint */
+  --ui-line-blue-strong: var(--color-blue-300);  /* Outline of what is yours or chosen */
+  --ui-line-rose: var(--color-rose-200);  /* Border on a tint */
+  --ui-line-rose-strong: var(--color-rose-300);  /* Border on a tint */
+}
+
+.dark {
+  /* Text */
+  --ui-ink: #f9fafb;
+  --ui-ink-2: #f3f4f6;
+  --ui-ink-3: #e5e7eb;
+  --ui-ink-4: #d1d5db;
+  --ui-muted: #9ca3af;
+  --ui-faint: #6b7280;
+  --ui-ghost: #4b5563;
+
+  /* Surfaces and lines */
+  --ui-surface: #1f2937;
+  --ui-sunken: #374151;
+  --ui-sunken-2: #374151;
+  --ui-line: #4b5563;
+  --ui-line-soft: #4b5563;
+  --ui-line-strong: #4b5563;
+  --ui-field: #1f2937;
+  --ui-track: var(--color-gray-700);
+  --ui-track-2: var(--color-gray-600);
+  --ui-track-3: var(--color-gray-600);
+  --ui-mark: var(--color-gray-500);
+  --ui-line-card: var(--color-gray-700);
+  --ui-table-head: var(--color-gray-800);
+  --ui-inverse: var(--color-gray-100);
+  --ui-on-inverse: var(--color-gray-900);
+  --ui-well: color-mix(in oklab, var(--color-gray-900) 45%, transparent);
+  --ui-tray: var(--color-gray-900);
+  --ui-overlay: color-mix(in oklab, var(--color-gray-900) 95%, transparent);
+  --ui-selected: color-mix(in oklab, var(--color-blue-900) 20%, transparent);
+  --ui-highlight: color-mix(in oklab, var(--color-yellow-700) 60%, transparent);
+  --ui-well-solid: #182231;
+
+  /* Actions */
+  --ui-accent-bright: #2563eb;
+  --ui-link: var(--color-blue-400);
+  --ui-link-strong: var(--color-blue-300);
+  --ui-alt-ink: var(--color-indigo-300);
+
+  /* Good, bad, status */
+  --ui-danger: #f87171;
+  --ui-danger-strong: #fca5a5;
+  --ui-success: #6ee7b7;
+  --ui-warning: #fcd34d;
+  --ui-warning-strong: #fcd34d;
+  --ui-good: var(--color-emerald-400);
+  --ui-good-strong: var(--color-emerald-400);
+  --ui-bad: var(--color-rose-400);
+  --ui-bad-strong: var(--color-rose-300);
+  --ui-success-strong: var(--color-green-400);
+  --ui-caution: var(--color-amber-400);
+  --ui-caution-strong: var(--color-orange-300);
+  --ui-good-soft: #1b372f;
+  --ui-bad-soft: #3f2932;
+  --ui-warning-soft: #3a3022;
+
+  /* Tints: pale card backgrounds */
+  --ui-tint-amber: #2d3748;
+  --ui-tint-orange: #2d3748;
+  --ui-tint-emerald: #2d3748;
+  --ui-tint-teal: #2d3748;
+  --ui-tint-blue: #2d3748;
+  --ui-tint-indigo: #2d3748;
+  --ui-tint-green: #2d3748;
+  --ui-tint-purple: #2d3748;
+  --ui-tint-pink: #2d3748;
+  --ui-tint-yellow: #2d3748;
+  --ui-tint-red: #2d3748;
+  --ui-tint-cyan: #2d3748;
+  --ui-tint-rose: #2d3748;
+  --ui-tint-gray: #2d3748;
+  --ui-row-blue: #1e3a5f;
+  --ui-tint-orange-hover: #374151;
+
+  /* Chips: badge backgrounds and their text */
+  --ui-chip-blue: #1e3a5f;
+  --ui-chip-red: #4c1d1d;
+  --ui-chip-yellow: #422006;
+  --ui-chip-orange: #431407;
+  --ui-chip-green: #052e16;
+  --ui-chip-amber: #451a03;
+  --ui-chip-emerald: #022c22;
+  --ui-on-chip-blue: #93c5fd;
+  --ui-on-chip-red: #fca5a5;
+  --ui-on-chip-yellow: #fde68a;
+  --ui-on-chip-orange: #fdba74;
+  --ui-on-chip-green: #86efac;
+  --ui-on-chip-amber: #fcd34d;
+  --ui-on-chip-emerald: #6ee7b7;
+  --ui-chip-rose: var(--color-rose-950);
+  --ui-chip-indigo: color-mix(in oklab, var(--color-indigo-900) 60%, transparent);
+
+  /* Coloured headings */
+  --ui-title-amber: #fbbf24;
+  --ui-title-orange: #fb923c;
+  --ui-title-emerald: #34d399;
+  --ui-title-teal: #2dd4bf;
+  --ui-title-blue: #60a5fa;
+  --ui-title-indigo: #818cf8;
+  --ui-title-green: #4ade80;
+  --ui-title-purple: #c084fc;
+  --ui-title-pink: #f472b6;
+  --ui-title-yellow: #facc15;
+  --ui-title-red: #f87171;
+  --ui-title-cyan: #22d3ee;
+
+  /* Tinted borders */
+  --ui-line-amber: #78350f;
+  --ui-line-emerald: #065f46;
+  --ui-line-blue: #1e40af;
+  --ui-line-amber-strong: #d97706;
+  --ui-line-red: var(--color-red-800);
+  --ui-line-emerald-strong: var(--color-emerald-700);
+  --ui-line-indigo: var(--color-indigo-700);
+  --ui-line-blue-strong: var(--color-blue-700);
+  --ui-line-rose: var(--color-rose-800);
+  --ui-line-rose-strong: var(--color-rose-700);
+}
+
+/* The same names as Tailwind colours. */
+@theme inline {
+  --color-ink: var(--ui-ink);
+  --color-ink-2: var(--ui-ink-2);
+  --color-ink-3: var(--ui-ink-3);
+  --color-ink-4: var(--ui-ink-4);
+  --color-muted: var(--ui-muted);
+  --color-faint: var(--ui-faint);
+  --color-ghost: var(--ui-ghost);
+
+  --color-surface: var(--ui-surface);
+  --color-sunken: var(--ui-sunken);
+  --color-sunken-2: var(--ui-sunken-2);
+  --color-line: var(--ui-line);
+  --color-line-soft: var(--ui-line-soft);
+  --color-line-strong: var(--ui-line-strong);
+  --color-field: var(--ui-field);
+  --color-track: var(--ui-track);
+  --color-track-2: var(--ui-track-2);
+  --color-track-3: var(--ui-track-3);
+  --color-mark: var(--ui-mark);
+  --color-line-card: var(--ui-line-card);
+  --color-table-head: var(--ui-table-head);
+  --color-inverse: var(--ui-inverse);
+  --color-on-inverse: var(--ui-on-inverse);
+  --color-scrim: var(--ui-scrim);
+  --color-well: var(--ui-well);
+  --color-tray: var(--ui-tray);
+  --color-overlay: var(--ui-overlay);
+  --color-selected: var(--ui-selected);
+  --color-highlight: var(--ui-highlight);
+  --color-well-solid: var(--ui-well-solid);
+
+  --color-accent-bright: var(--ui-accent-bright);
+  --color-accent: var(--ui-accent);
+  --color-accent-hover: var(--ui-accent-hover);
+  --color-on-accent-soft: var(--ui-on-accent-soft);
+  --color-focus: var(--ui-focus);
+  --color-brand-from: var(--ui-brand-from);
+  --color-brand-to: var(--ui-brand-to);
+  --color-link: var(--ui-link);
+  --color-link-strong: var(--ui-link-strong);
+  --color-alt: var(--ui-alt);
+  --color-alt-ink: var(--ui-alt-ink);
+  --color-glow: var(--ui-glow);
+  --color-accent-deep: var(--ui-accent-deep);
+  --color-whatsapp: var(--ui-whatsapp);
+  --color-whatsapp-hover: var(--ui-whatsapp-hover);
+
+  --color-danger: var(--ui-danger);
+  --color-danger-strong: var(--ui-danger-strong);
+  --color-success: var(--ui-success);
+  --color-warning: var(--ui-warning);
+  --color-warning-strong: var(--ui-warning-strong);
+  --color-good: var(--ui-good);
+  --color-good-strong: var(--ui-good-strong);
+  --color-bad: var(--ui-bad);
+  --color-bad-strong: var(--ui-bad-strong);
+  --color-good-solid: var(--ui-good-solid);
+  --color-bad-solid: var(--ui-bad-solid);
+  --color-danger-solid: var(--ui-danger-solid);
+  --color-warning-solid: var(--ui-warning-solid);
+  --color-success-strong: var(--ui-success-strong);
+  --color-caution: var(--ui-caution);
+  --color-success-solid: var(--ui-success-solid);
+  --color-caution-strong: var(--ui-caution-strong);
+  --color-good-soft: var(--ui-good-soft);
+  --color-bad-soft: var(--ui-bad-soft);
+  --color-warning-soft: var(--ui-warning-soft);
+
+  --color-tint-amber: var(--ui-tint-amber);
+  --color-tint-orange: var(--ui-tint-orange);
+  --color-tint-emerald: var(--ui-tint-emerald);
+  --color-tint-teal: var(--ui-tint-teal);
+  --color-tint-blue: var(--ui-tint-blue);
+  --color-tint-indigo: var(--ui-tint-indigo);
+  --color-tint-green: var(--ui-tint-green);
+  --color-tint-purple: var(--ui-tint-purple);
+  --color-tint-pink: var(--ui-tint-pink);
+  --color-tint-yellow: var(--ui-tint-yellow);
+  --color-tint-red: var(--ui-tint-red);
+  --color-tint-cyan: var(--ui-tint-cyan);
+  --color-tint-rose: var(--ui-tint-rose);
+  --color-tint-gray: var(--ui-tint-gray);
+  --color-row-blue: var(--ui-row-blue);
+  --color-tint-orange-hover: var(--ui-tint-orange-hover);
+
+  --color-chip-blue: var(--ui-chip-blue);
+  --color-chip-red: var(--ui-chip-red);
+  --color-chip-yellow: var(--ui-chip-yellow);
+  --color-chip-orange: var(--ui-chip-orange);
+  --color-chip-green: var(--ui-chip-green);
+  --color-chip-amber: var(--ui-chip-amber);
+  --color-chip-emerald: var(--ui-chip-emerald);
+  --color-on-chip-blue: var(--ui-on-chip-blue);
+  --color-on-chip-red: var(--ui-on-chip-red);
+  --color-on-chip-yellow: var(--ui-on-chip-yellow);
+  --color-on-chip-orange: var(--ui-on-chip-orange);
+  --color-on-chip-green: var(--ui-on-chip-green);
+  --color-on-chip-amber: var(--ui-on-chip-amber);
+  --color-on-chip-emerald: var(--ui-on-chip-emerald);
+  --color-chip-rose: var(--ui-chip-rose);
+  --color-chip-indigo: var(--ui-chip-indigo);
+
+  --color-title-amber: var(--ui-title-amber);
+  --color-title-orange: var(--ui-title-orange);
+  --color-title-emerald: var(--ui-title-emerald);
+  --color-title-teal: var(--ui-title-teal);
+  --color-title-blue: var(--ui-title-blue);
+  --color-title-indigo: var(--ui-title-indigo);
+  --color-title-green: var(--ui-title-green);
+  --color-title-purple: var(--ui-title-purple);
+  --color-title-pink: var(--ui-title-pink);
+  --color-title-yellow: var(--ui-title-yellow);
+  --color-title-red: var(--ui-title-red);
+  --color-title-cyan: var(--ui-title-cyan);
+
+  --color-line-amber: var(--ui-line-amber);
+  --color-line-emerald: var(--ui-line-emerald);
+  --color-line-blue: var(--ui-line-blue);
+  --color-line-amber-strong: var(--ui-line-amber-strong);
+  --color-line-red: var(--ui-line-red);
+  --color-line-emerald-strong: var(--ui-line-emerald-strong);
+  --color-line-indigo: var(--ui-line-indigo);
+  --color-line-blue-strong: var(--ui-line-blue-strong);
+  --color-line-rose: var(--ui-line-rose);
+  --color-line-rose-strong: var(--ui-line-rose-strong);
+}
+
+@theme static {
+  /* Blue bar at the start of my own row, and the edge of a pinned column. */
+  --shadow-mine: inset 4px 0 0 0 var(--ui-accent);
+  --shadow-pinned: 2px 0 4px -2px rgb(0 0 0 / 0.15);
+  --shadow-mine-pinned: var(--shadow-mine), var(--shadow-pinned);
+}
+
+/* Text smaller than text-sm (14px). Only the size: the line height stays the parent's. */
+@theme {
+  --text-compact: 13px;
+  --text-2xs: 11px;
+  --text-3xs: 10px;
+  --text-4xs: 9px;
+  --text-5xs: 8px;
+}
+
+/*
+ * Looks of the desktop kit (src/ui). They sit in the components layer, so any
+ * Tailwind utility passed through `className` wins over them.
+ * Colours come only from theme.css.
+ */
+@layer base {
+  /* Dark look of a field that has no style of its own. */
+  .dark :is(select, input:is([type="date"], [type="text"], [type="search"])) {
+    background-color: var(--ui-sunken);
+    color: var(--ui-ink-2);
+    border-color: var(--ui-line-strong);
+    color-scheme: dark;
+  }
+}
+
+@layer components {
+  /* ── Button: a look and a size ── */
+  .ui-btn { @apply transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-40; }
+  .ui-btn-primary { @apply bg-accent text-white hover:bg-accent-hover; }
+  .ui-btn-outline { @apply border border-line-strong text-ink-3 hover:bg-sunken; }
+  .ui-btn-raised { @apply border border-line bg-surface text-ink-3 shadow-sm hover:bg-sunken; }
+  .ui-btn-ghost { @apply text-muted hover:bg-sunken-2; }
+  .ui-btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
+  .ui-btn-on-dark { @apply bg-white/15 hover:bg-white/25; }
+  .ui-btn-link { @apply text-link hover:underline; }
+  .ui-btn-xs { @apply rounded px-2 py-1 text-xs font-semibold; }
+  .ui-btn-sm { @apply rounded-md px-3 py-1.5 text-sm; }
+  .ui-btn-md { @apply rounded-md px-4 py-2 text-sm font-medium; }
+  .ui-btn-lg { @apply rounded-md px-6 py-3 font-semibold; }
+  .ui-btn-touch { @apply min-h-11 rounded-md px-3 text-sm font-semibold; }
+  .ui-btn-icon { @apply inline-flex h-10 w-10 items-center justify-center rounded-md; }
+  .ui-btn-bare { @apply rounded-md; }
+
+  /* ── MenuItem: a row of a dropdown ── */
+  .ui-menu-item { @apply w-full px-3 py-1.5 text-left text-sm text-ink-2 hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-40; }
+  .ui-menu-item.ui-on { @apply bg-tint-blue font-semibold text-on-chip-blue; }
+
+  /* ── Toggle: a button that is on or off ── */
+  .ui-toggle { @apply disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus; }
+  .ui-toggle-joined { @apply bg-surface text-ink-3 hover:bg-sunken; }
+  .ui-toggle-joined.ui-on { @apply bg-accent text-white; }
+  .ui-toggle-outline { @apply rounded border border-line-strong px-2 py-1 text-xs font-semibold text-ink-4; }
+  .ui-toggle-outline.ui-on { @apply border-accent bg-accent text-white; }
+  .ui-tray { @apply rounded-lg bg-sunken-2 p-1; }
+  .ui-toggle-tray { @apply rounded-md text-muted hover:text-ink-2; }
+  .ui-toggle-tray.ui-on { @apply bg-surface text-ink shadow-sm; }
+  .ui-toggle-pill { @apply rounded-full px-2.5 py-1 text-xs font-semibold text-ink-4 hover:bg-track; }
+  .ui-toggle-pill.ui-on { @apply bg-accent text-white shadow-sm; }
+  .ui-toggle-tabs { @apply rounded-md text-ink-4 hover:bg-sunken; }
+  .ui-toggle-tabs.ui-on { @apply bg-accent text-white; }
+
+  /* ── Fields ── */
+  .ui-field { @apply rounded-md border border-line-strong bg-field px-2 py-1.5 text-sm text-ink disabled:cursor-not-allowed focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus; }
+
+  .ui-select-btn { @apply flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-left text-sm text-ink focus:outline-none focus:ring-2 focus:ring-focus; }
+  .ui-select-btn.ui-on { @apply border-focus; }
+
+  /* ── Headings ── */
+  .ui-heading { @apply font-bold text-ink; }
+  .ui-heading-brand { @apply bg-gradient-to-r from-brand-from to-brand-to bg-clip-text text-transparent; }
+  .ui-heading-hero { @apply text-3xl; }
+  .ui-heading-page { @apply text-2xl; }
+  .ui-heading-section { @apply text-xl; }
+  .ui-heading-card { @apply text-lg; }
+  .ui-heading-base { @apply text-base; }
+  .ui-heading-small { @apply text-sm; }
+  .ui-heading-label { @apply text-2xs font-semibold uppercase tracking-wide text-faint; }
+
+  /* ── Card ── */
+  .ui-card { @apply rounded-lg bg-surface; }
+  .ui-card-raised { @apply border border-line-card shadow-md; }
+  .ui-card-soft { @apply shadow; }
+  .ui-card-outlined { @apply border border-line; }
+  .ui-card-panel { @apply border border-line shadow; }
+
+  /* ── Dialog ── */
+  .ui-dialog { @apply w-full overflow-y-auto rounded-t-2xl bg-surface shadow-xl; }
+  .ui-dialog-modal { @apply max-h-[90vh] border border-line p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-xl; }
+  .ui-dialog-sheet { @apply max-h-[88vh] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]; }
+
+  .ui-dialog-page { @apply flex h-full flex-col overflow-hidden rounded-none md:h-auto md:max-h-[80vh] md:max-w-[520px] md:rounded-xl md:border md:border-line-card md:shadow-2xl; }
+
+  /* ── Popover: a small window next to its button ── */
+  .ui-popover { @apply rounded-xl border border-line bg-surface p-3 text-left shadow-xl; }
+
+  /* ── SwitchTrack: the sliding part of an on/off switch ── */
+  .ui-switch { @apply inline-flex shrink-0 items-center rounded-full bg-track-3 motion-safe:transition-colors; }
+  .ui-switch.ui-on { @apply bg-accent; }
+  .ui-switch-knob { @apply translate-x-0.5 rounded-full bg-surface shadow motion-safe:transition-transform; }
+  .ui-switch-sm { @apply h-5 w-9; }
+  .ui-switch-sm > .ui-switch-knob { @apply h-4 w-4; }
+  .ui-switch-sm.ui-on > .ui-switch-knob { @apply translate-x-[18px]; }
+  .ui-switch-md { @apply h-6 w-11; }
+  .ui-switch-md > .ui-switch-knob { @apply h-5 w-5; }
+  .ui-switch-md.ui-on > .ui-switch-knob { @apply translate-x-[22px]; }
+
+  /* ── StatTile ── */
+  .ui-tile { @apply rounded-lg bg-sunken px-2 py-2 text-center; }
+  .ui-tile-label { @apply text-3xs font-semibold uppercase tracking-wide text-faint; }
+  .ui-tile-value { @apply mt-0.5 text-sm font-semibold tabular-nums text-ink-2; }
+
+  /* ── Notice ── */
+  .ui-notice { @apply rounded-md border px-4 py-2 text-sm; }
+  .ui-notice-warning { @apply border-line-amber bg-tint-amber text-warning-strong; }
+  .ui-notice-info { @apply border-line-blue bg-tint-blue text-title-blue; }
+
+  /* ── Sorting column header ── */
+  .ui-sort-cell { @apply cursor-pointer select-none; }
+  .ui-sort { @apply inline-flex items-center gap-0.5; text-transform: inherit; }
+
+  /* ── Table: plain th and td inside are styled from here ── */
+  .ui-table-box { @apply overflow-x-auto; }
+  .ui-table-tall { @apply isolate max-h-[70vh] overflow-auto; }
+  .ui-table { @apply min-w-full text-sm; }
+  .ui-table > thead { @apply bg-sunken; }
+  .ui-table-tall > .ui-table > thead { @apply sticky top-0 z-20; }
+  .ui-table > thead > tr > th { @apply text-left; }
+  .ui-table-head-caps > thead > tr > th { @apply text-xs font-semibold uppercase tracking-wider text-muted; }
+  .ui-table-head-plain > thead > tr > th { @apply font-medium text-ink-3; }
+  .ui-table-sm > * > tr > :is(th, td) { @apply px-2 py-1.5; }
+  .ui-table-md > * > tr > :is(th, td) { @apply px-3 py-2; }
+  .ui-table-lg > * > tr > :is(th, td) { @apply px-4 py-3; }
+  .ui-table-xl > * > tr > :is(th, td) { @apply px-6 py-4; }
+  .ui-table-xl > thead > tr > th { @apply border-b border-line-card bg-table-head py-3 font-medium; }
+  .ui-table-xl > tbody > tr > td { @apply whitespace-nowrap text-ink; }
+  .ui-table-lines > * + tbody { @apply border-t border-line; }
+  .ui-table-lines > tbody > tr + tr { @apply border-t border-line-soft; }
+  .ui-table-pinned > * > tr > :first-child:not([colspan]) { @apply sticky left-0 z-10 border-r border-line; }
+  .ui-table-pinned > thead > tr > :first-child { @apply bg-sunken; }
+  .ui-table-xl.ui-table-pinned > thead > tr > :first-child { @apply bg-table-head; }
+  .ui-table-pinned > tbody > tr > :first-child:not([colspan]) { @apply bg-surface; }
+  .ui-table > thead > tr > .ui-sort-cell-right, .ui-sort-cell-right { @apply text-right; }
+  .ui-table > thead > tr > .ui-sort-cell-center, .ui-sort-cell-center { @apply text-center; }
+}
+
+@layer base {
+  :root { color-scheme: light; }
+  .dark { color-scheme: dark; }
+  body { @apply bg-linear-to-br from-tint-gray to-tint-blue text-ink-3 min-h-screen; overflow-x: clip; }
+}
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="ui-heading ui-heading-brand ui-heading-hero">Weekly category report</h1>
+      <p class="mt-1 text-sm text-muted">Sample numbers. Replace them with your own.</p>
+    </div>
+    <div class="ui-tray flex gap-1" role="group" aria-label="Period" id="period"></div>
+  </header>
+
+  <section class="grid grid-cols-2 gap-3 sm:grid-cols-4" id="tiles" aria-label="Key numbers"></section>
+
+  <section class="ui-card ui-card-raised overflow-hidden">
+    <h2 class="ui-heading ui-heading-card p-4">Standings</h2>
+    <div class="ui-table-box">
+      <table class="ui-table ui-table-md ui-table-head-caps ui-table-lines">
+        <thead><tr id="head"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ui-card ui-card-raised p-4">
+    <h2 class="ui-heading ui-heading-card mb-3">Points above average</h2>
+    <div class="space-y-2" id="bars"></div>
+  </section>
+
+  <p class="ui-notice ui-notice-info">A short note the reader should not miss.</p>
+
+  <div class="flex flex-wrap gap-2">
+    <button type="button" class="ui-btn ui-btn-primary ui-btn-md">Main action</button>
+    <button type="button" class="ui-btn ui-btn-outline ui-btn-md">Other action</button>
+  </div>
+</main>
+
+<script>
+{
+  const DATA = {
+    Season: [['Team Ash', 71, 12.4], ['Team Birch', 64.5, 3.1], ['Team Cedar', 58, -4.9], ['Team Dogwood', 52.5, -10.6]],
+    '7 days': [['Team Ash', 60, 2.2], ['Team Birch', 69, 9.8], ['Team Cedar', 61.5, 1.9], ['Team Dogwood', 45, -13.9]],
+  }
+  const COLUMNS = ['Team', 'Points', 'Vs average']
+  const $ = (id) => document.getElementById(id)
+  const signed = (n) => (n > 0 ? '+' : '') + n.toFixed(1)
+  const tone = (n) => (n >= 0 ? 'text-good' : 'text-bad')
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+  let period = 'Season', sort = 1, asc = false
+
+  const draw = () => {
+    const rows = [...DATA[period]].sort((a, b) => (a[sort] < b[sort] ? -1 : 1) * (asc ? 1 : -1))
+    $('period').innerHTML = Object.keys(DATA).map((p) =>
+      `<button type="button" data-period="${p}" aria-pressed="${p === period}" class="ui-toggle ui-toggle-tray ${p === period ? 'ui-on' : ''} px-3 py-1.5 text-sm font-medium">${p}</button>`).join('')
+    $('tiles').innerHTML = rows.map(([team, points, diff]) =>
+      `<div class="ui-tile"><div class="ui-tile-label">${esc(team)}</div><div class="ui-tile-value">${points}</div><div class="text-xs ${tone(diff)}">${signed(diff)}</div></div>`).join('')
+    $('head').innerHTML = COLUMNS.map((c, i) =>
+      `<th scope="col" class="ui-sort-cell ${i ? 'ui-sort-cell-right' : ''}" aria-sort="${i === sort ? (asc ? 'ascending' : 'descending') : 'none'}"><button type="button" class="ui-sort" data-sort="${i}">${c}${i === sort ? `<span aria-hidden="true">${asc ? '▲' : '▼'}</span>` : ''}</button></th>`).join('')
+    $('rows').innerHTML = rows.map(([team, points, diff]) =>
+      `<tr class="hover:bg-sunken"><td class="font-medium text-ink">${esc(team)}</td><td class="text-right tabular-nums">${points}</td><td class="text-right tabular-nums ${tone(diff)}">${signed(diff)}</td></tr>`).join('')
+    const most = Math.max(...rows.map((r) => Math.abs(r[2])))
+    $('bars').innerHTML = rows.map(([team, , diff]) =>
+      `<div class="flex items-center gap-3 text-sm"><span class="w-28 shrink-0 truncate">${esc(team)}</span><span class="h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-track"><span class="block h-full rounded-full ${diff >= 0 ? 'bg-good-solid' : 'bg-bad-solid'}" style="width:${(Math.abs(diff) / most) * 100}%"></span></span><span class="w-12 text-right tabular-nums ${tone(diff)}">${signed(diff)}</span></div>`).join('')
+  }
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-period],[data-sort]')
+    if (!button) return
+    if (button.dataset.period) period = button.dataset.period
+    else { const i = Number(button.dataset.sort); asc = i === sort ? !asc : i === 0; sort = i }
+    draw()
+  })
+  draw()
+}
+</script>
+</body>
+</html>

@@ -12,7 +12,7 @@ function TeamBadge({ src, size }: { src: string; size: number }) {
       height={size}
       loading="eager"
       decoding="async"
-      className="absolute bottom-0 right-0 rounded-full bg-white object-contain p-px ring-1 ring-white dark:bg-gray-900 dark:ring-gray-900"
+      className="absolute bottom-0 right-0 rounded-full bg-surface object-contain p-px ring-1 ring-surface"
       style={{ width: size, height: size }}
       onError={() => setFailed(true)}
     />
@@ -36,7 +36,7 @@ export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo
   const badge = teamLogo ? Math.max(14, Math.round(size * 0.44)) : 0
   return (
     <span className={`relative inline-flex shrink-0 align-middle ${className}`} style={{ width: size, height: size }} aria-hidden="true">
-      <span className={`inline-flex h-full w-full ${frameless ? '' : 'overflow-hidden rounded-full border border-gray-200 bg-gray-100 dark:border-gray-600 dark:bg-gray-700'}`}>
+      <span className={`inline-flex h-full w-full ${frameless ? '' : 'overflow-hidden rounded-full border border-line bg-sunken-2'}`}>
         {src ? (
           <img
             src={src}
@@ -48,7 +48,7 @@ export function PlayerHeadshot({ playerId, size = 28, loading = 'lazy', teamLogo
             className={`h-full w-full ${frameless ? 'object-contain' : 'object-cover object-top'}`}
             onError={() => setFailed(true)}
           />
-        ) : fallback && <span className="m-auto text-[10px] font-semibold text-slate-500 dark:text-slate-200">{fallback}</span>}
+        ) : fallback && <span className="m-auto text-3xs font-semibold text-muted">{fallback}</span>}
       </span>
       {teamLogo && <TeamBadge src={teamLogo} size={badge} />}
     </span>

@@ -1,18 +1,17 @@
 import { useSectionOpen } from '../../hooks/useSectionOpen'
+import { usePlayerGameLog } from '../../hooks/usePlayerGameLog'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { useGetAllPlayersQuery, useGetNbaPlayerGamesQuery } from '../../store/api/fantasyApi'
 import type { PlayerGameLogGame } from '../../types/api'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { ZValue, FantasyTeamTag } from '../../components/boxScores/BoxScorePanel'
-import { GameLogZ, type ZScoreSource } from '../../components/boxScores/ZScoreBreakdown'
+import { GameLogZ } from '../../components/boxScores/ZScoreBreakdown'
 import {
   COUNT_COLS,
   GAME_LOG_SORT_DEFAULT,
   SHOT_COLS,
-  averageZ,
   gameLineStats,
   logDate,
   mean,
@@ -24,11 +23,9 @@ import {
   sortGameLog,
   usageText,
   whole,
-  zByGame,
   type GameLogSortKey,
 } from '../../utils/playerGameLog'
-import { Card, DataTable, type Column, type SortState } from '../ui'
-import { seasonReferencePool } from '../../utils/playerRankings'
+import { PhoneCard, DataTable, type Column, type SortState } from '../../ui'
 
 type Row = { kind: 'avg' } | { kind: 'game'; game: PlayerGameLogGame }
 
@@ -50,27 +47,7 @@ function Result({ game }: { game: PlayerGameLogGame }) {
  */
 export default function GameLogCard({ playerId, playerName }: { playerId: string; playerName?: string }) {
   const [open, toggle] = useSectionOpen('game-log')
-  const { data, error, isLoading } = useGetNbaPlayerGamesQuery(playerId, { skip: !playerId })
-  const shown = useMemo(
-    () => (data?.games ?? []).filter((game) => game.season === data?.current_season),
-    [data],
-  )
-  // Every game's Z is measured against the season's pool, like the box score.
-  const { data: season } = useGetAllPlayersQuery({ page: 1, limit: 1200 })
-  const zs = useMemo(() => zByGame(data, season?.players), [data, season])
-  const zSource = useMemo<ZScoreSource | undefined>(() => {
-    const categories = data?.categories
-    const players = season?.players
-    if (!categories?.length || !players?.length) return undefined
-    const reverseCategories = data?.reverse_categories ?? []
-    const pool = seasonReferencePool(players, categories, new Set(reverseCategories))
-    if (pool.length === 0) return undefined
-    return { pool, categories, reverseCategories }
-  }, [data, season])
-  const name = playerName
-    ?? season?.players?.find((player) => String(player.player_id) === playerId)?.player_name
-    ?? 'Player'
-  const avgZ = averageZ(shown, zs)
+  const { data, error, isLoading, shown, zs, zSource, name, avgZ } = usePlayerGameLog(playerId, playerName)
   const [sort, setSort] = useState<SortState>(GAME_LOG_SORT_DEFAULT)
   const ordered = useMemo(
     () => sortGameLog(shown, zs, { key: sort.key as GameLogSortKey, dir: sort.dir }),
@@ -193,7 +170,7 @@ export default function GameLogCard({ playerId, playerName }: { playerId: string
   }, [shown, playerId, name, zs, avgZ, zSource])
 
   return (
-    <Card title="Game log" aria-label="Game log" fold={{ open, onToggle: toggle }}>
+    <PhoneCard title="Game log" aria-label="Game log" fold={{ open, onToggle: toggle }}>
       {data && (
         <span className="mr-meta">
           {data.current_season} · {shown.length} {shown.length === 1 ? 'game' : 'games'}
@@ -219,6 +196,6 @@ export default function GameLogCard({ playerId, playerName }: { playerId: string
           maxHeight={520}
         />
       )}
-    </Card>
+    </PhoneCard>
   )
 }

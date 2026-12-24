@@ -1,16 +1,11 @@
 import React, { useMemo } from 'react';
+import { STAT_COLUMNS } from '../utils/statColumns';
+import { StatHeads } from './StatHeads';
 import { formatStatValue, getComparisonColor, getComparisonIcon } from '../utils/tradeHelpers';
 import type { PlayerGroup } from '../utils/tradeHelpers';
 import { aggregatePlayerStats, type AggregatedStats } from '../../Trade/utils/tradeCalculations';
 import { CollapsibleTable } from '../../../components/CollapsibleTable';
-
-interface StatColumn {
-  key: keyof AggregatedStats;
-  label: string;
-  mobile: boolean;
-  isPercentage?: boolean;
-  isGamesPlayed?: boolean;
-}
+import { Table } from '../../../ui'
 
 interface TeamComparisonTableProps {
   playerGroups: PlayerGroup[];
@@ -21,18 +16,6 @@ export const TeamComparisonTable: React.FC<TeamComparisonTableProps> = ({
   playerGroups,
   viewMode,
 }) => {
-  const statColumns: StatColumn[] = [
-    { key: 'fg_percentage', label: 'FG%', mobile: false, isPercentage: true },
-    { key: 'ft_percentage', label: 'FT%', mobile: false, isPercentage: true },
-    { key: 'three_pm', label: '3PM', mobile: false },
-    { key: 'reb', label: 'REB', mobile: true },
-    { key: 'ast', label: 'AST', mobile: true },
-    { key: 'stl', label: 'STL', mobile: false },
-    { key: 'blk', label: 'BLK', mobile: false },
-    { key: 'pts', label: 'PTS', mobile: true },
-    { key: 'gp', label: 'GP', mobile: false, isGamesPlayed: true },
-  ];
-
   const aggregatedStats = useMemo(() => {
     return playerGroups.map((group) => ({
       team: group.team,
@@ -67,9 +50,9 @@ export const TeamComparisonTable: React.FC<TeamComparisonTableProps> = ({
   const getStatComparisonClass = (comparison: 'better' | 'worse' | 'neutral') => {
     switch (comparison) {
       case 'better':
-        return 'text-green-700 font-bold';
+        return 'text-success-strong font-bold';
       case 'worse':
-        return 'text-red-700 font-bold';
+        return 'text-danger-strong font-bold';
       case 'neutral':
       default:
         return 'font-bold';
@@ -109,11 +92,11 @@ export const TeamComparisonTable: React.FC<TeamComparisonTableProps> = ({
 
   if (aggregatedStats.length !== 2) {
     return (
-      <div className="border border-gray-200 rounded-lg overflow-hidden">
-        <div className="px-4 py-3 bg-gray-50">
-          <h3 className="font-medium text-gray-900">Team vs Team Comparison</h3>
+      <div className="border border-line rounded-lg overflow-hidden">
+        <div className="px-4 py-3 bg-sunken">
+          <h3 className="font-medium text-ink">Team vs Team Comparison</h3>
         </div>
-        <div className="p-4 text-center text-gray-500">
+        <div className="p-4 text-center text-muted">
           Unable to generate comparison with available data
         </div>
       </div>
@@ -129,124 +112,113 @@ export const TeamComparisonTable: React.FC<TeamComparisonTableProps> = ({
       defaultExpanded={true}
     >
       
-      <div className="overflow-auto max-h-[70vh]">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 sticky top-0 z-20">
-            <tr>
-              <th className="px-3 py-2 text-left font-medium text-gray-900 border-b">Team</th>
-              {statColumns.map((col) => (
-                <th
+      <Table head="plain" tall>
+        <thead>
+          <tr>
+            <th className="text-ink border-b">Team</th>
+            <StatHeads />
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="bg-sunken">
+            <td className="font-medium text-ink-3 border-b border-line">
+              Giving ({givingTeam.team.team_name})
+            </td>
+            {STAT_COLUMNS.map((col) => {
+              const givingValue = getStatValue(givingTeam.stats, col.key);
+              const receivingValue = getStatValue(receivingTeam.stats, col.key);
+              const comparison = getStatComparison(givingValue, receivingValue, true);
+              const comparisonClass = getStatComparisonClass(comparison);
+              
+              return (
+                <td
                   key={col.key}
-                  className={`px-3 py-2 text-center font-medium text-gray-900 border-b ${
+                  className={`text-center border-b border-line ${
                     !col.mobile ? 'hidden sm:table-cell' : ''
                   }`}
                 >
-                  {col.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="bg-slate-50">
-              <td className="px-3 py-2 font-medium text-slate-700 border-b border-gray-200">
-                Giving ({givingTeam.team.team_name})
-              </td>
-              {statColumns.map((col) => {
-                const givingValue = getStatValue(givingTeam.stats, col.key);
-                const receivingValue = getStatValue(receivingTeam.stats, col.key);
-                const comparison = getStatComparison(givingValue, receivingValue, true);
-                const comparisonClass = getStatComparisonClass(comparison);
-                
-                return (
-                  <td
-                    key={col.key}
-                    className={`px-3 py-2 text-center border-b border-gray-200 ${
-                      !col.mobile ? 'hidden sm:table-cell' : ''
-                    }`}
-                  >
-                    <span className={comparisonClass}>
-                      {formatTeamStat(givingTeam.stats, col.key, col.isPercentage || false, col.isGamesPlayed || false)}
+                  <span className={comparisonClass}>
+                    {formatTeamStat(givingTeam.stats, col.key, col.isPercentage || false, col.isGamesPlayed || false)}
+                  </span>
+                </td>
+              );
+            })}
+          </tr>
+          
+          <tr className="bg-tint-amber">
+            <td className="font-medium text-warning-strong border-b border-line">
+              Receiving ({receivingTeam.team.team_name})
+            </td>
+            {STAT_COLUMNS.map((col) => {
+              const givingValue = getStatValue(givingTeam.stats, col.key);
+              const receivingValue = getStatValue(receivingTeam.stats, col.key);
+              const comparison = getStatComparison(receivingValue, givingValue, true);
+              const comparisonClass = getStatComparisonClass(comparison);
+              
+              return (
+                <td
+                  key={col.key}
+                  className={`text-center border-b border-line ${
+                    !col.mobile ? 'hidden sm:table-cell' : ''
+                  }`}
+                >
+                  <span className={comparisonClass}>
+                    {formatTeamStat(receivingTeam.stats, col.key, col.isPercentage || false, col.isGamesPlayed || false)}
+                  </span>
+                </td>
+              );
+            })}
+          </tr>
+          
+          <tr className="bg-tint-blue">
+            <td className="font-medium text-accent-hover border-b border-line">
+              Net Impact
+            </td>
+            {STAT_COLUMNS.map((col) => {
+              const difference = calculateDifference(receivingTeam.stats, givingTeam.stats, col.key);
+              const color = getComparisonColor(difference);
+              const icon = getComparisonIcon(difference);
+              
+              return (
+                <td
+                  key={col.key}
+                  className={`text-center border-b border-line ${color} ${
+                    !col.mobile ? 'hidden sm:table-cell' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-center space-x-1">
+                    <span>{icon}</span>
+                    <span className="font-bold">
+                      {difference > 0 ? '+' : ''}
+                      {col.isGamesPlayed || false
+                        ? Math.round(difference).toString()
+                        : col.isPercentage || false 
+                          ? difference.toFixed(4) + '%'
+                          : viewMode === 'averages' 
+                            ? difference.toFixed(4) 
+                            : Math.round(difference).toString()
+                      }
                     </span>
-                  </td>
-                );
-              })}
-            </tr>
-            
-            <tr className="bg-amber-50">
-              <td className="px-3 py-2 font-medium text-amber-700 border-b border-gray-200">
-                Receiving ({receivingTeam.team.team_name})
-              </td>
-              {statColumns.map((col) => {
-                const givingValue = getStatValue(givingTeam.stats, col.key);
-                const receivingValue = getStatValue(receivingTeam.stats, col.key);
-                const comparison = getStatComparison(receivingValue, givingValue, true);
-                const comparisonClass = getStatComparisonClass(comparison);
-                
-                return (
-                  <td
-                    key={col.key}
-                    className={`px-3 py-2 text-center border-b border-gray-200 ${
-                      !col.mobile ? 'hidden sm:table-cell' : ''
-                    }`}
-                  >
-                    <span className={comparisonClass}>
-                      {formatTeamStat(receivingTeam.stats, col.key, col.isPercentage || false, col.isGamesPlayed || false)}
-                    </span>
-                  </td>
-                );
-              })}
-            </tr>
-            
-            <tr className="bg-blue-50">
-              <td className="px-3 py-2 font-medium text-blue-700 border-b border-gray-200">
-                Net Impact
-              </td>
-              {statColumns.map((col) => {
-                const difference = calculateDifference(receivingTeam.stats, givingTeam.stats, col.key);
-                const color = getComparisonColor(difference);
-                const icon = getComparisonIcon(difference);
-                
-                return (
-                  <td
-                    key={col.key}
-                    className={`px-3 py-2 text-center border-b border-gray-200 ${color} ${
-                      !col.mobile ? 'hidden sm:table-cell' : ''
-                    }`}
-                  >
-                    <div className="flex items-center justify-center space-x-1">
-                      <span>{icon}</span>
-                      <span className="font-bold">
-                        {difference > 0 ? '+' : ''}
-                        {col.isGamesPlayed || false
-                          ? Math.round(difference).toString()
-                          : col.isPercentage || false 
-                            ? difference.toFixed(4) + '%'
-                            : viewMode === 'averages' 
-                              ? difference.toFixed(4) 
-                              : Math.round(difference).toString()
-                        }
-                      </span>
-                    </div>
-                  </td>
-                );
-              })}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                  </div>
+                </td>
+              );
+            })}
+          </tr>
+        </tbody>
+      </Table>
       
-      <div className="p-4 bg-gray-50 border-t">
-        <div className="flex justify-center space-x-6 text-xs text-gray-600">
+      <div className="p-4 bg-sunken border-t">
+        <div className="flex justify-center space-x-6 text-xs text-ink-4">
           <div className="flex items-center space-x-1">
-            <span className="text-green-600">↗️</span>
+            <span className="text-success">↗️</span>
             <span>Positive Impact</span>
           </div>
           <div className="flex items-center space-x-1">
-            <span className="text-gray-600">→</span>
+            <span className="text-ink-4">→</span>
             <span>Neutral Impact</span>
           </div>
           <div className="flex items-center space-x-1">
-            <span className="text-red-600">↘️</span>
+            <span className="text-danger">↘️</span>
             <span>Negative Impact</span>
           </div>
         </div>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import SlateDatePicker from '../../../components/boxScores/SlateDatePicker'
 import { teamFilterLabel, toggleHiddenTeam, type NightTeamRef } from '../../../components/fantasyNight/fantasyNight'
-import { BottomSheet, useSheetHistory } from '../../ui'
+import { BottomSheet, useSheetHistory, Checkbox } from '../../../ui'
 import '../../nba/nba.css'
 import './fantasyNight.css'
 
@@ -68,7 +68,7 @@ function TeamSheet({ options, hidden, onChange, myTeamId }: { options: NightTeam
         <div role="group" aria-label="Fantasy teams">
           {options.map(option => (
             <label key={option.key} className="mr-opt mr-fn-check">
-              <input type="checkbox" checked={!hidden.includes(option.key)} onChange={() => onChange(toggleHiddenTeam(hidden, option.key))} />
+              <Checkbox checked={!hidden.includes(option.key)} onChange={() => onChange(toggleHiddenTeam(hidden, option.key))} />
               <span className="mr-fn-check-name">{option.name}</span>
               {myTeamId != null && option.teamId === myTeamId && <span className="mr-fn-mine">My Team</span>}
             </label>
@@ -94,7 +94,7 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
     <div className="mr-root mr-nba mr-fn" data-testid="mobile-fantasy-night">
       <div className="mr-nba-head">
         <div className="mr-fn-titlerow">
-          <h1 className="mr-nba-title">Fantasy Night</h1>
+          <h1 className="mr-page-title mr-gradient-text">Fantasy Night</h1>
           {share}
         </div>
         <p className="mr-nba-lede">

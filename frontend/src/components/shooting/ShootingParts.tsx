@@ -9,20 +9,20 @@ import { BASELINE_OPTIONS } from '../../utils/trendsShared'
 import { RangeStrip } from './RangeStrip'
 import { usePeriod } from './period'
 import { NORMAL_SIGMA, SAME_SHOTS, ZONES, fgSplitSummary, fmtPct, pctOf, signed, threesSummary, verdict, vsLeague } from './format'
+import { Toggle } from '../../ui'
 
-const TILE_BOX = 'rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5'
-const MUTED = 'text-gray-500 dark:text-gray-400'
-const FAINT = 'text-gray-400 dark:text-gray-500'
+const TILE_BOX = 'rounded-lg border border-line bg-sunken px-3 py-2.5'
+const MUTED = 'text-muted'
+const FAINT = 'text-faint'
 
 /** The board's two Baseline choices (2 = prior 2 seasons, 1 = last season only). */
 export function BaselineSwitch({ value, onChange }: { value: number; onChange: (n: number) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className={MUTED}>Baseline</span>
-      <div className="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs">
+      <div className="flex rounded-lg border border-line-strong overflow-hidden text-xs">
         {BASELINE_OPTIONS.map(([n, label, help]) => (
-          <button key={n} type="button" onClick={() => onChange(n)} aria-pressed={value === n} title={help}
-            className={`px-2.5 py-1 ${value === n ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`}>{label}</button>
+          <Toggle on={value === n} key={n} onClick={() => onChange(n)} title={help} className="px-2.5 py-1">{label}</Toggle>
         ))}
       </div>
     </div>
@@ -43,15 +43,15 @@ export function BreakdownTile({ line, baselineSeasons, className = TILE_BOX }: {
   return (
     <div className={className}>
       <div className="flex items-center justify-between gap-2">
-        <span className={`text-[11px] font-semibold uppercase tracking-wide ${MUTED}`}>{line.stat}</span>
+        <span className={`text-2xs font-semibold uppercase tracking-wide ${MUTED}`}>{line.stat}</span>
         {judged && (
-          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${outside ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900' : 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
+          <span className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${outside ? 'bg-inverse text-on-inverse' : 'bg-track text-ink-4'}`}>
             {verdict(sigma)}
           </span>
         )}
       </div>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-2 tabular-nums">
-        <span className="text-2xl font-bold text-gray-900 dark:text-gray-100">{season == null ? '–' : `${season.toFixed(1)}%`}</span>
+        <span className="text-2xl font-bold text-ink">{season == null ? '–' : `${season.toFixed(1)}%`}</span>
         {base != null ? (
           <span className={`inline-flex items-center gap-1 text-sm ${MUTED}`}>
             baseline {base.toFixed(1)}%
@@ -66,35 +66,35 @@ export function BreakdownTile({ line, baselineSeasons, className = TILE_BOX }: {
       {judged ? (
         <>
           <RangeStrip className="mt-2 h-5" min={lo} max={hi} bandLo={b.normal_low!} bandHi={b.normal_high!} baseline={base} value={season} outside={outside} />
-          <div className={`mt-0.5 flex justify-between text-[10px] tabular-nums ${FAINT}`}>
+          <div className={`mt-0.5 flex justify-between text-3xs tabular-nums ${FAINT}`}>
             <span>{lo}%</span>
             <span>{line.made}/{line.attempts} · {signed(sigma, 1)}σ</span>
             <span>{hi}%</span>
           </div>
         </>
       ) : (
-        <div className={`mt-2 text-[10px] tabular-nums ${FAINT}`}>{line.made}/{line.attempts}</div>
+        <div className={`mt-2 text-3xs tabular-nums ${FAINT}`}>{line.made}/{line.attempts}</div>
       )}
       {judged && !b.enough && (
-        <div className={`mt-1 text-[10px] ${FAINT}`}>Baseline from few earlier shots ({b.attempts}); read it loosely.</div>
+        <div className={`mt-1 text-3xs ${FAINT}`}>Baseline from few earlier shots ({b.attempts}); read it loosely.</div>
       )}
     </div>
   )
 }
 
-function SummaryChip({ label, value, valueClassName = 'text-gray-900 dark:text-gray-100', note, small, tip, className = 'rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2' }: {
+function SummaryChip({ label, value, valueClassName = 'text-ink', note, small, tip, className = 'rounded-lg border border-line px-3 py-2' }: {
   label: string; value: string; valueClassName?: string; note?: string; small: string; tip: string; className?: string
 }) {
   return (
     <div className={className}>
-      <div className={`inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide ${MUTED}`}>
+      <div className={`inline-flex items-center gap-1 text-2xs font-semibold uppercase tracking-wide ${MUTED}`}>
         {label}<InfoTip title={label} body={tip} />
       </div>
       <div className="tabular-nums">
         <span className={`text-lg font-bold ${valueClassName}`}>{value}</span>
-        {note && <span className="ml-2 text-xs font-semibold text-gray-700 dark:text-gray-200">{note}</span>}
+        {note && <span className="ml-2 text-xs font-semibold text-ink-3">{note}</span>}
       </div>
-      <div className={`text-[11px] tabular-nums ${MUTED}`}>{small}</div>
+      <div className={`text-2xs tabular-nums ${MUTED}`}>{small}</div>
     </div>
   )
 }
@@ -117,7 +117,7 @@ export function QualitySummary({ layer, chipClassName }: { layer: ShotLayer; chi
       {sm != null && (
         <SummaryChip className={chipClassName} label="Makes vs the league"
           value={vsLeague(sm)}
-          valueClassName={Math.abs(sm) < 0.05 ? undefined : sm > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}
+          valueClassName={Math.abs(sm) < 0.05 ? undefined : sm > 0 ? 'text-good' : 'text-danger'}
           note={smSigma != null ? `${smSigma >= NORMAL_SIGMA ? '▲ ' : smSigma <= -NORMAL_SIGMA ? '▼ ' : ''}${signed(smSigma, 1)}σ` : ''}
           small={`on the same shots, eFG% points${last?.shot_making != null ? ` · last season ${vsLeague(last.shot_making).toLowerCase()}` : ''}`}
           tip={`His eFG% minus the league's on shots like his: how many more or fewer he makes than the league would on the same shots, in eFG% points. ${EFG_DEF} σ: the same luck test as the tiles (inside ±${NORMAL_SIGMA} is normal).`} />
@@ -146,21 +146,21 @@ export function FgChangeSplit({ layer, headingClassName }: { layer: ShotLayer; h
         <span className={`font-normal ${MUTED}`}>({signed(total, 1)})</span>
         <InfoTip title="Shot choice vs shot making" body={`Shot choice: his FG% if he had made each area's shots at last season's rate, with his mix of areas (rim, mid-range, threes) ${period.when}, minus last season's FG%. Shot making: the rest of the change, i.e. how many went in from the same areas. The two add up to the change. Areas from ESPN play-by-play, totals from our box scores (${layer.seasons[0]} vs ${period.key}).`} />
       </h3>
-      <p className="mb-2 text-xs text-gray-700 dark:text-gray-200">{fgSplitSummary(mix, rest)}</p>
-      <div className={`mb-1 text-right text-[10px] uppercase tracking-wide ${FAINT}`}>FG% points</div>
+      <p className="mb-2 text-xs text-ink-3">{fgSplitSummary(mix, rest)}</p>
+      <div className={`mb-1 text-right text-3xs uppercase tracking-wide ${FAINT}`}>FG% points</div>
       <div className="space-y-2">
         {parts.map(([label, sub, v]) => (
           <div key={label} className="grid grid-cols-[8.5rem_minmax(0,1fr)_3rem] items-center gap-2 text-xs">
             <span>
-              <span className="block font-medium text-gray-700 dark:text-gray-200">{label}</span>
-              <span className={`block text-[10px] ${FAINT}`}>{sub}</span>
+              <span className="block font-medium text-ink-3">{label}</span>
+              <span className={`block text-3xs ${FAINT}`}>{sub}</span>
             </span>
-            <div className="relative h-3 rounded-full bg-gray-100 dark:bg-gray-800" aria-hidden="true">
-              <div className="absolute inset-y-0 left-1/2 w-px bg-gray-400 dark:bg-gray-500" />
-              <div className={`absolute inset-y-0 rounded-full ${v < 0 ? 'bg-red-500/80' : 'bg-emerald-500/80'}`}
+            <div className="relative h-3 rounded-full bg-sunken-2" aria-hidden="true">
+              <div className="absolute inset-y-0 left-1/2 w-px bg-mark" />
+              <div className={`absolute inset-y-0 rounded-full ${v < 0 ? 'bg-danger-solid/80' : 'bg-good-solid/80'}`}
                 style={v < 0 ? { right: '50%', width: `${(Math.abs(v) / scale) * 50}%` } : { left: '50%', width: `${(v / scale) * 50}%` }} />
             </div>
-            <span className="text-right tabular-nums font-semibold text-gray-900 dark:text-gray-100" aria-label={`${label}: ${signed(v, 1)} FG% points`}>{signed(v, 1)}</span>
+            <span className="text-right tabular-nums font-semibold text-ink" aria-label={`${label}: ${signed(v, 1)} FG% points`}>{signed(v, 1)}</span>
           </div>
         ))}
       </div>
@@ -171,9 +171,9 @@ export function FgChangeSplit({ layer, headingClassName }: { layer: ShotLayer; h
 /** Two-side legend: grey = last season, blue = this season (or the time frame). */
 export function SeasonKey({ seasons, extra }: { seasons: string[]; extra?: string }) {
   return (
-    <div className={`flex flex-wrap gap-x-4 gap-y-1 text-[11px] mb-1 ${MUTED}`}>
-      <span><i className="mr-1.5 inline-block h-2 w-3 rounded-sm bg-gray-300 dark:bg-gray-600 align-[0px]" />{seasons[0]}</span>
-      <span><i className="mr-1.5 inline-block h-2 w-3 rounded-sm bg-blue-500 align-[0px]" />{seasons[1]}</span>
+    <div className={`flex flex-wrap gap-x-4 gap-y-1 text-2xs mb-1 ${MUTED}`}>
+      <span><i className="mr-1.5 inline-block h-2 w-3 rounded-sm bg-track-3 align-[0px]" />{seasons[0]}</span>
+      <span><i className="mr-1.5 inline-block h-2 w-3 rounded-sm bg-accent-bright align-[0px]" />{seasons[1]}</span>
       {extra && <span className="ml-auto">{extra}</span>}
     </div>
   )
@@ -185,9 +185,9 @@ const LEAGUE_TIP = 'The league’s FG% in this area this season (ESPN play-by-pl
 
 /** Column names for the area list. */
 function ZoneHeader() {
-  const h = `text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap ${FAINT}`
+  const h = `text-3xs font-semibold uppercase tracking-wide whitespace-nowrap ${FAINT}`
   return (
-    <div className={`${ZONE_GRID} px-1 pb-1 border-b border-gray-200 dark:border-gray-700`}>
+    <div className={`${ZONE_GRID} px-1 pb-1 border-b border-line`}>
       <span />
       {/* the long name only where the list has the card's full width (beside the chart from xl up) */}
       <span className={h}><span className="sm:hidden xl:inline">Share</span><span className="hidden sm:inline xl:hidden">Share of shots</span></span>
@@ -204,23 +204,23 @@ const FEW = 10 // this season's attempts under this: the type's FG% is drawn fad
 /** One shot type inside the open area: share of the area's shots, FG%, league, made/att, a game. */
 function TypeRow({ t, areaAtt, games }: { t: ShotTypeLine; areaAtt: number[]; games: number[] }) {
   return (
-    <div className={`${ZONE_GRID} gap-y-0.5 px-1 py-1 border-t border-blue-100/70 dark:border-blue-900/40 first:border-t-0`}>
-      <span className="row-span-2 pl-2 text-[11px] font-medium text-gray-600 dark:text-gray-300">{t.kind}</span>
+    <div className={`${ZONE_GRID} gap-y-0.5 px-1 py-1 border-t border-line-blue/40 first:border-t-0`}>
+      <span className="row-span-2 pl-2 text-2xs font-medium text-ink-4">{t.kind}</span>
       {([0, 1] as const).map(i => {
         const now = i === 1
         const few = now && t.attempts[1] < FEW
-        const num = now ? `font-semibold ${few ? FAINT : 'text-gray-900 dark:text-gray-100'}` : FAINT
+        const num = now ? `font-semibold ${few ? FAINT : 'text-ink'}` : FAINT
         const share = areaAtt[i] ? (t.attempts[i] / areaAtt[i]) * 100 : 0
         return (
           <Fragment key={i}>
             <span className="flex items-center gap-2 min-w-0">
-              <span className={`block h-1.5 shrink-0 rounded-sm ${now ? 'bg-blue-400' : 'bg-gray-300 dark:bg-gray-600'}`} style={{ width: `${Math.max(1.5, share * 0.7)}%` }} />
-              <span className={`text-[10px] tabular-nums ${now ? 'text-gray-600 dark:text-gray-300' : FAINT}`}>{share.toFixed(0)}%</span>
+              <span className={`block h-1.5 shrink-0 rounded-sm ${now ? 'bg-focus/75' : 'bg-track-3'}`} style={{ width: `${Math.max(1.5, share * 0.7)}%` }} />
+              <span className={`text-3xs tabular-nums ${now ? 'text-ink-4' : FAINT}`}>{share.toFixed(0)}%</span>
             </span>
-            <span className={`text-right text-[11px] tabular-nums ${num}`} title={few ? `Only ${t.attempts[1]} shots` : undefined}>{fmtPct(pctOf(t.made[i], t.attempts[i]))}</span>
-            <span className={`text-right text-[11px] tabular-nums ${FAINT}`}>{now ? fmtPct(t.league_pct) : ''}</span>
-            <span className={`text-right text-[11px] tabular-nums ${num}`}>{t.made[i]}/{t.attempts[i]}</span>
-            <span className={`text-right text-[11px] tabular-nums hidden sm:block ${num}`}>{games[i] ? (t.made[i] / games[i]).toFixed(1) : '–'}</span>
+            <span className={`text-right text-2xs tabular-nums ${num}`} title={few ? `Only ${t.attempts[1]} shots` : undefined}>{fmtPct(pctOf(t.made[i], t.attempts[i]))}</span>
+            <span className={`text-right text-2xs tabular-nums ${FAINT}`}>{now ? fmtPct(t.league_pct) : ''}</span>
+            <span className={`text-right text-2xs tabular-nums ${num}`}>{t.made[i]}/{t.attempts[i]}</span>
+            <span className={`text-right text-2xs tabular-nums hidden sm:block ${num}`}>{games[i] ? (t.made[i] / games[i]).toFixed(1) : '–'}</span>
           </Fragment>
         )
       })}
@@ -240,16 +240,16 @@ function ZoneRow({ z, total, maxShare, games, on, onPick }: {
   const d = fg[0] != null && fg[1] != null ? fg[1] - fg[0] : null
   const line = (i: 0 | 1) => {
     const now = i === 1
-    const num = now ? 'text-gray-900 dark:text-gray-100 font-semibold' : FAINT
+    const num = now ? 'text-ink font-semibold' : FAINT
     return (
       <Fragment key={i}>
         <span className="flex items-center gap-2 min-w-0">
-          <span className={`block h-2 rounded-sm ${now ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`} style={{ width: `${(share[i] / maxShare) * 100}%` }} />
-          <span className={`text-[10px] tabular-nums ${now ? 'text-gray-600 dark:text-gray-300' : FAINT}`}>{share[i].toFixed(1)}%</span>
+          <span className={`block h-2 rounded-sm ${now ? 'bg-accent-bright' : 'bg-track-3'}`} style={{ width: `${(share[i] / maxShare) * 100}%` }} />
+          <span className={`text-3xs tabular-nums ${now ? 'text-ink-4' : FAINT}`}>{share[i].toFixed(1)}%</span>
         </span>
         <span className={`text-right text-xs tabular-nums whitespace-nowrap ${num}`}>
           {fmtPct(fg[i])}
-          {now && d != null && <span className={`ml-0.5 text-[10px] ${d >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{d >= 0 ? '▲' : '▼'}</span>}
+          {now && d != null && <span className={`ml-0.5 text-3xs ${d >= 0 ? 'text-good' : 'text-danger'}`}>{d >= 0 ? '▲' : '▼'}</span>}
         </span>
         <span className={`text-right text-xs tabular-nums ${MUTED}`}>{now ? fmtPct(z.league_pct) : ''}</span>
         <span className={`text-right text-xs tabular-nums ${num}`}>{z.made[i]}/{z.attempts[i]}</span>
@@ -260,28 +260,28 @@ function ZoneRow({ z, total, maxShare, games, on, onPick }: {
   return (
     <>
       <button type="button" onClick={onPick} aria-expanded={on} aria-controls={`zone-types-${z.key}`}
-        className={`${ZONE_GRID} w-full gap-y-0.5 py-1.5 px-1 text-left rounded-md border-b border-gray-100 dark:border-gray-800 ${
-          on ? 'bg-blue-50 dark:bg-blue-900/25 ring-1 ring-blue-300 dark:ring-blue-700' : 'hover:bg-gray-50 dark:hover:bg-gray-800/60'}`}
+        className={`${ZONE_GRID} w-full gap-y-0.5 py-1.5 px-1 text-left rounded-md border-b border-line-soft ${
+          on ? 'bg-tint-blue ring-1 ring-line-blue-strong' : 'hover:bg-sunken'}`}
         aria-label={`${meta.name}: share of shots ${share[0].toFixed(1)}% then ${share[1].toFixed(1)}%, FG% ${fmtPct(fg[0])} then ${fmtPct(fg[1])}, league ${fmtPct(z.league_pct)}, made ${z.made[0]} of ${z.attempts[0]} then ${z.made[1]} of ${z.attempts[1]}. Shot types, and highlight on the shot chart`}>
         <span className="row-span-2 text-xs">
-          <span className={`flex items-center gap-1 font-semibold ${on ? 'text-blue-700 dark:text-blue-300' : 'text-gray-700 dark:text-gray-200'}`}>
+          <span className={`flex items-center gap-1 font-semibold ${on ? 'text-link-strong' : 'text-ink-3'}`}>
             <svg viewBox="0 0 8 10" aria-hidden="true" className={`h-2.5 w-2 shrink-0 transition-transform ${on ? 'rotate-90' : ''}`}><path d="M1 1 L6 5 L1 9" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
             {meta.name}
           </span>
-          {meta.sub && <span className={`block pl-3 text-[10px] ${FAINT}`}>{meta.sub}</span>}
+          {meta.sub && <span className={`block pl-3 text-3xs ${FAINT}`}>{meta.sub}</span>}
         </span>
         {line(0)}
         {line(1)}
       </button>
       {on && (
-        <div id={`zone-types-${z.key}`} className="mb-1 rounded-b-md bg-blue-50/60 dark:bg-blue-900/15 pb-1">
+        <div id={`zone-types-${z.key}`} className="mb-1 rounded-b-md bg-selected pb-1">
           <div className={`${ZONE_GRID} px-1 pt-1.5 pb-0.5`}>
-            <span className={`col-span-2 pl-2 text-[10px] font-semibold uppercase tracking-wide ${FAINT}`}>Shot types<span className="hidden sm:inline"> · share of this area</span></span>
+            <span className={`col-span-2 pl-2 text-3xs font-semibold uppercase tracking-wide ${FAINT}`}>Shot types<span className="hidden sm:inline"> · share of this area</span></span>
           </div>
           {z.types.length
             ? z.types.map(t => <TypeRow key={t.kind} t={t} areaAtt={z.attempts} games={games} />)
-            : <p className={`px-3 py-1 text-[11px] ${FAINT}`}>No shots here.</p>}
-          <p className={`px-3 pt-1 text-[10px] ${FAINT}`}>From ESPN's play descriptions. League: the league on that type in this area. Faded: under {FEW} shots {period.when}.</p>
+            : <p className={`px-3 py-1 text-2xs ${FAINT}`}>No shots here.</p>}
+          <p className={`px-3 pt-1 text-3xs ${FAINT}`}>From ESPN's play descriptions. League: the league on that type in this area. Faded: under {FEW} shots {period.when}.</p>
         </div>
       )}
     </>
@@ -317,19 +317,19 @@ function ThreeTypeRow({ t, games }: { t: ShotTypeLine; games: number }) {
   const d = last != null && now != null ? now - last : null
   const gap = now != null && t.league_pct != null ? now - t.league_pct : null
   return (
-    <div className={`${THREES_GRID} py-1.5 border-b border-gray-100 dark:border-gray-800`}
+    <div className={`${THREES_GRID} py-1.5 border-b border-line-soft`}
       aria-label={`${t.kind}: ${fmtPct(last)}% last season, ${fmtPct(now)}% ${period.when}, league ${fmtPct(t.league_pct)}%`}>
       <div className="min-w-0 text-xs">
-        <div className="font-semibold text-gray-700 dark:text-gray-200">{t.kind}</div>
-        <div className={`text-[10px] tabular-nums ${FAINT}`}>{games ? (t.attempts[1] / games).toFixed(1) : '–'} a game · {t.made[1]}/{t.attempts[1]}</div>
+        <div className="font-semibold text-ink-3">{t.kind}</div>
+        <div className={`text-3xs tabular-nums ${FAINT}`}>{games ? (t.attempts[1] / games).toFixed(1) : '–'} a game · {t.made[1]}/{t.attempts[1]}</div>
       </div>
       <span className={`text-right text-xs tabular-nums ${FAINT}`}>{last == null ? '–' : `${last.toFixed(1)}%`}</span>
-      <span className={`text-right text-xs font-semibold tabular-nums ${few ? FAINT : 'text-gray-900 dark:text-gray-100'}`} title={few ? `Only ${t.attempts[1]} shots` : undefined}>
+      <span className={`text-right text-xs font-semibold tabular-nums ${few ? FAINT : 'text-ink'}`} title={few ? `Only ${t.attempts[1]} shots` : undefined}>
         {now == null ? '–' : `${now.toFixed(1)}%`}
-        {d != null && Math.abs(d) >= 0.05 && <span className={`ml-0.5 text-[9px] ${d < 0 ? 'text-red-500' : 'text-emerald-500'}`} aria-hidden="true">{d < 0 ? '▼' : '▲'}</span>}
+        {d != null && Math.abs(d) >= 0.05 && <span className={`ml-0.5 text-4xs ${d < 0 ? 'text-danger' : 'text-good'}`} aria-hidden="true">{d < 0 ? '▼' : '▲'}</span>}
       </span>
       <span className={`text-right text-xs tabular-nums ${FAINT}`}>{fmtPct(t.league_pct)}</span>
-      <span className={`text-right text-xs font-semibold tabular-nums ${gap == null || Math.abs(gap) < 0.05 ? MUTED : gap < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+      <span className={`text-right text-xs font-semibold tabular-nums ${gap == null || Math.abs(gap) < 0.05 ? MUTED : gap < 0 ? 'text-danger' : 'text-good'}`}>
         {gap == null ? '–' : vsLeague(gap)}
       </span>
     </div>
@@ -341,15 +341,15 @@ export function ThreesByType({ layer, headingClassName }: { layer: ShotLayer; he
   const period = usePeriod()
   if (!layer.threes.some(t => t.attempts[0] + t.attempts[1] > 0)) return null
   const line = threesSummary(layer.threes)
-  const h = `text-[10px] font-semibold uppercase tracking-wide text-right ${FAINT}`
+  const h = `text-3xs font-semibold uppercase tracking-wide text-right ${FAINT}`
   return (
     <div>
       <h3 className={`${headingClassName} inline-flex items-center gap-1`}>
         Threes by type
         <InfoTip title="Threes by type" body={`His 3P% on each kind of three, last season and ${period.when}, and the league's this season. From ESPN's play descriptions: pull-up, step-back, fade or turnaround = off the dribble; the rest = catch-and-shoot. Not NBA tracking data, but close to it when checked.`} />
       </h3>
-      {line && <p className="mb-2 text-xs text-gray-700 dark:text-gray-200">{line}</p>}
-      <div className={`${THREES_GRID} pb-1 border-b border-gray-200 dark:border-gray-700`}>
+      {line && <p className="mb-2 text-xs text-ink-3">{line}</p>}
+      <div className={`${THREES_GRID} pb-1 border-b border-line`}>
         <span />
         <span className={h}>{layer.seasons[0]}</span>
         <span className={h}>{period.season ? layer.seasons[1] : 'Now'}</span>

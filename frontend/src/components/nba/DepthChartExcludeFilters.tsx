@@ -4,7 +4,7 @@ import {
 } from '../../hooks/useNbaDepthChart'
 import type { DepthChartPosition } from '../../types/api'
 import { countInjuryHiddenPlayers } from '../../utils/depthChartHiddenCount'
-import { ChipRow, FilterGroup } from '../../mobile/ui'
+import { ChipRow, FilterGroup } from '../../ui'
 import './depthChartExclude.css'
 
 type DepthChartFilterState = Pick<

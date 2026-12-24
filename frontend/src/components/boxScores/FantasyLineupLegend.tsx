@@ -7,8 +7,8 @@ const ITEMS: FantasyLineupState[] = ['started', 'bench', 'ir']
  */
 export default function FantasyLineupLegend({ className = '' }: { className?: string }) {
   return (
-    <p className={`text-xs leading-relaxed text-gray-500 dark:text-gray-400 ${className}`}>
-      <span className="font-medium text-gray-600 dark:text-gray-300">Fantasy lineup</span>
+    <p className={`text-xs leading-relaxed text-muted ${className}`}>
+      <span className="font-medium text-ink-4">Fantasy lineup</span>
       {' '}
       <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 align-middle">
         {ITEMS.map(state => (

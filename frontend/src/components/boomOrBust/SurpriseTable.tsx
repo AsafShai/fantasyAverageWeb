@@ -4,6 +4,7 @@ import { toListHeadshotUrl } from '../../utils/adp';
 import { nameCellWrapClass, wrapFriendlyName } from '../../utils/wrapName';
 import { driverColumns } from '../share/boomOrBustMessage';
 import { markClass } from './marks';
+import { LINEUP_DOT } from '../../ui/tones'
 
 function fmtScore(score: number): string {
   const s = Math.abs(score).toFixed(1);
@@ -12,11 +13,11 @@ function fmtScore(score: number): string {
 
 /** "57%" with the makes over attempts beneath it, as the Projections table shows shooting. */
 function ShootingCell({ made, att, mark }: { made: number; att: number; mark?: string }) {
-  if (!(att > 0)) return <span className="text-gray-400">—</span>;
+  if (!(att > 0)) return <span className="text-faint">—</span>;
   return (
     <span className={`tabular-nums${mark ? ` ${mark}` : ''}`}>
       {Math.round((made / att) * 100)}%
-      <span className={`inline-flex flex-col items-center leading-[0.9] text-xs align-middle ml-1 ${mark?.includes('text-white') ? 'text-white/85' : 'text-gray-500 dark:text-gray-400'}`}>
+      <span className={`inline-flex flex-col items-center leading-[0.9] text-xs align-middle ml-1 ${mark?.includes('text-white') ? 'text-white/85' : 'text-muted'}`}>
         <span className="border-b border-current px-0.5">{made}</span>
         <span>{att}</span>
       </span>
@@ -32,10 +33,10 @@ const STAT_COLS: [keyof SurpriseRow, string][] = [
 function FantasyBullet({ row }: { row: SurpriseRow }) {
   if (row.fantasy_team === undefined) return null;
   if (row.fantasy_team === null) {
-    return <span className="text-gray-400 dark:text-gray-500 max-sm:basis-full"><span className="max-sm:hidden">· </span>FA</span>;
+    return <span className="text-faint max-sm:basis-full"><span className="max-sm:hidden">· </span>FA</span>;
   }
   const state = row.started === null ? null : row.started ? 'started' : row.lineup_slot === 'IR' ? 'IR' : 'bench';
-  const dot = state === 'started' ? 'bg-emerald-500' : state === 'IR' ? 'bg-amber-400' : 'bg-gray-400';
+  const dot = LINEUP_DOT[state === 'IR' ? 'ir' : state ?? 'bench'];
   // The team's full name, capped so a long one ("Amihai's Awesome Team 🏆")
   // ends in "…" instead of widening the player column (and the share image);
   // the whole name is on hover. On a phone the team (with its dot) always
@@ -67,7 +68,7 @@ function PlayerCell({ row, eager = false, share = false }: { row: SurpriseRow; e
   const src = toListHeadshotUrl(`https://a.espncdn.com/i/headshots/nba/players/full/${row.player_id}.png`);
   return (
     <div className="flex items-center gap-2 min-w-0 w-full">
-      <div className={`shrink-0 w-8 h-8 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 ${share ? '' : 'hidden sm:block'}`}>
+      <div className={`shrink-0 w-8 h-8 rounded-full overflow-hidden bg-track border border-line ${share ? '' : 'hidden sm:block'}`}>
         {src ? (
           <>
             <img
@@ -94,7 +95,7 @@ function PlayerCell({ row, eager = false, share = false }: { row: SurpriseRow; e
         <div className={share ? 'truncate' : ''}>
           <PlayerNameLink name={share ? row.player_name : wrapFriendlyName(row.player_name)} playerId={row.player_id} />
         </div>
-        <div className={`mt-0.5 flex items-center gap-x-1 gap-y-0.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400 ${share ? 'whitespace-nowrap' : 'flex-wrap sm:flex-nowrap sm:whitespace-nowrap'}`}>
+        <div className={`mt-0.5 flex items-center gap-x-1 gap-y-0.5 text-2xs font-semibold text-muted ${share ? 'whitespace-nowrap' : 'flex-wrap sm:flex-nowrap sm:whitespace-nowrap'}`}>
           <span>{row.team_abbr}</span>
           <FantasyBullet row={row} />
         </div>
@@ -119,14 +120,14 @@ export function SurpriseTable({
 }: { rows: SurpriseRow[]; kind: 'good' | 'bad'; share?: boolean; startRank?: number; showDate?: boolean }) {
   const eager = share;
   if (rows.length === 0) {
-    return <p className="px-4 py-6 text-sm text-gray-500 dark:text-gray-400">{showDate ? 'Nobody crossed the bar in this period.' : 'Nobody crossed the bar tonight.'}</p>;
+    return <p className="px-4 py-6 text-sm text-muted">{showDate ? 'Nobody crossed the bar in this period.' : 'Nobody crossed the bar tonight.'}</p>;
   }
-  const barColor = kind === 'good' ? 'bg-blue-500' : 'bg-red-500';
+  const barColor = kind === 'good' ? 'bg-accent-bright' : 'bg-danger-solid';
   // The stats that made the night, marked in the row in their own colour:
   // green above the player's norm, red below, whichever table this is, and
   // deeper the further the stat sits from his norm (see markClass).
-  const th = 'px-2 py-2 text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap';
-  const td = 'px-2 py-2 whitespace-nowrap text-gray-700 dark:text-gray-300 text-center';
+  const th = 'px-2 py-2 text-xs font-medium text-muted uppercase tracking-wider whitespace-nowrap';
+  const td = 'px-2 py-2 whitespace-nowrap text-ink-3 text-center';
   // Pinned columns. From `sm` up the rank cell (exactly 2.25rem, rem so it
   // scales with the OS font) and the player cell pin side by side; on a phone
   // only the player cell pins, at the left edge, and the rank scrolls away. The
@@ -135,16 +136,16 @@ export function SurpriseTable({
   const stickyRank = share ? '' : 'sm:sticky sm:left-0 sm:z-10 w-9 min-w-[2.25rem] max-w-[2.25rem]';
   const stickyPlayer = share
     ? ''
-    : 'sticky left-0 z-10 sm:left-9 shadow-[inset_-1px_0_0_rgb(229_231_235)] dark:shadow-[inset_-1px_0_0_rgb(55_65_81)]';
-  const stickyHead = share ? '' : 'bg-gray-50 dark:bg-gray-800';
-  const stickyCell = share ? '' : 'bg-white dark:bg-gray-900 group-hover:bg-gray-50 dark:group-hover:bg-gray-800';
+    : 'sticky left-0 z-10 sm:left-9 shadow-[inset_-1px_0_0_var(--ui-line)]';
+  const stickyHead = share ? '' : 'bg-sunken';
+  const stickyCell = share ? '' : 'bg-surface group-hover:bg-surface';
   return (
     // Each table scrolls on its own: overscroll-x-contain stops a fast swipe
     // past its edge from spilling into the page (or the browser's back
     // gesture), and the rank + player columns stay pinned while the stats scroll.
     <div className={share ? 'overflow-visible' : 'overflow-auto max-h-[70vh] overscroll-x-contain'}>
       <table className="min-w-full text-sm">
-        <thead className={`bg-gray-50 dark:bg-gray-800 ${share ? '' : 'sticky top-0 z-20'}`}>
+        <thead className={`bg-sunken ${share ? '' : 'sticky top-0 z-20'}`}>
           <tr>
             <th className={`${th} text-right ${stickyRank} ${stickyHead}`}>#</th>
             <th className={`${th} text-left ${stickyPlayer} ${stickyHead}`}>Player</th>
@@ -157,7 +158,7 @@ export function SurpriseTable({
             <th className={`${th} text-left`}>Score</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+        <tbody className="divide-y divide-line">
           {rows.map((row, i) => {
             const drivers = driverColumns(row);
             const markOf = (col: string) => {
@@ -166,8 +167,8 @@ export function SurpriseTable({
             };
             return (
             // One player can have two rows over a period (two big nights): the key is the player-night.
-            <tr key={`${row.player_id}-${row.game_date}`} className="group hover:bg-gray-50 dark:hover:bg-gray-800">
-              <td className={`${td} text-right text-gray-400 dark:text-gray-500 ${stickyRank} ${stickyCell}`}>{startRank + i}</td>
+            <tr key={`${row.player_id}-${row.game_date}`} className="group hover:bg-sunken">
+              <td className={`${td} text-right text-faint ${stickyRank} ${stickyCell}`}>{startRank + i}</td>
               <td className={`px-1.5 py-2 sm:px-2 ${share ? 'min-w-[12rem]' : `sm:min-w-[12rem] ${nameCellWrapClass(row.player_name)}`} ${stickyPlayer} ${stickyCell}`}>
                 <PlayerCell row={row} eager={eager} share={share} />
               </td>
@@ -183,13 +184,13 @@ export function SurpriseTable({
               <td className={td}><ShootingCell made={row.ftm} att={row.fta} mark={markOf('ft')} /></td>
               <td className="px-2 py-2 whitespace-nowrap">
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold tabular-nums text-gray-900 dark:text-gray-100 w-10">{fmtScore(row.score)}</span>
-                  <div className="w-16 h-1.5 rounded bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                  <span className="font-semibold tabular-nums text-ink w-10">{fmtScore(row.score)}</span>
+                  <div className="w-16 h-1.5 rounded bg-track overflow-hidden">
                     <div className={`h-full ${barColor}`} style={{ width: `${Math.min(Math.abs(row.score) / 4, 1) * 100}%` }} />
                   </div>
                   {!row.has_estimate && (
                     <span
-                      className="text-[10px] uppercase tracking-wide text-gray-400"
+                      className="text-3xs uppercase tracking-wide text-faint"
                       title="No model estimate yet (fewer than 10 career games, or new to the model) — scored on his own history only"
                     >
                       history only

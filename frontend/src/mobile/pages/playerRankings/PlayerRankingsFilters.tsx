@@ -2,7 +2,7 @@ import type { Team } from '../../../types/api'
 import { FantasyTeamFilterChips } from '../../../components/playerRankings/FantasyTeamFilterChips'
 import { NbaTeamFilter } from '../../../components/playerRankings/NbaTeamFilter'
 import { LIMITS, POSITIONS, type RankingsFilters } from './filters'
-import { Chip, ChipRow, FilterGroup, FiltersSheet, PositionFilter } from '../../ui'
+import { Chip, ChipRow, FilterGroup, FiltersSheet, PositionFilter } from '../../../ui'
 
 interface Props {
   open: boolean

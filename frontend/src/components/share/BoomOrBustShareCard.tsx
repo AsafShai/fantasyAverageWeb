@@ -1,6 +1,8 @@
 import type { SurpriseRow } from '../../types/api'
 import { SurpriseTable } from '../boomOrBust/SurpriseTable'
 import type { ShareCardTheme } from './ShareCard'
+import { Heading } from '../../ui'
+import { BANNER } from '../../ui/tones'
 
 interface BoomOrBustShareCardProps extends ShareCardTheme {
   /** Top right of the header: "last night", "last 7 days", "Oct 15 – Oct 21". */
@@ -28,12 +30,12 @@ const Section = ({ title, rows, kind, rule, showDate }: { title: string; rows: S
   const shown = rows.slice(0, SHARE_ROWS)
   const count = rows.length > SHARE_ROWS ? `top ${SHARE_ROWS} of ${rows.length}` : `${rows.length}`
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-      <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white whitespace-nowrap">
-          {title} <span className="text-sm font-normal text-gray-500 dark:text-gray-400 whitespace-nowrap">({count})</span>
-        </h2>
-        <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{rule}</span>
+    <div className="bg-surface rounded-xl border border-line overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line">
+        <Heading size="card" className="font-semibold whitespace-nowrap">
+          {title} <span className="text-sm font-normal text-muted whitespace-nowrap">({count})</span>
+        </Heading>
+        <span className="text-xs text-muted whitespace-nowrap">{rule}</span>
       </div>
       <SurpriseTable rows={shown} kind={kind} share showDate={showDate} />
     </div>
@@ -51,21 +53,21 @@ const Section = ({ title, rows, kind, rule, showDate }: { title: string; rows: S
  */
 export const BoomOrBustShareCard = ({ kicker, subtitle, booms, busts, rules, showDate = false }: BoomOrBustShareCardProps) => (
   <div
-    className="overflow-hidden rounded-2xl bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 font-sans"
+    className="overflow-hidden rounded-2xl bg-sunken text-ink font-sans"
     style={{ minWidth: CARD_WIDTH, width: 'max-content' }}
   >
-    <div className="bg-gradient-to-r from-blue-600 via-blue-700 to-violet-700 px-5 py-4 text-white">
+    <div className={`${BANNER.boom} px-5 py-4`}>
       <div className="flex items-center justify-between text-xs font-semibold opacity-90 whitespace-nowrap">
         <span className="whitespace-nowrap">🏀 Fantasy League</span>
         <span className="whitespace-nowrap">{kicker}</span>
       </div>
       <div className="mt-1 text-2xl font-extrabold tracking-tight whitespace-nowrap">💥 Boom or Bust</div>
-      <div className="mt-0.5 text-sm text-blue-100 whitespace-nowrap">{subtitle}</div>
+      <div className="mt-0.5 text-sm text-on-accent-soft whitespace-nowrap">{subtitle}</div>
     </div>
     <div className="space-y-4 p-4">
       <Section title="💥 Booms" rows={booms} kind="good" rule={rules.good} showDate={showDate} />
       <Section title="💩 Busts" rows={busts} kind="bad" rule={rules.bad} showDate={showDate} />
-      <p className="px-1 text-xs text-gray-500 dark:text-gray-400">
+      <p className="px-1 text-xs text-muted">
         Score = how unexpected the night was against the player's own history and what the model expected for his minutes.
         Green = above his norm, red = below; deeper colour, bigger gap.
       </p>

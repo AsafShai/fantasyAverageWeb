@@ -5,7 +5,7 @@ export function MyTeamMark({ teamId }: { teamId: number | null | undefined }) {
   const { isMyTeam } = useMyTeam()
   if (!isMyTeam(teamId)) return null
   return (
-    <span className="ml-1.5 inline-flex shrink-0 items-center rounded-full bg-blue-600 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-white">
+    <span className="ml-1.5 inline-flex shrink-0 items-center rounded-full bg-accent px-1.5 py-0.5 align-middle text-3xs font-semibold uppercase tracking-wide text-white">
       My Team
     </span>
   )

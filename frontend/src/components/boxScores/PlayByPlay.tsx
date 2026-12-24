@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import type { BoxPlay, GameBoxScore } from '../../types/boxScore'
+import { Toggle } from '../../ui'
 
 type PlayFilter = 'all' | 'scoring' | 'mine'
 
@@ -51,7 +52,7 @@ function highlightNames(text: string, names: string[]): ReactNode {
       <mark
         key={index}
         data-testid="pbp-mine-name"
-        className="rounded bg-blue-100 px-0.5 font-semibold text-blue-800 dark:bg-blue-900/60 dark:text-blue-200"
+        className="rounded bg-chip-blue px-0.5 font-semibold text-on-chip-blue"
       >
         {part}
       </mark>
@@ -102,20 +103,20 @@ export function PlayByPlay({ game, mineIds }: { game: GameBoxScore; mineIds?: Re
   if (plays.length === 0) return null
 
   return (
-    <section className="mt-5 border-t border-gray-100 pt-4 dark:border-gray-800">
+    <section className="mt-5 border-t border-line-soft pt-4">
       <button
         type="button"
         onClick={() => setOpen(current => !current)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+        className="flex w-full items-center gap-2 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">Play-by-play</span>
-        <span className="text-[11px] text-gray-400">{fullGame ? 'Full game' : periodName(period)} · newest first</span>
+        <span className="text-sm font-semibold text-ink">Play-by-play</span>
+        <span className="text-2xs text-faint">{fullGame ? 'Full game' : periodName(period)} · newest first</span>
         <svg
           viewBox="0 0 20 20"
           fill="currentColor"
           aria-hidden="true"
-          className={`ml-auto h-4 w-4 shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`ml-auto h-4 w-4 shrink-0 text-faint transition-transform ${open ? 'rotate-180' : ''}`}
         >
           <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clipRule="evenodd" />
         </svg>
@@ -128,52 +129,41 @@ export function PlayByPlay({ game, mineIds }: { game: GameBoxScore; mineIds?: Re
               {[...periods, FULL_GAME].map(item => {
                 const selected = item === period
                 return (
-                  <button
+                  <Toggle look="pill" on={selected}
                     key={item}
-                    type="button"
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setChosenPeriod(item)}
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
-                      selected
-                        ? 'bg-gray-900 !text-white dark:bg-gray-100 dark:!text-gray-900'
-                        : 'bg-gray-100 !text-gray-600 hover:bg-gray-200 hover:!text-gray-800 dark:bg-gray-800 dark:!text-gray-300 dark:hover:bg-gray-700'
-                    }`}
+                    className={selected ? 'bg-inverse text-on-inverse shadow-none' : 'bg-sunken-2'}
                   >
                     {tabLabel(item)}
-                  </button>
+                  </Toggle>
                 )
               })}
             </div>
-            <div role="group" aria-label="Which plays" className="inline-flex rounded-full bg-gray-100 p-0.5 dark:bg-gray-800">
+            <div role="group" aria-label="Which plays" className="inline-flex rounded-full bg-sunken-2 p-0.5">
               {filters.map(([id, label]) => {
                 const selected = activeFilter === id
                 return (
-                  <button
+                  <Toggle look="tray" on={selected}
                     key={id}
-                    type="button"
-                    aria-pressed={selected}
                     onClick={() => setFilter(id)}
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${
-                      selected
-                        ? 'bg-white !text-gray-900 shadow-sm dark:bg-gray-900 dark:!text-gray-100'
-                        : '!text-gray-500 dark:!text-gray-400'
-                    }`}
+                    className="rounded-full px-2.5 py-1 text-xs font-semibold"
                   >
                     {label}
-                  </button>
+                  </Toggle>
                 )
               })}
             </div>
           </div>
 
           {shown.length === 0 ? (
-            <p className="px-1 py-6 text-center text-xs text-gray-400">
+            <p className="px-1 py-6 text-center text-xs text-faint">
               {activeFilter === 'mine' ? `None of your players in a play ${fullGame ? 'this game' : 'this quarter'}.` : `No baskets ${fullGame ? 'this game' : 'this quarter'}.`}
             </p>
           ) : (
-            <div key={`${period}-${activeFilter}`} className="mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-gray-100 dark:border-gray-800">
-              <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-gray-100 bg-white/95 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95">
+            <div key={`${period}-${activeFilter}`} className="mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-line-soft">
+              <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-line-soft bg-overlay px-2 py-1 text-3xs font-semibold uppercase tracking-wide text-faint backdrop-blur">
                 <span className="w-11 shrink-0 text-right">Time</span>
                 <span className="min-w-0 flex-1">Play</span>
                 <span className="w-8 shrink-0 text-center">{game.away.abbreviation}</span>
@@ -195,7 +185,7 @@ export function PlayByPlay({ game, mineIds }: { game: GameBoxScore; mineIds?: Re
 function PlayRow({ play, game, mineNames, showPeriod }: { play: BoxPlay; game: GameBoxScore; mineNames: string[]; showPeriod: boolean }) {
   if (play.kind === 'period') {
     return (
-      <li className="border-t border-gray-100 px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-gray-400 dark:border-gray-800">
+      <li className="border-t border-line-soft px-3 py-2 text-center text-2xs font-semibold uppercase tracking-wide text-faint">
         {play.text}
       </li>
     )
@@ -209,29 +199,29 @@ function PlayRow({ play, game, mineNames, showPeriod }: { play: BoxPlay; game: G
 
   return (
     <li
-      className={`flex items-start gap-2 border-t border-gray-100 px-2 py-1.5 dark:border-gray-800 ${
-        play.scoring ? 'bg-emerald-50/80 dark:bg-emerald-950/30' : ''
+      className={`flex items-start gap-2 border-t border-line-soft px-2 py-1.5 ${
+        play.scoring ? 'bg-chip-emerald/40' : ''
       }`}
       style={color ? { boxShadow: `inset 3px 0 0 ${color}` } : undefined}
     >
-      <span className="w-11 shrink-0 pt-0.5 text-right text-[11px] tabular-nums text-gray-400">
+      <span className="w-11 shrink-0 pt-0.5 text-right text-2xs tabular-nums text-faint">
         {play.clock}
         {showPeriod && play.period > 0 && (
-          <span className="block text-[9px] font-semibold uppercase leading-tight text-gray-400/80">{periodName(play.period)}</span>
+          <span className="block text-4xs font-semibold uppercase leading-tight text-faint/80">{periodName(play.period)}</span>
         )}
       </span>
-      <p className={`min-w-0 flex-1 text-xs leading-snug ${quiet ? 'text-gray-400' : 'text-gray-800 dark:text-gray-100'}`}>
+      <p className={`min-w-0 flex-1 text-xs leading-snug ${quiet ? 'text-faint' : 'text-ink-2'}`}>
         {play.points > 0 && (
-          <span className="mr-1.5 inline-block rounded bg-emerald-600 px-1 py-px text-[10px] font-bold tabular-nums text-white">
+          <span className="mr-1.5 inline-block rounded bg-good px-1 py-px text-3xs font-bold tabular-nums text-surface">
             +{play.points}
           </span>
         )}
         {highlightNames(play.text, mineNames)}
       </p>
-      <span className={`w-8 shrink-0 pt-0.5 text-center text-xs tabular-nums ${awayScored ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-400'}`}>
+      <span className={`w-8 shrink-0 pt-0.5 text-center text-xs tabular-nums ${awayScored ? 'font-bold text-ink' : 'text-faint'}`}>
         {play.away_score}
       </span>
-      <span className={`w-8 shrink-0 pt-0.5 text-center text-xs tabular-nums ${homeScored ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-400'}`}>
+      <span className={`w-8 shrink-0 pt-0.5 text-center text-xs tabular-nums ${homeScored ? 'font-bold text-ink' : 'text-faint'}`}>
         {play.home_score}
       </span>
     </li>

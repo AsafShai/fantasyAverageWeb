@@ -521,7 +521,7 @@ describe('BoxScores', () => {
     expect(nameCell).toHaveTextContent('G')
     expect(within(table).getByRole('link', { name: 'Austin Reaves' }).parentElement?.previousElementSibling).toHaveTextContent('15')
     expect(nameCell).not.toHaveTextContent('Started')
-    expect(nameCell).toHaveClass('bg-white')
+    expect(nameCell).toHaveClass('bg-surface')
     const photoCell = nameCell?.previousElementSibling
     expect(photoCell).not.toHaveClass('sticky')
     expect(photoCell?.querySelector('img')).toBeTruthy()
@@ -535,7 +535,7 @@ describe('BoxScores', () => {
     const longName = within(table).getByRole('link', { name: 'Giannis Antetokounmpo' })
     expect(longName.parentElement).toHaveClass('max-w-[38vw]', 'whitespace-normal', 'sm:whitespace-nowrap')
     expect(longName.closest('th')).not.toHaveTextContent('Started')
-    expect(longName.closest('th')).toHaveClass('bg-white')
+    expect(longName.closest('th')).toHaveClass('bg-surface')
     expect(within(table).getByRole('link', { name: 'Austin Reaves' }).parentElement).toHaveClass('whitespace-nowrap')
     expect(within(table).getByRole('link', { name: 'Austin Reaves' }).parentElement).not.toHaveClass('max-w-[38vw]')
     expect(within(table).getByText('Fouled out')).toBeInTheDocument()
@@ -837,11 +837,11 @@ describe('BoxScores', () => {
     expect(screen.queryByRole('button', { name: /2 from your team/ })).not.toBeInTheDocument()
     await user.click(card)
     const table = await screen.findByRole('table', { name: /box score/ })
-    expect(within(table).getByRole('link', { name: 'Austin Reaves' }).closest('tr')).toHaveClass('bg-blue-50')
-    expect(screen.getAllByText("Sit Out (Coach's Decision)").some(item => item.parentElement?.classList.contains('bg-blue-100'))).toBe(true)
+    expect(within(table).getByRole('link', { name: 'Austin Reaves' }).closest('tr')).toHaveClass('bg-tint-blue')
+    expect(screen.getAllByText("Sit Out (Coach's Decision)").some(item => item.parentElement?.classList.contains('bg-chip-blue'))).toBe(true)
     await user.click(screen.getByRole('button', { name: 'No spoilers' }))
     const hidden = await screen.findAllByRole('link', { name: 'Austin Reaves' })
-    expect(hidden.map(link => link.closest('li')).find(item => item?.classList.contains('bg-blue-50'))).toBeTruthy()
+    expect(hidden.map(link => link.closest('li')).find(item => item?.classList.contains('bg-tint-blue'))).toBeTruthy()
   })
 
   it('hides finished lines in My players while No spoilers is on', async () => {

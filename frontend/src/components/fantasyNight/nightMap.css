@@ -5,12 +5,11 @@
 /* The site's own tokens (mobile/tokens.css), light and dark, for the controls and the chart. */
 .nm-card.nm-card {
   --nm-line: var(--mr-border); --nm-soft: var(--mr-sunken); --nm-card: var(--mr-card); --nm-ink: var(--mr-text); --nm-ink2: var(--mr-muted);
-  --nm-pick: var(--mr-primary-2); --nm-link: var(--mr-primary); --nm-good: #047857; --nm-bad: #b91c1c;
+  --nm-pick: var(--mr-primary-2); --nm-link: var(--mr-primary); --nm-good: var(--ui-good-strong); --nm-bad: var(--ui-danger);
   --ink: var(--mr-text); --muted: var(--mr-muted); --grid: var(--mr-border); --label-halo: var(--mr-card);
-  --nm-mark: #2563eb; --nm-started: #4ade80; --nm-bench: #d1d5db;
+  --nm-mark: var(--ui-accent); --nm-started: var(--ui-success-solid); --nm-bench: var(--tone-bench);
   background: var(--mr-card); border-color: var(--mr-border);
 }
-.dark .nm-card.nm-card { --nm-good: #34d399; --nm-bad: #f87171; --nm-mark: #3b82f6; --nm-bench: #e5e7eb; }
 .nm-mark-label { position: absolute; top: 0; left: 12px; display: flex; align-items: center; gap: 7px; height: 100%; color: var(--nm-ink2); font-size: 13px; font-weight: 500; pointer-events: none; }
 .nm-mark-label i { width: 16px; height: 5px; border-radius: 3px; background: var(--nm-mark); }
 .nm-mark-field { padding-inline-start: 100px; }
@@ -31,7 +30,7 @@
 .nm-stats-next { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 40px; height: 46px; color: var(--nm-ink); cursor: pointer; }
 
 .nm-field { height: 44px; width: 100%; min-width: 0; border: 1px solid var(--nm-line); border-radius: var(--mr-radius-ctl); background: transparent; color: var(--nm-ink); font-size: 16px; font-weight: 500; transition: border-color .15s; }
-.nm-field:hover:not(:disabled) { border-color: #9ca3af; }
+.nm-field:hover:not(:disabled) { border-color: var(--ui-mark); }
 .nm-field:disabled { background: var(--nm-soft); color: var(--nm-ink2); opacity: .7; cursor: not-allowed; }
 .nm-field::placeholder { color: var(--nm-ink2); opacity: 1; }
 /* The browser's clear and list buttons would cut the placeholder on a phone. */
@@ -75,7 +74,7 @@
 .nm-link { border-radius: 8px; color: var(--nm-link); font-weight: 600; white-space: nowrap; cursor: pointer; }
 .nm-link:hover { text-decoration: underline; }
 .nm-main { min-height: 44px; padding: 0 20px; border-radius: var(--mr-radius-ctl); background: var(--nm-pick); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .15s; }
-.nm-main:hover { background: #1d4ed8; }
+.nm-main:hover { background: var(--ui-accent-hover); }
 .nm-stat:focus-visible, .nm-field:focus-visible, .nm-link:focus-visible, .nm-main:focus-visible { outline: 2px solid var(--nm-link); outline-offset: 2px; }
 
 @media (max-width: 359px) { .nm-card .nm-values.mr-fit .mr-seg-btn { padding: 0 8px; } }
@@ -130,7 +129,7 @@
 .nm-strip .sm-chart.nm-zoomed { touch-action: none; cursor: grab; }
 .nm-strip .sm-chart.nm-zoomed.nm-dragging { cursor: grabbing; }
 .nm-strip .sm-chart circle { cursor: pointer; }
-.nm-strip .sm-tip { min-width: 190px; max-width: calc(100% - 16px); padding: 10px 14px 12px; border: 1px solid var(--nm-line); border-radius: 12px; background: var(--nm-card); color: var(--nm-ink); font-size: 13px; line-height: 1.55; box-shadow: 0 12px 28px -8px rgb(17 24 39 / .35); }
+.nm-strip .sm-tip { min-width: 190px; max-width: calc(100% - 16px); padding: 10px 14px 12px; border: 1px solid var(--nm-line); border-radius: 12px; background: var(--nm-card); color: var(--nm-ink); font-size: 13px; line-height: 1.55; box-shadow: 0 12px 28px -8px rgb(0 0 0 / .35); }
 .nm-tip-head { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 6px; border-bottom: 1px solid var(--nm-line); }
 .nm-tip-head img { width: 62px; height: 45px; margin-left: -6px; }
 .nm-tip-head > div { padding-bottom: 4px; }

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { BottomSheet } from '../../mobile/ui/BottomSheet'
+import { BottomSheet } from '../../ui/BottomSheet'
 import { useMobileRedesign } from '../../mobile/flag'
 import { CATEGORY_LABELS, type CategoryZBreakdown, type ScoreExplanation } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
@@ -8,6 +8,8 @@ import { explainGameLine } from './slateValues'
 import { signedZ } from './linesOfTheNightFormat'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import type { Player } from '../../types/api'
+import { ZBar } from '../ZBar'
+import { Popover, useClickAway } from '../../ui'
 
 const HOVER_OPEN_MS = 180
 const HOVER_CLOSE_MS = 120
@@ -19,9 +21,9 @@ export interface ZScoreSource {
 }
 
 function zTone(z: number): string {
-  if (z >= 0.5) return 'text-emerald-600 dark:text-emerald-400'
-  if (z <= -0.5) return 'text-rose-600 dark:text-rose-400'
-  return 'text-gray-700 dark:text-gray-200'
+  if (z >= 0.5) return 'text-good'
+  if (z <= -0.5) return 'text-bad'
+  return 'text-ink-3'
 }
 
 function countText(n: number): string {
@@ -34,9 +36,9 @@ function pctText(n: number): string {
 }
 
 function tileWash(z: number): string {
-  if (z >= 0.5) return 'bg-emerald-50 dark:bg-emerald-950/40'
-  if (z <= -0.5) return 'bg-rose-50 dark:bg-rose-950/40'
-  return 'bg-gray-50 dark:bg-gray-700/50'
+  if (z >= 0.5) return 'bg-tint-emerald'
+  if (z <= -0.5) return 'bg-tint-rose'
+  return 'bg-sunken'
 }
 
 function tileStat(line: CategoryZBreakdown): { posted: string; league: string } {
@@ -63,34 +65,25 @@ export function ZBreakdownBody({ explanation, live, columns, weights }: {
   const scale = Math.max(1.5, ...rows.map(line => Math.abs(line.z)))
   return (
     <div>
-      <p className="text-[11px] leading-snug text-gray-500 dark:text-gray-400">
+      <p className="text-2xs leading-snug text-muted">
         {live ? 'So far tonight' : 'This game'} vs the league average · {weighted ? 'Night Z averages the weighted scores' : 'equal weights'}
       </p>
       <ul className={`mt-2 grid gap-1.5 ${columns === 4 ? 'grid-cols-4' : 'grid-cols-2'}`}>
         {rows.map(line => {
           const detail = tileStat(line)
-          const reach = Math.min(50, (Math.abs(line.z) / scale) * 50)
           const label = CATEGORY_LABELS[line.category] ?? line.category
           const weight = weights?.[line.category] ?? 1
           return (
             <li key={line.category} className={`min-w-0 rounded-lg px-2 py-1.5 ${tileWash(line.z)}`}>
               <div className="flex items-baseline justify-between gap-1">
-                <span className="text-[11px] font-semibold text-gray-700 dark:text-gray-200">{label}</span>
-                <span className={`text-[11px] font-semibold tabular-nums ${zTone(line.z)}`}>{signedZ(line.z)}</span>
+                <span className="text-2xs font-semibold text-ink-3">{label}</span>
+                <span className={`text-2xs font-semibold tabular-nums ${zTone(line.z)}`}>{signedZ(line.z)}</span>
               </div>
-              <p className="mt-0.5 truncate text-xs font-medium tabular-nums text-gray-900 dark:text-gray-100">{detail.posted}</p>
-              <p className="truncate text-[11px] leading-tight text-gray-400" title="League average. A z of 0 matches this.">{detail.league}</p>
-              <span className="relative mt-1 block h-1 overflow-hidden rounded-full bg-gray-200/80 dark:bg-gray-600/80" aria-hidden="true">
-                <span
-                  className={`absolute top-0 h-full rounded-full ${line.z >= 0 ? 'bg-emerald-500' : 'bg-rose-500'}`}
-                  style={line.z >= 0
-                    ? { left: '50%', width: `${reach}%` }
-                    : { right: '50%', width: `${reach}%` }}
-                />
-                <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-gray-400/80 dark:bg-gray-300/70" />
-              </span>
+              <p className="mt-0.5 truncate text-xs font-medium tabular-nums text-ink">{detail.posted}</p>
+              <p className="truncate text-2xs leading-tight text-faint" title="League average. A z of 0 matches this.">{detail.league}</p>
+              <ZBar z={line.z} scale={scale} />
               {weight !== 1 && (
-                <p className="mt-1 text-[10px] leading-tight text-gray-500 dark:text-gray-400">
+                <p className="mt-1 text-3xs leading-tight text-muted">
                   {weight === 0 ? 'Punted · counts as 0' : `×${weight.toFixed(1)} → ${signedZ(line.z * weight)} weighted Z`}
                 </p>
               )}
@@ -115,7 +108,7 @@ function BreakdownHeading({ name, playerId, z, displayZ, nameId, heading = false
     <div className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
         <PlayerHeadshot playerId={playerId} size={32} loading="eager" />
-        <Name id={nameId} className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{name}</Name>
+        <Name id={nameId} className="min-w-0 truncate text-sm font-semibold text-ink">{name}</Name>
       </div>
       <p className={`shrink-0 text-base font-semibold tabular-nums ${zTone(z)}`}>{displayZ}</p>
     </div>
@@ -130,7 +123,7 @@ export function GameLogZ({ z, name, playerId, stats, source }: {
   stats?: Record<string, number> | null
   source?: ZScoreSource
 }) {
-  if (z == null || !stats || !source) return <span className="text-gray-400">—</span>
+  if (z == null || !stats || !source) return <span className="text-faint">—</span>
   return <ZScoreButton z={z} name={name} playerId={playerId} stats={stats} source={source} />
 }
 
@@ -201,27 +194,11 @@ export function BreakdownButton({ title, ariaLabel, className, children, heading
     if (open && !previewOnHover) popoverRef.current?.focus({ preventScroll: true })
   }, [open, previewOnHover])
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      if (!previewOnHover) buttonRef.current?.focus({ preventScroll: true })
-      setPinned(false)
-      setOpen(false)
-    }
-    const onPointer = (event: globalThis.MouseEvent) => {
-      const target = event.target as Node
-      if (buttonRef.current?.contains(target) || popoverRef.current?.contains(target)) return
-      setPinned(false)
-      setOpen(false)
-    }
-    document.addEventListener('keydown', onKey)
-    document.addEventListener('mousedown', onPointer)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.removeEventListener('mousedown', onPointer)
-    }
-  }, [open, previewOnHover])
+  useClickAway([buttonRef, popoverRef], how => {
+    if (how === 'escape' && !previewOnHover) buttonRef.current?.focus({ preventScroll: true })
+    setPinned(false)
+    setOpen(false)
+  }, { open })
 
   const showSoon = () => {
     if (!canHover() || pinned) return
@@ -275,18 +252,17 @@ export function BreakdownButton({ title, ariaLabel, className, children, heading
         </BottomSheet>
       )}
       {!mobile && open && content && createPortal(
-        <div
+        <Popover
           ref={popoverRef}
-          role="dialog"
           aria-labelledby={titleId}
           tabIndex={previewOnHover ? undefined : -1}
           onPointerEnter={() => { if (closeTimer.current) clearTimeout(closeTimer.current) }}
           onPointerLeave={hideSoon}
-          className="fixed z-50 max-h-[calc(100dvh-1rem)] w-[34rem] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-gray-200 bg-white p-2.5 text-left shadow-xl dark:border-gray-700 dark:bg-gray-800"
+          className="fixed z-50 max-h-[calc(100dvh-1rem)] w-[34rem] max-w-[calc(100vw-1rem)] overflow-y-auto p-2.5"
         >
           <div className="mb-1">{heading({ nameId: titleId })}</div>
           {content}
-        </div>,
+        </Popover>,
         document.body,
       )}
     </>
@@ -323,7 +299,7 @@ export function PlayerZBreakdownButton({ z, name, playerId, live = false, explan
     <BreakdownButton
       title={name}
       ariaLabel={`${name} z-score ${displayZ}, show breakdown`}
-      className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-gray-300 underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 ${zTone(z)}`}
+      className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-line-strong underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${zTone(z)}`}
       sheetOnPhone={sheetOnPhone}
       heading={props => <BreakdownHeading name={name} playerId={playerId} z={z} displayZ={displayZ} {...props} />}
       body={mobile => <ZBreakdownBody explanation={explanation} live={live} columns={mobile ? 2 : 4} weights={weights} />}

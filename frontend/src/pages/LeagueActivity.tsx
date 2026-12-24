@@ -17,6 +17,7 @@ import PendingTradesTab from '../components/activity/PendingTradesTab'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileActivity from '../mobile/activity/MobileActivity'
 import MobileActivityFeed from '../mobile/activity/MobileActivityFeed'
+import { Heading } from '../ui'
 
 const TABS = ['activity', 'trades', 'pending', 'tree', 'pickups'] as const
 type Tab = (typeof TABS)[number]
@@ -92,13 +93,13 @@ export default function LeagueActivity() {
       {url.tab === 'activity' && (mobileRedesign ? <MobileActivityFeed activity={data} /> : <ActivityFeed activity={data} />)}
       {url.tab === 'trades' && (
         <>
-          <nav aria-label="Trades views" className="inline-flex max-w-full items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-900">
+          <nav aria-label="Trades views" className="inline-flex max-w-full items-center gap-1 rounded-lg border border-line-card bg-tray p-1">
             {TRADE_VIEWS.map(view => (
               <Link key={view} to={tradeViewLink(view)} aria-current={url.view === view ? 'page' : undefined}
-                className={`flex min-h-9 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 ${
+                className={`flex min-h-9 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-link ${
                   url.view === view
-                    ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-700 dark:text-blue-200'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    ? 'bg-surface text-link-strong shadow-sm'
+                    : 'text-ink-4 hover:text-ink'
                 }`}
               >
                 {TRADE_VIEW_LABEL[view]}
@@ -154,13 +155,13 @@ export default function LeagueActivity() {
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 sm:px-6 lg:px-8">
       <div>
-        <h1 className="text-xl font-bold text-gray-900 sm:text-2xl dark:text-gray-50">League Activity</h1>
-        <p className="mt-1 max-w-prose text-sm text-gray-600 dark:text-gray-300">
+        <Heading as="h1" className="sm:text-2xl">League Activity</Heading>
+        <p className="mt-1 max-w-prose text-sm text-ink-4">
           Follow roster moves, pending trades, and how completed deals worked out.
         </p>
       </div>
 
-      <div role="tablist" aria-label="League activity views" className="-mx-4 flex gap-0.5 overflow-x-auto sm:gap-1 border-b border-gray-200 px-4 sm:mx-0 sm:px-0 dark:border-gray-700">
+      <div role="tablist" aria-label="League activity views" className="-mx-4 flex gap-0.5 overflow-x-auto sm:gap-1 border-b border-line px-4 sm:mx-0 sm:px-0">
         {TABS.map(t => (
           <button
             key={t}
@@ -172,14 +173,14 @@ export default function LeagueActivity() {
             onClick={() => setUrl({ tab: t })}
             className={`-mb-px shrink-0 border-b-2 px-2 py-2.5 sm:px-3 text-sm font-medium whitespace-nowrap ${
               url.tab === t
-                ? 'border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-300'
-                : 'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
+                ? 'border-link text-link-strong'
+                : 'border-transparent text-ink-4 hover:text-ink'
             }`}
           >
             <span className="sm:hidden">{TAB_SHORT[t]}</span>
             <span className="hidden sm:inline">{TAB_LABEL[t]}</span>
             {t === 'pending' && pendingCount > 0 && (
-              <span aria-hidden="true" className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 tabular-nums dark:bg-amber-950 dark:text-amber-300">
+              <span aria-hidden="true" className="ml-1.5 rounded-full bg-chip-amber px-1.5 py-0.5 text-2xs font-semibold text-on-chip-amber tabular-nums">
                 {pendingCount}
               </span>
             )}

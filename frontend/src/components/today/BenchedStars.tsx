@@ -3,7 +3,7 @@ import { useMyTeam } from '../../context/MyTeamContext'
 import { useBenchedStars } from '../../hooks/useBenchedStars'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import { useMobileRedesign } from '../../mobile/flag'
-import { Card, InjuryMark } from '../../mobile/ui'
+import { PhoneCard, InjuryMark, Card, Heading } from '../../ui'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import { starsByTeam, type BenchedStar, type BenchedTeam, type BenchPeriod } from '../../utils/benchedStars'
 import { injuryBadgeTitle } from '../../utils/injuryBadges'
@@ -91,15 +91,15 @@ export default function BenchedStars() {
   )
 
   if (mobile) {
-    return <Card className="bs" aria-label="Benched stars" title={title} fold={{ open, onToggle: toggle }}>{body}</Card>
+    return <PhoneCard className="bs" aria-label="Benched stars" title={title} fold={{ open, onToggle: toggle }}>{body}</PhoneCard>
   }
   return (
-    <section className="bs min-w-0 rounded-lg bg-white p-4 shadow dark:bg-gray-800" aria-label="Benched stars">
-      <h2 className="text-base font-bold text-gray-900 sm:text-lg dark:text-gray-50">
+    <Card as="section" look="soft" className="bs min-w-0 p-4" aria-label="Benched stars">
+      <Heading size="base" className="sm:text-lg">
         <FoldTitle open={open} onToggle={toggle}>{title}</FoldTitle>
-      </h2>
+      </Heading>
       {open && body}
-    </section>
+    </Card>
   )
 }
 

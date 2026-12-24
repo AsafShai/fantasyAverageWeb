@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ComponentProps } from 'react'
 import type { CustomDateRange, Player, Team, TimePeriod } from '../../../types/api'
 import { useGetTeamDetailQuery } from '../../../store/api/fantasyApi'
 import type { PlayerValueLookup } from '../utils/playerValues'
@@ -55,60 +55,33 @@ export function ExtraTeamColumn({
     const base = withoutNoData(data?.players)
     return rosterWithPending(base, pendingIncoming)
   }, [data?.players, pendingIncoming])
-  const ranks = periodRanks ?? data?.category_ranks
   const resolved = useMemo(
     () => selectedPlayers
       .map(selected => roster.players.find(player => player.player_id != null && player.player_id === selected.player_id) ?? roster.players.find(player => player.player_name === selected.player_name))
       .filter((player): player is Player => player != null),
     [selectedPlayers, roster.players],
   )
-  if (mobile) {
-    return (
-      <TeamSideCard
-        sideId={`extra-${team.team_id}`}
-        title={title}
-        teams={teams}
-        selectedTeam={team}
-        onTeamChange={(next) => { if (next && next.team_id !== team.team_id) onTeamChange(next) }}
-        players={roster.players}
-        pendingKeys={roster.pendingKeys}
-        selectedPlayers={resolved}
-        onPlayerSelect={onPlayerSelect}
-        onPlayerRemove={onPlayerRemove}
-        isLoadingTeams={false}
-        isLoadingPlayers={isFetching}
-        teamsError={undefined}
-        playersError={error}
-        viewMode={viewMode}
-        playerValue={playerValue}
-        categoryRanks={ranks}
-        periodLabel={periodLabel}
-        onRemoveTeam={onRemoveTeam}
-        sendToTeams={sendToTeams}
-      />
-    )
+  const side: ComponentProps<typeof TeamTradeSection> & ComponentProps<typeof TeamSideCard> = {
+    sideId: `extra-${team.team_id}`,
+    title,
+    teams,
+    selectedTeam: team,
+    onTeamChange: (next) => { if (next && next.team_id !== team.team_id) onTeamChange(next) },
+    players: roster.players,
+    pendingKeys: roster.pendingKeys,
+    selectedPlayers: resolved,
+    onPlayerSelect,
+    onPlayerRemove,
+    isLoadingTeams: false,
+    isLoadingPlayers: isFetching,
+    teamsError: undefined,
+    playersError: error,
+    viewMode,
+    playerValue,
+    categoryRanks: periodRanks ?? data?.category_ranks,
+    periodLabel,
+    onRemoveTeam,
+    sendToTeams,
   }
-  return (
-    <TeamTradeSection
-      title={title}
-      teams={teams}
-      selectedTeam={team}
-      onTeamChange={(next) => { if (next && next.team_id !== team.team_id) onTeamChange(next) }}
-      players={roster.players}
-      pendingKeys={roster.pendingKeys}
-      selectedPlayers={resolved}
-      onPlayerSelect={onPlayerSelect}
-      onPlayerRemove={onPlayerRemove}
-      isLoadingTeams={false}
-      isLoadingPlayers={isFetching}
-      teamsError={undefined}
-      playersError={error}
-      viewMode={viewMode}
-      playerValue={playerValue}
-      categoryRanks={ranks}
-      periodLabel={periodLabel}
-      onRemoveTeam={onRemoveTeam}
-      sendToTeams={sendToTeams}
-    />
-  )
+  return mobile ? <TeamSideCard {...side} /> : <TeamTradeSection {...side} />
 }

@@ -30,15 +30,10 @@ import { useMobileRedesign } from '../mobile/flag'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { liveMoment } from '../utils/live'
 import { LIVE_KEY_SUFFIX, liveRaceNote, liveRaceSeries } from '../utils/liveTonight'
-import { Chip, Segmented, SelectSheet } from '../mobile/ui'
+import { RACE_COLORS } from '../ui/series.tones'
+import { Chip, Segmented, SelectSheet, Select, Tray, Heading } from '../ui'
 
-const TEAM_COLORS = [
-  '#2563eb', '#dc2626', '#16a34a', '#d97706', '#7c3aed',
-  '#db2777', '#0891b2', '#65a30d', '#ea580c', '#9333ea',
-  '#0d9488', '#b45309',
-]
-
-const DIM_COLOR = '#d1d5db'
+const DIM_COLOR = 'var(--ui-line-strong)'
 
 type ViewMode = 'points' | 'value' | 'rank'
 
@@ -63,11 +58,11 @@ const sourceFor = (basis: Basis, view: ViewMode): OverTimeSource => {
 const toggleClass = (on: boolean) =>
   `px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-200 whitespace-nowrap ${
     on
-      ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 shadow-sm'
-      : 'text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100'
+      ? 'bg-surface text-link shadow-sm'
+      : 'text-ink-4 hover:text-ink-2'
   }`
 
-const GROUP_LABEL = 'text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400'
+const GROUP_LABEL = 'text-2xs font-semibold uppercase tracking-wide text-muted'
 
 // Matches the app's Tailwind sans stack closely enough to measure label widths.
 const END_LABEL_FONT = '600 11px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
@@ -193,7 +188,7 @@ function EndLabels({
         <text key={i} x={x} y={l.y} fontSize={11} fontWeight={600} fill={l.color} dominantBaseline="middle">
           {l.name}
           {l.value !== undefined && (
-            <tspan fontWeight={400} className="fill-gray-700 dark:fill-gray-300">{` ${l.value}`}</tspan>
+            <tspan fontWeight={400} className="fill-ink-3">{` ${l.value}`}</tspan>
           )}
         </text>
       ))}
@@ -411,15 +406,15 @@ const StandingsRace = () => {
           {isFetching && !data && <LoadingSpinner />}
           {error && <ErrorMessage message={getErrorMessage(error, 'Failed to load standings history')} />}
           {!isFetching && !error && chartData.length === 0 && (
-            <p className="text-gray-500 dark:text-gray-400 text-sm text-center py-8">No data available yet. Stats accumulate daily.</p>
+            <p className="text-muted text-sm text-center py-8">No data available yet. Stats accumulate daily.</p>
           )}
 
           {data && !error && chartData.length > 0 && (
             <>
-            <p className="text-sm font-medium text-gray-800 dark:text-gray-200 mb-2">{caption}</p>
+            <p className="text-sm font-medium text-ink-2 mb-2">{caption}</p>
             <ResponsiveContainer width="100%" height={mobile ? 340 : 420} minHeight={320}>
               <LineChart data={chartData} margin={{ top: 4, right: labelGutter, left: -10, bottom: 36 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" className="dark:opacity-10" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--trend-grid)" />
                 <XAxis
                   dataKey="date"
                   tickFormatter={tickText}
@@ -430,7 +425,7 @@ const StandingsRace = () => {
                       textAnchor="middle"
                       fontSize={10}
                       fontWeight={props.payload?.value === liveDate ? 700 : 400}
-                      className={props.payload?.value === liveDate ? 'fill-emerald-700 dark:fill-emerald-400' : 'fill-gray-500 dark:fill-gray-400'}
+                      className={props.payload?.value === liveDate ? 'fill-good-strong' : 'fill-muted'}
                     >
                       {tickText(String(props.payload?.value ?? ''))}
                     </text>
@@ -461,11 +456,11 @@ const StandingsRace = () => {
                       .filter(e => typeof e.value === 'number' && !isNaN(e.value as number))
                       .sort((a, b) => (view === 'rank' || lowerIsBetter ? (a.value as number) - (b.value as number) : (b.value as number) - (a.value as number)))
                     return (
-                      <div style={{ fontSize: 11, background: 'var(--tooltip-bg, #fff)', border: '1px solid #e5e7eb', borderRadius: 6, padding: '8px 10px', maxHeight: 240, overflowY: 'auto', minWidth: 190 }}
-                           className="bg-white dark:bg-gray-800 dark:border-gray-600 text-gray-800 dark:text-gray-100">
+                      <div style={{ fontSize: 11, borderRadius: 6, padding: '8px 10px', maxHeight: 240, overflowY: 'auto', minWidth: 190 }}
+                           className="border border-line bg-surface text-ink-2">
                         <p style={{ marginBottom: 4, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                           <span style={{ fontWeight: 600 }}>{dateLabel === liveDate ? `${formatDate(dateLabel)} · ${moment === 'final' ? 'tonight' : 'live'}` : formatDate(dateLabel)}</span>
-                          {withDeltas && <span className="text-gray-500 dark:text-gray-400">vs {formatDate(startDate!)}</span>}
+                          {withDeltas && <span className="text-muted">vs {formatDate(startDate!)}</span>}
                         </p>
                         {sorted.map(e => {
                           const teamId = teamIdByName.get(String(e.name))
@@ -486,16 +481,16 @@ const StandingsRace = () => {
                                   style={{ minWidth: 44, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
                                   className={
                                     Number.isNaN(delta) || unchanged
-                                      ? 'text-gray-500 dark:text-gray-400'
+                                      ? 'text-muted'
                                       : delta > 0
-                                        ? 'text-green-700 dark:text-green-400'
-                                        : 'text-red-700 dark:text-red-400'
+                                        ? 'text-success-strong'
+                                        : 'text-danger-strong'
                                   }
                                 >
                                   {Number.isNaN(delta) ? '' : unchanged ? '0' : `${delta > 0 ? '▲' : '▼'}${deltaText}`}
                                 </span>
                               )}
-                              {gp !== undefined && gp !== null && <span style={{ color: '#9ca3af', fontSize: 10 }}>{gp}gp</span>}
+                              {gp !== undefined && gp !== null && <span style={{ color: 'var(--ui-faint)', fontSize: 10 }}>{gp}gp</span>}
                             </div>
                           )
                         })}
@@ -509,8 +504,8 @@ const StandingsRace = () => {
                   height={28}
                   tickFormatter={tickText}
                   travellerWidth={10}
-                  stroke="#d1d5db"
-                  fill="#f9fafb"
+                  stroke="var(--ui-line-strong)"
+                  fill="var(--ui-sunken)"
                   onChange={r => {
                     if (r && r.startIndex !== undefined && r.endIndex !== undefined) {
                       setBrush({ source, start: r.startIndex, end: r.endIndex })
@@ -518,7 +513,7 @@ const StandingsRace = () => {
                   }}
                 />
                 {teams.map((team, idx) => {
-                  const color = TEAM_COLORS[idx % TEAM_COLORS.length]
+                  const color = RACE_COLORS[idx % RACE_COLORS.length]
                   const on = isOn(team.team_id)
                   return (
                     <Line
@@ -535,7 +530,7 @@ const StandingsRace = () => {
                   )
                 })}
                 {liveDate && teams.map((team, idx) => {
-                  const color = TEAM_COLORS[idx % TEAM_COLORS.length]
+                  const color = RACE_COLORS[idx % RACE_COLORS.length]
                   const on = isOn(team.team_id)
                   const stroke = on ? color : DIM_COLOR
                   return (
@@ -553,7 +548,7 @@ const StandingsRace = () => {
                       activeDot={false}
                       dot={(props: { cx?: number; cy?: number; index?: number; payload?: Record<string, unknown> }) =>
                         props.payload?.date === liveDate && props.cx != null && props.cy != null
-                          ? <circle key={`live-dot-${team.team_id}`} data-testid="race-live-point" cx={props.cx} cy={props.cy} r={4.5} fill="#ffffff" stroke={stroke} strokeWidth={2} />
+                          ? <circle key={`live-dot-${team.team_id}`} data-testid="race-live-point" cx={props.cx} cy={props.cy} r={4.5} fill="var(--ui-surface)" stroke={stroke} strokeWidth={2} />
                           : <g key={`no-dot-${team.team_id}-${props.index}`} />}
                     />
                   )
@@ -561,7 +556,7 @@ const StandingsRace = () => {
                 <EndLabels
                   row={endRow}
                   teams={teams}
-                  colorForTeam={idx => TEAM_COLORS[idx % TEAM_COLORS.length]}
+                  colorForTeam={idx => RACE_COLORS[idx % RACE_COLORS.length]}
                   isOn={isOn}
                   hasHighlight={hasHighlight}
                   labelFor={labelFor}
@@ -571,10 +566,10 @@ const StandingsRace = () => {
               </LineChart>
             </ResponsiveContainer>
             {raceNote && (
-              <p data-testid="race-live-note" className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">{raceNote}</p>
+              <p data-testid="race-live-note" className="text-xs text-good-strong mt-1">{raceNote}</p>
             )}
             {showDeltas && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-xs text-muted mt-1">
                 ▲/▼ in the tooltip: how much each team improved or slipped since the first day of the selected range.
                 {isValueView && isPercentCategory(activeMetric) && ` ${activeMetric} is a season percentage, so Per Game and Season Totals show the same line.`}
               </p>
@@ -620,7 +615,7 @@ const StandingsRace = () => {
                 className={on ? undefined : 'mr-race-off'}
                 onClick={() => toggleHighlight(team.team_id)}
               >
-                <span className="mr-race-dot" style={{ backgroundColor: on ? TEAM_COLORS[idx % TEAM_COLORS.length] : DIM_COLOR }} aria-hidden="true" />
+                <span className="mr-race-dot" style={{ backgroundColor: on ? RACE_COLORS[idx % RACE_COLORS.length] : DIM_COLOR }} aria-hidden="true" />
                 {team.team_name}
               </Chip>
             )
@@ -636,8 +631,8 @@ const StandingsRace = () => {
 
   return (
     <div ref={wrapRef}>
-      <h2 className="text-xl font-semibold mb-1">Standings Race</h2>
-      <p className="text-gray-600 dark:text-gray-400 mb-4 text-sm">
+      <Heading className="font-semibold mb-1">Standings Race</Heading>
+      <p className="text-ink-4 mb-4 text-sm">
         The season's roto race, one line per team. Click a team to spotlight it.
       </p>
 
@@ -645,7 +640,7 @@ const StandingsRace = () => {
           <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:flex-wrap sm:items-end">
             <div className="flex flex-col gap-1">
               <span className={GROUP_LABEL}>Basis</span>
-              <div className="bg-gray-100 dark:bg-gray-700 p-1.5 rounded-lg grid grid-cols-2 gap-1 sm:flex sm:gap-1">
+              <Tray className="p-1.5 grid grid-cols-2 gap-1 sm:flex sm:gap-1">
                 {BASES.map(b => (
                   <button
                     key={b.value}
@@ -656,12 +651,12 @@ const StandingsRace = () => {
                     {b.label}
                   </button>
                 ))}
-              </div>
+              </Tray>
             </div>
 
             <div className="flex flex-col gap-1">
               <span className={GROUP_LABEL}>Show</span>
-              <div className="bg-gray-100 dark:bg-gray-700 p-1.5 rounded-lg grid grid-cols-3 gap-1 sm:flex sm:gap-1">
+              <Tray className="p-1.5 grid grid-cols-3 gap-1 sm:flex sm:gap-1">
                 {VIEWS.map(v => (
                   <button
                     key={v.value}
@@ -672,29 +667,29 @@ const StandingsRace = () => {
                     {v.label}
                   </button>
                 ))}
-              </div>
+              </Tray>
             </div>
 
             <div className="flex flex-col gap-1">
               <label htmlFor="standings-race-category" className={GROUP_LABEL}>Category</label>
-              <select
+              <Select
                 id="standings-race-category"
                 value={activeMetric}
                 onChange={e => handleMetricChange(e.target.value)}
-                className="border border-gray-300 dark:border-gray-600 rounded-md px-3 py-1.5 text-xs text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-auto"
+                className="px-3 text-xs w-full sm:w-auto"
               >
                 {metricOptions.map(m => (
                   <option key={m.value} value={m.value} disabled={view === 'rank' && m.value !== TOTAL_METRIC}>
                     {m.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-x-3 gap-y-1.5 mb-3 overflow-x-auto">
             {teams.map((team, idx) => {
-              const color = TEAM_COLORS[idx % TEAM_COLORS.length]
+              const color = RACE_COLORS[idx % RACE_COLORS.length]
               const on = isOn(team.team_id)
               return (
                 <button
@@ -706,14 +701,14 @@ const StandingsRace = () => {
                     className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
                     style={{ backgroundColor: on ? color : DIM_COLOR }}
                   />
-                  <span className={`text-xs leading-none whitespace-nowrap ${on ? 'text-gray-800 dark:text-gray-100 font-medium' : 'text-gray-400 dark:text-gray-500'}`}>
+                  <span className={`text-xs leading-none whitespace-nowrap ${on ? 'text-ink-2 font-medium' : 'text-faint'}`}>
                     {team.team_name}
                   </span>
                 </button>
               )
             })}
             {hasHighlight && (
-              <button onClick={clearHighlight} className="text-xs text-red-500 hover:text-red-700 font-medium">
+              <button onClick={clearHighlight} className="text-xs text-danger hover:text-danger-strong font-medium">
                 ✕ Clear
               </button>
             )}

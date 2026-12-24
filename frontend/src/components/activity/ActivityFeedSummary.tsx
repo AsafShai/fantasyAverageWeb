@@ -17,5 +17,5 @@ export default function ActivityFeedSummary({ moves, visibleCount }: {
   const total = quantity(moves.length, 'move')
   const counts = COUNT_LABELS.map(([kind, label]) => quantity(moves.filter(m => moveMatchesKind(m.kind, kind)).length, label))
   const summary = visibleCount < moves.length ? `Showing ${visibleCount} of ${total}` : total
-  return <p className="px-0.5 text-xs text-gray-600 tabular-nums dark:text-gray-300">{summary} · {counts.join(' · ')}</p>
+  return <p className="px-0.5 text-xs text-ink-4 tabular-nums">{summary} · {counts.join(' · ')}</p>
 }

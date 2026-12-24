@@ -29,7 +29,7 @@ export function FantasyNightViewTabs({ id, view, onChange }: {
   }
 
   return (
-    <div role="tablist" aria-label="Fantasy Night view" className="flex w-full shrink-0 gap-1 border-b border-gray-200 sm:w-fit dark:border-gray-700">
+    <div role="tablist" aria-label="Fantasy Night view" className="flex w-full shrink-0 gap-1 border-b border-line sm:w-fit">
       {TABS.map(({ view: option, label }, index) => {
         const selected = view === option
         return (
@@ -44,10 +44,10 @@ export function FantasyNightViewTabs({ id, view, onChange }: {
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option)}
             onKeyDown={event => onKeyDown(event, index)}
-            className={`-mb-px flex min-h-11 flex-1 items-center justify-center gap-2 rounded-t-lg border-b-2 px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500 sm:flex-none sm:px-4 sm:text-sm ${
+            className={`-mb-px flex min-h-11 flex-1 items-center justify-center gap-2 rounded-t-lg border-b-2 px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:flex-none sm:px-4 sm:text-sm ${
               selected
-                ? 'border-blue-600 bg-blue-50/70 text-blue-700 dark:border-blue-400 dark:bg-blue-950/40 dark:text-blue-300'
-                : 'border-transparent text-gray-500 hover:bg-gray-100/70 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/70 dark:hover:text-gray-100'
+                ? 'border-link bg-selected text-link-strong'
+                : 'border-transparent text-muted hover:bg-sunken-2/70 hover:text-ink'
             }`}
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0">

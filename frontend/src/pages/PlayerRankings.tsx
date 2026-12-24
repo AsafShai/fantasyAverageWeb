@@ -28,7 +28,7 @@ import { normalizePlayerName } from '../utils/playerName'
 import { orderCategories } from '../utils/statOrder'
 import type { TimePeriod, CustomDateRange } from '../types/api'
 import { useMobileRedesign } from '../mobile/flag'
-import { PositionFilter } from '../mobile/ui'
+import { PositionFilter, Heading, Button, SearchInput } from '../ui'
 import PlayerRankingsMobile from '../mobile/pages/playerRankings/PlayerRankingsMobile'
 import '../mobile/pages/playerRankings/playerRankings.css'
 import {
@@ -355,9 +355,9 @@ export default function PlayerRankings() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
+    <div className="min-h-screen bg-sunken p-4">
       <div className="max-w-screen-2xl mx-auto">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 sm:mb-6">Player Rankings</h1>
+        <Heading as="h1" size="page" className="mb-4 sm:mb-6">Player Rankings</Heading>
 
         <section className="pr-filters mr-root" aria-label="Player ranking filters">
           <div className="pr-rank">
@@ -443,7 +443,7 @@ export default function PlayerRankings() {
             <WeightSliders key={sliderResetKey} categories={categories} initialWeights={effectiveWeights} onCommit={commitWeights} />
           </div>
           <div className="pr-top-search">
-            <PlayerSearchBox value={search} onChange={setSearch} className="pr-search" />
+            <SearchInput value={search} onChange={setSearch} label="Search players" placeholder="Search players…" className="w-full sm:max-w-md pr-search" inputClassName="py-2.5 text-base sm:py-2 sm:text-sm" />
             {searchQuery && playersData && !lockedOnly && (
               <p className="pr-search-note" aria-live="polite">
                 {searchSummary}{extraCount > 0 && ` · ${extraCount} locked also shown`}
@@ -485,11 +485,11 @@ export default function PlayerRankings() {
         {loadMessage && <p className="pr-lock-load" role="status">{loadMessage}</p>}
 
         {hasCalculated && sortedPlayers.length === 0 && (
-          <div className="text-center text-gray-400 dark:text-gray-500 py-16">
+          <div className="text-center text-faint py-16">
             {searchQuery ? (
               <>
                 No players match “{search.trim()}” with the current filters.{' '}
-                <button onClick={() => setSearch('')} className="text-blue-600 dark:text-blue-400 hover:underline">Clear search</button>
+                <Button variant="link" onClick={() => setSearch('')}>Clear search</Button>
               </>
             ) : 'No players match the current filters.'}
           </div>
@@ -554,44 +554,3 @@ function ModeControl({
   )
 }
 
-function PlayerSearchBox({ value, onChange, className = '' }: { value: string; onChange: (value: string) => void; className?: string }) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  return (
-    <div className={`relative w-full sm:max-w-md ${className}`.trim()}>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400"
-      >
-        <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 3.4 9.83l3.64 3.63a.75.75 0 1 0 1.06-1.06l-3.63-3.64A5.5 5.5 0 0 0 9 3.5ZM5 9a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z" clipRule="evenodd" />
-      </svg>
-      <input
-        ref={inputRef}
-        type="search"
-        inputMode="search"
-        enterKeyHint="search"
-        autoComplete="off"
-        spellCheck={false}
-        aria-label="Search players"
-        placeholder="Search players…"
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Escape') onChange('') }}
-        className="w-full pl-9 pr-9 py-2.5 sm:py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-base sm:text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 [&::-webkit-search-cancel-button]:hidden"
-      />
-      {value && (
-        <button
-          type="button"
-          aria-label="Clear search"
-          onClick={() => { onChange(''); inputRef.current?.focus() }}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-700"
-        >
-          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-            <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-          </svg>
-        </button>
-      )}
-    </div>
-  )
-}

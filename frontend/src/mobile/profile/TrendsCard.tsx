@@ -1,12 +1,11 @@
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { useState } from 'react'
-import TrendGameLogChart from '../../components/TrendGameLogChart'
-import type { CountingCategory, CustomDateRange, TimePeriod } from '../../types/api'
+import { PlayerTrendChart } from '../../components/PlayerTrendChart'
+import type { CustomDateRange, TimePeriod } from '../../types/api'
 import { LOW_SAMPLE_GP } from '../../utils/trendBaseline'
-import { summarize, fmtValue, fmtDelta, fmtMadeAtt, type CardMode } from '../../utils/playerTrendsSummary'
-import { isCountingCategory, isGoodChange } from '../../utils/categoryTrends'
+import { summarize, trendChange, fmtValue, fmtDelta, fmtMadeAtt, type CardMode } from '../../utils/playerTrendsSummary'
 import { usePlayerTrends } from '../../hooks/usePlayerTrends'
-import { Card } from '../ui'
+import { PhoneCard } from '../../ui'
 
 const MODE_LABEL: Partial<Record<CardMode, string>> = { minutes: 'Minutes', usage: 'Usage' }
 
@@ -61,9 +60,8 @@ export default function TrendsCard({ playerId, categories, reverseCategories, ti
           {modes.map((key) => {
             const s = summarize(log, key)
             const open = mode === key
-            const moved = s.delta !== null && Math.abs(s.delta) >= 0.05
-            const good = s.delta !== null && (isCountingCategory(key) ? isGoodChange(s.delta, key, reverse) : s.delta >= 0)
-            const deltaCls = !moved ? '' : good ? 'mr-pp-d-good' : 'mr-pp-d-bad'
+            const change = trendChange(s.delta, key, reverse)
+            const deltaCls = change === 'none' ? '' : change === 'good' ? 'mr-pp-d-good' : 'mr-pp-d-bad'
             const label = MODE_LABEL[key] ?? key
             const madeAtt = fmtMadeAtt(s.windowShooting)
             return (
@@ -88,17 +86,7 @@ export default function TrendsCard({ playerId, categories, reverseCategories, ti
         </div>
         {mode && (
           <div className="mr-pp-chart">
-            <TrendGameLogChart
-              playerId={playerId}
-              playerName={log.player_name}
-              mode={mode === 'minutes' || mode === 'usage' ? mode : isCountingCategory(mode) ? 'category' : 'shooting'}
-              regressionMode="form"
-              windowDays={windowDays}
-              baselineSeasons={0}
-              stat={mode === 'minutes' || mode === 'usage' || isCountingCategory(mode) ? undefined : mode}
-              qualifiedStats={availableShootingStats}
-              category={isCountingCategory(mode) ? (mode as CountingCategory) : undefined}
-            />
+            <PlayerTrendChart playerId={playerId} playerName={log.player_name} mode={mode} windowDays={windowDays} qualifiedStats={availableShootingStats} />
           </div>
         )}
       </>
@@ -106,8 +94,8 @@ export default function TrendsCard({ playerId, categories, reverseCategories, ti
   }
 
   return (
-    <Card title="Trends" aria-label="Trends" fold={{ open, onToggle: toggle }}>
+    <PhoneCard title="Trends" aria-label="Trends" fold={{ open, onToggle: toggle }}>
       {body}
-    </Card>
+    </PhoneCard>
   )
 }

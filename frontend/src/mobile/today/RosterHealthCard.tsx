@@ -4,8 +4,8 @@ import type { TeamRosterHealth } from '../../types/api'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { MyTeamMark } from '../../components/MyTeamMark'
 import { leadWithMyTeam } from '../../myTeam/display'
-import { Card } from '../ui/Card'
-import { DataTable, type Column, type SortState } from '../ui/DataTable'
+import { PhoneCard } from '../../ui/PhoneCard'
+import { DataTable, type Column, type SortState } from '../../ui/DataTable'
 
 type CountKey = 'available_tonight' | 'probable' | 'questionable' | 'doubtful' | 'out'
 
@@ -83,7 +83,7 @@ export function RosterHealthCard({ slateDate, gamesCount, teams }: RosterHealthC
   ]
 
   return (
-    <Card
+    <PhoneCard
       title="Roster health today"
       action={
         <Link to="/injuries" className="mr-link">
@@ -122,6 +122,6 @@ export function RosterHealthCard({ slateDate, gamesCount, teams }: RosterHealthC
       <Link to="/injuries" className="mr-btn">
         Injury report
       </Link>
-    </Card>
+    </PhoneCard>
   )
 }

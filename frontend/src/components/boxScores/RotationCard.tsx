@@ -39,6 +39,8 @@ import {
   type MarkGroup,
   type TeamFouls,
 } from './fouls'
+import { Toggle, Button } from '../../ui'
+import { FOUL_TONES, MARK_EDGE, OUT_CHIP, palette, type Palette, type Tone } from './rotation.tones'
 
 const OPEN_KEY = 'fw:box-rotation-open'
 
@@ -111,100 +113,9 @@ function usePhoneLayout(): boolean {
   return redesign || narrow
 }
 
-// ── colors ──
-
-function hexRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-
-function rgbHex(rgb: number[]): string {
-  return `#${rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}`
-}
-
-function luminance(hex: string): number {
-  const weights = [0.2126, 0.7152, 0.0722]
-  return hexRgb(hex).reduce((sum, v, i) => {
-    const c = v / 255
-    return sum + weights[i] * (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
-  }, 0)
-}
-
-function mix(hex: string, to: string, t: number): string {
-  const a = hexRgb(hex)
-  const b = hexRgb(to)
-  return rgbHex(a.map((v, i) => v + (b[i] - v) * t))
-}
-
-/** Team color, lifted on dark backgrounds and deepened on light ones when it would vanish. */
-function barColor(hex: string, dark: boolean): string {
-  const l = luminance(hex)
-  if (dark && l < 0.12) return mix(hex, '#ffffff', 0.4)
-  if (!dark && l > 0.55) return mix(hex, '#000000', 0.35)
-  return hex
-}
-
-interface Palette {
-  bar: string
-  solo: string
-  dim: string
-  ink: string
-  track: string
-  together: string
-  togetherInk: string
-  hatch: string
-}
-
-function palette(teamColor: string, dark: boolean): Palette {
-  const base = /^[0-9A-Fa-f]{6}$/.test(teamColor) ? `#${teamColor}` : '#6B7280'
-  const bar = barColor(base, dark)
-  const track = dark ? '#1F2937' : '#F3F4F6'
-  return {
-    bar,
-    solo: mix(bar, track, 0.55),
-    dim: mix(bar, track, 0.75),
-    ink: luminance(bar) > 0.35 ? '#111827' : '#FFFFFF',
-    track,
-    together: dark ? '#34D399' : '#047857',
-    togetherInk: dark ? '#052E16' : '#FFFFFF',
-    hatch: dark ? 'rgba(154,164,181,0.16)' : 'rgba(91,100,116,0.22)',
-  }
-}
-
-// ── foul markers ──
-
-interface Tone {
-  bg: string
-  fg: string
-  bd: string
-  /** Technicals and ejections are squares; fouls are round. */
-  square: boolean
-  /** Text color for the call's title. */
-  text: string
-}
-
-const TONES: Record<'light' | 'dark', Record<'foul' | 'four' | 'five' | 'six' | 'tech' | 'eject', Tone>> = {
-  light: {
-    foul: { bg: '#FFFFFF', fg: '#111827', bd: '#4B5563', square: false, text: '#111827' },
-    four: { bg: '#FDE68A', fg: '#78350F', bd: '#B45309', square: false, text: '#B45309' },
-    five: { bg: '#C2410C', fg: '#FFFFFF', bd: '#9A3412', square: false, text: '#C2410C' },
-    six: { bg: '#991B1B', fg: '#FFFFFF', bd: '#7F1D1D', square: false, text: '#991B1B' },
-    tech: { bg: '#4B5563', fg: '#FFFFFF', bd: '#374151', square: true, text: '#374151' },
-    eject: { bg: '#991B1B', fg: '#FFFFFF', bd: '#7F1D1D', square: true, text: '#991B1B' },
-  },
-  dark: {
-    foul: { bg: '#F3F4F6', fg: '#111827', bd: '#9CA3AF', square: false, text: '#F3F4F6' },
-    four: { bg: '#FCD34D', fg: '#451A03', bd: '#F59E0B', square: false, text: '#FCD34D' },
-    five: { bg: '#FB923C', fg: '#431407', bd: '#F97316', square: false, text: '#FB923C' },
-    six: { bg: '#F87171', fg: '#450A0A', bd: '#EF4444', square: false, text: '#F87171' },
-    tech: { bg: '#9CA3AF', fg: '#111827', bd: '#D1D5DB', square: true, text: '#D1D5DB' },
-    eject: { bg: '#F87171', fg: '#450A0A', bd: '#EF4444', square: true, text: '#F87171' },
-  },
-}
-
 /** One color per marker: an ejection wins, then the highest foul number, then technical. */
 function toneFor(group: readonly FoulEvent[], numbered: boolean, dark: boolean): Tone {
-  const tones = TONES[dark ? 'dark' : 'light']
+  const tones = FOUL_TONES[dark ? 'dark' : 'light']
   if (group.some(event => event.type === 'ejection' || event.flagrant === 2)) return tones.eject
   const fouls = group.filter(event => event.type === 'foul')
   if (fouls.length === 0) return tones.tech
@@ -214,9 +125,9 @@ function toneFor(group: readonly FoulEvent[], numbered: boolean, dark: boolean):
 }
 
 function pfClass(pf: number): string {
-  if (pf >= 6) return 'rounded-full bg-red-800 px-1.5 font-bold text-white dark:bg-red-400 dark:text-red-950'
-  if (pf === 5) return 'font-bold text-orange-700 dark:text-orange-400'
-  if (pf === 4) return 'font-bold text-amber-700 dark:text-amber-300'
+  if (pf >= 6) return `rounded-full px-1.5 font-bold ${OUT_CHIP}`
+  if (pf === 5) return 'font-bold text-caution-strong'
+  if (pf === 4) return 'font-bold text-warning-strong'
   return ''
 }
 
@@ -267,8 +178,7 @@ function Mark({ group, tone, layout, left, on, dim, dark, label, onPick, hover }
   hover: boolean
 }) {
   const half = markWidth(group.text, layout.charPx, layout.size) / 2
-  const halo = dark ? '#111827' : '#FFFFFF'
-  const ring = dark ? '#F3F4F6' : '#111827'
+  const { halo, ring } = MARK_EDGE[dark ? 'dark' : 'light']
   return (
     <button
       type="button"
@@ -281,7 +191,7 @@ function Mark({ group, tone, layout, left, on, dim, dark, label, onPick, hover }
       }}
       onMouseEnter={hover ? onPick : undefined}
       onFocus={hover ? onPick : undefined}
-      className="absolute top-0 z-[4] -translate-x-1/2 cursor-pointer whitespace-nowrap p-0 text-center font-bold tabular-nums before:absolute before:-inset-x-1.5 before:-bottom-1 before:-top-1.5 before:content-[''] hover:brightness-110 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500"
+      className="absolute top-0 z-[4] -translate-x-1/2 cursor-pointer whitespace-nowrap p-0 text-center font-bold tabular-nums before:absolute before:-inset-x-1.5 before:-bottom-1 before:-top-1.5 before:content-[''] hover:brightness-110 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       style={{
         left: `clamp(${half}px, ${left}, calc(100% - ${half}px))`,
         minWidth: layout.size,
@@ -310,7 +220,7 @@ function signed(n: number): string {
 }
 
 function pmClass(n: number): string {
-  return n > 0 ? 'text-emerald-700 dark:text-emerald-400' : n < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-gray-500 dark:text-gray-400'
+  return n > 0 ? 'text-good-strong' : n < 0 ? 'text-bad' : 'text-muted'
 }
 
 function lastName(name: string): string {
@@ -583,10 +493,10 @@ function Check({ on, color, size }: { on: boolean; color: string; size: 'sm' | '
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center border-[1.5px] ${box} ${on ? '' : 'border-gray-400 dark:border-gray-500'}`}
+      className={`grid shrink-0 place-items-center border-[1.5px] ${box} ${on ? '' : 'border-mark'}`}
       style={on ? { background: color, borderColor: color } : undefined}
     >
-      <svg width={size === 'md' ? 12 : 10} height={size === 'md' ? 12 : 10} viewBox="0 0 12 12" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: on ? 1 : 0 }}>
+      <svg width={size === 'md' ? 12 : 10} height={size === 'md' ? 12 : 10} viewBox="0 0 12 12" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: on ? 1 : 0 }}>
         <path d="M2.5 6.2l2.3 2.3 4.7-5" />
       </svg>
     </span>
@@ -610,7 +520,7 @@ function Track({ view, height, colors, rotation, compact, bare = false, children
   return (
     <div className="relative w-full rounded-[3px]" style={{ height, background: bare ? 'transparent' : colors.track }}>
       {!bare && grid.map(line => (
-        <span key={`g${line.at}`} aria-hidden="true" className="absolute inset-y-0 w-px bg-white dark:bg-gray-900" style={{ left: scale.left(line.at), opacity: line.faint ? 0.5 : 1 }} />
+        <span key={`g${line.at}`} aria-hidden="true" className="absolute inset-y-0 w-px bg-surface" style={{ left: scale.left(line.at), opacity: line.faint ? 0.5 : 1 }} />
       ))}
       {futureFrom != null && (
         <span
@@ -624,13 +534,13 @@ function Track({ view, height, colors, rotation, compact, bare = false, children
         <span
           key={`b${line.at}`}
           aria-hidden="true"
-          className={`absolute w-px ${compact ? '-top-1 -bottom-1' : '-top-[7px] -bottom-[7px]'} ${line.half ? 'bg-gray-400 dark:bg-gray-500' : 'bg-gray-300 dark:bg-gray-600'}`}
+          className={`absolute w-px ${compact ? '-top-1 -bottom-1' : '-top-[7px] -bottom-[7px]'} ${line.half ? 'bg-mark' : 'bg-track-3'}`}
           style={{ left: scale.left(line.at) }}
         />
       ))}
       {children}
       {now != null && now > view.w0 && now < view.w1 && (
-        <span aria-hidden="true" data-testid="rotation-now" className="absolute -top-1 -bottom-1 z-[3] -ml-px w-0.5 bg-rose-600 dark:bg-rose-400" style={{ left: scale.left(now) }} />
+        <span aria-hidden="true" data-testid="rotation-now" className="absolute -top-1 -bottom-1 z-[3] -ml-px w-0.5 bg-bad" style={{ left: scale.left(now) }} />
       )}
     </div>
   )
@@ -663,10 +573,10 @@ function Legend({ shared, compact, merged }: { shared: Shared; compact: boolean;
   const swatch = (background: string) => <span aria-hidden="true" className="inline-block h-2 w-3.5 rounded-sm" style={{ background }} />
   const calls = fouls && showFouls ? [...fouls.players.values()].flat().concat(fouls.team) : []
   const has = (test: (event: FoulEvent) => boolean) => calls.some(test)
-  const tones = TONES[dark ? 'dark' : 'light']
+  const tones = FOUL_TONES[dark ? 'dark' : 'light']
   const item = 'inline-flex items-center gap-1.5'
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] leading-relaxed text-gray-500 dark:text-gray-400">
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-2xs leading-relaxed text-muted">
       <span className={item}>{swatch(colors.bar)}On the floor</span>
       {multi && (
         <>
@@ -694,7 +604,7 @@ function Legend({ shared, compact, merged }: { shared: Shared; compact: boolean;
       {rotation.live && (
         <>
           <span className={item}><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ON_COURT_DOT_CLASS}`} />On the court now</span>
-          <span className={item}><span aria-hidden="true" className="h-3 w-0.5 bg-rose-600 dark:bg-rose-400" />Game clock</span>
+          <span className={item}><span aria-hidden="true" className="h-3 w-0.5 bg-bad" />Game clock</span>
           <span className={item}>
             <span aria-hidden="true" className="inline-block h-2 w-3.5 rounded-sm" style={{ background: `repeating-linear-gradient(135deg, ${colors.hatch} 0 2px, transparent 2px 6px)` }} />
             Still to play
@@ -702,7 +612,7 @@ function Legend({ shared, compact, merged }: { shared: Shared; compact: boolean;
         </>
       )}
       {!compact && (
-        <span className={item}><span aria-hidden="true" className="h-3 w-px bg-gray-400 dark:bg-gray-500" />Quarter break</span>
+        <span className={item}><span aria-hidden="true" className="h-3 w-px bg-mark" />Quarter break</span>
       )}
       <span>
         From the play-by-play.{compact ? '' : fouls ? ' MIN and PF are the official box score;' : ' MIN is the official box score;'} +/- is the score change while on the floor.
@@ -731,11 +641,11 @@ function StretchList({ shared, label, compact }: { shared: Shared; label: string
           const pm = spanPlusMinus(shared.side, x)
           const discs = withFouls ? stretchCalls(shared, x).flatMap(chip => chip.discs) : []
           return (
-            <div role="row" key={x.start} className="flex items-center gap-2 py-1 text-[13px] tabular-nums">
-              <span role="cell" className="w-3.5 shrink-0 text-gray-500 dark:text-gray-400">{i + 1}</span>
-              <span role="cell" className="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-200">{rangeLabel(x)}</span>
+            <div role="row" key={x.start} className="flex items-center gap-2 py-1 text-compact tabular-nums">
+              <span role="cell" className="w-3.5 shrink-0 text-muted">{i + 1}</span>
+              <span role="cell" className="min-w-0 flex-1 truncate text-ink-3">{rangeLabel(x)}</span>
               {withFouls && <span role="cell" className="flex shrink-0 justify-end gap-[3px]"><Discs discs={discs} /></span>}
-              <span role="cell" className="w-11 shrink-0 text-right font-semibold text-gray-900 dark:text-gray-100">{mmss(x.end - x.start)}</span>
+              <span role="cell" className="w-11 shrink-0 text-right font-semibold text-ink">{mmss(x.end - x.start)}</span>
               <span role="cell" className={`w-8 shrink-0 text-right font-semibold ${pmClass(pm)}`}>{signed(pm)}</span>
             </div>
           )
@@ -747,8 +657,8 @@ function StretchList({ shared, label, compact }: { shared: Shared; label: string
     ? 'grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_56px_44px_minmax(0,1.5fr)] gap-2'
     : 'grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_56px_44px] gap-2'
   return (
-    <div role="table" aria-label={label} className={`mt-2.5 ${withFouls ? 'max-w-[780px]' : 'max-w-[520px]'} border-t border-gray-200 dark:border-gray-700`}>
-      <div role="row" className={`${cols} pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400`}>
+    <div role="table" aria-label={label} className={`mt-2.5 ${withFouls ? 'max-w-[780px]' : 'max-w-[520px]'} border-t border-line`}>
+      <div role="row" className={`${cols} pb-1 pt-1.5 text-3xs font-semibold uppercase tracking-wider text-muted`}>
         <span role="columnheader">#</span>
         <span role="columnheader">{multi ? 'Together from' : 'In'}</span>
         <span role="columnheader">{multi ? 'Until' : 'Out'}</span>
@@ -761,16 +671,16 @@ function StretchList({ shared, label, compact }: { shared: Shared; label: string
         const chips = withFouls ? stretchCalls(shared, x) : []
         return (
           <div role="row" key={x.start} className={`${cols} items-center py-0.5 tabular-nums`}>
-            <span role="cell" className="text-gray-500 dark:text-gray-400">{i + 1}</span>
+            <span role="cell" className="text-muted">{i + 1}</span>
             <span role="cell">{clockLabel(x.start)}</span>
             <span role="cell">{x.open ? 'Now' : clockLabel(x.end, true)}</span>
-            <span role="cell" className="text-right font-semibold text-gray-900 dark:text-gray-100">{mmss(x.end - x.start)}</span>
+            <span role="cell" className="text-right font-semibold text-ink">{mmss(x.end - x.start)}</span>
             <span role="cell" className={`text-right font-semibold ${pmClass(pm)}`}>{signed(pm)}</span>
             {withFouls && (
               <span role="cell" className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-3.5">
-                {chips.length === 0 && <span className="text-gray-400 dark:text-gray-500">—</span>}
+                {chips.length === 0 && <span className="text-faint">—</span>}
                 {chips.map(chip => (
-                  <span key={chip.key} className="inline-flex items-center gap-[3px] text-[11px] text-gray-600 dark:text-gray-300">
+                  <span key={chip.key} className="inline-flex items-center gap-[3px] text-2xs text-ink-4">
                     <Discs discs={chip.discs} />
                     <span className="ml-0.5">{chip.when}</span>
                   </span>
@@ -799,36 +709,32 @@ function isMine(ids: ReadonlySet<string> | undefined, id: string) {
 function PlusMinusNote({ boxPm, open, setOpen }: { boxPm: number; open: boolean; setOpen: (open: boolean) => void }) {
   return (
     <>
-      <span className="text-gray-500 dark:text-gray-400">box score </span>
+      <span className="text-muted">box score </span>
       <b className={pmClass(boxPm)}>{signed(boxPm)}</b>
-      <button
-        type="button"
+      <Button size="bare"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-label="Why two +/- numbers?"
-        className="ml-1 inline-grid h-4 w-4 place-items-center rounded-full border border-gray-300 align-[-2px] text-[10px] font-bold leading-none text-gray-500 hover:border-gray-500 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:border-gray-600 dark:text-gray-400 dark:hover:text-gray-100"
+        className="ml-1 inline-grid h-4 w-4 place-items-center rounded-full border border-line-strong align-[-2px] text-3xs font-bold leading-none text-muted hover:border-muted hover:text-ink-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         i
-      </button>
+      </Button>
     </>
   )
 }
 
 function FoulsToggle({ on, set, compact }: { on: boolean; set: (on: boolean) => void; compact: boolean }) {
   return (
-    <button
-      type="button"
-      onClick={() => set(!on)}
-      aria-pressed={on}
-      className={
+    <Toggle look="outline" on={on}
+      onClick={() => set(!on)} className={
         compact
-          ? 'inline-flex min-h-10 shrink-0 items-center gap-[7px] px-1 text-xs font-semibold text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:text-gray-100'
-          : 'inline-flex h-[30px] items-center gap-[7px] rounded-full border border-gray-300 bg-white pl-[9px] pr-3 text-xs font-semibold text-gray-900 hover:border-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100'
+          ? 'inline-flex min-h-10 shrink-0 items-center gap-[7px] border-0 bg-transparent px-1 text-ink'
+          : 'inline-flex h-[30px] items-center gap-[7px] rounded-full border-line-strong bg-surface pl-[9px] pr-3 text-ink hover:border-mark'
       }
     >
-      <Check on={on} color="#4F46E5" size={compact ? 'md' : 'sm'} />
+      <Check on={on} color="var(--ui-alt)" size={compact ? 'md' : 'sm'} />
       {compact ? 'Fouls' : 'Fouls on the timeline'}
-    </button>
+    </Toggle>
   )
 }
 
@@ -887,9 +793,9 @@ function DesktopBody({ shared }: { shared: Shared }) {
 
   return (
     <>
-      <div aria-live="polite" className="rounded-lg bg-gray-50 px-3 py-2.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+      <div aria-live="polite" className="rounded-lg bg-sunken px-3 py-2.5 text-xs text-ink-3">
         {n === 0 ? (
-          <p className="flex min-h-7 items-center gap-2 text-gray-500 dark:text-gray-400">
+          <p className="flex min-h-7 items-center gap-2 text-muted">
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="8" cy="8" r="6.5" /><path d="M8 7.2v4M8 4.8v.1" /></svg>
             Click player names below to highlight them and see how many minutes they shared, in total and stretch by stretch.
           </p>
@@ -897,116 +803,115 @@ function DesktopBody({ shared }: { shared: Shared }) {
           <>
             <div className="flex flex-wrap items-center gap-1.5">
               {cmp.picked.map(player => (
-                <button
+                <Button variant="raised" size="bare"
                   key={player.id}
-                  type="button"
                   onClick={() => setPicks(picks.filter(id => id !== player.id))}
                   aria-label={`Remove ${player.player.name} from the comparison`}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-gray-200 bg-white pl-2.5 pr-2 text-xs font-semibold text-gray-900 hover:border-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full pl-2.5 pr-2 text-xs font-semibold text-ink shadow-none"
                 >
                   <span aria-hidden="true" className="h-2 w-2 rounded-sm" style={{ background: colors.bar }} />
                   {lastName(player.player.name)}
-                  <svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="text-gray-400"><path d="M3 3l6 6M9 3l-6 6" /></svg>
-                </button>
+                  <svg aria-hidden="true" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="text-faint"><path d="M3 3l6 6M9 3l-6 6" /></svg>
+                </Button>
               ))}
               <button
                 type="button"
                 onClick={() => setPicks([])}
-                className="ml-auto h-7 rounded px-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:text-indigo-300"
+                className="ml-auto h-7 rounded px-1.5 text-xs font-semibold text-alt-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 Clear
               </button>
             </div>
             <div className="mt-2.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <span className={`text-[11px] font-semibold uppercase tracking-wider ${s.together ? 'text-emerald-700 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'}`}>
+              <span className={`text-2xs font-semibold uppercase tracking-wider ${s.together ? 'text-good-strong' : 'text-muted'}`}>
                 {s.together ? 'Together' : `${s.name} on the floor`}
               </span>
-              <span className="text-2xl font-bold leading-none tabular-nums text-gray-900 dark:text-gray-100">{s.total}</span>
-              <span className="text-gray-500 dark:text-gray-400">{[s.together ? s.pct : '', s.count, foulFacts.text, s.nowNote].filter(Boolean).join(' · ')}</span>
-              {foulFacts.alert && <span className="font-bold text-red-800 dark:text-red-400">{foulFacts.alert}</span>}
+              <span className="text-2xl font-bold leading-none tabular-nums text-ink">{s.total}</span>
+              <span className="text-muted">{[s.together ? s.pct : '', s.count, foulFacts.text, s.nowNote].filter(Boolean).join(' · ')}</span>
+              {foulFacts.alert && <span className="font-bold text-on-chip-red">{foulFacts.alert}</span>}
               <span className="tabular-nums">
-                <span className="text-gray-500 dark:text-gray-400">+/- </span><b className={pmClass(s.pm)}>{signed(s.pm)}</b>
-                {pmDiffers && <><span className="text-gray-500 dark:text-gray-400"> · </span><PlusMinusNote boxPm={boxPm} open={pmOpen} setOpen={setPmOpen} /></>}
+                <span className="text-muted">+/- </span><b className={pmClass(s.pm)}>{signed(s.pm)}</b>
+                {pmDiffers && <><span className="text-muted"> · </span><PlusMinusNote boxPm={boxPm} open={pmOpen} setOpen={setPmOpen} /></>}
               </span>
             </div>
-            {pmDiffers && pmOpen && <p data-testid="rotation-pm-note" className="mt-1 text-gray-500 dark:text-gray-400">{PM_NOTE}</p>}
+            {pmDiffers && pmOpen && <p data-testid="rotation-pm-note" className="mt-1 text-muted">{PM_NOTE}</p>}
             {n >= 2 && (
-              <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 tabular-nums text-gray-500 dark:text-gray-400">
+              <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 tabular-nums text-muted">
                 {s.shares.map(x => (
-                  <span key={x.name}><b className="font-semibold text-gray-700 dark:text-gray-200">{x.name}</b> {x.own} on the floor · {x.pct} of it together</span>
+                  <span key={x.name}><b className="font-semibold text-ink-3">{x.name}</b> {x.own} on the floor · {x.pct} of it together</span>
                 ))}
               </div>
             )}
             <StretchList shared={shared} label={n >= 2 ? 'Stretches on the floor together' : 'Stints'} compact={false} />
             {n >= 2 && cmp.shared.length === 0 && (
-              <p className="mt-2 text-gray-500 dark:text-gray-400">They were never on the floor at the same time.</p>
+              <p className="mt-2 text-muted">They were never on the floor at the same time.</p>
             )}
           </>
         )}
       </div>
 
-      <div aria-live="polite" data-testid="rotation-detail" className="mt-2 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-dashed border-gray-200 px-3 py-1.5 text-xs text-gray-700 dark:border-gray-700 dark:text-gray-200">
+      <div aria-live="polite" data-testid="rotation-detail" className="mt-2 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-dashed border-line px-3 py-1.5 text-xs text-ink-3">
         {callDetail ? (
           <>
-            <span className="inline-flex items-center gap-2 font-semibold text-gray-900 dark:text-gray-100">
+            <span className="inline-flex items-center gap-2 font-semibold text-ink">
               <Disc tone={callDetail.tone} text={callDetail.group.text} size={16} />
-              {callDetail.jersey && <span className="text-[11px] font-medium tabular-nums text-gray-500 dark:text-gray-400">{callDetail.jersey}</span>}
+              {callDetail.jersey && <span className="text-2xs font-medium tabular-nums text-muted">{callDetail.jersey}</span>}
               {callDetail.name}
             </span>
             <span className="font-bold" style={{ color: callDetail.tone.text }}>{callDetail.title}</span>
             <span className="tabular-nums">{callDetail.what}</span>
-            <span className={callDetail.ejected ? 'font-bold text-red-800 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}>{callDetail.after}</span>
+            <span className={callDetail.ejected ? 'font-bold text-on-chip-red' : 'text-muted'}>{callDetail.after}</span>
           </>
         ) : stintDetail ? (
           <>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100">
-              <span className="text-[11px] font-medium tabular-nums text-gray-500 dark:text-gray-400">{stintDetail.player.player.jersey}</span>
+            <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+              <span className="text-2xs font-medium tabular-nums text-muted">{stintDetail.player.player.jersey}</span>
               {stintDetail.player.player.name}
             </span>
-            <span className="text-gray-500 dark:text-gray-400">Stint {stintDetail.index + 1} of {stintDetail.player.stints.length}</span>
+            <span className="text-muted">Stint {stintDetail.index + 1} of {stintDetail.player.stints.length}</span>
             <span className="tabular-nums">
-              <span className="text-gray-500 dark:text-gray-400">In </span>{clockLabel(stintDetail.stint.start)}
-              <span className="text-gray-500 dark:text-gray-400">{'  →  '}Out </span>{stintDetail.stint.open ? 'now' : clockLabel(stintDetail.stint.end, true)}
+              <span className="text-muted">In </span>{clockLabel(stintDetail.stint.start)}
+              <span className="text-muted">{'  →  '}Out </span>{stintDetail.stint.open ? 'now' : clockLabel(stintDetail.stint.end, true)}
             </span>
-            <span className="tabular-nums"><span className="text-gray-500 dark:text-gray-400">On floor </span><b className="text-gray-900 dark:text-gray-100">{mmss(stintDetail.stint.end - stintDetail.stint.start)}</b></span>
-            <span className="tabular-nums"><span className="text-gray-500 dark:text-gray-400">+/- </span><b className={pmClass(spanPlusMinus(side, stintDetail.stint))}>{signed(spanPlusMinus(side, stintDetail.stint))}</b></span>
+            <span className="tabular-nums"><span className="text-muted">On floor </span><b className="text-ink">{mmss(stintDetail.stint.end - stintDetail.stint.start)}</b></span>
+            <span className="tabular-nums"><span className="text-muted">+/- </span><b className={pmClass(spanPlusMinus(side, stintDetail.stint))}>{signed(spanPlusMinus(side, stintDetail.stint))}</b></span>
             {lane && (() => {
               const row = rows.get(stintDetail.player.id)
               const inside = (row?.events ?? []).filter(event => event.t >= stintDetail.stint.start && event.t <= stintDetail.stint.end)
               if (!row || inside.length === 0) return null
               return (
                 <span className="inline-flex items-center gap-1">
-                  <span className="mr-0.5 text-gray-500 dark:text-gray-400">Fouls</span>
+                  <span className="mr-0.5 text-muted">Fouls</span>
                   <Discs discs={inside.map(event => ({ tone: toneFor([event], row.numbered, dark), text: markText(event, row.numbered) }))} />
                 </span>
               )
             })()}
             {n >= 2 && picks.includes(stintDetail.player.id) && (
-              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="font-semibold text-good-strong">
                 {mmss(overlapSeconds(cmp.shared, stintDetail.stint.start, stintDetail.stint.end))} of it with all picked players
               </span>
             )}
           </>
         ) : (
-          <span className="text-gray-500 dark:text-gray-400">Hover a bar for that stint&apos;s check-in, check-out and +/-{lane ? ', or a marker for the call' : ''}.</span>
+          <span className="text-muted">Hover a bar for that stint&apos;s check-in, check-out and +/-{lane ? ', or a marker for the call' : ''}.</span>
         )}
       </div>
 
       {fouls && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <FoulsToggle on={showFouls} set={setShowFouls} compact={false} />
-          {showFouls && <span className="text-[11px] text-gray-500 dark:text-gray-400">{teamFoulLine(shared)}. Hover a marker for the call.</span>}
+          {showFouls && <span className="text-2xs text-muted">{teamFoulLine(shared)}. Hover a marker for the call.</span>}
         </div>
       )}
 
       <div role="group" aria-label={`${team.name} rotation: each bar is a stint on the floor${lane ? ', each marker a foul, technical or ejection' : ''}`} className={fouls ? 'mt-2' : 'mt-3'}>
         <div className={`${grid} items-end pb-1.5`}>
-          <span className="text-[11px] text-gray-500 dark:text-gray-400">Clock: minutes left in the quarter</span>
+          <span className="text-2xs text-muted">Clock: minutes left in the quarter</span>
           <div ref={axisRef} className="relative h-8" aria-hidden="true">
             {view.periods.map(period => (
               <span
                 key={period}
-                className="absolute top-0 -translate-x-1/2 text-[11px] font-bold tracking-wide text-gray-700 dark:text-gray-200"
+                className="absolute top-0 -translate-x-1/2 text-2xs font-bold tracking-wide text-ink-3"
                 style={{ left: scale.left((periodStart(period) + periodEnd(period)) / 2) }}
               >
                 {periodName(period)}
@@ -1015,22 +920,22 @@ function DesktopBody({ shared }: { shared: Shared }) {
             {ticks.map((tick, i) => (
               <span
                 key={`${tick.at}-${i}`}
-                className={`absolute top-[18px] text-[10px] tabular-nums ${tick.strong ? 'font-semibold text-gray-700 dark:text-gray-200' : 'text-gray-500 dark:text-gray-400'} ${i === 0 ? '' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
+                className={`absolute top-[18px] text-3xs tabular-nums ${tick.strong ? 'font-semibold text-ink-3' : 'text-muted'} ${i === 0 ? '' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
                 style={{ left: scale.left(tick.at) }}
               >
                 {tick.label}
               </span>
             ))}
           </div>
-          <span className="text-right text-[11px] font-semibold tracking-wide text-gray-500 dark:text-gray-400">MIN</span>
-          {fouls && <span className="text-right text-[11px] font-semibold tracking-wide text-gray-500 dark:text-gray-400">PF</span>}
+          <span className="text-right text-2xs font-semibold tracking-wide text-muted">MIN</span>
+          {fouls && <span className="text-right text-2xs font-semibold tracking-wide text-muted">PF</span>}
         </div>
 
         {n >= 2 && (
-          <div className={`${grid} -mx-2 mb-1 mt-0.5 min-h-9 rounded-md bg-emerald-50 px-2 dark:bg-emerald-950/60`} data-testid="rotation-together">
+          <div className={`${grid} -mx-2 mb-1 mt-0.5 min-h-9 rounded-md bg-tint-emerald px-2`} data-testid="rotation-together">
             <span className="flex min-w-0 flex-col leading-tight">
-              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">Together</span>
-              <span className="truncate text-[11px] text-gray-700 dark:text-gray-200">{s.name}</span>
+              <span className="text-xs font-bold text-good-strong">Together</span>
+              <span className="truncate text-2xs text-ink-3">{s.name}</span>
             </span>
             <Track view={view} height={16} colors={colors} rotation={rotation} compact={false}>
               {cmp.shared.map(x => {
@@ -1038,7 +943,7 @@ function DesktopBody({ shared }: { shared: Shared }) {
                 return (
                   <span
                     key={x.start}
-                    className="absolute inset-y-0 flex min-w-[3px] items-center justify-center overflow-hidden whitespace-nowrap text-[10px] font-bold tabular-nums"
+                    className="absolute inset-y-0 flex min-w-[3px] items-center justify-center overflow-hidden whitespace-nowrap text-3xs font-bold tabular-nums"
                     style={{ ...stintStyle(scale, x.start, x.end, colors.together, x.open), color: colors.togetherInk }}
                   >
                     {w / view.w1 >= 0.065 ? mmss(w) : ''}
@@ -1046,14 +951,14 @@ function DesktopBody({ shared }: { shared: Shared }) {
                 )
               })}
             </Track>
-            <span className="text-right text-xs font-bold tabular-nums text-emerald-700 dark:text-emerald-400">{mmss(cmp.sharedSeconds)}</span>
+            <span className="text-right text-xs font-bold tabular-nums text-good-strong">{mmss(cmp.sharedSeconds)}</span>
             {fouls && <span />}
           </div>
         )}
 
         {groupsOf(rot).map(group => (
           <div key={group.label}>
-            <p className="pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{group.label}</p>
+            <p className="pb-1 pt-2 text-3xs font-semibold uppercase tracking-wider text-muted">{group.label}</p>
             {group.players.map(player => {
               const picked = picks.includes(player.id)
               const mode = n === 0 ? 'all' : picked ? 'picked' : 'dim'
@@ -1067,22 +972,22 @@ function DesktopBody({ shared }: { shared: Shared }) {
                 <div
                   key={player.id}
                   data-testid="rotation-row"
-                  className={`${grid} -mx-2 ${lane ? 'h-[42px]' : 'h-8'} rounded border-t border-gray-100 px-2 dark:border-gray-800 ${mine ? 'bg-blue-50 shadow-[inset_3px_0_0_0_#2563eb] dark:bg-blue-950' : picked ? 'bg-gray-50 dark:bg-gray-800/60' : ''}`}
+                  className={`${grid} -mx-2 ${lane ? 'h-[42px]' : 'h-8'} rounded border-t border-line-soft px-2 ${mine ? 'bg-tint-blue shadow-mine' : picked ? 'bg-sunken' : ''}`}
                 >
                   <button
                     type="button"
                     onClick={() => togglePick(shared, player.id)}
                     aria-pressed={picked}
                     aria-label={`${picked ? 'Remove' : 'Compare'} ${player.player.name}`}
-                    className="-ml-1 flex h-7 min-w-0 items-center gap-2 rounded px-1 text-left text-xs hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:hover:bg-gray-800"
+                    className="-ml-1 flex h-7 min-w-0 items-center gap-2 rounded px-1 text-left text-xs hover:bg-sunken-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                   >
                     <Check on={picked} color={colors.bar} size="sm" />
-                    <span className="w-4 shrink-0 text-right text-[11px] font-medium tabular-nums text-gray-500 dark:text-gray-400">{player.player.jersey}</span>
-                    <span className={`truncate ${mode === 'dim' ? 'font-medium text-gray-500 dark:text-gray-400' : picked ? 'font-bold text-gray-900 dark:text-gray-100' : 'font-medium text-gray-900 dark:text-gray-100'}`}>
+                    <span className="w-4 shrink-0 text-right text-2xs font-medium tabular-nums text-muted">{player.player.jersey}</span>
+                    <span className={`truncate ${mode === 'dim' ? 'font-medium text-muted' : picked ? 'font-bold text-ink' : 'font-medium text-ink'}`}>
                       {player.player.name}
                     </span>
                     {ejected && (
-                      <span title={`Ejected ${clockLabel(ejected.t)}`} className="shrink-0 rounded-[3px] bg-red-800 px-1 text-[9px] font-bold leading-[14px] text-white dark:bg-red-400 dark:text-red-950">EJ</span>
+                      <span title={`Ejected ${clockLabel(ejected.t)}`} className={`shrink-0 rounded-[3px] px-1 text-4xs font-bold leading-[14px] ${OUT_CHIP}`}>EJ</span>
                     )}
                     {rotation.live && player.player.on_court && (
                       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ON_COURT_DOT_CLASS}`} title="On court" aria-label="On court" />
@@ -1101,7 +1006,7 @@ function DesktopBody({ shared }: { shared: Shared }) {
                             <button
                               key={stint.start}
                               type="button"
-                              className={`absolute inset-y-0 min-w-[3px] cursor-pointer overflow-hidden border-0 p-0 hover:brightness-110 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 ${on ? 'z-[2] outline-2 outline-offset-1 outline-gray-900 dark:outline-gray-100' : ''}`}
+                              className={`absolute inset-y-0 min-w-[3px] cursor-pointer overflow-hidden border-0 p-0 hover:brightness-110 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${on ? 'z-[2] outline-2 outline-offset-1 outline-inverse' : ''}`}
                               style={stintStyle(scale, stint.start, stint.end, base, stint.open)}
                               onClick={pick}
                               onMouseEnter={pick}
@@ -1112,7 +1017,7 @@ function DesktopBody({ shared }: { shared: Shared }) {
                               {segments.map(seg => (
                                 <span key={seg.left} className="absolute inset-y-0" style={{ left: seg.left, width: seg.width, background: colors.bar }} />
                               ))}
-                              <span className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden whitespace-nowrap text-[10px] font-semibold tabular-nums" style={{ color: colors.ink }}>
+                              <span className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden whitespace-nowrap text-3xs font-semibold tabular-nums" style={{ color: colors.ink }}>
                                 {label}
                               </span>
                             </button>
@@ -1136,12 +1041,12 @@ function DesktopBody({ shared }: { shared: Shared }) {
                       />
                     ))}
                   </div>
-                  <span className={`text-right text-xs font-semibold tabular-nums ${mode === 'dim' ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>
+                  <span className={`text-right text-xs font-semibold tabular-nums ${mode === 'dim' ? 'text-muted' : 'text-ink'}`}>
                     {player.player.min || '—'}
                   </span>
                   {fouls && (
                     <span className="flex justify-end">
-                      <span className={`min-w-[18px] text-center text-xs leading-[18px] tabular-nums ${pf != null && pf >= 4 ? pfClass(pf) : mode === 'dim' ? 'font-semibold text-gray-500 dark:text-gray-400' : 'font-semibold text-gray-900 dark:text-gray-100'}`}>
+                      <span className={`min-w-[18px] text-center text-xs leading-[18px] tabular-nums ${pf != null && pf >= 4 ? pfClass(pf) : mode === 'dim' ? 'font-semibold text-muted' : 'font-semibold text-ink'}`}>
                         {pf ?? '—'}
                       </span>
                     </span>
@@ -1154,11 +1059,11 @@ function DesktopBody({ shared }: { shared: Shared }) {
 
         {teamEvents.length > 0 && (
           <div>
-            <p className="pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Team</p>
-            <div data-testid="rotation-team-row" className={`${grid} -mx-2 h-[42px] rounded border-t border-gray-100 px-2 dark:border-gray-800`}>
+            <p className="pb-1 pt-2 text-3xs font-semibold uppercase tracking-wider text-muted">Team</p>
+            <div data-testid="rotation-team-row" className={`${grid} -mx-2 h-[42px] rounded border-t border-line-soft px-2`}>
               <span className="flex min-w-0 flex-col pl-[26px] leading-tight">
-                <span className="truncate text-xs font-medium text-gray-900 dark:text-gray-100">{teamName(team)}</span>
-                <span className="truncate text-[11px] text-gray-500 dark:text-gray-400">Not charged to a player</span>
+                <span className="truncate text-xs font-medium text-ink">{teamName(team)}</span>
+                <span className="truncate text-2xs text-muted">Not charged to a player</span>
               </span>
               <div className="relative" style={{ height: 36 }}>
                 <div className="absolute inset-x-0 bottom-0">
@@ -1181,7 +1086,7 @@ function DesktopBody({ shared }: { shared: Shared }) {
                 ))}
               </div>
               <span />
-              <span className="text-right text-xs text-gray-500 dark:text-gray-400">—</span>
+              <span className="text-right text-xs text-muted">—</span>
             </div>
           </div>
         )}
@@ -1199,19 +1104,19 @@ function Callout({ call, onClose }: { call: CallView; onClose: () => void }) {
     <div
       aria-live="polite"
       data-testid="rotation-callout"
-      className={`mx-1 mb-2.5 flex items-start gap-2 rounded-lg border py-2 pl-2.5 pr-0.5 text-xs text-gray-700 dark:text-gray-200 ${call.ejected ? 'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/50' : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900'}`}
+      className={`mx-1 mb-2.5 flex items-start gap-2 rounded-lg border py-2 pl-2.5 pr-0.5 text-xs text-ink-3 ${call.ejected ? 'border-line-red bg-tint-red' : 'border-line bg-surface'}`}
     >
       <Disc tone={call.tone} text={call.group.text} size={18} />
       <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-bold leading-snug" style={{ color: call.tone.text }}>{call.title}</p>
+        <p className="text-compact font-bold leading-snug" style={{ color: call.tone.text }}>{call.title}</p>
         <p className="mt-0.5 leading-snug tabular-nums">{call.what}</p>
-        <p className={`mt-0.5 ${call.ejected ? 'font-bold text-red-800 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>{call.after}</p>
+        <p className={`mt-0.5 ${call.ejected ? 'font-bold text-on-chip-red' : 'text-muted'}`}>{call.after}</p>
       </div>
       <button
         type="button"
         onClick={onClose}
         aria-label="Close call details"
-        className="-my-2 grid h-10 w-10 shrink-0 place-items-center text-gray-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:text-gray-400"
+        className="-my-2 grid h-10 w-10 shrink-0 place-items-center text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3l6 6M9 3l-6 6" /></svg>
       </button>
@@ -1275,21 +1180,21 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
 
   return (
     <>
-      <div role="group" aria-label="Zoom the timeline" className="grid gap-[3px] rounded-[10px] bg-gray-100 p-[3px] dark:bg-gray-800" style={{ gridTemplateColumns: columns }}>
+      <div role="group" aria-label="Zoom the timeline" className="grid gap-[3px] rounded-[10px] bg-sunken-2 p-[3px]" style={{ gridTemplateColumns: columns }}>
         {views.map((v, i) => {
           const pressed = i === zoom
           const disabled = now != null && i > 0 && v.w0 >= now
           return (
-            <button
+            <Toggle
+              on={pressed}
+              look="tray"
               key={v.label}
-              type="button"
               onClick={() => setZoom(i)}
               disabled={disabled}
-              aria-pressed={pressed}
-              className={`min-h-10 rounded-lg text-[13px] font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:cursor-default disabled:opacity-45 ${pressed ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}
+              className="rounded-lg min-h-10 text-compact font-semibold"
             >
               {v.label}
-            </button>
+            </Toggle>
           )
         })}
       </div>
@@ -1297,64 +1202,63 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
       <div
         aria-live="polite"
         data-testid="rotation-summary"
-        className="sticky top-[calc(var(--mr-hdr-h,0px)+8px)] z-[5] mt-2.5 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs text-gray-700 shadow-[0_2px_8px_rgba(14,23,38,0.08)] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:shadow-[0_2px_8px_rgba(0,0,0,0.25)]"
+        className="sticky top-[calc(var(--mr-hdr-h,0px)+8px)] z-[5] mt-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-xs text-ink-3 shadow-md"
       >
         {n === 0 ? (
-          <p className="flex min-h-6 items-center gap-2 text-gray-500 dark:text-gray-400">
+          <p className="flex min-h-6 items-center gap-2 text-muted">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5" /><path d="M5.5 8.2l1.8 1.8 3.4-3.6" /></svg>
             Tap players to see how long they {rotation.live ? 'have shared' : 'shared'} the floor.{lane ? ' Tap a marker for the call.' : ''}
           </p>
         ) : (
           <>
             <div className="flex items-center justify-between gap-2">
-              <span className={`min-w-0 truncate text-[11px] font-bold uppercase tracking-wide ${s.together ? 'text-emerald-700 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'}`}>
+              <span className={`min-w-0 truncate text-2xs font-bold uppercase tracking-wide ${s.together ? 'text-good-strong' : 'text-muted'}`}>
                 {s.together ? `Together · ${s.name}` : s.name}
               </span>
               <button
                 type="button"
                 onClick={() => setPicks([])}
-                className="min-h-10 shrink-0 px-1 text-[13px] font-semibold text-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:text-indigo-300"
+                className="min-h-10 shrink-0 px-1 text-compact font-semibold text-alt-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 Clear
               </button>
             </div>
             <div className="flex items-center gap-3">
-              <span className="font-mr-num text-[26px] font-bold leading-none tabular-nums text-gray-900 dark:text-gray-100">{s.total}</span>
+              <span className="font-mr-num text-[26px] font-bold leading-none tabular-nums text-ink">{s.total}</span>
               <b className={`text-[15px] tabular-nums ${pmClass(s.pm)}`}>{signed(s.pm)}</b>
-              <button
-                type="button"
+              <Button variant="raised" size="bare"
                 onClick={() => setDetails(!details)}
                 aria-expanded={details}
-                className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-full border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs font-semibold text-ink shadow-none"
               >
                 Details
                 <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={details ? { transform: 'rotate(180deg)' } : undefined}><path d="M4 6l4 4 4-4" /></svg>
-              </button>
+              </Button>
             </div>
-            <p className="mt-1 text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-muted">
               {s.together
                 ? [`${s.count}${rotation.live ? ' so far' : ''}`, rotation.live ? s.nowNote : s.pct].filter(Boolean).join(' · ')
                 : [`${rotation.live ? 'So far' : 'On the floor'} · ${s.count}`, foulFacts.text, s.nowNote].filter(Boolean).join(' · ')}
-              {foulFacts.alert && <> · <b className="text-red-800 dark:text-red-400">{foulFacts.alert}</b></>}
+              {foulFacts.alert && <> · <b className="text-on-chip-red">{foulFacts.alert}</b></>}
             </p>
             {pmDiffers && (
               <p className="mt-0.5 tabular-nums">
-                <span className="text-gray-500 dark:text-gray-400">+/- {signed(s.pm)} on the floor · </span>
+                <span className="text-muted">+/- {signed(s.pm)} on the floor · </span>
                 <PlusMinusNote boxPm={boxPm} open={pmOpen} setOpen={setPmOpen} />
               </p>
             )}
-            {pmDiffers && pmOpen && <p data-testid="rotation-pm-note" className="mt-1 text-gray-500 dark:text-gray-400">{PM_NOTE}</p>}
+            {pmDiffers && pmOpen && <p data-testid="rotation-pm-note" className="mt-1 text-muted">{PM_NOTE}</p>}
             {details && (
-              <div className="mt-2 border-t border-gray-200 pt-2 dark:border-gray-700">
+              <div className="mt-2 border-t border-line pt-2">
                 {n >= 2 && (
-                  <div className="mb-2 flex flex-col gap-0.5 tabular-nums text-gray-500 dark:text-gray-400">
+                  <div className="mb-2 flex flex-col gap-0.5 tabular-nums text-muted">
                     {s.shares.map(x => (
-                      <span key={x.name}><b className="font-semibold text-gray-700 dark:text-gray-200">{x.name}</b> {x.own} {rotation.live ? 'so far' : 'on the floor'} · {x.pct} of it together</span>
+                      <span key={x.name}><b className="font-semibold text-ink-3">{x.name}</b> {x.own} {rotation.live ? 'so far' : 'on the floor'} · {x.pct} of it together</span>
                     ))}
                   </div>
                 )}
                 <StretchList shared={shared} label={n >= 2 ? 'Stretches on the floor together' : 'Stints'} compact />
-                {n >= 2 && cmp.shared.length === 0 && <p className="text-gray-500 dark:text-gray-400">They were never on the floor at the same time.</p>}
+                {n >= 2 && cmp.shared.length === 0 && <p className="text-muted">They were never on the floor at the same time.</p>}
               </div>
             )}
           </>
@@ -1366,7 +1270,7 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
           {zoom === 0 && view.periods.map(period => (
             <span
               key={period}
-              className="absolute top-0 -translate-x-1/2 text-[11px] font-bold text-gray-700 dark:text-gray-200"
+              className="absolute top-0 -translate-x-1/2 text-2xs font-bold text-ink-3"
               style={{ left: scale.left((periodStart(period) + periodEnd(period)) / 2) }}
             >
               {periodName(period)}
@@ -1375,18 +1279,18 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
           {ticks.map((tick, i) => (
             <span
               key={`${tick.at}-${i}`}
-              className={`absolute text-[10px] tabular-nums ${tick.strong && zoom !== 0 ? 'font-semibold text-gray-700 dark:text-gray-200' : 'text-gray-500 dark:text-gray-400'} ${i === 0 ? '' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
+              className={`absolute text-3xs tabular-nums ${tick.strong && zoom !== 0 ? 'font-semibold text-ink-3' : 'text-muted'} ${i === 0 ? '' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
               style={{ left: scale.left(tick.at), top: zoom === 0 ? 17 : 0 }}
             >
               {tick.label}
             </span>
           ))}
           {nowShown && (
-            <span className="absolute -bottom-[7px] -ml-1 h-0 w-0 border-x-4 border-t-[5px] border-x-transparent border-t-rose-600 dark:border-t-rose-400" style={{ left: scale.left(now!) }} />
+            <span className="absolute -bottom-[7px] -ml-1 h-0 w-0 border-x-4 border-t-[5px] border-x-transparent border-t-bad" style={{ left: scale.left(now!) }} />
           )}
         </div>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <p className="text-[10px] text-gray-500 dark:text-gray-400">
+          <p className="text-3xs text-muted">
             {zoom === 0 ? 'Minutes left in each quarter' : `${view.label} · minutes left${nowNote}`}
           </p>
           {fouls && <FoulsToggle on={showFouls} set={setShowFouls} compact />}
@@ -1394,11 +1298,11 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
       </div>
 
       {n >= 2 && (
-        <div className="mt-2 rounded-lg bg-emerald-50 px-1 py-2 dark:bg-emerald-950/60" data-testid="rotation-together">
+        <div className="mt-2 rounded-lg bg-tint-emerald px-1 py-2" data-testid="rotation-together">
           <div className="mb-1.5 flex min-w-0 items-baseline gap-1.5">
-            <span className="text-[13px] font-bold text-emerald-700 dark:text-emerald-400">Together</span>
-            <span className="min-w-0 flex-1 truncate text-xs text-gray-700 dark:text-gray-200">{s.name}</span>
-            <span className="text-[13px] font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+            <span className="text-compact font-bold text-good-strong">Together</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-ink-3">{s.name}</span>
+            <span className="text-compact font-bold tabular-nums text-good-strong">
               {zoom === 0 ? mmss(cmp.sharedSeconds) : `${mmss(sharedInView.reduce((sum, x) => sum + scale.inView(x), 0))} in ${view.label}`}
             </span>
           </div>
@@ -1409,7 +1313,7 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
               return (
                 <span
                   key={x.start}
-                  className="absolute inset-y-0 flex min-w-[2px] items-center justify-center overflow-hidden whitespace-nowrap text-[10px] font-bold tabular-nums"
+                  className="absolute inset-y-0 flex min-w-[2px] items-center justify-center overflow-hidden whitespace-nowrap text-3xs font-bold tabular-nums"
                   style={{ ...stintStyle(scale, a, b, colors.together, x.open && b === x.end), color: colors.togetherInk }}
                 >
                   {(b - a) / scale.span >= 0.085 ? mmss(b - a) : ''}
@@ -1422,7 +1326,7 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
 
       {groupsOf(rot).map(group => (
         <div key={group.label}>
-          <p className="px-1 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{group.label}</p>
+          <p className="px-1 pb-1 pt-3 text-3xs font-semibold uppercase tracking-wider text-muted">{group.label}</p>
           {group.players.map(player => {
             const picked = picks.includes(player.id)
             const mode = n === 0 ? 'all' : picked ? 'picked' : 'dim'
@@ -1441,34 +1345,34 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
               <div
                 key={player.id}
                 data-testid="rotation-row"
-                className={`rounded-md border-t border-gray-100 dark:border-gray-800 ${mine ? 'bg-blue-50 shadow-[inset_3px_0_0_0_#2563eb] dark:bg-blue-950' : picked ? 'bg-gray-50 dark:bg-gray-800/60' : ''}`}
+                className={`rounded-md border-t border-line-soft ${mine ? 'bg-tint-blue shadow-mine' : picked ? 'bg-sunken' : ''}`}
               >
                 <button
                   type="button"
                   onClick={toggle}
                   aria-pressed={picked}
                   aria-label={`${picked ? 'Remove' : 'Compare'} ${player.player.name}${onCourt ? ', on the court' : ''}, ${player.player.min || 0} minutes${rotation.live ? ' so far' : ''}${fouls && pf != null ? `, ${pf} personal ${pf === 1 ? 'foul' : 'fouls'}` : ''}${tag ? `, ${tag.toLowerCase()}` : ''}`}
-                  className="flex w-full min-w-0 items-center gap-2 px-1 pt-[9px] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  className="flex w-full min-w-0 items-center gap-2 px-1 pt-[9px] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                 >
                   <Check on={picked} color={colors.bar} size="md" />
-                  <span className="w-[18px] shrink-0 text-right text-[11px] font-medium tabular-nums text-gray-500 dark:text-gray-400">{player.player.jersey}</span>
-                  <span className={`min-w-0 truncate text-[13px] ${mode === 'dim' ? 'font-medium text-gray-500 dark:text-gray-400' : picked ? 'font-bold text-gray-900 dark:text-gray-100' : 'font-medium text-gray-900 dark:text-gray-100'}`}>
+                  <span className="w-[18px] shrink-0 text-right text-2xs font-medium tabular-nums text-muted">{player.player.jersey}</span>
+                  <span className={`min-w-0 truncate text-compact ${mode === 'dim' ? 'font-medium text-muted' : picked ? 'font-bold text-ink' : 'font-medium text-ink'}`}>
                     {player.player.name}
                   </span>
                   {onCourt && (
-                    <span className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase tracking-wide ${ON_COURT_MARK_TEXT_CLASS}`}>
+                    <span className={`inline-flex shrink-0 items-center gap-1 text-3xs font-bold uppercase tracking-wide ${ON_COURT_MARK_TEXT_CLASS}`}>
                       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ON_COURT_DOT_CLASS}`} />On
                     </span>
                   )}
                   {/* Fouled out shows as a red "6 PF"; an ejection gets the EJ tag, short enough to keep the name. */}
-                  {fouls && ejected && <span aria-hidden="true" className="shrink-0 rounded-[3px] bg-red-800 px-1 text-[10px] font-bold leading-4 text-white dark:bg-red-400 dark:text-red-950">EJ</span>}
+                  {fouls && ejected && <span aria-hidden="true" className={`shrink-0 rounded-[3px] px-1 text-3xs font-bold leading-4 ${OUT_CHIP}`}>EJ</span>}
                   <span className="flex-1" />
-                  <span className={`shrink-0 text-[13px] font-semibold tabular-nums ${mode === 'dim' || shown === 0 ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>
+                  <span className={`shrink-0 text-compact font-semibold tabular-nums ${mode === 'dim' || shown === 0 ? 'text-muted' : 'text-ink'}`}>
                     {zoom === 0 ? (player.player.min || '—') : shown > 0 ? mmss(shown) : '—'}
-                    {zoom === 0 && <span className="ml-[3px] text-[11px] font-medium text-gray-500 dark:text-gray-400">min</span>}
+                    {zoom === 0 && <span className="ml-[3px] text-2xs font-medium text-muted">min</span>}
                   </span>
                   {fouls && pf != null && (
-                    <span className={`min-w-[38px] shrink-0 text-center text-[11px] leading-[18px] tabular-nums ${pf >= 4 ? pfClass(pf) : 'font-medium text-gray-500 dark:text-gray-400'}`}>
+                    <span className={`min-w-[38px] shrink-0 text-center text-2xs leading-[18px] tabular-nums ${pf >= 4 ? pfClass(pf) : 'font-medium text-muted'}`}>
                       {pf} PF
                     </span>
                   )}
@@ -1488,7 +1392,7 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
                               {segments.map(seg => (
                                 <span key={seg.left} className="absolute inset-y-0" style={{ left: seg.left, width: seg.width, background: colors.bar }} />
                               ))}
-                              <span className="absolute inset-0 flex items-center justify-center overflow-hidden whitespace-nowrap text-[10px] font-semibold tabular-nums" style={{ color: colors.ink }}>
+                              <span className="absolute inset-0 flex items-center justify-center overflow-hidden whitespace-nowrap text-3xs font-semibold tabular-nums" style={{ color: colors.ink }}>
                                 {label}
                               </span>
                             </span>
@@ -1516,13 +1420,13 @@ function PhoneBody({ shared, zoom, setZoom }: { shared: Shared; zoom: number; se
         const activeGroup = teamMarks.find(mark => isOn(TEAM_ROW, mark))
         return (
           <div>
-            <p className="px-1 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Team</p>
-            <div data-testid="rotation-team-row" className="rounded-md border-t border-gray-100 dark:border-gray-800">
+            <p className="px-1 pb-1 pt-3 text-3xs font-semibold uppercase tracking-wider text-muted">Team</p>
+            <div data-testid="rotation-team-row" className="rounded-md border-t border-line-soft">
               <div className="flex min-h-[34px] items-center gap-2 px-1 pt-[9px]">
                 <span className="w-[44px] shrink-0" />
-                <span className="text-[13px] font-medium text-gray-900 dark:text-gray-100">{teamName(team)}</span>
+                <span className="text-compact font-medium text-ink">{teamName(team)}</span>
                 <span className="flex-1" />
-                <span className="text-[11px] text-gray-500 dark:text-gray-400">not charged to a player</span>
+                <span className="text-2xs text-muted">not charged to a player</span>
               </div>
               <div className="px-1 pb-2.5 pt-1.5">
                 <div className="relative" style={{ height: laneH }}>
@@ -1607,25 +1511,24 @@ export default function RotationCard({ game, side, mineIds }: { game: GameBoxSco
     : `When each ${team.abbreviation} player was on the floor${fouls ? ', and when each foul, technical and ejection happened' : ''}. Pick players to see the minutes they shared.`
 
   return (
-    <div className={`mt-4 border border-gray-200 dark:border-gray-700 ${phone ? 'rounded-xl' : 'overflow-hidden rounded-lg'}`} data-testid="rotation-card">
-      <button
-        type="button"
+    <div className={`mt-4 border border-line ${phone ? 'rounded-xl' : 'overflow-hidden rounded-lg'}`} data-testid="rotation-card">
+      <Button variant="ghost" size="bare"
         onClick={toggle}
         aria-expanded={open}
         aria-controls={bodyId}
-        className={`flex min-h-14 w-full items-center text-left hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-400 dark:hover:bg-gray-800 ${phone ? 'gap-2.5 rounded-xl px-3 py-2.5' : 'gap-3 px-4 py-2.5'} bg-gray-50 dark:bg-gray-800/70`}
+        className={`flex min-h-14 w-full items-center text-left hover:bg-sunken-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${phone ? 'gap-2.5 rounded-xl px-3 py-2.5' : 'gap-3 px-4 py-2.5'} bg-sunken`}
       >
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-gray-500 transition-transform duration-150 dark:text-gray-400" style={open ? { transform: 'rotate(90deg)' } : undefined}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted transition-transform duration-150" style={open ? { transform: 'rotate(90deg)' } : undefined}>
           <path d="M6 3l5 5-5 5" />
         </svg>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={`${phone ? 'text-[15px]' : 'text-sm'} font-semibold text-gray-900 dark:text-gray-100`}>Rotation</span>
-          <span className={`${phone ? 'text-xs' : 'text-[11px]'} text-gray-500 dark:text-gray-400`}>{sub}</span>
+          <span className={`${phone ? 'text-[15px]' : 'text-sm'} font-semibold text-ink`}>Rotation</span>
+          <span className={`${phone ? 'text-xs' : 'text-2xs'} text-muted`}>{sub}</span>
         </span>
-        <span className={`${phone ? 'text-[13px]' : 'text-xs'} font-semibold text-indigo-600 dark:text-indigo-300`}>{open ? 'Hide' : 'Show'}</span>
-      </button>
+        <span className={`${phone ? 'text-compact' : 'text-xs'} font-semibold text-alt-ink`}>{open ? 'Hide' : 'Show'}</span>
+      </Button>
       {open && (
-        <div id={bodyId} className={`border-t border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900 ${phone ? 'rounded-b-xl px-2 pb-3.5 pt-3' : 'px-4 pb-4 pt-3'}`}>
+        <div id={bodyId} className={`border-t border-line bg-surface ${phone ? 'rounded-b-xl px-2 pb-3.5 pt-3' : 'px-4 pb-4 pt-3'}`}>
           {phone ? <PhoneBody shared={shared} zoom={zoom} setZoom={setZoom} /> : <DesktopBody shared={shared} />}
         </div>
       )}

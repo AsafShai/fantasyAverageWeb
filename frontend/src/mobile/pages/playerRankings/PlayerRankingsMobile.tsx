@@ -7,7 +7,7 @@ import { formatShort } from '../../../utils/dateRange'
 import { useWeightDraft } from '../../../hooks/useWeightDraft'
 import { CATEGORY_LABELS, type RankedPlayer, type RankingCategory } from '../../../utils/playerRankings'
 import type { CustomDateRange, Team, TimePeriod } from '../../../types/api'
-import { ActiveFilterChips, Button, DataTable, FilterSearchInput, FiltersButton, PeriodChips, Segmented, useSheetHistory } from '../../ui'
+import { ActiveFilterChips, PhoneButton, DataTable, FilterSearchInput, FiltersButton, PeriodChips, Segmented, useSheetHistory } from '../../../ui'
 import { PlayerRankingsFilters } from './PlayerRankingsFilters'
 import { activeFilterChips, type RankingsFilters } from './filters'
 import { buildRankingsMobileColumns } from '../../../components/playerRankings/rankingsMobileColumns'
@@ -140,7 +140,7 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
             {p.playersLoaded} players loaded · <span className="mr-pr-blue">Blue</span> = calc mode ·{' '}
             <span className="mr-pr-purple">Purple</span> = display mode · everything updates live
           </span>
-          <Button size="sm" onClick={p.onReset}>Reset</Button>
+          <PhoneButton size="sm" onClick={p.onReset}>Reset</PhoneButton>
         </div>
       </details>
 

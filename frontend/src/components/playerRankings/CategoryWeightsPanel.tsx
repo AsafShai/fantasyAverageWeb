@@ -59,7 +59,7 @@ export function CategoryWeightsPanel({
 
   return (
     <section
-      className={`rounded-xl border bg-white shadow-sm dark:bg-gray-800 ${adjusted ? 'border-amber-300 dark:border-amber-700' : 'border-gray-200 dark:border-gray-700'} ${className}`.trim()}
+      className={`rounded-xl border bg-surface shadow-sm ${adjusted ? 'border-line-amber-strong' : 'border-line'} ${className}`.trim()}
     >
       <button
         type="button"
@@ -67,7 +67,7 @@ export function CategoryWeightsPanel({
         onClick={() => setOpen(!shown)}
         className="flex w-full items-center gap-3 px-3 py-3 text-left min-h-11"
       >
-        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${adjusted ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`} aria-hidden="true">
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${adjusted ? 'bg-chip-amber text-warning-strong' : 'bg-sunken-2 text-ink-4'}`} aria-hidden="true">
           <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
             <path d="M3 5.75A.75.75 0 0 1 3.75 5h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 5.75ZM3 10a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 10Zm0 4.25a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Z" />
             <circle cx="7" cy="5.75" r="1.6" />
@@ -77,20 +77,20 @@ export function CategoryWeightsPanel({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">Category weights</span>
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${adjusted ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>
+            <span className="text-sm font-semibold text-ink">Category weights</span>
+            <span className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${adjusted ? 'bg-chip-amber text-on-chip-amber' : 'bg-sunken-2 text-ink-4'}`}>
               {adjusted ? 'Adjusted' : 'Even'}
             </span>
           </span>
-          <span className="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">{weightSummary(ordered, effective)}</span>
+          <span className="mt-0.5 block truncate text-xs text-muted">{weightSummary(ordered, effective)}</span>
         </span>
-        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${shown ? 'rotate-180' : ''}`}>
+        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className={`h-4 w-4 shrink-0 text-faint transition-transform ${shown ? 'rotate-180' : ''}`}>
           <path fillRule="evenodd" d="M5.22 7.22a.75.75 0 0 1 1.06 0L10 10.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
         </svg>
       </button>
       {shown && (
-        <div className="space-y-3 border-t border-gray-100 px-3 py-3 dark:border-gray-700">
-          <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">{note}</p>
+        <div className="space-y-3 border-t border-line-soft px-3 py-3">
+          <p className="text-xs leading-relaxed text-muted">{note}</p>
           <WeightSliders
             key={`${ordered.join(',')}:${resetKey}`}
             categories={ordered}
@@ -103,7 +103,7 @@ export function CategoryWeightsPanel({
               <button
                 type="button"
                 onClick={reset}
-                className="min-h-11 sm:min-h-0 rounded-md px-2 text-xs font-semibold text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-gray-700"
+                className="min-h-11 sm:min-h-0 rounded-md px-2 text-xs font-semibold text-link hover:bg-row-blue"
               >
                 Reset to even
               </button>

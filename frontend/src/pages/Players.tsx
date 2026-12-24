@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { SlateOptions } from '../components/SlateOptions';
 import { useLocation } from 'react-router';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useDebounce } from '../hooks/useDebounce';
@@ -33,7 +34,7 @@ import { parseStatFilterValue, passesStatFilter } from '../utils/statFilter';
 import { FF_PAST_SLATES } from '../config/featureFlags';
 import './Players.css';
 import { useMobileRedesign } from '../mobile/flag';
-import { Chip, PositionFilter } from '../mobile/ui';
+import { Chip, PositionFilter, SearchInput } from '../ui';
 import MobilePlayers from '../mobile/pages/players/MobilePlayers';
 import '../mobile/pages/playerRankings/playerRankings.css';
 
@@ -288,8 +289,8 @@ const Players = () => {
       />
     );
   }
-  if (isLoading) return <div className="loading">Loading players...</div>;
-  if (error) return <div className="error">Error loading players</div>;
+  if (isLoading) return <div className="p-10 text-center text-lg text-muted">Loading players...</div>;
+  if (error) return <div className="p-10 text-center text-lg text-danger">Error loading players</div>;
 
   const slateUsable = !!selectedSlateDate && !!playingTeamsOnSlate;
 
@@ -535,19 +536,7 @@ const PlayersFilterCard = ({
             onChange={(e) => setSlateDate(e.target.value)}
             className="pl-select"
           >
-            <option value="">
-              {slateDate === '' && currentSlateDate
-                ? `Upcoming (live) — ${currentSlateDate}`
-                : slateDate === '' && currentSlateDate === null
-                  ? 'Upcoming (live) — no games scheduled'
-                  : 'Upcoming (live)'}
-            </option>
-            {upcomingDates.map((d) => <option key={d} value={d}>{d}</option>)}
-            {FF_PAST_SLATES && pastDates.length > 0 && (
-              <optgroup label="Past (debug)">
-                {pastDates.map((d) => <option key={d} value={d}>{d}</option>)}
-              </optgroup>
-            )}
+            <SlateOptions value={slateDate} current={currentSlateDate} upcoming={upcomingDates} past={pastDates} />
           </select>
         </label>
         <div className="pr-field">
@@ -644,59 +633,19 @@ const PlayersFilterCard = ({
         </div>
       )}
 
-      <PlayerSearchBox
-        value={filters.search || ''}
-        onChange={(search) => onChange({ ...filters, search })}
-        note={`Showing ${resultCount} players`}
-      />
+      <div className="pr-top-search">
+        <SearchInput
+          value={filters.search || ''}
+          onChange={(search) => onChange({ ...filters, search })}
+          label="Search players"
+          placeholder="Search players..."
+          className="pr-search w-full"
+        />
+        <p className="pr-search-note">Showing {resultCount} players</p>
+      </div>
     </section>
   );
 };
-
-function PlayerSearchBox({ value, onChange, note }: { value: string; onChange: (value: string) => void; note: string }) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  return (
-    <div className="pr-top-search">
-      <div className="pr-search relative w-full">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400"
-        >
-          <path fillRule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 3.4 9.83l3.64 3.63a.75.75 0 1 0 1.06-1.06l-3.63-3.64A5.5 5.5 0 0 0 9 3.5ZM5 9a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z" clipRule="evenodd" />
-        </svg>
-        <input
-          ref={inputRef}
-          type="search"
-          inputMode="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          spellCheck={false}
-          aria-label="Search players"
-          placeholder="Search players..."
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Escape') onChange('') }}
-          className="w-full pl-9 pr-9 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 [&::-webkit-search-cancel-button]:hidden"
-        />
-        {value && (
-          <button
-            type="button"
-            aria-label="Clear search"
-            onClick={() => { onChange(''); inputRef.current?.focus() }}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-700"
-          >
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-              <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-            </svg>
-          </button>
-        )}
-      </div>
-      <p className="pr-search-note">{note}</p>
-    </div>
-  )
-}
 
 const PlayerTable = ({
   players,
@@ -883,7 +832,7 @@ const PlayerTable = ({
                 ) : noData ? (
                   <td
                     colSpan={10}
-                    className="text-center italic text-gray-400"
+                    className="text-center italic text-faint"
                     title="Not available for a custom range — try Last 7/15/30/Season"
                   >
                     No data for this range

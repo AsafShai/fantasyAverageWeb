@@ -13,7 +13,7 @@
 }
 .mq-cell:hover { background: rgba(255, 255, 255, 0.07); }
 
-.mq-no-game { color: #666; }
+.mq-no-game { color: var(--ui-muted); }
 
 .mq-opp { font-weight: 600; }
 
@@ -23,11 +23,11 @@
   padding: 1px 5px;
   border-radius: 3px;
 }
-.mq-cat-green  { background: #1a4a2a; color: #4ade80; }
-.mq-cat-red    { background: #3a1a1a; color: #f87171; }
-.mq-cat-yellow { background: #2a2a1a; color: #facc15; }
+.mq-cat-green  { background: var(--tone-cat-good-bg); color: var(--ui-success-solid); }
+.mq-cat-red    { background: var(--tone-cat-bad-bg); color: var(--tone-cat-bad); }
+.mq-cat-yellow { background: var(--tone-cat-even-bg); color: var(--tone-cat-even); }
 
-.mq-chevron { font-size: 0.65rem; color: #888; }
+.mq-chevron { font-size: 0.65rem; color: var(--ui-muted); }
 
 /* Confidence dot on the collapsed badge line — vertically centered by the
    flex row it sits in (.mq-cell), so no separate alignment fixup needed. */
@@ -38,9 +38,9 @@
   border-radius: 50%;
   flex: none;
 }
-.mq-conf-dot-green { background: #4ade80; }
-.mq-conf-dot-amber { background: #facc15; }
-.mq-conf-dot-red   { background: #f87171; }
+.mq-conf-dot-green { background: var(--ui-success-solid); }
+.mq-conf-dot-amber { background: var(--tone-split); }
+.mq-conf-dot-red   { background: var(--ui-danger-solid); }
 
 .mq-expand-row .mq-expand-td { padding: 0 !important; }
 
@@ -79,9 +79,9 @@
   margin: 0;
   padding: 12px;
   border-radius: 0.75rem;
-  border: 1px solid rgba(156, 163, 175, 0.35);
-  border-top: 1px solid rgba(156, 163, 175, 0.35);
-  background: rgb(249 250 251);
+  border: 1px solid var(--ui-line-card);
+  border-top: 1px solid var(--ui-line-card);
+  background: var(--ui-table-head);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 .mq-card-expand-bleed > .mq-expand-content--card {
@@ -90,8 +90,6 @@
   padding: 10px 12px;
 }
 .dark .mq-expand-content--card {
-  border-color: rgb(55 65 81 / 0.8);
-  background: rgb(31 41 55 / 0.55);
   box-shadow: none;
 }
 
@@ -102,7 +100,7 @@
 .mq-expand-label {
   display: block;
   font-size: 0.75rem;
-  color: #888;
+  color: var(--ui-muted);
   margin-bottom: 10px;
 }
 .mq-expand-label--card {
@@ -114,7 +112,7 @@
   font-size: 0.65rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: #888;
+  color: var(--ui-muted);
   margin: 10px 0 4px;
   text-align: center;
 }
@@ -138,7 +136,7 @@
   padding: 10px 16px;
   margin: 0 auto 4px;
   max-width: 100%;
-  border: 1px solid rgba(128, 128, 128, 0.18);
+  border: 1px solid var(--ui-line-card);
   border-radius: 8px;
 }
 
@@ -168,11 +166,8 @@
   justify-content: space-between;
   gap: 4px 12px;
   padding: 6px 0;
-  border-bottom: 1px solid rgba(156, 163, 175, 0.2);
+  border-bottom: 1px solid var(--ui-line-card);
   font-size: 0.8125rem;
-}
-.dark .mq-strip--card .mq-strip-item {
-  border-bottom-color: rgba(75, 85, 99, 0.45);
 }
 .mq-strip--card .mq-strip-item:last-child {
   border-bottom: none;
@@ -224,9 +219,9 @@
   font-size: 0.8em;
   vertical-align: middle;
   margin-left: 4px;
-  color: #ccc;
+  color: var(--ui-faint);
 }
-.mq-vfrac span:first-child { border-bottom: 1px solid #ccc; padding: 0 2px; }
+.mq-vfrac span:first-child { border-bottom: 1px solid var(--ui-faint); padding: 0 2px; }
 
 .mq-proj-footer {
   margin-top: 12px;
@@ -238,7 +233,7 @@
 
 .mq-proj-insufficient {
   font-size: 0.78rem;
-  color: #777;
+  color: var(--ui-muted);
   font-style: italic;
 }
 
@@ -252,18 +247,18 @@
   max-width: 100%;
 }
 
-.mq-proj-slider-label { font-size: 0.72rem; color: #999; }
+.mq-proj-slider-label { font-size: 0.72rem; color: var(--ui-faint); }
 .mq-proj-slider-row input[type=range] {
   flex: 1 1 200px;
   min-width: 0;
   width: 100%;
   max-width: 280px;
-  accent-color: #3b82f6;
+  accent-color: var(--ui-accent);
 }
 .mq-proj-slider-value { font-size: 0.8rem; min-width: 18px; text-align: right; }
 
 .mq-expand-content--card .mq-proj-footer {
-  border-top-color: rgba(156, 163, 175, 0.25);
+  border-top-color: var(--ui-line-card);
 }
 
 @media (max-width: 639px) {
@@ -295,11 +290,11 @@
   font-size: 0.72rem;
   line-height: 1;
   padding: 2px 4px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--ui-line-strong);
   border-radius: 4px;
-  color: #6b7280;
+  color: var(--ui-muted);
   background: transparent;
   cursor: pointer;
 }
-.mq-proj-slider-reset:hover { background: rgba(107, 114, 128, 0.12); }
+.mq-proj-slider-reset:hover { background: var(--ui-sunken-2); }
 .mq-invisible { visibility: hidden; }

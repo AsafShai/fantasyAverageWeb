@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { SelectButton, useClickAway, Checkbox } from '../../ui'
 
 interface MultiSelectFilterProps {
   label: string
@@ -21,27 +22,13 @@ export default function MultiSelectFilter({ label, options, selected, onChange }
     setMenuPos({ top: rect.bottom + window.scrollY + 4, left: rect.right + window.scrollX - 176 })
   }
 
+  useClickAway([wrapperRef, menuRef], () => setOpen(false), { open })
   useEffect(() => {
     if (!open) return
     positionMenu()
-    const handleClick = (e: MouseEvent) => {
-      if (
-        wrapperRef.current && !wrapperRef.current.contains(e.target as Node) &&
-        menuRef.current && !menuRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false)
-      }
-    }
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', handleClick)
-    document.addEventListener('keydown', handleKey)
     window.addEventListener('resize', positionMenu)
     window.addEventListener('scroll', positionMenu, true)
     return () => {
-      document.removeEventListener('mousedown', handleClick)
-      document.removeEventListener('keydown', handleKey)
       window.removeEventListener('resize', positionMenu)
       window.removeEventListener('scroll', positionMenu, true)
     }
@@ -64,17 +51,12 @@ export default function MultiSelectFilter({ label, options, selected, onChange }
 
   return (
     <div className="relative" ref={wrapperRef}>
-      <button
+      <SelectButton active={selected.length > 0}
         ref={buttonRef}
-        type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] transition-colors focus:outline-none focus:ring-2 focus:ring-blue-400 ${
-          selected.length > 0
-            ? 'border-blue-400 text-blue-700 dark:text-blue-300'
-            : 'border-gray-300 text-gray-500 dark:border-gray-600 dark:text-gray-400'
-        }`}
+        className={`gap-1.5 rounded-md bg-transparent py-1 text-2xs ${selected.length > 0 ? 'text-link-strong' : 'text-muted'}`}
       >
         <span>{buttonLabel}</span>
         {selected.length > 0 && (
@@ -82,7 +64,7 @@ export default function MultiSelectFilter({ label, options, selected, onChange }
             role="button"
             tabIndex={0}
             aria-label={`Clear ${label} filter`}
-            className="text-blue-400 hover:text-blue-600"
+            className="text-focus hover:text-accent"
             onClick={e => {
               e.stopPropagation()
               onChange([])
@@ -100,7 +82,7 @@ export default function MultiSelectFilter({ label, options, selected, onChange }
         <svg className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
-      </button>
+      </SelectButton>
 
       {open &&
         createPortal(
@@ -109,18 +91,17 @@ export default function MultiSelectFilter({ label, options, selected, onChange }
             role="listbox"
             aria-multiselectable="true"
             style={{ position: 'fixed', top: menuPos.top, left: menuPos.left }}
-            className="z-50 max-h-60 w-44 overflow-y-auto rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-700"
+            className="z-50 max-h-60 w-44 overflow-y-auto rounded-md border border-line bg-surface shadow-lg"
           >
             {options.map(option => (
               <label
                 key={option}
-                className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-xs text-gray-700 hover:bg-blue-50 dark:text-gray-200 dark:hover:bg-gray-600"
+                className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-xs text-ink-3 hover:bg-row-blue"
               >
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={selected.includes(option)}
                   onChange={() => toggle(option)}
-                  className="accent-blue-500"
+                  className="accent-focus"
                 />
                 {option}
               </label>

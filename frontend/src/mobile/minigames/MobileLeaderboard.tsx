@@ -1,6 +1,6 @@
 import { useGetMinigameLeaderboardQuery } from '../../store/api/fantasyApi'
 import { HINTS_GAMES, type GameSlug } from '../../minigames/types'
-import { Card } from '../ui'
+import { PhoneCard } from '../../ui'
 
 /** Phone version of LeaderboardCard: same query, columns, podium tints and empty/loading text. */
 export default function MobileLeaderboard({ gameSlug, description }: { gameSlug: GameSlug; description: string }) {
@@ -9,7 +9,7 @@ export default function MobileLeaderboard({ gameSlug, description }: { gameSlug:
   const rows = data?.rows ?? []
 
   return (
-    <Card title="Leaderboard" className="mr-mg-lb">
+    <PhoneCard title="Leaderboard" className="mr-mg-lb">
       <span className="mr-meta" style={{ marginTop: -6 }}>{description}</span>
       {isLoading ? (
         <p className="mr-meta">Loading…</p>
@@ -39,6 +39,6 @@ export default function MobileLeaderboard({ gameSlug, description }: { gameSlug:
           </table>
         </div>
       )}
-    </Card>
+    </PhoneCard>
   )
 }

@@ -7,6 +7,7 @@ import { useTonightGames } from '../../hooks/useTonightGames'
 import { formatEspnUpdated } from '../../utils/espnUpdated'
 import { liveBadgeText, liveMoment } from '../../utils/live'
 import type { LiveBlock } from '../../types/api'
+import { Button } from '../../ui'
 
 interface LiveBadgeProps {
   live?: LiveBlock | null
@@ -40,49 +41,48 @@ const LiveBadge = ({ live, espnUpdatedAt, align = 'right', liveDetail, className
 
   return (
     <span className={`relative inline-flex ${className}`}>
-      <button
-        type="button"
+      <Button variant="plain" size="bare"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-controls={panelId}
         className={`inline-flex min-h-7 items-center gap-2 rounded-full border px-2.5 py-0.5 text-xs ${
           isLive
-            ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200'
-            : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200'
+            ? 'border-line-emerald-strong bg-tint-emerald text-on-chip-emerald'
+            : 'border-line-amber-strong bg-tint-amber text-on-chip-amber'
         }`}
       >
         <span
           aria-hidden="true"
-          className={`h-2 w-2 rounded-full ${isLive ? 'animate-pulse bg-emerald-600' : 'bg-amber-600'}`}
+          className={`h-2 w-2 rounded-full ${isLive ? 'animate-pulse bg-good' : 'bg-caution'}`}
         />
         <span className="font-bold">{isLive ? 'LIVE' : 'FINAL'}</span>
         <span>{liveBadgeText(live, false, liveDetail)}{isLive && asOf && !liveDetail ? ` · updated ${asOf}` : ''}</span>
         <span aria-hidden="true">▾</span>
-      </button>
+      </Button>
       {open && (
         <div
           id={panelId}
-          className={`absolute top-8 z-50 flex w-72 flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3.5 text-left text-gray-900 shadow-xl dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 ${align === 'right' ? 'right-0' : 'left-0'}`}
+          className={`absolute top-8 z-50 flex w-72 flex-col gap-2 rounded-lg border border-line bg-surface p-3.5 text-left text-ink shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}
         >
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Tonight's games</div>
+          <div className="text-2xs font-semibold uppercase tracking-wide text-muted">Tonight's games</div>
           <NoSpoilersSwitch on={noSpoilers} onChange={setNoSpoilers} />
-          {isLoading && <div className="text-xs text-gray-500 dark:text-gray-400">Loading…</div>}
+          {isLoading && <div className="text-xs text-muted">Loading…</div>}
           {games.map(g => (
             <Link
               key={g.id}
               to={g.href}
               onClick={() => setOpen(false)}
-              className="-mx-1.5 flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+              className="-mx-1.5 flex items-center justify-between gap-2 rounded px-1.5 py-0.5 text-sm hover:bg-sunken-2"
             >
               <span className="font-medium">{g.name}</span>
               <span className="flex items-center gap-1.5">
                 {g.score && <span className="font-semibold tabular-nums">{g.score}</span>}
-                <span className={g.status === 'live' ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'}>{g.label}</span>
-                <span aria-hidden="true" className="text-gray-400">›</span>
+                <span className={g.status === 'live' ? 'font-semibold text-good-strong' : 'text-muted'}>{g.label}</span>
+                <span aria-hidden="true" className="text-faint">›</span>
               </span>
             </Link>
           ))}
-          <div className="border-t border-gray-200 pt-2 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+          <div className="border-t border-line pt-2 text-xs text-muted">
             {official ? `ESPN official standings: ${official}. ` : ''}Tonight is added on top until ESPN updates.
           </div>
         </div>

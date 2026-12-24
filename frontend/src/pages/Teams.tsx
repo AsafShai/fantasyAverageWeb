@@ -8,6 +8,7 @@ import { leadWithMyTeam, myTeamRowClass } from '../myTeam/display'
 import { useMyTeam } from '../context/MyTeamContext'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileTeams from '../mobile/team/MobileTeams'
+import { Heading } from '../ui'
 
 const Teams = () => {
   const { data: teams, error, isLoading } = useGetTeamsListQuery()
@@ -22,10 +23,10 @@ const Teams = () => {
   return (
     <div className="max-w-7xl mx-auto px-4">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+        <Heading as="h1" size="hero" brand className="mb-2">
           Teams
-        </h1>
-        <p className="text-gray-600">Browse all teams in your fantasy league</p>
+        </Heading>
+        <p className="text-ink-4">Browse all teams in your fantasy league</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -33,18 +34,18 @@ const Teams = () => {
           <Link
             key={team.team_id}
             to={`/team/${team.team_id}`}
-            className={`block bg-white rounded-lg shadow hover:shadow-lg transition-shadow duration-200 p-6 ${myTeamRowClass(isMyTeam(team.team_id))}`}
+            className={`block bg-surface rounded-lg shadow hover:shadow-lg transition-shadow duration-200 p-6 ${myTeamRowClass(isMyTeam(team.team_id))}`}
           >
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-1">
+                <Heading as="h3" size="card" className="font-semibold mb-1">
                   {team.team_name}
                   <MyTeamMark teamId={team.team_id} />
-                </h3>
-                <p className="text-sm text-gray-500">Team #{team.team_id}</p>
+                </Heading>
+                <p className="text-sm text-muted">Team #{team.team_id}</p>
               </div>
               <svg
-                className="w-6 h-6 text-gray-400"
+                className="w-6 h-6 text-faint"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"

@@ -1,7 +1,16 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { METRIC_GLOSSARY } from '../constants/metricGlossary'
 import { useGetTeamResultsQuery } from '../store/api/fantasyApi'
 import type { ScheduleTeam } from '../types/api'
 import { initialScrollTarget, rowsForView, scheduleRows, seasonRecord, type ScheduleView } from '../utils/teamSchedule'
+
+export interface ScheduleKpi {
+  label: string
+  value: string | number
+  metric?: keyof typeof METRIC_GLOSSARY
+  /** Left out on a phone, where a row holds three. */
+  desktopOnly?: boolean
+}
 
 const VIEW_KEY = 'fw:team-schedule-view'
 const VIEWS: ScheduleView[] = ['results', 'upcoming', 'all']
@@ -61,18 +70,27 @@ export function useTeamScheduleView(team: ScheduleTeam) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, team.team_id, resultsReady])
 
+  const left: ScheduleKpi = { label: 'Games left', value: remaining.length, metric: 'scheduleLeft' }
+  const b2b: ScheduleKpi = { label: 'Back-to-backs left', value: remaining.filter(row => row.game.rest_days === 0).length, metric: 'scheduleB2BLeft' }
+  const fromRecord = (label: string, key: 'record' | 'home' | 'away' | 'last10'): ScheduleKpi =>
+    ({ label, value: (resultsReady && record?.[key]) || '—' })
+  /** The number tiles over the games, per view. */
+  const kpis: Record<ScheduleView, ScheduleKpi[]> = {
+    upcoming: [left, b2b, { label: 'High-volume left', value: remaining.filter(row => row.game.high_volume).length, metric: 'scheduleHighVolumeLeft' }],
+    results: [fromRecord('Record', 'record'), fromRecord('Home', 'home'), fromRecord('Away', 'away'), { ...fromRecord('Last 10', 'last10'), desktopOnly: true }],
+    all: [fromRecord('Record', 'record'), { label: 'Played', value: rows.length - remaining.length, desktopOnly: true }, left, b2b],
+  }
+
   const schedule = {
     view,
     setView,
     shown,
     todayIndex,
     resultsFailed,
-    record: resultsReady ? record : null,
+    kpis: kpis[view],
+    /** "21-8 · 29 played, 53 left" */
+    summary: `${resultsReady && record ? `${record.record} · ` : ''}${rows.length - remaining.length} played, ${remaining.length} left`,
     counts: { results: rows.length - remaining.length, upcoming: remaining.length, all: rows.length },
-    played: rows.length - remaining.length,
-    left: remaining.length,
-    b2bLeft: remaining.filter(row => row.game.rest_days === 0).length,
-    highVolumeLeft: remaining.filter(row => row.game.high_volume).length,
   }
   // The ref goes back on its own so reading the schedule during render never touches it.
   return [schedule, scrollRef] as const

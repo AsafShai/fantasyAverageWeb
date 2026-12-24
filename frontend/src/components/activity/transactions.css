@@ -1,31 +1,18 @@
 .la-surface {
-  --la-bg: #fff;
-  --la-border: #e2e8f0;
-  --la-text: #0f172a;
-  --la-muted: #526179;
-  --la-active: #eff6ff;
-  --la-focus: #2563eb;
-  color: var(--la-text);
-  background: var(--la-bg);
-  border: 1px solid var(--la-border);
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line-card);
   border-radius: 1rem;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
 }
 
 .dark .la-surface {
-  --la-bg: #1e293b;
-  --la-border: #334155;
-  --la-text: #f1f5f9;
-  --la-muted: #b0bed1;
-  --la-active: #233856;
-  --la-focus: #93c5fd;
   box-shadow: none;
 }
 
 .la-event { display: grid; gap: .5rem; min-width: 0; padding: .75rem; }
-.la-event[data-mine] { border-color: #93b7f4; }
-.dark .la-event[data-mine] { border-color: #567cb1; }
-.la-meta { color: var(--la-muted, #526179); font-size: .75rem; }
+.la-event[data-mine] { border-color: var(--ui-line-blue-strong); }
+.la-meta { color: var(--ui-ink-4); font-size: .75rem; }
 
 .la-badge {
   display: inline-flex;
@@ -41,19 +28,12 @@
 }
 .la-badge svg { flex: none; }
 
-.la-badge[data-kind="add"], .la-package[data-tone="add"] { --la-tone-bg: #ecfdf5; --la-tone-fg: #065f46; }
-.la-badge[data-kind="waiver"], .la-package[data-tone="waiver"] { --la-tone-bg: #f5f3ff; --la-tone-fg: #5b21b6; }
-.la-badge[data-kind="drop"], .la-package[data-tone="drop"] { --la-tone-bg: #fff1f2; --la-tone-fg: #9f1239; }
-.la-badge[data-kind="trade_drop"] { --la-tone-bg: #f1f5f9; --la-tone-fg: #475569; }
-.la-badge[data-kind="trade"], .la-package[data-tone="side-a"] { --la-tone-bg: #eff6ff; --la-tone-fg: #1e40af; }
-.la-badge[data-kind="pending"], .la-package[data-tone="side-b"] { --la-tone-bg: #fff7ed; --la-tone-fg: #9a3412; }
-
-.dark .la-badge[data-kind="add"], .dark .la-package[data-tone="add"] { --la-tone-bg: #15382f; --la-tone-fg: #a7f3d0; }
-.dark .la-badge[data-kind="waiver"], .dark .la-package[data-tone="waiver"] { --la-tone-bg: #34284e; --la-tone-fg: #ddd6fe; }
-.dark .la-badge[data-kind="drop"], .dark .la-package[data-tone="drop"] { --la-tone-bg: #492939; --la-tone-fg: #fecdd3; }
-.dark .la-badge[data-kind="trade_drop"] { --la-tone-bg: #334155; --la-tone-fg: #e2e8f0; }
-.dark .la-badge[data-kind="trade"], .dark .la-package[data-tone="side-a"] { --la-tone-bg: #223b5c; --la-tone-fg: #bfdbfe; }
-.dark .la-badge[data-kind="pending"], .dark .la-package[data-tone="side-b"] { --la-tone-bg: #483324; --la-tone-fg: #fed7aa; }
+.la-badge[data-kind="add"], .la-package[data-tone="add"] { --la-tone-bg: var(--ui-good-soft); --la-tone-fg: var(--ui-on-chip-emerald); }
+.la-badge[data-kind="waiver"], .la-package[data-tone="waiver"] { --la-tone-bg: var(--tone-violet-soft); --la-tone-fg: var(--tone-violet-ink); }
+.la-badge[data-kind="drop"], .la-package[data-tone="drop"] { --la-tone-bg: var(--ui-bad-soft); --la-tone-fg: var(--ui-bad-strong); }
+.la-badge[data-kind="trade_drop"] { --la-tone-bg: var(--ui-sunken-2); --la-tone-fg: var(--ui-ink-4); }
+.la-badge[data-kind="trade"], .la-package[data-tone="side-a"] { --la-tone-bg: var(--ui-row-blue); --la-tone-fg: var(--ui-on-chip-blue); }
+.la-badge[data-kind="pending"], .la-package[data-tone="side-b"] { --la-tone-bg: var(--ui-warning-soft); --la-tone-fg: var(--ui-on-chip-orange); }
 
 .la-packages { display: grid; gap: .5rem; min-width: 0; }
 .la-package {
@@ -81,7 +61,7 @@
 .la-player-name { overflow-wrap: anywhere; }
 a.la-player:hover .la-player-name { text-decoration: underline; text-underline-offset: .15em; }
 .la-player:focus-visible, .la-trade-pick:focus-visible {
-  outline: 2px solid var(--la-focus, #2563eb);
+  outline: 2px solid var(--ui-link-strong);
   outline-offset: 2px;
 }
 
@@ -90,12 +70,12 @@ a.la-player:hover .la-player-name { text-decoration: underline; text-underline-o
   width: 100%;
   gap: .375rem;
   padding: .75rem;
-  border: 1px solid var(--la-border);
+  border: 1px solid var(--ui-line-card);
   border-radius: .75rem;
   text-align: start;
 }
-.la-trade-pick:hover, .la-trade-pick[aria-current="true"] { background: var(--la-active); }
-.la-trade-pick[aria-current="true"] { border-color: var(--la-focus); }
+.la-trade-pick:hover, .la-trade-pick[aria-current="true"] { background: var(--ui-row-blue); }
+.la-trade-pick[aria-current="true"] { border-color: var(--ui-link-strong); }
 
 @media (min-width: 640px) {
   .la-event { padding: .875rem 1rem; }

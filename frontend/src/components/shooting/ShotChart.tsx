@@ -7,6 +7,7 @@ import type { ShotZoneKey, ShotZoneLine } from '../../types/api'
 import { ZONES, pctOf } from './format'
 import { usePeriod } from './period'
 import { BASKET_Y, CORNER_X, BREAK_Y, DEPTH, RIM_R, SHAPE, SHORT_R, court, cornerShots, courtY, insideArc, px } from './court'
+import { Button } from '../../ui'
 
 type ZoneKey = ShotZoneKey
 
@@ -42,7 +43,7 @@ export default function ShotChart({ zones, points, selected, onSelect, idPrefix 
   const fade = (k: ZoneKey) => (selected && selected !== k ? 0.3 : 1)
   const lineCls = 'fill-none stroke-gray-400/80 dark:stroke-gray-500'
   const textCls = 'fill-gray-900 dark:fill-gray-50 text-[19px] font-bold'
-  const subCls = 'fill-gray-600 dark:fill-gray-300 text-[13px] font-medium'
+  const subCls = 'fill-gray-600 dark:fill-gray-300 text-compact font-medium'
   const [cl, cr] = [cornerShots(points, true), cornerShots(points, false)]
   const cornerPct = ([m, a]: readonly [number, number]) => (a ? `${Math.round((m / a) * 100)}%` : '–')
   const sel = selected && z[selected] ? z[selected] : null
@@ -55,16 +56,21 @@ export default function ShotChart({ zones, points, selected, onSelect, idPrefix 
       <div className="mb-1 flex min-h-[1.75rem] flex-wrap items-center gap-x-2 text-xs" aria-live="polite">
         {sel ? (
           <>
-            <span className="font-semibold text-blue-700 dark:text-blue-300">{ZONES[sel.key].name}{ZONES[sel.key].sub && <span className="font-normal text-gray-500 dark:text-gray-400"> ({ZONES[sel.key].sub})</span>}</span>
-            <span className="tabular-nums text-gray-700 dark:text-gray-200">{selFg == null ? '–' : `${selFg.toFixed(1)}%`} · {sel.made[1]}/{sel.attempts[1]}</span>
-            {sel.league_pct != null && <span className="tabular-nums text-gray-500 dark:text-gray-400">league {sel.league_pct.toFixed(1)}%</span>}
-            <button type="button" onClick={() => onSelect(null)} aria-label="Clear the highlight"
-              className="ml-auto rounded px-2 py-1 text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100">
+            <span className="font-semibold text-link-strong">{ZONES[sel.key].name}{ZONES[sel.key].sub && <span className="font-normal text-muted"> ({ZONES[sel.key].sub})</span>}</span>
+            <span className="tabular-nums text-ink-3">{selFg == null ? '–' : `${selFg.toFixed(1)}%`} · {sel.made[1]}/{sel.attempts[1]}</span>
+            {sel.league_pct != null && <span className="tabular-nums text-muted">league {sel.league_pct.toFixed(1)}%</span>}
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => onSelect(null)}
+              aria-label="Clear the highlight"
+              className="text-base font-normal ml-auto hover:text-ink-2"
+            >
               ✕ Show all
-            </button>
+            </Button>
           </>
         ) : (
-          <span className="text-gray-400 dark:text-gray-500">Click an area, here or in the list, to highlight it and see its shot types.</span>
+          <span className="text-faint">Click an area, here or in the list, to highlight it and see its shot types.</span>
         )}
       </div>
       <svg viewBox={`-70 -4 640 ${px(DEPTH) + 8}`} className="w-full h-auto" role="img"
@@ -133,7 +139,7 @@ export default function ShotChart({ zones, points, selected, onSelect, idPrefix 
           </g>
         </g>
       </svg>
-      <figcaption className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400">
+      <figcaption className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted">
         <span><i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-gray-700 dark:bg-gray-200 align-[0px]" />made</span>
         <span><i className="mr-1.5 inline-block h-2 w-2 rounded-full border border-gray-500 align-[0px]" />missed</span>
         <span><i className="mr-1.5 inline-block h-2.5 w-3 rounded-sm bg-red-200 dark:bg-red-900/60 align-[-1px]" />hot (above league in the area)</span>

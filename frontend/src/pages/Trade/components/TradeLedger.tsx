@@ -5,6 +5,7 @@ import { packTeamRows, type TeamLedger } from '../utils/multiTeam'
 import type { PlayerValueLookup, TradeRankingContext } from '../utils/playerValues'
 import type { DisplayColumn } from './tradeComparisonColumns'
 import { TradeVersusComparison } from './TradeVersusComparison'
+import { Heading } from '../../../ui'
 
 function teamName(teams: Team[], id: number): string {
   return teams.find(team => team.team_id === id)?.team_name ?? 'Another team'
@@ -51,10 +52,10 @@ export function TradeLedger({
         return (
           <section
             key={ledger.team.team_id}
-            className={`rounded-xl border p-3 max-md:p-2 ${isMyTeam(ledger.team.team_id) ? 'border-blue-300 dark:border-blue-700' : 'border-gray-200 dark:border-gray-700'}`}
+            className={`rounded-xl border p-3 max-md:p-2 ${isMyTeam(ledger.team.team_id) ? 'border-line-blue-strong' : 'border-line'}`}
             aria-label={ledger.team.team_name}
           >
-            <h3 className="mb-2 text-base font-semibold text-gray-900 dark:text-gray-100">{ledger.team.team_name}</h3>
+            <Heading as="h3" size="base" className="font-semibold mb-2">{ledger.team.team_name}</Heading>
             <TradeVersusComparison
               embedded
               proLayout

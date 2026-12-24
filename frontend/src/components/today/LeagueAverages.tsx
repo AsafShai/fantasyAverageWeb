@@ -1,5 +1,6 @@
 import type { AverageStats, LeagueSummary } from '../../types/api'
 import { changedTile, leagueAveragesSubtitle } from '../../utils/liveTonight'
+import { Card, Heading } from '../../ui'
 
 const AVERAGE_TILES: { label: string; value: (a: AverageStats) => string }[] = [
   { label: 'FG%', value: a => a.fg_percentage.toFixed(3) },
@@ -18,10 +19,10 @@ function StatTile({ label, value, moved = false }: { label: string; value: strin
   return (
     <div
       data-moved={moved || undefined}
-      className={`rounded-lg px-2 py-1.5 ${moved ? 'bg-emerald-50 outline outline-1 outline-emerald-200 dark:bg-emerald-900/30 dark:outline-emerald-800' : 'bg-gray-50 dark:bg-gray-700'}`}
+      className={`rounded-lg px-2 py-1.5 ${moved ? 'bg-tint-emerald outline outline-1 outline-line-emerald' : 'bg-sunken'}`}
     >
-      <p className="text-[9.5px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">{label}</p>
-      <p className="text-sm font-bold tabular-nums text-gray-900 sm:text-base dark:text-gray-50">{value}</p>
+      <p className="text-3xs font-bold uppercase tracking-wider text-faint">{label}</p>
+      <p className="text-sm font-bold tabular-nums text-ink sm:text-base">{value}</p>
     </div>
   )
 }
@@ -32,10 +33,10 @@ interface LeagueAveragesProps {
 
 export default function LeagueAverages({ summary }: LeagueAveragesProps) {
   return (
-    <div className="rounded-lg bg-white p-4 shadow dark:bg-gray-800">
+    <Card look="soft" className="p-4">
       <div className="flex items-baseline justify-between gap-2 pb-2">
-        <h2 className="text-base font-bold text-gray-900 sm:text-lg dark:text-gray-50">League averages</h2>
-        <span className="text-[11px] text-gray-400 dark:text-gray-500">{leagueAveragesSubtitle(summary.live)}</span>
+        <Heading size="base" className="sm:text-lg">League averages</Heading>
+        <span className="text-2xs text-faint">{leagueAveragesSubtitle(summary.live)}</span>
       </div>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
         {AVERAGE_TILES.map(tile => (
@@ -50,6 +51,6 @@ export default function LeagueAverages({ summary }: LeagueAveragesProps) {
         <StatTile label="Days left" value={String(summary.nba_game_days_left ?? 0)} />
         <StatTile label="Teams" value={String(summary.total_teams)} />
       </div>
-    </div>
+    </Card>
   )
 }

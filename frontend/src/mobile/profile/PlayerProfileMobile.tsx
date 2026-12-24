@@ -1,4 +1,5 @@
 import { waiverClear } from '../../utils/waiverClear'
+import { PLAYER_STAT_ROWS, formatPlayerStat } from '../../utils/playerStatRows'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useUrlState } from '../../hooks/useUrlState'
@@ -14,7 +15,7 @@ import { injuryBadgeTitle } from '../../utils/injuryBadges'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { tradeLinkForPlayer } from '../player/tradePreset'
-import { Card, DataTable, Segmented, StatusPill, type Column } from '../ui'
+import { PhoneCard, DataTable, Segmented, StatusPill, type Column } from '../../ui'
 import TimeFrameChips from './TimeFrameChips'
 import FantasyValueCard from './FantasyValueCard'
 import TrendsCard from './TrendsCard'
@@ -32,30 +33,6 @@ import './profile.css'
  * Player profile on a phone. Header and bio stay put. Stats, Games, and
  * Fantasy match the desktop tabs.
  */
-
-const STAT_COLS: { key: PlayerStatKey; label: string; isPct?: boolean }[] = [
-  { key: 'minutes', label: 'MIN' },
-  { key: 'fgm', label: 'FGM' },
-  { key: 'fga', label: 'FGA' },
-  { key: 'fg_percentage', label: 'FG%', isPct: true },
-  { key: 'ftm', label: 'FTM' },
-  { key: 'fta', label: 'FTA' },
-  { key: 'ft_percentage', label: 'FT%', isPct: true },
-  { key: 'three_pm', label: '3PM' },
-  { key: 'reb', label: 'REB' },
-  { key: 'ast', label: 'AST' },
-  { key: 'stl', label: 'STL' },
-  { key: 'blk', label: 'BLK' },
-  { key: 'pts', label: 'PTS' },
-  { key: 'gp', label: 'GP' },
-]
-
-function formatStat(value: number, isPct?: boolean): string {
-  if (isPct) return `${(value * 100).toFixed(1)}%`
-  if (Number.isInteger(value)) return String(value)
-  return value.toFixed(1)
-}
-
 type StatLine = Record<PlayerStatKey, number>
 
 export default function PlayerProfileMobile() {
@@ -95,12 +72,12 @@ export default function PlayerProfileMobile() {
     { k: 'Nationality', v: bio.nationality ?? '—' },
   ]
 
-  const statColumns: Column<StatLine>[] = STAT_COLS.map((c, i) => ({
+  const statColumns: Column<StatLine>[] = PLAYER_STAT_ROWS.map((c, i) => ({
     key: c.key,
     header: c.label,
     pinned: i === 0,
     align: 'center',
-    cell: (row) => formatStat(row[c.key], c.isPct),
+    cell: (row) => formatPlayerStat(row[c.key], c.isPct),
   }))
 
   return (
@@ -109,7 +86,7 @@ export default function PlayerProfileMobile() {
         {backLabel(from)}
       </button>
 
-      <Card className="mr-pp-hero" aria-label="Player">
+      <PhoneCard className="mr-pp-hero" aria-label="Player">
         <div className="mr-pp-photo">
           {bio.photo_url ? (
             <img src={bio.photo_url} alt={bio.display_name} />
@@ -118,7 +95,7 @@ export default function PlayerProfileMobile() {
           )}
         </div>
         <div className="mr-pp-who">
-          <h1 className="mr-h1 mr-pp-name">
+          <h1 className="mr-h1 mr-gradient-text mr-pp-name">
             {bio.display_name}
             {bio.jersey_number ? <span className="mr-pp-num"> #{bio.jersey_number}</span> : null}
           </h1>
@@ -166,7 +143,7 @@ export default function PlayerProfileMobile() {
           <PlayerShareButton playerId={playerId} playerName={bio.display_name} sheet />
         </div>
         <NextGameLink proTeam={fantasyEntry?.pro_team ?? bio.team_abbr} row />
-      </Card>
+      </PhoneCard>
 
       <details className="mr-card mr-pp-bio">
         <summary className="mr-h2">Bio</summary>
@@ -215,7 +192,7 @@ export default function PlayerProfileMobile() {
         />
       )}
 
-      <Card title={`Stats · ${d.periodLabel}`} aria-label="Stats" fold={{ open: statsOpen, onToggle: toggleStats }}>
+      <PhoneCard title={`Stats · ${d.periodLabel}`} aria-label="Stats" fold={{ open: statsOpen, onToggle: toggleStats }}>
         <Segmented
           label="Stats"
           size="sm"
@@ -245,7 +222,7 @@ export default function PlayerProfileMobile() {
         ) : (
           <DataTable caption={`Stats, ${perGame === 'pg' ? 'per game' : 'totals'}`} columns={statColumns} rows={[stats]} rowKey={() => 'line'} />
         )}
-      </Card>
+      </PhoneCard>
 
       <PastSeasonsCard playerId={playerId} />
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { DraftBadge } from '../../utils/draftReport'
-import { SelectSheet } from '../../mobile/ui'
+import { SelectSheet } from '../../ui'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
 

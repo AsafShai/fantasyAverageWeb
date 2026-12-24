@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly category report</title>
+<meta name="claude:search" content="Starter page in the look of the fantasy league site: a title, a view switch, stat tiles, a sortable table, a chart and a notice, in light and dark. The numbers are samples.">
+<!-- Made by `npm run artifact:template` from src/ui (theme.css, ui.css, artifact-page.html). Do not edit this copy's styles.
+     To make a page: keep everything down to </head>, replace the body.
+     Colours: bg-surface, text-ink, text-muted, border-line, bg-accent, text-good, text-bad ... Never gray-500, hex or dark:.
+     Looks: ui-btn, ui-toggle, ui-card, ui-heading, ui-table, ui-tile, ui-notice, ui-field, used as in the body below. -->
+<script>
+  // The viewer's theme, or the system's when it sets none, as the site's .dark class.
+  {
+    const root = document.documentElement, system = matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => root.classList.toggle('dark', root.dataset.theme ? root.dataset.theme === 'dark' : system.matches)
+    apply()
+    system.addEventListener('change', apply)
+    new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+  }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.3"></script>
+<style type="text/tailwindcss">
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*THEME*/
+
+/*UI*/
+
+@layer base {
+  :root { color-scheme: light; }
+  .dark { color-scheme: dark; }
+  body { @apply bg-linear-to-br from-tint-gray to-tint-blue text-ink-3 min-h-screen; overflow-x: clip; }
+}
+</style>
+</head>
+<body>
+<main class="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="ui-heading ui-heading-brand ui-heading-hero">Weekly category report</h1>
+      <p class="mt-1 text-sm text-muted">Sample numbers. Replace them with your own.</p>
+    </div>
+    <div class="ui-tray flex gap-1" role="group" aria-label="Period" id="period"></div>
+  </header>
+
+  <section class="grid grid-cols-2 gap-3 sm:grid-cols-4" id="tiles" aria-label="Key numbers"></section>
+
+  <section class="ui-card ui-card-raised overflow-hidden">
+    <h2 class="ui-heading ui-heading-card p-4">Standings</h2>
+    <div class="ui-table-box">
+      <table class="ui-table ui-table-md ui-table-head-caps ui-table-lines">
+        <thead><tr id="head"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ui-card ui-card-raised p-4">
+    <h2 class="ui-heading ui-heading-card mb-3">Points above average</h2>
+    <div class="space-y-2" id="bars"></div>
+  </section>
+
+  <p class="ui-notice ui-notice-info">A short note the reader should not miss.</p>
+
+  <div class="flex flex-wrap gap-2">
+    <button type="button" class="ui-btn ui-btn-primary ui-btn-md">Main action</button>
+    <button type="button" class="ui-btn ui-btn-outline ui-btn-md">Other action</button>
+  </div>
+</main>
+
+<script>
+{
+  const DATA = {
+    Season: [['Team Ash', 71, 12.4], ['Team Birch', 64.5, 3.1], ['Team Cedar', 58, -4.9], ['Team Dogwood', 52.5, -10.6]],
+    '7 days': [['Team Ash', 60, 2.2], ['Team Birch', 69, 9.8], ['Team Cedar', 61.5, 1.9], ['Team Dogwood', 45, -13.9]],
+  }
+  const COLUMNS = ['Team', 'Points', 'Vs average']
+  const $ = (id) => document.getElementById(id)
+  const signed = (n) => (n > 0 ? '+' : '') + n.toFixed(1)
+  const tone = (n) => (n >= 0 ? 'text-good' : 'text-bad')
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+  let period = 'Season', sort = 1, asc = false
+
+  const draw = () => {
+    const rows = [...DATA[period]].sort((a, b) => (a[sort] < b[sort] ? -1 : 1) * (asc ? 1 : -1))
+    $('period').innerHTML = Object.keys(DATA).map((p) =>
+      `<button type="button" data-period="${p}" aria-pressed="${p === period}" class="ui-toggle ui-toggle-tray ${p === period ? 'ui-on' : ''} px-3 py-1.5 text-sm font-medium">${p}</button>`).join('')
+    $('tiles').innerHTML = rows.map(([team, points, diff]) =>
+      `<div class="ui-tile"><div class="ui-tile-label">${esc(team)}</div><div class="ui-tile-value">${points}</div><div class="text-xs ${tone(diff)}">${signed(diff)}</div></div>`).join('')
+    $('head').innerHTML = COLUMNS.map((c, i) =>
+      `<th scope="col" class="ui-sort-cell ${i ? 'ui-sort-cell-right' : ''}" aria-sort="${i === sort ? (asc ? 'ascending' : 'descending') : 'none'}"><button type="button" class="ui-sort" data-sort="${i}">${c}${i === sort ? `<span aria-hidden="true">${asc ? '▲' : '▼'}</span>` : ''}</button></th>`).join('')
+    $('rows').innerHTML = rows.map(([team, points, diff]) =>
+      `<tr class="hover:bg-sunken"><td class="font-medium text-ink">${esc(team)}</td><td class="text-right tabular-nums">${points}</td><td class="text-right tabular-nums ${tone(diff)}">${signed(diff)}</td></tr>`).join('')
+    const most = Math.max(...rows.map((r) => Math.abs(r[2])))
+    $('bars').innerHTML = rows.map(([team, , diff]) =>
+      `<div class="flex items-center gap-3 text-sm"><span class="w-28 shrink-0 truncate">${esc(team)}</span><span class="h-3 min-w-0 flex-1 overflow-hidden rounded-full bg-track"><span class="block h-full rounded-full ${diff >= 0 ? 'bg-good-solid' : 'bg-bad-solid'}" style="width:${(Math.abs(diff) / most) * 100}%"></span></span><span class="w-12 text-right tabular-nums ${tone(diff)}">${signed(diff)}</span></div>`).join('')
+  }
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-period],[data-sort]')
+    if (!button) return
+    if (button.dataset.period) period = button.dataset.period
+    else { const i = Number(button.dataset.sort); asc = i === sort ? !asc : i === 0; sort = i }
+    draw()
+  })
+  draw()
+}
+</script>
+</body>
+</html>

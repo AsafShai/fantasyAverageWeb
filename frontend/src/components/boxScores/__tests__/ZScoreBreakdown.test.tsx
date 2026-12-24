@@ -90,9 +90,9 @@ describe('z-score breakdown', () => {
       </>,
     )
     const tone = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name} z-score`) }).querySelector('span')?.className ?? ''
-    expect(tone('Up')).toContain('text-emerald-600')
+    expect(tone('Up')).toContain('text-good')
     expect(tone('Up')).toContain('font-semibold')
-    expect(tone('Down')).toContain('text-rose-600')
-    expect(tone('Flat')).toContain('text-gray-700')
+    expect(tone('Down')).toContain('text-bad')
+    expect(tone('Flat')).toContain('text-ink-3')
   })
 })

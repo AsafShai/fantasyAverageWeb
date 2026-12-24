@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Card, Chip, ChipRow } from '../ui'
+import { PhoneCard, Chip, ChipRow, Checkbox } from '../../ui'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { useTabPrefs } from '../shell/tabPrefs'
 import { CATALOG, GROUP_ORDER, MAX_TABS, MIN_TABS, PRESETS, getTab, type TabDef } from '../shell/tabs'
@@ -53,7 +53,7 @@ export default function SettingsPage() {
     <div className="mr-set">
       <h1 className="mr-h1 mr-set-title">Settings</h1>
 
-      <Card title="My team" id="my-team">
+      <PhoneCard title="My team" id="my-team">
         <p className="mr-meta mr-set-lede">Used by the My Team shortcut and highlighted across the site.</p>
         <label className="mr-select mr-native-select mr-wide">
           <span className="mr-select-label">{myTeam ? myTeam.team_name : 'Select my team'}</span>
@@ -71,9 +71,9 @@ export default function SettingsPage() {
             ))}
           </select>
         </label>
-      </Card>
+      </PhoneCard>
 
-      <Card
+      <PhoneCard
         title="Tab bar"
         action={
           <button type="button" className="mr-link" onClick={reset}>
@@ -162,20 +162,19 @@ export default function SettingsPage() {
             </ul>
           </section>
         ))}
-      </Card>
+      </PhoneCard>
 
-      <Card title="Display">
+      <PhoneCard title="Display">
         <label className="mr-set-switchrow">
           <span>Show tab labels</span>
-          <input
-            type="checkbox"
+          <Checkbox
             role="switch"
             className="mr-set-switch"
             checked={labels}
             onChange={(e) => setLabels(e.target.checked)}
           />
         </label>
-      </Card>
+      </PhoneCard>
 
       <p className="mr-meta mr-set-foot">Saved on this device only.</p>
     </div>

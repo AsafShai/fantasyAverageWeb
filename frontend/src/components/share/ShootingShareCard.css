@@ -76,7 +76,6 @@
 .ssc-bar--now i { background: var(--drc-brand-hi); }
 .ssc-bar em { font-style: normal; font-size: 16px; font-weight: 600; color: var(--drc-mute); }
 .ssc-bar--now em { color: var(--drc-paper); }
-.ssc-key { margin: 10px 44px 0; display: flex; gap: 24px; justify-content: flex-end; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
 
 /* Why his FG% moved: the split beside threes by type */
 .ssc-why { margin: 0 44px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }

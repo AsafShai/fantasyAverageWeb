@@ -18,6 +18,7 @@ import { getErrorMessage } from '../utils/errorMessage'
 import type { CountingCategory, GameLogEntry, GameLogResponse, RegressionStat, RegressionMode } from '../types/api'
 import { CATEGORY_FIELD, COUNTING_CATEGORIES } from '../utils/categoryTrends'
 import { BASELINE_LABEL } from '../utils/trendBaseline'
+import { Toggle } from '../ui'
 
 export type GameLogMode = 'minutes' | 'usage' | 'shooting' | 'category'
 
@@ -30,23 +31,23 @@ const STAT_FIELDS: Record<RegressionStat, { made: keyof GameLogEntry; att: keyof
 }
 
 const LINE_COLOR: Record<GameLogMode, string> = {
-  minutes: '#3b82f6',
-  usage: '#f59e0b',
-  shooting: '#10b981',
-  category: '#3b82f6',
+  minutes: 'var(--trend-line)',
+  usage: 'var(--trend-league)',
+  shooting: 'var(--trend-shooting)',
+  category: 'var(--trend-line)',
 }
 
-const BAR_COLOR = '#8b5cf6'
+const BAR_COLOR = 'var(--trend-bar)'
 // Distinct from every series colour (blue / amber / green) and from the bars,
 // so a capped point never reads as part of the line it sits on.
-const CAPPED_COLOR = '#d946ef'
-const LEAGUE_COLOR = '#f59e0b'
+const CAPPED_COLOR = 'var(--trend-capped)'
+const LEAGUE_COLOR = 'var(--trend-league)'
 
 type LegendItem = { label: string; hint?: string; color?: string; band?: boolean; dash?: string; bar?: boolean; marker?: boolean }
 
 function Legend({ items }: { items: LegendItem[] }) {
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-3xs sm:text-2xs text-muted">
       {items.map(i => (
         <span key={i.label} title={i.hint} className={`inline-flex items-center gap-1.5 ${i.hint ? 'cursor-help' : ''}`}>
           {i.band && <span className="inline-block w-3.5 h-2.5 rounded-sm" style={{ background: 'var(--trend-band)', border: '1px solid var(--trend-band-label)' }} />}
@@ -149,7 +150,7 @@ function CappedDot(props: { cx?: number; cy?: number; payload?: ChartRow; stroke
     <path
       d={`M${cx - 5},${cy + 4} L${cx},${cy - 4} L${cx + 5},${cy + 4} Z`}
       fill={CAPPED_COLOR}
-      stroke="var(--trend-grid)"
+      stroke="var(--ui-line)"
       strokeWidth={1}
     />
   )
@@ -159,9 +160,9 @@ function StatBlock({ rows }: { rows: [string, string][] }) {
   return (
     <div className="flex flex-row sm:flex-col flex-wrap gap-x-4 gap-y-1 sm:w-48 sm:flex-none justify-center">
       {rows.map(([k, v]) => (
-        <div key={k} className="flex justify-between gap-3 text-xs border-b border-dashed border-gray-200 dark:border-gray-700 pb-0.5 flex-1 sm:flex-none min-w-[45%] sm:min-w-0">
-          <span className="text-gray-500 dark:text-gray-400">{k}</span>
-          <span className="text-gray-800 dark:text-gray-200 font-medium whitespace-nowrap">{v}</span>
+        <div key={k} className="flex justify-between gap-3 text-xs border-b border-dashed border-line pb-0.5 flex-1 sm:flex-none min-w-[45%] sm:min-w-0">
+          <span className="text-muted">{k}</span>
+          <span className="text-ink-2 font-medium whitespace-nowrap">{v}</span>
         </div>
       ))}
     </div>
@@ -179,23 +180,23 @@ function ChartTooltip({ active, payload, mode, stat, category }: {
   const r = payload[0].payload
   if (mode === 'category') {
     return (
-      <div className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-[11px] shadow">
-        <div className="font-semibold text-gray-800 dark:text-gray-100">{r.label} · {r.matchup}</div>
-        <div className="text-gray-600 dark:text-gray-300">{category}: {r.trueValue}</div>
-        <div className="text-gray-500 dark:text-gray-400">MIN: {r.bar.toFixed(0)}</div>
+      <div className="rounded-md border border-line-strong bg-surface px-2 py-1.5 text-2xs shadow">
+        <div className="font-semibold text-ink-2">{r.label} · {r.matchup}</div>
+        <div className="text-ink-4">{category}: {r.trueValue}</div>
+        <div className="text-muted">MIN: {r.bar.toFixed(0)}</div>
       </div>
     )
   }
   const unit = mode === 'minutes' ? ' min' : '%'
   const main = mode === 'minutes' ? 'MPG' : mode === 'usage' ? 'USG' : `${stat} (${ROLLING_GAMES}g)`
   return (
-    <div className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-[11px] shadow">
-      <div className="font-semibold text-gray-800 dark:text-gray-100">{r.label} · {r.matchup}</div>
-      <div className="text-gray-600 dark:text-gray-300">{main}: {r.trueValue.toFixed(1)}{unit}</div>
+    <div className="rounded-md border border-line-strong bg-surface px-2 py-1.5 text-2xs shadow">
+      <div className="font-semibold text-ink-2">{r.label} · {r.matchup}</div>
+      <div className="text-ink-4">{main}: {r.trueValue.toFixed(1)}{unit}</div>
       {r.capped && <div style={{ color: CAPPED_COLOR }}>above the axis — {r.minutes.toFixed(0)} min played</div>}
-      {mode === 'usage' && <div className="text-gray-500 dark:text-gray-400">MIN: {r.bar.toFixed(0)}</div>}
+      {mode === 'usage' && <div className="text-muted">MIN: {r.bar.toFixed(0)}</div>}
       {mode === 'shooting' && (
-        <div className="text-gray-500 dark:text-gray-400">
+        <div className="text-muted">
           This game: {r.rawPct === null ? 'no attempts' : `${r.rawPct.toFixed(0)}% on ${r.bar}`}
         </div>
       )}
@@ -233,7 +234,7 @@ export default function TrendGameLogChart({
   if (isLoading) return <div className="py-6"><LoadingSpinner /></div>
   if (error) return <ErrorMessage message={getErrorMessage(error, `Could not load ${playerName}'s game log.`)} />
   if (!log || rows.length === 0) {
-    return <p className="py-4 text-xs text-gray-500 dark:text-gray-400">No games on record for {playerName} this season.</p>
+    return <p className="py-4 text-xs text-muted">No games on record for {playerName} this season.</p>
   }
 
   const selectableStats = qualifiedStats.length
@@ -334,7 +335,7 @@ export default function TrendGameLogChart({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 mb-2">
-        <span className="text-xs text-gray-500 dark:text-gray-400 mr-auto">
+        <span className="text-xs text-muted mr-auto">
           {playerName} —{' '}
           {mode === 'minutes' && 'minutes in each game'}
           {mode === 'usage' && 'usage rate in each game · bars = minutes'}
@@ -342,35 +343,37 @@ export default function TrendGameLogChart({
           {isCategory && `${category} in each game · bars = minutes`}
         </span>
         {isCategory && onCategoryChange && categories.length > 1 && (
-          <div className="flex flex-wrap rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-[11px]">
+          <div className="flex flex-wrap rounded-lg border border-line-strong overflow-hidden text-2xs">
             {categories.map(c => (
-              <button
+              <Toggle
+                on={c === category}
                 key={c}
                 onClick={e => { e.stopPropagation(); onCategoryChange(c) }}
-                className={`px-2.5 py-1 ${c === category ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}
+                className="px-2.5 py-1"
               >
                 {c}
-              </button>
+              </Toggle>
             ))}
           </div>
         )}
         {mode === 'shooting' && selectableStats.length > 1 && (
-          <div className="flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-[11px]">
+          <div className="flex rounded-lg border border-line-strong overflow-hidden text-2xs">
             {selectableStats.map(s => (
-              <button
+              <Toggle
+                on={s === stat}
                 key={s}
                 onClick={e => { e.stopPropagation(); onStatChange?.(s) }}
-                className={`px-2.5 py-1 ${s === stat ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300'}`}
+                className="px-2.5 py-1"
               >
                 {s}
-              </button>
+              </Toggle>
             ))}
           </div>
         )}
       </div>
 
       {cappedCount > 0 && (
-        <p className="text-[10px] mb-1" style={{ color: CAPPED_COLOR }}>
+        <p className="text-3xs mb-1" style={{ color: CAPPED_COLOR }}>
           ▲ {cappedCount} {cappedCount === 1 ? 'game sits' : 'games sit'} above the axis — short garbage-time
           appearances where a per-minute rate overstates the real role. Hover for the true value.
         </p>
@@ -423,7 +426,7 @@ export default function TrendGameLogChart({
                 <ReferenceLine
                   yAxisId="main"
                   y={baselineRef}
-                  stroke="#ef4444"
+                  stroke="var(--trend-baseline)"
                   strokeDasharray="2 3"
                   strokeWidth={1.5}
                   ifOverflow="extendDomain"
@@ -472,7 +475,7 @@ export default function TrendGameLogChart({
           hint: isForm
             ? `${formSpan} — excludes the window itself, and is what the gap is measured against`
             : `${priorLabel}, excludes this season`,
-          color: '#ef4444',
+          color: 'var(--trend-baseline)',
           dash: '2 3',
         }]),
         ...(leagueRef === undefined ? [] : [{

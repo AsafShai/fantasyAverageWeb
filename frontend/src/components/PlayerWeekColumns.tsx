@@ -1,5 +1,6 @@
 import type { WeekScheduleDay } from '../utils/slateWindow'
 import './MatchupDisplay.css'
+import { Toggle } from '../ui'
 
 export type PlayerTableMode = 'daily' | 'stats' | 'schedule'
 
@@ -34,22 +35,16 @@ export function ScheduleHorizonToggle({
     )
   }
   return (
-    <div className="flex w-full overflow-hidden rounded border border-gray-300 sm:w-auto dark:border-gray-600">
+    <div className="flex w-full overflow-hidden rounded border border-line-strong sm:w-auto">
       {SCHEDULE_HORIZONS.map((days, index) => (
-        <button
+        <Toggle
+          on={value === days}
           key={days}
-          type="button"
-          className={`flex-1 px-3 py-1.5 text-sm whitespace-nowrap transition-all duration-200 sm:flex-none ${
-            index > 0 ? 'border-l border-gray-300 dark:border-gray-600' : ''
-          } ${
-            value === days
-              ? 'bg-blue-600 font-medium text-white'
-              : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
-          }`}
+          className={`flex-1 px-3 py-1.5 text-sm whitespace-nowrap sm:flex-none ${index > 0 ? 'border-l border-line-strong' : ''} ${value === days ? 'font-medium' : ''}`}
           onClick={() => onChange(days)}
         >
           {days} days
-        </button>
+        </Toggle>
       ))}
     </div>
   )
@@ -89,23 +84,16 @@ export function StatsScheduleToggle({
     )
   }
   return (
-    <div className="flex w-full self-start overflow-hidden rounded border border-gray-300 sm:w-auto dark:border-gray-600">
+    <div className="flex w-full self-start overflow-hidden rounded border border-line-strong sm:w-auto">
       {modes.map((value, index) => (
-        <button
+        <Toggle
+          on={mode === value}
           key={value}
-          type="button"
-          aria-pressed={mode === value}
-          className={`flex-1 sm:flex-none px-3 py-1.5 text-sm whitespace-nowrap transition-all duration-200 ${
-            index < modes.length - 1 ? 'border-r border-gray-300 dark:border-gray-600' : ''
-          } ${
-            mode === value
-              ? 'bg-blue-600 text-white font-medium'
-              : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'
-          }`}
+          className={`flex-1 sm:flex-none px-3 py-1.5 text-sm whitespace-nowrap ${index < modes.length - 1 ? 'border-r border-line-strong' : ''} ${mode === value ? 'font-medium' : ''}`}
           onClick={() => onChange(value)}
         >
           {MODE_LABELS[value]}
-        </button>
+        </Toggle>
       ))}
     </div>
   )

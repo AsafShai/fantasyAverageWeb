@@ -8,7 +8,7 @@ import { ShareCardButton } from '../components/share/ShareCardButton';
 import { BoomOrBustShareCard, SHARE_ROWS } from '../components/share/BoomOrBustShareCard';
 import { buildShareMessage } from '../components/share/boomOrBustMessage';
 import { useMobileRedesign } from '../mobile/flag';
-import { Button, Card, Chip, ChipRow, Segmented, SelectSheet } from '../mobile/ui';
+import { PhoneButton, PhoneCard, Chip, ChipRow, Segmented, SelectSheet, Button, Heading, Notice } from '../ui';
 import {
   anyFilter, applyFilters, filterOptions, filtersLabel, FREE_AGENTS, NO_FILTERS,
   type FilterOption, type LineupFilter, type SurpriseFilters,
@@ -126,10 +126,10 @@ function CommitSlider({
     if (draft !== null && draft !== value) onChange(draft);
     setDraft(null);
   };
-  const accent = kind === 'good' ? 'accent-blue-500' : 'accent-red-500';
+  const accent = kind === 'good' ? 'accent-focus' : 'accent-danger-solid';
   const mobile = useMobileRedesign();
   return (
-    <div className={`flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 ${mobile ? 'mr-bob-slider' : ''}`}>
+    <div className={`flex items-center gap-2 text-xs text-muted ${mobile ? 'mr-bob-slider' : ''}`}>
       <label htmlFor={id} className="tabular-nums whitespace-nowrap">{label(shown)}</label>
       <input
         id={id}
@@ -146,13 +146,9 @@ function CommitSlider({
         className={`${mobile ? 'flex-1 min-w-0' : 'w-24 sm:w-32'} ${accent}`}
       />
       {!isDefault && (
-        <button
-          type="button"
-          onClick={onReset}
-          className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
-        >
+        <Button variant="link" onClick={onReset} className="text-xs">
           Reset
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -206,39 +202,38 @@ function SurpriseCard({
   const mobile = useMobileRedesign();
   if (mobile) {
     return (
-      <Card title={<>{title} <span className="mr-meta">({shown.length})</span></>} className="mr-bob-card">
+      <PhoneCard title={<>{title} <span className="mr-meta">({shown.length})</span></>} className="mr-bob-card">
         {slider}
         <SurpriseTable rows={pageRows} kind={kind} startRank={start + 1} showDate={showDate} />
         <div className="mr-bob-foot">
           {pages > 1 ? (
             <>
               <span className="mr-meta">{pageRows.length === 1 ? start + 1 : `${start + 1}–${start + pageRows.length}`} of {shown.length}</span>
-              <Button size="sm" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Previous page">‹</Button>
-              <Button size="sm" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Next page">›</Button>
+              <PhoneButton size="sm" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Previous page">‹</PhoneButton>
+              <PhoneButton size="sm" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Next page">›</PhoneButton>
             </>
           ) : (
             <span className="mr-meta">{shown.length} {unit}{shown.length === 1 ? '' : 's'}</span>
           )}
         </div>
-      </Card>
+      </PhoneCard>
     );
   }
-  const pageBtn = 'px-2 py-0.5 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed';
   return (
-    <div className="bg-white dark:bg-gray-900 shadow-lg rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-          {title} <span className="text-sm font-normal text-gray-500 dark:text-gray-400">({shown.length})</span>
-        </h2>
+    <div className="bg-surface shadow-lg rounded-lg border border-line overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-line">
+        <Heading size="card" className="font-semibold">
+          {title} <span className="text-sm font-normal text-muted">({shown.length})</span>
+        </Heading>
         {slider}
       </div>
       <SurpriseTable rows={pageRows} kind={kind} startRank={start + 1} showDate={showDate} />
-      <div className="flex items-center justify-end gap-2 px-4 py-2 border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 min-h-[2.25rem]">
+      <div className="flex items-center justify-end gap-2 px-4 py-2 border-t border-line text-xs text-muted min-h-[2.25rem]">
         {pages > 1 ? (
           <>
             <span>{pageRows.length === 1 ? start + 1 : `${start + 1}–${start + pageRows.length}`} of {shown.length}</span>
-            <button type="button" className={pageBtn} onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Previous page">‹</button>
-            <button type="button" className={pageBtn} onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Next page">›</button>
+            <Button size="xs" className="py-0.5 font-normal bg-surface" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Previous page">‹</Button>
+            <Button size="xs" className="py-0.5 font-normal bg-surface" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Next page">›</Button>
           </>
         ) : (
           <span>{shown.length} {unit}{shown.length === 1 ? '' : 's'}</span>
@@ -283,7 +278,7 @@ function TeamFilters({
         {/* Its own row: beside the two pickers the control ran off the screen. */}
         <div className="mr-frow mr-bob-lineup">
           <Segmented size="sm" label="Lineup" options={LINEUPS} value={filters.lineup} onChange={setLineup} />
-          {active && <Button size="sm" onClick={() => onChange(NO_FILTERS)}>Clear</Button>}
+          {active && <PhoneButton size="sm" onClick={() => onChange(NO_FILTERS)}>Clear</PhoneButton>}
         </div>
       </>
     );
@@ -364,7 +359,7 @@ function NightBody({ night, isLatest, good, bad, filters, filtered }: { night: N
         <SurpriseCard title="💥 Booms" kind="good" slider={<ScoreSlider kind="good" threshold={good} />} resetKey={`${good.value}|${filterKey(filters)}`} shown={booms} />
         <SurpriseCard title="💩 Busts" kind="bad" slider={<ScoreSlider kind="bad" threshold={bad} />} resetKey={`${bad.value}|${filterKey(filters)}`} shown={busts} />
       </div>
-      <p className="text-xs text-gray-500 dark:text-gray-400">
+      <p className="text-xs text-muted">
         Scores compare each player with his own history and with what the model expected for his minutes.
         Players the model can't estimate yet (fewer than 10 career games, or new to its data) are scored on their own history only.
         {' '}Computed {new Date(night.computed_at).toLocaleString('en-US')}.
@@ -392,7 +387,7 @@ function PeriodBody({ start, end, kicker, good, bad, filters, filtered }: { star
   if (!period && isFetching) return <LoadingSpinner />;
   if (!period && error && isNotFound(error)) {
     return (
-      <div className="bg-white dark:bg-gray-900 shadow-lg rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center text-gray-500 dark:text-gray-400">
+      <div className="bg-surface shadow-lg rounded-lg border border-line p-8 text-center text-muted">
         No nights scored between {label}.
       </div>
     );
@@ -402,7 +397,7 @@ function PeriodBody({ start, end, kicker, good, bad, filters, filtered }: { star
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-muted">
           {`${period.nights} night${period.nights === 1 ? '' : 's'} · ${period.games} games · ${period.players_scored.toLocaleString('en-US')} performances scored`}
         </p>
         <ShareCardButton
@@ -425,7 +420,7 @@ function PeriodBody({ start, end, kicker, good, bad, filters, filtered }: { star
         <SurpriseCard title="💥 Booms" kind="good" slider={<ScoreSlider kind="good" threshold={good} />} resetKey={`${good.value}|${filterKey(filters)}`} shown={booms} showDate />
         <SurpriseCard title="💩 Busts" kind="bad" slider={<ScoreSlider kind="bad" threshold={bad} />} resetKey={`${bad.value}|${filterKey(filters)}`} shown={busts} showDate />
       </div>
-      <p className="text-xs text-gray-500 dark:text-gray-400">
+      <p className="text-xs text-muted">
         Every performance between {label} with a score past the bar, the same bar as a single night. A player with
         more than one such game appears once per game.
         {' '}Computed {new Date(period.computed_at).toLocaleString('en-US')}.
@@ -529,7 +524,6 @@ export default function BoomOrBust() {
     setCustom(next.start <= next.end ? next : { start: next.end, end: next.start });
   };
 
-  const navBtn = 'px-2 py-1 text-sm rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed';
 
   let body;
   if (isPeriod && range) {
@@ -539,7 +533,7 @@ export default function BoomOrBust() {
     body = <LoadingSpinner />;
   } else if (error && isNotFound(error)) {
     body = (
-      <div className="bg-white dark:bg-gray-900 shadow-lg rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center text-gray-500 dark:text-gray-400">
+      <div className="bg-surface shadow-lg rounded-lg border border-line p-8 text-center text-muted">
         {nightDate ? `No results for ${fmtDay(nightDate, false)}.` : 'No nights scored yet. The nightly job fills this page every morning.'}
       </div>
     );
@@ -553,6 +547,12 @@ export default function BoomOrBust() {
   if (isPeriod && range) subtitle = fmtRange(range.start, range.end);
   else if (night) subtitle = `${fmtDay(night.game_date, true)} · ${night.games} games · ${night.players_scored} of ${night.players_played} players scored · ${night.players_with_estimate} with a model estimate`;
 
+  const customDate = (end: 'start' | 'end', className: string) => (
+    <input type="date" aria-label={end === 'start' ? 'From' : 'To'} className={className} value={custom?.[end]}
+      min={dates[dates.length - 1]} max={latestDate ?? undefined}
+      onChange={(e) => setCustomEnd(end, e.target.value)} />
+  )
+
   if (mobile) {
     return (
       <div className="mr-root mr-page mr-bob">
@@ -562,9 +562,9 @@ export default function BoomOrBust() {
         </div>
         {preset === 'night' && (
           <div className="mr-frow">
-            <Button size="sm" disabled={!prevDate} onClick={() => prevDate && setSelectedDate(prevDate)} aria-label="Previous night">‹</Button>
-            <Button size="sm" disabled={!nextDate} onClick={() => nextDate && setSelectedDate(nextDate)} aria-label="Next night">›</Button>
-            {!onLatest && <Button size="sm" onClick={() => setSelectedDate(null)}>Latest</Button>}
+            <PhoneButton size="sm" disabled={!prevDate} onClick={() => prevDate && setSelectedDate(prevDate)} aria-label="Previous night">‹</PhoneButton>
+            <PhoneButton size="sm" disabled={!nextDate} onClick={() => nextDate && setSelectedDate(nextDate)} aria-label="Next night">›</PhoneButton>
+            {!onLatest && <PhoneButton size="sm" onClick={() => setSelectedDate(null)}>Latest</PhoneButton>}
           </div>
         )}
         {dates.length > 0 && (
@@ -576,13 +576,9 @@ export default function BoomOrBust() {
             </ChipRow>
             {preset === 'custom' && custom && (
               <div className="mr-frow">
-                <input type="date" aria-label="From" className="mr-field" value={custom.start}
-                  min={dates[dates.length - 1]} max={latestDate ?? undefined}
-                  onChange={(e) => setCustomEnd('start', e.target.value)} />
+                {customDate('start', 'mr-field')}
                 <span>–</span>
-                <input type="date" aria-label="To" className="mr-field" value={custom.end}
-                  min={dates[dates.length - 1]} max={latestDate ?? undefined}
-                  onChange={(e) => setCustomEnd('end', e.target.value)} />
+                {customDate('end', 'mr-field')}
               </div>
             )}
             {teamFilters}
@@ -602,15 +598,15 @@ export default function BoomOrBust() {
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Boom or Bust</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">{subtitle}</p>
+          <Heading as="h1" size="page">Boom or Bust</Heading>
+          <p className="text-sm text-muted">{subtitle}</p>
         </div>
         {preset === 'night' && (
           <div className="flex items-center gap-2">
-            <button type="button" className={navBtn} disabled={!prevDate} onClick={() => prevDate && setSelectedDate(prevDate)} aria-label="Previous night">‹</button>
-            <button type="button" className={navBtn} disabled={!nextDate} onClick={() => nextDate && setSelectedDate(nextDate)} aria-label="Next night">›</button>
+            <Button size="xs" className="text-sm font-normal bg-surface" disabled={!prevDate} onClick={() => prevDate && setSelectedDate(prevDate)} aria-label="Previous night">‹</Button>
+            <Button size="xs" className="text-sm font-normal bg-surface" disabled={!nextDate} onClick={() => nextDate && setSelectedDate(nextDate)} aria-label="Next night">›</Button>
             {!onLatest && (
-              <button type="button" className={navBtn} onClick={() => setSelectedDate(null)}>Latest</button>
+              <Button size="xs" className="text-sm font-normal bg-surface" onClick={() => setSelectedDate(null)}>Latest</Button>
             )}
           </div>
         )}
@@ -630,14 +626,10 @@ export default function BoomOrBust() {
                 ))}
               </div>
               {preset === 'custom' && custom && (
-                <span className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                  <input type="date" aria-label="From" className="bob-select" value={custom.start}
-                    min={dates[dates.length - 1]} max={latestDate ?? undefined}
-                    onChange={(e) => setCustomEnd('start', e.target.value)} />
+                <span className="flex items-center gap-2 text-sm text-muted">
+                  {customDate('start', 'bob-select')}
                   –
-                  <input type="date" aria-label="To" className="bob-select" value={custom.end}
-                    min={dates[dates.length - 1]} max={latestDate ?? undefined}
-                    onChange={(e) => setCustomEnd('end', e.target.value)} />
+                  {customDate('end', 'bob-select')}
                 </span>
               )}
             </div>
@@ -647,9 +639,9 @@ export default function BoomOrBust() {
       )}
 
       {night && noGamesRun && preset === 'night' && selectedDate === null && (
-        <div className="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 rounded-lg px-4 py-3 text-sm">
+        <Notice className="rounded-lg py-3 text-on-chip-amber">
           No games on {fmtDay(noGamesRun.game_date, false)} — showing the latest night with results ({fmtDay(night.game_date, false)}).
-        </div>
+        </Notice>
       )}
 
       {body}

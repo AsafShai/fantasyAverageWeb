@@ -26,11 +26,11 @@ export function NextGameLink({ proTeam, row = false, onGo }: Props) {
         e.preventDefault()
         onGo(href)
       })}
-      className={`flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg text-sm font-semibold text-blue-700 no-underline bg-blue-50 hover:bg-blue-100 dark:bg-blue-950 dark:text-blue-300 dark:hover:bg-blue-900 ${
-        row ? 'flex min-h-[44px] w-full content-center justify-between px-3.5 py-2.5' : 'inline-flex border border-blue-200 px-3 py-1.5 dark:border-blue-800'
+      className={`flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg text-sm font-semibold text-link-strong no-underline bg-tint-blue hover:bg-chip-blue ${
+        row ? 'flex min-h-[44px] w-full content-center justify-between px-3.5 py-2.5' : 'inline-flex border border-line-blue px-3 py-1.5'
       }`}
     >
-      <span className="text-blue-900 dark:text-blue-100">Next game</span>
+      <span className="text-title-blue">Next game</span>
       <span>{text} <span aria-hidden="true" className="text-base leading-none">›</span></span>
     </Link>
   )

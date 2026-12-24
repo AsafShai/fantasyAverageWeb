@@ -6,8 +6,8 @@ import { teamAbbrev, teamLookup, type TeamLookup } from '../../components/activi
 import PlayerNameLink from '../../components/PlayerNameLink'
 import { MyTeamMark } from '../../components/MyTeamMark'
 import { useMyTeam } from '../../context/MyTeamContext'
-import { Card } from '../ui/Card'
-import { MoveKindPill, type MoveKind } from '../ui/Pills'
+import { PhoneCard } from '../../ui/PhoneCard'
+import { MoveKindPill, type MoveKind } from '../../ui/Pills'
 
 const LATEST_MOVES = 8
 
@@ -78,7 +78,7 @@ export function LatestMovesCard() {
   const teams = teamLookup(data?.teams ?? [])
 
   return (
-    <Card
+    <PhoneCard
       title="Latest moves"
       action={
         <Link to="/activity" className="mr-link">
@@ -99,6 +99,6 @@ export function LatestMovesCard() {
           ))}
         </ul>
       )}
-    </Card>
+    </PhoneCard>
   )
 }

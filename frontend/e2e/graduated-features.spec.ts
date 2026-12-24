@@ -75,7 +75,7 @@ test('Team page: Daily roster by day is the default', async ({ page }) => {
   const moves = page.getByTestId('roster-day-moves')
   await expect(moves.getByText('+ Egor Demin')).toBeVisible()
   await moves.getByRole('button', { name: '+ Jarace Walker' }).click()
-  await expect(walkerHighlight).toHaveClass(/bg-blue-50/)
+  await expect(walkerHighlight).toHaveClass(/bg-(selected|tint-blue)/)
 
   await page.getByRole('button', { name: 'Previous day' }).click()
   await expect(page).toHaveURL(/day=2026-11-01/)

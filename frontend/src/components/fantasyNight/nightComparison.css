@@ -1,12 +1,8 @@
 .night-season-stat {
-  --night-stat-base: var(--color-gray-100);
-  --night-stat-good: var(--color-emerald-500);
-  --night-stat-poor: var(--color-rose-500);
+  --night-stat-base: var(--ui-sunken-2);
+  --night-stat-good: var(--ui-good-solid);
+  --night-stat-poor: var(--ui-bad-solid);
   background-color: var(--night-stat-base);
-}
-
-.dark .night-season-stat {
-  --night-stat-base: var(--color-gray-800);
 }
 
 .night-season-stat[data-heat="good"] {

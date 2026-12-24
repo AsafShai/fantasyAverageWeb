@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   BottomSheet,
-  Button,
-  Card,
+  PhoneButton,
+  PhoneCard,
   Chip,
   ChipRow,
   ChipSelect,
@@ -18,7 +18,7 @@ import {
   useSheetHistory,
   type Column,
   type SortState,
-} from '../ui'
+} from '../../ui'
 import { ensureMobileFonts } from '../fonts'
 import { CATS, MY_TEAM_ID, TEAMS, type TeamRow } from './sampleData'
 
@@ -113,13 +113,13 @@ export default function MobileKit() {
         </div>
         <p className="mr-meta" style={{ margin: 0 }}>Mobile redesign · step 1 foundation. Real data from Nov 6.</p>
 
-        <Card title="Segmented">
+        <PhoneCard title="Segmented">
           <Segmented label="Layout" options={[{ value: 'table', label: 'Table' }, { value: 'cards', label: 'Cards' }]} value={layout} onChange={setLayout} />
           <Segmented label="Show" options={[{ value: 'standings', label: 'Standings' }, { value: 'rankings', label: 'Rankings' }]} value={show} onChange={setShow} />
           <Segmented size="sm" label="Values" options={[{ value: 'averages', label: 'Averages' }, { value: 'totals', label: 'Totals' }]} value={values} onChange={setValues} />
-        </Card>
+        </PhoneCard>
 
-        <Card title="Chips & select">
+        <PhoneCard title="Chips & select">
           <ChipSelect
             label="Period"
             value={period}
@@ -146,9 +146,9 @@ export default function MobileKit() {
               </Chip>
             ))}
           </ChipRow>
-        </Card>
+        </PhoneCard>
 
-        <Card title="Pills">
+        <PhoneCard title="Pills">
           <div className="mr-meta">Status</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <StatusPill status="Out" />
@@ -183,9 +183,9 @@ export default function MobileKit() {
             <span>51<Delta value={0} kind="total" /></span>
             <span>81<Delta value={2} kind="gp" /></span>
           </div>
-        </Card>
+        </PhoneCard>
 
-        <Card title={rankings ? 'Table · Rankings view' : 'Table · Standings view'} action={<span className="mr-meta">tap a header to sort</span>}>
+        <PhoneCard title={rankings ? 'Table · Rankings view' : 'Table · Standings view'} action={<span className="mr-meta">tap a header to sort</span>}>
           <DataTable
             caption="Standings"
             columns={columns}
@@ -195,9 +195,9 @@ export default function MobileKit() {
             onSortChange={setSort}
             isHighlighted={(t) => t.id === MY_TEAM_ID}
           />
-        </Card>
+        </PhoneCard>
 
-        <Card title="Minutes stepper">
+        <PhoneCard title="Minutes stepper">
           <div style={{ background: 'var(--mr-sunken)', borderRadius: 12, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="mr-meta" style={{ flex: 1 }}>
@@ -207,11 +207,11 @@ export default function MobileKit() {
             </div>
             <span className="mr-meta">Each change calls the projection model (POST /projections/predict) on the real pages.</span>
           </div>
-        </Card>
+        </PhoneCard>
 
-        <Card title="Empty table">
+        <PhoneCard title="Empty table">
           <DataTable caption="Empty" columns={columns.slice(0, 3)} rows={[]} rowKey={(t) => String(t.id)} empty="No teams match these filters" />
-        </Card>
+        </PhoneCard>
       </div>
 
       <BottomSheet
@@ -228,9 +228,9 @@ export default function MobileKit() {
             </Chip>
           ))}
         </ChipRow>
-        <Button variant="primary" onClick={filters.hide}>
+        <PhoneButton variant="primary" onClick={filters.hide}>
           Show results
-        </Button>
+        </PhoneButton>
       </BottomSheet>
     </div>
   )

@@ -46,6 +46,7 @@ import {
   type MockSession,
   type RankingSource,
 } from '../../utils/mockDraft'
+import { Toggle, Card, Heading, Button, Checkbox } from '../../ui'
 
 const SOURCE_LABEL: Record<RankingSource, string> = {
   saved: 'Saved rankings',
@@ -67,18 +68,15 @@ function Choice<T extends string | number>({
   disabled?: boolean
 }) {
   return (
-    <button
-      type="button"
+    <Toggle
+      on={selected}
+      look="outline"
       disabled={disabled}
       onClick={() => onClick(value)}
-      className={`min-h-11 px-3 py-1.5 text-xs font-semibold rounded-md border disabled:opacity-40 ${
-        selected
-          ? 'bg-blue-600 text-white border-blue-600'
-          : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
-      }`}
+      className="rounded-md px-3 py-1.5 min-h-11"
     >
       {children}
-    </button>
+    </Toggle>
   )
 }
 
@@ -102,14 +100,12 @@ function BlendOrderFields({
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Sites</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted">Sites</span>
         {blend.available.map((site) => (
           <label key={site} className="inline-flex min-h-11 items-center gap-1.5 text-sm cursor-pointer">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={blend.sites.includes(site)}
               onChange={() => blend.toggle(site)}
-              className="rounded border-gray-300"
             />
             {SITE_LABEL[site]}
           </label>
@@ -124,10 +120,10 @@ function BlendOrderFields({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="card p-5 space-y-6">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{title}</h2>
+    <Card as="section" look="raised" className="p-5 space-y-6">
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h2>
       {children}
-    </section>
+    </Card>
   )
 }
 
@@ -490,8 +486,8 @@ export default function MockDraftPage() {
 
   return (
     <div className="max-w-xl mx-auto px-4 sm:px-6 pb-10">
-      <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Mock Draft</h1>
-      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+      <Heading as="h1" size="page" className="text-ink-2">Mock Draft</Heading>
+      <p className="text-sm text-muted mt-1">
         Practice a snake or 3RR draft against bots. Your settings shape your own list and auto-picks; bot settings
         decide how the bots draft.
       </p>
@@ -514,8 +510,8 @@ export default function MockDraftPage() {
           />
 
           <div>
-            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Your pick time</div>
-            <div className="text-xs text-gray-400 mt-0.5">At 0:00 the best remaining player on your board is drafted.</div>
+            <div className="text-sm font-medium text-ink-2">Your pick time</div>
+            <div className="text-xs text-faint mt-0.5">At 0:00 the best remaining player on your board is drafted.</div>
             <div className="mt-2 flex flex-wrap gap-2">
               <Choice value={30} selected={settings.userClockSec === 30} onClick={(userClockSec) => patch({ userClockSec })}>
                 30 seconds
@@ -530,8 +526,8 @@ export default function MockDraftPage() {
           </div>
 
           <div>
-            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Draft rankings from</div>
-            <div className="text-xs text-gray-400 mt-0.5">Orders your list and decides your auto-picks.</div>
+            <div className="text-sm font-medium text-ink-2">Draft rankings from</div>
+            <div className="text-xs text-faint mt-0.5">Orders your list and decides your auto-picks.</div>
             <div className="mt-2 flex flex-wrap gap-2">
               {(['saved', 'default', 'csv'] as RankingSource[]).map((source) => (
                 <Choice
@@ -547,7 +543,7 @@ export default function MockDraftPage() {
             </div>
             {settings.rankingSource === 'default' ? (
               <div className="mt-3">
-                <div className="text-xs text-gray-400">
+                <div className="text-xs text-faint">
                   Your blend. Sites and weights are shared with the Draft Board and Rankings pages.
                 </div>
                 <BlendOrderFields metric={userMetric} onMetric={setUserMetric} blend={userBlend} />
@@ -566,20 +562,19 @@ export default function MockDraftPage() {
                     if (file) importCsv(file)
                   }}
                 />
-                <button
-                  type="button"
+                <Button size="touch"
                   onClick={() => fileRef.current?.click()}
-                  className="min-h-11 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-md border border-gray-300 dark:border-gray-600"
+                  className="text-xs sm:text-sm text-inherit"
                 >
                   Choose CSV
-                </button>
+                </Button>
                 {csvName ? (
-                  <p className="mt-2 text-xs text-gray-500">
+                  <p className="mt-2 text-xs text-muted">
                     {csvName}
                     {csvOk ? ` · ${csvMatched} matched` : ` · ${csvMatched} matched (need ${needed})`}
                   </p>
                 ) : (
-                  <p className="mt-2 text-xs text-gray-400">Export CSV from Pre-Draft Rankings, then import it here.</p>
+                  <p className="mt-2 text-xs text-faint">Export CSV from Pre-Draft Rankings, then import it here.</p>
                 )}
               </div>
             ) : null}
@@ -588,8 +583,8 @@ export default function MockDraftPage() {
 
         <Section title="Bot settings">
           <div>
-            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Bot pick time</div>
-            <div className="text-xs text-gray-400 mt-0.5">Immediate jumps to your next pick after you draft.</div>
+            <div className="text-sm font-medium text-ink-2">Bot pick time</div>
+            <div className="text-xs text-faint mt-0.5">Immediate jumps to your next pick after you draft.</div>
             <div className="mt-2 flex flex-wrap gap-2">
               <Choice value={0} selected={settings.botDelaySec === 0} onClick={(botDelaySec) => patch({ botDelaySec })}>
                 Immediate
@@ -616,8 +611,8 @@ export default function MockDraftPage() {
           </div>
 
           <div>
-            <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Draft order</div>
-            <div className="text-xs text-gray-400 mt-0.5">
+            <div className="text-sm font-medium text-ink-2">Draft order</div>
+            <div className="text-xs text-faint mt-0.5">
               Bots draft from this list and fill their open roster spots. Early on they mostly take the top player who
               fits; as the draft goes on they reach further down the list more often. Set here only.
             </div>
@@ -625,16 +620,15 @@ export default function MockDraftPage() {
           </div>
         </Section>
 
-        {setupError ? <p className="text-sm text-red-600 dark:text-red-400">{setupError}</p> : null}
+        {setupError ? <p className="text-sm text-danger">{setupError}</p> : null}
 
-        <button
-          type="button"
+        <Button variant="primary"
           onClick={startMock}
           disabled={ordersLoading}
-          className="btn-primary w-full py-2.5 text-sm font-semibold disabled:opacity-60"
+          size="md" className="w-full py-2.5 font-semibold"
         >
           {ordersLoading ? 'Loading rankings…' : 'Start Mock Draft'}
-        </button>
+        </Button>
       </div>
     </div>
   )

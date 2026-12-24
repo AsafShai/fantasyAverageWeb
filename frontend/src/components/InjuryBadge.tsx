@@ -2,20 +2,20 @@ import type { InjuryBadgeInfo } from '../types/injury'
 import { injuryBadgeTitle } from '../utils/injuryBadges'
 
 const STATUS_STYLE: Record<string, string> = {
-  Out: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
-  Doubtful: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
-  Questionable: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
-  Probable: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
+  Out: 'bg-chip-red text-danger-strong',
+  Doubtful: 'bg-chip-red text-danger-strong',
+  Questionable: 'bg-chip-amber text-warning-strong',
+  Probable: 'bg-chip-amber text-warning-strong',
 }
 
 /** ESPN statuses are drawn outlined (no fill) with an "ESPN" tag, so they never
  *  pass for the NBA report's solid badges. */
 const ESPN_STYLE: Record<string, string> = {
-  Out: 'border-red-600 text-red-700 dark:border-red-500 dark:text-red-400',
-  'Day-To-Day': 'border-amber-600 text-amber-800 dark:border-amber-500 dark:text-amber-400',
+  Out: 'border-danger text-danger-strong',
+  'Day-To-Day': 'border-caution text-on-chip-amber',
 }
-const NEUTRAL_SOLID = 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
-const NEUTRAL_OUTLINE = 'border-gray-500 text-gray-700 dark:border-gray-400 dark:text-gray-300'
+const NEUTRAL_SOLID = 'bg-sunken-2 text-ink-3'
+const NEUTRAL_OUTLINE = 'border-muted text-ink-3'
 
 /** An injury badge. Pass `info` (from useInjuryBadges) to get the source-aware
  *  look, with the source in the tooltip. A bare `status` renders the plain
@@ -31,7 +31,7 @@ export default function InjuryBadge({
 }) {
   const label = info?.status ?? status
   if (!label) return null
-  const size = className ?? 'px-1.5 py-0.5 text-[10px]'
+  const size = className ?? 'px-1.5 py-0.5 text-3xs'
   const title = info ? injuryBadgeTitle(info) : undefined
   if (info?.source === 'espn') {
     return (
@@ -40,7 +40,7 @@ export default function InjuryBadge({
         title={title}
         aria-label={`${label} (ESPN status)`}
       >
-        <span className="flex items-center border-r border-current px-1 text-[8px] font-semibold tracking-wide text-gray-500 dark:text-gray-400">
+        <span className="flex items-center border-r border-current px-1 text-5xs font-semibold tracking-wide text-muted">
           ESPN
         </span>
         <span className={`inline-block ${size}`}>{label}</span>

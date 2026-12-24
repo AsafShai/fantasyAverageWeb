@@ -23,6 +23,7 @@ import { useMobileRedesign } from '../mobile/flag'
 import MobileBoxScores from '../mobile/nba/MobileBoxScores'
 import { buildInjuryBadgeMap, injuryBadgeFor } from '../utils/injuryBadges'
 import { easternToday, nbaSlateToday } from '../utils/slateWindow'
+import { Heading, Button } from '../ui'
 
 function shiftDate(iso: string, days: number): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -238,6 +239,29 @@ export default function BoxScores() {
     mineCount: slateRoster ? mineCount(game, slateRoster, outIds, playedByGame, liveByGame) : null,
   }))
 
+  const boxPanel = (
+    <>
+      {selectedId && !boxReady && (boxScore.isLoading || boxScore.isFetching) && <LoadingSpinner />}
+      {boxScore.isError && <ErrorMessage message={getErrorMessage(boxScore.error, 'Could not load this box score')} />}
+      {boxReady && (
+        <BoxScorePanel
+          key={boxReady.game_id}
+          game={boxReady}
+          hideScores={noSpoilers}
+          revealed={revealed.includes(boxReady.game_id)}
+          onToggleReveal={() => toggleReveal(boxReady.game_id)}
+          values={values ? valueMap : undefined}
+          fantasyPlayers={fantasyPlayers}
+          pregame={awaitingRoster ? pregame : undefined}
+          pregameLoading={Boolean(awaitingRoster && !pregame && rosterLoading)}
+          pregameError={Boolean(awaitingRoster && rosterError)}
+          mineIds={myTeamId != null ? mineIds : undefined}
+          zSource={zSource}
+        />
+      )}
+    </>
+  )
+
   if (mobileRedesign) {
     return (
       <MobileBoxScores
@@ -270,24 +294,7 @@ export default function BoxScores() {
         onToggleGame={toggleGame}
         panel={
           <div id="mr-nba-box-panel" className="mr-nba-panel">
-            {selectedId && !boxReady && (boxScore.isLoading || boxScore.isFetching) && <LoadingSpinner />}
-            {boxScore.isError && <ErrorMessage message={getErrorMessage(boxScore.error, 'Could not load this box score')} />}
-            {boxReady && (
-              <BoxScorePanel
-                key={boxReady.game_id}
-                game={boxReady}
-                hideScores={noSpoilers}
-                revealed={revealed.includes(boxReady.game_id)}
-                onToggleReveal={() => toggleReveal(boxReady.game_id)}
-                values={values ? valueMap : undefined}
-                fantasyPlayers={fantasyPlayers}
-                pregame={awaitingRoster ? pregame : undefined}
-                pregameLoading={Boolean(awaitingRoster && !pregame && rosterLoading)}
-                pregameError={Boolean(awaitingRoster && rosterError)}
-                mineIds={myTeamId != null ? mineIds : undefined}
-                zSource={zSource}
-              />
-            )}
+            {boxPanel}
           </div>
         }
         extras={
@@ -325,10 +332,10 @@ export default function BoxScores() {
     <div className="mx-auto max-w-screen-2xl px-4 pb-12 sm:px-6 lg:px-8">
       <div className="mb-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+          <Heading as="h1" size="hero" brand>
             Box Scores
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          </Heading>
+          <p className="mt-1 text-sm text-muted">
             {noSpoilers ? 'Names only. Scores and stats stay hidden.' : 'Every NBA game on the slate, with the full box.'}
           </p>
           {games && games.length > 0 && <FantasyLineupLegend className="mt-2 max-w-2xl" />}
@@ -337,15 +344,16 @@ export default function BoxScores() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
-        <button
-          type="button"
+        <Button
+          variant="raised"
+          size="bare"
           aria-label="Previous day"
           disabled={!inSeason(shiftDate(date, -1))}
           onClick={() => goTo(shiftDate(date, -1))}
-          className="grid h-10 w-10 place-items-center rounded-lg border border-gray-200 bg-white text-lg text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:disabled:text-gray-600 dark:disabled:hover:bg-gray-900"
+          className="rounded-lg grid h-10 w-10 place-items-center text-lg disabled:text-ghost disabled:hover:bg-surface"
         >
           ‹
-        </button>
+        </Button>
         <SlateDatePicker
           date={date}
           label={formatSlateLabel(date)}
@@ -353,23 +361,23 @@ export default function BoxScores() {
           max={seasonEnd}
           onChange={goTo}
         />
-        <button
-          type="button"
+        <Button
+          variant="raised"
+          size="bare"
           aria-label="Next day"
           disabled={!inSeason(shiftDate(date, 1))}
           onClick={() => goTo(shiftDate(date, 1))}
-          className="grid h-10 w-10 place-items-center rounded-lg border border-gray-200 bg-white text-lg text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:disabled:text-gray-600 dark:disabled:hover:bg-gray-900"
+          className="rounded-lg grid h-10 w-10 place-items-center text-lg disabled:text-ghost disabled:hover:bg-surface"
         >
           ›
-        </button>
+        </Button>
         {date !== today && inSeason(today) && (
-          <button
-            type="button"
+          <Button variant="raised" size="bare"
             onClick={() => goTo(today)}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-gray-800"
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-link-strong"
           >
             Today
-          </button>
+          </Button>
         )}
       </div>
 
@@ -377,7 +385,7 @@ export default function BoxScores() {
       {board.isError && <ErrorMessage message={getErrorMessage(board.error, 'Could not load this slate')} />}
 
       {games && games.length === 0 && (
-        <div className="rounded-xl border border-dashed border-gray-300 px-4 py-16 text-center text-sm text-gray-500 dark:border-gray-600">
+        <div className="rounded-xl border border-dashed border-line-strong px-4 py-16 text-center text-sm text-muted">
           No NBA games on {formatSlateLabel(date)}.
         </div>
       )}
@@ -410,24 +418,7 @@ export default function BoxScores() {
           <ScoreboardGames key={date} cards={cards} onToggleGame={toggleGame} />
 
           <div id="box-score-game-panel" className="mt-4 scroll-mt-20">
-            {selectedId && !boxReady && (boxScore.isLoading || boxScore.isFetching) && <LoadingSpinner />}
-            {boxScore.isError && <ErrorMessage message={getErrorMessage(boxScore.error, 'Could not load this box score')} />}
-            {boxReady && (
-              <BoxScorePanel
-                key={boxReady.game_id}
-                game={boxReady}
-                hideScores={noSpoilers}
-                revealed={revealed.includes(boxReady.game_id)}
-                onToggleReveal={() => toggleReveal(boxReady.game_id)}
-                values={values ? valueMap : undefined}
-                fantasyPlayers={fantasyPlayers}
-                pregame={awaitingRoster ? pregame : undefined}
-                pregameLoading={Boolean(awaitingRoster && !pregame && rosterLoading)}
-                pregameError={Boolean(awaitingRoster && rosterError)}
-                mineIds={myTeamId != null ? mineIds : undefined}
-                zSource={zSource}
-              />
-            )}
+            {boxPanel}
           </div>
         </>
       )}

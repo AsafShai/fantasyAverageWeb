@@ -1,4 +1,6 @@
-import { useState, useEffect, type JSX } from 'react'
+import { useState, type JSX } from 'react'
+import { useDateRangeFilter } from '../hooks/useDateRangeFilter'
+import { useIsDarkTheme } from '../hooks/useIsDarkTheme'
 import { useGetHeatmapDataQuery, useGetLeagueSummaryQuery } from '../store/api/fantasyApi'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
@@ -12,7 +14,7 @@ import StandingsRace from './StandingsRace'
 import ShootingStatsSection from '../components/ShootingStatsSection'
 import type { HeatmapData, Team } from '../types/api'
 import { getHeatmapColor, getTextColor } from '../utils/colorUtils'
-import { todayIso, presetRangeStart, validateDateRange } from '../utils/dateRange'
+import { todayIso, presetRangeStart } from '../utils/dateRange'
 import { MyTeamMark } from '../components/MyTeamMark'
 import { myTeamRowClass } from '../myTeam/display'
 import { useMyTeam } from '../context/MyTeamContext'
@@ -20,6 +22,7 @@ import { orderCategories } from '../utils/statOrder'
 import { useMobileRedesign } from '../mobile/flag'
 import { useUrlState, enumParam } from '../hooks/useUrlState'
 import { AnalyticsMobile, type AnalyticsUrlTab } from '../mobile/pages/analytics/AnalyticsMobile'
+import { TextInput, Button, Heading, Toggle, Card, Notice } from '../ui'
 
 type AnalyticsTab = 'heatmap' | 'rankingsOverTime' | 'shootingStats'
 
@@ -54,12 +57,7 @@ const formatDate = (d: string) =>
 
 const Analytics = () => {
   const { isMyTeam } = useMyTeam()
-  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'))
-  useEffect(() => {
-    const obs = new MutationObserver(() => setIsDark(document.documentElement.classList.contains('dark')))
-    obs.observe(document.documentElement, { attributeFilter: ['class'] })
-    return () => obs.disconnect()
-  }, [])
+  const isDark = useIsDarkTheme()
 
   const mobile = useMobileRedesign()
   const [urlState, setUrlState] = useUrlState(ANALYTICS_URL_SCHEMA)
@@ -67,15 +65,10 @@ const Analytics = () => {
   const [sortBy, setSortBy] = useState<string | null>(null)
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
   const [highlightedTeamId, setHighlightedTeamId] = useState<number | null>(null)
-  const [startDate, setStartDate] = useState<string>('')
-  const [endDate, setEndDate] = useState<string>('')
-  const [dateError, setDateError] = useState<string>('')
-  const [appliedDates, setAppliedDates] = useState<{ startDate?: string; endDate?: string }>({})
-
   const today = todayIso()
-
-  const { data: heatmapData, error, isLoading } = useLiveQuery(useGetHeatmapDataQuery, appliedDates)
   const { data: summary } = useGetLeagueSummaryQuery()
+  const { startDate, endDate, dateError, appliedDates, isDateRangeActive, setStartDate, setEndDate, fillDates, applyDates, clearDates } = useDateRangeFilter({ seasonStart: summary?.season_start, today })
+  const { data: heatmapData, error, isLoading } = useLiveQuery(useGetHeatmapDataQuery, appliedDates)
 
   const handleTeamClick = (teamId: number) => {
     setHighlightedTeamId(prev => prev === teamId ? null : teamId)
@@ -89,34 +82,6 @@ const Analytics = () => {
       setSortOrder(column === 'team' ? 'asc' : 'desc')
     }
   }
-
-  const handleStartDate = (val: string) => {
-    setStartDate(val)
-    validateDates(val, endDate)
-  }
-
-  const handleEndDate = (val: string) => {
-    setEndDate(val)
-    validateDates(startDate, val)
-  }
-
-  const validateDates = (start: string, end: string) => {
-    setDateError(validateDateRange(start, end, summary?.season_start, today) ?? '')
-  }
-
-  const applyDates = () => {
-    if (!startDate || !endDate || dateError) return
-    setAppliedDates({ startDate, endDate })
-  }
-
-  const clearDates = () => {
-    setStartDate('')
-    setEndDate('')
-    setDateError('')
-    setAppliedDates({})
-  }
-
-  const isDateRangeActive = !!(appliedDates.startDate && appliedDates.endDate)
 
   if (isLoading) return <LoadingSpinner />
   // Same reasoning as Rankings: a bad custom range shouldn't take down the
@@ -213,16 +178,11 @@ const Analytics = () => {
         minDate={summary?.season_start}
         today={today}
         dateError={dateError}
-        onStartDate={handleStartDate}
-        onEndDate={handleEndDate}
+        onStartDate={setStartDate}
+        onEndDate={setEndDate}
         onApply={applyDates}
         onClear={clearDates}
-        onQuickRange={(days) => {
-          const start = presetRangeStart(days, summary?.season_start)
-          setStartDate(start)
-          setEndDate(today)
-          validateDates(start, today)
-        }}
+        onQuickRange={days => fillDates(presetRangeStart(days, summary?.season_start), today)}
         appliedRangeLabel={isDateRangeActive ? `${formatDate(appliedDates.startDate!)} - ${formatDate(appliedDates.endDate!)}` : ''}
         mismatchNote={rangeNote ?? (hasDateMismatch
           ? `Note: closest available data used - showing ${formatDate(heatmapData!.actual_start_date!)} - ${formatDate(heatmapData!.actual_end_date!)}`
@@ -242,102 +202,95 @@ const Analytics = () => {
     if (!sortedData) return null
 
     const titleWithRange = isDateRangeActive
-      ? <>{title}<span className="ml-2 text-lg font-normal text-gray-500">– {formatDate(appliedDates.startDate!)} - {formatDate(appliedDates.endDate!)}</span></>
+      ? <>{title}<span className="ml-2 text-lg font-normal text-muted">– {formatDate(appliedDates.startDate!)} - {formatDate(appliedDates.endDate!)}</span></>
       : title
 
     return (
       <div className="mb-6">
-        <h2 className="text-xl font-semibold mb-2">{titleWithRange}</h2>
+        <Heading className="font-semibold mb-2">{titleWithRange}</Heading>
 
         <div className="mb-2 flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-gray-600 font-medium">From</label>
-            <input
+            <label className="text-xs text-ink-4 font-medium">From</label>
+            <TextInput
               type="date"
               value={startDate}
               min={summary?.season_start}
               max={endDate || today}
-              onChange={(e) => handleStartDate(e.target.value)}
-              className="px-3 py-1.5 rounded-md text-sm text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-300"
+              onChange={(e) => setStartDate(e.target.value)}
+              className="px-3"
             />
           </div>
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
-              <label className="text-xs text-gray-600 font-medium">To</label>
+              <label className="text-xs text-ink-4 font-medium">To</label>
               <button
-                onClick={() => handleEndDate(today)}
-                className="text-xs text-blue-500 hover:text-blue-700 underline"
+                onClick={() => setEndDate(today)}
+                className="text-xs text-focus hover:text-accent-hover underline"
               >
                 Today
               </button>
             </div>
-            <input
+            <TextInput
               type="date"
               value={endDate}
               min={startDate || summary?.season_start}
               max={today}
-              onChange={(e) => handleEndDate(e.target.value)}
-              className="px-3 py-1.5 rounded-md text-sm text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-300"
+              onChange={(e) => setEndDate(e.target.value)}
+              className="px-3"
             />
           </div>
-          <button
+          <Button
+            variant="primary"
             onClick={applyDates}
             disabled={!startDate || !endDate || !!dateError}
-            className="px-4 py-1.5 text-sm font-semibold bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 font-semibold"
           >
             Apply
-          </button>
+          </Button>
           {(startDate || endDate) && (
-            <button
-              onClick={clearDates}
-              className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white border border-gray-300 dark:border-gray-600 hover:border-gray-500 rounded-md transition-colors"
-            >
+            <Button onClick={clearDates} className="text-ink-4 hover:text-ink hover:border-muted">
               Clear
-            </button>
+            </Button>
           )}
         </div>
         <div className="mb-3 flex flex-wrap gap-1.5">
           {[1, 7, 15, 30].map(days => (
-            <button
+            <Button variant="ghost" size="bare"
               key={days}
-              onClick={() => {
-                const start = presetRangeStart(days, summary?.season_start);
-                setStartDate(start);
-                setEndDate(today);
-                validateDates(start, today);
-              }}
-              className="px-2 py-0.5 text-xs rounded bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-500 transition-colors"
+              onClick={() => fillDates(presetRangeStart(days, summary?.season_start), today)}
+              className="rounded bg-track-2 px-2 py-0.5 text-xs text-ink-3 hover:bg-track-3"
             >
               Last {days}d
-            </button>
+            </Button>
           ))}
         </div>
 
         {dateError && (
-          <p className="mb-3 text-sm text-red-600">{dateError}</p>
+          <p className="mb-3 text-sm text-danger">{dateError}</p>
         )}
 
         {rangeNote && <LiveRangeNote live={heatmapData?.live} text={rangeNote} className="mb-3 px-4 py-2 border rounded-md" />}
         {!rangeNote && hasDateMismatch && (
-          <div className="mb-3 px-4 py-2 bg-amber-50 dark:bg-gray-700 border border-amber-200 dark:border-gray-600 rounded-md text-sm text-amber-700 dark:text-amber-300">
+          <Notice className="mb-3">
             Note: closest available data used - showing {formatDate(heatmapData!.actual_start_date!)} - {formatDate(heatmapData!.actual_end_date!)}
-          </div>
+          </Notice>
         )}
 
         {error && isDateRangeActive && (
-          <div className="mb-3 px-4 py-2 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-md text-sm text-red-700 dark:text-red-300">
+          <div className="mb-3 px-4 py-2 bg-tint-red border border-line-red rounded-md text-sm text-danger-strong">
             {getErrorMessage(error, 'Could not load analytics data for this date range.')}
           </div>
         )}
 
-        <p className="text-gray-600 mb-4">{description}</p>
+        <p className="text-ink-4 mb-4">{description}</p>
 
         <div className="overflow-auto max-h-[70vh]">
           <table className="min-w-full">
-            <thead className="sticky top-0 z-20 bg-white dark:bg-gray-800">
+            <thead className="sticky top-0 z-20 bg-surface">
               <tr>
                 <th
-                  className="px-4 py-2 text-left cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-150"
+                  className="px-4 py-2 text-left cursor-pointer hover:bg-sunken-2 transition-colors duration-150"
                   onClick={() => handleSort('team')}
                 >
                   <div className="flex items-center">
@@ -352,7 +305,7 @@ const Analytics = () => {
                 {sortedData.categories.map((category: string) => (
                   <th
                     key={category}
-                    className="px-2 py-2 text-center text-xs cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors duration-150 border-l border-gray-200 dark:border-gray-700"
+                    className="px-2 py-2 text-center text-xs cursor-pointer hover:bg-sunken-2 transition-colors duration-150 border-l border-line"
                     onClick={() => handleSort(category)}
                   >
                     <div className="flex items-center justify-center">
@@ -379,7 +332,7 @@ const Analytics = () => {
                   >
                     <td
                       className={`px-4 py-2 cursor-pointer transition-colors duration-150 ${
-                        isHighlighted ? 'font-bold' : 'font-medium hover:bg-gray-100 dark:hover:bg-gray-700'
+                        isHighlighted ? 'font-bold' : 'font-medium hover:bg-sunken-2'
                       } ${myTeamRowClass(isMyTeam(team.team_id))}`}
                       onClick={() => handleTeamClick(team.team_id)}
                     >
@@ -399,8 +352,8 @@ const Analytics = () => {
                       return (
                         <td
                           key={catIndex}
-                          className={`px-2 py-2 text-center text-xs relative border-l border-gray-300 dark:border-gray-600 ${
-                            category === 'GP' ? 'border-l-4 border-gray-700 dark:border-gray-400' : ''
+                          className={`px-2 py-2 text-center text-xs relative ${
+                            category === 'GP' ? 'border-l-4 border-ink-3 dark:border-line-strong' : 'border-l border-line-strong'
                           }`}
                           style={{
                             backgroundColor: getHeatmapColor(value, isDark),
@@ -409,10 +362,10 @@ const Analytics = () => {
                         >
                           <span>{displayValue}</span>
                           {category === 'GP' && gpTonight.has(team.team_id) && (
-                            <span className="ml-1 text-[10px] font-semibold opacity-80">{gpTonight.get(team.team_id)}</span>
+                            <span className="ml-1 text-3xs font-semibold opacity-80">{gpTonight.get(team.team_id)}</span>
                           )}
                           {rank !== undefined && rank > 0 && (
-                            <span className="absolute bottom-0.5 right-0.5 text-[0.7rem] opacity-85 font-semibold">
+                            <span className="absolute bottom-0.5 right-0.5 text-2xs opacity-85 font-semibold">
                               ({rank})
                             </span>
                           )}
@@ -431,9 +384,9 @@ const Analytics = () => {
 
   return (
     <div className="px-4 sm:px-6 lg:px-8">
-      <div className="sticky top-14 z-10 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 bg-gray-50 dark:bg-gray-900 pt-4 pb-3 mb-6">
+      <div className="sticky top-14 z-10 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 bg-sunken pt-4 pb-3 mb-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">League Analytics</h1>
+          <Heading as="h1" size="page">League Analytics</Heading>
           {heatmapData?.data_date
             ? <DataDateBadge dataDate={heatmapData.data_date} />
             : <LiveBadge liveDetail="finished" live={heatmapData?.live} espnUpdatedAt={summary?.espn_updated_at} />}
@@ -442,35 +395,32 @@ const Analytics = () => {
             scrolling the last one off screen */}
         <div className="grid grid-cols-3 gap-2 sm:flex">
           {ANALYTICS_TABS.map(tab => (
-            <button
+            <Toggle
+              on={activeTab === tab.key}
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`px-2 py-2 sm:px-4 rounded-md text-sm font-semibold leading-tight sm:whitespace-nowrap transition-colors ${
-                activeTab === tab.key
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600'
-              }`}
+              className={`px-2 py-2 sm:px-4 rounded-md text-sm font-semibold leading-tight sm:whitespace-nowrap ${activeTab === tab.key ? '' : 'bg-track'}`}
             >
               {tab.label}
-            </button>
+            </Toggle>
           ))}
         </div>
       </div>
 
       {activeTab === 'heatmap' && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <Card look="soft" className="p-6">
           {renderHeatmapTable(
             heatmapData,
             "Performance Heatmap",
             "Visual representation of team performance across different categories. Red indicates below-average performance, white indicates league-average performance, and green indicates above-average performance. Click column headers to sort by team name or category values."
           )}
-        </div>
+        </Card>
       )}
 
       {activeTab === 'rankingsOverTime' && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <Card look="soft" className="p-6">
           <StandingsRace />
-        </div>
+        </Card>
       )}
 
       {activeTab === 'shootingStats' && <ShootingStatsSection />}

@@ -15,4 +15,4 @@ export const nameCellWrapClass = (name: string) =>
  * one line. */
 export const TEAM_NAME_CELL_CLASS = 'whitespace-normal px-3 sm:whitespace-nowrap sm:px-6'
 export const TEAM_NAME_BOX_CLASS =
-  'w-[34vw] line-clamp-2 break-words text-[13px] leading-snug sm:w-auto sm:line-clamp-none sm:text-sm'
+  'w-[34vw] line-clamp-2 break-words text-compact leading-snug sm:w-auto sm:line-clamp-none sm:text-sm'
