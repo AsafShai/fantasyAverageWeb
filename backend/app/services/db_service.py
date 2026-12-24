@@ -824,10 +824,10 @@ class DBService:
             return None, None, [], []
 
     @_bumps(data_generation.ESTIMATOR)
-    async def upsert_estimator_prediction(self, df: pl.DataFrame, league_id: int, season_id: int) -> None:
+    async def upsert_estimator_prediction(self, df: pl.DataFrame, league_id: int, season_id: int) -> bool:
         pool = await self._get_pool()
         if pool is None:
-            return
+            return not settings.active_database_url
         try:
             async with pool.acquire() as conn:
                 async with conn.transaction():
@@ -894,14 +894,16 @@ class DBService:
                             float(row['nba_avg_pace']),
                         )
             logger.debug(f"Upserted estimator_prediction for league_id={league_id} season_id={season_id}")
+            return True
         except Exception as e:
             logger.error(f"Failed to upsert estimator_prediction: {type(e).__name__}: {e}")
+            return False
 
     @_bumps(data_generation.ESTIMATOR)
-    async def upsert_estimator_ranking(self, df: pl.DataFrame, league_id: int, season_id: int) -> None:
+    async def upsert_estimator_ranking(self, df: pl.DataFrame, league_id: int, season_id: int) -> bool:
         pool = await self._get_pool()
         if pool is None:
-            return
+            return not settings.active_database_url
         try:
             async with pool.acquire() as conn:
                 async with conn.transaction():
@@ -949,14 +951,16 @@ class DBService:
                             float(row['projected_total_gp']),
                         )
             logger.debug(f"Upserted estimator_ranking for league_id={league_id} season_id={season_id}")
+            return True
         except Exception as e:
             logger.error(f"Failed to upsert estimator_ranking: {type(e).__name__}: {e}")
+            return False
 
     @_bumps(data_generation.ESTIMATOR)
-    async def upsert_estimator_rank_probability(self, df: pl.DataFrame, league_id: int, season_id: int) -> None:
+    async def upsert_estimator_rank_probability(self, df: pl.DataFrame, league_id: int, season_id: int) -> bool:
         pool = await self._get_pool()
         if pool is None:
-            return
+            return not settings.active_database_url
         try:
             async with pool.acquire() as conn:
                 async with conn.transaction():
@@ -975,8 +979,10 @@ class DBService:
                         ],
                     )
             logger.debug(f"Upserted estimator_rank_probability for league_id={league_id} season_id={season_id}")
+            return True
         except Exception as e:
             logger.error(f"Failed to upsert estimator_rank_probability: {type(e).__name__}: {e}")
+            return False
 
     async def get_estimator_latest(self, league_id: int, season_id: int) -> dict:
         pool = await self._get_pool()
