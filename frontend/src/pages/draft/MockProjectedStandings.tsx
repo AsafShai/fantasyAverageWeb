@@ -93,7 +93,7 @@ export function MockProjectedStandings({
   onStatsFrom,
 }: {
   session: MockSession
-  detailsById: Map<string, AdpPlayer>
+  detailsById: ReadonlyMap<string, AdpPlayer>
   statsFrom: StatsFrom
   onStatsFrom: (value: StatsFrom) => void
 }) {
