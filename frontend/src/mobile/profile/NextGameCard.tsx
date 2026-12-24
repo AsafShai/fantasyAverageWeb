@@ -4,7 +4,7 @@ import type { ProjectionStats } from '../../types/api'
 import { coherentInts } from '../../utils/coherentRound'
 import { fmtStat, formatGameDate, pctCell, relativeDay } from '../../utils/nextGameFormat'
 import { useSheetProjection } from '../player/useSheetProjection'
-import { PhoneCard, MinutesStepper, Checkbox } from '../../ui'
+import { PhoneCard, MinutesStepper, Checkbox, PhoneTable } from '../../ui'
 
 /**
  * Next-game projection on a phone: the desktop card's line (status dot,
@@ -70,30 +70,27 @@ export default function NextGameCard({ playerId, playerName }: { playerId: strin
           Integer projections
         </label>
       </div>
-      <div className="mr-tw">
-        <table className="mr-t mr-pp-proj-t">
-          <caption className="sr-only">Projected line {vs}</caption>
-          <thead>
-            <tr>
-              {cols.map((c) => (
-                <th key={c.k} scope="col" className="mr-c">
-                  <span className="mr-th-label">{c.k}</span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              {cols.map((c) => (
-                <td key={c.k} className={`mr-c ${c.strong ? 'mr-pp-strong' : ''}`}>
-                  {c.v}
-                  {c.sub && <span className="mr-pp-sub">{c.sub}</span>}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <PhoneTable className="mr-pp-proj-t" caption={<>Projected line {vs}</>}>
+        <thead>
+          <tr>
+            {cols.map((c) => (
+              <th key={c.k} scope="col" className="mr-c">
+                <span className="mr-th-label">{c.k}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {cols.map((c) => (
+              <td key={c.k} className={`mr-c ${c.strong ? 'mr-pp-strong' : ''}`}>
+                {c.v}
+                {c.sub && <span className="mr-pp-sub">{c.sub}</span>}
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </PhoneTable>
     </PhoneCard>
   )
 }

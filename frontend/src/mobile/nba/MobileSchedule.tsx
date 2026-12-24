@@ -5,7 +5,7 @@ import InfoTip from '../../components/InfoTip'
 import { useSlateCalendar, SLATE_PRESETS } from '../../hooks/useSlateCalendar'
 import { HIGH_VOLUME_GAMES, easternToday, formatSlateDate, scheduleGrainColumnKey, type SlateDay, type SlateTeamRow } from '../../utils/slateWindow'
 import { NbaTeamLogo } from '../../components/NbaTeamSelect'
-import { PhoneCard, Chip, ChipRow, Segmented } from '../../ui'
+import { PhoneCard, Chip, ChipRow, Segmented, PhoneTable } from '../../ui'
 import './nba.css'
 
 export type ScheduleGrain = 'months' | 'weeks'
@@ -62,43 +62,41 @@ export default function MobileSchedule({ data, grain, onGrain, columns, valueFor
           onChange={onGrain}
           className="mr-nba-grow-0"
         />
-        <div className="mr-tw mr-nba-scroll">
-          <table className="mr-t mr-nba-density" aria-label={`Games per ${grain === 'months' ? 'month' : 'week'}`}>
-            <thead>
-              <tr>
-                <th scope="col" className="mr-pin mr-l"><span className="mr-th-label">TEAM</span></th>
-                {columns.map((column) => (
-                  <th key={column} scope="col" className={isNowColumn(column) ? 'mr-nba-now-col' : undefined} aria-current={isNowColumn(column) ? 'date' : undefined}>
-                    <span className="mr-th-label">
-                      {grain === 'months' ? column.slice(0, 3).toUpperCase() : formatSlateDate(column, { month: 'short', day: 'numeric' })}
-                    </span>
-                  </th>
-                ))}
-                <th scope="col"><span className="mr-th-label mr-nba-th-tip">TOTAL<InfoTip title={METRIC_GLOSSARY.scheduleTotal.title} body={METRIC_GLOSSARY.scheduleTotal.body} /></span></th>
-                <th scope="col"><span className="mr-th-label mr-nba-th-tip">B2B<InfoTip title={METRIC_GLOSSARY.scheduleB2B.title} body={METRIC_GLOSSARY.scheduleB2B.body} /></span></th>
-                <th scope="col"><span className="mr-th-label mr-nba-th-tip">HIGH VOLUME<InfoTip title={METRIC_GLOSSARY.scheduleHighVolume.title} body={METRIC_GLOSSARY.scheduleHighVolume.body} /></span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.teams.map((team) => (
-                <tr key={team.team_id}>
-                  <th scope="row" className="mr-pin mr-l mr-nba-abbr" title={team.team_name}>{team.abbreviation}</th>
-                  {columns.map((column) => {
-                    const value = valueFor(team, column)
-                    return (
-                      <td key={column} className={`mr-nba-heat-${heatLevel(value)}${isNowColumn(column) ? ' mr-nba-now-col' : ''}`}>
-                        {value}
-                      </td>
-                    )
-                  })}
-                  <td className="mr-nba-strong">{team.total_games}</td>
-                  <td>{team.b2b_count}</td>
-                  <td>{team.high_volume_games}</td>
-                </tr>
+        <PhoneTable className="mr-nba-density" aria-label={`Games per ${grain === 'months' ? 'month' : 'week'}`} boxClassName="mr-nba-scroll">
+          <thead>
+            <tr>
+              <th scope="col" className="mr-pin mr-l"><span className="mr-th-label">TEAM</span></th>
+              {columns.map((column) => (
+                <th key={column} scope="col" className={isNowColumn(column) ? 'mr-nba-now-col' : undefined} aria-current={isNowColumn(column) ? 'date' : undefined}>
+                  <span className="mr-th-label">
+                    {grain === 'months' ? column.slice(0, 3).toUpperCase() : formatSlateDate(column, { month: 'short', day: 'numeric' })}
+                  </span>
+                </th>
               ))}
-            </tbody>
-          </table>
-        </div>
+              <th scope="col"><span className="mr-th-label mr-nba-th-tip">TOTAL<InfoTip title={METRIC_GLOSSARY.scheduleTotal.title} body={METRIC_GLOSSARY.scheduleTotal.body} /></span></th>
+              <th scope="col"><span className="mr-th-label mr-nba-th-tip">B2B<InfoTip title={METRIC_GLOSSARY.scheduleB2B.title} body={METRIC_GLOSSARY.scheduleB2B.body} /></span></th>
+              <th scope="col"><span className="mr-th-label mr-nba-th-tip">HIGH VOLUME<InfoTip title={METRIC_GLOSSARY.scheduleHighVolume.title} body={METRIC_GLOSSARY.scheduleHighVolume.body} /></span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.teams.map((team) => (
+              <tr key={team.team_id}>
+                <th scope="row" className="mr-pin mr-l mr-nba-abbr" title={team.team_name}>{team.abbreviation}</th>
+                {columns.map((column) => {
+                  const value = valueFor(team, column)
+                  return (
+                    <td key={column} className={`mr-nba-heat-${heatLevel(value)}${isNowColumn(column) ? ' mr-nba-now-col' : ''}`}>
+                      {value}
+                    </td>
+                  )
+                })}
+                <td className="mr-nba-strong">{team.total_games}</td>
+                <td>{team.b2b_count}</td>
+                <td>{team.high_volume_games}</td>
+              </tr>
+            ))}
+          </tbody>
+        </PhoneTable>
         <p className="mr-meta mr-nba-note">
           {grain === 'weeks' && 'Weeks start Monday. '}
           High-volume means {data.high_volume_threshold}+ NBA games league-wide on that date. This page reports schedule shape; it does not prescribe roster moves.
@@ -298,63 +296,61 @@ function NightGrid({ days, rows, selectedDayIndex, tracedTeam, onSelectDay, onTo
   )
 
   return (
-    <div className="mr-tw mr-nba-scroll mr-nba-grid-wrap">
-      <table className="mr-t mr-nba-grid" aria-label="Who plays when">
-        <thead>
-          <tr>
-            {head('abbreviation', 'TEAM', 'mr-pin mr-l')}
-            {head('games', 'G', 'mr-c')}
-            {head('delta', 'Δ', 'mr-c', 'slateDelta')}
-            {head('b2b', 'B2B', 'mr-c', 'slateB2B')}
-            {head('nextIndex', 'NEXT', 'mr-l')}
-            {days.map((day, index) => (
-              <th
-                key={day.date}
-                scope="col"
-                className={`mr-c mr-nba-day ${index === selectedDayIndex ? 'mr-sel' : ''} ${day.slateSize === 0 ? 'mr-dark' : ''}`}
-                title={`${formatSlateDate(day.date, { weekday: 'long', month: 'short', day: 'numeric' })} — ${day.slateSize} games`}
-              >
-                <button type="button" className="mr-th-btn" onClick={() => onSelectDay(index)}>
-                  {formatSlateDate(day.date, { weekday: 'narrow' })}
-                  <br />
-                  {formatSlateDate(day.date, { day: 'numeric' })}
-                </button>
+    <PhoneTable className="mr-nba-grid" aria-label="Who plays when" boxClassName="mr-nba-scroll mr-nba-grid-wrap">
+      <thead>
+        <tr>
+          {head('abbreviation', 'TEAM', 'mr-pin mr-l')}
+          {head('games', 'G', 'mr-c')}
+          {head('delta', 'Δ', 'mr-c', 'slateDelta')}
+          {head('b2b', 'B2B', 'mr-c', 'slateB2B')}
+          {head('nextIndex', 'NEXT', 'mr-l')}
+          {days.map((day, index) => (
+            <th
+              key={day.date}
+              scope="col"
+              className={`mr-c mr-nba-day ${index === selectedDayIndex ? 'mr-sel' : ''} ${day.slateSize === 0 ? 'mr-dark' : ''}`}
+              title={`${formatSlateDate(day.date, { weekday: 'long', month: 'short', day: 'numeric' })} — ${day.slateSize} games`}
+            >
+              <button type="button" className="mr-th-btn" onClick={() => onSelectDay(index)}>
+                {formatSlateDate(day.date, { weekday: 'narrow' })}
+                <br />
+                {formatSlateDate(day.date, { day: 'numeric' })}
+              </button>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {sorted.map((row) => {
+          const traced = row.abbreviation === tracedTeam
+          const dimmed = tracedTeam !== null && !traced
+          return (
+            <tr key={row.abbreviation} className={`${traced ? 'mr-me' : ''} ${dimmed ? 'mr-nba-dimmed' : ''}`.trim() || undefined}>
+              <th scope="row" className="mr-pin mr-l">
+                <span className="mr-nba-team-pick" title={row.teamName}>
+                  <NbaTeamLogo abbr={row.abbreviation} size={16} />
+                  <TraceChip abbreviation={row.abbreviation} traced={traced} onToggle={onToggleTeam} />
+                </span>
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((row) => {
-            const traced = row.abbreviation === tracedTeam
-            const dimmed = tracedTeam !== null && !traced
-            return (
-              <tr key={row.abbreviation} className={`${traced ? 'mr-me' : ''} ${dimmed ? 'mr-nba-dimmed' : ''}`.trim() || undefined}>
-                <th scope="row" className="mr-pin mr-l">
-                  <span className="mr-nba-team-pick" title={row.teamName}>
-                    <NbaTeamLogo abbr={row.abbreviation} size={16} />
-                    <TraceChip abbreviation={row.abbreviation} traced={traced} onToggle={onToggleTeam} />
-                  </span>
-                </th>
-                <td className="mr-c mr-nba-strong">{row.games}</td>
-                <td className={`mr-c mr-nba-strong ${row.delta > 0 ? 'mr-nba-up' : row.delta < 0 ? 'mr-nba-down' : 'mr-nba-faint'}`}>
-                  {row.delta === 0 ? '—' : row.delta > 0 ? `+${row.delta}` : row.delta}
-                </td>
-                <td className="mr-c">{row.b2b}</td>
-                <td className="mr-l">{row.nextIndex < 0 ? '—' : formatSlateDate(days[row.nextIndex].date, { weekday: 'short', day: 'numeric' })}</td>
-                {row.plays.map((playing, index) => {
-                  const b2b = playing && index > 0 && row.plays[index - 1]
-                  const tone = playing ? (b2b ? 'mr-b2b' : 'mr-play') : days[index].slateSize === 0 ? 'mr-darknight' : 'mr-off'
-                  return (
-                    <td key={days[index].date} className={`mr-c mr-nba-cell ${index === selectedDayIndex ? 'mr-sel' : ''}`}>
-                      <span className={`mr-nba-dot ${tone}`} />
-                    </td>
-                  )
-                })}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+              <td className="mr-c mr-nba-strong">{row.games}</td>
+              <td className={`mr-c mr-nba-strong ${row.delta > 0 ? 'mr-nba-up' : row.delta < 0 ? 'mr-nba-down' : 'mr-nba-faint'}`}>
+                {row.delta === 0 ? '—' : row.delta > 0 ? `+${row.delta}` : row.delta}
+              </td>
+              <td className="mr-c">{row.b2b}</td>
+              <td className="mr-l">{row.nextIndex < 0 ? '—' : formatSlateDate(days[row.nextIndex].date, { weekday: 'short', day: 'numeric' })}</td>
+              {row.plays.map((playing, index) => {
+                const b2b = playing && index > 0 && row.plays[index - 1]
+                const tone = playing ? (b2b ? 'mr-b2b' : 'mr-play') : days[index].slateSize === 0 ? 'mr-darknight' : 'mr-off'
+                return (
+                  <td key={days[index].date} className={`mr-c mr-nba-cell ${index === selectedDayIndex ? 'mr-sel' : ''}`}>
+                    <span className={`mr-nba-dot ${tone}`} />
+                  </td>
+                )
+              })}
+            </tr>
+          )
+        })}
+      </tbody>
+    </PhoneTable>
   )
 }

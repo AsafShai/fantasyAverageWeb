@@ -10,7 +10,7 @@ import { getErrorMessage } from '../../utils/errorMessage'
 import { addDays } from '../../utils/slateWindow'
 import { RosterDayOnlyPlayedToggle } from '../../components/RosterDayView'
 import { dayLabel, gameLabel, isBench, lineupSlotOrder, liveRosterMoment, moveNote, moveTime, pct, rosterDayCanFilterPlayed, rosterDayNote, rosterDayMatchup, rosterDayPlayerPlayed, startersDayLabel, starterTotals } from '../../utils/rosterDay'
-import { BottomSheet, PhoneButton, PhoneCard, Chip, ChipRow, InjuryMark, Segmented, SlotPill, useSheetHistory, Checkbox } from '../../ui'
+import { BottomSheet, PhoneButton, PhoneCard, Chip, ChipRow, InjuryMark, Segmented, SlotPill, useSheetHistory, Checkbox, PhoneTable } from '../../ui'
 import type { MobileTeamDetailProps } from './types'
 import HeatmapStatsSwitch from '../../components/team/HeatmapStatsSwitch'
 import { rosterStatHeatEligible, rosterStatHeatStyle, type RosterStatColumnKey } from '../../utils/teamRosterStatMeta'
@@ -308,42 +308,40 @@ function DailyRoster(p: MobileTeamDetailProps) {
             {onlyPlayed && day.players.length > 0 ? 'No players logged a game this day.' : 'No roster for this day.'}
           </span>
         ) : (
-          <div className="mr-tw mr-noscroll" role="region" aria-label="Roster for the day" tabIndex={0}>
-            <table className="mr-t" data-testid="roster-day-table">
-              <thead>
-                <tr>
-                  <Th label="SLOT" className="mr-l" />
-                  <Th label="PLAYER" pinned />
-                  {showStatus && <Th label="STATUS" className="mr-l" />}
-                  <Th label="POS" className="mr-l" />
-                  <Th label="PRO" className="mr-l" />
-                  <Th label="OPP" className="mr-l" />
-                  {showStats && ['MIN', 'FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'].map((h) => <Th key={h} label={h} />)}
+          <PhoneTable data-testid="roster-day-table" boxClassName="mr-noscroll" box={{ role: 'region', 'aria-label': 'Roster for the day', tabIndex: 0 }}>
+            <thead>
+              <tr>
+                <Th label="SLOT" className="mr-l" />
+                <Th label="PLAYER" pinned />
+                {showStatus && <Th label="STATUS" className="mr-l" />}
+                <Th label="POS" className="mr-l" />
+                <Th label="PRO" className="mr-l" />
+                <Th label="OPP" className="mr-l" />
+                {showStats && ['MIN', 'FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'].map((h) => <Th key={h} label={h} />)}
+              </tr>
+            </thead>
+            <tbody>
+              {starterPlayers.map(renderDailyRow)}
+              {showStats && (
+                <tr className="mr-sum" data-testid="roster-day-totals">
+                  <th scope="row" className="mr-pin" colSpan={2}>Starters ({startersDayLabel(day)})</th>
+                  <td className="mr-l" colSpan={showStatus ? 4 : 3}>
+                    {totals.games} {totals.games === 1 ? 'game' : 'games'}
+                  </td>
+                  {(totals.games
+                    ? [
+                        totals.minutes,
+                        <>{pct(totals.fgm, totals.fga)}<span className="mr-tm-sub">{totals.fgm}/{totals.fga}</span></>,
+                        <>{pct(totals.ftm, totals.fta)}<span className="mr-tm-sub">{totals.ftm}/{totals.fta}</span></>,
+                        totals.three_pm, totals.reb, totals.ast, totals.stl, totals.blk, totals.pts,
+                      ]
+                    : Array<ReactNode>(9).fill('—')
+                  ).map((v, i) => <td key={i}>{v}</td>)}
                 </tr>
-              </thead>
-              <tbody>
-                {starterPlayers.map(renderDailyRow)}
-                {showStats && (
-                  <tr className="mr-sum" data-testid="roster-day-totals">
-                    <th scope="row" className="mr-pin" colSpan={2}>Starters ({startersDayLabel(day)})</th>
-                    <td className="mr-l" colSpan={showStatus ? 4 : 3}>
-                      {totals.games} {totals.games === 1 ? 'game' : 'games'}
-                    </td>
-                    {(totals.games
-                      ? [
-                          totals.minutes,
-                          <>{pct(totals.fgm, totals.fga)}<span className="mr-tm-sub">{totals.fgm}/{totals.fga}</span></>,
-                          <>{pct(totals.ftm, totals.fta)}<span className="mr-tm-sub">{totals.ftm}/{totals.fta}</span></>,
-                          totals.three_pm, totals.reb, totals.ast, totals.stl, totals.blk, totals.pts,
-                        ]
-                      : Array<ReactNode>(9).fill('—')
-                    ).map((v, i) => <td key={i}>{v}</td>)}
-                  </tr>
-                )}
-                {benchPlayers.map(renderDailyRow)}
-              </tbody>
-            </table>
-          </div>
+              )}
+              {benchPlayers.map(renderDailyRow)}
+            </tbody>
+          </PhoneTable>
         )}
       </PhoneCard>
       <span className="mr-meta">
@@ -456,84 +454,82 @@ function StatsRoster(p: MobileTeamDetailProps) {
         </PhoneCard>
       ) : (
         <div className="mr-tm-table">
-          <div className="mr-tw mr-noscroll" role="region" aria-label="Roster stats" tabIndex={0}>
-            <table className="mr-t">
-              <thead>
-                <tr>
-                  <Th label="SLOT" sortKey="lineup_slot" className="mr-l" {...sortProps} />
-                  <Th label="PLAYER" sortKey="player_name" pinned {...sortProps} />
-                  <Th label="STATUS" className="mr-l" />
-                  <th scope="col" className="mr-c">
-                    <label className="mr-th-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                      INCL
-                      <Checkbox className="mr-tm-check" checked={p.allIncluded} onChange={p.onToggleAll} aria-label="Include all players" />
-                    </label>
-                  </th>
-                  <Th label="POS" sortKey="positions" className="mr-l" {...sortProps} />
-                  <Th label="PRO" sortKey="pro_team" className="mr-l" {...sortProps} />
-                  {p.statColumns.map((c) => (
-                    <Th key={c.key} label={c.label} sortKey={c.key} {...sortProps} />
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {p.players.map((pl, i) => {
-                  const noData = pl.has_data === false
-                  return (
-                    <tr key={`${pl.player_id ?? pl.player_name}-${i}`}>
-                      <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
-                      <th scope="row" className="mr-pin">
-                        <NameCell name={pl.player_name} id={pl.player_id} />
-                      </th>
-                      <StatusCell injury={injuryBadgeFor(injuryBadges, pl.player_name)} />
-                      <td className="mr-c">
-                        <Checkbox
-                          className="mr-tm-check"
-                          checked={!noData && p.isIncluded(pl.player_name)}
-                          disabled={noData}
-                          onChange={() => p.onToggleIncluded(pl.player_name)}
-                          aria-label={`Include ${pl.player_name} in team average`}
-                          title={noData ? 'Excluded from average — no data for this range' : undefined}
-                        />
-                      </td>
-                      <td className="mr-l">{pl.positions.join('/')}</td>
-                      <td className="mr-l">{pl.pro_team}</td>
-                      {noData ? (
-                        <td className="mr-nodata" colSpan={p.statColumns.length} title="Not available for a custom range — try Last 7/15/30/Season">
-                          No data for this range
-                        </td>
-                      ) : (
-                        p.statColumns.map((c) => (
-                          <td key={c.key} style={cellStyle(pl.player_id, c.key as RosterStatColumnKey)}>
-                            {formatStatCell(pl, c.key)}
-                          </td>
-                        ))
-                      )}
-                    </tr>
-                  )
-                })}
-                <tr className="mr-sum">
-                  <th scope="row" className="mr-pin" colSpan={2}>
-                    {p.showAverages ? 'Avg' : 'Total'} ({p.periodLabel})
-                  </th>
-                  <td className="mr-l" colSpan={4}>
-                    {p.includedCount} players
-                  </td>
-                  {p.statColumns.map((c) => (
-                    <td key={c.key}>
-                      {c.key === 'rank' || c.key === 'usg_pct'
-                        ? '—'
-                        : c.key === 'gp'
-                          ? avg.gp
-                          : isPct(c.key)
-                            ? `${(avg[c.key] * 100).toFixed(2)}%`
-                            : p.formatStat(avg[c.key], p.showAverages ? 1 : avg.gp)}
+          <PhoneTable boxClassName="mr-noscroll" box={{ role: 'region', 'aria-label': 'Roster stats', tabIndex: 0 }}>
+            <thead>
+              <tr>
+                <Th label="SLOT" sortKey="lineup_slot" className="mr-l" {...sortProps} />
+                <Th label="PLAYER" sortKey="player_name" pinned {...sortProps} />
+                <Th label="STATUS" className="mr-l" />
+                <th scope="col" className="mr-c">
+                  <label className="mr-th-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    INCL
+                    <Checkbox className="mr-tm-check" checked={p.allIncluded} onChange={p.onToggleAll} aria-label="Include all players" />
+                  </label>
+                </th>
+                <Th label="POS" sortKey="positions" className="mr-l" {...sortProps} />
+                <Th label="PRO" sortKey="pro_team" className="mr-l" {...sortProps} />
+                {p.statColumns.map((c) => (
+                  <Th key={c.key} label={c.label} sortKey={c.key} {...sortProps} />
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {p.players.map((pl, i) => {
+                const noData = pl.has_data === false
+                return (
+                  <tr key={`${pl.player_id ?? pl.player_name}-${i}`}>
+                    <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
+                    <th scope="row" className="mr-pin">
+                      <NameCell name={pl.player_name} id={pl.player_id} />
+                    </th>
+                    <StatusCell injury={injuryBadgeFor(injuryBadges, pl.player_name)} />
+                    <td className="mr-c">
+                      <Checkbox
+                        className="mr-tm-check"
+                        checked={!noData && p.isIncluded(pl.player_name)}
+                        disabled={noData}
+                        onChange={() => p.onToggleIncluded(pl.player_name)}
+                        aria-label={`Include ${pl.player_name} in team average`}
+                        title={noData ? 'Excluded from average — no data for this range' : undefined}
+                      />
                     </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                    <td className="mr-l">{pl.positions.join('/')}</td>
+                    <td className="mr-l">{pl.pro_team}</td>
+                    {noData ? (
+                      <td className="mr-nodata" colSpan={p.statColumns.length} title="Not available for a custom range — try Last 7/15/30/Season">
+                        No data for this range
+                      </td>
+                    ) : (
+                      p.statColumns.map((c) => (
+                        <td key={c.key} style={cellStyle(pl.player_id, c.key as RosterStatColumnKey)}>
+                          {formatStatCell(pl, c.key)}
+                        </td>
+                      ))
+                    )}
+                  </tr>
+                )
+              })}
+              <tr className="mr-sum">
+                <th scope="row" className="mr-pin" colSpan={2}>
+                  {p.showAverages ? 'Avg' : 'Total'} ({p.periodLabel})
+                </th>
+                <td className="mr-l" colSpan={4}>
+                  {p.includedCount} players
+                </td>
+                {p.statColumns.map((c) => (
+                  <td key={c.key}>
+                    {c.key === 'rank' || c.key === 'usg_pct'
+                      ? '—'
+                      : c.key === 'gp'
+                        ? avg.gp
+                        : isPct(c.key)
+                          ? `${(avg[c.key] * 100).toFixed(2)}%`
+                          : p.formatStat(avg[c.key], p.showAverages ? 1 : avg.gp)}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </PhoneTable>
         </div>
       )}
       <span className="mr-meta">Tap a header to sort. Untick INCL to leave a player out of the team row.</span>
@@ -591,60 +587,58 @@ function ScheduleRoster(p: MobileTeamDetailProps) {
         </PhoneCard>
       ) : (
         <div className="mr-tm-table">
-          <div className="mr-tw mr-noscroll" role="region" aria-label="Roster schedule" tabIndex={0}>
-            <table className="mr-t">
-              <thead>
-                <tr>
-                  <Th label="SLOT" sortKey="lineup_slot" className="mr-l" {...sortProps} />
-                  <Th label="PLAYER" sortKey="player_name" pinned {...sortProps} />
-                  <Th label="POS" sortKey="positions" className="mr-l" {...sortProps} />
-                  <Th label="PRO" sortKey="pro_team" className="mr-l" {...sortProps} />
-                  {p.weekDays.map((d) => (
-                    <th key={d.date} scope="col" className={`mr-c ${d.date === p.focusDate ? 'mr-focus' : ''}`.trim()}>
-                      <button type="button" className="mr-th-btn" onClick={() => p.onFocusDate(d.date)} aria-pressed={d.date === p.focusDate}>
-                        <span className="mr-th-day">
-                          {d.weekday.toUpperCase()}
-                          <i>{d.label}</i>
-                        </span>
-                      </button>
-                    </th>
-                  ))}
-                  <Th label="GAMES" sortKey="week_games" className="mr-c" {...sortProps} />
-                </tr>
-              </thead>
-              <tbody>
-                {p.players.map((pl, i) => (
-                  <tr key={`${pl.player_id ?? pl.player_name}-${i}`}>
-                    <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
-                    <th scope="row" className="mr-pin">
-                      <NameCell name={pl.player_name} id={pl.player_id} />
-                    </th>
-                    <td className="mr-l">{pl.positions.join('/')}</td>
-                    <td className="mr-l">{pl.pro_team}</td>
-                    {p.weekDays.map((d) => {
-                      const opp = p.opponentOn(pl.pro_team, d.date)
-                      const b2b = p.isBackToBackOn(pl.pro_team, d.date)
-                      const tone = [d.date === p.focusDate ? 'mr-focus' : '', b2b && opp ? 'mr-b2b' : ''].filter(Boolean).join(' ')
-                      return (
-                        <td key={d.date} className={`mr-c ${tone}`.trim()}>
-                          {opp ? `vs ${opp}` : ''}
-                        </td>
-                      )
-                    })}
-                    <td className="mr-c">
-                      <b>{p.gamesIn(pl.pro_team)}</b>
-                    </td>
-                  </tr>
+          <PhoneTable boxClassName="mr-noscroll" box={{ role: 'region', 'aria-label': 'Roster schedule', tabIndex: 0 }}>
+            <thead>
+              <tr>
+                <Th label="SLOT" sortKey="lineup_slot" className="mr-l" {...sortProps} />
+                <Th label="PLAYER" sortKey="player_name" pinned {...sortProps} />
+                <Th label="POS" sortKey="positions" className="mr-l" {...sortProps} />
+                <Th label="PRO" sortKey="pro_team" className="mr-l" {...sortProps} />
+                {p.weekDays.map((d) => (
+                  <th key={d.date} scope="col" className={`mr-c ${d.date === p.focusDate ? 'mr-focus' : ''}`.trim()}>
+                    <button type="button" className="mr-th-btn" onClick={() => p.onFocusDate(d.date)} aria-pressed={d.date === p.focusDate}>
+                      <span className="mr-th-day">
+                        {d.weekday.toUpperCase()}
+                        <i>{d.label}</i>
+                      </span>
+                    </button>
+                  </th>
                 ))}
-                <tr className="mr-sum">
-                  <th scope="row" className="mr-pin" colSpan={2}>Roster</th>
-                  <td className="mr-l" colSpan={2 + p.weekDays.length + 1}>
-                    {p.players.filter((x) => x.has_data !== false).length} players
+                <Th label="GAMES" sortKey="week_games" className="mr-c" {...sortProps} />
+              </tr>
+            </thead>
+            <tbody>
+              {p.players.map((pl, i) => (
+                <tr key={`${pl.player_id ?? pl.player_name}-${i}`}>
+                  <td className="mr-l">{slotOf(pl.lineup_slot)}</td>
+                  <th scope="row" className="mr-pin">
+                    <NameCell name={pl.player_name} id={pl.player_id} />
+                  </th>
+                  <td className="mr-l">{pl.positions.join('/')}</td>
+                  <td className="mr-l">{pl.pro_team}</td>
+                  {p.weekDays.map((d) => {
+                    const opp = p.opponentOn(pl.pro_team, d.date)
+                    const b2b = p.isBackToBackOn(pl.pro_team, d.date)
+                    const tone = [d.date === p.focusDate ? 'mr-focus' : '', b2b && opp ? 'mr-b2b' : ''].filter(Boolean).join(' ')
+                    return (
+                      <td key={d.date} className={`mr-c ${tone}`.trim()}>
+                        {opp ? `vs ${opp}` : ''}
+                      </td>
+                    )
+                  })}
+                  <td className="mr-c">
+                    <b>{p.gamesIn(pl.pro_team)}</b>
                   </td>
                 </tr>
-              </tbody>
-            </table>
-          </div>
+              ))}
+              <tr className="mr-sum">
+                <th scope="row" className="mr-pin" colSpan={2}>Roster</th>
+                <td className="mr-l" colSpan={2 + p.weekDays.length + 1}>
+                  {p.players.filter((x) => x.has_data !== false).length} players
+                </td>
+              </tr>
+            </tbody>
+          </PhoneTable>
         </div>
       )}
       <span className="mr-meta">Who plays each day; tap a day to see who plays and to highlight its column.</span>
