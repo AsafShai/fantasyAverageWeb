@@ -1,16 +1,20 @@
 """Is the Boom or Bust score as rare as it says?
 
-    uv run python -m model_stats_inference.research.accuracy.boom
+    uv run python -m model_stats_inference.research.accuracy.boom [--old-calibration FILE] [--write-calibration]
 
 The score has no probability of its own; it claims to be a standard normal
 against the reference season (2025-26), so "past 2.1" claims to be a 1.8% night.
 The shipped score is applied to 2026-27 nights, which neither the models nor the
-calibration saw, and the claim is compared with how often it happened.
+calibration saw, and the claim is compared with how often it happened. The report's "before"
+numbers use the calibration that was shipped until December 2026:
+    git show ae009c4:backend/model_stats_inference/serving/surprise_calibration.json > old.json
 """
 
 from __future__ import annotations
 
+import json
 import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -29,7 +33,7 @@ def lines(season: str, z: pd.DataFrame, players: pd.DataFrame) -> pd.DataFrame:
     rows = load_replay(season)
     pred = predict(rows, rows["MIN"], models_dir(season)).round(2).add_prefix("PRED_")
     pred = pd.concat([rows[["PLAYER_ID", "GAME_ID"]], pred], axis=1)
-    extra = ["PLAYER_ID", "GAME_ID", "AVG_L10_MIN", "REST", "MISSED", "TEAM_GAME_NO", "GAMES_SINCE_TRADE"]
+    extra = ["PLAYER_ID", "GAME_ID", "AVG_L10_MIN", "REST", "MISSED", "TEAM_GAME_NO", "GAMES_SINCE_TRADE", "AVG_SEASON_PTS"]
     df = players[players["SEASON"] == season].merge(pred, on=["PLAYER_ID", "GAME_ID"], how="left")
     df = df.merge(rows[extra], on=["PLAYER_ID", "GAME_ID"], how="left").merge(z, on=["PLAYER_ID", "GAME_ID"], how="left")
     return surprise.add_errors(df.reset_index(drop=True))
@@ -47,6 +51,18 @@ def tails(name: str, score: pd.Series, nights: pd.Series) -> None:
     print(f"  {name:<36} n={len(s):>6,} mean {s.mean():+.3f} [{lo:+.3f}, {hi:+.3f}] sd {s.std():.3f}\n      " + "; ".join(parts))
 
 
+def tail_miss(score: pd.Series, nights: pd.Series, n: int = 1000) -> np.ndarray:
+    """How far the four shares are from their claims, on average, in points of a
+    percent: first the real sample, then resamples of whole nights."""
+    ok = score.notna()
+    s, idx = score[ok].to_numpy(), np.unique(nights[ok].to_numpy(), return_inverse=True)[1]
+    draw = np.random.default_rng(0).integers(0, idx.max() + 1, (n, idx.max() + 1))
+    draw = np.vstack([np.arange(idx.max() + 1), draw])
+    size = np.bincount(idx)[draw].sum(1)
+    return np.mean([np.abs(100 * np.bincount(idx, weights=hit(s))[draw].sum(1) / size - 100 * claimed)
+                    for _, hit, claimed in BARS], axis=0)
+
+
 def main() -> None:
     players, _, _ = load_games()
     path = CACHE / "zscores.parquet"
@@ -54,7 +70,9 @@ def main() -> None:
         surprise.compute_zscores(players, families=("PZ",)).to_parquet(path)
     z = pd.read_parquet(path)
     ref, new = lines("2025-26", z, players), lines("2026-27", z, players)
-    shipped = surprise.load_calibration()
+    shipped = surprise.load_calibration(
+        Path(sys.argv[sys.argv.index("--old-calibration") + 1]) if "--old-calibration" in sys.argv
+        else surprise.CALIBRATION_PATH)
 
     print("SHIPPED SCORE on 2026-27 (never seen by the models or the calibration)")
     out = surprise.score_frame(new, shipped)
@@ -80,10 +98,18 @@ def main() -> None:
 
     print("\nREFITTED CALIBRATION: 2025-26 with estimates from 10 career games, as production gives them")
     refit = surprise.build_calibration(ref, source="replay_2025-26")
+    if "--write-calibration" in sys.argv:
+        surprise.CALIBRATION_PATH.write_text(json.dumps(refit, indent=1))
     out2 = surprise.score_frame(new, refit)
     tails("all lines", out2["SCORE"], new["GAME_DATE"])
     tails("with a model estimate", out2["SCORE"][has], new["GAME_DATE"][has])
     tails("history only", out2["SCORE"][~has], new["GAME_DATE"][~has])
+    a, b = tail_miss(out["SCORE"], new["GAME_DATE"]), tail_miss(out2["SCORE"], new["GAME_DATE"])
+    lo, hi = interval(b[1:] - a[1:])
+    print(f"  average distance of the four shares from their claims: shipped {a[0]:.2f} points, refitted {b[0]:.2f}; "
+          f"change {b[0] - a[0]:+.2f} [{lo:+.2f}, {hi:+.2f}]")
+    flips = [(out["SCORE"] >= 2.1) != (out2["SCORE"] >= 2.1), (out["SCORE"] <= -2.2) != (out2["SCORE"] <= -2.2)]
+    print(f"  verdicts that change: {int(flips[0].sum())} booms, {int(flips[1].sum())} busts")
     new.assign(SCORE=out["SCORE"], SCORE_REFIT=out2["SCORE"]).to_parquet(CACHE / "boom_2026-27.parquet")
 
 
