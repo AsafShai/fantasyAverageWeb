@@ -68,7 +68,7 @@ export function CategoryWeightsPanel({
         className="flex w-full items-center gap-3 px-3 py-3 text-left min-h-11"
       >
         <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${adjusted ? 'bg-chip-amber text-warning-strong' : 'bg-sunken-2 text-ink-4'}`} aria-hidden="true">
-          <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
             <path d="M3 5.75A.75.75 0 0 1 3.75 5h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 5.75ZM3 10a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 10Zm0 4.25a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Z" />
             <circle cx="7" cy="5.75" r="1.6" />
             <circle cx="13" cy="10" r="1.6" />

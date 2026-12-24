@@ -20,6 +20,7 @@ export const CollapsibleTable: React.FC<CollapsibleTableProps> = ({
     <div className="border border-line rounded-lg overflow-hidden">
       <Button variant="ghost" size="bare"
         onClick={() => setIsExpanded(!isExpanded)}
+        aria-expanded={isExpanded}
         className="w-full rounded-none px-4 py-3 bg-sunken hover:bg-sunken-2 flex items-center justify-between text-left"
       >
         <div>
@@ -29,6 +30,7 @@ export const CollapsibleTable: React.FC<CollapsibleTableProps> = ({
           )}
         </div>
         <span
+          aria-hidden="true"
           className={`transform transition-transform duration-200 text-muted ${
             isExpanded ? 'rotate-180' : ''
           }`}

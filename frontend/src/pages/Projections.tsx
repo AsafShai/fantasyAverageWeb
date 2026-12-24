@@ -15,7 +15,7 @@ import { badgeFromStatus } from '../utils/injuryBadges';
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../myTeam/display';
 import { useMyTeam } from '../context/MyTeamContext';
 import { useFollowMyTeamValue } from '../hooks/useFollowMyTeam';
-import { Heading, Select, TextInput, Button, Table, Checkbox } from '../ui'
+import { Heading, Select, TextInput, Button, Table, Checkbox, useAnnounce } from '../ui'
 import { StatusDot } from '../components/StatusDot'
 
 const STAT_COLS: [keyof ProjectionStats, string][] = [
@@ -40,9 +40,9 @@ function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integ
   if (!proj || proj.status === 'red' || !stats) {
     return (
       <tr className="border-t border-line-soft">
-        <td className="whitespace-nowrap font-medium text-ink">
+        <th scope="row" className="whitespace-nowrap font-medium text-ink">
           <StatusDot status="red" reason={proj?.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
-        </td>
+        </th>
         <td className="whitespace-nowrap text-muted">
           {matchup.pro_team} {matchup.is_home ? 'vs' : '@'} {matchup.opponent}
         </td>
@@ -68,6 +68,7 @@ function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integ
       <td>
         <div className="flex items-center gap-2 min-w-[120px]">
           <input
+            aria-label={`Minutes for ${matchup.player_name}`}
             type="range" min={0} max={48} step={1} value={Math.round(minutes)}
             onChange={(e) => onSlider(Number(e.target.value))}
             className="w-24 accent-accent"
@@ -75,7 +76,7 @@ function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integ
           <span className="tabular-nums w-6 text-right text-sm">{Math.round(minutes)}</span>
           <Button size="bare"
             onClick={resetToDefault}
-            aria-label="Reset to default minutes"
+            aria-label={`Reset ${matchup.player_name} to default minutes`}
             title={`Reset to default (${Math.round(proj.default_minutes)} min)`}
             className={`rounded text-xs leading-none px-1 py-0.5 text-muted ${isAdjusted ? '' : 'invisible'}`}
           >
@@ -154,6 +155,8 @@ export default function Projections() {
       return true;
     });
   }, [withGames, search, nbaTeam, fantasyTeamId, playerTeamMap]);
+  // The phone page says its count itself.
+  useAnnounce(isLoading || mobile ? null : `${filtered.length} players`, 900);
 
   // Phone cards link the name to the player sheet, which needs the ESPN id.
   const playerIdMap = useMemo(() => {
@@ -223,17 +226,19 @@ export default function Projections() {
 
       <div className="flex flex-wrap items-center gap-3">
         <TextInput
+          aria-label="Search player"
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search player..."
           className="rounded px-3 w-48"
         />
-        <Select value={nbaTeam} onChange={(e) => setNbaTeam(e.target.value)} className="rounded px-3">
+        <Select aria-label="NBA team" value={nbaTeam} onChange={(e) => setNbaTeam(e.target.value)} className="rounded px-3">
           <option value="">All NBA Teams</option>
           {nbaTeamOptions.map((t) => <option key={t} value={t}>{t}</option>)}
         </Select>
         <Select
+          aria-label="Fantasy team"
           value={fantasyTeamId}
           onChange={(e) => setFantasyTeamId(e.target.value)}
           className="rounded px-3"
@@ -247,15 +252,15 @@ export default function Projections() {
         <span className="text-sm text-muted">{filtered.length} players</span>
       </div>
 
-      <Table head="plain" pinned tall boxClassName="bg-surface shadow-lg rounded-lg border border-line">
+      <Table aria-label="Projections" head="plain" pinned tall boxClassName="bg-surface shadow-lg rounded-lg border border-line">
         <thead>
           <tr>
-            <th>Player</th>
-            <th>Matchup</th>
-            <th className="w-40">Minutes</th>
-            <th className="px-2 text-right">FG%</th>
-            <th className="px-2 text-right">FT%</th>
-            {STAT_COLS.map(([, label]) => <th key={label} className="px-2 text-right">{label}</th>)}
+            <th scope="col">Player</th>
+            <th scope="col">Matchup</th>
+            <th scope="col" className="w-40">Minutes</th>
+            <th scope="col" className="px-2 text-right">FG%</th>
+            <th scope="col" className="px-2 text-right">FT%</th>
+            {STAT_COLS.map(([, label]) => <th scope="col" key={label} className="px-2 text-right">{label}</th>)}
           </tr>
         </thead>
         <tbody>

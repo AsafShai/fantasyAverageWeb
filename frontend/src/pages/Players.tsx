@@ -5,14 +5,18 @@ import { CoverageNotice } from '../components/DateRangePicker'
 import { usePlayersPage } from '../hooks/usePlayersPage'
 import { useMobileRedesign } from '../mobile/flag'
 import MobilePlayers from '../mobile/pages/players/MobilePlayers'
+import { useAnnounce } from '../ui'
 
 export default function Players() {
   const mobile = useMobileRedesign()
   const page = usePlayersPage()
   const { isLoading, error, tableMode, timePeriod, customRange, actualStart, actualEnd } = page
 
+  // The table changes far below the filters; say what they left.
+  useAnnounce(isLoading ? null : `${page.players.length} players`, 900)
+
   if (mobile) return <MobilePlayers {...page} />
-  if (error) return <div className="p-10 text-center text-lg text-danger">Error loading players</div>
+  if (error) return <div role="alert" className="p-10 text-center text-lg text-danger">Error loading players</div>
 
   return (
     <div className="mx-auto min-h-full max-w-screen-2xl overflow-x-hidden bg-mr-page p-3 text-mr-text sm:p-4">

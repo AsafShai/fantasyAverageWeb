@@ -94,7 +94,7 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
       <div className="mr-pp-row">
         <span className="mr-meta">ESPN eligibility</span>
         {realPositions.length > 0 ? (
-          <span className="mr-pp-elig" aria-label="ESPN position eligibility">
+          <span role="group" className="mr-pp-elig" aria-label="ESPN position eligibility">
             {realPositions.map((pos) => (
               <span key={pos} className="mr-pp-pos-badge">
                 {pos}
@@ -119,7 +119,7 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
               const width = (Math.min(Math.abs(z), Z_CAP) / Z_CAP) * 50
               const pos = z >= 0
               return (
-                <div key={cat} className="mr-pp-zb" style={weights?.[cat] === 0 ? { opacity: 0.4 } : undefined} aria-label={`${label} z-score ${signed(z)}${weights?.[cat] === 0 ? ', punted' : ''}`}>
+                <div key={cat} role="img" className="mr-pp-zb" style={weights?.[cat] === 0 ? { opacity: 0.4 } : undefined} aria-label={`${label} z-score ${signed(z)}${weights?.[cat] === 0 ? ', punted' : ''}`}>
                   <span className="mr-pp-zk">{label}</span>
                   <span className="mr-pp-zt" aria-hidden="true">
                     <span className="mr-pp-zm" />

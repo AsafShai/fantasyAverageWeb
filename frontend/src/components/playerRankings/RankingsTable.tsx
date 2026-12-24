@@ -17,7 +17,7 @@ import {
   type RankedRow,
   type SortCol,
 } from './rankingsTableShared'
-import { Table } from '../../ui'
+import { ariaSort, SortButton, Table } from '../../ui'
 
 export interface RankingsTableProps {
   rows: RankedRow[]
@@ -64,7 +64,7 @@ export function RankingsTable({
   }
 
   return (
-    <Table size="dense" head="own" className="w-full text-sm" boxClassName="pr-rankings scroll-mt-20 bg-surface rounded-xl shadow overflow-auto max-h-[70vh]">
+    <Table aria-label="Player rankings" size="dense" head="own" className="w-full text-sm" boxClassName="pr-rankings scroll-mt-20 bg-surface rounded-xl shadow overflow-auto max-h-[70vh]">
       <thead className="sticky top-0 z-20 bg-sunken">
         <tr className="border-b border-line bg-sunken">
           <Th col="rank" label="#" sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} className="sticky left-0 z-30 !w-11 !min-w-11 !max-w-11 !px-1 bg-sunken" />
@@ -77,15 +77,15 @@ export function RankingsTable({
           {showGain && columnShown('gainZ') && (
             <Th col="gainZ" label="Gain Z" sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} title="Z-score change versus equal weights. Positive is a higher total Z." />
           )}
-          <th className="py-2 text-left text-xs font-semibold text-muted sticky left-11 z-30 bg-sunken border-r border-line">Player</th>
+          <th scope="col" className="py-2 text-left text-xs font-semibold text-muted sticky left-11 z-30 bg-sunken border-r border-line">Player</th>
           {columnShown('fantasy') && (
-            <th className="px-1.5 sm:px-2 py-2 text-left text-xs font-semibold text-muted whitespace-nowrap" title="Fantasy team">Fantasy</th>
+            <th scope="col" className="px-1.5 sm:px-2 py-2 text-left text-xs font-semibold text-muted whitespace-nowrap" title="Fantasy team">Fantasy</th>
           )}
           {columnShown('team') && (
-            <th className="hidden sm:table-cell text-left text-xs font-semibold text-muted">Team</th>
+            <th scope="col" className="hidden sm:table-cell text-left text-xs font-semibold text-muted">Team</th>
           )}
           {columnShown('pos') && (
-            <th className="hidden sm:table-cell px-2 py-2 text-left text-xs font-semibold text-muted whitespace-nowrap">Pos</th>
+            <th scope="col" className="hidden sm:table-cell px-2 py-2 text-left text-xs font-semibold text-muted whitespace-nowrap">Pos</th>
           )}
           {columnShown('min') && (
             <Th col="min" label={minutesLabel} sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} />
@@ -121,7 +121,7 @@ export function RankingsTable({
                 {formatGain(gainZ ?? null, 2)}
               </td>
             )}
-            <td className="font-medium text-ink whitespace-nowrap text-xs sm:text-sm sticky left-11 z-10 bg-surface group-hover:bg-sunken border-r border-line">
+            <th scope="row" className="font-medium text-ink whitespace-nowrap text-xs sm:text-sm sticky left-11 z-10 bg-surface group-hover:bg-sunken border-r border-line">
               <span className={`inline-flex flex-col items-start gap-0.5 max-w-full${onToggleLock ? ' w-full' : ''}`}>
                 <span className={`inline-flex items-center gap-1.5 max-w-full${onToggleLock ? ' pr-locked-name' : ''}`}>
                 {isAverage ? <span className="font-semibold">Avg</span> : <PlayerNameLink name={ranked.player.player_name} playerId={ranked.player.player_id} />}
@@ -143,7 +143,7 @@ export function RankingsTable({
                 {onToggleLock && <RankingLockNote locked={locked} noStats={noStats} />}
                 {!isAverage && nameNote?.(ranked.player)}
               </span>
-            </td>
+            </th>
             {columnShown('fantasy') && (
               <td
                 className={`px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs font-medium whitespace-nowrap ${ranked.player.team_id === 0 ? 'text-faint' : 'text-ink-3'}`}
@@ -193,23 +193,17 @@ function Th({ col, label, sortCol, sortAsc, onSort, punted, className = '', tip,
   title?: string
 }) {
   const active = sortCol === col
+  const dir = active ? (sortAsc ? 'asc' : 'desc') : null
   return (
     <th
       scope="col"
-      aria-sort={active ? (sortAsc ? 'ascending' : 'descending') : undefined}
+      aria-sort={ariaSort(dir)}
       className={`px-1.5 py-2 sm:px-3 text-right text-xs font-semibold select-none whitespace-nowrap ${punted ? 'text-ghost' : active ? 'text-link' : 'text-muted hover:text-ink-3'} ${className}`}
     >
       <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
-        <span
-          onClick={() => onSort(col)}
-          tabIndex={0}
-          role="button"
-          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && onSort(col)}
-          title={title}
-          className="cursor-pointer"
-        >
-          {label}{active ? (sortAsc ? ' ↑' : ' ↓') : ''}
-        </span>
+        <SortButton dir={dir} onClick={() => onSort(col)} title={title} aria-label={col === 'rank' ? 'Rank' : undefined} className="cursor-pointer">
+          {label}{active && <span aria-hidden="true">{sortAsc ? ' ↑' : ' ↓'}</span>}
+        </SortButton>
         {tip && <InfoTip title={tip.title} body={tip.body} formula={tip.formula} />}
       </span>
     </th>

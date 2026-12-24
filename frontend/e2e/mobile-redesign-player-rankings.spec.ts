@@ -135,7 +135,7 @@ test('locked players stay in the sorted results outside Top 50 and survive a rel
   await expect(lock).toHaveAttribute('aria-pressed', 'true')
   await expectNoHorizontalScroll(page)
 
-  const rankSort = table.getByRole('columnheader', { name: /^#/ }).getByRole('button')
+  const rankSort = table.getByRole('columnheader', { name: 'Rank', exact: true }).getByRole('button')
   await rankSort.click()
   await rankSort.click()
   await expect(rows.first()).toContainText('Bench Guy')

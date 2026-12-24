@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 import { usePlayerRows } from '../../hooks/usePlayerRows'
 import type { PlayersPage } from '../../hooks/usePlayersPage'
 import type { Player, PlayerStatKey } from '../../types/api'
-import { Table } from '../../ui'
+import { ariaSort, SortButton, Table } from '../../ui'
 import { injuryBadgeFor } from '../../utils/injuryBadges'
 import { playerTeamLabel, shownStat } from '../../utils/playerList'
 import { weekGameCount, weekOpponent } from '../../utils/slateWindow'
@@ -41,35 +41,39 @@ export function PlayersTable({
   const { rows, sort, setSort, expanded, toggleExpanded, weekDays, opponents } = usePlayerRows({ players, schedule, scheduleHorizon, showAverages, teamMap })
   const showSchedule = tableMode === 'schedule'
   const sortBy = (key: string) => setSort({ key, dir: sort?.key === key && sort.dir === 'desc' ? 'asc' : 'desc' })
-  const arrow = (key: string) => sort?.key === key && (sort.dir === 'asc' ? '↑' : '↓')
+  // The whole cell sorts for the mouse; the button in it is for the keyboard.
+  const heading = (key: string, label: string, className?: string) => {
+    const dir = sort?.key === key ? sort.dir : null
+    return (
+      <th key={key} scope="col" aria-sort={ariaSort(dir)} className={className} onClick={() => sortBy(key)}>
+        <SortButton dir={dir}>{label} {dir && <span aria-hidden="true">{dir === 'asc' ? '↑' : '↓'}</span>}</SortButton>
+      </th>
+    )
+  }
 
   return (
-    <Table size="own" head="own" box={false} className="player-table">
+    <Table aria-label="Players" size="own" head="own" box={false} className="player-table">
       <thead>
         <tr>
-          <th onClick={() => sortBy('player_name')}>Name {arrow('player_name')}</th>
-          <th onClick={() => sortBy('pro_team')}>NBA Team {arrow('pro_team')}</th>
-          <th>Pos</th>
-          <th onClick={() => sortBy('team_id')}>Team {arrow('team_id')}</th>
+          {heading('player_name', 'Name')}
+          {heading('pro_team', 'NBA Team')}
+          <th scope="col">Pos</th>
+          {heading('team_id', 'Team')}
           {showSchedule ? (
             <>
               {weekDays.map(day => (
-                <th key={day.date} className={`week-day${day.date === selectedSlateDate ? ' week-day-selected' : ''}`}>
+                <th scope="col" key={day.date} className={`week-day${day.date === selectedSlateDate ? ' week-day-selected' : ''}`}>
                   <WeekDayHeading day={day} />
                 </th>
               ))}
-              <th className="week-day week-games" onClick={() => sortBy('week_games')}>
-                Games {arrow('week_games')}
-              </th>
+              {heading('week_games', 'Games', 'week-day week-games')}
             </>
           ) : (
             <>
-              {STATS.map(([key, perGame, total]) => (
-                <th key={key} onClick={() => sortBy(key)}>{showAverages ? perGame : total} {arrow(key)}</th>
-              ))}
+              {STATS.map(([key, perGame, total]) => heading(key, showAverages ? perGame : total))}
             </>
           )}
-          {!showSchedule && <th>Matchup</th>}
+          {!showSchedule && <th scope="col">Matchup</th>}
         </tr>
       </thead>
       <tbody>
@@ -80,7 +84,7 @@ export function PlayersTable({
           return (
             <Fragment key={player.player_id ?? player.player_name}>
               <tr>
-                <td><PlayerNameLink name={player.player_name} playerId={player.player_id} /> <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} /></td>
+                <th scope="row"><PlayerNameLink name={player.player_name} playerId={player.player_id} /> <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} /></th>
                 <td>{player.pro_team}</td>
                 <td>{player.positions.join(', ')}</td>
                 <td>

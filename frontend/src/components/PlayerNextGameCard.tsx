@@ -70,23 +70,23 @@ const PlayerNextGameCard = ({ playerId }: { playerId: string }) => {
         </label>
       </div>
 
-      <Table size="own" head="own" className="w-full text-xs">
+      <Table aria-label="Projection" size="own" head="own" className="w-full text-xs">
         <thead>
           <tr className="text-muted">
-            <th className="hidden sm:table-cell text-left font-medium pr-2 pb-1.5"></th>
-            <th className="px-1 pb-1.5 font-medium">MIN</th>
-            <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGM</th>
-            <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGA</th>
-            <th className="px-1 pb-1.5 font-medium">FG%</th>
-            <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FTM</th>
-            <th className="hidden sm:table-cell px-1 pb-1.5 font-medium">FTA</th>
-            <th className="px-1 pb-1.5 font-medium">FT%</th>
-            <th className="px-1 pb-1.5 font-medium">3PM</th>
-            <th className="px-1 pb-1.5 font-medium">REB</th>
-            <th className="px-1 pb-1.5 font-medium">AST</th>
-            <th className="px-1 pb-1.5 font-medium">STL</th>
-            <th className="px-1 pb-1.5 font-medium">BLK</th>
-            <th className="px-1 pb-1.5 font-medium">PTS</th>
+            <th scope="col" className="hidden sm:table-cell text-left font-medium pr-2 pb-1.5"></th>
+            <th scope="col" className="px-1 pb-1.5 font-medium">MIN</th>
+            <th scope="col" className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGM</th>
+            <th scope="col" className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGA</th>
+            <th scope="col" className="px-1 pb-1.5 font-medium">FG%</th>
+            <th scope="col" className="hidden sm:table-cell px-1 pb-1.5 font-medium">FTM</th>
+            <th scope="col" className="hidden sm:table-cell px-1 pb-1.5 font-medium">FTA</th>
+            <th scope="col" className="px-1 pb-1.5 font-medium">FT%</th>
+            <th scope="col" className="px-1 pb-1.5 font-medium">3PM</th>
+            <th scope="col" className="px-1 pb-1.5 font-medium">REB</th>
+            <th scope="col" className="px-1 pb-1.5 font-medium">AST</th>
+            <th scope="col" className="px-1 pb-1.5 font-medium">STL</th>
+            <th scope="col" className="px-1 pb-1.5 font-medium">BLK</th>
+            <th scope="col" className="px-1 pb-1.5 font-medium">PTS</th>
           </tr>
         </thead>
         <tbody>
