@@ -224,16 +224,27 @@ def _opponent_team_id(espn_abbr: str) -> int | None:
     return team_id_for_abbr(espn_abbr)
 
 
+# How much of the default minutes comes from his season average, the rest from his
+# last 5 appearances. Chosen on 2024-25 and 2025-26; on 2026-27 it misses his real
+# minutes by 5.2% less than the last 5 alone (95% interval 4.0-6.4%) and every
+# stat gets closer with it, points by 1.8% (docs/prediction-accuracy.md).
+SEASON_MINUTES_WEIGHT = 0.4
+
+
 def _default_minutes(store: FeatureStore, player_id: int) -> float:
-    """Slider default t: plain average of the last 5 appearances (UNGATED —
-    sub-MIN_MINUTES cameos count, unlike the model's feature windows). The
-    gated window means are only fallbacks for stores without the column."""
+    """Slider default t: 60% the average of his last 5 appearances, 40% his
+    season average (UNGATED — sub-MIN_MINUTES cameos count, unlike the model's
+    feature windows). The last 5 alone, then the gated window means, are only
+    fallbacks for stores without the columns."""
     meta = store.player_meta(player_id)
     if meta is None:
         return 0.0
     # MIN_LAST5_ALL rides along with the metadata columns, the fallbacks are
     # model features, so both dicts have to be consulted in that fixed order.
     feats = store.player_features(player_id) or {}
+    last5, season = meta.get('MIN_LAST5_ALL'), meta.get('MIN_SEASON_ALL')
+    if last5 is not None and season is not None and np.isfinite(last5) and np.isfinite(season):
+        return float(round((1 - SEASON_MINUTES_WEIGHT) * last5 + SEASON_MINUTES_WEIGHT * season, 1))
     for col in ('MIN_LAST5_ALL', 'MIN_w5_mean', 'MIN_w10_mean', 'MIN_global_mean'):
         v = meta.get(col, feats.get(col))
         if v is not None and np.isfinite(v):

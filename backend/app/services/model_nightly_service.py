@@ -1084,17 +1084,18 @@ class ModelNightlyService:
         pv, tav, tov = await self._db.load_feature_vectors()
         if not pv:
             return None
-        # Ungated last-5-appearances minutes (slider default): the feature
+        # Ungated last-5 and season minutes (they make the slider default): the feature
         # vectors treat sub-MIN_MINUTES games as DNPs, but the default t must
         # show real recent playing time, so it comes from the raw rows.
-        last5_min = await self._db.get_last5_minutes()
+        recent_min = await self._db.get_recent_minutes()
         def _build() -> FeatureStore:
             pdf = _player_vectors_df(pv)
-            pdf = pdf.with_columns(pl.Series(
-                "MIN_LAST5_ALL",
-                [float(last5_min[p]) if p in last5_min else float("nan") for p in pdf["PLAYER_ID"].to_list()],
-                dtype=pl.Float64,
-            ))
+            nan = float("nan")
+            recent = [recent_min.get(p, (nan, nan)) for p in pdf["PLAYER_ID"].to_list()]
+            pdf = pdf.with_columns(
+                pl.Series("MIN_LAST5_ALL", [r[0] for r in recent], dtype=pl.Float64),
+                pl.Series("MIN_SEASON_ALL", [r[1] for r in recent], dtype=pl.Float64),
+            )
             return FeatureStore.from_vectors(pdf, _team_vectors_df(tav), _team_vectors_df(tov))
         return await asyncio.to_thread(_build)
 

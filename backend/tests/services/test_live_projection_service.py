@@ -119,3 +119,21 @@ async def test_project_today_does_not_reuse_predictions_across_stores():
             await service.project_today(players_df, games)
     assert old.predict_many.call_count == 1
     assert new.predict_many.call_count == 1
+
+
+@pytest.mark.parametrize('meta, features, expected', [
+    # 60% last 5, 40% season.
+    ({'MIN_LAST5_ALL': 20.0, 'MIN_SEASON_ALL': 30.0}, {}, 24.0),
+    # A store without one of the two, or with a missing value, falls back.
+    ({'MIN_LAST5_ALL': 20.0}, {}, 20.0),
+    ({'MIN_LAST5_ALL': 20.0, 'MIN_SEASON_ALL': float('nan')}, {}, 20.0),
+    ({'MIN_LAST5_ALL': float('nan'), 'MIN_SEASON_ALL': float('nan')}, {'MIN_w10_mean': 18.0}, 18.0),
+    (None, {}, 0.0),
+])
+def test_default_minutes(meta, features, expected):
+    from app.services.live_projection_service import _default_minutes
+
+    store = MagicMock()
+    store.player_meta.return_value = meta
+    store.player_features.return_value = features
+    assert _default_minutes(store, 1) == expected
