@@ -299,7 +299,7 @@ export function PlayerZBreakdownButton({ z, name, playerId, live = false, explan
     <BreakdownButton
       title={name}
       ariaLabel={`${name} z-score ${displayZ}, show breakdown`}
-      className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-line-strong underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${zTone(z)}`}
+      className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-line-click underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${zTone(z)}`}
       sheetOnPhone={sheetOnPhone}
       heading={props => <BreakdownHeading name={name} playerId={playerId} z={z} displayZ={displayZ} {...props} />}
       body={mobile => <ZBreakdownBody explanation={explanation} live={live} columns={mobile ? 2 : 4} weights={weights} />}
