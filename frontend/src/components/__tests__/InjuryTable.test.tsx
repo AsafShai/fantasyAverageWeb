@@ -86,7 +86,7 @@ describe('InjuryTable', () => {
 
   it('Out status uses red badge classes', () => {
     const { container } = renderWithProviders(<InjuryTable records={[rec({ status: 'Out' })]} totalCount={1} />);
-    const badge = container.querySelector('.bg-red-100');
+    const badge = container.querySelector('.bg-chip-red');
     expect(badge).toBeTruthy();
     expect(badge).toHaveTextContent('Out');
   });

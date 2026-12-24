@@ -1,6 +1,6 @@
 import { REPORT_MIN_GP, type buildDraftBoard, type ScoredPick, type TeamDiff } from '../../utils/draftReport'
 import { useMobileRedesign } from '../../mobile/flag'
-import { Segmented } from '../../mobile/ui'
+import { Segmented } from '../../ui'
 import { useMyTeam } from '../../context/MyTeamContext'
 import DraftReportBoard from './DraftReportBoard'
 import { DraftAllPicks, DraftMovers, type DraftSortCol } from './DraftReportPicks'

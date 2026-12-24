@@ -62,7 +62,6 @@
 .mr-race-teams .mr-chip[aria-pressed="true"] { background: var(--mr-card); color: var(--mr-text); border-color: var(--mr-text); }
 .mr-race-teams .mr-chip.mr-race-off { color: var(--mr-muted); }
 .mr-race-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-.mr-race-caption { margin: 0; font-size: 13px; font-weight: 600; }
 
 /* ── Shooting Stats ── */
 .mr-shots { display: flex; flex-direction: column; gap: 8px; }
@@ -70,9 +69,8 @@
 .mr-shots .mr-t a { color: var(--mr-primary); font-weight: 600; text-decoration: none; }
 .mr-shots .mr-pct { font-weight: 700; }
 .mr-shots .mr-pct-good { color: var(--mr-up); }
-.mr-shots .mr-pct-mid { color: #CA8A04; }
+.mr-shots .mr-pct-mid { color: var(--ui-warning); }
 .mr-shots .mr-pct-bad { color: var(--mr-down); }
-.dark .mr-shots .mr-pct-mid { color: #FACC15; }
 
 /* ── Standings Estimator ── */
 .mr-es-card { display: flex; flex-direction: column; gap: 10px; }

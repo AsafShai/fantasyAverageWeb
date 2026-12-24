@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import {
   useGetAllPlayersQuery,
   useGetNbaPlayerGamesQuery,
@@ -6,25 +6,15 @@ import {
   useGetNbaPlayerStatsQuery,
 } from '../../store/api/fantasyApi'
 import { ShareCardButton, type ShareCardOptions } from './ShareCardButton'
+import { useRecapFonts } from './useRecapFonts'
+import { isWaiting, LOADING_KEY, useShareContent, type OnShareReady } from './useShareContent'
 import { PlayerDossierLoadingCard, PlayerDossierShareCard } from './PlayerDossierShareCard'
 import { buildPlayerDossier, playerDossierContentKey, DOSSIER_PERIODS, type DossierPeriodKey } from './playerDossierPayload'
 import { playerShareMessage, playerShareUrl } from './playerShareMessage'
 
-interface QueryState {
-  data?: unknown
-  isError: boolean
-  isLoading: boolean
-  isFetching: boolean
-  isUninitialized: boolean
-}
-
-function waiting(query: QueryState): boolean {
-  return query.data == null && !query.isError && (query.isLoading || query.isFetching || query.isUninitialized)
-}
-
 function PlayerDossierLoader({ playerId, dark, onReady }: ShareCardOptions & {
   playerId: string
-  onReady: (key: string, text: string | undefined) => void
+  onReady: OnShareReady
 }) {
   const bio = useGetNbaPlayerQuery(playerId, { skip: !playerId })
   const seasonStats = useGetNbaPlayerStatsQuery({ playerId, time_period: 'season' }, { skip: !playerId })
@@ -37,16 +27,7 @@ function PlayerDossierLoader({ playerId, dark, onReady }: ShareCardOptions & {
   const last30Players = useGetAllPlayersQuery({ page: 1, limit: 1200, time_period: 'last_30' }, { skip: !playerId })
   const games = useGetNbaPlayerGamesQuery(playerId, { skip: !playerId })
 
-  const [fontCss, setFontCss] = useState<string | null>(null)
-  const [fontsSettled, setFontsSettled] = useState(false)
-  useEffect(() => {
-    let live = true
-    import('./recapFonts')
-      .then((fonts) => { if (live) setFontCss(fonts.RECAP_FONT_CSS) })
-      .catch(() => undefined)
-      .finally(() => { if (live) setFontsSettled(true) })
-    return () => { live = false }
-  }, [])
+  const { fontCss, settled: fontsSettled } = useRecapFonts()
 
   const statsByPeriod: Record<DossierPeriodKey, typeof seasonStats> = {
     season: seasonStats,
@@ -62,9 +43,9 @@ function PlayerDossierLoader({ playerId, dark, onReady }: ShareCardOptions & {
   }
 
   const coreWaiting = !fontsSettled
-    || waiting(bio)
-    || DOSSIER_PERIODS.some((key) => waiting(statsByPeriod[key]) || waiting(playersByPeriod[key]))
-  const extraWaiting = !games.isError && waiting(games)
+    || isWaiting(bio)
+    || DOSSIER_PERIODS.some((key) => isWaiting(statsByPeriod[key]) || isWaiting(playersByPeriod[key]))
+  const extraWaiting = !games.isError && isWaiting(games)
   const pending = coreWaiting || extraWaiting
 
   const seasonStatsData = seasonStats.data
@@ -98,12 +79,12 @@ function PlayerDossierLoader({ playerId, dark, onReady }: ShareCardOptions & {
     })
   }, [pending, playerId, bioData, seasonStatsData, last7StatsData, last15StatsData, last30StatsData, seasonPlayersData, last7PlayersData, last15PlayersData, last30PlayersData, gamesData])
 
-  const key = dossier ? playerDossierContentKey(dossier) : 'loading'
+  const key = dossier ? playerDossierContentKey(dossier) : LOADING_KEY
   const text = dossier ? playerShareMessage(dossier, playerShareUrl(playerId)) : undefined
   useEffect(() => { onReady(key, text) }, [key, text, onReady])
 
-  if (!dossier) return <PlayerDossierLoadingCard dark={dark} fontCss={fontCss ?? undefined} />
-  return <PlayerDossierShareCard dark={dark} dossier={dossier} fontCss={fontCss ?? undefined} />
+  if (!dossier) return <PlayerDossierLoadingCard dark={dark} fontCss={fontCss} />
+  return <PlayerDossierShareCard dark={dark} dossier={dossier} fontCss={fontCss} />
 }
 
 /** Share button for a player profile. Requests start when the menu opens. */
@@ -112,19 +93,12 @@ export function PlayerShareButton({ playerId, playerName, sheet = false }: {
   playerName: string
   sheet?: boolean
 }) {
-  const [contentKey, setContentKey] = useState('loading')
-  const [shareText, setShareText] = useState<string | undefined>()
-  const onReady = useCallback((key: string, text: string | undefined) => {
-    setContentKey((prev) => (prev === key ? prev : key))
-    setShareText((prev) => (prev === text ? prev : text))
-  }, [])
+  const { onReady, share } = useShareContent()
 
   return (
     <ShareCardButton
       title={`${playerName} Report`}
-      contentKey={contentKey}
-      pending={contentKey === 'loading'}
-      shareText={shareText}
+      {...share}
       sheet={sheet}
       variant="neutral"
       renderCard={(options: ShareCardOptions) => (

@@ -3,14 +3,15 @@ import { useSectionOpen } from '../hooks/useSectionOpen'
 import { Link } from 'react-router'
 import InfoTip from './InfoTip'
 import { CATEGORY_LABELS, type PlayerRankSummary, type RankingCategory } from '../utils/playerRankings'
+import { Card, Heading } from '../ui'
 
 // Bars saturate at ±Z_CAP so one outlier category doesn't flatten the rest.
 const Z_CAP = 2.5
 
 function zTone(z: number, neutralBand = 0.5): string {
-  if (z >= neutralBand) return 'text-green-600 dark:text-green-400'
-  if (z <= -neutralBand) return 'text-red-500 dark:text-red-400'
-  return 'text-gray-600 dark:text-gray-300'
+  if (z >= neutralBand) return 'text-success'
+  if (z <= -neutralBand) return 'text-danger'
+  return 'text-ink-4'
 }
 
 function signed(z: number): string {
@@ -22,11 +23,11 @@ function ZBar({ label, z, ariaLabel, punted = false }: { label: string; z: numbe
   const positive = z >= 0
   return (
     <div className={`flex items-center gap-2 sm:gap-3 ${punted ? 'opacity-40' : ''}`} aria-label={ariaLabel}>
-      <span className="w-10 shrink-0 text-xs font-semibold text-gray-600 dark:text-gray-300">{label}</span>
-      <div className="relative flex-1 h-2.5 rounded-full bg-gray-100 dark:bg-gray-800" aria-hidden="true">
-        <div className="absolute inset-y-0 left-1/2 w-px bg-gray-300 dark:bg-gray-600" />
+      <span className="w-10 shrink-0 text-xs font-semibold text-ink-4">{label}</span>
+      <div className="relative flex-1 h-2.5 rounded-full bg-sunken-2" aria-hidden="true">
+        <div className="absolute inset-y-0 left-1/2 w-px bg-track-3" />
         <div
-          className={`absolute inset-y-0 rounded-full ${positive ? 'bg-green-500/80 dark:bg-green-500/70' : 'bg-red-500/80 dark:bg-red-500/70'}`}
+          className={`absolute inset-y-0 rounded-full ${positive ? 'bg-success-solid/80' : 'bg-danger-solid/80'}`}
           style={positive ? { left: '50%', width: `${width}%` } : { right: '50%', width: `${width}%` }}
         />
       </div>
@@ -50,15 +51,15 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
   const [open, toggle] = useSectionOpen('fantasy-value')
   if (loading) {
     return (
-      <div className="mb-6 bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4 sm:p-6 animate-pulse" data-testid="fantasy-value-skeleton">
-        <div className="h-5 w-40 bg-gray-200 dark:bg-gray-700 rounded mb-4" />
+      <Card className="mb-6 animate-pulse p-4 sm:p-6" data-testid="fantasy-value-skeleton">
+        <div className="h-5 w-40 bg-track rounded mb-4" />
         <div className="grid grid-cols-3 gap-3 mb-5">
-          {[0, 1, 2].map(i => <div key={i} className="h-16 bg-gray-200 dark:bg-gray-700 rounded-lg" />)}
+          {[0, 1, 2].map(i => <div key={i} className="h-16 bg-track rounded-lg" />)}
         </div>
         <div className="space-y-2">
-          {[0, 1, 2, 3].map(i => <div key={i} className="h-3 bg-gray-200 dark:bg-gray-700 rounded" />)}
+          {[0, 1, 2, 3].map(i => <div key={i} className="h-3 bg-track rounded" />)}
         </div>
-      </div>
+      </Card>
     )
   }
 
@@ -66,19 +67,16 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
   const ranked = summary?.rank != null
 
   return (
-    <section
-      aria-labelledby="fantasy-value-heading"
-      className="mb-6 bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-4 sm:p-6"
-    >
+    <Card as="section" aria-labelledby="fantasy-value-heading" className="mb-6 p-4 sm:p-6">
       <div className={`flex flex-wrap items-center justify-between gap-2 ${open ? 'mb-4' : ''}`}>
-        <h2 id="fantasy-value-heading" className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">
+        <Heading id="fantasy-value-heading" className="sm:text-2xl">
           <FoldTitle open={open} onToggle={toggle}>
-            Fantasy Value <span className="text-base font-normal text-gray-500 dark:text-gray-400">· {periodLabel}</span>
+            Fantasy Value <span className="text-base font-normal text-muted">· {periodLabel}</span>
           </FoldTitle>
-        </h2>
+        </Heading>
         {open && <Link
           to="/player-rankings"
-          className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
+          className="text-sm text-link hover:underline"
         >
           Full rankings →
         </Link>}
@@ -87,53 +85,53 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
       {open && (<>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
-        <div className="col-span-2 sm:col-span-1 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5">
-          <div className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">ESPN eligibility</div>
+        <div className="col-span-2 sm:col-span-1 rounded-lg border border-line bg-sunken px-3 py-2.5">
+          <div className="text-xs font-medium text-muted mb-1.5">ESPN eligibility</div>
           {realPositions.length > 0 ? (
             <div className="flex flex-wrap gap-1.5" aria-label="ESPN position eligibility">
               {realPositions.map(pos => (
                 <span
                   key={pos}
-                  className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold tracking-wide bg-indigo-100 text-indigo-700 border border-indigo-200 dark:bg-indigo-900/40 dark:text-indigo-300 dark:border-indigo-800"
+                  className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold tracking-wide bg-chip-indigo text-alt-ink border border-line-indigo"
                 >
                   {pos}
                 </span>
               ))}
             </div>
           ) : (
-            <span className="text-sm text-gray-400">—</span>
+            <span className="text-sm text-faint">—</span>
           )}
         </div>
 
-        <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5">
-          <div className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">Overall rank</div>
+        <div className="rounded-lg border border-line bg-sunken px-3 py-2.5">
+          <div className="text-xs font-medium text-muted mb-0.5">Overall rank</div>
           {summary ? (
             ranked ? (
               <div data-testid="fantasy-rank">
-                <span className="text-2xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">#{summary.rank}</span>
-                <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">of {summary.poolSize}</span>
+                <span className="text-2xl font-bold text-ink tabular-nums">#{summary.rank}</span>
+                <span className="ml-1 text-xs text-muted">of {summary.poolSize}</span>
               </div>
             ) : (
-              <div data-testid="fantasy-rank" className="text-sm font-semibold text-gray-600 dark:text-gray-300 pt-1">
+              <div data-testid="fantasy-rank" className="text-sm font-semibold text-ink-4 pt-1">
                 Outside top {summary.poolSize}
               </div>
             )
           ) : (
-            <div className="text-2xl font-bold text-gray-400">—</div>
+            <div className="text-2xl font-bold text-faint">—</div>
           )}
           {summary && summary.positionRanks.length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400">
+            <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted">
               {summary.positionRanks.map(({ position, rank }) => (
                 <span key={position} className="whitespace-nowrap">
-                  <span className="font-semibold text-gray-700 dark:text-gray-200">#{rank}</span> {position}
+                  <span className="font-semibold text-ink-3">#{rank}</span> {position}
                 </span>
               ))}
             </div>
           )}
         </div>
 
-        <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5">
-          <div className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5 inline-flex items-center gap-1">
+        <div className="rounded-lg border border-line bg-sunken px-3 py-2.5">
+          <div className="text-xs font-medium text-muted mb-0.5 inline-flex items-center gap-1">
             Z-score
             <InfoTip
               title="Z-score"
@@ -146,7 +144,7 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
               {signed(summary.totalZ)}
             </div>
           ) : (
-            <div className="text-2xl font-bold text-gray-400">—</div>
+            <div className="text-2xl font-bold text-faint">—</div>
           )}
         </div>
       </div>
@@ -154,8 +152,8 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
       {summary ? (
         <>
           <div className="flex items-baseline justify-between mb-2">
-            <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200">Category z-scores</h3>
-            <span className="text-[11px] text-gray-400 dark:text-gray-500">{periodLabel} · per game</span>
+            <Heading as="h3" size="small" className="font-semibold text-ink-3">Category z-scores</Heading>
+            <span className="text-2xs text-faint">{periodLabel} · per game</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2">
             {categories.map(cat => {
@@ -167,11 +165,11 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
           </div>
         </>
       ) : (
-        <p className="text-sm text-gray-400 dark:text-gray-500">
+        <p className="text-sm text-faint">
           No stats in this time frame, so there's no rank or z-score for this player.
         </p>
       )}
       </>)}
-    </section>
+    </Card>
   )
 }

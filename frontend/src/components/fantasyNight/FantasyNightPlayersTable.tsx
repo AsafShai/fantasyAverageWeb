@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { CATEGORY_LABELS } from '../../utils/playerRankings'
-import { DataTable, type Column, type SortState } from '../../mobile/ui/DataTable'
-import { Segmented } from '../../mobile/ui/Segmented'
+import { DataTable, type Column, type SortState } from '../../ui/DataTable'
+import { Segmented } from '../../ui/Segmented'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
 import { NightZ } from './NightZ'
@@ -16,9 +16,9 @@ function playerCell({ line }: NightPlayerRow) {
       <PlayerHeadshot playerId={line.player_id} size={26} className="shrink-0" />
       <div className="min-w-0">
         <PlayerNameLink name={line.name} playerId={line.player_id} className="block whitespace-normal font-semibold hover:underline" />
-        <div className="flex items-center gap-1.5 text-[10px] font-medium text-gray-500 dark:text-gray-400">
+        <div className="flex items-center gap-1.5 text-3xs font-medium text-muted">
           {line.team_abbr}
-          {line.game_status === 'live' && <span className="font-semibold text-blue-700 dark:text-blue-300">Live</span>}
+          {line.game_status === 'live' && <span className="font-semibold text-link-strong">Live</span>}
         </div>
       </div>
     </div>
@@ -28,8 +28,8 @@ function playerCell({ line }: NightPlayerRow) {
 function fantasyTeamCell(row: NightPlayerRow) {
   if (!row.fantasyTeam) {
     return row.ownership === 'fa'
-      ? <abbr title="Free agent" className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold no-underline dark:bg-gray-800">FA</abbr>
-      : <span className="text-gray-500 dark:text-gray-400">Unknown</span>
+      ? <abbr title="Free agent" className="rounded bg-sunken-2 px-1.5 py-0.5 text-3xs font-semibold no-underline">FA</abbr>
+      : <span className="text-muted">Unknown</span>
   }
   const { label, dot } = NIGHT_LINEUP[row.lineup]
   return (
@@ -104,7 +104,7 @@ export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange,
         return (
           <>
             <span>{nightPlayerStatValue(row, stat)}</span>
-            {stat?.sub && <span className="block text-[10px] leading-tight text-gray-500 dark:text-gray-400">{stat.sub}</span>}
+            {stat?.sub && <span className="block text-3xs leading-tight text-muted">{stat.sub}</span>}
           </>
         )
       },
@@ -114,11 +114,11 @@ export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange,
     <div className="min-w-0">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="w-full md:w-auto">{filter}</div>
-        <p className="text-xs text-gray-500 md:hidden dark:text-gray-400">Swipe for more stats</p>
+        <p className="text-xs text-muted md:hidden">Swipe for more stats</p>
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
           <MinimumMinutesInput value={minMinutes} onChange={onMinMinutesChange} />
           <div className="flex items-center gap-2">
-            <span className="hidden text-xs font-medium text-gray-500 sm:inline dark:text-gray-400" aria-hidden="true">Show</span>
+            <span className="hidden text-xs font-medium text-muted sm:inline" aria-hidden="true">Show</span>
             <Segmented label="Category values" options={STAT_VIEWS} value={statView} onChange={onStatViewChange} size="sm" className="mr-fit" />
           </div>
         </div>
@@ -131,7 +131,7 @@ export function FantasyNightPlayersTable({ rows, categories, sort, onSortChange,
         sort={sort}
         onSortChange={onSortChange}
         isHighlighted={isMine}
-        className="max-h-[min(64dvh,38rem)] border border-gray-200 dark:border-gray-700"
+        className="max-h-[min(64dvh,38rem)] border border-line"
         empty={empty}
       />
     </div>

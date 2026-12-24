@@ -12,7 +12,7 @@ const EspnUpdatedNote = ({ updatedAt, className = '' }: EspnUpdatedNoteProps) =>
   if (!label) return null
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[11px] text-gray-400 sm:text-xs dark:text-gray-500 ${className}`}
+      className={`inline-flex items-center gap-1 text-2xs text-faint sm:text-xs ${className}`}
       title={`ESPN last updated stats ${new Date(updatedAt).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}`}
     >
       <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

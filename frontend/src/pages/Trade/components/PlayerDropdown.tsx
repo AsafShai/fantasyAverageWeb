@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { Player, Team } from '../../../types/api';
 import { PlayerHeadshot } from '../../../components/PlayerHeadshot';
 import { formatStatValue } from '../utils/tradeCalculations';
 import { isTradePending } from '../utils/pendingIncoming';
 import { SendToDialog } from './SendToDialog';
+import { Button, SelectButton, useClickAway } from '../../../ui'
 
 interface PlayerDropdownProps {
   players: Player[];
@@ -34,21 +35,7 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
   );
   const chosen = availablePlayers.find(player => player.player_name === selectedPlayerId);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  useClickAway(rootRef, () => setOpen(false), { open });
 
   const handleAddPlayer = () => {
     if (!chosen) return;
@@ -76,7 +63,7 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
 
   if (availablePlayers.length === 0) {
     return (
-      <div className="text-center py-4 text-gray-500 text-sm">
+      <div className="text-center py-4 text-muted text-sm">
         All players have been selected
       </div>
     );
@@ -85,24 +72,23 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
   return (
     <div className="flex gap-2 items-center">
       <div ref={rootRef} className={`relative flex-1 min-w-0 ${open ? 'z-40' : ''}`}>
-        <button
-          type="button"
+        <SelectButton
           aria-haspopup="listbox"
           aria-expanded={open}
           onClick={() => setOpen(isOpen => !isOpen)}
-          className="flex w-full items-center gap-2 min-w-0 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-sm text-left"
+          className="w-full min-w-0 gap-2 p-2"
         >
           {chosen && <PlayerHeadshot playerId={chosen.player_id} size={28} />}
-          <span className={`min-w-0 flex-1 truncate ${chosen ? 'text-gray-900' : 'text-gray-500'}`}>
+          <span className={`min-w-0 flex-1 truncate ${chosen ? 'text-ink' : 'text-muted'}`}>
             {chosen ? `${playerName(chosen)} (${chosen.positions.join('/')}) - ${statLine(chosen)}` : 'Select a player to add...'}
           </span>
-          <span className="shrink-0 text-gray-400" aria-hidden="true">▾</span>
-        </button>
+          <span className="shrink-0 text-faint" aria-hidden="true">▾</span>
+        </SelectButton>
         {open && (
           <ul
             role="listbox"
             aria-label="Add Players"
-            className="absolute z-40 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-gray-300 bg-white shadow-lg"
+            className="absolute z-40 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-line-strong bg-surface shadow-lg"
           >
             {availablePlayers.map(player => {
               const selected = player.player_name === selectedPlayerId;
@@ -113,15 +99,15 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
                     role="option"
                     aria-selected={selected}
                     onClick={() => { setSelectedPlayerId(player.player_name); setOpen(false); }}
-                    className={`flex w-full items-center gap-2 px-2 py-1.5 text-left ${selected ? 'bg-blue-50' : 'hover:bg-gray-50'}`}
+                    className={`flex w-full items-center gap-2 px-2 py-1.5 text-left ${selected ? 'bg-tint-blue' : 'hover:bg-sunken'}`}
                   >
                     <PlayerHeadshot playerId={player.player_id} size={32} />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-gray-900">
+                      <span className="block truncate text-sm font-medium text-ink">
                         {playerName(player)}
-                        <span className="ml-1.5 font-normal text-xs text-gray-500">({player.positions.join('/')})</span>
+                        <span className="ml-1.5 font-normal text-xs text-muted">({player.positions.join('/')})</span>
                       </span>
-                      <span className="block truncate text-xs text-gray-500">{statLine(player)}</span>
+                      <span className="block truncate text-xs text-muted">{statLine(player)}</span>
                     </span>
                   </button>
                 </li>
@@ -130,14 +116,15 @@ export const PlayerDropdown: React.FC<PlayerDropdownProps> = ({
           </ul>
         )}
       </div>
-      <button
-        type="button"
+      <Button
+        variant="primary"
+        size="md"
         onClick={handleAddPlayer}
         disabled={!chosen}
-        className="flex-shrink-0 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-sm font-medium transition-colors whitespace-nowrap"
+        className="rounded-lg px-3 flex-shrink-0 disabled:bg-track-3 disabled:opacity-100 whitespace-nowrap"
       >
         Add
-      </button>
+      </Button>
       {pending && sendToTeams && sendToTeams.length > 0 && (
         <SendToDialog
           playerName={pending.player_name}

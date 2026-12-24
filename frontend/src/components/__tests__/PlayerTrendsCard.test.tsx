@@ -71,8 +71,8 @@ describe('PlayerTrendsCard', () => {
   it('colours every change by direction, with no minimum', () => {
     render(<PlayerTrendsCard playerId={1} categories={LEAGUE} />)
     // PTS 15.0 season -> 20.0 window: up; BLK 0.5 -> 0.0: down
-    expect(screen.getByText('+5.0')).toHaveClass('text-emerald-700')
-    expect(screen.getByText('-0.5')).toHaveClass('text-red-600')
+    expect(screen.getByText('+5.0')).toHaveClass('text-good-strong')
+    expect(screen.getByText('-0.5')).toHaveClass('text-danger')
   })
 
   it('follows the page time frame instead of its own picker', () => {

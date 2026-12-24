@@ -1,5 +1,5 @@
 import { useMyTeam } from '../../context/MyTeamContext'
-import { Segmented } from '../../mobile/ui'
+import { Segmented } from '../../ui'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import { REPORT_MIN_GP } from '../../utils/draftReport'
 import {

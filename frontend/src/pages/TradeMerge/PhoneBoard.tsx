@@ -1,41 +1,17 @@
-import { useState, type ReactNode } from 'react'
-import {
-  FA, addFreeAgents, addTeam, dealSummary, defaultDestination, destinations, faShown, ownerLane, removeFreeAgents, removeMove,
-  removeTeam, rosterChange, setDestination, swapTeam, tick, activeMoves, type LaneId, type Move, type PickContext,
-} from './dealModel'
+import { type ReactNode } from 'react'
+import { FA, dealSummary, destinations, ownerLane, removeMove, setDestination, activeMoves, type LaneId, type Move } from './dealModel'
 import { infoLine } from './analysis'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
-import { useMyTeam } from '../../context/MyTeamContext'
-import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../myTeam/display'
+import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import { useTM } from './context'
+import { useDealBoard, useDealLane, type Pick } from './board'
 import { FindDropdown, FindRow, RankStrip, SearchIcon, StatTiles, TeamLabel } from './shared'
-import { matchPlayers, orderDestinations, useLanes } from './helpers'
+import { orderDestinations } from './helpers'
 
 /** Phone: one column, a search, each team card with its own "Add players … sends" list. */
 export function PhoneBoard({ toolbar, analysis, share }: { toolbar: ReactNode; analysis: ReactNode; share?: ReactNode }) {
-  const { data, deal, setDeal, clear } = useTM()
-  const { myTeamId, isMyTeam } = useMyTeam()
-  const lanes = useLanes()
-  // One inline list open at a time: the search ('ALL'), a team's list, or the free agents.
-  const [pick, setPick] = useState<(PickContext & { q: string }) | null>(null)
-  const close = () => setPick(null)
-  const free = leadWithMyTeam(data.teams.filter(t => !deal.teams.includes(t.team_id)), myTeamId)
-  const faIn = faShown(deal)
-  const empty = !deal.teams.length && !faIn
-  const slot = deal.teams.length + (faIn ? 1 : 0) < 2
-  const partnerOptions = [
-    ...free.map(t => ({ value: String(t.team_id), label: fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id)) })),
-    ...(faIn ? [] : [{ value: String(FA), label: 'Free agents' }]),
-  ]
-  const onPartner = (v: string) => {
-    if (!v) return
-    const id = Number(v)
-    if (id === FA) { setDeal(addFreeAgents); setPick({ at: FA, q: '' }) } else { setDeal(d => addTeam(d, id)); setPick({ at: id, q: '' }) }
-  }
-  // Keep the sheet open so several players can be ticked; Done closes it.
-  const toggle = (key: string, owner: LaneId) => { setDeal(d => tick(d, key, owner, { phone: true, pick })) }
-  const searchOpen = pick?.at === 'ALL' && pick.q.trim().length > 0
-  const matches = searchOpen ? matchPlayers(data.scored, pick!.q, data.totalZ) : []
+  const { clear } = useTM()
+  const { deal, lanes, pick, setPick, close, toggle, empty, slot, slotLabel, slotAria, partnerOptions, onPartner, searchOpen, matches } = useDealBoard()
 
   return (
     <div className="tm-ph">
@@ -77,11 +53,11 @@ export function PhoneBoard({ toolbar, analysis, share }: { toolbar: ReactNode; a
         {lanes.map(id => <PhoneLane key={id} id={id} pick={pick} setPick={setPick} toggle={toggle} />)}
         {slot && (
           <div className={`tm-team pend${empty ? ' first' : ''}`}>
-            <p className="tm-ptkh">{!deal.teams.length ? (faIn ? 'Who picks them up?' : 'Team') : 'Trade with'}</p>
+            <p className="tm-ptkh">{slotLabel}</p>
             <label className="mr-select mr-native-select tm-tpick">
               <span className="mr-select-label">Choose a team...</span>
               <span className="mr-caret" aria-hidden="true">▾</span>
-              <select aria-label={!deal.teams.length ? 'Choose a team' : 'Trade with'} value="" onChange={e => onPartner(e.target.value)}>
+              <select aria-label={slotAria} value="" onChange={e => onPartner(e.target.value)}>
                 <option value="">Choose a team...</option>
                 {partnerOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
@@ -107,32 +83,13 @@ export function PhoneBoard({ toolbar, analysis, share }: { toolbar: ReactNode; a
 
 function PhoneLane({ id, pick, setPick, toggle }: {
   id: LaneId
-  pick: (PickContext & { q: string }) | null
-  setPick: (p: (PickContext & { q: string }) | null) => void
+  pick: Pick
+  setPick: (p: Pick) => void
   toggle: (key: string, owner: LaneId) => void
 }) {
-  const { data, deal, setDeal, laneName, playerOf, scoredOf } = useTM()
-  const { myTeamId, isMyTeam } = useMyTeam()
-  const isFa = id === FA
-  const open = pick?.at === id
-  const sends = deal.moves.filter(m => m.from === id)
+  const lane = useDealLane(id, pick, setPick)
+  const { deal, setDeal, laneName, playerOf, scoredOf, myTeamId, isMyTeam, isFa, open, sends, change, rosterSize } = lane
   const gets = activeMoves(deal).filter(m => m.to === id).flatMap(m => { const p = playerOf(m.key); return p ? [`${p.player_name}${m.from === FA ? ' (FA)' : ''}`] : [] })
-  const change = isFa ? 0 : rosterChange(deal, id)
-  const rosterSize = isFa ? 0 : data.scored.filter(s => s.player.status === 'ONTEAM' && s.player.team_id === id).length
-  const pool = data.scored.filter(s => ownerLane(s.player) === id)
-  const matches = open ? matchPlayers(pool, pick!.q, data.totalZ) : []
-  const limit = isFa ? 10 : 20
-  const placeholder = open && pick?.drop ? 'Pick who to drop...' : isFa ? 'Add free agents...' : 'Add players to send...'
-  let hint: string
-  if (isFa) {
-    const by = defaultDestination(deal.teams, FA, pick?.dest)
-    hint = by != null ? `Picked up by ${laneName(by)}.${deal.teams.length > 1 ? ' You can change it on the player.' : ''}` : 'They wait until a team joins to pick them up.'
-  } else {
-    const to = defaultDestination(deal.teams, id)
-    hint = pick?.drop ? `Pick who ${laneName(id)} drops to waivers.`
-      : to != null ? `They go to ${laneName(to)}.${deal.teams.length > 2 ? ' You can change it on the player.' : ''}` : 'They wait until another team joins.'
-  }
-  const teamOptions = leadWithMyTeam(data.teams.filter(t => t.team_id === id || !deal.teams.includes(t.team_id)), myTeamId)
 
   const row = (m: Move) => {
     const player = playerOf(m.key)
@@ -176,17 +133,17 @@ function PhoneLane({ id, pick, setPick, toggle }: {
           <label className="mr-select mr-native-select">
             <span className="mr-select-label"><TeamLabel id={id} name={laneName(id)} /></span>
             <span className="mr-caret" aria-hidden="true">▾</span>
-            <select aria-label="Team" value={String(id)} onChange={e => setDeal(d => swapTeam(d, id, Number(e.target.value)))}>
-              {teamOptions.map(t => <option key={t.team_id} value={t.team_id}>{fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id))}</option>)}
+            <select aria-label="Team" value={String(id)} onChange={e => lane.setTeam(Number(e.target.value))}>
+              {lane.teamOptions.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </label>
         )}
-        <span className="tm-cnt">{isFa ? `${pool.length} in pool` : `${rosterSize} → ${rosterSize + change}`}</span>
+        <span className="tm-cnt">{isFa ? `${lane.poolSize} in pool` : `${rosterSize} → ${rosterSize + change}`}</span>
         <button
           type="button"
           className="tm-x"
-          aria-label={isFa ? 'Take free agents out of the deal' : `Take ${laneName(id)} out of the deal`}
-          onClick={() => { setDeal(d => (isFa ? removeFreeAgents(d) : removeTeam(d, id))); setPick(null) }}
+          aria-label={lane.removeLabel}
+          onClick={lane.remove}
         >
           ×
         </button>
@@ -197,24 +154,15 @@ function PhoneLane({ id, pick, setPick, toggle }: {
       <div className={`tm-fwrap${open ? ' on' : ''}`}>
         <label className="tm-lfind">
           <span className="lfp" aria-hidden="true" style={{ fontSize: 18, fontWeight: 600, lineHeight: 1 }}>+</span>
-          <input
-            type="search"
-            aria-label={placeholder}
-            placeholder={placeholder}
-            value={open ? pick!.q : ''}
-            onClick={() => { if (!open) setPick({ at: id, q: '' }) }}
-            onFocus={() => { if (!open) setPick({ at: id, q: '' }) }}
-            onChange={e => setPick({ ...(open ? pick! : { at: id }), q: e.target.value })}
-            onKeyDown={e => { if (e.key === 'Escape') setPick(null) }}
-          />
+          <input {...lane.search} />
           <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--mr-muted)' }}>▾</span>
         </label>
         {open && (
           <FindDropdown
-            hint={hint}
-            rows={matches.slice(0, limit).map(s => <FindRow key={s.key} s={s} showOwner={false} onToggle={() => toggle(s.key, ownerLane(s.player))} />)}
-            more={matches.length > limit ? `${matches.length - limit} more: type a name` : ''}
-            empty={pick!.q.trim() ? 'No player by that name.' : 'No players here.'}
+            hint={lane.hint}
+            rows={lane.matches.map(s => <FindRow key={s.key} s={s} showOwner={false} onToggle={() => toggle(s.key, ownerLane(s.player))} />)}
+            more={lane.more}
+            empty={lane.noMatch}
             onClose={() => setPick(null)}
           />
         )}
@@ -222,9 +170,9 @@ function PhoneLane({ id, pick, setPick, toggle }: {
       <div className="tm-gets">
         <span>{isFa ? 'Waivers get' : 'Gets'}</span>
         <b>{gets.length ? gets.join(', ') : isFa ? 'nobody' : 'nobody yet'}</b>
-        {change > 0 && <button type="button" className="tm-note over" onClick={() => setPick({ at: id, q: '', drop: true })}>{change} over · Drop</button>}
+        {change > 0 && <button type="button" className="tm-note over" onClick={lane.chooseDrop}>{change} over · Drop</button>}
         {change < 0 && (
-          <button type="button" className="tm-note short" onClick={() => { setDeal(d => ({ ...addFreeAgents(d), faFor: id })); setPick({ at: FA, q: '', dest: id }) }}>
+          <button type="button" className="tm-note short" onClick={lane.fillSpot}>
             {-change} open · Pick up for {laneName(id)}
           </button>
         )}

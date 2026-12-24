@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useGetLeagueSummaryQuery } from '../store/api/fantasyApi';
 import DateRangePicker from './DateRangePicker';
 import type { CustomDateRange, TimePeriod } from '../types/api';
+import { Toggle, useClickAway } from '../ui'
 
 interface TimePeriodSelectorProps {
   value: TimePeriod;
@@ -21,6 +22,23 @@ const formatRangeLabel = (range: CustomDateRange) => {
   const fmt = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   return `${fmt(range.start)} – ${fmt(range.end)}`;
 };
+
+interface PeriodButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  plain: boolean
+  on: boolean
+}
+
+function PeriodButton({ plain, on, className = '', ...rest }: PeriodButtonProps) {
+  if (plain) return <button type="button" aria-pressed={on} className={`pr-period-btn${on ? ' pr-period-on' : ''}`} {...rest} />
+  return (
+    <Toggle
+      look="tray"
+      on={on}
+      className={`px-3 py-1.5 text-center text-xs font-medium whitespace-nowrap ${on ? 'text-accent' : 'text-ink-4'} ${className}`}
+      {...rest}
+    />
+  )
+}
 
 const TimePeriodSelector: React.FC<TimePeriodSelectorProps> = ({
   value,
@@ -43,21 +61,7 @@ const TimePeriodSelector: React.FC<TimePeriodSelectorProps> = ({
     if (value !== 'custom') prevPeriodRef.current = value;
   }, [value]);
 
-  useEffect(() => {
-    if (!popover || !panelOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (!anchorRef.current?.contains(event.target as Node)) setPanelOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPanelOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [popover, panelOpen]);
+  useClickAway(anchorRef, () => setPanelOpen(false), { open: popover && panelOpen });
 
   const periods: { value: TimePeriod; label: string; shortLabel: string; emoji: string }[] = [
     { value: 'season', label: 'Full Season', shortLabel: 'Season', emoji: '📅' },
@@ -82,31 +86,25 @@ const TimePeriodSelector: React.FC<TimePeriodSelectorProps> = ({
   };
 
   const customButton = (
-    <button
-      type="button"
+    <PeriodButton
+      plain={plain}
+      on={value === 'custom'}
       onClick={() => setPanelOpen((o) => !o)}
       aria-expanded={panelOpen}
-      aria-pressed={plain ? value === 'custom' : undefined}
-      className={plain
-        ? `pr-period-btn${value === 'custom' ? ' pr-period-on' : ''}`
-        : `col-span-2 rounded-md border border-dashed px-3 py-1.5 text-center text-xs font-medium whitespace-nowrap transition-all duration-200 sm:col-span-1 ${
-            value === 'custom'
-              ? 'bg-white text-blue-600 shadow-sm border-blue-300'
-              : 'text-gray-600 hover:text-gray-800 border-gray-400'
-          }`}
+      className={`col-span-2 border border-dashed sm:col-span-1 ${value === 'custom' ? 'border-focus' : 'border-mark'}`}
     >
       <span className={plain ? undefined : 'mr-1'} aria-hidden="true">📆</span>
       Custom
-    </button>
+    </PeriodButton>
   );
 
   const rangeChip = showCustom && value === 'custom' && customRange && !panelOpen ? (
-    <div className={`${popover ? 'absolute left-0 top-full z-40' : ''} mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 dark:bg-blue-900/30 text-xs text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800`}>
+    <div className={`${popover ? 'absolute left-0 top-full z-40' : ''} mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-tint-blue text-xs text-link-strong border border-line-blue`}>
       {formatRangeLabel(customRange)}
       <button
         onClick={handleClearChip}
         aria-label="Clear custom range"
-        className="ml-1 text-blue-500 hover:text-blue-800 dark:hover:text-blue-100 font-semibold"
+        className="ml-1 text-focus hover:text-on-chip-blue font-semibold"
       >
         ✕
       </button>
@@ -135,20 +133,13 @@ const TimePeriodSelector: React.FC<TimePeriodSelectorProps> = ({
 
   return (
     <div className={plain ? 'pr-period-root' : 'mb-0 w-full sm:w-auto'}>
-      <div className={plain ? 'pr-period' : 'grid w-full grid-cols-2 gap-1.5 rounded-lg bg-gray-100 p-1 sm:flex sm:w-auto sm:flex-wrap'}>
+      <div className={plain ? 'pr-period' : 'ui-tray grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap'}>
         {periods.map((period) => (
-          <button
+          <PeriodButton
             key={period.value}
-            type="button"
+            plain={plain}
+            on={value === period.value}
             onClick={() => onChange(period.value)}
-            aria-pressed={plain ? value === period.value : undefined}
-            className={plain
-              ? `pr-period-btn${value === period.value ? ' pr-period-on' : ''}`
-              : `rounded-md px-3 py-1.5 text-center text-xs font-medium whitespace-nowrap transition-all duration-200 ${
-                  value === period.value
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-800'
-                }`}
           >
             <span className={plain ? undefined : 'mr-1'} aria-hidden="true">{period.emoji}</span>
             {plain ? period.label : (
@@ -157,7 +148,7 @@ const TimePeriodSelector: React.FC<TimePeriodSelectorProps> = ({
                 <span className="hidden sm:inline">{period.label}</span>
               </>
             )}
-          </button>
+          </PeriodButton>
         ))}
         {showCustom && (
           popover ? (

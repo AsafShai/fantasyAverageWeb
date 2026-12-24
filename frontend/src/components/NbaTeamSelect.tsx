@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { NbaTeamInfo } from '../types/api'
 import { nbaTeamLogoUrl } from '../utils/nbaImages'
+import { Button, useClickAway } from '../ui'
 
 /** Team logo that hides itself if ESPN has no file for the code. */
 export function NbaTeamLogo({ abbr, size = 24 }: { abbr: string; size?: number }) {
@@ -55,15 +56,8 @@ export default function NbaTeamSelect({ teams, value, onChange, placeholder = 'S
     close()
   }
 
-  useEffect(() => {
-    if (!open) return
-    listRef.current?.focus()
-    const onPointer = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointer)
-    return () => document.removeEventListener('mousedown', onPointer)
-  }, [open])
+  useClickAway(rootRef, () => setOpen(false), { open })
+  useEffect(() => { if (open) listRef.current?.focus() }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -99,23 +93,22 @@ export default function NbaTeamSelect({ teams, value, onChange, placeholder = 'S
 
   return (
     <div ref={rootRef} className="relative w-full sm:w-72">
-      <button
+      <Button
         ref={buttonRef}
-        type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={`NBA team: ${selected?.team_name ?? 'none selected'}`}
         onClick={() => (open ? close(false) : show())}
         onKeyDown={onButtonKey}
-        className="flex min-h-10 w-full items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-left text-sm text-gray-800 focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+        className="text-ink-2 rounded-lg flex min-h-10 w-full items-center gap-2 bg-surface text-left"
       >
         {selected && <NbaTeamLogo key={selected.abbreviation} abbr={selected.abbreviation} />}
-        <span className={`min-w-0 flex-1 truncate ${selected ? '' : 'text-gray-500 dark:text-gray-400'}`}>{selected?.team_name ?? placeholder}</span>
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`}>
+        <span className={`min-w-0 flex-1 truncate ${selected ? '' : 'text-muted'}`}>{selected?.team_name ?? placeholder}</span>
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 text-faint transition-transform ${open ? 'rotate-180' : ''}`}>
           <path d="M4 6l4 4 4-4" />
         </svg>
-      </button>
+      </Button>
       {open && (
         <ul
           ref={listRef}
@@ -128,7 +121,7 @@ export default function NbaTeamSelect({ teams, value, onChange, placeholder = 'S
           onBlur={event => {
             if (!rootRef.current?.contains(event.relatedTarget as Node)) setOpen(false)
           }}
-          className="absolute left-0 top-full z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white p-1 shadow-lg focus:outline-none dark:border-gray-600 dark:bg-gray-800"
+          className="absolute left-0 top-full z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg focus:outline-none"
         >
           {sorted.map((team, index) => {
             const isSelected = team.team_id === value
@@ -141,11 +134,11 @@ export default function NbaTeamSelect({ teams, value, onChange, placeholder = 'S
                 onMouseEnter={() => setActive(index)}
                 onMouseDown={event => event.preventDefault()}
                 onClick={() => pick(index)}
-                className={`flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm ${index === active ? 'bg-blue-50 dark:bg-blue-900/40' : ''} ${isSelected ? 'font-semibold text-blue-700 dark:text-blue-300' : 'text-gray-800 dark:text-gray-100'}`}
+                className={`flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm ${index === active ? 'bg-tint-blue' : ''} ${isSelected ? 'font-semibold text-link-strong' : 'text-ink-2'}`}
               >
                 <NbaTeamLogo abbr={team.abbreviation} />
                 <span className="min-w-0 flex-1 truncate">{team.team_name}</span>
-                <span className="shrink-0 text-xs font-medium text-gray-400">{team.abbreviation}</span>
+                <span className="shrink-0 text-xs font-medium text-faint">{team.abbreviation}</span>
               </li>
             )
           })}

@@ -6,6 +6,8 @@ import { METRIC_GLOSSARY } from '../constants/metricGlossary'
 import type { ScheduleResponse } from '../types/api'
 import { HIGH_VOLUME_GAMES, formatSlateDate } from '../utils/slateWindow'
 import { SLATE_PRESETS as PRESETS, useSlateCalendar } from '../hooks/useSlateCalendar'
+import { Card, TextInput, Heading, Toggle, Button } from '../ui'
+import { PEAK_FILL } from '../ui/tones'
 
 const BAR_AREA_PX = 110
 
@@ -24,41 +26,39 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
 
   return (
     <div className="mb-6 space-y-4">
-      <div className="rounded-lg border border-gray-200 bg-white p-4 shadow sm:p-6">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-gray-200 p-1 text-xs">
+          <div className="flex rounded-lg border border-line p-1 text-xs">
             {PRESETS.map(nights => (
-              <button
+              <Toggle
+                on={mode === nights}
+                look="tabs"
                 key={nights}
-                type="button"
                 onClick={() => chooseMode(nights)}
-                className={`rounded-md px-2.5 py-1.5 sm:px-3 sm:py-2 ${
-                  mode === nights ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-50'
-                }`}
+                className="px-2.5 py-1.5 sm:px-3 sm:py-2"
               >
                 {nights} days
-              </button>
+              </Toggle>
             ))}
-            <button
-              type="button"
+            <Toggle
+              on={mode === 'custom'}
+              look="tabs"
               onClick={() => chooseMode('custom')}
-              className={`rounded-md px-2.5 py-1.5 sm:px-3 sm:py-2 ${
-                mode === 'custom' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-50'
-              }`}
+              className="px-2.5 py-1.5 sm:px-3 sm:py-2"
             >
               Pick an end date
-            </button>
+            </Toggle>
           </div>
           <label
             className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold ${
-              mode === 'custom' ? 'bg-gray-100 text-gray-600' : 'bg-gray-50 text-gray-400'
+              mode === 'custom' ? 'bg-sunken-2 text-ink-4' : 'bg-sunken text-faint'
             }`}
           >
             through
             {/* Draft state lets the field hold a half-typed date. A plain
                 controlled value snaps back on every incomplete keystroke, and
                 remounting it on each change blanked the field mid-pick. */}
-            <input
+            <TextInput
               type="date"
               value={draftEnd ?? endDate}
               min={minEnd}
@@ -66,36 +66,35 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
               disabled={mode !== 'custom'}
               onChange={event => typeEnd(event.target.value)}
               onBlur={clearDraft}
-              className="rounded-md border border-gray-200 bg-white px-1.5 py-1 text-xs font-bold text-gray-900 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+              className="border-line px-1.5 py-1 text-xs font-bold disabled:bg-sunken-2 disabled:text-faint"
             />
           </label>
           {mode !== 'custom' && (
-            <span className="text-xs text-gray-400">choose “Pick an end date” to set your own</span>
+            <span className="text-xs text-faint">choose “Pick an end date” to set your own</span>
           )}
         </div>
 
         {tracedTeam && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-blue-700 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-accent-hover bg-tint-blue px-3 py-2 text-xs font-semibold text-on-chip-blue">
             <span>
               Tracing <span className="font-extrabold">{tracedTeam}</span> — {tracedNights} game{tracedNights === 1 ? '' : 's'} in
               this window, highlighted below
             </span>
-            <button
-              type="button"
+            <Button variant="link"
               onClick={clearTrace}
-              className="ml-auto rounded-md bg-white px-2 py-1 text-[11px] font-bold text-blue-700 hover:underline"
+              className="ml-auto rounded-md bg-surface px-2 py-1 text-2xs font-bold text-accent-hover"
             >
               Clear
-            </button>
+            </Button>
           </div>
         )}
 
         <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="inline-flex items-center gap-1 text-lg font-bold text-gray-900 sm:text-xl">
+          <Heading size="card" className="inline-flex items-center gap-1 sm:text-xl">
             Games per night
             <InfoTip title={METRIC_GLOSSARY.slateSize.title} body={METRIC_GLOSSARY.slateSize.body} />
-          </h2>
-          <span className="text-xs text-gray-500">
+          </Heading>
+          <span className="text-xs text-muted">
             {window.totalGames} games over {days.length} nights · {window.highVolumeNights} night
             {window.highVolumeNights === 1 ? '' : 's'} at {HIGH_VOLUME_GAMES}+ games
             {window.darkNights > 0 &&
@@ -119,25 +118,25 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
                   className="min-w-[34px] flex-1 shrink-0 text-center sm:min-w-[42px]"
                 >
                   <span
-                    className={`flex flex-col justify-end rounded p-0.5 ${index === dayIndex ? 'bg-blue-100 ring-1 ring-inset ring-blue-700' : ''}`}
+                    className={`flex flex-col justify-end rounded p-0.5 ${index === dayIndex ? 'bg-chip-blue ring-1 ring-inset ring-accent-hover' : ''}`}
                     style={{ height: `${BAR_AREA_PX}px` }}
                   >
                     <span
-                      className={`rounded-t ${day.slateSize >= HIGH_VOLUME_GAMES ? 'bg-blue-900 dark:bg-blue-300' : 'bg-blue-600'} ${
+                      className={`rounded-t ${day.slateSize >= HIGH_VOLUME_GAMES ? PEAK_FILL : 'bg-accent'} ${
                         playing === false ? 'opacity-20' : ''
-                      } ${playing === true ? 'ring-2 ring-inset ring-gray-900 dark:ring-gray-100' : ''}`}
+                      } ${playing === true ? 'ring-2 ring-inset ring-inverse' : ''}`}
                       style={{ height: `${(day.slateSize / maxSlate) * 100}%` }}
                     />
-                    {day.slateSize === 0 && <span className="mx-auto w-1/2 border-t-2 border-dotted border-gray-400" />}
+                    {day.slateSize === 0 && <span className="mx-auto w-1/2 border-t-2 border-dotted border-mark" />}
                   </span>
                   <span
                     className={`mt-1 block text-xs font-bold tabular-nums ${
-                      day.slateSize === 0 ? 'text-gray-400' : day.slateSize >= HIGH_VOLUME_GAMES ? 'text-blue-900' : 'text-gray-800'
+                      day.slateSize === 0 ? 'text-faint' : day.slateSize >= HIGH_VOLUME_GAMES ? 'text-title-blue' : 'text-ink-2'
                     }`}
                   >
                     {day.slateSize}
                   </span>
-                  <span className={`block text-[9px] leading-tight ${index === dayIndex ? 'font-bold text-blue-700' : 'text-gray-400'}`}>
+                  <span className={`block text-4xs leading-tight ${index === dayIndex ? 'font-bold text-accent-hover' : 'text-faint'}`}>
                     {formatSlateDate(day.date, { weekday: 'short' })}
                     <br />
                     {formatSlateDate(day.date, { month: 'numeric', day: 'numeric' })}
@@ -149,37 +148,37 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
           {maxSlate >= HIGH_VOLUME_GAMES && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-slate-500"
+              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-muted"
               style={{ top: `${2 + (BAR_AREA_PX - 4) * (1 - HIGH_VOLUME_GAMES / maxSlate)}px` }}
             >
-              <span className="absolute right-0 -top-4 bg-white px-1 text-[9px] font-bold text-slate-500">
+              <span className="absolute right-0 -top-4 bg-surface px-1 text-4xs font-bold text-muted">
                 {HIGH_VOLUME_GAMES} games
               </span>
             </div>
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-500">
-          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-blue-600 align-[-2px]" />games that night</span>
-          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-blue-900 align-[-2px] dark:bg-blue-300" />high-volume night ({HIGH_VOLUME_GAMES}+)</span>
-          <span><span className="mr-1 inline-block w-3 border-t border-dashed border-slate-500 align-[3px]" />the {HIGH_VOLUME_GAMES}-game line</span>
-          <span><span className="mr-1 inline-block w-3 border-t-2 border-dotted border-gray-400 align-[3px]" />no games</span>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
+          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-accent align-[-2px]" />games that night</span>
+          <span><span className={`mr-1 inline-block h-3 w-3 rounded-sm align-[-2px] ${PEAK_FILL}`} />high-volume night ({HIGH_VOLUME_GAMES}+)</span>
+          <span><span className="mr-1 inline-block w-3 border-t border-dashed border-muted align-[3px]" />the {HIGH_VOLUME_GAMES}-game line</span>
+          <span><span className="mr-1 inline-block w-3 border-t-2 border-dotted border-mark align-[3px]" />no games</span>
         </div>
 
-        <div className="mt-4 border-t border-gray-100 pt-3">
+        <div className="mt-4 border-t border-line-soft pt-3">
           <div className="flex flex-wrap items-baseline gap-2">
-            <h3 className="text-sm font-bold text-gray-900">
+            <Heading as="h3" size="small">
               {formatSlateDate(selectedDay.date, { weekday: 'long', month: 'short', day: 'numeric' })}
-            </h3>
+            </Heading>
             <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                selectedDay.slateSize >= HIGH_VOLUME_GAMES ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'
+              className={`rounded-full px-2 py-0.5 text-3xs font-bold ${
+                selectedDay.slateSize >= HIGH_VOLUME_GAMES ? 'bg-chip-amber text-warning-strong' : 'bg-sunken-2 text-ink-4'
               }`}
             >
               {selectedDay.slateSize === 0 ? 'no games' : `${selectedDay.slateSize} games`}
               {selectedDay.slateSize >= HIGH_VOLUME_GAMES && ' · high volume'}
             </span>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted">
               {selectedDay.slateSize === 0
                 ? 'every team is off'
                 : `${selectedDay.slateSize * 2} of 30 teams active · tap any team to trace it`}
@@ -189,13 +188,13 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
             {selectedDay.matchups.map(matchup => (
               <span
                 key={`${matchup.away}-${matchup.home}`}
-                className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-1.5 py-1 dark:bg-gray-700"
+                className="inline-flex items-center gap-1 rounded-lg bg-sunken-2 px-1.5 py-1"
               >
                 <span className="inline-flex items-center gap-px">
                   <NbaTeamLogo abbr={matchup.away} size={16} />
                   <TeamTraceButton abbreviation={matchup.away} traced={matchup.away === tracedTeam} onToggle={toggleTeam} />
                 </span>
-                <span className="text-[10px] font-bold text-gray-400">@</span>
+                <span className="text-3xs font-bold text-faint">@</span>
                 <span className="ml-1.5 inline-flex items-center gap-px sm:ml-2">
                   <NbaTeamLogo abbr={matchup.home} size={16} />
                   <TeamTraceButton abbreviation={matchup.home} traced={matchup.home === tracedTeam} onToggle={toggleTeam} />
@@ -204,17 +203,17 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
             ))}
           </div>
         </div>
-      </div>
+      </Card>
 
-      <div className="rounded-lg border border-gray-200 bg-white p-4 shadow sm:p-6">
+      <Card className="p-4 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-bold text-gray-900 sm:text-xl">Who plays when</h2>
-          <span className="text-xs text-gray-500">
+          <Heading size="card" className="sm:text-xl">Who plays when</Heading>
+          <span className="text-xs text-muted">
             tap a team to trace it · tap a column header to sort
             {days.length > 21 && ' · scroll sideways for the rest of the window'}
           </span>
         </div>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-muted">
           Teams play {window.minGames}–{window.maxGames} games in this window · {window.ordinaryTeams} of {rows.length} at{' '}
           {window.modalGames}
         </p>
@@ -228,22 +227,22 @@ export default function SlateCalendar({ schedule }: SlateCalendarProps) {
             onToggleTeam={toggleTeam}
           />
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-500">
-          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-blue-600 align-[-2px]" />plays</span>
-          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-amber-500 align-[-2px]" />second night of a back-to-back</span>
-          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-gray-200 align-[-2px] dark:bg-gray-600" />off</span>
-          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm border border-gray-300 align-[-2px]" />league-wide dark night</span>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
+          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-accent align-[-2px]" />plays</span>
+          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-warning-solid align-[-2px]" />second night of a back-to-back</span>
+          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-track-2 align-[-2px]" />off</span>
+          <span><span className="mr-1 inline-block h-3 w-3 rounded-sm border border-line-strong align-[-2px]" />league-wide dark night</span>
         </div>
-        <p className="mt-3 text-xs text-gray-500">
-          <b className="text-gray-600">G</b> = games in the window. <b className="text-gray-600">Δ</b> = whole games above or
-          below the count most teams have; <b className="text-gray-600">—</b> means ordinary.{' '}
-          <b className="text-gray-600">B2B</b> = back-to-backs inside the window.{' '}
-          <b className="text-gray-600">Next</b> = first game from today.
+        <p className="mt-3 text-xs text-muted">
+          <b className="text-ink-4">G</b> = games in the window. <b className="text-ink-4">Δ</b> = whole games above or
+          below the count most teams have; <b className="text-ink-4">—</b> means ordinary.{' '}
+          <b className="text-ink-4">B2B</b> = back-to-backs inside the window.{' '}
+          <b className="text-ink-4">Next</b> = first game from today.
         </p>
-        <p className="mt-2 text-xs text-gray-500">
-          Nights are <b className="text-gray-600">US Eastern game dates</b>, the same dates ESPN scores against.
+        <p className="mt-2 text-xs text-muted">
+          Nights are <b className="text-ink-4">US Eastern game dates</b>, the same dates ESPN scores against.
         </p>
-      </div>
+      </Card>
     </div>
   )
 }

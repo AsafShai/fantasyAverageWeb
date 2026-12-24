@@ -110,7 +110,7 @@ export function MultiTeamShareCard({
               <div className="tc-share-teams mt-2">
                 <div className="tc-team-card">
                   <div className="tc-team-card__name">Leaving</div>
-                  {leaving.length === 0 ? <p className="mt-1 text-xs text-gray-400">No players going out</p> : (
+                  {leaving.length === 0 ? <p className="mt-1 text-xs text-faint">No players going out</p> : (
                     <ul className="tc-player-list">
                       {ledger.leaving.map(item => (
                         <PlayerChip
@@ -125,7 +125,7 @@ export function MultiTeamShareCard({
                 </div>
                 <div className="tc-team-card">
                   <div className="tc-team-card__name">Getting</div>
-                  {getting.length === 0 ? <p className="mt-1 text-xs text-gray-400">No players coming in</p> : (
+                  {getting.length === 0 ? <p className="mt-1 text-xs text-faint">No players coming in</p> : (
                     <ul className="tc-player-list">
                       {ledger.getting.map(item => (
                         <PlayerChip

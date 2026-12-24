@@ -6,26 +6,24 @@ import { fmtTimestamp, parseGameParts, sortInjuries, useDepthChartTeamId, type I
 import { useInjuryTeamAbbr, type InjuryPlayerIdLookup } from './injuryVisualHooks';
 import { InjuryPlayerPhoto, InjuryTeamLogo } from './injuryVisuals';
 import './injuryVisuals.css';
+import { Select, Card, SortHeader, Button, Table } from '../../ui'
 
 const STATUS_STYLES: Record<string, string> = {
-  'Out': 'bg-red-100 text-red-800',
-  'Questionable': 'bg-yellow-100 text-yellow-800',
-  'Doubtful': 'bg-orange-100 text-orange-800',
-  'Probable': 'bg-blue-100 text-blue-800',
-  'Available': 'bg-green-100 text-green-800',
+  'Out': 'bg-chip-red text-on-chip-red',
+  'Questionable': 'bg-chip-yellow text-on-chip-yellow',
+  'Doubtful': 'bg-chip-orange text-on-chip-orange',
+  'Probable': 'bg-chip-blue text-on-chip-blue',
+  'Available': 'bg-chip-green text-on-chip-green',
 };
 
 function statusStyle(status: string): string {
-  return STATUS_STYLES[status] ?? 'bg-gray-100 text-gray-700';
+  return STATUS_STYLES[status] ?? 'bg-sunken-2 text-ink-3';
 }
 
 type SortKey = InjurySortKey;
 type SortDir = InjurySortDir;
 
-function SortIcon({ col, sortKey, sortDir }: { col: SortKey; sortKey: SortKey; sortDir: SortDir }) {
-  if (sortKey !== col) return <span className="ml-1 text-gray-300">↕</span>;
-  return <span className="ml-1">{sortDir === 'asc' ? '↑' : '↓'}</span>;
-}
+const SORT_MARK = { up: '↑', down: '↓', idle: '↕', className: 'ml-0.5', idleClassName: 'text-ghost' };
 
 function RosterLink({ team, teamId }: { team: string; teamId: string }) {
   return (
@@ -33,7 +31,7 @@ function RosterLink({ team, teamId }: { team: string; teamId: string }) {
       to={`/nba-teams?team=${encodeURIComponent(teamId)}`}
       aria-label={`${team} roster`}
       title={`${team} roster`}
-      className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-blue-200 bg-white px-2 py-1 text-xs font-semibold text-blue-700 shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50 active:translate-y-px active:bg-blue-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:border-blue-700 dark:bg-gray-900 dark:text-blue-200 dark:hover:border-blue-500 dark:hover:bg-blue-950 dark:active:bg-blue-900"
+      className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md border border-line-blue bg-surface px-2 py-1 text-xs font-semibold text-link-strong shadow-sm transition-colors hover:border-focus hover:bg-row-blue active:translate-y-px active:bg-chip-blue focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
       Roster
     </Link>
@@ -65,94 +63,90 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
   const sorted = sortInjuries(records, sortKey, sortDir);
 
   if (totalCount === 0) {
-    return <div className="text-center py-16 text-gray-400 dark:text-gray-500 text-sm">No injury data available</div>;
+    return <div className="text-center py-16 text-faint text-sm">No injury data available</div>;
   }
   if (records.length === 0) {
-    return <div className="text-center py-16 text-gray-400 dark:text-gray-500 text-sm">No results match your filters</div>;
+    return <div className="text-center py-16 text-faint text-sm">No results match your filters</div>;
   }
 
-  const thClass = "px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider whitespace-nowrap";
-  const thSortClass = `${thClass} cursor-pointer hover:text-gray-700 dark:hover:text-gray-200 select-none`;
+  const thSortClass = 'whitespace-nowrap hover:text-ink-3';
 
   return (
     <>
       {/* Desktop table */}
-      <div className="hidden sm:block overflow-auto max-h-[70vh] rounded-lg border border-gray-200 dark:border-gray-700">
-        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-          <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0 z-10">
-            <tr>
-              <th className={thSortClass} onClick={() => handleSort('team')}>Team<SortIcon col="team" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th className={thSortClass} onClick={() => handleSort('gameTime')}>Game Time<SortIcon col="gameTime" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th className={thClass}>Matchup</th>
-              <th className={thClass}>Player</th>
-              <th className={thSortClass} onClick={() => handleSort('status')}>Status<SortIcon col="status" sortKey={sortKey} sortDir={sortDir} /></th>
-              <th className={thClass}>Injury</th>
-              <th className={thSortClass} onClick={() => handleSort('last_update')}>Last Update<SortIcon col="last_update" sortKey={sortKey} sortDir={sortDir} /></th>
-            </tr>
-          </thead>
-          <tbody className="inj-row-dividers bg-white dark:bg-gray-900">
-            {sorted.map(r => {
+      <Table size="lg" lines tall boxClassName="hidden sm:block rounded-lg border border-line">
+        <thead>
+          <tr>
+            <SortHeader active={sortKey === 'team'} dir={sortDir} onSort={() => handleSort('team')} mark={SORT_MARK} className={thSortClass}>Team</SortHeader>
+            <SortHeader active={sortKey === 'gameTime'} dir={sortDir} onSort={() => handleSort('gameTime')} mark={SORT_MARK} className={thSortClass}>Game Time</SortHeader>
+            <th className="whitespace-nowrap">Matchup</th>
+            <th className="whitespace-nowrap">Player</th>
+            <SortHeader active={sortKey === 'status'} dir={sortDir} onSort={() => handleSort('status')} mark={SORT_MARK} className={thSortClass}>Status</SortHeader>
+            <th className="whitespace-nowrap">Injury</th>
+            <SortHeader active={sortKey === 'last_update'} dir={sortDir} onSort={() => handleSort('last_update')} mark={SORT_MARK} className={thSortClass}>Last Update</SortHeader>
+          </tr>
+        </thead>
+        <tbody className="bg-surface inj-row-dividers">
+          {sorted.map(r => {
               const key = injuryRecordKey(r);
-              const { gameTime, matchup } = parseGameParts(r);
-              const teamId = depthChartTeamId(r.team);
-              return (
-                <tr
+            const { gameTime, matchup } = parseGameParts(r);
+            const teamId = depthChartTeamId(r.team);
+            return (
+              <tr
                   key={key}
                   data-recently-updated={recentlyUpdated?.has(key) || undefined}
-                  className="inj-arrival-row hover:bg-gray-50 dark:hover:bg-gray-800"
+                  className="inj-arrival-row hover:bg-sunken"
                 >
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <span className="inj-team-row">
-                      <InjuryTeamLogo abbr={teamAbbr(r.team)} />
-                      <span className="font-medium text-gray-800 dark:text-gray-100">{r.team}</span>
-                      {teamId && <RosterLink team={r.team} teamId={teamId} />}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-gray-300 whitespace-nowrap">{gameTime || '—'}</td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-gray-300 whitespace-nowrap">{matchup || '—'}</td>
-                  <td className="px-4 py-2 text-gray-800 dark:text-gray-100 whitespace-nowrap">
+                <td className="whitespace-nowrap">
+                  <span className="inj-team-row">
+                    <InjuryTeamLogo abbr={teamAbbr(r.team)} />
+                    <span className="font-medium text-ink-2">{r.team}</span>
+                    {teamId && <RosterLink team={r.team} teamId={teamId} />}
+                  </span>
+                </td>
+                <td className="text-ink-4 whitespace-nowrap">{gameTime || '—'}</td>
+                <td className="text-ink-4 whitespace-nowrap">{matchup || '—'}</td>
+                <td className="text-ink-2 whitespace-nowrap py-2">
                     <span className="inline-flex items-center gap-2.5">
                       <InjuryPlayerPhoto name={r.player} playerId={playerIdFor?.(r.player, r.team)} />
                       {r.player}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${statusStyle(r.status)}`}>
-                      {r.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{r.injury || '—'}</td>
-                  <td className="px-4 py-3 text-gray-500 dark:text-gray-400 whitespace-nowrap text-xs">{fmtTimestamp(r.last_update)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                <td>
+                  <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${statusStyle(r.status)}`}>
+                    {r.status}
+                  </span>
+                </td>
+                <td className="text-ink-4">{r.injury || '—'}</td>
+                <td className="text-muted whitespace-nowrap text-xs">{fmtTimestamp(r.last_update)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Table>
 
       {/* Mobile sort controls */}
       <div className="sm:hidden flex items-center gap-2 mb-2">
-        <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">Sort by:</span>
-        <select
+        <span className="text-xs text-muted shrink-0">Sort by:</span>
+        <Select
           value={sortKey}
           onChange={e => {
             const key = e.target.value as SortKey;
             setSortKey(key);
             setSortDir(key === 'last_update' ? 'desc' : 'asc');
           }}
-          className="border border-gray-300 dark:border-gray-600 rounded-md px-2 py-1.5 text-sm bg-white dark:bg-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 flex-1"
+          className="flex-1 dark:text-ink-3"
         >
           <option value="last_update">Last Update</option>
           <option value="gameTime">Game Time</option>
-        </select>
-        <button
-          type="button"
+        </Select>
+        <Button size="bare"
           onClick={() => setSortDir(d => d === 'asc' ? 'desc' : 'asc')}
-          className="border border-gray-300 dark:border-gray-600 rounded-md px-2 py-1.5 text-sm bg-white dark:bg-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-400 shrink-0"
           aria-label="Toggle sort direction"
+          className="shrink-0 bg-surface px-2 py-1.5 text-sm"
         >
           {sortDir === 'asc' ? '↑' : '↓'}
-        </button>
+        </Button>
       </div>
 
       {/* Mobile cards */}
@@ -163,22 +157,23 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
           const gameDisplay = [gameTime, matchup].filter(Boolean).join(' ');
           const teamId = depthChartTeamId(r.team);
           return (
-            <div
+            <Card
+              look="outlined"
               key={key}
               data-recently-updated={recentlyUpdated?.has(key) || undefined}
-              className="inj-arrival-row inj-arrival-legacy-card bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2.5 shadow-sm w-full min-w-0"
+              className="inj-arrival-row inj-arrival-legacy-card px-3 py-2.5 shadow-sm w-full min-w-0"
             >
               <div className="flex items-start justify-between gap-2 min-w-0">
                 <InjuryPlayerPhoto name={r.player} playerId={playerIdFor?.(r.player, r.team)} size={36} />
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm truncate">{r.player}</p>
-                  <p className="mt-0.5 inj-team-row min-w-0 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="font-semibold text-ink-2 text-sm truncate">{r.player}</p>
+                  <p className="mt-0.5 inj-team-row min-w-0 text-xs text-muted">
                     <InjuryTeamLogo abbr={teamAbbr(r.team)} />
                     <span className="truncate">{r.team}</span>
                     {teamId && <RosterLink team={r.team} teamId={teamId} />}
                   </p>
                   {gameDisplay && (
-                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{gameDisplay}</p>
+                    <p className="text-xs text-faint mt-0.5 truncate">{gameDisplay}</p>
                   )}
                 </div>
                 <span className={`shrink-0 inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${statusStyle(r.status)}`}>
@@ -187,14 +182,14 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
               </div>
               <div className="flex items-end justify-between mt-1 gap-2">
                 {r.injury
-                  ? <p className="text-xs text-gray-600 dark:text-gray-300 break-words">{r.injury}</p>
+                  ? <p className="text-xs text-ink-4 break-words">{r.injury}</p>
                   : <span />
                 }
                 {r.last_update && (
-                  <p className="text-xs text-gray-400 dark:text-gray-500 shrink-0 text-right">{fmtTimestamp(r.last_update)}</p>
+                  <p className="text-xs text-faint shrink-0 text-right">{fmtTimestamp(r.last_update)}</p>
                 )}
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>

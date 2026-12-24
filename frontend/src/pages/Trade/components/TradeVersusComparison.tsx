@@ -41,7 +41,6 @@ interface TradeVersusComparisonProps {
   scoringColumns: DisplayColumn[];
   /** When true, FG/FT rows use composite made-att lines. */
   compositeShooting: boolean;
-  light?: boolean;
   /** Omit outer gradient shell when the parent already provides one. */
   embedded?: boolean;
   /** Page layout: 2 team cards, no player-count divider, share-style row coloring. */
@@ -185,7 +184,6 @@ export const TradeVersusComparison = ({
   tradeRanking,
   scoringColumns,
   compositeShooting,
-  light = false,
   embedded = false,
   proLayout = false,
   packages,
@@ -295,7 +293,7 @@ export const TradeVersusComparison = ({
   );
 
   if (embedded) return body;
-  return <div className={`tc-shell${light ? ' tc-shell--light' : ''}`}>{body}</div>;
+  return <div className="tc-shell">{body}</div>;
 };
 
 function MatchScore({ left, right }: { left: number; right: number }) {
@@ -329,7 +327,7 @@ function TeamGetsCard({
           {getsLabel && <div className="tc-team-card__gets">{getsLabel}</div>}
         </div>
       </div>
-      {players.length === 0 ? <p className="mt-1 text-xs text-gray-400">None</p> : (
+      {players.length === 0 ? <p className="mt-1 text-xs text-faint">None</p> : (
       <ul className="tc-player-list">
         {players.map(p => {
           const note = playerNote?.(p)

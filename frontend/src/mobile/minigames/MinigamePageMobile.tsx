@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { minigameEmoji } from '../../minigames/catalog'
 import type { GameSlug } from '../../minigames/types'
 import { ensureMobileFonts } from '../fonts'
-import { Button, Card } from '../ui'
+import { PhoneButton, PhoneCard } from '../../ui'
 import MobileLeaderboard from './MobileLeaderboard'
 import './minigames.css'
 
@@ -13,8 +13,6 @@ interface Props {
   subtitle: ReactNode
   /** Today's streak line ("Streak", "Best", "Hints used" …), as tiles; the first is the live one. */
   stats: { label: string; value: number }[]
-  /** In-round controls (auto next, view map) — only while a run is active. */
-  controls?: ReactNode
   /** Lobby (Start New Game) vs a round in progress. */
   lobby: boolean
   /** Lobby: the run-over line and answer reveal, above Start New Game. */
@@ -28,12 +26,12 @@ interface Props {
 }
 
 /**
- * Phone layout shared by the four game pages (step 5): back link, title, one
+ * Phone layout of MinigamePage: back link, title, one
  * game card (streak tiles, lobby or board, toggles) and the leaderboard card.
  * Each page keeps its game logic and hands the pieces in.
  */
 export default function MinigamePageMobile({
-  slug, title, subtitle, stats, controls, lobby, runOver, onStart, board, leaderboardDescription, children,
+  slug, title, subtitle, stats, lobby, runOver, onStart, board, leaderboardDescription, children,
 }: Props) {
   const navigate = useNavigate()
   useEffect(() => ensureMobileFonts(), [])
@@ -46,7 +44,7 @@ export default function MinigamePageMobile({
         <h1 className="mr-h1">{title}</h1>
         <span className="mr-meta">{subtitle}</span>
       </div>
-      <Card aria-label={`${title} game`}>
+      <PhoneCard aria-label={`${title} game`}>
         <div className="mr-mg-stats">
           {stats.map((s, i) => (
             <div key={s.label} className={`mr-mg-stat ${i === 0 ? 'mr-on' : ''}`.trim()}>
@@ -61,13 +59,12 @@ export default function MinigamePageMobile({
               {minigameEmoji(slug)}
             </span>
             {runOver}
-            <Button variant="primary" onClick={onStart}>Start New Game</Button>
+            <PhoneButton variant="primary" onClick={onStart}>Start New Game</PhoneButton>
           </div>
         ) : (
           <div className="mr-mg-board">{board}</div>
         )}
-        {controls && <div className="mr-mg-controls">{controls}</div>}
-      </Card>
+      </PhoneCard>
       <MobileLeaderboard gameSlug={slug} description={leaderboardDescription} />
       {children}
     </div>

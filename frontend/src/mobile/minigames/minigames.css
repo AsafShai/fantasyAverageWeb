@@ -1,12 +1,6 @@
 /* Minigames on a phone (step 5). Page-local: everything is under .mr-mg. */
 .mr-mg { display: flex; flex-direction: column; gap: 12px; padding: 0 12px; min-width: 0; }
 .mr-mg-head { display: flex; flex-direction: column; gap: 4px; padding: 0 2px; }
-.mr-mg-grad {
-  margin: 0; font-family: var(--mr-font-num); font-size: 28px; font-weight: 700; line-height: 1.15;
-  background: linear-gradient(90deg, var(--mr-brand-from), var(--mr-brand-to));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.dark .mr-mg-grad { background-image: linear-gradient(90deg, #60A5FA, #A78BFA); }
 .mr-mg-lead { margin: 0; font-size: 14px; line-height: 1.5; color: var(--mr-muted); }
 .mr-mg-back { align-self: flex-start; padding: 0 2px; font-size: 14px; }
 
@@ -32,12 +26,6 @@
 .mr-mg-lobby { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 0 4px; text-align: center; }
 .mr-mg-ball { font-size: 56px; line-height: 1; }
 .mr-mg-lobby .mr-btn { min-height: 44px; padding: 0 20px; font-size: 15px; }
-.mr-mg-controls {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 16px;
-  font-size: 13px; color: var(--mr-text-2);
-}
-.mr-mg-controls .mg-auto-next { min-height: 44px; }
-.mr-mg-controls .mr-link { min-height: 40px; gap: 4px; font-size: 13px; }
 
 /* board content comes from the page (shared with desktop); phone tap sizes + 16px inputs (no iOS zoom) */
 .mr-mg-board { display: flex; flex-direction: column; gap: 12px; }
@@ -64,12 +52,8 @@
   gap: 8px;
   padding: 10px;
   border-radius: 12px;
-  border: 1px solid var(--mr-border, #e5e7eb);
-  background: var(--mr-sunken, #f3f4f6);
-}
-.dark .mg-game-toolbar {
-  border-color: var(--mr-border, #374151);
-  background: rgba(31, 41, 55, 0.55);
+  border: 1px solid var(--mr-border);
+  background: var(--mr-sunken);
 }
 .mg-game-toolbar--compact {
   padding: 8px 10px;
@@ -102,9 +86,9 @@
   line-height: 1.2;
   padding: 7px 11px;
   border-radius: 8px;
-  border: 1px solid var(--mr-border, #d1d5db);
-  background: var(--mr-card, #fff);
-  color: var(--mr-text, #111827);
+  border: 1px solid var(--mr-border);
+  background: var(--mr-card);
+  color: var(--mr-text);
   min-height: 32px;
 }
 .mg-game-toolbar__chip--hint {
@@ -123,7 +107,7 @@
   font-weight: 500;
   border-color: transparent;
   background: transparent;
-  color: var(--mr-down, #dc2626);
+  color: var(--mr-down);
 }
 .mg-game-toolbar__chip--map {
   flex-shrink: 0;
@@ -142,45 +126,41 @@
   flex-shrink: 0;
   padding: 6px 10px;
   border-radius: 8px;
-  border: 1px solid var(--mr-divider, #e5e7eb);
-  background: var(--mr-card, #fff);
+  border: 1px solid var(--mr-divider);
+  background: var(--mr-card);
 }
 .mg-game-toolbar__stat--urgent {
-  border-color: rgba(220, 38, 38, 0.35);
-  background: rgba(254, 226, 226, 0.55);
-}
-.dark .mg-game-toolbar__stat--urgent {
-  border-color: rgba(248, 113, 113, 0.35);
-  background: rgba(127, 29, 29, 0.25);
+  border-color: color-mix(in srgb, var(--mr-down) 35%, transparent);
+  background: var(--ui-bad-soft);
 }
 .mg-game-toolbar__stat--urgent .mg-game-toolbar__stat-n {
-  color: var(--mr-down, #dc2626);
+  color: var(--mr-down);
 }
 .mg-game-toolbar__stat-label {
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
-  color: var(--mr-muted, #6b7280);
+  color: var(--mr-muted);
   line-height: 1;
 }
 .mg-game-toolbar__stat-count {
   display: flex;
   align-items: baseline;
   gap: 1px;
-  font-family: var(--mr-font-num, ui-monospace, monospace);
+  font-family: var(--mr-font-num);
 }
 .mg-game-toolbar__stat-n {
   font-size: 16px;
   font-weight: 700;
-  color: var(--mr-text, #111827);
+  color: var(--mr-text);
   line-height: 1;
 }
 .mg-game-toolbar__stat-sep,
 .mg-game-toolbar__stat-max {
   font-size: 12px;
   font-weight: 600;
-  color: var(--mr-muted, #6b7280);
+  color: var(--mr-muted);
   line-height: 1;
 }
 .mg-game-toolbar__bottom {
@@ -189,14 +169,11 @@
   justify-content: space-between;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--mr-divider, #e5e7eb);
+  border-top: 1px solid var(--mr-divider);
 }
 .mg-game-toolbar__bottom--solo {
   border-top: none;
   padding-top: 0;
-}
-.dark .mg-game-toolbar__bottom {
-  border-top-color: var(--mr-divider, #374151);
 }
 .mr-mg-board {
   padding-bottom: max(72px, calc(56px + env(safe-area-inset-bottom, 0px)));
@@ -226,30 +203,26 @@
   font-size: 13px;
   line-height: 1.35;
   text-align: center;
-  color: var(--mr-text-2, #4b5563);
+  color: var(--mr-text-2);
 }
 .mr-mg-board .mg-hangman-keys {
   margin-top: 0;
   margin-bottom: 8px;
 }
-.dark .mr-mg-board input { background-color: var(--mr-card) !important; border-color: var(--mr-border) !important; color: var(--mr-text) !important; }
 
 /* leaderboard */
 .mr-mg-lb .mr-t td, .mr-mg-lb .mr-t th { font-size: 13px; }
 .mr-mg-lb .mr-t thead th { padding: 8px; text-transform: uppercase; }
 .mr-mg-lb .mr-t td.mr-mg-rank { width: 28px; font-family: var(--mr-font-num); font-weight: 700; color: var(--mr-muted); }
 .mr-mg-lb .mr-t td.mr-mg-best { font-family: var(--mr-font-num); font-weight: 700; color: var(--mr-primary); }
-.mr-mg-lb .mr-t tr.mr-p1 td { background: #FFFBEB; }
-.mr-mg-lb .mr-t tr.mr-p2 td { background: #F3F4F6; }
-.mr-mg-lb .mr-t tr.mr-p3 td { background: #FFF7ED; }
-.dark .mr-mg-lb .mr-t tr.mr-p1 td { background: rgba(120, 53, 15, 0.22); }
-.dark .mr-mg-lb .mr-t tr.mr-p2 td { background: rgba(55, 65, 81, 0.45); }
-.dark .mr-mg-lb .mr-t tr.mr-p3 td { background: rgba(124, 45, 18, 0.22); }
+.mr-mg-lb .mr-t tr.mr-p1 td { background: var(--tone-gold-soft); }
+.mr-mg-lb .mr-t tr.mr-p2 td { background: var(--mr-divider); }
+.mr-mg-lb .mr-t tr.mr-p3 td { background: var(--tone-bronze-soft); }
 .mr-mg-lobby p { color: var(--mr-text-2); margin: 0; }
 .mr-mg-lobby strong { color: var(--mr-text); }
 /* `.mr-root button { color: inherit }` is unlayered, so it beats Tailwind's text colours on buttons */
-.mr-mg-board button.text-white { color: #fff; }
-.mr-mg-board button.text-red-600 { color: var(--mr-down); }
+.mr-mg-board button:is(.text-white, .ui-btn-primary) { color: #fff; }
+.mr-mg-board button.text-danger { color: var(--mr-down); }
 .mr-mg-map button[aria-selected="true"] { color: var(--mr-primary); }
 /* map sheet: let team names wrap instead of truncating in three narrow columns */
 .mr-mg-map .truncate { white-space: normal; overflow: visible; line-height: 1.25; }

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useInjuryTeamAbbr } from './injuryVisualHooks';
 import { InjuryTeamLogo } from './injuryVisuals';
 import './injuryVisuals.css';
+import { SelectButton, TextInput, useClickAway, Checkbox } from '../../ui'
 
 interface Filters {
   search: string;
@@ -41,15 +42,7 @@ function MultiSelectDropdown({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
+  useClickAway(ref, () => setOpen(false), { open });
 
   const toggle = (value: string) => {
     if (selected.includes(value)) {
@@ -69,14 +62,12 @@ function MultiSelectDropdown({
 
   return (
     <div className="relative" ref={ref}>
-      <button
-        type="button"
+      <SelectButton
+        active={selected.length > 0}
         disabled={disabled}
         title={disabled ? 'Loading team list…' : undefined}
         onClick={() => !disabled && setOpen(o => !o)}
-        className={`flex items-center gap-2 border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white dark:bg-gray-700 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-          selected.length > 0 ? 'border-blue-400 text-blue-700 dark:text-blue-300' : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
-        }${isTeamPicker ? ' whitespace-nowrap' : ''}`}
+        className={`gap-2 rounded-md px-3 py-2 ${selected.length > 0 ? 'text-link-strong' : 'text-ink-4'} ${isTeamPicker ? 'whitespace-nowrap' : ''}`}
       >
         <span className={optionLogo ? 'inj-team-row' : undefined}>
           {selected.length === 1 && optionLogo ? (
@@ -90,36 +81,35 @@ function MultiSelectDropdown({
         </span>
         {selected.length > 0 && (
           <span
-            className="text-blue-400 hover:text-blue-600 ml-1"
+            className="text-focus hover:text-accent ml-1"
             onClick={e => { e.stopPropagation(); onChange([]); }}
           >
             ✕
           </span>
         )}
-        <svg className={`w-4 h-4 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className={`w-4 h-4 text-faint transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
-      </button>
+      </SelectButton>
 
       {open && !disabled && (
         <div
-          className={`absolute z-20 mt-1 left-0 bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-md shadow-lg max-h-60 overflow-y-auto ${
+          className={`absolute z-20 mt-1 left-0 bg-surface border border-line rounded-md shadow-lg max-h-60 overflow-y-auto ${
             isTeamPicker ? 'inj-team-filter-menu' : 'w-48'
           }`}
         >
           {options.length === 0 && emptyMessage ? (
-            <p className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">{emptyMessage}</p>
+            <p className="px-3 py-2 text-sm text-muted">{emptyMessage}</p>
           ) : null}
           {options.map(opt => (
             <label
               key={opt}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-gray-600 cursor-pointer"
+              className="flex items-center gap-2 px-3 py-2 text-sm text-ink-3 hover:bg-row-blue cursor-pointer"
             >
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={selected.includes(opt)}
                 onChange={() => toggle(opt)}
-                className="accent-blue-500"
+                className="accent-focus"
               />
               <span className={optionLogo ? 'inj-team-row' : undefined}>
                 {optionLogo ? <InjuryTeamLogo abbr={optionLogo(opt)} /> : null}
@@ -143,12 +133,12 @@ export default function InjuryFilters({
   const teamAbbr = useInjuryTeamAbbr();
   return (
     <div className="flex flex-wrap gap-3 items-center">
-      <input
+      <TextInput
         type="text"
         placeholder="Search player..."
         value={filters.search}
         onChange={e => onChange({ ...filters, search: e.target.value })}
-        className="border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 text-sm bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-400 w-full sm:w-48"
+        className="px-3 py-2 w-full sm:w-48"
       />
 
       <MultiSelectDropdown

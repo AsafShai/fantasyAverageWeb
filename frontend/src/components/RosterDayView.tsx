@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react'
-import { Chip, ChipRow } from '../mobile/ui'
+import { Chip, ChipRow, Tray } from '../ui'
 import type { PlayerMatchup, PlayerStats, RosterDay, RosterDayGame, RosterDayPlayer, RosterDayStats } from '../types/api'
 import PlayerNameLink from './PlayerNameLink'
 import { PlayerHeadshot } from './PlayerHeadshot'
@@ -13,14 +13,15 @@ import { nameCellWrapClass, wrapFriendlyName } from '../utils/wrapName'
 import { addDays } from '../utils/slateWindow'
 import { dayLabel, gameLabel, rosterDayMatchup, startersDayLabel, isBench, lineupSlotOrder, liveRosterMoment, moveNote, moveTime, pct, rosterDayPlayerPlayed, starterTotals, type StarterTotals } from '../utils/rosterDay'
 import './MatchupDisplay.css'
+import { ACTIVE_SLOT, ADDED_TEXT, MOVE_CHIP } from './rosterDay.tones'
 
 /** The Slot cell's content: IR pill, active-slot pill, or plain BE. */
 export function SlotPill({ slot, activeTitle = 'Active lineup slot' }: { slot?: string | null; activeTitle?: string }) {
   if (slot === 'IR') {
-    return <span className="rounded bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-600 ring-1 ring-inset ring-red-200" title="Injured reserve">IR</span>
+    return <span className="rounded bg-tint-red px-1.5 py-0.5 text-xs font-medium text-danger ring-1 ring-inset ring-line-red" title="Injured reserve">IR</span>
   }
   if (slot && slot !== 'BE') {
-    return <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-sky-400/15 dark:text-sky-300 dark:ring-sky-400/40" title={activeTitle}>{slot}</span>
+    return <span className={`rounded px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset ${ACTIVE_SLOT}`} title={activeTitle}>{slot}</span>
   }
   return <>{slot ?? '—'}</>
 }
@@ -36,12 +37,12 @@ export function GameTag({ game, noSpoilers = false, className = '' }: { game?: R
   if (!label) return null
   if (game.status === 'live') {
     return (
-      <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200 ${className}`} data-testid="roster-game-tag">
+      <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded bg-chip-emerald px-1.5 py-0.5 text-2xs font-bold text-on-chip-emerald ${className}`} data-testid="roster-game-tag">
         LIVE <span className="font-semibold tabular-nums">{label}</span>
       </span>
     )
   }
-  const tone = game.status === 'final' ? 'font-semibold text-gray-700 dark:text-gray-200' : 'text-gray-500 dark:text-gray-400'
+  const tone = game.status === 'final' ? 'font-semibold text-ink-3' : 'text-muted'
   return <span className={`whitespace-nowrap text-xs tabular-nums ${tone} ${className}`} data-testid="roster-game-tag">{label}</span>
 }
 
@@ -70,8 +71,8 @@ export function RosterDayStepper({
   const atStart = !!firstDate && date <= firstDate
   const atToday = !!lastDate && date >= lastDate
   const stepButton = compact
-    ? 'rounded-md px-1.5 py-1 text-[11px] font-medium text-gray-600 hover:text-gray-800 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed dark:text-gray-400 dark:hover:text-gray-200'
-    : 'rounded-md px-2 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-800 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed'
+    ? 'rounded-md px-1.5 py-1 text-2xs font-medium text-ink-4 hover:text-ink-2 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed'
+    : 'rounded-md px-2 py-1.5 text-xs font-medium text-ink-4 hover:text-ink-2 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed'
   return (
     <div
       className={
@@ -82,17 +83,17 @@ export function RosterDayStepper({
     >
       {note && (
         <span
-          className={compact ? 'w-full truncate text-[10px] leading-tight text-gray-500 dark:text-gray-400' : 'text-xs text-gray-500'}
+          className={compact ? 'w-full truncate text-3xs leading-tight text-muted' : 'text-xs text-muted'}
           data-testid="roster-day-note"
         >
           {note}
         </span>
       )}
-      <div className={`flex w-full flex-1 items-center gap-0.5 rounded-lg bg-gray-100 p-0.5 sm:w-auto dark:bg-gray-700/50 ${compact ? 'min-w-0' : ''}`}>
+      <Tray className={`flex w-full flex-1 items-center gap-0.5 p-0.5 sm:w-auto ${compact ? 'min-w-0' : ''}`}>
         <button type="button" aria-label="Previous day" className={stepButton} disabled={atStart} onClick={() => onChange(addDays(date, -1))}>
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
         </button>
-        <label className={`relative flex-1 cursor-pointer rounded-md bg-white text-center font-medium whitespace-nowrap text-blue-600 shadow-sm dark:bg-gray-800 dark:text-blue-400 sm:flex-none ${compact ? 'min-w-0 px-2 py-1 text-[11px] sm:min-w-[5.5rem]' : 'px-3 py-1.5 text-xs sm:min-w-[6.5rem]'}`}>
+        <label className={`relative flex-1 cursor-pointer rounded-md bg-surface text-center font-medium whitespace-nowrap text-link shadow-sm sm:flex-none ${compact ? 'min-w-0 px-2 py-1 text-2xs sm:min-w-[5.5rem]' : 'px-3 py-1.5 text-xs sm:min-w-[6.5rem]'}`}>
           {dayLabel(date)}
           <input
             type="date"
@@ -111,15 +112,15 @@ export function RosterDayStepper({
           type="button"
           className={
             compact
-              ? 'rounded-md px-2 py-1 text-center text-[11px] font-medium whitespace-nowrap text-gray-600 transition-all duration-200 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-400 dark:hover:text-gray-200'
-              : 'rounded-md px-3 py-1.5 text-center text-xs font-medium whitespace-nowrap text-gray-600 transition-all duration-200 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-40'
+              ? 'rounded-md px-2 py-1 text-center text-2xs font-medium whitespace-nowrap text-ink-4 transition-all duration-200 hover:text-ink-2 disabled:cursor-not-allowed disabled:opacity-40'
+              : 'rounded-md px-3 py-1.5 text-center text-xs font-medium whitespace-nowrap text-ink-4 transition-all duration-200 hover:text-ink-2 disabled:cursor-not-allowed disabled:opacity-40'
           }
           disabled={atToday}
           onClick={() => lastDate && onChange(lastDate)}
         >
           Today
         </button>
-      </div>
+      </Tray>
     </div>
   )
 }
@@ -128,8 +129,8 @@ function rosterFilterBtnClass(active: boolean) {
   return [
     'flex-1 whitespace-nowrap text-center font-medium transition-all duration-200 sm:flex-none sm:min-w-[5.5rem] px-3 py-1.5 text-xs',
     active
-      ? 'bg-blue-600 text-white dark:bg-blue-500'
-      : 'bg-white text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700',
+      ? 'bg-accent text-white'
+      : 'bg-surface text-ink-3 hover:bg-sunken',
   ].join(' ')
 }
 
@@ -161,12 +162,12 @@ export function RosterDayOnlyPlayedToggle({
       role="group"
       aria-label="Roster rows"
       data-testid="roster-day-only-played"
-      className="flex w-full min-w-0 overflow-hidden rounded border border-gray-300 sm:w-auto dark:border-gray-600"
+      className="flex w-full min-w-0 overflow-hidden rounded border border-line-strong sm:w-auto"
     >
       <button
         type="button"
         aria-pressed={!checked}
-        className={`${rosterFilterBtnClass(!checked)} border-r border-gray-300 dark:border-gray-600`}
+        className={`${rosterFilterBtnClass(!checked)} border-r border-line-strong`}
         onClick={() => onChange(false)}
       >
         All players
@@ -209,16 +210,16 @@ export function MovesStrip({ day, highlight, onPick }: { day: RosterDay; highlig
     // waiver claim, a trade, or a move made after the previous day's lock).
     <div className="mr-tm-moves" data-testid="roster-day-moves">
       <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-6">
-        <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Moves</span>
-        {day.moves.length === 0 && <span className="text-sm text-gray-500">No adds or drops this day</span>}
+        <span className="text-xs font-medium text-muted uppercase tracking-wider">Moves</span>
+        {day.moves.length === 0 && <span className="text-sm text-muted">No adds or drops this day</span>}
         {day.moves.map(move => {
           const note = moveNote(move, day.date)
           return (
             <span key={move.id} className="flex flex-wrap items-baseline gap-x-2 text-sm" data-testid="roster-day-move">
-              <span className="text-xs tabular-nums text-gray-500">{moveTime(move, day.date)}</span>
-              {move.added.map(p => name(p, '+', 'text-blue-700 dark:text-sky-300'))}
-              {move.dropped.map(p => name(p, '−', 'text-red-600'))}
-              {note && <span className="text-xs text-gray-500">{note}</span>}
+              <span className="text-xs tabular-nums text-muted">{moveTime(move, day.date)}</span>
+              {move.added.map(p => name(p, '+', ADDED_TEXT))}
+              {move.dropped.map(p => name(p, '−', 'text-danger'))}
+              {note && <span className="text-xs text-muted">{note}</span>}
             </span>
           )
         })}
@@ -227,7 +228,7 @@ export function MovesStrip({ day, highlight, onPick }: { day: RosterDay; highlig
   )
 }
 
-const TH = 'px-3 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider'
+const TH = 'px-3 py-3 text-xs font-medium text-muted uppercase tracking-wider'
 const INFO_COLUMNS: { label: string; align: 'left' | 'right'; key: string }[] = [
   { label: 'Position', align: 'left', key: 'pos' },
   { label: 'Pro Team', align: 'left', key: 'team' },
@@ -276,7 +277,7 @@ function Shooting({
   return (
     <>
       {pct(made, attempted)}
-      <span className={`ml-1.5 text-xs ${muted ? 'text-gray-400' : 'text-gray-500'}`}>
+      <span className={`ml-1.5 text-xs ${muted ? 'text-faint' : 'text-muted'}`}>
         {made}/{attempted}
       </span>
     </>
@@ -316,28 +317,28 @@ function RosterDayDesktopStartersTotalsRow({
 }) {
   return (
     <tr
-      className="bg-gradient-to-r from-blue-50 to-indigo-50 font-bold dark:from-blue-950/40 dark:to-indigo-950/40 [&_td]:border-t-2 [&_td]:border-t-blue-400 [&_td]:border-b-0"
+      className="bg-gradient-to-r from-tint-blue to-tint-indigo font-bold [&_td]:border-t-2 [&_td]:border-t-focus [&_td]:border-b-0"
       data-testid="roster-day-totals"
     >
-      <td className="px-3 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">-</td>
-      <td className="sticky left-0 z-10 border-r border-r-gray-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-3 py-3 text-sm font-bold whitespace-nowrap text-blue-900 dark:border-gray-700 dark:from-blue-950/50 dark:to-indigo-950/50 dark:text-blue-100">
+      <td className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
+      <td className="sticky left-0 z-10 border-r border-line-card bg-gradient-to-r from-tint-blue to-tint-indigo px-3 py-3 text-sm font-bold whitespace-nowrap text-title-blue">
         Starters<span className="hidden sm:inline"> ({startersDayLabel(day)})</span>
       </td>
-      <td className="px-3 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">
+      <td className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">
         {totals.games} {totals.games === 1 ? 'game' : 'games'}
       </td>
-      <td className="px-3 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">-</td>
-      <td className="px-3 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">-</td>
+      <td className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
+      <td className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
       {/* Today's table has Status and Matchup columns too. */}
       {day.is_today && [0, 1].map(i => (
-        <td key={`today-${i}`} className="px-3 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">-</td>
+        <td key={`today-${i}`} className="px-3 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
       ))}
       {showStatColumns &&
         (totals.games
           ? [
               totals.minutes,
-              <>{pct(totals.fgm, totals.fga)}<span className="ml-1.5 text-xs font-normal text-blue-700 dark:text-blue-300">{totals.fgm}/{totals.fga}</span></>,
-              <>{pct(totals.ftm, totals.fta)}<span className="ml-1.5 text-xs font-normal text-blue-700 dark:text-blue-300">{totals.ftm}/{totals.fta}</span></>,
+              <>{pct(totals.fgm, totals.fga)}<span className="ml-1.5 text-xs font-normal text-link-strong">{totals.fgm}/{totals.fga}</span></>,
+              <>{pct(totals.ftm, totals.fta)}<span className="ml-1.5 text-xs font-normal text-link-strong">{totals.ftm}/{totals.fta}</span></>,
               totals.three_pm,
               totals.reb,
               totals.ast,
@@ -347,7 +348,7 @@ function RosterDayDesktopStartersTotalsRow({
             ]
           : Array(9).fill('—')
         ).map((value, i) => (
-          <td key={i} className="px-3 py-3 whitespace-nowrap text-sm text-right text-blue-900 dark:text-blue-100">
+          <td key={i} className="px-3 py-3 whitespace-nowrap text-sm text-right text-title-blue">
             {value}
           </td>
         ))}
@@ -357,20 +358,20 @@ function RosterDayDesktopStartersTotalsRow({
 
 function RosterDayMobileStartersTotals({ day, totals }: { day: RosterDay; totals: StarterTotals }) {
   const hasGames = totals.games > 0
-  const label = 'block text-[8px] uppercase text-blue-800/80 dark:text-blue-300/90'
-  const val = 'font-bold tabular-nums text-blue-950 dark:text-blue-100'
-  const sub = 'block text-[9px] tabular-nums text-blue-800/70 dark:text-blue-300/80'
+  const label = 'block text-5xs uppercase text-on-chip-blue/80'
+  const val = 'font-bold tabular-nums text-ink'
+  const sub = 'block text-4xs tabular-nums text-on-chip-blue/70'
   return (
     <div
-      className="rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-3 dark:border-blue-900/60 dark:from-blue-950/40 dark:to-indigo-950/40"
+      className="rounded-xl border border-line-blue bg-gradient-to-r from-tint-blue to-tint-indigo p-3"
       data-testid="roster-day-mobile-totals"
     >
-      <p className="text-[11px] font-bold text-blue-900 dark:text-blue-100">
+      <p className="text-2xs font-bold text-title-blue">
         Starters ({startersDayLabel(day)}) · {totals.games} {totals.games === 1 ? 'game' : 'games'}
       </p>
       {hasGames ? (
         <>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-[10px] tabular-nums">
+          <div className="mt-2 grid grid-cols-3 gap-2 text-3xs tabular-nums">
             <div>
               <span className={label}>MIN</span>
               <span className={val}>{totals.minutes}</span>
@@ -416,7 +417,7 @@ function RosterDayMobileStartersTotals({ day, totals }: { day: RosterDay; totals
           </div>
         </>
       ) : (
-        <p className="mt-1 text-[11px] text-blue-800/80 dark:text-blue-300/80">No starter minutes this day</p>
+        <p className="mt-1 text-2xs text-on-chip-blue/80">No starter minutes this day</p>
       )}
     </div>
   )
@@ -457,8 +458,8 @@ function RosterDayMobilePlayerCard({
     <div
       className={`w-full rounded-xl border p-3 text-left transition-colors ${
         lit
-          ? 'border-blue-400 bg-blue-50/90 dark:border-blue-500 dark:bg-blue-950/30'
-          : 'border-gray-200 bg-white dark:border-gray-600 dark:bg-gray-800/80'
+          ? 'border-focus bg-selected'
+          : 'border-line bg-surface'
       }`}
     >
       <div className="flex items-start gap-2">
@@ -467,22 +468,22 @@ function RosterDayMobilePlayerCard({
         </div>
         <PlayerHeadshot playerId={player.player_id} />
         <div className="min-w-0 flex-1">
-          <div className={`font-medium leading-snug text-gray-900 dark:text-gray-100 ${nameCellWrapClass(player.player_name)}`}>
+          <div className={`font-medium leading-snug text-ink ${nameCellWrapClass(player.player_name)}`}>
             <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
           </div>
           {(player.added || player.dropped) && (
-            <span className="mt-1 inline-flex overflow-hidden rounded text-[10px] font-semibold ring-1 ring-inset ring-gray-200 dark:ring-gray-600">
+            <span className="mt-1 inline-flex overflow-hidden rounded text-3xs font-semibold ring-1 ring-inset ring-line">
               {player.added && (
-                <span className="bg-blue-500/10 px-1.5 py-0.5 text-blue-700 dark:bg-sky-400/15 dark:text-sky-300">Added</span>
+                <span className={`px-1.5 py-0.5 ${MOVE_CHIP.added}`}>Added</span>
               )}
               {player.dropped && (
-                <span className={`bg-red-500/10 px-1.5 py-0.5 text-red-700 dark:bg-red-400/15 ${player.added ? 'border-l border-gray-200 dark:border-gray-600' : ''}`}>
+                <span className={`px-1.5 py-0.5 ${MOVE_CHIP.dropped} ${player.added ? 'border-l border-line' : ''}`}>
                   Dropped
                 </span>
               )}
             </span>
           )}
-          <p className="mt-1 min-w-0 break-words text-[11px] leading-snug text-gray-500 dark:text-gray-400">
+          <p className="mt-1 min-w-0 break-words text-2xs leading-snug text-muted">
             {metaLine}
             {player.game && <GameTag game={player.game} noSpoilers={noSpoilers} className="ml-1.5" />}
           </p>
@@ -502,56 +503,56 @@ function RosterDayMobilePlayerCard({
             </div>
           )}
           {showMobileStatsBlock && (
-            <div className="mt-2 border-t border-gray-100 pt-2 dark:border-gray-700">
+            <div className="mt-2 border-t border-line-soft pt-2">
               {hasLine(player) && s ? (
                 <>
-                  <div className="grid grid-cols-3 gap-2 text-[10px] tabular-nums">
+                  <div className="grid grid-cols-3 gap-2 text-3xs tabular-nums">
                     <div>
-                      <span className="block text-[8px] uppercase text-gray-400">MIN</span>
-                      <span className={`font-semibold ${bench ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>{s.minutes}</span>
+                      <span className="block text-5xs uppercase text-faint">MIN</span>
+                      <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{s.minutes}</span>
                     </div>
                     <div>
-                      <span className="block text-[8px] uppercase text-gray-400">FG%</span>
-                      <span className={`font-semibold ${bench ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>{pct(s.fgm, s.fga)}</span>
-                      <span className={`block text-[9px] ${bench ? 'text-gray-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                      <span className="block text-5xs uppercase text-faint">FG%</span>
+                      <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{pct(s.fgm, s.fga)}</span>
+                      <span className={`block text-4xs ${bench ? 'text-faint' : 'text-muted'}`}>
                         {s.fgm}/{s.fga}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[8px] uppercase text-gray-400">FT%</span>
-                      <span className={`font-semibold ${bench ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>{pct(s.ftm, s.fta)}</span>
-                      <span className={`block text-[9px] ${bench ? 'text-gray-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                      <span className="block text-5xs uppercase text-faint">FT%</span>
+                      <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{pct(s.ftm, s.fta)}</span>
+                      <span className={`block text-4xs ${bench ? 'text-faint' : 'text-muted'}`}>
                         {s.ftm}/{s.fta}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[8px] uppercase text-gray-400">3PM</span>
-                      <span className={`font-semibold ${bench ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>{s.three_pm}</span>
+                      <span className="block text-5xs uppercase text-faint">3PM</span>
+                      <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{s.three_pm}</span>
                     </div>
                     <div>
-                      <span className="block text-[8px] uppercase text-gray-400">REB</span>
-                      <span className={`font-semibold ${bench ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>{s.reb}</span>
+                      <span className="block text-5xs uppercase text-faint">REB</span>
+                      <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{s.reb}</span>
                     </div>
                     <div>
-                      <span className="block text-[8px] uppercase text-gray-400">AST</span>
-                      <span className={`font-semibold ${bench ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>{s.ast}</span>
+                      <span className="block text-5xs uppercase text-faint">AST</span>
+                      <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{s.ast}</span>
                     </div>
                     <div>
-                      <span className="block text-[8px] uppercase text-gray-400">STL</span>
-                      <span className={`font-semibold ${bench ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>{s.stl}</span>
+                      <span className="block text-5xs uppercase text-faint">STL</span>
+                      <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{s.stl}</span>
                     </div>
                     <div>
-                      <span className="block text-[8px] uppercase text-gray-400">BLK</span>
-                      <span className={`font-semibold ${bench ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>{s.blk}</span>
+                      <span className="block text-5xs uppercase text-faint">BLK</span>
+                      <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{s.blk}</span>
                     </div>
                     <div>
-                      <span className="block text-[8px] uppercase text-gray-400">PTS</span>
-                      <span className={`font-semibold ${bench ? 'text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>{s.pts}</span>
+                      <span className="block text-5xs uppercase text-faint">PTS</span>
+                      <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{s.pts}</span>
                     </div>
                   </div>
                 </>
               ) : (
-                <p className="text-[11px] text-gray-400">
+                <p className="text-2xs text-faint">
                   {player.status === 'dnp' ? 'Did not play' : day.is_today && !player.opponent ? NO_GAME_TODAY : '—'}
                 </p>
               )}
@@ -560,7 +561,7 @@ function RosterDayMobilePlayerCard({
         </div>
       </div>
       {day.is_today && isExpanded && matchup && (
-        <div className="mq-card-expand-bleed -mx-3 mt-2 w-[calc(100%+1.5rem)] border-t border-gray-200 pt-2 dark:border-gray-600">
+        <div className="mq-card-expand-bleed -mx-3 mt-2 w-[calc(100%+1.5rem)] border-t border-line pt-2">
           <MatchupExpandPanel matchup={matchup} integerProjectionToggle layout="card" />
         </div>
       )}
@@ -629,30 +630,30 @@ export function RosterDayContent({
   const renderDesktopPlayerRow = (player: (typeof players)[number]) => {
     const bench = isBench(player.lineup_slot)
     const lit = activeHighlight === player.player_id
-    const tone = hasLine(player) && !bench ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-500'
+    const tone = hasLine(player) && !bench ? 'text-ink' : 'text-faint'
     const onCourt = !noSpoilers && player.status === 'live' && !bench && (player.stats?.minutes ?? 0) > 0
     const matchup = rosterDayMatchup(day, player, matchups)
     const isExpanded = expandedMatchupNames.has(player.player_name)
-    const stickyBg = lit ? 'bg-blue-50 dark:bg-blue-950/30' : onCourt ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'bg-white dark:bg-gray-800'
+    const stickyBg = lit ? 'bg-tint-blue' : onCourt ? 'bg-tint-emerald' : 'bg-surface'
     const cells = showStatColumns ? statCells(player) : []
     return (
       <Fragment key={player.player_id}>
-        <tr className={lit ? 'bg-blue-50 dark:bg-blue-950/20' : onCourt ? 'bg-emerald-50 dark:bg-emerald-950/20' : 'hover:bg-gray-50 dark:hover:bg-gray-700/30'} data-testid="roster-day-row" data-on-court={onCourt || undefined}>
-          <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-400 dark:text-gray-500">
+        <tr className={lit ? 'bg-tint-blue' : onCourt ? 'bg-tint-emerald' : 'hover:bg-sunken'} data-testid="roster-day-row" data-on-court={onCourt || undefined}>
+          <td className="px-3 py-3 whitespace-nowrap text-sm text-faint">
             <SlotPill slot={player.lineup_slot} activeTitle="Lineup slot at lock" />
           </td>
-          <td className={`px-3 py-3 ${nameCellWrapClass(player.player_name)} text-sm font-medium text-gray-900 sticky left-0 z-10 border-r border-r-gray-200 dark:border-gray-700 ${stickyBg}`}>
+          <td className={`px-3 py-3 ${nameCellWrapClass(player.player_name)} text-sm font-medium text-ink sticky left-0 z-10 border-r border-line-card ${stickyBg}`}>
             <span className="inline-flex items-center gap-2 align-middle">
               <PlayerHeadshot playerId={player.player_id} />
               <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
             </span>
             {(player.added || player.dropped) && (
-              <span className="mt-1 flex w-fit overflow-hidden rounded text-xs font-medium whitespace-nowrap ring-1 ring-inset ring-gray-200 sm:mt-0 sm:ml-1.5 sm:inline-flex sm:align-middle dark:ring-gray-600">
+              <span className="mt-1 flex w-fit overflow-hidden rounded text-xs font-medium whitespace-nowrap ring-1 ring-inset ring-line sm:mt-0 sm:ml-1.5 sm:inline-flex sm:align-middle">
                 {player.added && (
-                  <span className="bg-blue-500/10 px-1.5 py-0.5 text-blue-700 dark:bg-sky-400/15 dark:text-sky-300" title="First day on this roster">Added</span>
+                  <span className={`px-1.5 py-0.5 ${MOVE_CHIP.added}`} title="First day on this roster">Added</span>
                 )}
                 {player.dropped && (
-                  <span className={`bg-red-500/10 px-1.5 py-0.5 text-red-700 dark:bg-red-400/15 ${player.added ? 'border-l border-gray-200 dark:border-gray-600' : ''}`} title="Last day on this roster">Dropped</span>
+                  <span className={`px-1.5 py-0.5 ${MOVE_CHIP.dropped} ${player.added ? 'border-l border-line' : ''}`} title="Last day on this roster">Dropped</span>
                 )}
               </span>
             )}
@@ -672,16 +673,16 @@ export function RosterDayContent({
               />
             </td>
           )}
-          <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{player.positions.join(', ')}</td>
-          <td className="px-3 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{player.pro_team}</td>
-          <td className={`px-3 py-3 whitespace-nowrap text-sm ${bench ? 'text-gray-400 dark:text-gray-500' : 'text-gray-900 dark:text-gray-100'}`}>
+          <td className="px-3 py-3 whitespace-nowrap text-sm text-muted">{player.positions.join(', ')}</td>
+          <td className="px-3 py-3 whitespace-nowrap text-sm text-muted">{player.pro_team}</td>
+          <td className={`px-3 py-3 whitespace-nowrap text-sm ${bench ? 'text-faint' : 'text-ink'}`}>
             {player.opponent ? (
               <span className="inline-flex items-center gap-1.5">
                 <span className="mq-opp">vs {player.opponent}</span>
                 <GameTag game={player.game} noSpoilers={noSpoilers} />
               </span>
             ) : day.is_today ? (
-              <span className="mq-no-game text-gray-500 dark:text-gray-400">{NO_GAME_TODAY}</span>
+              <span className="mq-no-game text-muted">{NO_GAME_TODAY}</span>
             ) : (
               <span className="mq-no-game">—</span>
             )}
@@ -705,7 +706,7 @@ export function RosterDayContent({
     <>
       <MovesStrip day={day} highlight={activeHighlight} onPick={pick} />
       {players.length === 0 ? (
-        <div className="py-12 text-center text-gray-400 text-sm">
+        <div className="py-12 text-center text-faint text-sm">
           {onlyPlayed && day && !day.is_today && day.players.length > 0
             ? 'No players logged a game this day.'
             : 'No roster for this day.'}
@@ -715,7 +716,7 @@ export function RosterDayContent({
         <div className="space-y-4 sm:hidden">
           {mobileGroups.starters.length > 0 && (
             <div>
-              <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Lineup</h3>
+              <h3 className="mb-2 text-2xs font-bold uppercase tracking-wider text-muted">Lineup</h3>
               <ul className="space-y-2">
                 {mobileGroups.starters.map(player => {
                   const lit = activeHighlight === player.player_id
@@ -743,7 +744,7 @@ export function RosterDayContent({
           {showStatColumns && <RosterDayMobileStartersTotals day={day} totals={totals} />}
           {mobileGroups.bench.length > 0 && (
             <div>
-              <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Bench · IR</h3>
+              <h3 className="mb-2 text-2xs font-bold uppercase tracking-wider text-muted">Bench · IR</h3>
               <ul className="space-y-2">
                 {mobileGroups.bench.map(player => {
                   const lit = activeHighlight === player.player_id
@@ -770,11 +771,11 @@ export function RosterDayContent({
           )}
         </div>
         <div className="mr-tm-daily hidden sm:block mq-scroll-container">
-          <table className="min-w-full border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-gray-200 [&_td]:border-gray-200" data-testid="roster-day-table">
-            <thead className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900">
+          <table className="min-w-full border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-line-card [&_td]:border-line-card" data-testid="roster-day-table">
+            <thead className="sticky top-0 z-20 bg-sunken">
               <tr>
                 <th className={`${TH} text-left`}>Slot</th>
-                <th className={`${TH} sticky left-0 z-10 border-r border-r-gray-200 bg-gray-50 text-left dark:border-gray-700 dark:bg-gray-900`}>
+                <th className={`${TH} sticky left-0 z-10 border-r border-line-card bg-sunken text-left`}>
                   Player
                 </th>
                 {day.is_today && (
@@ -796,7 +797,7 @@ export function RosterDayContent({
                   ))}
               </tr>
             </thead>
-            <tbody className="bg-white dark:bg-gray-800">
+            <tbody className="bg-surface">
               {mobileGroups.starters.map(renderDesktopPlayerRow)}
               {showStatColumns && (
                 <RosterDayDesktopStartersTotalsRow day={day} totals={totals} showStatColumns={showStatColumns} />

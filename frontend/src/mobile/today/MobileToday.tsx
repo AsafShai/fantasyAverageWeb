@@ -12,12 +12,12 @@ import ErrorMessage from '../../components/ErrorMessage'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { averagesNote } from '../../utils/live'
 import { changedTile, leagueAveragesSubtitle, topTeamsMeta } from '../../utils/liveTonight'
-import { LiveBadgeMobile } from '../ui/LiveBadgeMobile'
+import { LiveBadgeMobile } from '../../ui/LiveBadgeMobile'
 import { MyTeamMark } from '../../components/MyTeamMark'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { FF_LEAGUE_ACTIVITY } from '../../config/featureFlags'
-import { Card } from '../ui/Card'
+import { PhoneCard } from '../../ui/PhoneCard'
 import { RankMoversCard } from './RankMoversCard'
 import { RosterHealthCard } from './RosterHealthCard'
 import { LatestMovesCard } from './LatestMovesCard'
@@ -154,7 +154,7 @@ function LeagueAveragesCard({ summary }: { summary: LeagueSummary }) {
     { label: 'Teams', value: String(summary.total_teams) },
   ]
   return (
-    <Card
+    <PhoneCard
       title="League averages"
       action={
         <Link to={STANDINGS_VALUES} className="mr-link">
@@ -174,7 +174,7 @@ function LeagueAveragesCard({ summary }: { summary: LeagueSummary }) {
       <Link to={STANDINGS_VALUES} className="mr-btn">
         Compare teams in Standings
       </Link>
-    </Card>
+    </PhoneCard>
   )
 }
 
@@ -227,9 +227,9 @@ export default function MobileToday() {
       <TopTeamsCard teams={topTeams} />
 
       {hubLoading ? (
-        <Card>
+        <PhoneCard>
           <p className="mr-meta">Loading movers and roster health…</p>
-        </Card>
+        </PhoneCard>
       ) : (
         <>
           <RankMoversCard movers={hub?.movers ?? []} tonightMovers={hub?.tonight_movers} live={hub?.live} />

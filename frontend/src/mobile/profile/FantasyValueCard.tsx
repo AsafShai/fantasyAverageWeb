@@ -2,7 +2,7 @@ import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { Link } from 'react-router'
 import InfoTip from '../../components/InfoTip'
 import { CATEGORY_LABELS, type PlayerRankSummary, type RankingCategory } from '../../utils/playerRankings'
-import { Card } from '../ui'
+import { PhoneCard } from '../../ui'
 
 // Bars saturate at ±Z_CAP so one outlier category doesn't flatten the rest (same as desktop).
 const Z_CAP = 2.5
@@ -40,16 +40,16 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
   )
   if (loading) {
     return (
-      <Card title={`Fantasy Value · ${periodLabel}`} action={head} fold={{ open, onToggle: toggle }}>
+      <PhoneCard title={`Fantasy Value · ${periodLabel}`} action={head} fold={{ open, onToggle: toggle }}>
         <div className="mr-pp-skel" data-testid="fantasy-value-skeleton" aria-hidden="true" />
-      </Card>
+      </PhoneCard>
     )
   }
 
   const realPositions = positions.filter((p) => p && p !== 'Unknown')
 
   return (
-    <Card title={`Fantasy Value · ${periodLabel}`} action={head} aria-label="Fantasy Value" fold={{ open, onToggle: toggle }}>
+    <PhoneCard title={`Fantasy Value · ${periodLabel}`} action={head} aria-label="Fantasy Value" fold={{ open, onToggle: toggle }}>
       <div className="mr-pp-tiles mr-c2">
         <div className="mr-pp-tile">
           <span className="mr-pp-tl">Overall rank</span>
@@ -137,6 +137,6 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
       ) : (
         <p className="mr-meta">No stats in this time frame, so there's no rank or z-score for this player.</p>
       )}
-    </Card>
+    </PhoneCard>
   )
 }

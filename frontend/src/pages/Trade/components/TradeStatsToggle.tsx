@@ -1,4 +1,5 @@
 import React from 'react';
+import { Toggle, Tray } from '../../../ui'
 
 interface TradeStatsToggleProps {
   viewMode: 'totals' | 'averages';
@@ -8,28 +9,24 @@ interface TradeStatsToggleProps {
 export const TradeStatsToggle: React.FC<TradeStatsToggleProps> = ({ viewMode, onToggle }) => {
   return (
     <div className="flex items-center justify-center mb-3">
-      <div className="bg-gray-100 p-1 rounded-lg flex">
-        <button
+      <Tray className="flex">
+        <Toggle
+          on={viewMode === 'totals'}
+          look="tray"
           onClick={() => onToggle('totals')}
-          className={`px-3 py-1 rounded-md text-xs font-medium transition-all duration-200 ${
-            viewMode === 'totals'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-600 hover:text-gray-800'
-          }`}
+          className={`px-3 py-1 text-xs font-medium ${viewMode === 'totals' ? 'text-accent' : 'text-ink-4'}`}
         >
           📊 Total Stats
-        </button>
-        <button
+        </Toggle>
+        <Toggle
+          on={viewMode === 'averages'}
+          look="tray"
           onClick={() => onToggle('averages')}
-          className={`px-3 py-1 rounded-md text-xs font-medium transition-all duration-200 ${
-            viewMode === 'averages'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-600 hover:text-gray-800'
-          }`}
+          className={`px-3 py-1 text-xs font-medium ${viewMode === 'averages' ? 'text-accent' : 'text-ink-4'}`}
         >
           📈 Per Game Averages
-        </button>
-      </div>
+        </Toggle>
+      </Tray>
     </div>
   );
 };

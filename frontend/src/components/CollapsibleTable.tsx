@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Button } from '../ui'
 
 interface CollapsibleTableProps {
   title: string;
@@ -16,28 +17,28 @@ export const CollapsibleTable: React.FC<CollapsibleTableProps> = ({
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
 
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden">
-      <button
+    <div className="border border-line rounded-lg overflow-hidden">
+      <Button variant="ghost" size="bare"
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors flex items-center justify-between text-left"
+        className="w-full rounded-none px-4 py-3 bg-sunken hover:bg-sunken-2 flex items-center justify-between text-left"
       >
         <div>
-          <h3 className="font-medium text-gray-900">{title}</h3>
+          <h3 className="font-medium text-ink">{title}</h3>
           {!isExpanded && collapsedLabel && (
-            <p className="text-sm text-gray-600 mt-1">{collapsedLabel}</p>
+            <p className="text-sm text-ink-4 mt-1">{collapsedLabel}</p>
           )}
         </div>
         <span
-          className={`transform transition-transform duration-200 text-gray-500 ${
+          className={`transform transition-transform duration-200 text-muted ${
             isExpanded ? 'rotate-180' : ''
           }`}
         >
           ▼
         </span>
-      </button>
+      </Button>
       
       {isExpanded && (
-        <div className="bg-white">
+        <div className="bg-surface">
           {children}
         </div>
       )}

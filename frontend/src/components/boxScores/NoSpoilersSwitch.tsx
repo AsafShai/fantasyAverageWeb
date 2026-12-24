@@ -1,3 +1,5 @@
+import { Toggle } from '../../ui'
+
 function EyeOffIcon() {
   return (
     <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -11,38 +13,29 @@ function EyeOffIcon() {
 
 /** Full box / No spoilers. Box Scores and the team page's Daily roster share the setting (boxScores.noSpoilers). */
 export default function NoSpoilersSwitch({ on, onChange }: { on: boolean; onChange: (next: boolean) => void }) {
-  const idle = 'rounded-full px-3 py-1.5 text-sm font-semibold text-gray-500 transition-colors hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:text-gray-400 dark:hover:text-gray-100'
   return (
     <div
       role="group"
       aria-label="Spoiler visibility"
       className={`inline-flex w-fit max-w-full self-center rounded-full p-1 ring-1 transition-colors sm:self-auto ${
         on
-          ? 'bg-indigo-50 ring-indigo-200 dark:bg-indigo-950/70 dark:ring-indigo-500/40'
-          : 'bg-gray-100 ring-gray-200 dark:bg-gray-800/80 dark:ring-gray-700'
+          ? 'bg-tint-indigo ring-line-indigo'
+          : 'bg-sunken-2 ring-line-card'
       }`}
     >
-      <button
-        type="button"
-        aria-pressed={!on}
+      <Toggle look="tray" on={!on}
         onClick={() => onChange(false)}
-        className={!on
-          ? 'rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-gray-900 shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:bg-gray-700 dark:text-white'
-          : idle}
+        className="rounded-full px-3 py-1.5 text-sm font-semibold transition-colors"
       >
         Full box
-      </button>
-      <button
-        type="button"
-        aria-pressed={on}
+      </Toggle>
+      <Toggle look="tray" on={on}
         onClick={() => onChange(true)}
-        className={on
-          ? 'inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300'
-          : `inline-flex items-center gap-1.5 ${idle}`}
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${on ? 'bg-alt text-white' : ''}`}
       >
         <EyeOffIcon />
         No spoilers
-      </button>
+      </Toggle>
     </div>
   )
 }

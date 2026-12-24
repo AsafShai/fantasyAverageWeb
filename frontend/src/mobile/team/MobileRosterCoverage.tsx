@@ -5,7 +5,7 @@ import { SCHEDULE_HORIZONS, type ScheduleHorizon } from '../../components/Player
 import { coverageBarPlayingSplit, rosterDayCoverage, teamsPlayingOnDate } from '../../utils/rosterCoverage'
 import { firstScheduleDay, formatSlateDate, opponentsByTeamDate } from '../../utils/slateWindow'
 import { getErrorMessage } from '../../utils/errorMessage'
-import { Card, Segmented } from '../ui'
+import { PhoneCard, Segmented } from '../../ui'
 
 const HORIZON_OPTIONS = SCHEDULE_HORIZONS.map((h) => ({ value: String(h) as `${ScheduleHorizon}`, label: `${h} days` }))
 
@@ -51,7 +51,7 @@ export default function MobileRosterCoverage({
   const active = visible.some((d) => d.date === selectedDate) ? selectedDate : visible[0]?.date
 
   return (
-    <Card title="Roster coverage">
+    <PhoneCard title="Roster coverage">
       <span className="mr-meta">
         Blue bar = players with a game; orange at the bottom = players on B2B.
       </span>
@@ -126,6 +126,6 @@ export default function MobileRosterCoverage({
         </span>
         <span><i className="mr-cov-bar" style={{ width: 11, height: 11, margin: 0 }} />Slate label = total NBA games</span>
       </div>
-    </Card>
+    </PhoneCard>
   )
 }

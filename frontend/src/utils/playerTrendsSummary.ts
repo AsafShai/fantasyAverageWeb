@@ -1,6 +1,6 @@
 import type { CountingCategory, CustomDateRange, GameLogEntry, GameLogResponse, RegressionStat, TimePeriod } from '../types/api'
 import { daysBetween } from './dateRange'
-import { CATEGORY_FIELD, isCountingCategory } from './categoryTrends'
+import { CATEGORY_FIELD, isCountingCategory, isGoodChange } from './categoryTrends'
 
 export type CardMode = 'minutes' | 'usage' | RegressionStat | CountingCategory
 
@@ -116,4 +116,10 @@ export function trendWindowFor(
     if (days >= MIN_CUSTOM_WINDOW_DAYS && days <= MAX_CUSTOM_WINDOW_DAYS) return { days, fallback: null }
   }
   return { days: DEFAULT_TREND_WINDOW_DAYS, fallback: period === 'custom' ? 'custom' : 'season' }
+}
+
+/** Colour of a tile's change; under 0.05 it does not count as one. */
+export function trendChange(delta: number | null, mode: CardMode, reverse: ReadonlySet<string>): 'none' | 'good' | 'bad' {
+  if (delta === null || Math.abs(delta) < 0.05) return 'none'
+  return (isCountingCategory(mode) ? isGoodChange(delta, mode, reverse) : delta >= 0) ? 'good' : 'bad'
 }

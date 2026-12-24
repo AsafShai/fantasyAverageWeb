@@ -3,9 +3,8 @@ import type { CustomDateRange, Player, Team, TimePeriod } from '../../../types/a
 import type { TradeMode } from '../../../hooks/useTradeState';
 import { enumParam, useUrlState, type UrlSchema } from '../../../hooks/useUrlState';
 import { ensureMobileFonts } from '../../../mobile/fonts';
-import { Segmented } from '../../../mobile/ui';
+import { Segmented, PeriodChips } from '../../../ui';
 import type { PlayerValueLookup, TradeRankingContext } from '../utils/playerValues';
-import { PeriodChips } from './PeriodChips';
 import { FreeAgentSideCard, TeamSideCard } from './TradeSideCard';
 import { TradeComparisonCard } from './TradeComparisonCard';
 import { AddTeamControl } from '../components/AddTeamControl';
@@ -113,6 +112,53 @@ export function TradeMobile(props: TradeMobileProps) {
   const countB = isTeam ? props.selectedB.length : props.selectedFreeAgents.length;
   const withCount = (label: string, n: number) => (n > 0 ? `${label} (${n})` : label);
 
+  const sideA = (
+    <TeamSideCard
+      sideId="A"
+      title={isTeam ? 'Team A' : 'Your Team'}
+      teams={props.teams}
+      selectedTeam={props.teamA}
+      onTeamChange={props.onTeamAChange}
+      players={props.teamAPlayers}
+      pendingKeys={props.teamAPendingKeys}
+      selectedPlayers={props.selectedA}
+      onPlayerSelect={props.onPlayerASelect}
+      onPlayerRemove={props.onPlayerARemove}
+      isLoadingTeams={props.isLoadingTeams}
+      isLoadingPlayers={props.isFetchingTeamA}
+      teamsError={props.teamsError}
+      playersError={props.teamAError}
+      viewMode={viewMode}
+      playerValue={playerValue}
+      categoryRanks={props.teamARanks}
+      periodLabel={props.periodLabel}
+      sendToTeams={multi && props.teamA ? props.sendToFor?.(props.teamA.team_id) : undefined}
+    />
+  )
+  const sideB = (
+    <TeamSideCard
+      sideId="B"
+      title="Team B"
+      teams={props.teams}
+      selectedTeam={props.teamB}
+      onTeamChange={props.onTeamBChange}
+      players={props.teamBPlayers}
+      pendingKeys={props.teamBPendingKeys}
+      selectedPlayers={props.selectedB}
+      onPlayerSelect={props.onPlayerBSelect}
+      onPlayerRemove={props.onPlayerBRemove}
+      isLoadingTeams={props.isLoadingTeams}
+      isLoadingPlayers={props.isFetchingTeamB}
+      teamsError={props.teamsError}
+      playersError={props.teamBError}
+      viewMode={viewMode}
+      playerValue={playerValue}
+      categoryRanks={props.teamBRanks}
+      periodLabel={props.periodLabel}
+      sendToTeams={multi && props.teamB ? props.sendToFor?.(props.teamB.team_id) : undefined}
+    />
+  )
+
   return (
     <div className="mr-root mr-trade">
       <div className="mr-trade-title">
@@ -151,48 +197,8 @@ export function TradeMobile(props: TradeMobileProps) {
 
       {multi ? (
         <>
-          <TeamSideCard
-            sideId="A"
-            title="Team A"
-            teams={props.teams}
-            selectedTeam={props.teamA}
-            onTeamChange={props.onTeamAChange}
-            players={props.teamAPlayers}
-            pendingKeys={props.teamAPendingKeys}
-            selectedPlayers={props.selectedA}
-            onPlayerSelect={props.onPlayerASelect}
-            onPlayerRemove={props.onPlayerARemove}
-            isLoadingTeams={props.isLoadingTeams}
-            isLoadingPlayers={props.isFetchingTeamA}
-            teamsError={props.teamsError}
-            playersError={props.teamAError}
-            viewMode={viewMode}
-            playerValue={playerValue}
-            categoryRanks={props.teamARanks}
-            periodLabel={props.periodLabel}
-            sendToTeams={props.teamA ? props.sendToFor?.(props.teamA.team_id) : []}
-          />
-          <TeamSideCard
-            sideId="B"
-            title="Team B"
-            teams={props.teams}
-            selectedTeam={props.teamB}
-            onTeamChange={props.onTeamBChange}
-            players={props.teamBPlayers}
-            pendingKeys={props.teamBPendingKeys}
-            selectedPlayers={props.selectedB}
-            onPlayerSelect={props.onPlayerBSelect}
-            onPlayerRemove={props.onPlayerBRemove}
-            isLoadingTeams={props.isLoadingTeams}
-            isLoadingPlayers={props.isFetchingTeamB}
-            teamsError={props.teamsError}
-            playersError={props.teamBError}
-            viewMode={viewMode}
-            playerValue={playerValue}
-            categoryRanks={props.teamBRanks}
-            periodLabel={props.periodLabel}
-            sendToTeams={props.teamB ? props.sendToFor?.(props.teamB.team_id) : []}
-          />
+          {sideA}
+          {sideB}
           {props.extraTeams?.map((team, index) => (
             <ExtraTeamColumn
               key={team.team_id}
@@ -216,49 +222,7 @@ export function TradeMobile(props: TradeMobileProps) {
             />
           ))}
         </>
-      ) : side === 'A' ? (
-        <TeamSideCard
-          sideId="A"
-          title={isTeam ? 'Team A' : 'Your Team'}
-          teams={props.teams}
-          selectedTeam={props.teamA}
-          onTeamChange={props.onTeamAChange}
-          players={props.teamAPlayers}
-          pendingKeys={props.teamAPendingKeys}
-          selectedPlayers={props.selectedA}
-          onPlayerSelect={props.onPlayerASelect}
-          onPlayerRemove={props.onPlayerARemove}
-          isLoadingTeams={props.isLoadingTeams}
-          isLoadingPlayers={props.isFetchingTeamA}
-          teamsError={props.teamsError}
-          playersError={props.teamAError}
-          viewMode={viewMode}
-          playerValue={playerValue}
-          categoryRanks={props.teamARanks}
-          periodLabel={props.periodLabel}
-        />
-      ) : isTeam ? (
-        <TeamSideCard
-          sideId="B"
-          title="Team B"
-          teams={props.teams}
-          selectedTeam={props.teamB}
-          onTeamChange={props.onTeamBChange}
-          players={props.teamBPlayers}
-          pendingKeys={props.teamBPendingKeys}
-          selectedPlayers={props.selectedB}
-          onPlayerSelect={props.onPlayerBSelect}
-          onPlayerRemove={props.onPlayerBRemove}
-          isLoadingTeams={props.isLoadingTeams}
-          isLoadingPlayers={props.isFetchingTeamB}
-          teamsError={props.teamsError}
-          playersError={props.teamBError}
-          viewMode={viewMode}
-          playerValue={playerValue}
-          categoryRanks={props.teamBRanks}
-          periodLabel={props.periodLabel}
-        />
-      ) : (
+      ) : side === 'A' ? sideA : isTeam ? sideB : (
         <FreeAgentSideCard
           players={props.freeAgents}
           selectedPlayers={props.selectedFreeAgents}
@@ -274,12 +238,14 @@ export function TradeMobile(props: TradeMobileProps) {
       {/* The period sits with the results it changes, so trying another one needs no scroll back to the top. */}
       <section className="mr-trade-period-bar" aria-label="Stats period">
         <h2 className="mr-trade-h3">Stats period · {props.periodLabel}</h2>
-        <PeriodChips
-          value={props.timePeriod}
-          onChange={props.setTimePeriod}
-          customRange={props.customRange}
-          onCustomRangeChange={props.setCustomRange}
-        />
+        <div className="mr-trade-period">
+          <PeriodChips
+            value={props.timePeriod}
+            onChange={props.setTimePeriod}
+            customRange={props.customRange}
+            onCustomRangeChange={props.setCustomRange}
+          />
+        </div>
       </section>
 
       {selectedBoard}

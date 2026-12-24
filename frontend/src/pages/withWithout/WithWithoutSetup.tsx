@@ -5,6 +5,7 @@ import { normalizePlayerName } from '../../utils/playerName'
 import { MAX_PICKS } from '../../utils/withWithout'
 import { Icon, Portrait, Segmented, TeamMark } from './primitives'
 import type { PickOption, WithWithoutState } from './useWithWithout'
+import { useClickAway } from '../../ui'
 
 function PickerSearch({ label, placeholder, clearLabel, value, onChange, inputRef, controls }: {
   label: string
@@ -50,15 +51,10 @@ function TeamPicker({ s }: { s: WithWithoutState }) {
   ].map(group => ({ ...group, teams: group.teams.filter(team => !q || `${team.name} ${team.abbr}`.toLowerCase().includes(q)) }))
     .filter(group => group.teams.length)
 
+  useClickAway(root, () => setOpen(false), { open })
   useEffect(() => {
-    if (!open) return
     // Keep the keyboard closed when a phone user opens the list to browse.
-    if (window.matchMedia?.('(pointer: fine)').matches) search.current?.focus()
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    if (open && window.matchMedia?.('(pointer: fine)').matches) search.current?.focus()
   }, [open])
 
   const dismiss = () => {

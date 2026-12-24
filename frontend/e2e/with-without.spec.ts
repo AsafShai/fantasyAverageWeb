@@ -123,7 +123,7 @@ test('with/without supports a complete comparison on cards and in the scrollable
   await expect(andrew.locator('img')).toHaveAttribute('src', /headshots\/nba\/players\/full\/103\.png/)
   await expect(andrew.getByText('PG/SG · Free agent', { exact: true })).toBeVisible()
   await expect(andrew.getByText('+10.0', { exact: true })).toBeVisible()
-  await expect(andrew).toHaveCSS('background-color', mobile ? 'rgb(25, 37, 54)' : 'rgb(255, 255, 255)')
+  await expect(andrew).toHaveCSS('background-color', mobile ? 'rgb(31, 41, 55)' : 'rgb(255, 255, 255)')
   const statRows = await andrew.locator('.ww-player-stats > div').evaluateAll(cells => {
     const rows = new Map<number, number>()
     for (const cell of cells) {

@@ -1,67 +1,48 @@
 /* Trade comparison — live page + share card (artifact-aligned). */
 
-/* Side colours and row chrome, shared by the page and the share card. */
-.tc-shell,
-.tc-share-versus-wrap,
-.tc-multi-share {
-  --tc-a: #60a5fa;
-  --tc-b: #fbbf24;
-  --tc-lose: #94a3b8;
-  --tc-track: #1f2b3d;
-  --tc-tick: #6b7280;
-  --tc-line: #2b3646;
-  --tc-hover: rgba(255, 255, 255, 0.03);
-  --tc-break-bg: rgba(8, 15, 28, 0.72);
-  --tc-break-border: rgba(255, 255, 255, 0.06);
-}
-
-.tc-shell--light,
-.share-card:not(.share-card--dark) .tc-share-versus-wrap,
-.share-card:not(.share-card--dark) .tc-multi-share {
-  --tc-a: #2563eb;
-  --tc-b: #b45309;
-  --tc-lose: #64748b;
-  --tc-track: #e2e8f0;
-  --tc-tick: #94a3b8;
-  --tc-line: #e2e8f0;
-  --tc-hover: rgba(15, 23, 42, 0.03);
-  --tc-break-bg: #f1f5f9;
-  --tc-break-border: rgba(15, 23, 42, 0.06);
-}
-
+/* Side a, side b and the row chrome. Same names on the page and in the share image. */
 .tc-shell {
-  --tc-bg: #111827;
-  --tc-raised: #172131;
-  --tc-card: rgba(23, 33, 49, 0.95);
-  --tc-card-border: rgba(255, 255, 255, 0.08);
-  --tc-text: #f3f4f6;
-  --tc-muted: #9ca3af;
-  --tc-accent: #60a5fa;
-  --tc-good: #4ade80;
-  --tc-bad: #fca5a5;
-  --tc-head: linear-gradient(120deg, #1e3a8a 0%, #1e40af 55%, #4c1d95 100%);
+  --tc-a: var(--ui-link);
+  --tc-b: var(--ui-warning-strong);
+  --tc-lose: var(--ui-muted);
+  --tc-track: var(--ui-track);
+  --tc-tick: var(--ui-faint);
+  --tc-line: var(--ui-line-card);
+  --tc-hover: var(--ui-well);
+  --tc-break-bg: var(--ui-tray);
+  --tc-break-border: var(--ui-line-card);
+  --tc-raised: var(--ui-well-solid);
+  --tc-card: var(--ui-surface);
+  --tc-card-border: var(--ui-line-card);
+  --tc-text: var(--ui-ink);
+  --tc-muted: var(--ui-muted);
+  --tc-good: var(--ui-success-strong);
+  --tc-bad: var(--ui-danger-strong);
 
   overflow: hidden;
   border-radius: 16px;
   border: 1px solid var(--tc-line);
-  background: var(--tc-bg);
+  background: var(--ui-tray);
   color: var(--tc-text);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
   font-variant-numeric: tabular-nums;
 }
 
-.tc-shell--light {
-  --tc-bg: #f8fafc;
-  --tc-raised: #f1f5f9;
-  --tc-card: #ffffff;
-  --tc-card-border: rgba(15, 23, 42, 0.1);
-  --tc-text: #0f172a;
-  --tc-muted: #64748b;
-  --tc-accent: #2563eb;
-  --tc-good: #15803d;
-  --tc-bad: #b91c1c;
-  --tc-head: linear-gradient(120deg, #2563eb 0%, #1d4ed8 55%, #6d28d9 100%);
-  box-shadow: 0 12px 32px rgba(30, 27, 75, 0.1);
+.share-card :is(.tc-share-versus-wrap, .tc-multi-share) {
+  --tc-a: var(--sc-accent);
+  --tc-b: var(--sc-accent-2);
+  --tc-lose: var(--sc-muted);
+  --tc-track: var(--sc-line);
+  --tc-tick: var(--sc-muted);
+  --tc-line: var(--sc-line);
+  --tc-break-bg: var(--sc-raised);
+  --tc-break-border: var(--sc-line);
+  --tc-card: var(--sc-raised);
+  --tc-card-border: var(--sc-line);
+  --tc-text: var(--sc-fg);
+  --tc-muted: var(--sc-muted);
+  --tc-good: var(--sc-good-fg);
+  --tc-bad: var(--sc-bad-fg);
 }
 
 .tc-shell--pro {
@@ -69,7 +50,7 @@
 }
 
 .tc-shell__head {
-  background: var(--tc-head);
+  background: var(--tone-hero);
   color: #fff;
   padding: 14px 16px 12px;
 }
@@ -94,13 +75,13 @@
 
 .tc-shell__head-row .inline-flex {
   flex-shrink: 0;
-  border-color: rgba(255, 255, 255, 0.35) !important;
-  background: rgba(255, 255, 255, 0.12) !important;
-  color: #fff !important;
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
 }
 
 .tc-shell__head-row .inline-flex:hover {
-  background: rgba(255, 255, 255, 0.2) !important;
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .tc-shell__titles {
@@ -118,7 +99,7 @@
 .tc-shell__subtitle {
   margin-top: 4px;
   font-size: 0.72rem;
-  color: #dbeafe;
+  color: var(--ui-on-accent-soft);
   opacity: 0.95;
 }
 
@@ -137,9 +118,6 @@
   color: var(--tc-muted);
 }
 
-.tc-shell--light .tc-shell__foot {
-  border-top-color: rgba(15, 23, 42, 0.08);
-}
 
 .tc-versus__teams {
   display: grid;
@@ -178,23 +156,6 @@
   margin-bottom: 0.5rem;
 }
 
-.tc-avatar {
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: 9999px;
-  display: grid;
-  place-items: center;
-  font-size: 0.68rem;
-  font-weight: 800;
-  background: linear-gradient(135deg, #4f46e5, #7c3aed);
-  color: #fff;
-  flex-shrink: 0;
-}
-
-.tc-avatar--alt {
-  background: linear-gradient(135deg, #0284c7, #2563eb);
-}
-
 .tc-team-card__name {
   font-weight: 800;
   font-size: 0.88rem;
@@ -206,7 +167,7 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #a78bfa;
+  color: var(--tc-muted);
 }
 
 .tc-player-list {
@@ -230,21 +191,10 @@
   height: 1.65rem;
   border-radius: 9999px;
   object-fit: cover;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--tc-track);
   flex-shrink: 0;
 }
 
-.tc-player-chip__photo--fallback {
-  display: grid;
-  place-items: center;
-  font-size: 0.55rem;
-  font-weight: 800;
-  color: var(--tc-text);
-}
-
-.tc-shell--light .tc-player-chip__photo {
-  background: #e2e8f0;
-}
 
 .tc-player-chip__name {
   min-width: 0;
@@ -332,8 +282,8 @@
   background: var(--tc-raised);
 }
 
-.tc-cat-pill--fg { border-color: rgba(74, 222, 128, 0.35); color: #86efac; }
-.tc-cat-pill--ft { border-color: rgba(96, 165, 250, 0.35); color: #93c5fd; }
+.tc-cat-pill--fg { border-color: color-mix(in srgb, var(--tc-good) 35%, transparent); color: var(--tc-good); }
+.tc-cat-pill--ft { border-color: color-mix(in srgb, var(--tc-a) 35%, transparent); color: var(--tc-a); }
 
 .tc-side-stat {
   min-width: 0;
@@ -386,25 +336,6 @@
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: lowercase;
-  color: var(--tc-muted);
-}
-
-.tc-vs-bar {
-  position: relative;
-  height: 8px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--tc-card-border);
-  min-width: 2rem;
-}
-
-.tc-vs-bar__label {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 0.5rem;
-  font-weight: 800;
   color: var(--tc-muted);
 }
 
@@ -490,23 +421,13 @@
 }
 
 .tc-pill-toggle[aria-pressed='true'] {
-  background: #4c1d95;
+  background: var(--ui-accent);
   border-color: transparent;
   color: #fff;
 }
 
-.tc-shell--light .tc-pill-toggle[aria-pressed='true'] {
-  background: #2563eb;
-}
 
 /* Share card embedding */
-.share-card.share-card--trade-versus {
-  width: 440px;
-}
-
-.share-card--trade-versus .share-card__head {
-  padding-bottom: 0;
-}
 
 .tc-share-versus-wrap {
   padding: 0 0 4px;
@@ -786,14 +707,6 @@
   background: var(--tc-track);
 }
 
-.tc-cat-player__photo--fallback {
-  display: grid;
-  place-items: center;
-  font-size: 0.55rem;
-  font-weight: 800;
-  color: var(--tc-text);
-}
-
 .tc-cat-player__name {
   min-width: 0;
   overflow: hidden;
@@ -849,16 +762,16 @@
 .tc-share-weights {
   margin: 10px 12px 2px;
   padding: 8px 10px 9px;
-  border: 1px solid var(--sc-line, #e2e8f0);
+  border: 1px solid var(--sc-line);
   border-radius: 10px;
-  background: var(--sc-raised, #f8fafc);
+  background: var(--sc-raised);
 }
 .tc-share-weights__title {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--sc-muted, #64748b);
+  color: var(--sc-muted);
 }
 .tc-share-weights__list {
   display: flex;
@@ -874,8 +787,8 @@
   gap: 5px;
   padding: 2px 8px;
   border-radius: 999px;
-  border: 1px solid var(--sc-line, #e2e8f0);
-  background: var(--sc-bg, #ffffff);
+  border: 1px solid var(--sc-line);
+  background: var(--sc-bg);
   font-size: 11px;
   font-weight: 700;
   line-height: 1.4;
@@ -883,14 +796,14 @@
 .tc-share-weights__chip b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .tc-share-weights__chip.is-punt {
   border-color: transparent;
-  background: var(--sc-bad, rgba(220, 38, 38, 0.13));
-  color: var(--sc-bad-fg, #b91c1c);
+  background: var(--sc-bad);
+  color: var(--sc-bad-fg);
 }
 .tc-share-weights__note {
   margin: 6px 0 0;
   font-size: 10px;
   line-height: 1.35;
-  color: var(--sc-muted, #64748b);
+  color: var(--sc-muted);
 }
 
 /* Share image: the trade footer notes are longer, so they wrap onto lines. */
@@ -981,50 +894,13 @@
   line-height: 1.2;
 }
 
-.share-card .tc-multi-share {
-  --tc-good: #15803d;
-  --tc-bad: #b91c1c;
-}
-.share-card--dark .tc-multi-share {
-  --tc-good: #4ade80;
-  --tc-bad: #fca5a5;
-}
 .tc-multi-team {
-  border: 1px solid rgba(15, 23, 42, 0.12);
+  border: 1px solid var(--tc-line);
   border-radius: 12px;
   padding: 12px;
 }
-.share-card--dark .tc-multi-team {
-  border-color: rgba(255, 255, 255, 0.1);
-}
-.tc-multi-team__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
+
 .tc-multi-team__name { margin: 0; font-size: 14px; font-weight: 800; }
-.tc-multi-cats { margin-top: 8px; }
-.tc-multi-cats__head,
-.tc-multi-cats__row {
-  display: grid;
-  grid-template-columns: 3rem 1fr 1fr 1fr;
-  gap: 4px;
-  align-items: center;
-}
-.tc-multi-cats__head {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  opacity: 0.65;
-}
-.tc-multi-cats__head span:not(:first-child),
-.tc-multi-cats__row span:not(:first-child) { text-align: right; }
-.tc-multi-cats__row { padding: 2px 0; font-variant-numeric: tabular-nums; }
-.tc-multi-cats__label { font-weight: 700; }
-.tc-multi-z--win { color: var(--tc-good); font-weight: 800; }
-.tc-multi-z--lose { color: var(--tc-bad); font-weight: 800; }
 
 /* Multi-team summary and share: up to three team cards on a row. */
 .tc-team-board {

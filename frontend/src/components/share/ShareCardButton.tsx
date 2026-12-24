@@ -5,6 +5,7 @@ import { usePersistedState } from '../../hooks/usePersistedState'
 import { canCopyImage, canShareFile, downloadBlob, shareFileName, useShareImage, type ShareImageResult } from '../../hooks/useShareImage'
 import { todayIso } from '../../utils/dateRange'
 import './ShareCard.css'
+import { Toggle, Tray, Button, Popover, useClickAway, Checkbox } from '../../ui'
 
 export interface ShareCardOptions {
   /** Site theme at the moment the menu opened; the card follows it. */
@@ -49,7 +50,7 @@ interface ShareCardButtonProps {
 }
 
 const BUTTON_STYLES = {
-  neutral: 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-400 border-gray-200 dark:border-gray-600 hover:bg-blue-50 dark:hover:bg-gray-700',
+  neutral: 'bg-surface text-link border-line hover:bg-row-blue',
   onBlue: 'bg-white/15 text-white border-white/60 hover:bg-white/25',
 }
 
@@ -57,9 +58,8 @@ const RESULT_MESSAGES: Partial<Record<ShareImageResult, string>> = {
   copied: 'Copied. Paste it into WhatsApp.',
 }
 
-const PRIMARY_ACTION = 'bg-blue-600 text-white hover:bg-blue-700'
-const WHATSAPP_ACTION = 'bg-[#25D366] text-white hover:bg-[#1ebe5d]'
-const SECONDARY_ACTION = 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600'
+const PRIMARY_ACTION = 'bg-accent text-white hover:bg-accent-hover'
+const SECONDARY_ACTION = 'bg-sunken-2 hover:bg-track-2'
 
 const isDarkTheme = () => document.documentElement.classList.contains('dark')
 
@@ -114,25 +114,10 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (zoomed) setZoomed(false)
-      else setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('touchstart', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('touchstart', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open, zoomed])
+  useClickAway(containerRef, how => {
+    if (how === 'escape' && zoomed) setZoomed(false)
+    else setOpen(false)
+  }, { open })
 
   const toggle = () => {
     if (!open) {
@@ -212,26 +197,24 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
 
   return (
     <div ref={containerRef} className="relative inline-block">
-      <button
-        type="button"
+      <Button variant="plain" size="bare"
         onClick={toggle}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-0 px-3 py-1.5 rounded-lg border text-sm font-semibold transition-colors ${BUTTON_STYLES[variant]}`}
+        className={`inline-flex items-center gap-1.5 min-h-11 sm:min-h-0 px-3 py-1.5 rounded-lg border text-sm font-semibold ${BUTTON_STYLES[variant]}`}
       >
         <ShareIcon />
         {label}
-      </button>
+      </Button>
 
       {open && (
-        <div
-          role="dialog"
+        <Popover
           aria-label="Share as image"
-          className={`fixed inset-x-3 bottom-3 z-50 ${sheet ? '' : 'sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80'} rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 shadow-xl text-left text-gray-900 dark:text-gray-100`}
+          className={`fixed inset-x-3 bottom-3 z-50 ${sheet ? '' : 'sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80'} text-ink`}
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold">Share as image</span>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="-mr-2 flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">✕</button>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="-mr-2 flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-faint hover:text-ink-4">✕</button>
           </div>
 
           {notice != null && (
@@ -243,64 +226,65 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
           {/* Compact preview: a thumbnail to confirm the card, full size on tap. */}
           <div className="mb-3 flex items-center gap-3">
             {previewUrl && !pending ? (
-              <button
-                type="button"
+              <Button variant="plain" size="bare"
                 onClick={() => setZoomed(true)}
                 aria-label="View full size"
-                className="shrink-0 overflow-hidden rounded-md border border-gray-200 dark:border-gray-700"
+                className="shrink-0 overflow-hidden border border-line"
               >
                 <img src={previewUrl} alt={`${title} preview`} className={`h-20 w-auto max-w-[96px] object-contain transition-opacity ${ready ? '' : 'opacity-50'}`} />
-              </button>
+              </Button>
             ) : (
-              <div className={`h-20 w-16 shrink-0 rounded-md bg-gray-100 dark:bg-gray-700 ${status === 'error' ? '' : 'animate-pulse'}`} />
+              <div className={`h-20 w-16 shrink-0 rounded-md bg-sunken-2 ${status === 'error' ? '' : 'animate-pulse'}`} />
             )}
             <div className="min-w-0 flex-1">
               {status === 'error' ? (
-                <p className="text-xs text-red-600 dark:text-red-400">Couldn't create the image: {error}</p>
+                <p className="text-xs text-danger">Couldn't create the image: {error}</p>
               ) : (
-                <p className="text-xs text-gray-500 dark:text-gray-400">{ready ? <><span className="sm:hidden">Tap</span><span className="hidden sm:inline">Click</span> the image to see it full size</> : pending ? 'Loading the data…' : 'Preparing image…'}</p>
+                <p className="text-xs text-muted">{ready ? <><span className="sm:hidden">Tap</span><span className="hidden sm:inline">Click</span> the image to see it full size</> : pending ? 'Loading the data…' : 'Preparing image…'}</p>
               )}
             </div>
           </div>
 
           {versions && (
-            <div role="radiogroup" aria-label={versions.label} className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-900/60">
+            <Tray role="radiogroup" aria-label={versions.label} className="mb-3 grid grid-cols-2 gap-1">
               {versions.options.map(option => (
-                <button
-                  key={option.value} type="button" role="radio" aria-checked={option.value === versions.value}
+                <Toggle
+                  on={option.value === versions.value}
+                  look="tray"
+                  key={option.value}
+                  role="radio"
+                  aria-checked={option.value === versions.value}
                   onClick={() => versions.onChange(option.value)}
-                  className={`min-h-11 sm:min-h-9 min-w-0 truncate rounded-md px-2 text-sm font-semibold transition-colors ${option.value === versions.value ? 'bg-white text-blue-700 shadow-sm dark:bg-gray-700 dark:text-blue-300' : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white'}`}
+                  className={`min-h-11 sm:min-h-9 min-w-0 truncate px-2 text-sm font-semibold ${option.value === versions.value ? 'text-link-strong' : 'text-ink-4'}`}
                 >
                   {option.label}
-                </button>
+                </Toggle>
               ))}
-            </div>
+            </Tray>
           )}
 
           {(highlightOption || adjustedWeightsOption) && (
             <div className="mb-3 flex flex-col gap-2">
               {highlightOption && (
                 <label className="flex min-h-11 sm:min-h-8 items-center gap-2 text-sm cursor-pointer select-none">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={highlightMyTeam}
                     onChange={(e) => setHighlightMyTeam(e.target.checked)}
-                    className="w-4 h-4 accent-blue-600"
+                    className="w-4 h-4 accent-accent"
                   />
                   Highlight my team
                 </label>
               )}
               {adjustedWeightsOption && (
-                <label className="flex cursor-pointer select-none items-start gap-2.5 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 dark:border-gray-700 dark:bg-gray-900/40">
-                  <input
-                    type="checkbox"
+                <label className="flex cursor-pointer select-none items-start gap-2.5 rounded-lg border border-line bg-sunken px-2.5 py-2">
+                  <Checkbox
                     checked={useAdjustedWeights}
                     onChange={(e) => setUseAdjustedWeights(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-blue-600"
+                    className="mt-0.5 h-4 w-4 accent-accent"
                   />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium leading-tight">Adjusted weights</span>
-                    <span className="mt-0.5 block text-xs leading-snug text-gray-500 dark:text-gray-400">
+                    <span className="mt-0.5 block text-xs leading-snug text-muted">
                       Ranks and Z on the image follow your sliders. Uncheck it for weight 1 on every category.
                     </span>
                   </span>
@@ -311,14 +295,14 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
 
           <div className="flex flex-col gap-2">
             {showShare && (
-              <button type="button" disabled={!ready} onClick={() => runAction(share, "Couldn't open the share sheet")} className={`${actionClass} ${PRIMARY_ACTION}`}>
+              <Button variant="primary" size="touch" disabled={!ready} onClick={() => runAction(share, "Couldn't open the share sheet")} className="w-full sm:min-h-0 py-2">
                 Share…
-              </button>
+              </Button>
             )}
             {shareText && (
-              <button type="button" disabled={!ready} onClick={openWhatsApp} className={`${actionClass} ${WHATSAPP_ACTION}`}>
+              <Button variant="primary" size="touch" disabled={!ready} onClick={openWhatsApp} className="bg-whatsapp hover:bg-whatsapp-hover w-full sm:min-h-0 py-2">
                 Send on WhatsApp
-              </button>
+              </Button>
             )}
             <div className="flex gap-2">
               {showCopy && (
@@ -333,30 +317,30 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
           </div>
 
           {showCopyText && (
-            <button type="button" onClick={copyText} className={`${actionClass} mt-2 ${SECONDARY_ACTION}`}>
+            <Button variant="ghost" size="touch" onClick={copyText} className="bg-sunken-2 text-inherit hover:bg-track-2 w-full sm:min-h-0 py-2 mt-2">
               Copy message
-            </button>
+            </Button>
           )}
 
           {copyLinkUrl && (
-            <button type="button" onClick={copyLink} className={`${actionClass} mt-2 ${SECONDARY_ACTION}`}>
+            <Button variant="ghost" size="touch" onClick={copyLink} className="bg-sunken-2 text-inherit hover:bg-track-2 w-full sm:min-h-0 py-2 mt-2">
               Copy link
-            </button>
+            </Button>
           )}
 
           {whatsAppStep && (
-            <div role="status" className="mt-2 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/30 px-3 py-2 text-xs text-emerald-900 dark:text-emerald-100">
+            <div role="status" className="mt-2 rounded-lg border border-line-emerald bg-tint-emerald px-3 py-2 text-xs text-title-emerald">
               <div className="font-semibold">WhatsApp opened with the message.</div>
               {whatsAppStep === 'pasted' ? (
-                <div className="mt-1">Pick the chat, then press <kbd className="rounded border border-emerald-300 dark:border-emerald-700 px-1 font-mono">{navigator.platform.startsWith('Mac') ? '⌘V' : 'Ctrl+V'}</kbd> in it: the image is on your clipboard and attaches with the message as its caption.</div>
+                <div className="mt-1">Pick the chat, then press <kbd className="rounded border border-line-emerald-strong px-1 font-mono">{navigator.platform.startsWith('Mac') ? '⌘V' : 'Ctrl+V'}</kbd> in it: the image is on your clipboard and attaches with the message as its caption.</div>
               ) : (
                 <div className="mt-1">The clipboard is blocked here, so the image was saved as <span className="font-mono">{fileName}</span>: drag it into the chat.</div>
               )}
             </div>
           )}
 
-          {message && <p role="status" className="mt-2 text-xs text-gray-600 dark:text-gray-300">{message}</p>}
-        </div>
+          {message && <p role="status" className="mt-2 text-xs text-ink-4">{message}</p>}
+        </Popover>
       )}
 
       {open && zoomed && previewUrl && !pending && (

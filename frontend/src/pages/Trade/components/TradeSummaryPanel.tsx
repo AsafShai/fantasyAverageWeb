@@ -7,7 +7,6 @@ import {
   extraCountingCategories,
 } from '../utils/tradeCalculations';
 import { useMyTeam } from '../../../context/MyTeamContext';
-import { useIsDarkTheme } from '../../../hooks/useIsDarkTheme';
 import { ShareCardButton } from '../../../components/share/ShareCardButton';
 import { TradeShareCard, type TradeShareSide } from '../../../components/share/TradeShareCard';
 import { MultiTeamShareCard } from '../../../components/share/MultiTeamShareCard';
@@ -25,6 +24,7 @@ import {
 } from './tradeComparisonColumns';
 import { TradeVersusComparison } from './TradeVersusComparison';
 import '../trade-comparison.css';
+import { Heading } from '../../../ui'
 
 interface TradeSummaryPanelProps {
   teamA: Team | null;
@@ -107,7 +107,6 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
   destinations = {},
 }) => {
   const { myTeamId } = useMyTeam();
-  const dark = useIsDarkTheme();
   // The comparison is the scoring categories (FG%/FT% with made-attempted).
   // Minutes and games aren't scored; they're one tap away for context.
   const [contextShown, setContextShown] = useState(false);
@@ -132,11 +131,11 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
       : 'Select players from both teams to see trade analysis';
 
     return (
-      <div className="text-center py-12 text-gray-500">
+      <div className="text-center py-12 text-muted">
         <div className="text-4xl mb-4">{tradeMode === 'freeAgent' ? '🔍' : '🔄'}</div>
-        <h3 className="text-lg font-medium mb-2">
+        <Heading as="h3" size="card" className="mb-2 font-medium text-inherit">
           {tradeMode === 'freeAgent' ? 'No Comparison Selected' : 'No Trade Selected'}
-        </h3>
+        </Heading>
         <p className="text-sm">{emptyMessage}</p>
       </div>
     );
@@ -201,7 +200,7 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
   return (
     <div className="space-y-6">
       {(multi || (playersA.length > 0 && playersB.length > 0)) && (
-        <div className={`tc-shell tc-shell--pro${dark ? '' : ' tc-shell--light'}`}>
+        <div className="tc-shell tc-shell--pro">
           <div className="tc-shell__head">
             <div className="tc-shell__brand">
               <span>🏀 Fantasy League</span>

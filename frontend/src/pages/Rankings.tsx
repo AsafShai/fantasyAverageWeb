@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useDateRangeFilter } from '../hooks/useDateRangeFilter'
 import { useUrlState, enumParam, isoDateParam, stringParam } from '../hooks/useUrlState'
 import { useLiveQuery } from '../hooks/useLiveQuery'
 import { averagesNote } from '../utils/live'
@@ -13,7 +14,7 @@ import { getErrorMessage } from '../utils/errorMessage'
 import DataDateBadge from '../components/DataDateBadge'
 import LiveBadge from '../components/live/LiveBadge'
 import type { CustomDateRange, RankingStats, TeamRankChange, TimePeriod } from '../types/api'
-import { todayIso, getDateNDaysAgo, presetRangeStart, validateDateRange } from '../utils/dateRange'
+import { todayIso, getDateNDaysAgo, presetRangeStart } from '../utils/dateRange'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import '../mobile/pages/playerRankings/playerRankings.css'
 import { MyTeamMark } from '../components/MyTeamMark'
@@ -25,6 +26,8 @@ import { formatAsOf } from '../components/share/shareCardFormat'
 import { orderCategories } from '../utils/statOrder'
 import { useMobileRedesign } from '../mobile/flag'
 import { RankingsMobile } from '../mobile/pages/rankings/RankingsMobile'
+import { Card, Heading, Select, Button, Table, ARROWS, SortHeader } from '../ui'
+import { COUNTER, ON_BAR } from './rankings.tones'
 
 const formatDate = (d: string) =>
   new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -39,15 +42,15 @@ const formatAverageValue = (categoryKey: string, val: number) =>
 const formatDelta = (n: number) => (n % 1 === 0 ? Math.abs(n).toString() : Math.abs(n).toFixed(1))
 
 // Hangs off the right edge of its value, so values keep a straight column.
-const DELTA_CLASS = 'absolute left-full top-1/2 -translate-y-1/2 ml-1 text-[10px] leading-none'
+const DELTA_CLASS = 'absolute left-full top-1/2 -translate-y-1/2 ml-1 text-3xs leading-none'
 
 /** ▲/▼ change since the previous night, small beside a number; `showSame`
  * prints a dash for no change (rank and total), otherwise nothing is shown. */
 const Delta = ({ value, showSame = false }: { value: number | null | undefined; showSame?: boolean }) => {
   if (value == null) return null
-  if (value > 0) return <span className={`${DELTA_CLASS} font-bold text-emerald-600 dark:text-emerald-400`}>▲{formatDelta(value)}</span>
-  if (value < 0) return <span className={`${DELTA_CLASS} font-bold text-red-600 dark:text-red-400`}>▼{formatDelta(value)}</span>
-  return showSame ? <span className={`${DELTA_CLASS} text-gray-400`}>–</span> : null
+  if (value > 0) return <span className={`${DELTA_CLASS} font-bold text-good`}>▲{formatDelta(value)}</span>
+  if (value < 0) return <span className={`${DELTA_CLASS} font-bold text-danger`}>▼{formatDelta(value)}</span>
+  return showSame ? <span className={`${DELTA_CLASS} text-faint`}>–</span> : null
 }
 
 /** Raw stat added (Totals standings), grey like GP's "+n" so it never reads as a ▲/▼ move. Zero shows nothing. */
@@ -55,15 +58,15 @@ const formatStatAdded = (n: number) => `${n > 0 ? '+' : '−'}${formatDelta(n)}`
 
 const StatAdded = ({ value }: { value: number | undefined }) => {
   if (value == null || value === 0) return null
-  return <span className="ml-0.5 text-[10px] text-gray-500 dark:text-gray-400">{formatStatAdded(value)}</span>
+  return <span className="ml-0.5 text-3xs text-muted">{formatStatAdded(value)}</span>
 }
 
 /** Inline mover deltas for card layout (avoids overflow from absolute positioning). */
 const InlineDelta = ({ value, showSame = false }: { value: number | null | undefined; showSame?: boolean }) => {
   if (value == null) return null
-  if (value > 0) return <span className="ml-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">▲{formatDelta(value)}</span>
-  if (value < 0) return <span className="ml-0.5 text-[10px] font-bold text-red-600 dark:text-red-400">▼{formatDelta(value)}</span>
-  return showSame ? <span className="ml-0.5 text-[10px] text-gray-400">–</span> : null
+  if (value > 0) return <span className="ml-0.5 text-3xs font-bold text-good">▲{formatDelta(value)}</span>
+  if (value < 0) return <span className="ml-0.5 text-3xs font-bold text-danger">▼{formatDelta(value)}</span>
+  return showSame ? <span className="ml-0.5 text-3xs text-faint">–</span> : null
 }
 
 type RankingsCellContext = {
@@ -119,12 +122,10 @@ const Rankings = () => {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>(urlState.order)
   const [mode, setMode] = useState<'averages' | 'totals'>(urlState.mode)
   const [viewMode, setViewMode] = useState<'standings' | 'rankings'>(urlState.view)
-  const [startDate, setStartDate] = useState<string>(hasUrlRange ? urlState.from : '')
-  const [endDate, setEndDate] = useState<string>(hasUrlRange ? urlState.to : '')
-  const [dateError, setDateError] = useState<string>('')
-  const [appliedDates, setAppliedDates] = useState<{ startDate?: string; endDate?: string }>(() =>
-    hasUrlRange ? { startDate: urlState.from, endDate: urlState.to } : {}
-  )
+  const today = todayIso()
+  const { data: summary, isLoading: summaryLoading } = useGetLeagueSummaryQuery()
+  const { startDate, endDate, dateError, appliedDates, isDateRangeActive, setStartDate, setEndDate, fillDates, applyDates, clearDates, applyRange } = useDateRangeFilter({ seasonStart: summary?.season_start, today,
+    initial: hasUrlRange ? { startDate: urlState.from, endDate: urlState.to } : undefined })
 
   useEffect(() => {
     setUrlState({
@@ -137,53 +138,14 @@ const Rankings = () => {
     })
   }, [setUrlState, appliedDates, mode, viewMode, sortBy, sortOrder])
 
-  const today = todayIso()
-
   const { data, error, isLoading } = useLiveQuery(useGetRankingsQuery, appliedDates)
-  const { data: summary, isLoading: summaryLoading } = useGetLeagueSummaryQuery()
   // Last night's moves belong to the default (season-to-date) view only.
   const [showMoves, setShowMoves] = usePersistedState('rankings.showMoves', true)
   const [layout, setLayout] = usePersistedState<'cards' | 'table'>('rankings.layout', 'table')
   const showCards = layout === 'cards'
   const showTable = layout === 'table'
-  const isDateRangeActive = !!(appliedDates.startDate && appliedDates.endDate)
   // While tonight is live these are tonight's moves (decision 7), so they poll with it.
   const { data: rankChanges } = useLiveQuery(useGetRankChangesQuery, mode, { skip: isDateRangeActive })
-
-  const handleStartDate = (val: string) => {
-    setStartDate(val)
-    validateDates(val, endDate)
-  }
-
-  const handleEndDate = (val: string) => {
-    setEndDate(val)
-    validateDates(startDate, val)
-  }
-
-  const validateDates = (start: string, end: string) => {
-    setDateError(validateDateRange(start, end, summary?.season_start, today) ?? '')
-  }
-
-  const applyDates = () => {
-    if (!startDate || !endDate || dateError) return
-    setAppliedDates({ startDate, endDate })
-  }
-
-  const clearDates = () => {
-    setStartDate('')
-    setEndDate('')
-    setDateError('')
-    setAppliedDates({})
-  }
-
-  const applyRange = (start: string, end: string) => {
-    const err = validateDateRange(start, end, summary?.season_start, today)
-    setDateError(err ?? '')
-    if (err) return
-    setStartDate(start)
-    setEndDate(end)
-    setAppliedDates({ startDate: start, endDate: end })
-  }
 
   const lastNightDate = summary?.data_date || getDateNDaysAgo(1)
 
@@ -193,10 +155,7 @@ const Rankings = () => {
       return
     }
     if (period === 'last_night') {
-      setStartDate(lastNightDate)
-      setEndDate(lastNightDate)
-      setDateError('')
-      setAppliedDates({ startDate: lastNightDate, endDate: lastNightDate })
+      applyRange(lastNightDate, lastNightDate, true)
       return
     }
     const days = PERIOD_DAYS[period]
@@ -316,17 +275,17 @@ const Rankings = () => {
 
   const seasonStrip = summary ? (
     <div className="flex max-w-full flex-wrap items-center gap-1.5 normal-case tracking-normal">
-      <div className="flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 py-0.5 pl-0.5 pr-2.5 dark:border-amber-600 dark:bg-amber-950">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-200 text-sm dark:bg-amber-800" aria-hidden="true">⚡</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">NBA Avg Pace</span>
-        <span className="text-sm font-bold tabular-nums leading-none text-amber-950 dark:text-amber-50">
+      <div className={`flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 ${COUNTER.pace.box}`}>
+        <span className={`flex h-6 w-6 items-center justify-center rounded-full text-sm ${COUNTER.pace.icon}`} aria-hidden="true">⚡</span>
+        <span className="text-3xs font-semibold uppercase tracking-wide text-on-chip-amber">NBA Avg Pace</span>
+        <span className={`text-sm font-bold tabular-nums leading-none ${COUNTER.pace.value}`}>
           {summary.nba_avg_pace == null ? '—' : summary.nba_avg_pace.toFixed(1)}
         </span>
       </div>
-      <div className="flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 py-0.5 pl-0.5 pr-2.5 dark:border-emerald-600 dark:bg-emerald-950">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-200 text-sm dark:bg-emerald-800" aria-hidden="true">📅</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-200">Days Remaining</span>
-        <span className="text-sm font-bold tabular-nums leading-none text-emerald-950 dark:text-emerald-50">
+      <div className={`flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 ${COUNTER.days.box}`}>
+        <span className={`flex h-6 w-6 items-center justify-center rounded-full text-sm ${COUNTER.days.icon}`} aria-hidden="true">📅</span>
+        <span className="text-3xs font-semibold uppercase tracking-wide text-on-chip-emerald">Days Remaining</span>
+        <span className={`text-sm font-bold tabular-nums leading-none ${COUNTER.days.value}`}>
           {summary.nba_game_days_left ?? 0}
         </span>
       </div>
@@ -383,16 +342,11 @@ const Rankings = () => {
         minDate={summary?.season_start}
         today={today}
         dateError={dateError}
-        onStartDate={handleStartDate}
-        onEndDate={handleEndDate}
+        onStartDate={setStartDate}
+        onEndDate={setEndDate}
         onApply={applyDates}
         onClear={clearDates}
-        onQuickRange={(days) => {
-          const start = presetRangeStart(days, summary?.season_start)
-          setStartDate(start)
-          setEndDate(today)
-          validateDates(start, today)
-        }}
+        onQuickRange={days => fillDates(presetRangeStart(days, summary?.season_start), today)}
         appliedRangeLabel={rangeLabel}
         mismatchNote={rangeNote ?? (hasDateMismatch
           ? `Note: closest available data used - showing ${formatDate(data!.actual_start_date!)} - ${formatDate(data!.actual_end_date!)}`
@@ -417,19 +371,19 @@ const Rankings = () => {
     )
   }
 
-  const onToggle = 'bg-[#ffffff] text-[#0f172a]'
-  const offToggle = 'bg-blue-800/50 text-white hover:bg-blue-800/70'
+  const onToggle = ON_BAR.on
+  const offToggle = ON_BAR.off
 
   return (
     <div className="mx-auto min-w-0 max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
-      <div className="card min-w-0">
-        <div className="rounded-t-lg border-b border-blue-800 bg-gradient-to-r from-blue-600 to-blue-700">
+      <Card look="raised" className="min-w-0">
+        <div className="rounded-t-lg border-b border-accent-deep bg-gradient-to-r from-brand-from to-accent-hover">
         <div className="flex min-w-0 flex-col gap-2 px-3 py-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 className="shrink-0 text-base font-bold text-white">
+            <Heading size="base" className="text-white shrink-0">
               Team {titleWord} ({modeLabel})
-            </h2>
-            <div className="inline-flex shrink-0 gap-1 rounded-lg bg-blue-800/40 p-0.5" role="group" aria-label="Layout">
+            </Heading>
+            <div className="inline-flex shrink-0 gap-1 rounded-lg bg-accent-deep/40 p-0.5" role="group" aria-label="Layout">
               <button type="button" onClick={() => setLayout('table')} className={`${RANKINGS_HEADER_TOGGLE_BTN} ${showTable ? onToggle : offToggle}`}>
                 Full table
               </button>
@@ -437,7 +391,7 @@ const Rankings = () => {
                 Team cards
               </button>
             </div>
-            <div className="inline-flex shrink-0 gap-1 rounded-lg bg-blue-800/40 p-0.5" role="group" aria-label="Show">
+            <div className="inline-flex shrink-0 gap-1 rounded-lg bg-accent-deep/40 p-0.5" role="group" aria-label="Show">
               <button type="button" onClick={() => setViewMode('standings')} className={`${RANKINGS_HEADER_TOGGLE_BTN} ${isStandings ? onToggle : offToggle}`}>
                 Standings
               </button>
@@ -445,7 +399,7 @@ const Rankings = () => {
                 Rankings
               </button>
             </div>
-            <div className="inline-flex shrink-0 gap-1 rounded-lg bg-blue-800/40 p-0.5" role="group" aria-label="Values">
+            <div className="inline-flex shrink-0 gap-1 rounded-lg bg-accent-deep/40 p-0.5" role="group" aria-label="Values">
               <span className="sr-only">Values</span>
               <button type="button" onClick={() => setMode('averages')} className={`${RANKINGS_HEADER_TOGGLE_BTN} ${mode === 'averages' ? onToggle : offToggle}`}>
                 Averages
@@ -459,12 +413,12 @@ const Rankings = () => {
               {(data?.data_date || summary?.espn_updated_at || data?.live?.active) && (
                 data?.data_date
                   ? <DataDateBadge dataDate={data.data_date} />
-                  : <LiveBadge live={data?.live} espnUpdatedAt={summary?.espn_updated_at} className="!text-blue-100" />
+                  : <LiveBadge live={data?.live} espnUpdatedAt={summary?.espn_updated_at} className="!text-on-accent-soft" />
               )}
             </div>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <div className="min-w-0 max-w-full [&_.pr-period]:max-w-full [&_.pr-period-btn]:!border-white/35 [&_.pr-period-btn]:!bg-blue-800/50 [&_.pr-period-btn]:!text-white [&_.pr-period-on]:!border-[#ffffff] [&_.pr-period-on]:!bg-[#ffffff] [&_.pr-period-on]:!text-[#0f172a]">
+            <div className={`min-w-0 max-w-full [&_.pr-period]:max-w-full ${ON_BAR.periods}`}>
               <TimePeriodSelector
                 appearance="plain"
                 popover
@@ -476,54 +430,55 @@ const Rankings = () => {
               />
             </div>
             {hasMoves && (
-              <button
-                type="button"
+              <Button
+                variant="on-dark"
+                size="bare"
                 onClick={() => setShowMoves(!showMoves)}
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-white/45 bg-white/15 px-2.5 text-xs font-semibold text-white hover:bg-white/25"
+                className="inline-flex h-8 shrink-0 items-center gap-1 border border-white/45 px-2.5 text-xs font-semibold text-white"
               >
-                <span aria-hidden="true" className="text-[9px] leading-none">
-                  <span className="text-emerald-200">▲</span>
-                  <span className="text-red-200">▼</span>
+                <span aria-hidden="true" className="text-4xs leading-none">
+                  <span className={ON_BAR.up}>▲</span>
+                  <span className={ON_BAR.down}>▼</span>
                 </span>
                 {showMoves ? 'Hide movers' : 'Show movers'}
-              </button>
+              </Button>
             )}
             <div className="ml-auto shrink-0">{seasonStrip}</div>
           </div>
         </div>
           {liveNote && (
-            <p className="px-3 pb-2 text-xs text-blue-100">{liveNote}</p>
+            <p className="px-3 pb-2 text-xs text-on-accent-soft">{liveNote}</p>
           )}
           {dateError && (
-            <p className="px-3 pb-2 text-sm text-red-200">{dateError}</p>
+            <p className={`px-3 pb-2 text-sm ${ON_BAR.down}`}>{dateError}</p>
           )}
         </div>
 
         {rangeNote && <LiveRangeNote live={data?.live} text={rangeNote} />}
         {!rangeNote && hasDateMismatch && (
-          <div className="px-6 py-2 bg-amber-50 dark:bg-gray-700 border-b border-amber-200 dark:border-gray-600 text-sm text-amber-700 dark:text-amber-300">
+          <div className="px-6 py-2 bg-tint-amber border-b border-line-amber text-sm text-warning-strong">
             Note: closest available data used - showing {formatDate(data!.actual_start_date!)} - {formatDate(data!.actual_end_date!)}
           </div>
         )}
 
         {error && isDateRangeActive && (
-          <div className="px-6 py-2 bg-red-50 dark:bg-red-900/30 border-b border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-300">
+          <div className="px-6 py-2 bg-tint-red border-b border-line-red text-sm text-danger-strong">
             {getErrorMessage(error, 'Could not load rankings for this date range.')}
           </div>
         )}
 
         {showCards ? (
-          <div className="border-t border-gray-200 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/50 px-4 py-3 space-y-3">
+          <div className="border-t border-line bg-well px-4 py-3 space-y-3">
             <div className="flex flex-wrap items-end gap-2">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <label htmlFor="rankings-mobile-sort" className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                <label htmlFor="rankings-mobile-sort" className="text-xs font-medium text-ink-4">
                   Sort by
                 </label>
-                <select
+                <Select
                   id="rankings-mobile-sort"
                   value={sortBy}
                   onChange={e => handleSort(e.target.value)}
-                  className="w-full min-w-0 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                  className="w-full min-w-0 shadow-sm"
                 >
                   {columns
                     .filter(c => c.sortable)
@@ -532,16 +487,16 @@ const Rankings = () => {
                         {c.label}
                       </option>
                     ))}
-                </select>
+                </Select>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="raised"
                 onClick={() => setSortOrder(o => (o === 'asc' ? 'desc' : 'asc'))}
-                className="shrink-0 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 shadow-sm hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+                className="border-line-strong text-ink-2 shrink-0 font-medium"
                 aria-label={sortOrder === 'asc' ? 'Sort ascending' : 'Sort descending'}
               >
                 {sortOrder === 'asc' ? '↑ Asc' : '↓ Desc'}
-              </button>
+              </Button>
             </div>
           </div>
         ) : null}
@@ -557,12 +512,12 @@ const Rankings = () => {
                 return (
                   <li
                     key={teamRow.team.team_id}
-                    className={`rounded-lg border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800 ${
-                      my ? 'ring-2 ring-blue-500 ring-offset-1 dark:ring-offset-gray-900' : ''
+                    className={`rounded-lg border border-line bg-surface p-3 shadow-sm ${
+                      my ? 'ring-2 ring-focus ring-offset-1 ring-offset-surface' : ''
                     }`}
                   >
-                    <div className="flex flex-wrap items-start gap-2 gap-y-1 border-b border-gray-100 pb-2 dark:border-gray-700">
-                      <div className="shrink-0 text-sm font-bold text-blue-600">
+                    <div className="flex flex-wrap items-start gap-2 gap-y-1 border-b border-line-soft pb-2">
+                      <div className="shrink-0 text-sm font-bold text-accent">
                         <span className="inline-flex items-baseline">
                           #{teamRow.rank || index + 1}
                           <InlineDelta value={move?.rank_delta} showSame />
@@ -572,7 +527,7 @@ const Rankings = () => {
                         <div className={TEAM_NAME_BOX_CLASS}>
                           <Link
                             to={`/team/${teamRow.team.team_id}`}
-                            className="text-sm font-semibold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                            className="text-sm font-semibold text-link hover:text-on-chip-blue hover:underline"
                           >
                             {wrapFriendlyName(teamRow.team.team_name)}
                           </Link>
@@ -581,18 +536,18 @@ const Rankings = () => {
                       </div>
                       <div className="flex w-full shrink-0 justify-between gap-3 text-xs sm:w-auto sm:flex-col sm:items-end sm:justify-start">
                         <div className="text-right">
-                          <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Total</div>
-                          <div className="inline-flex items-baseline font-semibold text-gray-900 dark:text-gray-100">
+                          <div className="text-3xs font-semibold uppercase tracking-wide text-muted">Total</div>
+                          <div className="inline-flex items-baseline font-semibold text-ink">
                             {totalVal}
                             {move && <InlineDelta value={move.total_delta} showSame />}
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">GP</div>
-                          <div className="inline-flex items-baseline font-semibold text-gray-900 dark:text-gray-100">
+                          <div className="text-3xs font-semibold uppercase tracking-wide text-muted">GP</div>
+                          <div className="inline-flex items-baseline font-semibold text-ink">
                             {gpVal}
                             {move && move.gp_delta != null && (
-                              <span className="ml-0.5 text-[10px] text-gray-500 dark:text-gray-400">+{move.gp_delta}</span>
+                              <span className="ml-0.5 text-3xs text-muted">+{move.gp_delta}</span>
                             )}
                           </div>
                         </div>
@@ -606,10 +561,10 @@ const Rankings = () => {
                         return (
                           <div
                             key={catKey}
-                            className="rounded border border-gray-100 bg-gray-50/80 px-1.5 py-1 dark:border-gray-600 dark:bg-gray-900/40"
+                            className="rounded border border-line-soft bg-well px-1.5 py-1"
                           >
-                            <div className="text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{catKey}</div>
-                            <div className="inline-flex flex-wrap items-baseline text-xs font-medium text-gray-900 dark:text-gray-100">
+                            <div className="text-3xs font-semibold uppercase tracking-wide text-muted">{catKey}</div>
+                            <div className="inline-flex flex-wrap items-baseline text-xs font-medium text-ink">
                               {display}
                               <StatAdded value={statAdded} />
                               {catDelta !== undefined && <InlineDelta value={catDelta} />}
@@ -624,85 +579,77 @@ const Rankings = () => {
             </ul>
           </div>
         ) : (
-        <div className="max-w-full overflow-auto max-h-[70vh]">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="sticky top-0 z-30 bg-gray-50">
-              <tr>
-                {columns.map((column) => (
-                  <th
-                    key={column.key}
-                    className={`table-header ${
-                      column.sortable ? 'cursor-pointer hover:bg-gray-100 transition-colors duration-150' : ''
-                    } ${column.key === 'gp' ? 'border-l-2 border-gray-300' : ''} ${column.key === 'rank' ? 'px-3 sm:px-6' : ''} ${
-                      compactCategoryCells && categoryKeys.includes(column.key) ? 'sm:px-3' : ''
-                    } ${
-                      column.key === 'team' ? 'px-3 sm:px-6 sticky left-0 z-20 bg-gray-50 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.15)]' : ''
-                    }`}
-                    onClick={() => column.sortable && handleSort(column.key)}
-                  >
-                    <div className="flex items-center">
-                      {column.label}
-                      {column.sortable && sortBy === column.key && (
-                        <span className="ml-1">
-                          {sortOrder === 'asc' ? '↑' : '↓'}
-                        </span>
-                      )}
-                    </div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {rankings.map((team: RankingStats, index: number) => (
-                <tr key={team.team.team_id} className="group hover:bg-blue-50 transition-colors duration-150 border-b border-gray-100">
-                  <td className="table-cell px-3 sm:px-6 font-bold text-blue-600">
-                    <span className="relative">
-                      #{team.rank || index + 1}
-                      <Delta value={movesByTeam.get(team.team.team_id)?.rank_delta} showSame />
-                    </span>
-                  </td>
-                  <td className={`table-cell ${TEAM_NAME_CELL_CLASS} sticky left-0 z-10 bg-white group-hover:bg-blue-50 ${isMyTeam(team.team.team_id) ? 'shadow-[inset_4px_0_0_0_#2563eb,2px_0_4px_-2px_rgba(0,0,0,0.15)]' : 'shadow-[2px_0_4px_-2px_rgba(0,0,0,0.15)]'}`}>
-                    <div className={TEAM_NAME_BOX_CLASS}>
-                      <Link
-                        to={`/team/${team.team.team_id}`}
-                        className="text-blue-600 hover:text-blue-800 font-semibold transition-colors duration-150 hover:underline"
-                      >
-                        {wrapFriendlyName(team.team.team_name)}
-                      </Link>
-                      <MyTeamMark teamId={team.team.team_id} />
-                    </div>
-                  </td>
-                  {columns.slice(2).map((column) => {
-                    const move = movesByTeam.get(team.team.team_id)
-                    const isCategoryColumn = categoryKeys.includes(column.key)
-                    const display = getRankingCellDisplay(team, column.key, cellCtx)
-
-                    return (
-                      <td key={column.key} className={`table-cell font-medium ${column.key === 'gp' ? 'border-l-2 border-gray-300' : ''} ${compactCategoryCells && isCategoryColumn ? 'sm:px-3' : ''}`}>
-                        <span className="relative">
-                          {display}
-                          {move && isCategoryColumn && (
-                            // Totals standings: "+118▲1" is too wide to hang off the edge, so it flows inline.
-                            <span className={showStatAdded ? 'ml-0.5 whitespace-nowrap' : `${DELTA_CLASS} whitespace-nowrap`}>
-                              {showStatAdded && <StatAdded value={move.stat_deltas?.[column.key]} />}
-                              <InlineDelta value={move.categories[column.key]} />
-                            </span>
-                          )}
-                          {move && column.key === 'total_points' && <Delta value={move.total_delta} showSame />}
-                          {move && column.key === 'gp' && move.gp_delta != null && (
-                            <span className={`${DELTA_CLASS} text-gray-500 dark:text-gray-400`}>+{move.gp_delta}</span>
-                          )}
-                        </span>
-                      </td>
-                    )
-                  })}
-                </tr>
+        <Table size="xl" lines tall boxClassName="max-w-full">
+          <thead className="z-30">
+            <tr>
+              {columns.map((column) => (
+                <SortHeader
+                  key={column.key}
+                  active={sortBy === column.key}
+                  dir={sortOrder}
+                  onSort={() => handleSort(column.key)}
+                  mark={ARROWS}
+                  className={`hover:bg-sunken-2 ${column.key === 'gp' ? 'border-l-2 border-line-strong' : ''} ${column.key === 'rank' ? 'px-3 sm:px-6' : ''} ${
+                    compactCategoryCells && categoryKeys.includes(column.key) ? 'sm:px-3' : ''
+                  } ${
+                    column.key === 'team' ? 'px-3 sm:px-6 sticky left-0 z-20 bg-sunken shadow-pinned' : ''
+                  }`}
+                >
+                  {column.label}
+                </SortHeader>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </tr>
+          </thead>
+          <tbody className="bg-surface divide-y divide-line">
+            {rankings.map((team: RankingStats, index: number) => (
+              <tr key={team.team.team_id} className="group hover:bg-row-blue transition-colors duration-150 border-b border-line-soft">
+                <td className="px-3 sm:px-6 font-bold text-accent">
+                  <span className="relative">
+                    #{team.rank || index + 1}
+                    <Delta value={movesByTeam.get(team.team.team_id)?.rank_delta} showSame />
+                  </span>
+                </td>
+                <td className={`${TEAM_NAME_CELL_CLASS} sticky left-0 z-10 bg-surface group-hover:bg-tint-blue ${isMyTeam(team.team.team_id) ? 'shadow-mine-pinned' : 'shadow-pinned'}`}>
+                  <div className={TEAM_NAME_BOX_CLASS}>
+                    <Link
+                      to={`/team/${team.team.team_id}`}
+                      className="text-accent hover:text-accent-hover font-semibold transition-colors duration-150 hover:underline"
+                    >
+                      {wrapFriendlyName(team.team.team_name)}
+                    </Link>
+                    <MyTeamMark teamId={team.team.team_id} />
+                  </div>
+                </td>
+                {columns.slice(2).map((column) => {
+                  const move = movesByTeam.get(team.team.team_id)
+                  const isCategoryColumn = categoryKeys.includes(column.key)
+                  const display = getRankingCellDisplay(team, column.key, cellCtx)
+
+                  return (
+                    <td key={column.key} className={`font-medium ${column.key === 'gp' ? 'border-l-2 border-line-strong' : ''} ${compactCategoryCells && isCategoryColumn ? 'sm:px-3' : ''}`}>
+                      <span className="relative">
+                        {display}
+                        {move && isCategoryColumn && (
+                          // Totals standings: "+118▲1" is too wide to hang off the edge, so it flows inline.
+                          <span className={showStatAdded ? 'ml-0.5 whitespace-nowrap' : `${DELTA_CLASS} whitespace-nowrap`}>
+                            {showStatAdded && <StatAdded value={move.stat_deltas?.[column.key]} />}
+                            <InlineDelta value={move.categories[column.key]} />
+                          </span>
+                        )}
+                        {move && column.key === 'total_points' && <Delta value={move.total_delta} showSame />}
+                        {move && column.key === 'gp' && move.gp_delta != null && (
+                          <span className={`${DELTA_CLASS} text-muted`}>+{move.gp_delta}</span>
+                        )}
+                      </span>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </Table>
         )}
-        <p className="px-4 py-2 text-xs text-gray-500 dark:text-gray-400">
+        <p className="px-4 py-2 text-xs text-muted">
           {isStandings
             ? `${mode === 'averages' ? 'Per-game averages' : 'Season totals'}, exactly as ESPN reports them. Rank and Total still reflect roto scoring.`
             : showCards
@@ -710,7 +657,7 @@ const Rankings = () => {
               : 'Each category cell shows the team\'s rank within that category. Click column headers to sort.'}
           {hasMoves && ` ${legend}`}
         </p>
-      </div>
+      </Card>
     </div>
   )
 }

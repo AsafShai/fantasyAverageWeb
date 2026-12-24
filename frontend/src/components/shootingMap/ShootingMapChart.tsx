@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type ReactNode } from 'react'
 import { createShootingMapChart, type ChartHandle, type ChartInput, type DragMode } from './chartEngine'
+import { Toggle, Button } from '../../ui'
 
 export interface ShootingMapChartRef {
   focus(key: string): void
@@ -16,7 +17,6 @@ interface Props {
 }
 
 const DRAG_MODES: [DragMode, string][] = [['pan', 'Move'], ['box', 'Select area']]
-const ZOOM_BTN = 'w-8 h-8 grid place-items-center rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600'
 
 /** React shell around the imperative chart: owns the svg, the tooltip and the zoom bar. */
 const ShootingMapChart = forwardRef<ShootingMapChartRef, Props>(function ShootingMapChart({ input, viewKey, onToggle, onDragMode, toolbar }, ref) {
@@ -53,26 +53,30 @@ const ShootingMapChart = forwardRef<ShootingMapChartRef, Props>(function Shootin
   useImperativeHandle(ref, () => ({ focus: key => chart.current?.focus(key) }), [])
 
   return (
-    <div className="sm-chartbox relative bg-white dark:bg-gray-800 rounded-xl shadow overflow-hidden" ref={boxRef}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 border-b border-gray-200 dark:border-gray-700">
+    <div className="sm-chartbox relative bg-surface rounded-xl shadow overflow-hidden" ref={boxRef}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2 border-b border-line">
         {toolbar}
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 ml-auto max-w-full">
-          <span className="basis-[200px] grow text-right text-xs text-gray-600 dark:text-gray-300">Scroll or pinch to zoom · click a dot to pin · drag to</span>
-          <div className="flex shrink-0 rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-[13px]" role="group" aria-label="Drag action">
+          <span className="basis-[200px] grow text-right text-xs text-ink-4">Scroll or pinch to zoom · click a dot to pin · drag to</span>
+          <div className="flex shrink-0 rounded-lg border border-line-strong overflow-hidden text-compact" role="group" aria-label="Drag action">
             {DRAG_MODES.map(([mode, label]) => (
-              <button key={mode} type="button" aria-pressed={input.dragMode === mode} onClick={() => onDragMode(mode)}
-                className={`px-2.5 py-1.5 whitespace-nowrap ${input.dragMode === mode ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600'}`}>{label}</button>
+              <Toggle
+                on={input.dragMode === mode}
+                key={mode}
+                onClick={() => onDragMode(mode)}
+                className="px-2.5 py-1.5 whitespace-nowrap"
+              >{label}</Toggle>
             ))}
           </div>
           <div className="flex shrink-0 items-center gap-1 text-sm">
-            <button type="button" aria-label="Zoom out" className={`${ZOOM_BTN} text-base`} onClick={() => chart.current?.zoomBy(1 / 1.6)}>−</button>
-            <div className="min-w-[2.5rem] text-center text-xs text-gray-600 dark:text-gray-300 tabular-nums" aria-live="polite">{zoom < 10 ? zoom.toFixed(1) : Math.round(zoom)}×</div>
-            <button type="button" aria-label="Zoom in" className={`${ZOOM_BTN} text-base`} onClick={() => chart.current?.zoomBy(1.6)}>+</button>
-            <button type="button" aria-label="Reset view" className={`${ZOOM_BTN} ml-1`} onClick={() => chart.current?.reset()}>
+            <Button size="bare" aria-label="Zoom out" className="rounded-lg w-8 h-8 grid place-items-center bg-surface text-base" onClick={() => chart.current?.zoomBy(1 / 1.6)}>−</Button>
+            <div className="min-w-[2.5rem] text-center text-xs text-ink-4 tabular-nums" aria-live="polite">{zoom < 10 ? zoom.toFixed(1) : Math.round(zoom)}×</div>
+            <Button size="bare" aria-label="Zoom in" className="rounded-lg w-8 h-8 grid place-items-center bg-surface text-base" onClick={() => chart.current?.zoomBy(1.6)}>+</Button>
+            <Button size="bare" aria-label="Reset view" className="rounded-lg w-8 h-8 grid place-items-center bg-surface ml-1" onClick={() => chart.current?.reset()}>
               <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1" /><path d="M2.5 2.5v3h3" />
               </svg>
-            </button>
+            </Button>
           </div>
         </div>
       </div>

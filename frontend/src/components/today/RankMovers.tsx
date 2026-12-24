@@ -9,6 +9,7 @@ import { moversSubtitle, type MoversView } from '../../utils/liveTonight'
 import { MyTeamMark } from '../MyTeamMark'
 import { leadWithMyTeam, myTeamRowClass } from '../../myTeam/display'
 import { useMyTeam } from '../../context/MyTeamContext'
+import { Card, Heading, Toggle } from '../../ui'
 
 interface RankMoversProps {
   /** Day over day (the latest official day vs the day before). */
@@ -18,20 +19,17 @@ interface RankMoversProps {
   live?: LiveBlock
 }
 
-const SEG = 'min-h-7 rounded px-2.5 py-0.5 text-[11px] font-semibold transition-colors'
-const SEG_ON = 'bg-white text-blue-700 shadow-sm dark:bg-gray-600 dark:text-blue-200'
-const SEG_OFF = 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100'
 
 /** Tonight / vs yesterday, shown only while tonight is live or final (design canvas, Today). */
 export function MoversSwitch({ view, onView }: { view: MoversView; onView: (v: MoversView) => void }) {
   return (
-    <div className="flex gap-0.5 rounded-md bg-gray-100 p-0.5 dark:bg-gray-700" role="group" aria-label="Rank movers period">
-      <button type="button" aria-pressed={view === 'tonight'} onClick={() => onView('tonight')} className={`${SEG} ${view === 'tonight' ? SEG_ON : SEG_OFF}`}>
+    <div className="flex gap-0.5 rounded-md bg-sunken-2 p-0.5" role="group" aria-label="Rank movers period">
+      <Toggle on={view === 'tonight'} look="tray" onClick={() => onView('tonight')} className="min-h-7 rounded px-2.5 py-0.5 text-2xs font-semibold">
         Tonight
-      </button>
-      <button type="button" aria-pressed={view === 'yesterday'} onClick={() => onView('yesterday')} className={`${SEG} ${view === 'yesterday' ? SEG_ON : SEG_OFF}`}>
+      </Toggle>
+      <Toggle on={view === 'yesterday'} look="tray" onClick={() => onView('yesterday')} className="min-h-7 rounded px-2.5 py-0.5 text-2xs font-semibold">
         vs yesterday
-      </button>
+      </Toggle>
     </div>
   )
 }
@@ -83,13 +81,13 @@ export default function RankMovers({ movers: lastNight, tonightMovers, live }: R
   const { sorted, sortKey, direction, toggle } = useSort<RankMover, SortKey>(ordered, COMPARATORS)
 
   return (
-    <div className="flex min-w-0 flex-col rounded-lg bg-white p-4 shadow dark:bg-gray-800">
+    <Card look="soft" className="flex min-w-0 flex-col p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-        <h2 className="text-base font-bold text-gray-900 sm:text-lg dark:text-gray-50">Rank movers</h2>
+        <Heading size="base" className="sm:text-lg">Rank movers</Heading>
         <div className="flex flex-wrap items-center gap-2">
           {switchable
             ? <MoversSwitch view={view} onView={setView} />
-            : <span className="text-[11px] text-gray-400 dark:text-gray-500">vs yesterday</span>}
+            : <span className="text-2xs text-faint">vs yesterday</span>}
           {movers.length > 0 && (
             <>
               <MultiSelectFilter label="teams" options={teamOptions} selected={selectedTeams} onChange={setSelectedTeams} />
@@ -104,20 +102,20 @@ export default function RankMovers({ movers: lastNight, tonightMovers, live }: R
         </div>
       </div>
 
-      {subtitle && <p className="pb-1 text-[11px] text-gray-500 dark:text-gray-400">{subtitle}</p>}
+      {subtitle && <p className="pb-1 text-2xs text-muted">{subtitle}</p>}
 
       {movers.length === 0 ? (
-        <p className="py-3 text-xs text-gray-500 dark:text-gray-400">
+        <p className="py-3 text-xs text-muted">
           {switchable && view === 'tonight' ? 'No rank changes yet tonight.' : 'Movers appear after the second scoring period.'}
         </p>
       ) : sorted.length === 0 ? (
-        <p className="py-3 text-xs text-gray-500 dark:text-gray-400">No movers match the selected filters.</p>
+        <p className="py-3 text-xs text-muted">No movers match the selected filters.</p>
       ) : (
         <div className="relative min-h-[60vh] flex-1 md:min-h-0">
           <div className="absolute inset-0 overflow-x-auto overflow-y-auto">
             <table className="w-full border-collapse">
               <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-600">
+                <tr className="border-b border-line">
                   <SortableHeaderCell
                     label="Team"
                     active={sortKey === 'team'}
@@ -147,9 +145,9 @@ export default function RankMovers({ movers: lastNight, tonightMovers, live }: R
                   <tr
                     key={`${mover.team_id}-${mover.category}`}
                     onClick={() => navigate(`/team/${mover.team_id}`)}
-                    className="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700"
+                    className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-sunken"
                   >
-                    <td className={`max-w-[8rem] px-1.5 py-1.5 text-xs text-gray-900 sm:max-w-[11rem] sm:px-3 sm:text-sm dark:text-gray-100 ${myTeamRowClass(isMyTeam(mover.team_id))}`}>
+                    <td className={`max-w-[8rem] px-1.5 py-1.5 text-xs text-ink sm:max-w-[11rem] sm:px-3 sm:text-sm ${myTeamRowClass(isMyTeam(mover.team_id))}`}>
                       <span className="inline-flex max-w-full items-center">
                         <span className="truncate">{mover.team_name}</span>
                         <MyTeamMark teamId={mover.team_id} />
@@ -157,10 +155,10 @@ export default function RankMovers({ movers: lastNight, tonightMovers, live }: R
                     </td>
                     <td className="px-1.5 py-1.5 sm:px-2">
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        className={`rounded px-1.5 py-0.5 text-3xs font-semibold ${
                           mover.category === 'TOTAL'
-                            ? 'bg-gray-800 text-gray-50 dark:bg-gray-200 dark:text-gray-900'
-                            : 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
+                            ? 'bg-inverse text-on-inverse'
+                            : 'bg-chip-blue text-on-chip-blue'
                         }`}
                       >
                         {mover.category}
@@ -169,8 +167,8 @@ export default function RankMovers({ movers: lastNight, tonightMovers, live }: R
                     <td
                       className={`px-1.5 py-1.5 text-right text-xs font-bold tabular-nums sm:px-2 sm:text-sm ${
                         mover.delta > 0
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
+                          ? 'text-good'
+                          : 'text-bad'
                       }`}
                     >
                       {formatDelta(mover.delta)}
@@ -182,6 +180,6 @@ export default function RankMovers({ movers: lastNight, tonightMovers, live }: R
           </div>
         </div>
       )}
-    </div>
+    </Card>
   )
 }

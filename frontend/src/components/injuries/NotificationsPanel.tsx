@@ -1,6 +1,7 @@
 import type { StoredNotification } from '../../types/injury';
 import { fmtTimestamp, formatNotification as formatMessage, notificationIcon as typeIcon } from './injuryFormat';
 import './injuryVisuals.css';
+import { Card, Heading } from '../../ui'
 
 interface Props {
   notifications: StoredNotification[];
@@ -8,11 +9,11 @@ interface Props {
 
 export default function NotificationsPanel({ notifications }: Props) {
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
-      <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between bg-gray-50 dark:bg-gray-900 sticky top-0 z-10">
-        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200">Notifications</h2>
+    <Card look="outlined" className="flex flex-col h-full shadow-sm overflow-hidden">
+      <div className="px-4 py-3 border-b border-line flex items-center justify-between bg-sunken sticky top-0 z-10">
+        <Heading size="small" className="font-semibold text-ink-3">Notifications</Heading>
         {notifications.length > 0 && (
-          <span className="bg-blue-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+          <span className="bg-accent-bright text-white text-xs font-bold px-2 py-0.5 rounded-full">
             {notifications.length}
           </span>
         )}
@@ -20,20 +21,20 @@ export default function NotificationsPanel({ notifications }: Props) {
 
       <div className="lg:flex-1 lg:overflow-y-auto">
         {notifications.length === 0 ? (
-          <div className="flex items-center justify-center h-full text-gray-400 text-sm">
+          <div className="flex items-center justify-center h-full text-faint text-sm">
             No notifications yet
           </div>
         ) : (
           <ul className="inj-row-dividers">
             {notifications.map(n => (
-              <li key={n.id} className="px-3 py-3 hover:bg-gray-50 transition-colors">
+              <li key={n.id} className="px-3 py-3 hover:bg-sunken transition-colors">
                 <div className="flex gap-2 items-start">
                   <span className="text-base leading-tight mt-0.5">{typeIcon(n.type)}</span>
                   <div className="min-w-0">
-                    <p className="text-xs text-gray-800 leading-snug break-words">
+                    <p className="text-xs text-ink-2 leading-snug break-words">
                       {formatMessage(n)}
                     </p>
-                    <p className="text-xs text-gray-400 mt-0.5">{fmtTimestamp(n.timestamp)}</p>
+                    <p className="text-xs text-faint mt-0.5">{fmtTimestamp(n.timestamp)}</p>
                   </div>
                 </div>
               </li>
@@ -41,6 +42,6 @@ export default function NotificationsPanel({ notifications }: Props) {
           </ul>
         )}
       </div>
-    </div>
+    </Card>
   );
 }

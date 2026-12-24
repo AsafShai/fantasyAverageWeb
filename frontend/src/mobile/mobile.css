@@ -11,7 +11,9 @@
   background: var(--mr-page);
   -webkit-tap-highlight-color: transparent;
 }
-:where(.mr-root) button { font-family: inherit; color: inherit; }
+/* Kit buttons with their own background keep their own text colour. */
+:where(.mr-root) button:where(:not(.ui-toggle, .ui-btn-primary, .ui-btn-danger)) { color: inherit; }
+:where(.mr-root) button { font-family: inherit; }
 .mr-noscroll { scrollbar-width: none; }
 .mr-noscroll::-webkit-scrollbar { display: none; }
 .mr-num { font-family: var(--mr-font-num); font-variant-numeric: tabular-nums; }
@@ -109,7 +111,7 @@
 .mr-pill-fa      { --mr-bg: var(--mr-pill-fa-bg);      --mr-fg: var(--mr-pill-fa-fg);      --mr-bd: var(--mr-pill-fa-bd); }
 /* ESPN's injury status (no NBA report for him that day): hollow, tagged "ESPN". */
 .mr-pill.mr-pill-espn { background: transparent; border-color: currentColor; border-radius: 6px; gap: 3px; flex-shrink: 0; }
-.mr-pill.mr-pill-espn::before { content: "ESPN"; font-size: 8px; font-weight: 600; letter-spacing: 0.03em; color: var(--mr-muted, #6b7280); }
+.mr-pill.mr-pill-espn::before { content: "ESPN"; font-size: 8px; font-weight: 600; letter-spacing: 0.03em; color: var(--mr-muted); }
 
 /* ── deltas ── */
 .mr-delta { font-size: 10px; font-weight: 700; margin-left: 3px; white-space: nowrap; }
@@ -235,12 +237,13 @@ html:has(.mr-shell), html:has(.mr-shell) body { overflow-x: clip; }
   width: 14px; height: 14px; border-radius: 999px; flex-shrink: 0;
   background: linear-gradient(135deg, var(--mr-brand-from), var(--mr-brand-to));
 }
-.mr-brand {
-  font-weight: 700; font-size: 16px; white-space: nowrap;
-  background: linear-gradient(90deg, var(--mr-brand-from), var(--mr-brand-to));
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+.mr-brand { font-weight: 700; font-size: 16px; white-space: nowrap; }
+/* Text in the brand colours: the logo, a player's name, and page titles */
+.mr-gradient-text { background: var(--mr-gradient-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mr-page-title {
+  margin: 0; align-self: flex-start;
+  font-family: var(--mr-font-num); font-size: 28px; font-weight: 700; line-height: 1.15;
 }
-.dark .mr-brand { background-image: linear-gradient(90deg, #60A5FA, #A78BFA); }
 .mr-hdr-btn {
   width: 42px; height: 42px; flex-shrink: 0; border: none; border-radius: 10px; background: none;
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--mr-text);
@@ -291,7 +294,7 @@ button.mr-tab { border: none; background: none; padding: 0; cursor: pointer; fon
   background: var(--mr-card); border-bottom: 1px solid var(--mr-border); border-radius: 0 0 16px 16px;
   box-shadow: 0 14px 28px rgba(0, 0, 0, 0.28); padding: 2px 12px 8px;
 }
-.mr-menu-scrim { position: fixed; inset: var(--mr-hdr-h) 0 0 0; z-index: -1; border: none; background: rgba(14, 23, 38, 0.3); cursor: pointer; }
+.mr-menu-scrim { position: fixed; inset: var(--mr-hdr-h) 0 0 0; z-index: -1; border: none; background: rgb(0 0 0 / 0.3); cursor: pointer; }
 .mr-menu-team { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; }
 .mr-menu-myteam { flex: 1; min-width: 0; color: var(--mr-primary-2); font-size: 13px; font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mr-menu-select { flex: 0 1 55%; min-width: 0; min-height: 32px; font-size: 12px; }
@@ -330,7 +333,6 @@ button.mr-tab { border: none; background: none; padding: 0; cursor: pointer; fon
   border-radius: 10px; color: var(--mr-text-2);
 }
 /* index.css paints every footer grey in dark mode; the shell footer sits on the page */
-.dark footer.mr-foot { background-color: transparent !important; border-color: var(--mr-border) !important; }
 
 /* ── player sheet (step 3) ── */
 .mr-ps-head { align-items: flex-start; }
@@ -395,7 +397,7 @@ button.mr-tab { border: none; background: none; padding: 0; cursor: pointer; fon
 .mr-ps-sheet .mr-ps-actions {
   position: sticky; bottom: 0; z-index: 1; flex-shrink: 0;
   margin: 0 -16px; padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
-  background: var(--mr-card); box-shadow: 0 -10px 12px -10px rgba(14, 23, 38, 0.18);
+  background: var(--mr-card); box-shadow: 0 -10px 12px -10px rgb(0 0 0 / 0.18);
 }
 @media (max-height: 720px) {
   .mr-ps-sheet { gap: 8px; }

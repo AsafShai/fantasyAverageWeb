@@ -1,5 +1,6 @@
 import { useWeightDraft } from '../../hooks/useWeightDraft'
 import { CATEGORY_LABELS, type RankingCategory } from '../../utils/playerRankings'
+import { Button } from '../../ui'
 
 /**
  * Category weight sliders shared by Player Rankings and Trade Analyzer.
@@ -21,8 +22,8 @@ export function WeightSliders({ categories, initialWeights, onCommit, maxColumns
           const label = CATEGORY_LABELS[cat] ?? cat
           const punted = isPunted(cat)
           return (
-            <div key={cat} className={`flex min-w-0 items-center gap-2 rounded-lg border p-2 ${punted ? 'border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/20' : 'border-gray-200 dark:border-gray-600'}`}>
-              <span className="w-8 shrink-0 text-xs font-semibold text-gray-700 dark:text-gray-300">{label}</span>
+            <div key={cat} className={`flex min-w-0 items-center gap-2 rounded-lg border p-2 ${punted ? 'border-line-red bg-tint-red' : 'border-line'}`}>
+              <span className="w-8 shrink-0 text-xs font-semibold text-ink-3">{label}</span>
               <input
                 type="range"
                 min={0}
@@ -32,17 +33,16 @@ export function WeightSliders({ categories, initialWeights, onCommit, maxColumns
                 value={punted ? 0 : weights[cat]}
                 disabled={punted}
                 onChange={e => handleSlide(cat, Number(e.target.value))}
-                className="min-w-0 flex-1 accent-blue-600"
+                className="min-w-0 flex-1 accent-accent"
               />
-              <span className="w-6 shrink-0 text-xs tabular-nums text-gray-500">{punted ? '—' : weights[cat].toFixed(1)}</span>
-              <button
-                type="button"
+              <span className="w-6 shrink-0 text-xs tabular-nums text-muted">{punted ? '—' : weights[cat].toFixed(1)}</span>
+              <Button variant="ghost" size="bare"
                 aria-pressed={punted}
                 onClick={() => togglePunt(cat)}
-                className={`w-10 shrink-0 rounded px-1 py-0.5 text-center text-xs font-medium ${punted ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-700 dark:bg-gray-600 dark:text-gray-300'}`}
+                className={`w-10 shrink-0 rounded px-1 py-0.5 text-center text-xs font-medium ${punted ? 'bg-danger-solid text-white hover:bg-danger-solid' : 'bg-track-2 text-ink-3 hover:bg-track-3'}`}
               >
                 {punted ? 'PUNT' : 'punt'}
-              </button>
+              </Button>
             </div>
           )
         })}

@@ -7,7 +7,7 @@ import {
   toggleFantasyTeamSelection,
   type FantasyTeamFilter,
 } from '../../mobile/pages/playerRankings/filters'
-import { Chip, ChipRow } from '../../mobile/ui'
+import { Chip, ChipRow } from '../../ui'
 
 interface Props {
   value: FantasyTeamFilter

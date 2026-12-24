@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { RankedRow } from './rankingsTableShared'
+import { useClickAway } from '../../ui'
 
 const LOCKED_VIEW_ID = 'pr-locked-only'
 const LOCK_HINT_ID = 'pr-lock-hint'
@@ -25,14 +26,7 @@ export function RankingsLockSettings({ enabled, alwaysShow, onEnabledChange, onA
   const area = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const dismissOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !area.current?.contains(event.target)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', dismissOutside)
-    return () => document.removeEventListener('pointerdown', dismissOutside)
-  }, [open])
+  useClickAway(area, () => setOpen(false), { open })
 
   return (
     <div

@@ -34,11 +34,24 @@
   --mr-primary: #1D4ED8;
   --mr-primary-2: #2563EB;
   --mr-primary-soft: #E8EEFD;
+  /* An information box */
+  --mr-info-bg: #EFF6FF;          --mr-info-fg: #1E3A8A;
   --mr-brand-from: #2563EB;
   --mr-brand-to: #7C3AED;
   --mr-ink: #0E1726;         /* selected chip, dark highlight cards */
   --mr-on-ink: #FFFFFF;
   --mr-on-primary: #FFFFFF;
+
+  /* dark panel (weekly race) and what sits on it */
+  --mr-hero: #0E1726;
+  --mr-hero-line: #3B4556;
+  --mr-hero-muted: #B8C2D4;
+  --mr-hero-up: #86EFAC;
+  --mr-hero-down: #FCA5A5;
+
+  /* titles in brand colours, second highlight */
+  --mr-gradient-text: linear-gradient(90deg, #2563EB, #7C3AED);
+  --mr-violet: #7C3AED;
 
   /* deltas (Rankings view only) */
   --mr-up: #059669;
@@ -99,9 +112,15 @@
   --mr-primary: #60A5FA;
   --mr-primary-2: #3B82F6;
   --mr-primary-soft: #1E2D4F;
+  --mr-info-bg: #13213D;          --mr-info-fg: #BFDBFE;
   --mr-ink: #E6EAF2;
   --mr-on-ink: #0B1220;
   --mr-on-primary: #0B1220;
+
+  --mr-hero: #1E2D4F;
+  --mr-hero-line: #3A4D72;
+  --mr-gradient-text: linear-gradient(90deg, #60A5FA, #A78BFA);
+  --mr-violet: #A78BFA;
 
   --mr-up: #34D399;
   --mr-down: #F87171;

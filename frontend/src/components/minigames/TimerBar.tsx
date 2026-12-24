@@ -55,26 +55,26 @@ export default function TimerBar({
   const urgent = secs <= 10
   const warn = secs <= 20
 
-  const fillColor = urgent ? 'bg-red-500' : warn ? 'bg-amber-500' : 'bg-blue-500'
+  const fillColor = urgent ? 'bg-danger-solid' : warn ? 'bg-warning-solid' : 'bg-accent-bright'
 
   return (
     <div className={`w-full ${prominent ? 'mg-timer-prominent' : ''}`}>
       <div className={`flex justify-between mb-1 ${prominent ? 'text-sm' : 'text-xs'}`}>
-        <span className={urgent ? 'text-red-600 font-semibold' : 'text-gray-500'}>Time</span>
+        <span className={urgent ? 'text-danger font-semibold' : 'text-muted'}>Time</span>
         <span
           className={
             urgent
-              ? 'text-red-600 font-bold'
+              ? 'text-danger font-bold'
               : warn
-                ? 'text-amber-600 font-semibold'
-                : 'text-gray-700 dark:text-gray-300'
+                ? 'text-caution font-semibold'
+                : 'text-ink-3'
           }
         >
           {secs}s
         </span>
       </div>
       <div
-        className={`rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden ${prominent ? 'h-3' : 'h-2'}`}
+        className={`rounded-full bg-track overflow-hidden ${prominent ? 'h-3' : 'h-2'}`}
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={totalSeconds}

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Team } from '../../../types/api'
-import { SelectSheet } from '../../../mobile/ui'
+import { SelectSheet, Button, MenuItem, useClickAway } from '../../../ui'
 import { useMobileRedesign } from '../../../mobile/flag'
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../../myTeam/display'
 import { useMyTeam } from '../../../context/MyTeamContext'
@@ -13,21 +13,7 @@ export function AddTeamControl({ teams, onAdd }: { teams: Team[]; onAdd: (team: 
   const root = useRef<HTMLDivElement>(null)
   const ordered = leadWithMyTeam(teams, myTeamId)
 
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  useClickAway(root, () => setOpen(false), { open })
 
   if (teams.length === 0) return null
 
@@ -49,34 +35,32 @@ export function AddTeamControl({ teams, onAdd }: { teams: Team[]; onAdd: (team: 
 
   return (
     <div ref={root} className="relative">
-      <button
-        type="button"
-        className="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-800 shadow-sm hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+      <Button
+        className="text-ink-2 rounded-lg inline-flex items-center bg-surface font-medium shadow-sm"
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => setOpen(current => !current)}
       >
         + Add team
-      </button>
+      </Button>
       {open && (
         <ul
           role="listbox"
           aria-label="Add a team"
-          className="absolute right-0 z-40 mt-1 max-h-64 w-64 overflow-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+          className="absolute right-0 z-40 mt-1 max-h-64 w-64 overflow-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
         >
           {ordered.map(team => (
             <li key={team.team_id}>
-              <button
-                type="button"
+              <MenuItem
                 role="option"
-                className="block w-full px-3 py-1.5 text-left text-sm text-gray-800 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-gray-700"
+                className="hover:bg-sunken-2 block"
                 onClick={() => {
                   onAdd(team)
                   setOpen(false)
                 }}
               >
                 {fantasyTeamOptionLabel(team.team_name, isMyTeam(team.team_id))}
-              </button>
+              </MenuItem>
             </li>
           ))}
         </ul>

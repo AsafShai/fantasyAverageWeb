@@ -20,7 +20,7 @@ import {
 import { MOBILE_QUERY } from '../mobile/flag'
 import { createPortal } from 'react-dom'
 import { getErrorMessage } from '../utils/errorMessage'
-import { statusKey } from '../mobile/ui'
+import { statusKey } from '../ui'
 import './teamB2bRest.css'
 
 /** Stacked rows: at most this many B2B tiles visible without horizontal scroll. */
@@ -117,11 +117,11 @@ function usePhoneWidth() {
 }
 
 const DESKTOP_INJURY_STYLES: Record<string, string> = {
-  Out: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200',
-  'Day-To-Day': 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
-  Questionable: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200',
-  Doubtful: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
-  Probable: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200',
+  Out: 'bg-chip-red text-on-chip-red',
+  'Day-To-Day': 'bg-chip-orange text-on-chip-orange',
+  Questionable: 'bg-chip-yellow text-on-chip-yellow',
+  Doubtful: 'bg-chip-orange text-on-chip-orange',
+  Probable: 'bg-chip-blue text-on-chip-blue',
 }
 
 function injuryBadge(status: string, mobile: boolean, source?: 'report' | 'espn' | null) {
@@ -134,8 +134,8 @@ function injuryBadge(status: string, mobile: boolean, source?: 'report' | 'espn'
       </span>
     )
   }
-  const cls = DESKTOP_INJURY_STYLES[status] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
-  const size = mobile ? 'text-[11px]' : 'text-[10px]'
+  const cls = DESKTOP_INJURY_STYLES[status] ?? 'bg-sunken-2 text-ink-3'
+  const size = mobile ? 'text-2xs' : 'text-3xs'
   return (
     <span
       className={`inline-flex shrink-0 px-1.5 py-0.5 rounded-full font-semibold whitespace-nowrap ${size} ${cls}${
@@ -438,7 +438,7 @@ function B2bRestRow({
             <PlayerNameLink
               name={playerName}
               playerId={playerId}
-              className="b2b-rest-mobile-name-link text-blue-700 dark:text-blue-300 hover:underline"
+              className="b2b-rest-mobile-name-link text-link-strong hover:underline"
             />
             {injuryStatus ? injuryBadge(injuryStatus, mobile, injurySource) : null}
           </div>
@@ -455,7 +455,7 @@ function B2bRestRow({
         <PlayerNameLink
           name={playerName}
           playerId={playerId}
-          className="b2b-rest-player-link text-blue-700 dark:text-blue-300 hover:underline font-medium"
+          className="b2b-rest-player-link text-link-strong hover:underline font-medium"
         />
         {injuryStatus ? injuryBadge(injuryStatus, mobile, injurySource) : null}
       </div>
@@ -486,7 +486,7 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
   if (isLoading) {
     const loadingShell = mobileShell
       ? 'mr-nba-b2b-panel b2b-rest-shell b2b-rest-shell--mobile'
-      : 'b2b-rest-shell b2b-rest-shell--desktop w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900/80 shadow-sm'
+      : 'b2b-rest-shell b2b-rest-shell--desktop w-full rounded-xl border border-line bg-surface shadow-sm'
     return (
       <div className={loadingShell} aria-busy="true">
         <FilePlaceholderHeader mobile={mobileShell} />
@@ -500,7 +500,7 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
   const shellClass = [
     mobileShell
       ? 'mr-nba-b2b-panel b2b-rest-shell b2b-rest-shell--mobile'
-      : 'b2b-rest-shell b2b-rest-shell--desktop w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900/80 shadow-sm',
+      : 'b2b-rest-shell b2b-rest-shell--desktop w-full rounded-xl border border-line bg-surface shadow-sm',
     rowLayoutMobile && !mobileShell ? 'b2b-rest-shell--mobile' : '',
   ]
     .filter(Boolean)

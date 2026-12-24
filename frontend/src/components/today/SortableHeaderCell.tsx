@@ -1,3 +1,4 @@
+import { SortHeader } from '../../ui'
 import type { SortDirection } from '../../hooks/useSort'
 
 interface SortableHeaderCellProps {
@@ -18,25 +19,17 @@ export default function SortableHeaderCell({
   className = '',
 }: SortableHeaderCellProps) {
   return (
-    <th
-      scope="col"
-      aria-sort={active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={`bg-white px-1.5 pb-1.5 text-[9.5px] font-bold uppercase tracking-wider text-gray-400 sm:px-2 dark:bg-gray-800 dark:text-gray-500 ${
+    <SortHeader
+      active={active}
+      dir={direction}
+      onSort={onSort}
+      mark={{ up: '▲', down: '▼', className: 'text-5xs leading-none' }}
+      className={`bg-surface px-1.5 pb-1.5 text-3xs font-bold uppercase tracking-wider text-faint sm:px-2 ${
         align === 'right' ? 'text-right' : 'text-left'
       } ${className}`}
+      buttonClassName={`hover:text-ink-4 ${active ? 'text-ink-3' : ''}`}
     >
-      <button
-        type="button"
-        onClick={onSort}
-        className={`inline-flex items-center gap-0.5 uppercase tracking-wider hover:text-gray-600 dark:hover:text-gray-300 ${
-          active ? 'text-gray-700 dark:text-gray-200' : ''
-        }`}
-      >
-        {label}
-        <span className="text-[8px] leading-none">
-          {active ? (direction === 'asc' ? '▲' : '▼') : ''}
-        </span>
-      </button>
-    </th>
+      {label}
+    </SortHeader>
   )
 }

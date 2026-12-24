@@ -3,8 +3,9 @@ import type { DefRanks, DefValues, PlayerMatchup, PlayerStats, ProjectionStats }
 import { usePredictProjectionMutation } from '../store/api/fantasyApi';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { coherentInts } from '../utils/coherentRound';
-import { MinutesStepper } from '../mobile/ui/MinutesStepper';
+import { MinutesStepper } from '../ui/MinutesStepper';
 import './MatchupDisplay.css';
+import { Toggle } from '../ui'
 
 const RANK_LABELS: Record<keyof DefRanks, string> = {
   fg_pct: 'FG%',
@@ -65,9 +66,9 @@ function formatDefVal(stat: keyof DefValues, value: number): string {
 }
 
 const RANK_TEXT_COLOR: Record<'green' | 'yellow' | 'red', string> = {
-  green: 'text-green-600 dark:text-green-400',
-  yellow: 'text-amber-600 dark:text-amber-400',
-  red: 'text-red-600 dark:text-red-400',
+  green: 'text-success',
+  yellow: 'text-caution',
+  red: 'text-danger',
 };
 
 function BestCatBadge({ ranks, playerStats }: { ranks: DefRanks; playerStats?: PlayerStats }) {
@@ -223,13 +224,13 @@ export function MatchupExpandPanel({
   return (
     <div className={rootClass}>
       <p className={layout === 'card' ? 'mq-expand-label mq-expand-label--card' : 'mq-expand-label'}>
-        <span className="block font-medium text-gray-700 dark:text-gray-200">
+        <span className="block font-medium text-ink-3">
           vs {matchup.opponent}
         </span>
-        <span className="mt-1 block text-[0.7rem] leading-snug text-gray-500 dark:text-gray-400">
+        <span className="mt-1 block text-2xs leading-snug text-muted">
           Defense ranks (30 teams){projActive ? ' · projection for tonight' : ''}.{' '}
-          <span className="text-green-600 dark:text-green-400">Green ≥ 21</span> weaker defense;{' '}
-          <span className="text-red-600 dark:text-red-400">Red ≤ 10</span> stronger.
+          <span className="text-success">Green ≥ 21</span> weaker defense;{' '}
+          <span className="text-danger">Red ≤ 10</span> stronger.
         </span>
       </p>
 
@@ -240,13 +241,13 @@ export function MatchupExpandPanel({
           return (
             <span key={key} className="mq-strip-item">
               <b className={RANK_TEXT_COLOR[rankColor(rank)]}>{RANK_LABELS[key]} #{rank}</b>{' '}
-              <span className="text-gray-500 dark:text-gray-400">{formatDefVal(key, matchup.def_values[key])}</span>
+              <span className="text-muted">{formatDefVal(key, matchup.def_values[key])}</span>
             </span>
           );
         })}
         <span className="mq-strip-item">
           <b className={RANK_TEXT_COLOR[paceColor]}>{paceLabel.charAt(0).toUpperCase() + paceLabel.slice(1)}</b>{' '}
-          <span className="text-gray-500 dark:text-gray-400">{matchup.pace} vs {matchup.league_avg_pace} avg</span>
+          <span className="text-muted">{matchup.pace} vs {matchup.league_avg_pace} avg</span>
         </span>
       </div>
 
@@ -257,36 +258,26 @@ export function MatchupExpandPanel({
               className="mb-3 flex flex-wrap items-center justify-center gap-2 sm:gap-3"
               data-testid="matchup-proj-display-toggle"
             >
-              <span className="text-[10px] font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">
+              <span className="text-3xs font-semibold tracking-wide text-muted uppercase">
                 Projection numbers
               </span>
               <div
-                className="inline-flex rounded-full border border-gray-200 bg-gray-100/90 p-0.5 shadow-sm dark:border-gray-600 dark:bg-gray-800/90"
+                className="inline-flex rounded-full border border-line bg-sunken-2/90 p-0.5 shadow-sm"
                 role="group"
                 aria-label="Projection number format"
               >
-                <button
-                  type="button"
-                  className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                    integerMode
-                      ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
-                      : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-gray-700/80'
-                  }`}
+                <Toggle look="pill" on={integerMode}
                   onClick={() => setPersistedIntegerProjections(true)}
+                  className="px-3 py-1.5 text-2xs"
                 >
                   Whole
-                </button>
-                <button
-                  type="button"
-                  className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                    !integerMode
-                      ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
-                      : 'text-gray-600 hover:bg-white/80 dark:text-gray-400 dark:hover:bg-gray-700/80'
-                  }`}
+                </Toggle>
+                <Toggle look="pill" on={!integerMode}
                   onClick={() => setPersistedIntegerProjections(false)}
+                  className="px-3 py-1.5 text-2xs"
                 >
                   Decimal
-                </button>
+                </Toggle>
               </div>
             </div>
           )}
@@ -298,7 +289,7 @@ export function MatchupExpandPanel({
             {rankKeys(matchup.def_ranks).map(key => (
               <Fragment key={key}>
                 <span className="mq-strip-item">
-                  <span className="text-gray-500 dark:text-gray-400">{RANK_LABELS[key]}</span>{' '}
+                  <span className="text-muted">{RANK_LABELS[key]}</span>{' '}
                   <b>
                     {key === 'fg_pct' && fg
                       ? <>{fg.pct}{fg.ok && <VFrac m={fg.m} a={fg.a} />}</>
@@ -309,7 +300,7 @@ export function MatchupExpandPanel({
                 </span>
                 {key === 'fg_pct' && ft && (
                   <span className="mq-strip-item">
-                    <span className="text-gray-500 dark:text-gray-400">FT%</span>{' '}
+                    <span className="text-muted">FT%</span>{' '}
                     <b>{ft.pct}{ft.ok && <VFrac m={ft.m} a={ft.a} />}</b>
                   </span>
                 )}

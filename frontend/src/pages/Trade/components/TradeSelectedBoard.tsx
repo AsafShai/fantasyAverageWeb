@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Player, PlayerStatKey, Team } from '../../../types/api'
 import { useMyTeam } from '../../../context/MyTeamContext'
 import { useMobileRedesign } from '../../../mobile/flag'
-import { DataTable, Segmented } from '../../../mobile/ui'
+import { DataTable, Segmented, Heading, Button } from '../../../ui'
 import { RankingsTable } from '../../../components/playerRankings/RankingsTable'
 import { HideColumns } from '../../../components/playerRankings/HideColumns'
 import { rankingColumnGroups, setColumnsHidden } from '../../../components/playerRankings/rankingColumns'
@@ -158,7 +158,7 @@ export function TradeSelectedBoard({
       const label = destinationLabel(player)
       if (!label) return null
       return (
-        <span className={mobile ? 'mr-trade-move' : 'inline-flex max-w-full items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-200'}>
+        <span className={mobile ? 'mr-trade-move' : 'inline-flex max-w-full items-center rounded-full bg-sunken-2 px-2 py-0.5 text-3xs font-medium text-ink-4'}>
           <span className={mobile ? 'mr-trade-move-label' : 'min-w-0 truncate'}>{label}</span>
         </span>
       )
@@ -167,20 +167,23 @@ export function TradeSelectedBoard({
     ? (player: Player) => {
       const label = destinationLabel(player)
       if (!label) return null
-      return (
-        <button
-          type="button"
-          onClick={() => onEditDestination(player)}
-          aria-label={`Move ${player.player_name}, now going to ${label}`}
-          title="Move to another team"
-          className={mobile
-            ? 'mr-trade-move'
-            : 'inline-flex max-w-full items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600'}
-        >
+      const props = {
+        onClick: () => onEditDestination(player),
+        'aria-label': `Move ${player.player_name}, now going to ${label}`,
+        title: 'Move to another team',
+      }
+      const text = (
+        <>
           <span aria-hidden="true">→</span>
           <span className={mobile ? 'mr-trade-move-label' : 'min-w-0 truncate'}>{label}</span>
           <span aria-hidden="true">▾</span>
-        </button>
+        </>
+      )
+      if (mobile) return <button type="button" className="mr-trade-move" {...props}>{text}</button>
+      return (
+        <Button variant="ghost" size="bare" className="inline-flex max-w-full items-center gap-1 rounded-full bg-sunken-2 px-2 py-0.5 text-3xs font-medium text-ink-4 hover:bg-track-2" {...props}>
+          {text}
+        </Button>
       )
     }
     : undefined
@@ -339,24 +342,26 @@ export function TradeSelectedBoard({
         onShowAll={() => setHiddenColumns([])}
       />
       <div className={mobile ? 'mr-trade-board-head' : 'mb-2 mt-3 flex items-center justify-between gap-3'}>
-        {heading != null && <h2 className={mobile ? 'mr-h2' : 'text-sm font-semibold text-gray-800 dark:text-gray-100'}>{heading}</h2>}
+        {heading != null && (mobile
+          ? <h2 className="mr-h2">{heading}</h2>
+          : <Heading size="small" className="font-semibold text-ink-2">{heading}</Heading>)}
         {toggle}
       </div>
       <div className={mobile ? 'mr-trade-board-tables' : 'space-y-4'}>
         {groups.map(group => (
           <div key={group.title || 'all'}>
             {group.title && (
-              <h3 className={mobile ? 'mr-trade-h3' : 'mb-1 text-xs font-semibold text-gray-600 dark:text-gray-300'}>{group.title}</h3>
+              <h3 className={mobile ? 'mr-trade-h3' : 'mb-1 text-xs font-semibold text-ink-4'}>{group.title}</h3>
             )}
             {table(group.rows)}
           </div>
         ))}
         {shown === 'receiving' && groups.length === 0 && (
-          <p className={mobile ? 'mr-meta' : 'text-xs text-gray-500 dark:text-gray-400'}>No players are coming in yet.</p>
+          <p className={mobile ? 'mr-meta' : 'text-xs text-muted'}>No players are coming in yet.</p>
         )}
       </div>
       {!mobile && (
-      <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+      <p className="mt-1 text-2xs text-muted">
         Per game, ranked among every player{weightsAdjusted ? '. Gain is versus every category at 1' : ''}.
       </p>
       )}

@@ -23,7 +23,7 @@ const PlayerNameLink = ({ name, playerId, className, children }: PlayerNameLinkP
   if (!id) {
     return <span className={className}>{label}</span>
   }
-  const cls = className ?? 'text-blue-700 dark:text-blue-300 hover:underline font-medium'
+  const cls = className ?? 'text-link-strong hover:underline font-medium'
   if (mobile) {
     return (
       <Link

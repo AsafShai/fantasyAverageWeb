@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useIsDarkTheme } from '../../../hooks/useIsDarkTheme';
 import type { Player, Team } from '../../../types/api';
-import { Card, SelectSheet } from '../../../mobile/ui';
+import { PhoneCard, SelectSheet } from '../../../ui';
 import LoadingSpinner from '../../../components/LoadingSpinner';
 import ErrorMessage from '../../../components/ErrorMessage';
 import PlayerNameLink from '../../../components/PlayerNameLink';
@@ -17,19 +18,9 @@ import { displayStats, formatMobileStat, STAT_FIELDS, type ViewMode } from './fo
 import { isTradePending } from '../utils/pendingIncoming';
 import { SendToDialog } from '../components/SendToDialog';
 
-function useDarkMode() {
-  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
-  useEffect(() => {
-    const obs = new MutationObserver(() => setIsDark(document.documentElement.classList.contains('dark')));
-    obs.observe(document.documentElement, { attributeFilter: ['class'] });
-    return () => obs.disconnect();
-  }, []);
-  return isDark;
-}
-
 /** Team category rankings as heat tiles (same colors as the desktop bar). */
 export function RankingsBar({ categoryRanks }: { categoryRanks: Record<string, number> }) {
-  const isDark = useDarkMode();
+  const isDark = useIsDarkTheme();
   const keys = orderCategories(Object.keys(categoryRanks));
   const values = Object.values(categoryRanks);
   const teamCount = values.length > 0 ? Math.max(...values) : 1;
@@ -152,13 +143,13 @@ export function TeamSideCard(props: TeamSideProps) {
   }));
 
   return (
-    <Card
+    <PhoneCard
       title={title}
       action={
         <span className="mr-meta">
           {selectedTeam ? `${players.length} players available` : ''}
           {onRemoveTeam && (
-            <button type="button" onClick={onRemoveTeam} className="ml-2 text-rose-600">Remove</button>
+            <button type="button" onClick={onRemoveTeam} className="ml-2 text-bad">Remove</button>
           )}
         </span>
       }
@@ -231,7 +222,7 @@ export function TeamSideCard(props: TeamSideProps) {
           <p>Select a team to view available players</p>
         </div>
       )}
-    </Card>
+    </PhoneCard>
   );
 }
 
@@ -260,7 +251,7 @@ export function FreeAgentSideCard({ players, selectedPlayers, onPlayerSelect, is
   const per = (v: number, gp: number) => (viewMode === 'averages' ? (gp > 0 ? v / gp : 0) : v).toFixed(1);
 
   return (
-    <Card title="Free Agent Pool" action={!isLoading && !error ? <span className="mr-meta">{players.length} free agents available</span> : undefined}>
+    <PhoneCard title="Free Agent Pool" action={!isLoading && !error ? <span className="mr-meta">{players.length} free agents available</span> : undefined}>
       {isLoading ? (
         <LoadingSpinner />
       ) : error ? (
@@ -307,6 +298,6 @@ export function FreeAgentSideCard({ players, selectedPlayers, onPlayerSelect, is
           <p className="mr-meta">Type at least 2 characters to see results</p>
         </div>
       )}
-    </Card>
+    </PhoneCard>
   );
 }

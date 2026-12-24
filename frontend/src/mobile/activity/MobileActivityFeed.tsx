@@ -6,7 +6,7 @@ import ActivityFeedSummary from '../../components/activity/ActivityFeedSummary'
 import TransactionTimeline from '../../components/activity/TransactionTimeline'
 import { teamLookup } from '../../components/activity/teams'
 import { MOVE_FILTERS, filterMoves, moveMatchesKind, type MoveFilter } from '../../utils/leagueActivity'
-import { SelectSheet } from '../ui'
+import { SelectSheet } from '../../ui'
 
 const PAGE = 100
 const ALL = 'all'

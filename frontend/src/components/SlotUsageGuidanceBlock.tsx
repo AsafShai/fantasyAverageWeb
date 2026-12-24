@@ -22,11 +22,11 @@ function Chip({
   const sign = tone === 'fill' ? '−' : '+'
   const toneClass =
     tone === 'fill'
-      ? 'border-emerald-300/80 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-100'
-      : 'border-amber-300/80 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100'
+      ? 'border-line-emerald-strong bg-tint-emerald text-ink'
+      : 'border-line-amber-strong/60 bg-tint-amber text-ink'
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-bold tabular-nums leading-none sm:text-xs ${toneClass}`}
+      className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs font-bold tabular-nums leading-none sm:text-xs ${toneClass}`}
     >
       <span>{slot}</span>
       <span className="font-extrabold opacity-90">
@@ -48,13 +48,13 @@ export default function SlotUsageGuidanceBlock({
   const labelClass =
     variant === 'hint'
       ? 'slot-guidance-label slot-guidance-label--hint'
-      : 'slot-guidance-label text-[10px] font-bold uppercase tracking-wide text-gray-600 dark:text-gray-300'
+      : 'slot-guidance-label text-3xs font-bold uppercase tracking-wide text-ink-4'
   const disclaimerClass =
     variant === 'hint'
       ? 'slot-guidance-note slot-guidance-note--hint'
-      : 'text-[10px] font-medium leading-snug text-gray-600 dark:text-gray-400'
+      : 'text-3xs font-medium leading-snug text-ink-4'
 
-  const rowClass = `flex flex-wrap items-center gap-x-2 gap-y-1 ${variant === 'hint' ? 'text-[11px]' : ''}`
+  const rowClass = `flex flex-wrap items-center gap-x-2 gap-y-1 ${variant === 'hint' ? 'text-2xs' : ''}`
 
   return (
     <div className={`flex flex-col ${variant === 'alert' ? 'gap-1.5' : 'gap-1.5'}`} data-testid="slot-usage-guidance">
@@ -70,8 +70,8 @@ export default function SlotUsageGuidanceBlock({
             <span
               className={
                 variant === 'hint'
-                  ? 'slot-guidance-headline text-[11px] font-semibold'
-                  : 'text-[11px] font-semibold text-gray-800 dark:text-gray-100'
+                  ? 'slot-guidance-headline text-2xs font-semibold'
+                  : 'text-2xs font-semibold text-ink-2'
               }
             >
               {balance.detail}

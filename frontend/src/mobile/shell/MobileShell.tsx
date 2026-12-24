@@ -9,7 +9,7 @@ import { ensureMobileFonts } from '../fonts'
 import PlayerSheet from '../player/PlayerSheet'
 import { playerIdFromPath } from '../player/playerParam'
 import { usePlayerSheet } from '../player/usePlayerSheet'
-import { useSheetHistory } from '../ui'
+import { useSheetHistory } from '../../ui'
 import { useTabPrefs } from './tabPrefs'
 import { useBarTabs } from './useTabContext'
 import { NavIcon } from '../../components/NavIcon'
@@ -93,7 +93,7 @@ function MobileHeader({ darkMode, onToggleDark, onSearch, onMenu, menuOpen }: Mo
     <header className="mr-root mr-hdr">
       <Link to="/" className="mr-hdr-logo">
         <span className="mr-hdr-dot" aria-hidden="true" />
-        <span className="mr-brand">Fantasy League</span>
+        <span className="mr-brand mr-gradient-text">Fantasy League</span>
       </Link>
       <button type="button" className="mr-hdr-btn" onClick={onSearch} aria-label="Search">
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -236,6 +236,7 @@ function MenuDropdownBody({ onClose }: { onClose: () => void }) {
   return (
     <>
     <button type="button" className="mr-root mr-menu-scrim" aria-label="Close menu" onClick={onClose} />
+    {/* eslint-disable-next-line no-restricted-syntax -- the app menu is part of the shell, not a page dialog */}
     <div className="mr-root mr-menu-drop" role="dialog" aria-label="Menu">
       <MyTeamPicker />
       {groups.map((group) => {

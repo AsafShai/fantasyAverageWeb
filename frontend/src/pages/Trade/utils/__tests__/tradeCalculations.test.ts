@@ -101,14 +101,14 @@ describe('formatStatValue', () => {
 
 describe('getStatColor', () => {
   it('percentage thresholds', () => {
-    expect(getStatColor(85, true)).toContain('green');
-    expect(getStatColor(75, true)).toContain('yellow');
-    expect(getStatColor(50, true)).toContain('red');
+    expect(getStatColor(85, true)).toBe('text-success');
+    expect(getStatColor(75, true)).toBe('text-warning');
+    expect(getStatColor(50, true)).toBe('text-danger');
   });
 
   it('raw stat thresholds', () => {
-    expect(getStatColor(25, false)).toContain('green');
-    expect(getStatColor(15, false)).toContain('yellow');
+    expect(getStatColor(25, false)).toBe('text-success');
+    expect(getStatColor(15, false)).toBe('text-warning');
   });
 });
 

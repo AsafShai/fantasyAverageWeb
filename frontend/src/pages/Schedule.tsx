@@ -9,6 +9,7 @@ import { getErrorMessage } from '../utils/errorMessage'
 import { easternToday, formatSlateDate, scheduleGrainColumnKey, weekStart } from '../utils/slateWindow'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileSchedule from '../mobile/nba/MobileSchedule'
+import { Heading, Card, Toggle, Notice } from '../ui'
 
 const MONTHS = ['October', 'November', 'December', 'January', 'February', 'March', 'April']
 
@@ -24,7 +25,7 @@ function heatLevel(value: number, min: number, max: number): 0 | 1 | 2 | 3 {
   return 1
 }
 
-const HEAT_CLASS = ['bg-gray-50 text-gray-400', 'bg-white text-gray-700', 'bg-blue-50 text-blue-800', 'bg-blue-100 text-blue-900']
+const HEAT_CLASS = ['bg-sunken text-faint', 'bg-surface text-ink-3', 'bg-tint-blue text-on-chip-blue', 'bg-chip-blue text-title-blue']
 
 function heatClass(value: number, min: number, max: number): string {
   return HEAT_CLASS[heatLevel(value, min, max)]
@@ -69,8 +70,8 @@ export default function Schedule() {
   const columns = grain === 'months' ? MONTHS : weeks
   const currentColumn = scheduleGrainColumnKey(grain, easternToday())
   const isNowColumn = (column: string) => column === currentColumn
-  const nowHeaderClass = 'bg-blue-100 text-blue-800 font-semibold dark:bg-blue-950/50 dark:text-blue-200'
-  const nowCellClass = 'bg-blue-50 dark:bg-blue-950/30'
+  const nowHeaderClass = 'bg-chip-blue text-on-chip-blue font-semibold'
+  const nowCellClass = 'bg-tint-blue'
   const cellValues = useMemo(() => {
     if (!data) return []
     return data.teams.flatMap(team =>
@@ -105,65 +106,66 @@ export default function Schedule() {
   return (
     <div className="mx-auto max-w-screen-2xl px-4 sm:px-6 lg:px-8">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Season schedule</h1>
-        <p className="mt-2 max-w-3xl text-gray-600">A full-season NBA schedule through a fantasy lens: density, rest, back-to-backs, and where each team’s games land by month.</p>
+        <Heading as="h1" size="hero" brand>Season schedule</Heading>
+        <p className="mt-2 max-w-3xl text-ink-4">A full-season NBA schedule through a fantasy lens: density, rest, back-to-backs, and where each team’s games land by month.</p>
       </div>
 
       {scheduleGap && (
-        <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+        <Notice tone="info" className="mb-6 rounded-lg py-3">
           <span className="font-semibold">{data.published_games_min} games are published per team right now.</span>{' '}
           Two slots are held for the NBA Cup knockout round and are filled around mid-December; this is expected, not missing data.
-        </div>
+        </Notice>
       )}
 
       <SlateCalendar schedule={data} />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-gray-500">
-        <span className="font-medium text-gray-700">Season {data.season}</span>
+      <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-muted">
+        <span className="font-medium text-ink-3">Season {data.season}</span>
         <span>·</span>
         <span>Blue cells show relative {grain === 'months' ? 'month' : 'week'} density.</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-blue-100" /> higher count</span>
+        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-chip-blue" /> higher count</span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-sm bg-blue-50 ring-1 ring-inset ring-blue-700 dark:bg-blue-950/40 dark:ring-blue-400" />
+          <span className="h-2.5 w-2.5 rounded-sm bg-tint-blue ring-1 ring-inset ring-link-strong" />
           current {grain === 'months' ? 'month' : 'week'} (US Eastern)
         </span>
-        <div className="ml-auto flex rounded-lg border border-gray-200 p-1">
+        <div className="ml-auto flex rounded-lg border border-line p-1">
           {(['months', 'weeks'] as const).map(value => (
-            <button
+            <Toggle
+              on={grain === value}
+              look="tabs"
               key={value}
-              type="button"
               onClick={() => setGrain(value)}
-              className={`rounded-md px-3 py-1.5 capitalize ${grain === value ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
+              className="px-3 py-1.5 capitalize"
             >
               {value}
-            </button>
+            </Toggle>
           ))}
         </div>
       </div>
 
-      <div className="max-h-[70vh] overflow-auto rounded-lg border border-gray-200 bg-white shadow">
+      <Card className="max-h-[70vh] overflow-auto">
         <table className={`${grain === 'months' ? 'min-w-[980px]' : 'min-w-[1500px]'} w-full border-collapse text-sm`}>
-          <thead className="sticky top-0 z-20 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+          <thead className="sticky top-0 z-20 bg-sunken text-xs uppercase tracking-wide text-muted">
             <tr>
-              <th className="sticky left-0 z-30 border-b border-gray-200 bg-gray-50 px-3 py-3 text-left">Team</th>
+              <th className="sticky left-0 z-30 border-b border-line bg-sunken px-3 py-3 text-left">Team</th>
               {columns.map(column => (
                 <th
                   key={column}
-                  className={`border-b border-gray-200 px-3 py-3 text-right whitespace-nowrap ${isNowColumn(column) ? nowHeaderClass : ''}`}
+                  className={`border-b border-line px-3 py-3 text-right whitespace-nowrap ${isNowColumn(column) ? nowHeaderClass : ''}`}
                   aria-current={isNowColumn(column) ? 'date' : undefined}
                 >
                   {grain === 'months' ? column : formatSlateDate(column, { month: 'short', day: 'numeric' })}
                 </th>
               ))}
-              <th className="border-b border-gray-200 px-3 py-3 text-right"><MetricHeader label="Total" metric="scheduleTotal" /></th>
-              <th className="border-b border-gray-200 px-3 py-3 text-right"><MetricHeader label="B2B" metric="scheduleB2B" /></th>
-              <th className="border-b border-gray-200 px-3 py-3 text-right"><MetricHeader label="High volume" metric="scheduleHighVolume" /></th>
+              <th className="border-b border-line px-3 py-3 text-right"><MetricHeader label="Total" metric="scheduleTotal" /></th>
+              <th className="border-b border-line px-3 py-3 text-right"><MetricHeader label="B2B" metric="scheduleB2B" /></th>
+              <th className="border-b border-line px-3 py-3 text-right"><MetricHeader label="High volume" metric="scheduleHighVolume" /></th>
             </tr>
           </thead>
           <tbody>
             {data.teams.map(team => (
-              <tr key={team.team_id} className="border-b border-gray-100 last:border-0 hover:bg-blue-50/40">
-                <th className="sticky left-0 z-10 whitespace-nowrap border-r border-gray-100 bg-white px-3 py-3 text-left font-semibold text-gray-800">
+              <tr key={team.team_id} className="border-b border-line-soft last:border-0 hover:bg-selected">
+                <th className="sticky left-0 z-10 whitespace-nowrap border-r border-line-soft bg-surface px-3 py-3 text-left font-semibold text-ink-2">
                   {team.team_name}
                 </th>
                 {columns.map(column => {
@@ -179,15 +181,15 @@ export default function Schedule() {
                     </td>
                   )
                 })}
-                <td className="px-3 py-3 text-right font-semibold text-gray-800">{team.total_games}</td>
-                <td className="px-3 py-3 text-right text-gray-700">{team.b2b_count}</td>
-                <td className="px-3 py-3 text-right text-gray-700">{team.high_volume_games}</td>
+                <td className="px-3 py-3 text-right font-semibold text-ink-2">{team.total_games}</td>
+                <td className="px-3 py-3 text-right text-ink-3">{team.b2b_count}</td>
+                <td className="px-3 py-3 text-right text-ink-3">{team.high_volume_games}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
-      <p className="mt-3 text-xs text-gray-500">
+      </Card>
+      <p className="mt-3 text-xs text-muted">
         {grain === 'weeks' && 'Weeks start Monday. '}
         High-volume means {data.high_volume_threshold}+ NBA games league-wide on that date. This page reports schedule shape; it does not prescribe roster moves.
       </p>

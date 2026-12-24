@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import LeaderboardCard from '../../components/minigames/LeaderboardCard'
+import { useCallback, useMemo, useState } from 'react'
 import MinigameAnswerReveal from '../../components/minigames/MinigameAnswerReveal'
+import MinigamePage from '../../components/minigames/MinigamePage'
+import NextPlayer from '../../components/minigames/NextPlayer'
 import MinigameRunOverSummary from '../../components/minigames/MinigameRunOverSummary'
 import AutoNextToggle from '../../components/minigames/AutoNextToggle'
 import WhoAmIMobileToolbar from '../../components/minigames/WhoAmIMobileToolbar'
-import NameEntryModal from '../../components/minigames/NameEntryModal'
 import WhoAmIFeedbackLegend from '../../components/minigames/WhoAmIFeedbackLegend'
 import {
   NbaConferenceDivisionMapDialog,
@@ -19,6 +18,7 @@ import { useConferenceDivisionTree } from '../../minigames/conferenceDivisionTre
 import { useMinigamePlayers } from '../../minigames/useMinigamePlayers'
 import { pickRandomPlayer } from '../../minigames/players'
 import { createStreakState, incrementHints, onRoundLoss, onRoundWin } from '../../minigames/streak'
+import { useAutoNext } from '../../minigames/useAutoNext'
 import { useRunEnd } from '../../minigames/useRunEnd'
 import { computeWhoAmIFeedback, WHO_AM_I_COLUMNS } from '../../minigames/whoAmIFeedback'
 import { computeWhoAmIMapExclusions } from '../../minigames/whoAmIMapExclusions'
@@ -29,13 +29,13 @@ import {
   type WhoAmIGuessRow,
 } from '../../minigames/types'
 import { useMobileRedesign } from '../../mobile/flag'
-import MinigamePageMobile from '../../mobile/minigames/MinigamePageMobile'
-import { useSheetHistory } from '../../mobile/ui'
+import { useSheetHistory, Button } from '../../ui'
+import { GUESS_FILL } from '../../ui/tones'
 
 function cellClass(state: string) {
-  if (state === 'correct') return 'bg-green-200 dark:bg-green-800/60 text-green-900 dark:text-green-100'
-  if (state === 'close') return 'bg-amber-200 dark:bg-amber-800/60 text-amber-900 dark:text-amber-100'
-  return 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200'
+  if (state === 'correct') return `${GUESS_FILL.match} text-title-green`
+  if (state === 'close') return `${GUESS_FILL.close} text-title-amber`
+  return 'bg-track text-ink-3'
 }
 
 function dirArrow(dir?: 'higher' | 'lower') {
@@ -86,10 +86,10 @@ function WhoAmIMobileField({
       className={`mg-whoami-field flex h-full flex-col ${compact ? 'min-h-[2.65rem]' : 'min-h-[3.5rem]'}`}
     >
       <div
-        className={`flex shrink-0 items-center justify-between gap-0.5 font-medium uppercase leading-none tracking-wide text-gray-500 dark:text-gray-400 ${
+        className={`flex shrink-0 items-center justify-between gap-0.5 font-medium uppercase leading-none tracking-wide text-muted ${
           compact
-            ? 'mb-0.5 h-4 text-[9px]'
-            : 'mb-1 h-5 text-[10px]'
+            ? 'mb-0.5 h-4 text-4xs'
+            : 'mb-1 h-5 text-3xs'
         }`}
       >
         <span className="min-w-0 truncate">{label}</span>
@@ -102,7 +102,7 @@ function WhoAmIMobileField({
       <div
         className={`flex flex-1 items-center justify-center text-center leading-tight ${cellClass(state)} ${
           compact
-            ? 'min-h-[1.4rem] rounded px-1 py-0.5 text-[10px]'
+            ? 'min-h-[1.4rem] rounded px-1 py-0.5 text-3xs'
             : 'min-h-[2.25rem] rounded-md px-1.5 py-1 text-xs'
         }`}
       >
@@ -128,8 +128,6 @@ export default function WhoAmIGame() {
   const [rows, setRows] = useState<WhoAmIGuessRow[]>([])
   const [photoHint, setPhotoHint] = useState(false)
   const [streak, setStreak] = useState(createStreakState())
-  const [autoMode, setAutoMode] = useState(false)
-  const [countdown, setCountdown] = useState<number | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [lastRunHints, setLastRunHints] = useState<number | null>(null)
   const [hintNotice, setHintNotice] = useState(false)
@@ -152,7 +150,6 @@ export default function WhoAmIGame() {
       setRows([])
       setPhotoHint(false)
       setPhase('playing')
-      setCountdown(null)
     },
     [players],
   )
@@ -180,24 +177,7 @@ export default function WhoAmIGame() {
 
   const goNext = useCallback(() => startRound(secret?.id), [secret?.id, startRound])
 
-  useEffect(() => {
-    if (phase !== 'won' || !autoMode) return
-    // Starts the visible countdown alongside the interval that drives it.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCountdown(3)
-    const t = setInterval(() => {
-      setCountdown((c) => {
-        if (c == null) return null
-        if (c <= 1) {
-          clearInterval(t)
-          goNext()
-          return null
-        }
-        return c - 1
-      })
-    }, 1000)
-    return () => clearInterval(t)
-  }, [phase, autoMode, goNext])
+  const { autoNext, setAutoNext, countdown } = useAutoNext(phase === 'won', goNext)
 
   const onGuess = (guess: MinigamePlayer) => {
     if (phase !== 'playing' || !secret) return
@@ -231,34 +211,29 @@ export default function WhoAmIGame() {
   if (error || !players.length) return <ErrorMessage message={getErrorMessage(error, 'Failed to load players')} />
 
   const inRound = phase === 'playing' || phase === 'won'
-  const autoToggle = inRound ? (
-    <AutoNextToggle checked={autoMode} onChange={setAutoMode} label="Auto next (3s)" />
-  ) : null
-  const mapButton = inRound ? (
-    <button
-      type="button"
-      onClick={() => setMapOpen(true)}
-      className={mobile ? 'mr-link' : 'text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1'}
-    >
-      <span aria-hidden>ⓘ</span> View map
-    </button>
-  ) : null
+  const controls = inRound && (
+    <>
+      <AutoNextToggle checked={autoNext} onChange={setAutoNext} label="Auto next (3s)" />
+      <button type="button" onClick={() => setMapOpen(true)} className="text-link hover:underline inline-flex items-center gap-1">
+        <span aria-hidden>ⓘ</span> View map
+      </button>
+    </>
+  )
 
   const photoHintButton = (
-    <button
-      type="button"
+    <Button size="xs"
       disabled={photoHint || phase !== 'playing'}
       onClick={usePhotoHint}
-      className="px-3 py-2 text-xs rounded border border-dashed border-gray-400 disabled:opacity-40"
+      className="border-dashed border-mark px-3 py-2 font-normal text-inherit"
     >
       Photo hint
-    </button>
+    </Button>
   )
   const giveUpButton =
     phase === 'playing' ? (
-      <button type="button" onClick={() => endRun()} className="text-sm text-red-600 hover:underline">
+      <Button variant="link" onClick={() => endRun()} className="text-danger text-sm">
         Give up
-      </button>
+      </Button>
     ) : null
 
   const board = secret && (
@@ -278,7 +253,7 @@ export default function WhoAmIGame() {
         onGuess={onGuess}
       />
       {hintNotice && (
-        <p className="text-xs text-amber-700 dark:text-amber-400" role="status">
+        <p className="text-xs text-warning-strong" role="status">
           Photo hint used — counts toward your hint total for the leaderboard.
         </p>
       )}
@@ -295,7 +270,7 @@ export default function WhoAmIGame() {
       <div className="hidden sm:block overflow-x-auto">
         <table className="min-w-full text-xs">
           <thead>
-            <tr className="text-left text-gray-500">
+            <tr className="text-left text-muted">
               <th className="p-1">Guess</th>
               {WHO_AM_I_COLUMNS.map((c) => (
                 <ColumnHeader
@@ -339,8 +314,8 @@ export default function WhoAmIGame() {
           onPhotoHint={usePhotoHint}
           showGiveUp={phase === 'playing'}
           onGiveUp={() => endRun()}
-          autoNext={autoMode}
-          onAutoNextChange={setAutoMode}
+          autoNext={autoNext}
+          onAutoNextChange={setAutoNext}
           onOpenMap={() => setMapOpen(true)}
         />
       )}
@@ -350,9 +325,9 @@ export default function WhoAmIGame() {
         {[...rows].reverse().map((row) => (
           <div
             key={row.guessedPlayerId}
-            className="mg-whoami-guess-card rounded-md border border-gray-200 dark:border-gray-700 p-2"
+            className="mg-whoami-guess-card rounded-md border border-line p-2"
           >
-            <p className="mb-1 truncate font-semibold text-[11px] leading-tight text-gray-900 dark:text-gray-100">
+            <p className="mb-1 truncate font-semibold text-2xs leading-tight text-ink">
               {row.guessedName}
             </p>
             <div className="grid grid-cols-2 items-stretch gap-x-1.5 gap-y-1 text-xs">
@@ -378,22 +353,15 @@ export default function WhoAmIGame() {
       </div>
 
       {!mobile && (
-        <p className="text-xs text-gray-400 text-center sm:text-left">
+        <p className="text-xs text-faint text-center sm:text-left">
           Guesses: {rows.length}/{WHO_AM_I_MAX_GUESSES}
         </p>
       )}
 
       {phase === 'won' && (
         <div className="text-center pt-2">
-          <p className="text-green-600 font-semibold mb-2">You got it — {secret.displayName}!</p>
-          {countdown != null && <p className="text-sm text-gray-500 mb-2">Next in {countdown}…</p>}
-          <button
-            type="button"
-            onClick={goNext}
-            className="px-4 py-2 rounded-md bg-blue-600 text-white text-sm font-medium"
-          >
-            Next player
-          </button>
+          <p className="text-success font-semibold mb-2">You got it — {secret.displayName}!</p>
+          <NextPlayer countdown={countdown} onNext={goNext} />
         </div>
       )}
     </>
@@ -404,16 +372,27 @@ export default function WhoAmIGame() {
       {secret && runEnd.finalScore != null ? <MinigameAnswerReveal player={secret} /> : null}
     </>
   )
-  const modals = (
-    <>
-      <NameEntryModal
-        open={runEnd.showNameModal}
-        bestStreak={runEnd.pendingScore ?? 0}
-        submitting={runEnd.submitting}
-        error={runEnd.submitError}
-        onSubmit={runEnd.submitName}
-        onDismiss={runEnd.dismissModal}
-      />
+
+  return (
+    <MinigamePage
+      slug="who-am-i"
+      title="Who Am I?"
+      subtitle={`Poeltl-style clues — ${WHO_AM_I_MAX_GUESSES} guesses`}
+      stats={[
+        { label: 'Streak', value: streak.currentStreak },
+        { label: 'Best', value: streak.bestStreak },
+        { label: 'Hints', value: streak.runHintsUsed },
+      ]}
+      controls={controls}
+      lobby={phase === 'lobby' || !secret}
+      runOver={runOver}
+      onStart={startNewGame}
+      board={board}
+      boardClassName="space-y-4 p-4 sm:p-6"
+      leaderboardDescription="Top 5 best streaks (fewer hints wins ties)"
+      runEnd={runEnd}
+      wide
+    >
       <NbaConferenceDivisionMapDialog
         open={mapOpen}
         onOpenChange={setMapOpen}
@@ -421,82 +400,6 @@ export default function WhoAmIGame() {
         clueExclusions={clueExclusions}
         sheet={mobile}
       />
-    </>
-  )
-
-  if (mobile) {
-    return (
-      <MinigamePageMobile
-        slug="who-am-i"
-        title="Who Am I?"
-        subtitle={`Poeltl-style clues — ${WHO_AM_I_MAX_GUESSES} guesses`}
-        stats={[
-          { label: 'Streak', value: streak.currentStreak },
-          { label: 'Best', value: streak.bestStreak },
-          { label: 'Hints', value: streak.runHintsUsed },
-        ]}
-        controls={undefined}
-        lobby={phase === 'lobby' || !secret}
-        runOver={runOver}
-        onStart={startNewGame}
-        board={board}
-        leaderboardDescription="Top 5 best streaks (fewer hints wins ties)"
-      >
-        {modals}
-      </MinigamePageMobile>
-    )
-  }
-
-  return (
-    <div className="max-w-6xl mx-auto px-4 pb-12">
-      <div className="mb-4">
-        <Link to="/minigames" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
-          ← Minigames
-        </Link>
-      </div>
-      <div className="flex flex-col lg:flex-row gap-6">
-        <div className="flex-1 min-w-0">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-1">
-            Who Am I?
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400 mb-4">
-            Poeltl-style clues — {WHO_AM_I_MAX_GUESSES} guesses
-          </p>
-          <div className="flex flex-wrap items-center gap-4 text-sm mb-4">
-            <span className="font-semibold">Streak: {streak.currentStreak}</span>
-            <span className="text-gray-500">Best: {streak.bestStreak}</span>
-            <span className="text-gray-500">Hints: {streak.runHintsUsed}</span>
-            {autoToggle}
-            {mapButton}
-          </div>
-
-          {phase === 'lobby' && (
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center bg-white dark:bg-gray-900">
-              {runOver}
-              <button
-                type="button"
-                onClick={startNewGame}
-                className="px-6 py-3 rounded-md bg-blue-600 text-white font-semibold"
-              >
-                Start New Game
-              </button>
-            </div>
-          )}
-
-          {(phase === 'playing' || phase === 'won') && secret && (
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-4 sm:p-6 bg-white dark:bg-gray-900 space-y-4">
-              {board}
-            </div>
-          )}
-        </div>
-        <div className="lg:w-72 shrink-0">
-          <LeaderboardCard
-            gameSlug="who-am-i"
-            description="Top 5 best streaks (fewer hints wins ties)"
-          />
-        </div>
-      </div>
-      {modals}
-    </div>
+    </MinigamePage>
   )
 }

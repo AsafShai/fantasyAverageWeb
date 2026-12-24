@@ -34,10 +34,10 @@ function useNow(): number {
 
 function Step({ label, value, note, done }: { label: string; value: string; note?: string; done: boolean }) {
   return (
-    <div className={`min-w-0 border-t-[3px] pt-2 ${done ? 'border-blue-600 dark:border-blue-400' : 'border-dashed border-gray-300 dark:border-gray-600'}`}>
-      <div className="text-xs text-gray-500 dark:text-gray-400">{label}</div>
-      <div className="text-sm font-semibold text-gray-900 tabular-nums dark:text-gray-100">{value}</div>
-      {note && <div className="text-xs text-gray-500 dark:text-gray-400">{note}</div>}
+    <div className={`min-w-0 border-t-[3px] pt-2 ${done ? 'border-link' : 'border-dashed border-line-strong'}`}>
+      <div className="text-xs text-muted">{label}</div>
+      <div className="text-sm font-semibold text-ink tabular-nums">{value}</div>
+      {note && <div className="text-xs text-muted">{note}</div>}
     </div>
   )
 }
@@ -77,7 +77,7 @@ function PendingTradeCard({ trade, teams, now }: { trade: PendingTrade; teams: T
             <Link
               to="/trade"
               state={{ tradePreset: preset }}
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md border border-blue-600 px-3 text-sm font-medium text-blue-700 hover:bg-blue-50 sm:min-h-9 sm:flex-none dark:border-blue-400 dark:text-blue-300 dark:hover:bg-blue-950/50"
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md border border-link px-3 text-sm font-medium text-link-strong hover:bg-row-blue sm:min-h-9 sm:flex-none"
             >
               Preview in Trade Analyzer
             </Link>
@@ -122,7 +122,7 @@ const PendingTradesTab = ({ activity }: { activity: LeagueActivity }) => {
 
   if (pending.length === 0) {
     return (
-      <div className="rounded-lg bg-white p-6 text-center text-sm text-gray-500 shadow-md dark:bg-gray-800 dark:text-gray-400">
+      <div className="rounded-lg bg-surface p-6 text-center text-sm text-muted shadow-md">
         No pending trades. Accepted trades show up here during the league&apos;s review period, then move to the Trades tab once they process.
       </div>
     )
@@ -130,7 +130,7 @@ const PendingTradesTab = ({ activity }: { activity: LeagueActivity }) => {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-600 dark:text-gray-300">Accepted trades awaiting league review. Rosters update once they process.</p>
+      <p className="text-sm text-ink-4">Accepted trades awaiting league review. Rosters update once they process.</p>
       <ul className="space-y-3">
         {pending.map(t => (
           <PendingTradeCard key={t.id} trade={t} teams={teams} now={now} />

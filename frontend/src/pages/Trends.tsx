@@ -30,6 +30,7 @@ import {
 import { useMyTeam } from '../context/MyTeamContext'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileTrends from '../mobile/trends/MobileTrends'
+import { Toggle, Heading, Select, TextInput } from '../ui'
 
 const MIN_CUSTOM_WINDOW_DAYS = 5
 const MAX_CUSTOM_WINDOW_DAYS = 60
@@ -47,7 +48,7 @@ function subDaysIso(iso: string, days: number): string {
 
 function ExpandRow({ colSpan, children }: { colSpan: number; children: React.ReactNode }) {
   return (
-    <tr className="bg-gray-50/70 dark:bg-gray-900/40 border-b border-gray-200 dark:border-gray-700">
+    <tr className="bg-well border-b border-line">
       <td colSpan={colSpan} className="p-0">
         {/* sticky-left so the chart stays on screen however far the table is scrolled */}
         <div className="sticky left-0 px-2 sm:px-4 py-3" style={{ width: 'min(100%, calc(100vw - 3.5rem))' }}>{children}</div>
@@ -71,7 +72,7 @@ function Caret({ open }: { open: boolean }) {
     <svg
       viewBox="0 0 8 10"
       aria-hidden="true"
-      className={`inline-block w-2 h-2.5 mr-1.5 align-[-1px] transition-transform ${open ? 'rotate-90 text-blue-500' : 'text-gray-400 dark:text-gray-500'}`}
+      className={`inline-block w-2 h-2.5 mr-1.5 align-[-1px] transition-transform ${open ? 'rotate-90 text-focus' : 'text-faint'}`}
     >
       <path d="M0 0 L8 5 L0 10 Z" fill="currentColor" />
     </svg>
@@ -80,9 +81,9 @@ function Caret({ open }: { open: boolean }) {
 
 function StatusBadge({ fantasyStatus }: { fantasyStatus: string }) {
   if (fantasyStatus === 'FA') {
-    return <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300">FA</span>
+    return <span className="inline-block text-3xs font-bold px-2 py-0.5 rounded-full bg-chip-blue text-link-strong">FA</span>
   }
-  return <span className="text-gray-400 dark:text-gray-500 text-xs">{fantasyStatus}</span>
+  return <span className="text-faint text-xs">{fantasyStatus}</span>
 }
 
 // good: colour override for reverse-scored categories (TO), where a rise is bad.
@@ -94,8 +95,8 @@ function DeltaPill({ value, unit, decimals = 1, good }: { value: number; unit: s
     <span
       className={`inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full text-xs whitespace-nowrap ${
         good ?? up
-          ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400'
-          : 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400'
+          ? 'bg-chip-emerald text-good-strong'
+          : 'bg-chip-red text-danger'
       }`}
     >
       {up ? '▲' : '▼'} {sign}{value.toFixed(decimals)}{unit}
@@ -115,7 +116,7 @@ function Th({ col, label, sortCol, sortAsc, onSort, className = '', title }: {
   const active = sortCol === col
   return (
     <th
-      className={`px-1.5 sm:px-3 py-2 text-left text-[10px] sm:text-xs font-semibold uppercase tracking-wide whitespace-nowrap ${active ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'} ${className}`}
+      className={`px-1.5 sm:px-3 py-2 text-left text-3xs sm:text-xs font-semibold uppercase tracking-wide whitespace-nowrap ${active ? 'text-link' : 'text-muted hover:text-ink-3'} ${className}`}
     >
       <span
         onClick={() => onSort(col)}
@@ -137,7 +138,7 @@ function Th({ col, label, sortCol, sortAsc, onSort, className = '', title }: {
 function EmptyRow({ colSpan, noneQualify, hint }: { colSpan: number; noneQualify: boolean; hint?: string }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="text-center text-gray-400 dark:text-gray-500 py-8 px-4 text-sm">
+      <td colSpan={colSpan} className="text-center text-faint py-8 px-4 text-sm">
         {noneQualify ? (
           <>
             No players qualify yet.
@@ -172,9 +173,9 @@ function MinutesTable({ items, filters, windowDays }: { items: MinutesMoverItem[
   return (
     <div className="overflow-auto max-h-[70vh] rounded-lg">
       <table className="w-full text-xs sm:text-sm">
-        <thead className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900">
-          <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-            <Th col="player" label="Player" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700" />
+        <thead className="sticky top-0 z-20 bg-sunken">
+          <tr className="border-b border-line bg-sunken">
+            <Th col="player" label="Player" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="sticky left-0 z-10 bg-sunken border-r border-line" />
             <Th col="team" label="Team" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
             <Th col="pos" label="Pos" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
             <Th col="season" label="Season MPG" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Minutes per game, full season" />
@@ -182,7 +183,7 @@ function MinutesTable({ items, filters, windowDays }: { items: MinutesMoverItem[
             <Th col="delta" label="Δ MPG vs season" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`Change: ${windowDays}d MPG minus season MPG`} />
             <Th col="gp" label="GP" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
             <Th col="g15" label={`G(${windowDays}d)`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
-            <th className="px-1.5 sm:px-3 py-2 text-left text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" title="Fantasy owner, or FA if unrostered">Owner</th>
+            <th className="px-1.5 sm:px-3 py-2 text-left text-3xs sm:text-xs font-semibold uppercase tracking-wide text-muted" title="Fantasy owner, or FA if unrostered">Owner</th>
           </tr>
         </thead>
         <tbody>
@@ -197,20 +198,20 @@ function MinutesTable({ items, filters, windowDays }: { items: MinutesMoverItem[
               role="button"
               aria-expanded={open}
               onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggle(r.player_id)}
-              className="group cursor-pointer border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50"
+              className="group cursor-pointer border-b border-line-soft hover:bg-sunken"
             >
-              <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 border-r border-gray-200 dark:border-gray-700">
+              <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-ink whitespace-nowrap sticky left-0 z-10 bg-surface group-hover:bg-sunken border-r border-line">
                 <Caret open={open} />
                 {r.player_name}
-                {r.low_sample && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">partial</span>}
+                {r.low_sample && <span className="ml-1.5 text-3xs font-semibold px-1.5 py-0.5 rounded bg-sunken-2 text-muted">partial</span>}
               </td>
-              <td className="hidden sm:table-cell px-3 py-2 text-gray-500 dark:text-gray-400">{r.pro_team}</td>
-              <td className="hidden sm:table-cell px-3 py-2 text-gray-500 dark:text-gray-400">{r.position}</td>
-              <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">{r.season_mpg.toFixed(1)}</td>
-              <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">{r.l5_mpg.toFixed(1)}</td>
+              <td className="hidden sm:table-cell px-3 py-2 text-muted">{r.pro_team}</td>
+              <td className="hidden sm:table-cell px-3 py-2 text-muted">{r.position}</td>
+              <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-ink-3">{r.season_mpg.toFixed(1)}</td>
+              <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-ink-3">{r.l5_mpg.toFixed(1)}</td>
               <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><DeltaPill value={r.delta_mpg} unit="" /></td>
-              <td className="hidden sm:table-cell px-3 py-2 text-gray-700 dark:text-gray-300">{r.season_gp}</td>
-              <td className="hidden sm:table-cell px-3 py-2 text-gray-700 dark:text-gray-300">{r.games_last_15d}</td>
+              <td className="hidden sm:table-cell px-3 py-2 text-ink-3">{r.season_gp}</td>
+              <td className="hidden sm:table-cell px-3 py-2 text-ink-3">{r.games_last_15d}</td>
               <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><StatusBadge fantasyStatus={r.fantasy_status} /></td>
             </tr>
             {open && (
@@ -227,10 +228,10 @@ function MinutesTable({ items, filters, windowDays }: { items: MinutesMoverItem[
 }
 
 function RoleBadge({ badge }: { badge: string | null }) {
-  if (!badge) return <span className="text-gray-400 dark:text-gray-500">—</span>
+  if (!badge) return <span className="text-faint">—</span>
   const up = badge.includes('↑')
   return (
-    <span className={`inline-block text-[10.5px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${up ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400' : 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400'}`}>
+    <span className={`inline-block text-2xs font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${up ? 'bg-chip-emerald text-good-strong' : 'bg-chip-red text-danger'}`}>
       {badge}
     </span>
   )
@@ -258,23 +259,23 @@ function UsageTable({ items, filters, windowDays }: { items: UsageRoleItem[]; fi
 
   return (
     <div>
-      <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+      <p className="text-xs text-muted mb-2">
         <b>Role ↑/↓</b> = minutes AND usage moved together (≥4 MPG and ≥2pp usage). <b>Minutes ↑/↓</b> = minutes moved, usage didn't.{' '}
         <b>Usage ↑/↓</b> = usage moved on flat minutes. Δ USG / Δ MPG columns show the raw numbers behind each label. Click any row for the game-by-game chart.
       </p>
       <div className="overflow-auto max-h-[70vh] rounded-lg">
         <table className="w-full text-xs sm:text-sm">
-          <thead className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900">
-            <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-              <Th col="player" label="Player" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700" />
+          <thead className="sticky top-0 z-20 bg-sunken">
+            <tr className="border-b border-line bg-sunken">
+              <Th col="player" label="Player" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="sticky left-0 z-10 bg-sunken border-r border-line" />
               <Th col="team" label="Team" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
               <Th col="season" label="Season USG%" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Usage rate (% of team plays used by this player while on court), full season" />
               <Th col="l5" label={`${windowDays}d USG%`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`Usage rate over the last ${windowDays} days`} />
               <Th col="delta" label="Δ USG vs season" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`${windowDays}d usage minus season usage, in points.`} />
               <Th col="dmpg" label="Δ MPG" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" title={`Change: ${windowDays}d MPG minus season MPG`} />
               <Th col="g15" label={`G(${windowDays}d)`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
-              <th className="px-1.5 sm:px-3 py-2 text-left text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" title="Role change label based on ΔUSG and ΔMPG thresholds — see note above">Role</th>
-              <th className="px-1.5 sm:px-3 py-2 text-left text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" title="Fantasy owner, or FA if unrostered">Owner</th>
+              <th className="px-1.5 sm:px-3 py-2 text-left text-3xs sm:text-xs font-semibold uppercase tracking-wide text-muted" title="Role change label based on ΔUSG and ΔMPG thresholds — see note above">Role</th>
+              <th className="px-1.5 sm:px-3 py-2 text-left text-3xs sm:text-xs font-semibold uppercase tracking-wide text-muted" title="Fantasy owner, or FA if unrostered">Owner</th>
             </tr>
           </thead>
           <tbody>
@@ -289,15 +290,15 @@ function UsageTable({ items, filters, windowDays }: { items: UsageRoleItem[]; fi
                 role="button"
                 aria-expanded={open}
                 onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggle(r.player_id)}
-                className="group cursor-pointer border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                className="group cursor-pointer border-b border-line-soft hover:bg-sunken"
               >
-                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 border-r border-gray-200 dark:border-gray-700"><Caret open={open} />{r.player_name}</td>
-                <td className="hidden sm:table-cell px-3 py-2 text-gray-500 dark:text-gray-400">{r.pro_team}</td>
-                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">{r.season_usg.toFixed(1)}%</td>
-                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">{r.l5_usg.toFixed(1)}%</td>
+                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-ink whitespace-nowrap sticky left-0 z-10 bg-surface group-hover:bg-sunken border-r border-line"><Caret open={open} />{r.player_name}</td>
+                <td className="hidden sm:table-cell px-3 py-2 text-muted">{r.pro_team}</td>
+                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-ink-3">{r.season_usg.toFixed(1)}%</td>
+                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-ink-3">{r.l5_usg.toFixed(1)}%</td>
                 <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><DeltaPill value={r.delta_usg} unit="%" /></td>
-                <td className="hidden sm:table-cell px-3 py-2 text-gray-700 dark:text-gray-300">{r.delta_mpg >= 0 ? '+' : ''}{r.delta_mpg.toFixed(1)}mpg</td>
-                <td className="hidden sm:table-cell px-3 py-2 text-gray-700 dark:text-gray-300">{r.games_last_15d}</td>
+                <td className="hidden sm:table-cell px-3 py-2 text-ink-3">{r.delta_mpg >= 0 ? '+' : ''}{r.delta_mpg.toFixed(1)}mpg</td>
+                <td className="hidden sm:table-cell px-3 py-2 text-ink-3">{r.games_last_15d}</td>
                 <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><RoleBadge badge={r.role_badge} /></td>
                 <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><StatusBadge fantasyStatus={r.fantasy_status} /></td>
               </tr>
@@ -371,21 +372,21 @@ function CategoryTable({ items, cat, cats, reverse, filters, windowDays }: {
 
   return (
     <div>
-      <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+      <p className="text-xs text-muted mb-2">
         Δ MPG shows whether the minutes moved with it.{reverse.has(cat) && <> For {cat}, fewer is better.</>} Click any row for the game-by-game chart.
       </p>
       <div className="overflow-auto max-h-[70vh] rounded-lg">
         <table className="w-full text-xs sm:text-sm">
-          <thead className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900">
-            <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-              <Th col="player" label="Player" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700" />
+          <thead className="sticky top-0 z-20 bg-sunken">
+            <tr className="border-b border-line bg-sunken">
+              <Th col="player" label="Player" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="sticky left-0 z-10 bg-sunken border-r border-line" />
               <Th col="team" label="Team" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
               <Th col="season" label={`Season ${cat}`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`${cat} per game, full season`} />
               <Th col="l5" label={`${windowDays}d ${cat}`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`${cat} per game over the last ${windowDays} days`} />
               <Th col="delta" label={`Δ ${cat} vs season`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title={`Change: ${windowDays}d ${cat} per game minus season`} />
               <Th col="dmpg" label="Δ MPG" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" title={`Change: ${windowDays}d MPG minus season MPG`} />
               <Th col="g15" label={`G(${windowDays}d)`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
-              <th className="px-1.5 sm:px-3 py-2 text-left text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" title="Fantasy owner, or FA if unrostered">Owner</th>
+              <th className="px-1.5 sm:px-3 py-2 text-left text-3xs sm:text-xs font-semibold uppercase tracking-wide text-muted" title="Fantasy owner, or FA if unrostered">Owner</th>
             </tr>
           </thead>
           <tbody>
@@ -401,19 +402,19 @@ function CategoryTable({ items, cat, cats, reverse, filters, windowDays }: {
                 role="button"
                 aria-expanded={open}
                 onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggle(r.player_id)}
-                className="group cursor-pointer border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                className="group cursor-pointer border-b border-line-soft hover:bg-sunken"
               >
-                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap sticky left-0 z-10 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/50 border-r border-gray-200 dark:border-gray-700">
+                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-ink whitespace-nowrap sticky left-0 z-10 bg-surface group-hover:bg-sunken border-r border-line">
                   <Caret open={open} />
                   {r.player_name}
-                  {r.low_sample && <span className="ml-1.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">partial</span>}
+                  {r.low_sample && <span className="ml-1.5 text-3xs font-semibold px-1.5 py-0.5 rounded bg-sunken-2 text-muted">partial</span>}
                 </td>
-                <td className="hidden sm:table-cell px-3 py-2 text-gray-500 dark:text-gray-400">{r.pro_team}</td>
-                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">{stat.season_avg.toFixed(1)}</td>
-                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">{stat.window_avg.toFixed(1)}</td>
+                <td className="hidden sm:table-cell px-3 py-2 text-muted">{r.pro_team}</td>
+                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-ink-3">{stat.season_avg.toFixed(1)}</td>
+                <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-ink-3">{stat.window_avg.toFixed(1)}</td>
                 <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><DeltaPill value={stat.delta} unit="" good={isGoodChange(stat.delta, cat, reverse)} /></td>
-                <td className="hidden sm:table-cell px-3 py-2 text-gray-700 dark:text-gray-300">{dmpg >= 0 ? '+' : ''}{dmpg.toFixed(1)}mpg</td>
-                <td className="hidden sm:table-cell px-3 py-2 text-gray-700 dark:text-gray-300">{r.games_last_15d}</td>
+                <td className="hidden sm:table-cell px-3 py-2 text-ink-3">{dmpg >= 0 ? '+' : ''}{dmpg.toFixed(1)}mpg</td>
+                <td className="hidden sm:table-cell px-3 py-2 text-ink-3">{r.games_last_15d}</td>
                 <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><StatusBadge fantasyStatus={r.fantasy_status} /></td>
               </tr>
               {open && (
@@ -433,16 +434,16 @@ function CategoryTable({ items, cat, cats, reverse, filters, windowDays }: {
 function NormalizePill({ stat }: { stat: RegressionStatItem }) {
   const delta = normalizeDelta(stat)
   return (
-    <span className={`whitespace-nowrap ${delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+    <span className={`whitespace-nowrap ${delta >= 0 ? 'text-good' : 'text-danger'}`}>
       {delta >= 0 ? '+' : ''}{delta.toFixed(2)} {MAKES_LABEL[stat.stat]}/g
     </span>
   )
 }
 
 function ZCell({ z }: { z: number | null }) {
-  if (z === null) return <span className="text-gray-400 dark:text-gray-500">—</span>
+  if (z === null) return <span className="text-faint">—</span>
   return (
-    <span className="whitespace-nowrap text-gray-700 dark:text-gray-300 tabular-nums">
+    <span className="whitespace-nowrap text-ink-3 tabular-nums">
       {z >= 0 ? '+' : ''}{z.toFixed(2)}
     </span>
   )
@@ -450,23 +451,23 @@ function ZCell({ z }: { z: number | null }) {
 
 /** "How unusual": the luck test as a small picture (grey band = normal range) and its σ. */
 function UnusualCell({ sigma, k }: { sigma: number | null | undefined; k: number }) {
-  if (sigma == null) return <span className="text-gray-400 dark:text-gray-500">—</span>
+  if (sigma == null) return <span className="text-faint">—</span>
   const out = Math.abs(sigma) >= k
   return (
     <span className="inline-flex items-center gap-1.5" title={verdict(sigma, k)}>
       <RangeStrip className="h-4 w-16" min={-3} max={3} bandLo={-k} bandHi={k} baseline={0} value={sigma} outside={out} />
-      <span className={`text-[11px] tabular-nums ${out ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}`}>{signed(sigma, 1)}σ</span>
+      <span className={`text-2xs tabular-nums ${out ? 'font-semibold text-ink' : 'text-muted'}`}>{signed(sigma, 1)}σ</span>
     </span>
   )
 }
 
 /** "Makes vs league": eFG% minus expected eFG% (ESPN shots), FG% rows only, and whether his shots got easier. */
 function ShotMakingCell({ s }: { s: RegressionStatItem }) {
-  if (s.shot_making == null) return <span className="text-gray-400 dark:text-gray-500">—</span>
+  if (s.shot_making == null) return <span className="text-faint">—</span>
   return (
     <span className="whitespace-nowrap" title={s.shot_making_sigma != null ? `${signed(s.shot_making_sigma, 1)}σ` : undefined}>
-      <span className={`font-semibold tabular-nums ${s.shot_making >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{signed(s.shot_making, 1)}</span>
-      {s.xefg_change != null && <span className="block text-[10px] text-gray-400 dark:text-gray-500">{shotsWord(s.xefg_change)}</span>}
+      <span className={`font-semibold tabular-nums ${s.shot_making >= 0 ? 'text-good' : 'text-danger'}`}>{signed(s.shot_making, 1)}</span>
+      {s.xefg_change != null && <span className="block text-3xs text-faint">{shotsWord(s.xefg_change)}</span>}
     </span>
   )
 }
@@ -513,27 +514,28 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode, no
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3 mb-3">
-        <select
+        <Select
           value={statFilter}
           onChange={e => setStatFilter(e.target.value as typeof statFilter)}
-          className="w-full sm:w-auto px-2 py-2 sm:py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-xs"
+          className="rounded-lg py-2 text-xs w-full sm:w-auto sm:py-1.5"
         >
           <option value="all">All stats</option>
           <option value="3P%">3P%</option>
           <option value="FT%">FT%</option>
           <option value="FG%">FG%</option>
-        </select>
+        </Select>
         {!isForm && (
-          <button type="button" aria-pressed={hideNormal} onClick={() => setHideNormal(h => !h)}
+          <Toggle
+            on={hideNormal}
+            onClick={() => setHideNormal(h => !h)}
             title={`Hide rows inside the normal range: a gap luck alone often gives for this many attempts (under ${normalSigma}σ)`}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-medium ${hideNormal
-              ? 'bg-blue-600 border-blue-600 text-white'
-              : 'bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600'}`}>
+            className={`px-3 py-1.5 rounded-lg border text-xs font-medium ${hideNormal ? 'border-accent' : 'border-line-strong'}`}
+          >
             Hide normal ups and downs
-          </button>
+          </Toggle>
         )}
       </div>
-      <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+      <p className="text-xs text-muted mb-2">
         {isForm
           ? 'Filter: a gap of at least 1.5 standard errors — so a hot night on thin volume never lists. Ranked by z: the least likely to be luck first.'
           : 'Shows players whose gap is worth at least 0.35 makes a game (attempts a game × gap). A player’s stats are listed together, biggest gap first. How unusual: his season % against his Baseline for this many attempts.'}
@@ -541,9 +543,9 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode, no
       {!isForm && <div className="mb-2"><RangeLegend /></div>}
       <div className="overflow-auto max-h-[70vh] rounded-lg">
         <table className="w-full text-xs sm:text-sm">
-          <thead className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900">
-            <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-              <Th col="player" label="Player" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="sticky left-0 z-10 bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700" />
+          <thead className="sticky top-0 z-20 bg-sunken">
+            <tr className="border-b border-line bg-sunken">
+              <Th col="player" label="Player" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="sticky left-0 z-10 bg-sunken border-r border-line" />
               <Th col="team" label="Team" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
               <Th col="g15" label={`G(${windowDays}d)`} sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} className="hidden sm:table-cell" />
               <Th col="stat" label="Stat" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Shooting category: 3P%, FT%, or FG%" />
@@ -567,7 +569,7 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode, no
                   <Th col={NORMALIZES_COL} label="If it normalizes" sortCol={sortCol} sortAsc={sortAsc} onSort={handleSort} title="Makes/game change if he reverts to baseline, at current volume." />
                 </>
               )}
-              <th className="px-1.5 sm:px-3 py-2 text-left text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" title="Fantasy owner, or FA if unrostered">Owner</th>
+              <th className="px-1.5 sm:px-3 py-2 text-left text-3xs sm:text-xs font-semibold uppercase tracking-wide text-muted" title="Fantasy owner, or FA if unrostered">Owner</th>
             </tr>
           </thead>
           <tbody>
@@ -593,37 +595,37 @@ function RegressionTable({ items, filters, windowDays, baselineSeasons, mode, no
                   role="button"
                   aria-expanded={active}
                   onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && toggle(s.stat)}
-                  className={`cursor-pointer border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 ${active ? 'bg-blue-50 dark:bg-blue-900/20' : i > 0 ? 'bg-gray-50/50 dark:bg-gray-900/30' : ''}`}
+                  className={`cursor-pointer border-b border-line-soft hover:bg-sunken ${active ? 'bg-tint-blue' : i > 0 ? 'bg-well' : ''}`}
                 >
                   {i === 0 && (
                     <>
-                      <td rowSpan={stats.length} className="align-top px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-gray-900 dark:text-gray-100 whitespace-nowrap sticky left-0 z-10 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700">
+                      <td rowSpan={stats.length} className="align-top px-1.5 sm:px-3 py-1.5 sm:py-2 font-medium text-ink whitespace-nowrap sticky left-0 z-10 bg-surface border-r border-line">
                         <Caret open={openStat !== undefined} />{group.player_name}
                       </td>
-                      <td rowSpan={stats.length} className="hidden sm:table-cell align-top px-3 py-2 text-gray-500 dark:text-gray-400">{group.pro_team}</td>
-                      <td rowSpan={stats.length} className="hidden sm:table-cell align-top px-3 py-2 text-gray-700 dark:text-gray-300">{group.games_last_15d}</td>
+                      <td rowSpan={stats.length} className="hidden sm:table-cell align-top px-3 py-2 text-muted">{group.pro_team}</td>
+                      <td rowSpan={stats.length} className="hidden sm:table-cell align-top px-3 py-2 text-ink-3">{group.games_last_15d}</td>
                     </>
                   )}
-                  <td className={`px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300 ${i > 0 ? 'pl-5' : ''}`}>
-                    {i > 0 && <span className="text-gray-400 dark:text-gray-500">↳ </span>}{s.stat}
+                  <td className={`px-1.5 sm:px-3 py-1.5 sm:py-2 text-ink-3 ${i > 0 ? 'pl-5' : ''}`}>
+                    {i > 0 && <span className="text-faint">↳ </span>}{s.stat}
                   </td>
-                  <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300">
+                  <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-ink-3">
                     {s.current_pct.toFixed(1)}%
-                    {!isForm && s.attempts != null && <span className="block text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">{s.made}/{s.attempts}</span>}
+                    {!isForm && s.attempts != null && <span className="block text-3xs text-faint tabular-nums">{s.made}/{s.attempts}</span>}
                   </td>
-                  <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-gray-700 dark:text-gray-300"><BaselineCell s={s} /></td>
+                  <td className="px-1.5 sm:px-3 py-1.5 sm:py-2 text-ink-3"><BaselineCell s={s} /></td>
                   <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><DeltaPill value={s.dev} unit="%" /></td>
                   {isForm && <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><ZCell z={s.z} /></td>}
                   {!isForm && <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><UnusualCell sigma={s.sigma} k={normalSigma} /></td>}
                   {!isForm && shotLayer && <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><ShotMakingCell s={s} /></td>}
-                  <td className="hidden sm:table-cell px-3 py-2 text-gray-700 dark:text-gray-300">{s.attempts_per_game.toFixed(1)}</td>
+                  <td className="hidden sm:table-cell px-3 py-2 text-ink-3">{s.attempts_per_game.toFixed(1)}</td>
                   <td className="px-1.5 sm:px-3 py-1.5 sm:py-2"><NormalizePill stat={s} /></td>
                   {i === 0 && <td rowSpan={stats.length} className="align-top px-1.5 sm:px-3 py-1.5 sm:py-2"><StatusBadge fantasyStatus={group.fantasy_status} /></td>}
                 </tr>
               )})}
               {openStat !== undefined && (
                 <ExpandRow colSpan={colCount}>
-                  <Link to={`/player/${group.player_id}?tab=shooting`} className="mb-2 inline-block text-xs text-blue-600 dark:text-blue-400 hover:underline">
+                  <Link to={`/player/${group.player_id}?tab=shooting`} className="mb-2 inline-block text-xs text-link hover:underline">
                     {group.player_name}’s shooting breakdown →
                   </Link>
                   <TrendGameLogChart
@@ -842,7 +844,7 @@ export default function Trends() {
   const customPanel = (
     <>
           {!anchorIso ? (
-            <p className="text-xs text-gray-500 dark:text-gray-400 py-2">
+            <p className="text-xs text-muted py-2">
               {anchorQuery.isFetching || anchorSourceId === undefined ? 'Loading latest game day…' : 'Could not determine the latest game day.'}
             </p>
           ) : (
@@ -853,7 +855,7 @@ export default function Trends() {
                 initialStart={customStartIso ?? ''}
                 onApply={handleCustomApply}
               />
-              {customError && <p className="mt-1 text-xs text-red-600 dark:text-red-400">⚠ {customError}</p>}
+              {customError && <p className="mt-1 text-xs text-danger">⚠ {customError}</p>}
             </>
           )}
     </>
@@ -905,154 +907,160 @@ export default function Trends() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
+    <div className="min-h-screen bg-sunken p-4">
       <div className="max-w-screen-2xl mx-auto">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">📈 Trends</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">Whose situation just changed — minutes, usage, scoring categories, shooting. Click any player for their game-by-game chart.</p>
+        <Heading as="h1" size="page" className="mb-1">📈 Trends</Heading>
+        <p className="text-sm text-muted mb-6">Whose situation just changed — minutes, usage, scoring categories, shooting. Click any player for their game-by-game chart.</p>
 
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-4 sm:p-4 mb-6 space-y-4">
+        <div className="bg-surface rounded-xl shadow p-4 sm:p-4 mb-6 space-y-4">
           {/* mobile: one control group per full-width row, buttons stretched to a
               common edge; desktop keeps the flowing single row */}
           <div className="grid grid-cols-2 gap-x-2 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-2 sm:gap-y-3 sm:items-center">
             {/* five tabs overflow one row at 390px, so mobile gets a 2-column grid, the odd last tab full width */}
-            <div className="col-span-2 grid grid-cols-2 sm:flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs sm:text-sm">
+            <div className="col-span-2 grid grid-cols-2 sm:flex rounded-lg border border-line-strong overflow-hidden text-xs sm:text-sm">
               {TABS.map(([key, label, help]) => (
-                <button
+                <Toggle
+                  on={tab === key}
                   key={key}
                   onClick={() => setTab(key)}
                   title={help}
-                  className={`px-3 py-2 sm:py-1.5 whitespace-nowrap last:col-span-2 ${tab === key ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`}
+                  className="px-3 py-2 sm:py-1.5 whitespace-nowrap last:col-span-2"
                 >
                   {label}
-                </button>
+                </Toggle>
               ))}
             </div>
-            <input
+            <TextInput
               type="text"
               placeholder="Search player…"
               value={nameFilter}
               onChange={e => setNameFilter(e.target.value)}
-              className="px-2 py-2 sm:py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm sm:min-w-[150px]"
+              className="rounded-lg py-2 sm:py-1.5 sm:min-w-[150px]"
             />
-            <select
+            <Select
               value={position ?? ''}
               onChange={e => setPosition(e.target.value || null)}
-              className="px-2 py-2 sm:py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm"
+              className="rounded-lg py-2 sm:py-1.5"
             >
               <option value="">All positions</option>
               {ALL_POSITIONS.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
+            </Select>
             <span className="hidden sm:block flex-1" />
             <div className="col-span-2 flex flex-wrap items-center gap-2">
               {isShootingSeasonTab && (
-                <span className="text-xs text-gray-400 dark:text-gray-500 whitespace-nowrap">Activity window</span>
+                <span className="text-xs text-faint whitespace-nowrap">Activity window</span>
               )}
               <div
-                className={`flex rounded-lg border overflow-hidden text-xs sm:text-sm ${isShootingSeasonTab ? 'border-gray-200 dark:border-gray-700 opacity-70' : 'border-gray-300 dark:border-gray-600'}`}
+                className={`flex rounded-lg border overflow-hidden text-xs sm:text-sm ${isShootingSeasonTab ? 'border-line opacity-70' : 'border-line-strong'}`}
                 title={isShootingSeasonTab
                   ? "Doesn't change who is flagged or the Season% / baseline numbers. Only sets the G column, the Min games filter, and the highlighted stretch in the player chart."
                   : 'Recency window for the G column and eligibility filter'}
               >
                 {WINDOW_OPTIONS.map(d => (
-                  <button
+                  <Toggle
+                    on={!customStartIso && windowDays === d}
                     key={d}
                     onClick={() => selectPreset(d)}
-                    className={`flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap ${!customStartIso && windowDays === d ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`}
+                    className="flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap"
                   >
                     {d}d
-                  </button>
+                  </Toggle>
                 ))}
-                <button
+                <Toggle
+                  on={!!customStartIso}
                   onClick={() => setCustomOpen(o => !o)}
                   title="Pick a custom start date — the window always ends on the latest game day"
-                  className={`flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap ${customStartIso ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`}
+                  className="flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap"
                 >
                   📆 Custom
-                </button>
+                </Toggle>
               </div>
               {customStartIso && !customOpen && (
-                <span className="text-xs text-gray-600 dark:text-gray-300 whitespace-nowrap">
+                <span className="text-xs text-ink-4 whitespace-nowrap">
                   since {formatShort(customStartIso)} · {windowDays} days
                 </span>
               )}
               {gameNights !== null && (
-                <span className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{gameNights} game nights</span>
+                <span className="text-xs text-muted whitespace-nowrap">{gameNights} game nights</span>
               )}
             </div>
             {!isShootingSeasonTab && windowDays < 10 && (
-              <p className="col-span-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg px-2.5 py-1.5">
+              <p className="col-span-2 text-xs text-warning-strong bg-tint-amber border border-line-amber rounded-lg px-2.5 py-1.5">
                 ⚠ Short window ({windowDays}d) — most rows will be based on very few games and marked <span className="font-semibold">partial</span>.
               </p>
             )}
             {customOpen && <div className="col-span-2">{customPanel}</div>}
-            <div className="col-span-2 flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs sm:text-sm" title="Which players to show: everyone, free agents only, or rostered only">
+            <div className="col-span-2 flex rounded-lg border border-line-strong overflow-hidden text-xs sm:text-sm" title="Which players to show: everyone, free agents only, or rostered only">
               {OWNERSHIP_OPTIONS.map(([key, label]) => (
-                <button
+                <Toggle
+                  on={ownership === key}
                   key={key}
                   onClick={() => { setOwnership(key); if (key === 'fa') setFantasyTeam(null) }}
-                  className={`flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap ${ownership === key ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`}
+                  className="flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap"
                 >
                   {label}
-                </button>
+                </Toggle>
               ))}
             </div>
-            <select
+            <Select
               value={fantasyTeam ?? ''}
               onChange={e => { setFantasyTeam(e.target.value || null); if (e.target.value) setOwnership('all') }}
               title="Show only players on one fantasy team"
-              className="col-span-2 px-2 py-2 sm:py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm sm:max-w-[170px]"
+              className="rounded-lg py-2 col-span-2 sm:py-1.5 sm:max-w-[170px]"
             >
               <option value="">All fantasy teams</option>
               {teamOptions.map(t => (
                 <option key={t} value={t}>{fantasyTeamOptionLabel(t, t === myTeam?.team_name)}</option>
               ))}
-            </select>
-            <label className="col-span-2 flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 dark:text-gray-300">
+            </Select>
+            <label className="col-span-2 flex items-center gap-1.5 text-xs sm:text-sm text-ink-4">
               <span className="w-[72px] sm:w-auto shrink-0">Min games</span>
-              <select
+              <Select
                 value={effectiveMinGames}
                 onChange={e => setMinGames(Number(e.target.value))}
                 title={minGamesFloor > 0
                   ? `Fewest games in the last ${windowDays} days (at least ${minGamesFloor} here)`
                   : `Fewest games in the last ${windowDays} days`}
-                className="flex-1 sm:flex-none px-2 py-2 sm:py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm"
+                className="rounded-lg py-2 flex-1 sm:flex-none sm:py-1.5"
               >
                 {minGamesOptions.map(n => <option key={n} value={n}>{n === 0 ? 'Any' : `${n}+`}</option>)}
-              </select>
+              </Select>
             </label>
             {tab === 'categories' && (
               <div className="col-span-2 sm:basis-full flex items-center gap-1.5 overflow-x-auto sm:flex-wrap" role="group" aria-label="Category">
-                <span className="shrink-0 text-xs sm:text-sm text-gray-600 dark:text-gray-300 mr-1">Category</span>
+                <span className="shrink-0 text-xs sm:text-sm text-ink-4 mr-1">Category</span>
                 {leagueCats.map(c => (
-                  <button
+                  <Toggle
+                    on={activeCategory === c}
                     key={c}
                     onClick={() => setCategoryChoice(c)}
                     title={`Players whose ${c} per game moved`}
-                    className={`shrink-0 px-2.5 py-2 sm:py-1.5 rounded-lg border text-xs sm:text-sm whitespace-nowrap ${activeCategory === c ? 'bg-blue-600 text-white border-blue-600' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600'}`}
+                    className={`shrink-0 px-2.5 py-2 sm:py-1.5 rounded-lg border text-xs sm:text-sm whitespace-nowrap ${activeCategory === c ? 'border-accent' : 'border-line-strong'}`}
                   >
                     {c}
-                  </button>
+                  </Toggle>
                 ))}
               </div>
             )}
             {isShooting && (
               <label
-                className="col-span-2 flex flex-col items-stretch gap-1 sm:flex-row sm:items-center sm:gap-1.5 sm:ml-4 text-xs sm:text-sm text-gray-600 dark:text-gray-300"
+                className="col-span-2 flex flex-col items-stretch gap-1 sm:flex-row sm:items-center sm:gap-1.5 sm:ml-4 text-xs sm:text-sm text-ink-4"
                 title={isFormTab
                   ? 'What the last-N-days window is judged against. Whichever past seasons you pick are pooled with this season up to the start of the window — never the window itself.'
                   : "Which past seasons this season's shooting is measured against."}
               >
                 <span className="shrink-0">Baseline</span>
-                <div className="flex flex-1 sm:flex-none rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs sm:text-sm">
+                <div className="flex flex-1 sm:flex-none rounded-lg border border-line-strong overflow-hidden text-xs sm:text-sm">
                   {(isFormTab ? FORM_BASELINE_OPTIONS : BASELINE_OPTIONS).map(([value, label, help]) => (
-                    <button
+                    <Toggle
+                      on={baselineSeasons === value}
                       key={value}
                       onClick={() => setBaselineSeasons(value)}
                       title={help}
-                      className={`flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap ${baselineSeasons === value ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200'}`}
+                      className="flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap"
                     >
                       {label}
-                    </button>
+                    </Toggle>
                   ))}
                 </div>
               </label>
@@ -1064,7 +1072,7 @@ export default function Trends() {
 
           {!activeQuery.isLoading && !activeQuery.error && (
             <>
-              {eligibilityRule && <p className="text-xs text-gray-500 dark:text-gray-400">{eligibilityRule}</p>}
+              {eligibilityRule && <p className="text-xs text-muted">{eligibilityRule}</p>}
               {tab === 'minutes' && minutesQuery.data && <MinutesTable items={minutesQuery.data.items} filters={filters} windowDays={windowDays} />}
               {tab === 'usage' && usageQuery.data && <UsageTable items={usageQuery.data.items} filters={filters} windowDays={windowDays} />}
               {tab === 'categories' && categoriesQuery.data && (

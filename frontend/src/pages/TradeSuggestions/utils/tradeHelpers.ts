@@ -46,8 +46,8 @@ export const formatStatValue = (
 };
 
 export const getComparisonColor = (difference: number): string => {
-  if (Math.abs(difference) < 0.5) return 'text-gray-600';
-  return difference > 0 ? 'text-green-600' : 'text-red-600';
+  if (Math.abs(difference) < 0.5) return 'text-ink-4';
+  return difference > 0 ? 'text-success' : 'text-danger';
 };
 
 export const getComparisonIcon = (difference: number): string => {

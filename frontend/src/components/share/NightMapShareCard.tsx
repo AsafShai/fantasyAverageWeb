@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { describeMapStat, ordinal, posterTeam } from '../fantasyNight/nightMapPoster'
 import { nightCells, nightLineupOf, nightOwnerLabel, type NightScatter, type NightScatterRow } from '../fantasyNight/nightScatter'
 import { createNightStrip, type StripInput } from '../fantasyNight/nightStrip'
 // The base card rules first: the poster's own must come after to win.
+import { useRecapFonts } from './useRecapFonts'
 import './ShareCard.css'
 import './DailyRecapShareCard.css'
 import './NightMapShareCard.css'
@@ -124,14 +125,6 @@ export const NightMapShareCard = ({ dateLabel, scatter, title, teamKey, metric, 
 /** The poster with its typefaces, fetched when Share opens. `onFonts` fires
  * once they landed or failed, so the image can wait for them. */
 export function NightMapPoster({ onFonts, ...props }: Omit<NightMapShareCardProps, 'fontCss'> & { onFonts: () => void }) {
-  const [fontCss, setFontCss] = useState<string | undefined>(undefined)
-  useEffect(() => {
-    let live = true
-    import('./recapFonts')
-      .then(fonts => { if (live) setFontCss(fonts.RECAP_FONT_CSS) })
-      .catch(() => undefined)
-      .finally(() => { if (live) onFonts() })
-    return () => { live = false }
-  }, [onFonts])
+  const { fontCss } = useRecapFonts(onFonts)
   return <NightMapShareCard {...props} fontCss={fontCss} />
 }

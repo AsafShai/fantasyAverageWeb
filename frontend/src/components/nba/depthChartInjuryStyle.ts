@@ -1,14 +1,14 @@
 /** Injury badge colors on the NBA Teams depth chart (table + filter toggles). */
 export const DEPTH_CHART_INJURY_CLASS: Record<string, string> = {
-  Out: 'bg-red-100 text-red-800',
-  'Day-To-Day': 'bg-orange-100 text-orange-800',
-  Questionable: 'bg-yellow-100 text-yellow-800',
-  Doubtful: 'bg-orange-100 text-orange-800',
-  Probable: 'bg-blue-100 text-blue-800',
+  Out: 'bg-chip-red text-on-chip-red',
+  'Day-To-Day': 'bg-chip-orange text-on-chip-orange',
+  Questionable: 'bg-chip-yellow text-on-chip-yellow',
+  Doubtful: 'bg-chip-orange text-on-chip-orange',
+  Probable: 'bg-chip-blue text-on-chip-blue',
 }
 
 export function depthChartInjuryClass(status: string): string {
-  return DEPTH_CHART_INJURY_CLASS[status] ?? 'bg-gray-100 text-gray-700'
+  return DEPTH_CHART_INJURY_CLASS[status] ?? 'bg-sunken-2 text-ink-3'
 }
 
 export const DEPTH_CHART_INJURY_BADGE =

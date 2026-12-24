@@ -1,3 +1,5 @@
+import { Toggle } from '../ui'
+
 interface TeamTraceButtonProps {
   abbreviation: string
   traced: boolean
@@ -6,21 +8,18 @@ interface TeamTraceButtonProps {
 
 export default function TeamTraceButton({ abbreviation, traced, onToggle }: TeamTraceButtonProps) {
   return (
-    <button
-      type="button"
+    <Toggle look="outline" on={traced}
       onClick={event => {
         event.stopPropagation()
         onToggle(abbreviation)
       }}
-      aria-pressed={traced}
-      aria-label={traced ? `Stop tracing ${abbreviation}` : `Trace ${abbreviation} across the window`}
-      className={`rounded border px-1.5 py-1 text-[10px] font-extrabold tabular-nums tracking-wide transition-colors sm:text-[11px] ${
+      aria-label={traced ? `Stop tracing ${abbreviation}` : `Trace ${abbreviation} across the window`} className={`font-extrabold tabular-nums tracking-wide transition-colors px-1.5 text-3xs sm:text-2xs ${
         traced
-          ? 'border-blue-700 bg-blue-700 text-white'
-          : 'border-gray-200 bg-white text-gray-900 hover:border-blue-700 hover:bg-blue-50 hover:text-blue-700'
+          ? 'border-accent-hover bg-accent-hover'
+          : 'border-line bg-surface text-ink hover:border-accent-hover hover:bg-row-blue hover:text-accent-hover'
       }`}
     >
       {abbreviation}
-    </button>
+    </Toggle>
   )
 }

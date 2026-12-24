@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- exports helpers next to components; only affects dev hot reload */
 import type { FantasyNightContext, SlatePlayerValue } from '../../types/boxScore'
+import { LINEUP_DOT, ON_COURT } from '../../ui/tones'
 
 export type FantasyLineupState = 'started' | 'bench' | 'ir'
 
@@ -12,16 +13,12 @@ export function fantasyLineupState(ctx: FantasyNightContext | undefined | null):
 }
 
 /** NBA floor (live box, Lines of the night). */
-export const ON_COURT_DOT_CLASS = 'bg-sky-400 dark:bg-sky-500'
+export const ON_COURT_DOT_CLASS = ON_COURT.dot
 
-export const ON_COURT_MARK_TEXT_CLASS = 'text-sky-600 dark:text-sky-400'
+export const ON_COURT_MARK_TEXT_CLASS = ON_COURT.text
 
 /** Fantasy active slot (Boom or Bust, share cards, box score fantasy column). */
-export const FANTASY_LINEUP_DOT_CLASS: Record<FantasyLineupState, string> = {
-  started: 'bg-emerald-500',
-  bench: 'bg-gray-400 dark:bg-gray-500',
-  ir: 'bg-amber-400',
-}
+export const FANTASY_LINEUP_DOT_CLASS: Record<FantasyLineupState, string> = LINEUP_DOT
 
 export const FANTASY_LINEUP_LABEL: Record<FantasyLineupState, string> = {
   started: 'active lineup',
@@ -42,11 +39,11 @@ export function resolveFantasyContext(
 export function FantasyLineupMark({ state, compact = false }: { state: FantasyLineupState; compact?: boolean }) {
   return (
     <span
-      className="inline-flex items-center gap-1 font-normal text-gray-500 dark:text-gray-400"
+      className="inline-flex items-center gap-1 font-normal text-muted"
       title={FANTASY_LINEUP_LABEL[state]}
       aria-label={FANTASY_LINEUP_LABEL[state]}>
       <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${FANTASY_LINEUP_DOT_CLASS[state]}`} aria-hidden />
-      {!compact && <span className="text-[10px] max-sm:sr-only">{FANTASY_LINEUP_LABEL[state]}</span>}
+      {!compact && <span className="text-3xs max-sm:sr-only">{FANTASY_LINEUP_LABEL[state]}</span>}
     </span>
   )
 }

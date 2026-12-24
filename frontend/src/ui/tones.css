@@ -1,0 +1,110 @@
+/*
+ * Colours that carry data or decoration, for page CSS: heat levels, chart bars,
+ * medals. One name per meaning, with its light and dark value.
+ *
+ * Everything else uses the names in theme.css (--ui-*) or, on phone screens,
+ * src/mobile/tokens.css (--mr-*). The same idea for Tailwind classes: tones.ts.
+ */
+:root {
+  /* Title bar of the trade result */
+  --tone-hero: linear-gradient(120deg, #2563eb 0%, #1d4ed8 55%, #6d28d9 100%);
+
+  /* Violet: waivers, the second display option */
+  --tone-violet: #7c3aed;
+  --tone-violet-soft: #f5f3ff;
+  --tone-violet-ink: #5b21b6;
+
+  /* Schedule: back-to-backs, rest, game volume */
+  --tone-b2b: #fb923c;
+  --tone-split: #facc15;
+  --tone-played: #22c55e;
+  --tone-bar: #5b84e8;
+  --tone-bar-high: #1e3a8a;
+  --tone-pending: #d97706;
+  --tone-bench: #d1d5db;
+
+  /* How many: pale to strong blue */
+  --tone-heat-1: #eff6ff;
+  --tone-heat-2: #dbeafe;
+  --tone-heat-3: #bfdbfe;
+  --tone-heat-ink: #1e3a8a;
+
+  /* Rank inside the league: 1 is best */
+  --tone-rank-1: #1d4ed8;
+  --tone-rank-2: #b7caf7;
+  --tone-rank-3: #e3eafb;
+  --tone-rank-ink: #1e3a8a;
+  --tone-rank-low: #fde2d2;
+  --tone-rank-low-ink: #9a3412;
+
+  /* Stat above or below the comparison */
+  --tone-heat-good: #cbeadb;
+  --tone-heat-bad: #f5d2db;
+
+  /* Category chips: good, bad or even matchup */
+  --tone-cat-good-bg: #1a4a2a;
+  --tone-cat-bad: #f87171;
+  --tone-cat-bad-bg: #3a1a1a;
+  --tone-cat-even: #facc15;
+  --tone-cat-even-bg: #2a2a1a;
+
+  /* Podium rows */
+  --tone-gold-soft: #fffbeb;
+  --tone-bronze-soft: #fff7ed;
+
+  /* Good and bad on an inverse tooltip */
+  --tone-good-on-inverse: #34d399;
+  --tone-bad-on-inverse: #f87171;
+
+  /* Game-log chart of a trend. The shaded band is blue on white and teal on
+     navy, where blue would compete with the minutes line. */
+  --trend-grid: #e5e7eb;
+  --trend-band: rgb(59 130 246 / 0.2);
+  --trend-band-label: #2563eb;
+  --trend-season-line: #6b7280;
+  --trend-line: #3b82f6;
+  --trend-league: #f59e0b;
+  --trend-shooting: #10b981;
+  --trend-bar: #8b5cf6;
+  --trend-capped: #d946ef;
+  --trend-baseline: #ef4444;
+}
+
+.dark {
+  --tone-hero: linear-gradient(120deg, #1e3a8a 0%, #1e40af 55%, #4c1d95 100%);
+
+  --tone-violet-soft: #34284e;
+  --tone-violet-ink: #ddd6fe;
+
+  --tone-b2b: #ea580c;
+  --tone-split: #eab308;
+  --tone-played: #4ade80;
+  --tone-bar-high: #93c5fd;
+  --tone-bench: #e5e7eb;
+
+  --tone-heat-1: #142040;
+  --tone-heat-2: #1c3270;
+  --tone-heat-3: #1e40af;
+  --tone-heat-ink: #dbeafe;
+
+  --tone-rank-1: #2563eb;
+  --tone-rank-2: #2b4a8f;
+  --tone-rank-3: #1e2b45;
+  --tone-rank-ink: #dce6ff;
+  --tone-rank-low: #4a2716;
+  --tone-rank-low-ink: #fdba8c;
+
+  --tone-heat-good: #19503d;
+  --tone-heat-bad: #592f43;
+
+  --tone-gold-soft: rgba(120, 53, 15, 0.22);
+  --tone-bronze-soft: rgba(124, 45, 18, 0.22);
+
+  --tone-good-on-inverse: #047857;
+  --tone-bad-on-inverse: #b91c1c;
+
+  --trend-grid: #374151;
+  --trend-band: rgb(45 212 191 / 0.26);
+  --trend-band-label: #5eead4;
+  --trend-season-line: #cbd5e1;
+}

@@ -24,6 +24,7 @@ import {
   type LeagueBoardSettings,
 } from '../../utils/adp'
 import type { AdpMetric, AdpPlayer, ProviderMeta } from '../../types/api'
+import { Heading, Card, Toggle, Button, Checkbox } from '../../ui'
 
 type BoardShowBy = 'round' | 'team'
 
@@ -31,7 +32,7 @@ function BoardPlayerCard({ entry }: { entry: DraftBoardPick<AdpPlayer> }) {
   const { player: p, pick, team, round, pickInRound } = entry
   return (
     <div className={`rounded-md border p-2 ${draftTeamColor(team - 1)}`}>
-      <div className="text-[10px] text-gray-600 dark:text-gray-300 mb-1 leading-tight">
+      <div className="text-3xs text-ink-4 mb-1 leading-tight">
         Team {team} · #{pick}
         <div>
           Round {round}, pick {pickInRound}
@@ -87,92 +88,68 @@ export default function DraftBoardPage() {
     <div className="max-w-screen-2xl mx-auto px-4 sm:px-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Draft Board</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          <Heading as="h1" size="page" className="text-ink-2">Draft Board</Heading>
+          <p className="text-sm text-muted mt-1">
             {league.teams}-team{league.threeRr ? ', 3-round reverse' : ' snake'}, {league.rounds} rounds — top{' '}
             {pickCount} by {BLEND_LABEL[metric]}.
           </p>
           {data?.updated_at ? (
-            <p className="text-xs text-gray-400 mt-1">Updated {formatUpdatedAt(data.updated_at)}</p>
+            <p className="text-xs text-faint mt-1">Updated {formatUpdatedAt(data.updated_at)}</p>
           ) : null}
         </div>
         <div className="flex flex-col items-start sm:items-end gap-1">
-          <Link to="/draft/rankings-adp" className="text-sm text-blue-700 dark:text-blue-300 hover:underline whitespace-nowrap">
+          <Link to="/draft/rankings-adp" className="text-sm text-link-strong hover:underline whitespace-nowrap">
             Rankings &amp; ADP
           </Link>
-          <Link to="/draft/rankings" className="text-sm text-blue-700 dark:text-blue-300 hover:underline whitespace-nowrap">
+          <Link to="/draft/rankings" className="text-sm text-link-strong hover:underline whitespace-nowrap">
             Open pre-draft rankings
           </Link>
         </div>
       </div>
 
-      <div className="card p-4 mb-4 space-y-3">
+      <Card look="raised" className="p-4 mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Blend sites</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Blend sites</span>
           {available.map((site) => (
             <label key={site} className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={sites.includes(site)}
                 onChange={() => toggle(site)}
-                className="rounded border-gray-300"
               />
               {SITE_LABEL[site]}
             </label>
           ))}
-          <span className="hidden lg:inline text-xs text-gray-400">Shared with the ADP / Rankings page</span>
+          <span className="hidden lg:inline text-xs text-faint">Shared with the ADP / Rankings page</span>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Order by</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Order by</span>
             {(['adp', 'rank'] as AdpMetric[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setMetric(key)}
-                className={`px-2 py-1 rounded text-xs font-semibold border ${
-                  metric === key
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
-                }`}
-              >
+              <Toggle on={metric === key} look="outline" key={key} onClick={() => setMetric(key)}>
                 {BLEND_LABEL[key]}
-              </button>
+              </Toggle>
             ))}
           </div>
         </div>
         <BlendWeightsPanel sites={sites} weights={weights} />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Show by</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Show by</span>
           {(['round', 'team'] as BoardShowBy[]).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setShowBy(mode)}
-              className={`px-2 py-1 rounded text-xs font-semibold border ${
-                showBy === mode
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
-              }`}
-            >
+            <Toggle on={showBy === mode} look="outline" key={mode} onClick={() => setShowBy(mode)}>
               {mode === 'round' ? 'Round' : 'Team'}
-            </button>
+            </Toggle>
           ))}
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="ml-auto px-2 py-1 rounded text-xs font-semibold border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300"
-          >
+          <Button size="xs" onClick={() => setSettingsOpen(true)} className="text-ink-4 ml-auto">
             Manage league settings
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
       <div className={isFetching ? 'opacity-70' : undefined}>
         <div className="space-y-4">
           {showBy === 'team'
             ? boardTeams.map((group) => (
-                <div key={group.team} className="card overflow-hidden">
+                <Card look="raised" key={group.team} className="overflow-hidden">
                   <div
-                    className={`px-4 py-2 text-xs font-semibold uppercase tracking-wide border-b border-gray-200 dark:border-gray-700 ${draftTeamColor(group.team - 1)}`}
+                    className={`px-4 py-2 text-xs font-semibold uppercase tracking-wide border-b ${draftTeamColor(group.team - 1)}`}
                   >
                     Team {group.team}
                   </div>
@@ -181,11 +158,11 @@ export default function DraftBoardPage() {
                       <BoardPlayerCard key={entry.player.id} entry={entry} />
                     ))}
                   </div>
-                </div>
+                </Card>
               ))
             : boardRounds.map((round, i) => (
-                <div key={i} className="card overflow-hidden">
-                  <div className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500 border-b border-gray-200 dark:border-gray-700">
+                <Card look="raised" key={i} className="overflow-hidden">
+                  <div className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted border-b border-line">
                     Round {i + 1}
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 p-3">
@@ -193,7 +170,7 @@ export default function DraftBoardPage() {
                       <BoardPlayerCard key={entry.player.id} entry={entry} />
                     ))}
                   </div>
-                </div>
+                </Card>
               ))}
         </div>
       </div>

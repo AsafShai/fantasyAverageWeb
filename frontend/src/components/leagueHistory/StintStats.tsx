@@ -6,11 +6,12 @@ import {
   type StatMode,
 } from '../../utils/leagueActivity'
 import { teamColors } from '../../utils/playerLeagueHistory'
+import { SortHeader, SwitchTrack } from '../../ui'
 
 const ROLE_CLASS: Record<string, string> = {
-  Started: 'text-emerald-700 dark:text-emerald-400',
-  Bench: 'text-gray-500 dark:text-gray-400',
-  IR: 'text-amber-700 dark:text-amber-400',
+  Started: 'text-good-strong',
+  Bench: 'text-muted',
+  IR: 'text-warning-strong',
 }
 
 function dayLabel(iso: string): string {
@@ -60,8 +61,8 @@ function cell(line: Line, col: string, mode: StatMode): string {
 
 function zTone(z: number | null): string | null {
   if (z === null) return null
-  if (z >= 0.5) return 'text-green-600 dark:text-green-400'
-  if (z <= -0.5) return 'text-red-500 dark:text-red-400'
+  if (z >= 0.5) return 'text-success'
+  if (z <= -0.5) return 'text-danger'
   return null
 }
 
@@ -85,15 +86,15 @@ function StatCells({
           <td
             key={cat}
             className={`border-t px-1.5 py-2 text-right tabular-nums whitespace-nowrap md:px-2.5 ${rule} ${bg} ${
-              cat === Z ? 'border-l border-l-gray-200 dark:border-l-gray-700 font-semibold' : ''
+              cat === Z ? 'border-l border-l-line-card font-semibold' : ''
             } ${
               empty
-                ? 'text-gray-300 dark:text-gray-600'
+                ? 'text-ghost'
                 : tone
                   ? tone
                   : summary
-                  ? 'font-medium text-gray-900 dark:text-gray-100'
-                  : 'text-gray-600 dark:text-gray-300'
+                  ? 'font-medium text-ink'
+                  : 'text-ink-4'
             }`}
           >
             {value}
@@ -106,7 +107,7 @@ function StatCells({
 
 function Chevron({ open }: { open: boolean }) {
   return (
-    <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 text-gray-400 transition-transform ${open ? 'rotate-90' : ''}`}>
+    <svg aria-hidden viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 text-faint transition-transform ${open ? 'rotate-90' : ''}`}>
       <path d="M4.5 2.5l3.5 3.5-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
@@ -238,20 +239,19 @@ function SortHead({
   align: 'left' | 'right'
   className: string
 }) {
-  const active = sort?.key === column
   return (
-    <th scope="col" title={COLUMN_HINT[column]} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className={className}>
-      <button
-        type="button"
-        onClick={() => onSort(column)}
-        className={`inline-flex items-center gap-0.5 bg-transparent p-0 font-semibold uppercase tracking-wide text-inherit hover:text-gray-700 dark:hover:text-gray-200 ${
-          align === 'right' ? 'w-full justify-end' : ''
-        }`}
-      >
-        {label}
-        {active && <span aria-hidden="true" className="text-[9px]">{sort.dir === 'asc' ? '▲' : '▼'}</span>}
-      </button>
-    </th>
+    <SortHeader
+      active={sort?.key === column}
+      dir={sort?.dir ?? 'desc'}
+      onSort={() => onSort(column)}
+      align={align}
+      mark={{ up: '▲', down: '▼', className: 'text-4xs' }}
+      title={COLUMN_HINT[column]}
+      className={className}
+      buttonClassName={`font-semibold tracking-wide hover:text-ink-3 ${align === 'right' ? 'w-full' : ''}`}
+    >
+      {label}
+    </SortHeader>
   )
 }
 
@@ -274,12 +274,12 @@ function TeamTable({
     if (!prev || prev.key !== column) return { key: column, dir: column === 'team' ? 'asc' : 'desc' }
     return { key: column, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
   })
-  const headBg = 'bg-gray-50 font-semibold dark:bg-gray-800/80'
+  const headBg = 'bg-sunken font-semibold'
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700" data-testid="stint-table">
-      <table className="w-full border-separate border-spacing-0 text-[11px] md:text-xs">
+    <div className="overflow-x-auto rounded-lg border border-line" data-testid="stint-table">
+      <table className="w-full border-separate border-spacing-0 text-2xs md:text-xs">
         <thead>
-          <tr className="text-[10px] uppercase tracking-wide text-gray-400">
+          <tr className="text-3xs uppercase tracking-wide text-faint">
             <SortHead label="Team" column="team" sort={sort} onSort={onSort} align="left" className={`px-2 py-2 text-left ${headBg} ${STICKY}`} />
             <SortHead label="GP" column="gp" sort={sort} onSort={onSort} align="right" className={`px-1.5 py-2 text-right md:px-2.5 ${headBg}`} />
             {cats.map((cat) => (
@@ -290,7 +290,7 @@ function TeamTable({
                 sort={sort}
                 onSort={onSort}
                 align="right"
-                className={`px-1.5 py-2 text-right md:px-2.5 ${headBg} ${cat === Z ? 'border-l border-gray-200 dark:border-gray-700' : ''}`}
+                className={`px-1.5 py-2 text-right md:px-2.5 ${headBg} ${cat === Z ? 'border-l border-line' : ''}`}
               />
             ))}
           </tr>
@@ -308,51 +308,51 @@ function TeamTable({
               return next
             })
             const face = open
-              ? 'bg-gray-50 dark:bg-gray-800/70'
-              : 'bg-white group-hover:bg-gray-50 dark:bg-gray-900 dark:group-hover:bg-gray-800/60'
+              ? 'bg-sunken'
+              : 'bg-surface group-hover:bg-sunken'
             const edge = color && open ? { boxShadow: `inset 3px 0 0 ${color}` } : undefined
             const label = (
               <>
                 <span className="flex items-center gap-1.5">
                   <Chevron open={open} />
                   {color && <i aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: color }} />}
-                  <span className="font-semibold text-gray-900 dark:text-gray-100">{abbrev}</span>
+                  <span className="font-semibold text-ink">{abbrev}</span>
                   {team?.name && (
-                    <span className="hidden font-normal text-gray-500 dark:text-gray-400 md:inline">{team.name}</span>
+                    <span className="hidden font-normal text-muted md:inline">{team.name}</span>
                   )}
-                  <span className="hidden text-gray-300 dark:text-gray-600 md:inline">·</span>
-                  <span className="hidden font-normal text-gray-400 tabular-nums md:inline">{span}</span>
+                  <span className="hidden text-ghost md:inline">·</span>
+                  <span className="hidden font-normal text-faint tabular-nums md:inline">{span}</span>
                 </span>
-                <span className="mt-0.5 block pl-4 font-normal text-[10px] text-gray-400 tabular-nums md:hidden">{span}</span>
+                <span className="mt-0.5 block pl-4 font-normal text-3xs text-faint tabular-nums md:hidden">{span}</span>
                 {unsplit > 0 && (
-                  <span className="mt-0.5 block pl-4 text-[10px] font-normal text-gray-400">{unsplitLabel(unsplit)}</span>
+                  <span className="mt-0.5 block pl-4 text-3xs font-normal text-faint">{unsplitLabel(unsplit)}</span>
                 )}
               </>
             )
             return (
               <Fragment key={key}>
                 <tr className="group cursor-pointer" onClick={toggle}>
-                  <th scope="row" style={edge} className={`whitespace-nowrap border-t border-gray-200 px-2 py-2 text-left align-middle font-normal dark:border-gray-700 ${STICKY} ${face}`}>
+                  <th scope="row" style={edge} className={`whitespace-nowrap border-t border-line px-2 py-2 text-left align-middle font-normal ${STICKY} ${face}`}>
                     <button type="button" aria-expanded={open} className="block text-left">{label}</button>
                   </th>
-                  <td className={`border-t border-gray-200 px-1.5 py-2 text-right tabular-nums whitespace-nowrap dark:border-gray-700 md:px-2.5 ${face} ${line.gp ? 'font-medium text-gray-900 dark:text-gray-100' : 'text-gray-300 dark:text-gray-600'}`}>
+                  <td className={`border-t border-line px-1.5 py-2 text-right tabular-nums whitespace-nowrap md:px-2.5 ${face} ${line.gp ? 'font-medium text-ink' : 'text-ghost'}`}>
                     {line.gp}
                   </td>
-                  <StatCells line={line} cats={cats} mode={mode} summary bg={face} rule="border-gray-200 dark:border-gray-700" />
+                  <StatCells line={line} cats={cats} mode={mode} summary bg={face} rule="border-line" />
                 </tr>
                 {open && details.map((role) => (
                   <tr key={role.label}>
                     <th
                       scope="row"
                       style={edge}
-                      className={`border-t border-gray-100 px-2 py-1.5 pl-8 text-left font-medium dark:border-gray-800 ${STICKY} bg-gray-50 dark:bg-gray-800/70 ${ROLE_CLASS[role.label]}`}
+                      className={`border-t border-line-soft px-2 py-1.5 pl-8 text-left font-medium ${STICKY} bg-sunken ${ROLE_CLASS[role.label]}`}
                     >
                       {role.label}
                     </th>
-                    <td className={`border-t border-gray-100 px-1.5 py-1.5 text-right tabular-nums whitespace-nowrap dark:border-gray-800 md:px-2.5 bg-gray-50 dark:bg-gray-800/70 ${role.line.gp ? 'text-gray-600 dark:text-gray-300' : 'text-gray-300 dark:text-gray-600'}`}>
+                    <td className={`border-t border-line-soft px-1.5 py-1.5 text-right tabular-nums whitespace-nowrap md:px-2.5 bg-sunken ${role.line.gp ? 'text-ink-4' : 'text-ghost'}`}>
                       {role.line.gp}
                     </td>
-                    <StatCells line={role.line} cats={cats} mode={mode} bg="bg-gray-50 dark:bg-gray-800/70" rule="border-gray-100 dark:border-gray-800" />
+                    <StatCells line={role.line} cats={cats} mode={mode} bg="bg-sunken" rule="border-line-soft" />
                   </tr>
                 ))}
               </Fragment>
@@ -364,10 +364,10 @@ function TeamTable({
   )
 }
 
-const CONTROL_OPTION = 'min-h-7 rounded px-2 py-1 text-[11px] font-semibold whitespace-nowrap'
-const SELECTED = 'bg-gray-900 !text-white dark:bg-white dark:!text-gray-900'
-const UNSELECTED = '!text-gray-500 hover:!text-gray-800 dark:!text-gray-400 dark:hover:!text-gray-100'
-const CONTROL_GROUP = 'inline-flex rounded-md border border-gray-200 p-0.5 dark:border-gray-700'
+const CONTROL_OPTION = 'min-h-7 rounded px-2 py-1 text-2xs font-semibold whitespace-nowrap'
+const SELECTED = 'bg-inverse !text-on-inverse'
+const UNSELECTED = '!text-muted hover:!text-ink-2'
+const CONTROL_GROUP = 'inline-flex rounded-md border border-line p-0.5'
 
 /** Ownership stats by stint or team, filtered by locked lineup slot. */
 export default function StintStats({ history }: { history: PlayerLeagueHistory }) {
@@ -386,7 +386,7 @@ export default function StintStats({ history }: { history: PlayerLeagueHistory }
     <section aria-label="With each team">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex w-full items-center justify-between gap-2 sm:w-auto">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+          <div className="text-2xs font-semibold uppercase tracking-wider text-muted">
             With each team
           </div>
           {ready && (
@@ -395,12 +395,10 @@ export default function StintStats({ history }: { history: PlayerLeagueHistory }
               role="switch"
               aria-checked={groupByTeam}
               onClick={() => setGroupByTeam((prev) => !prev)}
-              className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-[11px] font-semibold !text-gray-600 hover:!text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:!text-gray-300 dark:hover:!text-white"
+              className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-2xs font-semibold !text-ink-4 hover:!text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               Group by team
-              <span aria-hidden="true" className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full motion-safe:transition-colors ${groupByTeam ? 'bg-blue-600 dark:bg-blue-500' : 'bg-gray-400 dark:bg-gray-600'}`}>
-                <span className={`h-4 w-4 rounded-full bg-white shadow-sm motion-safe:transition-transform ${groupByTeam ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
-              </span>
+              <SwitchTrack size="sm" on={groupByTeam} />
             </button>
           )}
         </div>
@@ -426,7 +424,7 @@ export default function StintStats({ history }: { history: PlayerLeagueHistory }
         )}
       </div>
       {!ready ? (
-        <p className="text-sm text-gray-400">Stat lines could not be loaded.</p>
+        <p className="text-sm text-faint">Stat lines could not be loaded.</p>
       ) : (
         <TeamTable rows={buildRows(stints, groupByTeam, games)} teams={teams} cats={cats} mode={mode} colors={colors} />
       )}

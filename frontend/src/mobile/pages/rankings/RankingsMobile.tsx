@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router'
 import type { LiveBlock, RankingStats, TeamRankChange } from '../../../types/api'
 import DataDateBadge from '../../../components/DataDateBadge'
 import { MyTeamMark } from '../../../components/MyTeamMark'
-import { LiveBadgeMobile } from '../../ui/LiveBadgeMobile'
-import { Button, Chip, ChipRow, DataTable, Delta, Segmented, SelectSheet, type Column } from '../../ui'
+import { LiveBadgeMobile } from '../../../ui/LiveBadgeMobile'
+import { PhoneButton, Chip, ChipRow, DataTable, Delta, Segmented, SelectSheet, type Column } from '../../../ui'
 import './rankings.css'
 
 export type RankingsView = 'standings' | 'rankings'
@@ -290,12 +290,12 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
             </button>
           </div>
           <div className="mr-rk-frow">
-            <Button variant="primary" size="sm" grow disabled={!p.startDate || !p.endDate || !!p.dateError} onClick={p.onApply}>
+            <PhoneButton variant="primary" size="sm" grow disabled={!p.startDate || !p.endDate || !!p.dateError} onClick={p.onApply}>
               Apply
-            </Button>
-            <Button size="sm" grow onClick={p.onClear}>
+            </PhoneButton>
+            <PhoneButton size="sm" grow onClick={p.onClear}>
               Clear
-            </Button>
+            </PhoneButton>
           </div>
           <span className="mr-meta">Quick range</span>
           <ChipRow label="Quick date range presets">
@@ -340,13 +340,13 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
           <div className="mr-rk-frow">
             <span className="mr-meta">Sort by</span>
             <SelectSheet id="rankings-sort" label="Sort by" options={sortOptions} value={p.sortBy} onChange={p.onSortBy} />
-            <Button
+            <PhoneButton
               size="sm"
               onClick={p.onToggleOrder}
               aria-label={p.sortOrder === 'asc' ? 'Sort ascending' : 'Sort descending'}
             >
               {p.sortOrder === 'asc' ? '↑ Asc' : '↓ Desc'}
-            </Button>
+            </PhoneButton>
           </div>
           <ul className="mr-rk-cards" aria-label={p.title}>
             {p.rankings.map((t, i) => {

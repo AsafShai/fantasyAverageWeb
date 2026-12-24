@@ -106,7 +106,7 @@
 .rl-badge-up b, .rl-badge-down b { color: inherit; }
 
 .rl-ba { box-shadow: none; width: 100%; box-sizing: border-box; }
-.rl-ba-head { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 14px; background: var(--tc-head); color: #fff; }
+.rl-ba-head { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 14px; background: var(--tone-hero); color: #fff; }
 .rl-ba-side { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rl-ba-side-right { text-align: right; }
 .rl-ba-title { font-size: 13px; font-weight: 800; }
