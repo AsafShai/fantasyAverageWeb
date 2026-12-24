@@ -186,7 +186,13 @@ class NBAStatsService:
 
         async def _compute():
             value = await self._fetch_nba_game_days(season_id)
-            self._game_days_cache = {'season_id': season_id, 'value': value, 'ts': datetime.now()}
+            checked = datetime.now()
+            if value is None:
+                # As for the pace: keep the last good counts and retry soon.
+                last = self._game_days_cache
+                value = last['value'] if last['season_id'] == season_id else None
+                checked += _FAILURE_RETRY_AFTER - _CACHE_TTL
+            self._game_days_cache = {'season_id': season_id, 'value': value, 'ts': checked}
             return value
 
         return await coalesced(self._inflight, ('game_days', season_id), _compute)

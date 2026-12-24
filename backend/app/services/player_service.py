@@ -65,6 +65,8 @@ CALENDAR_ROLLING_PRESETS = frozenset({
 # drops it), with the generations' safety cap. Before any game is stored the
 # anchor is today's date, which moves with the clock: that keeps the 6 h TTL.
 _SEASON_ANCHOR_TTL = timedelta(hours=6)
+# No date once the season runs is most likely a failed read: ask again soon.
+_SEASON_ANCHOR_RETRY = timedelta(minutes=5)
 _SEASON_ANCHOR_MAX_AGE = timedelta(seconds=data_generation.MAX_AGE_S)
 _season_anchor_cache: dict = {'season': None, 'date': None, 'ts': None}
 
@@ -140,14 +142,20 @@ async def get_season_anchor_date(season: str, db_service: DBService) -> date:
         cached['season'] == season
         and cached['date'] is not None
         and cached.get('gen') == data_generation.current(data_generation.BOX_SCORES)
-        and now - cached['ts'] < (_SEASON_ANCHOR_MAX_AGE if cached.get('from_db') else _SEASON_ANCHOR_TTL)
+        and now - cached['ts'] < cached.get('ttl', _SEASON_ANCHOR_TTL)
     ):
         return cached['date']
     generation = data_generation.current(data_generation.BOX_SCORES)
     latest = await db_service.get_latest_game_date(season)
-    anchor = latest or date.today()
+    if latest is not None:
+        anchor, ttl = latest, _SEASON_ANCHOR_MAX_AGE
+    else:
+        last_good = cached['date'] if cached['season'] == season and cached.get('from_db') else None
+        anchor = last_good or date.today()
+        ttl = _SEASON_ANCHOR_RETRY if last_good or date.today() > settings.season_start else _SEASON_ANCHOR_TTL
     _season_anchor_cache.update({
-        'season': season, 'date': anchor, 'ts': now, 'gen': generation, 'from_db': latest is not None,
+        'season': season, 'date': anchor, 'ts': now, 'gen': generation, 'ttl': ttl,
+        'from_db': latest is not None or (cached.get('from_db', False) and anchor == cached['date']),
     })
     return anchor
 

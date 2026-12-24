@@ -385,6 +385,7 @@ class RosterDayService:
             cached = self._rosters.get(key) if live else (self._rosters.get(key) or self._stored_rosters.get(key))
             if cached is not None:
                 return cached
+            unreadable = False
             if not live:
                 saved = await self._db.get_saved_roster_periods([period], "roster", team_id)
                 if saved and period in saved:
@@ -393,11 +394,12 @@ class RosterDayService:
                          stats_from_array(r["stats"]))
                         for r in await self._db.get_roster_day_rows(period, team_id)
                     ]
-                    if rows:   # [] is also what a failed read returns
+                    if rows:
                         self._stored_rosters.set(key, rows, STORED_TTL_S)
-                    return rows
+                        return rows
+                    unreadable = True   # [] is what a failed read returns: ask ESPN, store nothing
             rows = await self._fetch_roster(period, team_id)
-            stored = False if live else await self._db.save_roster_day(
+            stored = False if live or unreadable else await self._db.save_roster_day(
                 period, team_id, [(*r[:5], stats_to_array(r[5])) for r in rows])
             if live or not stored:
                 # Today, or no database: keep the trimmed rows in process.
@@ -438,12 +440,15 @@ class RosterDayService:
         unknown = [p for p in past if p not in known]
         saved = (await self._db.get_saved_roster_periods(unknown, "moves") or set()) if unknown else set()
         read = await self._db.get_roster_moves(sorted(saved)) if saved else []
-        if read is not None:
+        unreadable = saved if read is None else set()
+        if read is None:
+            saved = set()   # the read failed: those periods come from ESPN, kept briefly and not saved again
+        else:
             for p in saved:
                 self._stored_moves.set(p, [tx for tx in read if tx["scoring_period_id"] == p], STORED_TTL_S)
         stored = sorted([tx for txs in known.values() for tx in txs] + (read or []), key=lambda tx: tx["at"])
         missing = [p for p in periods if p not in saved and p not in known]
-        fetched = await asyncio.gather(*(self._period_moves(p, live=p >= open_from) for p in missing))
+        fetched = await asyncio.gather(*(self._period_moves(p, live=p >= open_from or p in unreadable) for p in missing))
         return stored + [tx for part in fetched for tx in part]
 
     # -- the day ------------------------------------------------------------
