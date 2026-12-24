@@ -84,3 +84,14 @@ async def test_caches_each_team(payload):
 async def test_rejects_an_unknown_team():
     with pytest.raises(UnknownTeam):
         await get_team_results(99)
+
+
+def test_a_postponed_game_is_not_a_result(payload):
+    # ESPN gives a game it called off state "post" and a 0-0 score, without
+    # completing it; the makeup is a separate event.
+    postponed = json.loads(json.dumps(payload["events"][0]))
+    postponed["competitions"][0]["status"]["type"] = {
+        "name": "STATUS_POSTPONED", "state": "post", "completed": False, "detail": "Postponed"}
+    for side in postponed["competitions"][0]["competitors"]:
+        side["score"] = {"value": 0.0, "displayValue": "0"}
+    assert parse_team_results({"events": [postponed]}, CLE) == []

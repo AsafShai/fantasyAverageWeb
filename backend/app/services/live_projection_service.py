@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 from datetime import date, datetime
 import logging
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import polars as pl
@@ -216,8 +217,9 @@ def _build_name_index(store: FeatureStore) -> dict[str, int]:
 
 
 def _today() -> date:
-    """Today's date on the process clock (pd.Timestamp.now().normalize())."""
-    return datetime.now().date()
+    """Today's US Eastern date, the one NBA games are dated by: the server's
+    UTC date is already tomorrow during the evening's games."""
+    return datetime.now(ZoneInfo("America/New_York")).date()
 
 
 def _opponent_team_id(espn_abbr: str) -> int | None:

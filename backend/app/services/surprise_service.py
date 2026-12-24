@@ -405,7 +405,8 @@ class SurpriseService:
             return list(cached)
         generation = _generation()
         dates = [d.isoformat() for d in await self._db.get_surprise_dates()]
-        _cache_put("dates", dates, generation)
+        if dates:   # empty is also what a failed read returns
+            _cache_put("dates", dates, generation)
         return list(dates)
 
     async def latest_date(self) -> date | None:
@@ -414,7 +415,8 @@ class SurpriseService:
             return cached
         generation = _generation()
         latest = await self._db.get_latest_surprise_date()
-        _cache_put("latest", latest, generation)
+        if latest is not None:   # None is also what a failed read returns
+            _cache_put("latest", latest, generation)
         return latest
 
     async def night(self, game_date: date) -> dict | None:
