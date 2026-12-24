@@ -6,7 +6,7 @@ before the game it was scored on.
 | Prediction | Verdict |
 |---|---|
 | Player stats | Slightly better than simple averages, once minutes are guessed well. The old guess at minutes cancelled the gain; **fixed here**. |
-| Boom or Bust | A good ranking on a fair scale, but extreme nights were rarer than the score claims. The bust side is **mostly fixed here**; the boom side is not. |
+| Boom or Bust | A ranking on a scale, not a forecast. Extreme nights are rarer than the score claims. **Left as is.** |
 | Standings estimator | The chances of each finishing place are honest. The projected points are no better than using each team's season average. **Left as is**; one season is too little to prove a change. |
 
 "Typical miss" below is the root-mean-square miss: big misses count more. Square
@@ -100,25 +100,24 @@ All with real minutes given, so only the models are compared.
 The page shows a score, not a probability. The score claims to follow a bell curve,
 so "2.1 or more" claims to be a 1.8% night. 9,856 lines of 2026-27:
 
-| Share of nights | Claimed | Before | Now |
+| Share of nights | Claimed | Today | Rebuilt scale, not used |
 |---|---|---|---|
 | Boom bar, 2.1 and up | 1.79% | 1.34% [1.11, 1.57] | 1.36% [1.13, 1.60] |
 | Bust bar, -2.2 and down | 1.39% | 0.99% [0.81, 1.19] | 1.25% [1.04, 1.45] |
 | 1.7 and up | 4.46% | 3.26% [2.93, 3.66] | 3.43% [3.09, 3.84] |
 | -1.7 and down | 4.46% | 3.60% [3.27, 3.92] | 4.18% [3.82, 4.51] |
 
-**The change.** The old calibration came from a replay that gave a player a model
+**Booms and busts are both about a quarter rarer than the score implies.**
+
+**Tried and rejected.** The scale comes from a replay that gave a player a model
 estimate only after 10 games that season. Production does so after 10 career games.
-Rebuilt on 2025-26 with the live rule, weights untouched, the four shares are on
-average 0.47 points from their claims instead of 0.72: -0.26 [-0.30, -0.19].
+We rebuilt it on 2025-26 with the live rule, weights untouched. The four shares ended
+up on average 0.47 points from their claims instead of 0.72: -0.26 [-0.30, -0.19].
+The gain was almost only on busts (booms 1.34% to 1.36%), 25 busts and 2 booms changed
+verdict, and agreement with the league's ballots could not be checked. The league
+owner decided to keep the current scoring.
 
-- 25 busts and 2 booms change verdict. All of the 20 best nights stay and 18 of the 20 worst.
-- **Only busts really improved.** Booms went from 1.34% to 1.36% against a claimed 1.79%:
-  no real change, still about 3 for every 4 the score implies.
-- Not checked: agreement with the league's ballots. The votes are not in the repo.
-- **To do after deploying:** `scripts/rescore_boom_or_bust.py`, or the page mixes two scales.
-
-**Who gets extreme scores** (old calibration, share past the bust bar): bench 0.0%,
+**Who gets extreme scores** (share past the bust bar): bench 0.0%,
 rotation 0.3%, starters 1.4%, stars 3.6%. A bench player cannot fall far, so busts are
 mostly a stars' list. Players without a model estimate almost never reach a bar.
 Back-to-backs look like other nights. The first 10 team games lean slightly to busts (average score -0.10).
@@ -171,13 +170,12 @@ ESPN has no earlier seasons for this league.
 
 ## What to do next
 
-1. **Rescore the stored Boom or Bust nights** after deploying.
-2. **A small minutes model.** Trained on 2024-25 it missed 2025-26 minutes by 6.32,
+1. **A small minutes model.** Trained on 2024-25 it missed 2025-26 minutes by 6.32,
    against 6.46 for the new rule. Knowing who started the last game takes it to 6.29,
    but starters are not stored today. Not yet tested on 2026-27.
-3. **Test the estimator again in April**, when a second season is complete: season
+2. **Test the estimator again in April**, when a second season is complete: season
    average as the per-game rate, a lower games projection, a spread per category.
-4. **Save the league's Boom or Bust votes in the repo**, so a change can be checked against them.
+3. **Save the league's Boom or Bust votes in the repo**, so a change can be checked against them.
 
 ## Reproduce it
 
@@ -197,8 +195,7 @@ $A.players report 2025-26
 $A.players minutes                                       # section 1, the change
 $A.tune choose                                           # other model settings
 $A.tune confirm "small, slow, big leaves"
-git show ae009c4:backend/model_stats_inference/serving/surprise_calibration.json > /tmp/old.json
-$A.boom --old-calibration /tmp/old.json                  # section 2
+$A.boom                                                  # section 2
 $A.standings 2026 && $A.standings 2027                   # section 3
 ```
 

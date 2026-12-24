@@ -1,20 +1,17 @@
 """Is the Boom or Bust score as rare as it says?
 
-    uv run python -m model_stats_inference.research.accuracy.boom [--old-calibration FILE] [--write-calibration]
+    uv run python -m model_stats_inference.research.accuracy.boom
 
 The score has no probability of its own; it claims to be a standard normal
 against the reference season (2025-26), so "past 2.1" claims to be a 1.8% night.
 The shipped score is applied to 2026-27 nights, which neither the models nor the
-calibration saw, and the claim is compared with how often it happened. The report's "before"
-numbers use the calibration that was shipped until December 2026:
-    git show ae009c4:backend/model_stats_inference/serving/surprise_calibration.json > old.json
+calibration saw, and the claim is compared with how often it happened. The refitted
+calibration at the end is a comparison only; nothing is written.
 """
 
 from __future__ import annotations
 
-import json
 import sys
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -70,9 +67,7 @@ def main() -> None:
         surprise.compute_zscores(players, families=("PZ",)).to_parquet(path)
     z = pd.read_parquet(path)
     ref, new = lines("2025-26", z, players), lines("2026-27", z, players)
-    shipped = surprise.load_calibration(
-        Path(sys.argv[sys.argv.index("--old-calibration") + 1]) if "--old-calibration" in sys.argv
-        else surprise.CALIBRATION_PATH)
+    shipped = surprise.load_calibration()
 
     print("SHIPPED SCORE on 2026-27 (never seen by the models or the calibration)")
     out = surprise.score_frame(new, shipped)
@@ -98,8 +93,6 @@ def main() -> None:
 
     print("\nREFITTED CALIBRATION: 2025-26 with estimates from 10 career games, as production gives them")
     refit = surprise.build_calibration(ref, source="replay_2025-26")
-    if "--write-calibration" in sys.argv:
-        surprise.CALIBRATION_PATH.write_text(json.dumps(refit, indent=1))
     out2 = surprise.score_frame(new, refit)
     tails("all lines", out2["SCORE"], new["GAME_DATE"])
     tails("with a model estimate", out2["SCORE"][has], new["GAME_DATE"][has])

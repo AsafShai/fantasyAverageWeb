@@ -1,11 +1,11 @@
 """Surprises of the night: how unexpected each player's line was (pandas original).
 
-Offline code (walk-forward backtest, research/accuracy/boom.py) uses this
+Offline code (walk-forward backtest, build_surprise_calibration.py) uses this
 module; the web process scores nights with serving/surprise.py, its pandas-free
 twin, which test_surprise_parity.py holds to the same numbers bit for bit.
 
 Two ingredients per player-game, both standardized against a reference season
-(``surprise_calibration.json``, built by research/accuracy/boom.py
+(``surprise_calibration.json``, built by scripts/build_surprise_calibration.py
 from the walk-forward research parquet) so a night's scores are comparable
 across the season rather than relative to that one night:
 
@@ -46,7 +46,7 @@ across the season rather than relative to that one night:
 The stat weights: shooting through the two impacts, threes at half weight
 (October 2026); the window weights and the blend were set by the league in October 2026. They live
 here on purpose: a server-side decision, not a UI control. Changing any of
-them means re-training the calibration (research/accuracy/boom.py --write-calibration).
+them means re-training the calibration (scripts/build_surprise_calibration.py).
 """
 
 from __future__ import annotations
@@ -159,7 +159,7 @@ CALIBRATION_PATH = Path(__file__).parents[1] / "serving" / "surprise_calibration
 # The score maps the blend onto N(0,1) with a trained transform: the rank of
 # the blend among last season's blends (the walk-forward backtest, scored with
 # the same math and weights), stored in the calibration. It is fitted once and
-# re-trained only when the math or a weight changes (research/accuracy/boom.py),
+# re-trained only when the math or a weight changes (build_surprise_calibration),
 # never per night. On 2025-26 it turns a skewed blend (+0.57) into a symmetric
 # score: 3.6% booms / 3.6% busts at +-1.8.
 # Per-stat verdicts on a row ("reasons"): every stat whose per-stat surprise is
@@ -693,7 +693,7 @@ def season_factor(df: pd.DataFrame) -> pd.Series:
 def build_calibration(df: pd.DataFrame, source: str, n_quantiles: int = 1001) -> dict:
     """Reference moments and final-metric quantiles from a season frame that
     carries MIN, the raw z columns and the ERR_ columns (the research parquet)."""
-    from scipy.stats import norm  # offline (research/accuracy/boom.py) only
+    from scipy.stats import norm  # offline (scripts/build_surprise_calibration.py) only
 
     norm_moments = {}
     for col in required_columns():

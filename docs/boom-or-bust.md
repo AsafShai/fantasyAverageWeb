@@ -71,13 +71,6 @@ mixes two scores: `uv run python scripts/rescore_boom_or_bust.py --database-url 
 (from `backend/`, on a checkout with the new score; it prints the booms and busts
 before and after).
 
-**Recalibrated in December 2026.** The first calibration was built from a replay
-that gave a player a model estimate only after 10 games *that season*; the live
-rule is 10 career games. Rebuilt from a replay with the live rule (weights and
-rules untouched), so scores stored before it need the rescore above. Busts are now
-close to as rare as the score claims; booms did not change and are still about a
-quarter rarer. How it was measured: [prediction-accuracy.md](prediction-accuracy.md).
-
 **Per-stat verdicts** (the coloured cells): for every stat of a scored row the same
 two ingredients are blended for that stat alone, its z against his own windows and
 the model's standardized error for it (makes, not percentages, for FG/FT), with the
@@ -103,7 +96,7 @@ page pulls 364 KB from ESPN on every visit.
 
 Weights and blend: `backend/model_stats_inference/serving/surprise.py` (module constants).
 Reference season: `surprise_calibration.json` next to it, built by
-`research/accuracy/boom.py --write-calibration` from the season's replay. Thresholds
+`scripts/build_surprise_calibration.py` from the walk-forward parquet. Thresholds
 for "worth mentioning": server settings (below). The page has two sliders that only
 filter what the viewer sees; the server's verdict is stored per row.
 
@@ -177,9 +170,8 @@ one migration, one 52 kB JSON, one page on the frontend. Tests: 16 backend, 4 fr
    night's rows are committed, so it needs `MODEL_NIGHTLY_ENABLED=true` (it already is
    wherever the model nightly runs).
 4. **Frontend:** `VITE_FF_BOOM_OR_BUST=true` to show the nav item and route.
-5. **Once a year:** replay the finished season and rebuild the calibration
-   (`model_stats_inference/research/accuracy`, `boom --write-calibration`) so the
-   reference season moves on.
+5. **Once a year:** re-run the walk-forward backtest for the finished season and
+   `scripts/build_surprise_calibration.py` so the reference season moves on.
    Nothing breaks if this is skipped; the scale just ages.
 
 ## Risks and what limits them
@@ -189,7 +181,7 @@ one migration, one 52 kB JSON, one page on the frontend. Tests: 16 backend, 4 fr
 | Memory on a full night pushes the nightly container over its limit | OOM kill of the nightly, after the night's rows are already committed | The step runs last and is isolated: a failure is logged, the night stays `processed`, the tab keeps its last night. Kill switch `SURPRISE_NIGHTLY_ENABLED=false`. Backfill by hand later. Watch the first full-slate night's `[mem]` lines. |
 | The step raises for any reason | Same as above, no effect on predictions or vectors | `try/except` around the whole step |
 | Table missing on prod (migration not applied) | The step logs an error every night; the tab shows "No nights scored yet" | Apply the migration; nothing else depends on it |
-| Early season | The model estimates anyone with 10 career games (opening night 2026: 62 of 68), but the calibration's backtest only had estimates from 10 games *this* season, so opening weeks were never in it; the first nights of 2026-27 leaned to busts. The SEASON window is still thin, so ALL/L10/L5 carry it | Rebuilt with the live rule in December 2026 |
+| Early season | The model estimates anyone with 10 career games (opening night 2026: 62 of 68), but the calibration's backtest only had estimates from 10 games *this* season, so opening weeks were never in it; the first nights of 2026-27 leaned to busts. The SEASON window is still thin, so ALL/L10/L5 carry it | Rebuild the backtest with the live rule; until then read the first weeks as provisional |
 | Calibration drift | Scores are relative to 2025-26's distribution; a league-wide scoring change shifts how many cross the bars | Yearly refresh; thresholds are settings, not code |
 | Weights are opinion | Someone disagrees with what "surprise" means | They are one dict each in `surprise.py`, mirrored in the research dashboard's defaults; change there, re-run the calibration script, done |
 | Reference season assumes the research z-scores and the nightly's agree | Scores off if they drifted | The backtest now imports the same `compute_zscores`; the shipped calibration is checked against the module's settings in `test_surprise.py` |
