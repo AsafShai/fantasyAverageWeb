@@ -2,6 +2,10 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
+# Far above any real run (the best so far is 39), so only made-up scores hit them.
+MAX_STREAK = 1000
+MAX_HINTS = 100_000
+
 
 class MinigameLeaderboardRow(BaseModel):
     rank: int
@@ -15,8 +19,8 @@ class MinigameLeaderboardResponse(BaseModel):
 
 
 class QualifyRequest(BaseModel):
-    bestStreak: int = Field(..., ge=0)
-    hintsUsed: Optional[int] = Field(None, ge=0)
+    bestStreak: int = Field(..., ge=0, le=MAX_STREAK)
+    hintsUsed: Optional[int] = Field(None, ge=0, le=MAX_HINTS)
 
 
 class QualifyResponse(BaseModel):
@@ -25,8 +29,8 @@ class QualifyResponse(BaseModel):
 
 class SubmitLeaderboardRequest(BaseModel):
     displayName: str
-    bestStreak: int = Field(..., ge=1)
-    hintsUsed: Optional[int] = Field(None, ge=0)
+    bestStreak: int = Field(..., ge=1, le=MAX_STREAK)
+    hintsUsed: Optional[int] = Field(None, ge=0, le=MAX_HINTS)
 
 
 class WhoAmIGuessRequest(BaseModel):

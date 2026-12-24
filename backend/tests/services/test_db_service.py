@@ -914,3 +914,13 @@ async def test_no_recent_game_dates_are_not_kept(db_service, monkeypatch):
     await db_service.get_recent_game_dates()
     await db_service.get_recent_game_dates()
     assert conn.fetch.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_failed_category_probe_is_tried_again(db_service):
+    conn = FakeConn(dynamic_columns=True)
+    conn.fetchval.side_effect = [ConnectionResetError("gone"), True]
+    assert await db_service._supports_dynamic_categories(conn) is False
+    assert await db_service._supports_dynamic_categories(conn) is True
+    assert await db_service._supports_dynamic_categories(conn) is True
+    assert conn.fetchval.await_count == 2  # a real answer is remembered

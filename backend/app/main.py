@@ -6,8 +6,7 @@ from fastapi.exception_handlers import http_exception_handler, request_validatio
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -56,6 +55,7 @@ from app.utils.http_cache import HttpCacheMiddleware
 from app.utils import background_tasks
 from app.utils.memory import log_memory
 from app.exceptions import ResourceNotFoundError, DataSourceError
+from app.utils.rate_limit import limiter
 
 # Each line reads "LEVEL [request_id trigger] module: message" -- trigger is
 # the endpoint or scheduled job on our side that caused it.
@@ -69,8 +69,6 @@ logging.basicConfig(
 logging.getLogger("httpx").addFilter(HttpxTallyFilter())
 logging.getLogger("uvicorn.error").addFilter(DropDuplicateAsgiTraceback())
 logger = logging.getLogger(__name__)
-
-limiter = Limiter(key_func=get_remote_address)
 
 async def derive_season_start():
     """First regular-season game date: one fantasy request, falling back to the
