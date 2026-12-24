@@ -184,9 +184,9 @@ describe('Today page', () => {
     renderWithProviders(<Today />);
 
     await waitFor(() => expect(screen.getByText('Rank movers')).toBeInTheDocument());
-    const catHeader = screen.getByRole('button', { name: /^cat$/i });
+    const catHeader = screen.getByRole('button', { name: /^category$/i });
 
-    const firstRowTeamCell = () => screen.getAllByRole('row')[1].querySelectorAll('td')[0];
+    const firstRowTeamCell = () => screen.getAllByRole('row')[1].querySelectorAll('th')[0];
 
     expect(firstRowTeamCell().textContent).toBe('Mover Team 1');
 
@@ -246,10 +246,10 @@ describe('Today page', () => {
 
     await waitFor(() => expect(screen.getByText('Mover Team 1')).toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: /all teams/i }));
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'teams' })).toBeInTheDocument();
 
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'teams' })).not.toBeInTheDocument();
   });
 
   it('gives rank movers a scrollable region with a sticky header, and no vertical scroll on roster health', async () => {
@@ -288,7 +288,8 @@ describe('index route', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument());
+    // The page's own title and the frame's spoken one; the stylesheet, absent here, leaves one of them.
+    await waitFor(() => expect(screen.getAllByRole('heading', { name: 'Today' }).at(-1)).toBeInTheDocument());
     expect(await screen.findByText('Rank movers')).toBeInTheDocument();
   });
 

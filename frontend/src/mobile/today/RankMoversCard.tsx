@@ -69,7 +69,7 @@ export function RankMoversCard(props: { movers: RankMover[]; tonightMovers?: Ran
                   className={`mr-today-mvr ${isMyTeam(g.team_id) ? 'mr-me' : ''}`.trim()}
                   onClick={() => navigate(`/team/${g.team_id}`)}
                 >
-                  <span className={`mr-today-md mr-num mr-today-${dir}`} aria-label={g.total ? `Total ${g.total > 0 ? 'up' : 'down'} ${Math.abs(g.total)}` : 'Total unchanged'}>
+                  <span className={`mr-today-md mr-num mr-today-${dir}`} role="img" aria-label={g.total ? `Total ${g.total > 0 ? 'up' : 'down'} ${Math.abs(g.total)}` : 'Total unchanged'}>
                     {arrowDelta(g.total)}
                   </span>
                   <span className="mr-today-mt">

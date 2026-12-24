@@ -7,6 +7,7 @@ import { MyTeamMark } from '../../components/MyTeamMark'
 import { leadWithMyTeam } from '../../myTeam/display'
 import { PhoneCard } from '../../ui/PhoneCard'
 import { DataTable, type Column, type SortState } from '../../ui/DataTable'
+import { RowLink } from '../../ui'
 
 type CountKey = 'available_tonight' | 'probable' | 'questionable' | 'doubtful' | 'out'
 
@@ -63,7 +64,7 @@ export function RosterHealthCard({ slateDate, gamesCount, teams }: RosterHealthC
       className: 'mr-today-teamcol',
       cell: (t) => (
         <span className="mr-today-name">
-          <span className="mr-today-trunc">{t.team_name}</span>
+          <RowLink to={`/team/${t.team_id}`} className="mr-today-trunc">{t.team_name}</RowLink>
           <MyTeamMark teamId={t.team_id} />
         </span>
       ),

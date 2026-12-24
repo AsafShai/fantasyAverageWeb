@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useClickAway } from '../ui'
+import { announce, useClickAway } from '../ui'
 
 interface InfoTipProps {
   title: string
@@ -22,6 +22,7 @@ export default function InfoTip({ title, body, formula, className = '' }: InfoTi
   const [pinned, setPinned] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0 })
   const [narrow, setNarrow] = useState(false)
+  const tipId = useId()
   const triggerRef = useRef<HTMLSpanElement>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -60,11 +61,10 @@ export default function InfoTip({ title, body, formula, className = '' }: InfoTi
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation()
-    setOpen(o => {
-      const next = !o
-      setPinned(next)
-      return next
-    })
+    setOpen(!open)
+    setPinned(!open)
+    // The note is drawn at the end of the page, far from the button that explains it.
+    if (!open) announce([title, body, formula].filter(Boolean).join('. '))
   }
 
   const handleMouseEnter = () => {
@@ -81,6 +81,7 @@ export default function InfoTip({ title, body, formula, className = '' }: InfoTi
   return (
     <span
       ref={triggerRef}
+      data-tip
       className={`relative inline-flex ${className}`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -89,11 +90,17 @@ export default function InfoTip({ title, body, formula, className = '' }: InfoTi
         role="button"
         tabIndex={0}
         aria-label={`Explain: ${title}`}
+        aria-expanded={open}
+        aria-describedby={open ? tipId : undefined}
         onClick={handleClick}
-        onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as unknown as React.MouseEvent)}
+        onKeyDown={e => {
+          if (e.key !== 'Enter' && e.key !== ' ') return
+          e.preventDefault()
+          handleClick(e as unknown as React.MouseEvent)
+        }}
         className="relative inline-flex items-center justify-center cursor-pointer select-none text-faint hover:text-link before:content-[''] before:absolute before:-inset-3"
       >
-        <svg width="10" height="10" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
           <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.3" />
           <circle cx="8" cy="4.8" r="0.9" fill="currentColor" />
           <path d="M8 7.2V11.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
@@ -108,6 +115,7 @@ export default function InfoTip({ title, body, formula, className = '' }: InfoTi
             />
           )}
           <div
+            id={tipId}
             role="tooltip"
             style={narrow ? undefined : { top: pos.top, left: pos.left, width: POPOVER_WIDTH }}
             onMouseEnter={() => { if (closeTimer.current) clearTimeout(closeTimer.current) }}
