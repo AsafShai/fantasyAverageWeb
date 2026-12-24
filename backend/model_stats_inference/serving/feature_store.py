@@ -12,9 +12,8 @@ from __future__ import annotations
 
 import threading
 
-import math
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 import polars as pl

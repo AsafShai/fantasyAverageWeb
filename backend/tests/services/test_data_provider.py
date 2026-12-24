@@ -5,7 +5,6 @@ import httpx
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
-import pandas as pd
 
 import polars as pl
 from polars.testing import assert_frame_equal as assert_pl_frame_equal

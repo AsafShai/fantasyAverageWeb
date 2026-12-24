@@ -6,7 +6,6 @@ import os
 import shutil
 import subprocess
 import tempfile
-import time
 from pathlib import Path
 
 PG_BIN = Path("/usr/lib/postgresql/16/bin")

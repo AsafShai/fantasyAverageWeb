@@ -17,7 +17,6 @@ import itertools
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import json
-import os
 import random
 import signal
 import subprocess

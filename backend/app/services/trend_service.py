@@ -503,7 +503,6 @@ def _category_stat(cat: str, values: np.ndarray, window_mask: np.ndarray) -> Cat
     """Window per-game mean vs season per-game mean (window included), like
     Minutes Movers. Flagged when the change, up or down, reaches the
     category's minimum."""
-    n_season = len(values)
     n_window = int(window_mask.sum())
     window_values = values[window_mask]
     season_avg = float(pdcompat.nanmean(values))

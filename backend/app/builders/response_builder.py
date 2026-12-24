@@ -2,7 +2,7 @@ import math
 from datetime import datetime
 
 import polars as pl
-from typing import Any, Dict, List, Mapping, Optional, Union
+from typing import Any, Dict, List, Mapping, Optional
 from app.models import (
     ShotChartStats, AverageStats, TeamAverageStats, RankingStats,
     TeamDetail, LeagueRankings, LeagueSummary, HeatmapData,

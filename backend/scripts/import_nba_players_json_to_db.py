@@ -8,7 +8,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.services.nba_players_refresh import refresh_nba_players_catalog_sync
 
 JSON_PATH = Path(__file__).resolve().parents[1] / "data" / "nba-players-2025-26.json"
 

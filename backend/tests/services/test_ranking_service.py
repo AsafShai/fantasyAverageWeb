@@ -1,7 +1,6 @@
 import pytest
 import pytest_asyncio
 from app.services.ranking_service import RankingService
-import pandas as pd
 import polars as pl
 from app.models.league import LeagueRankings
 from app.models.stats import RankingStats
@@ -15,7 +14,7 @@ async def _no_memo(name, params, build):
 
 @pytest.fixture
 def ranking_service(sample_rankings_df, sample_totals_df):
-    with patch('app.services.ranking_service.DataProvider') as mock_data_provider, \
+    with patch('app.services.ranking_service.DataProvider'), \
             patch('app.services.ranking_service.ResponseBuilder') as mock_response_builder:
         service = RankingService()
         service.data_provider = AsyncMock()
@@ -246,7 +245,7 @@ class TestRankingServiceResponseBuilding:
     @pytest.fixture
     def response_building_ranking_service(self, sample_rankings_df, sample_totals_df, sample_averages_df):
         """Create RankingService with mocked DataProvider but real ResponseBuilder"""
-        with patch('app.services.ranking_service.DataProvider') as mock_data_provider:
+        with patch('app.services.ranking_service.DataProvider'):
             service = RankingService()
             service.data_provider = AsyncMock()
             service.data_provider.get_live_state = AsyncMock(return_value=None)  # flag off
@@ -627,7 +626,6 @@ class TestDynamicCategoriesDateRange:
     async def test_percentage_is_rebuilt_over_the_window_not_differenced(self, real_ranking_service):
         """FG% over the window is (FGM end-start)/(FGA end-start), not the
         difference of two cumulative percentages."""
-        from datetime import date as _date
         rows_end = [self._snapshot(1, "Alpha", 1000, 120, 40, 400, 850),
                     self._snapshot(2, "Beta", 900, 60, 40, 380, 800)]
         rows_start = [self._snapshot(1, "Alpha", 400, 60, 20, 160, 340),
