@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { ConferenceDivisionTree } from '../../minigames/conferenceDivisionTree'
 import { nbaTeamLogoUrl } from '../../minigames/conferenceDivisionTree'
 import type { WhoAmIMapExclusions } from '../../minigames/whoAmIMapExclusions'
 import { emptyWhoAmIMapExclusions } from '../../minigames/whoAmIMapExclusions'
-import { BottomSheet, Heading, Tray, Toggle, Dialog } from '../../ui'
+import { BottomSheet, Heading, Tray, Toggle, Dialog, tabKeys, tabProps, tabPanelProps } from '../../ui'
 
 type ConferenceKey = 'East' | 'West'
 
@@ -69,6 +69,7 @@ export function NbaConferenceDivisionMapDialog({
   /** Phone redesign: same content in a bottom sheet instead of a centered dialog. */
   sheet?: boolean
 }) {
+  const tabsId = useId()
   const [tab, setTab] = useState<ConferenceKey>('East')
   const rows = tab === 'East' ? tree.East : tree.West
 
@@ -113,6 +114,7 @@ export function NbaConferenceDivisionMapDialog({
     <Tray
       className="flex w-full"
       role="tablist"
+      onKeyDown={tabKeys}
       aria-label="Choose conference"
     >
       {(
@@ -126,8 +128,7 @@ export function NbaConferenceDivisionMapDialog({
         return (
           <Toggle look="tray" on={active}
             key={opt.value}
-            role="tab"
-            aria-selected={active}
+            {...tabProps(tabsId, opt.value, active)}
             disabled={disabled}
             onClick={() => setTab(opt.value)}
             className={`flex-1 px-3 py-1.5 text-sm font-medium ${active ? 'text-link' : 'text-ink-4'}`}
@@ -204,7 +205,7 @@ export function NbaConferenceDivisionMapDialog({
       <BottomSheet open title="Conferences and divisions" className="mr-mg-map" onClose={() => onOpenChange(false)}>
         {description}
         {tabs}
-        <div role="region" aria-label={tab === 'East' ? 'Eastern conference' : 'Western conference'}>
+        <div {...tabPanelProps(tabsId, tab)}>
           {grid}
         </div>
       </BottomSheet>
@@ -236,8 +237,8 @@ export function NbaConferenceDivisionMapDialog({
 
         <div
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4 sm:py-4"
-          role="region"
-          aria-label={tab === 'East' ? 'Eastern conference' : 'Western conference'}
+          {...tabPanelProps(tabsId, tab)}
+          tabIndex={0}
         >
           {grid}
         </div>

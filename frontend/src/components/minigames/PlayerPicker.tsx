@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import type { MinigamePlayer } from '../../minigames/types'
 import PickList from './PickList'
-import { TextInput, Button, Popover, useClickAway } from '../../ui'
+import { arrowKeys, TextInput, Button, Popover, useClickAway } from '../../ui'
+
+const LIST_KEYS = arrowKeys({ items: '[role="option"]' })
 
 export default function PlayerPicker({
   players,
@@ -71,7 +73,7 @@ export default function PlayerPicker({
   }
 
   return (
-    <div ref={rootRef} className={`relative w-full max-w-md ${open ? 'z-30' : 'z-0'}`}>
+    <div ref={rootRef} onKeyDown={LIST_KEYS} className={`relative w-full max-w-md ${open ? 'z-30' : 'z-0'}`}>
       <div className="flex min-w-0 items-center gap-2">
         <TextInput
           disabled={disabled}
@@ -89,7 +91,8 @@ export default function PlayerPicker({
               trySubmitFromInput()
             }
           }}
-          placeholder="Search player…"
+          aria-label="Search player"
+        placeholder="Search player…"
           className="px-3 py-2 min-w-0 flex-1"
         />
         {selected && !hideHeadshot && selected.photoUrl ? (
@@ -110,7 +113,7 @@ export default function PlayerPicker({
         </Button>
       </div>
       {open && !disabled && (
-        <PickList items={results} row={p => ({ key: p.id, name: p.displayName, note: p.teamAbbr })} onPick={p => {
+        <PickList label="Players" items={results} row={p => ({ key: p.id, name: p.displayName, note: p.teamAbbr })} onPick={p => {
           setSelected(p)
           setQuery(p.displayName)
           setOpen(false)

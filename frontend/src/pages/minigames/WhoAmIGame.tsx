@@ -29,13 +29,19 @@ import {
   type WhoAmIGuessRow,
 } from '../../minigames/types'
 import { useMobileRedesign } from '../../mobile/flag'
-import { useSheetHistory, Button, Table } from '../../ui'
+import { useSheetHistory, Button, Table, announce } from '../../ui'
 import { GUESS_FILL } from '../../ui/tones'
 
 function cellClass(state: string) {
   if (state === 'correct') return `${GUESS_FILL.match} text-title-green`
   if (state === 'close') return `${GUESS_FILL.close} text-title-amber`
   return 'bg-track text-ink-3'
+}
+
+/** The cell's colour and arrow in words. */
+function spokenState(state: string, dir?: 'higher' | 'lower') {
+  const match = state === 'correct' ? 'match' : state === 'close' ? 'close' : 'wrong'
+  return dir ? `${match}, his is ${dir}` : match
 }
 
 function dirArrow(dir?: 'higher' | 'lower') {
@@ -55,7 +61,7 @@ function ColumnHeader({
 }) {
   const showInfo = colKey === 'conference' || colKey === 'division'
   return (
-    <th className="p-1 text-center">
+    <th scope="col" className="p-1 text-center">
       <span className="inline-flex items-center justify-center gap-0.5 min-h-5">
         {label}
         {showInfo ? <NbaMapInfoButton onOpen={onOpenMap} /> : <span className="inline-block w-5" aria-hidden />}
@@ -108,7 +114,8 @@ function WhoAmIMobileField({
       >
         <span className="break-words">
           {display}
-          {dirArrow(dir)}
+          <span aria-hidden="true">{dirArrow(dir)}</span>
+          <span className="sr-only">, {spokenState(state, dir)}</span>
         </span>
       </div>
     </div>
@@ -193,6 +200,7 @@ export default function WhoAmIGame() {
     }
 
     const feedback = computeWhoAmIFeedback(secret, guess)
+    announce(`${feedback.guessedName}: ${WHO_AM_I_COLUMNS.map(c => `${c.label} ${feedback.display[c.key]} ${spokenState(feedback.feedback[c.key].state, feedback.feedback[c.key].dir)}`).join(', ')}`)
     const nextRows = [...rows, feedback]
     setRows(nextRows)
     if (nextRows.length >= WHO_AM_I_MAX_GUESSES) {
@@ -267,10 +275,10 @@ export default function WhoAmIGame() {
       )}
 
       {/* Desktop guess table */}
-      <Table size="own" head="own" className="text-xs" boxClassName="hidden sm:block">
+      <Table aria-label="Your guesses" size="own" head="own" className="text-xs" boxClassName="hidden sm:block">
         <thead>
           <tr className="text-left text-muted">
-            <th className="p-1">Guess</th>
+            <th scope="col" className="p-1">Guess</th>
             {WHO_AM_I_COLUMNS.map((c) => (
               <ColumnHeader
                 key={c.key}
@@ -284,7 +292,7 @@ export default function WhoAmIGame() {
         <tbody>
           {rows.map((row) => (
             <tr key={row.guessedPlayerId}>
-              <td className="p-1 font-medium whitespace-nowrap">{row.guessedName}</td>
+              <th scope="row" className="p-1 font-medium whitespace-nowrap">{row.guessedName}</th>
               {WHO_AM_I_COLUMNS.map((c) => {
                 const cell = row.feedback[c.key]
                 return (
@@ -293,7 +301,8 @@ export default function WhoAmIGame() {
                       className={`rounded px-1 py-1 text-center whitespace-nowrap ${cellClass(cell.state)}`}
                     >
                       {row.display[c.key]}
-                      {dirArrow(cell.dir)}
+                      <span aria-hidden="true">{dirArrow(cell.dir)}</span>
+                      <span className="sr-only">, {spokenState(cell.state, cell.dir)}</span>
                     </div>
                   </td>
                 )

@@ -9,6 +9,7 @@ export default function WhoAmIFeedbackLegend() {
   return (
     <div
       className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-2xs text-muted mb-2"
+      role="group"
       aria-label="Clue color legend"
     >
       <span className="inline-flex items-center gap-1.5">
