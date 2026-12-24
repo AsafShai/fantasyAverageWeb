@@ -31,10 +31,9 @@
   min-width: 0; flex: 1; border: none; background: transparent; text-align: right;
   font: 600 13px var(--mr-font); color: var(--mr-text); padding: 0; min-height: 36px;
 }
-.dark .mr-rk-inp input { color-scheme: dark; }
 .mr-rk-inp:focus-within { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
 .mr-rk-err { margin: 0; font-size: 12.5px; color: var(--mr-down); }
-.mr-rk-btn-disabled, .mr-rk .mr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.mr-rk .mr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .mr-rk-note {
   margin: 0; padding: 8px 12px; border-radius: 12px; font-size: 12.5px;

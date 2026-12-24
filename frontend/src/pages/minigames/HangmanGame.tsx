@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import LeaderboardCard from '../../components/minigames/LeaderboardCard'
+import { useCallback, useMemo, useState } from 'react'
 import MinigameAnswerReveal from '../../components/minigames/MinigameAnswerReveal'
+import MinigamePage from '../../components/minigames/MinigamePage'
+import NextPlayer from '../../components/minigames/NextPlayer'
 import MinigameRunOverSummary from '../../components/minigames/MinigameRunOverSummary'
 import AutoNextToggle from '../../components/minigames/AutoNextToggle'
 import HangmanMobileToolbar from '../../components/minigames/HangmanMobileToolbar'
-import NameEntryModal from '../../components/minigames/NameEntryModal'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { useMinigamePlayers } from '../../minigames/useMinigamePlayers'
 import { pickRandomPlayer } from '../../minigames/players'
 import { createStreakState, incrementHints, onRoundLoss, onRoundWin } from '../../minigames/streak'
+import { useAutoNext } from '../../minigames/useAutoNext'
 import { useRunEnd } from '../../minigames/useRunEnd'
 import { HANGMAN_MAX_WRONG, type MinigamePlayer } from '../../minigames/types'
 import { useMobileRedesign } from '../../mobile/flag'
-import MinigamePageMobile from '../../mobile/minigames/MinigamePageMobile'
+import { Button } from '../../ui'
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 const HINTS = [
@@ -35,7 +35,7 @@ function lettersInName(name: string): Set<string> {
 
 function HangmanFigure({ wrong }: { wrong: number }) {
   return (
-    <svg viewBox="0 0 100 120" className="w-28 h-36 mx-auto text-gray-800 dark:text-gray-200">
+    <svg viewBox="0 0 100 120" className="w-28 h-36 mx-auto text-ink-2">
       <line x1="10" y1="110" x2="90" y2="110" stroke="currentColor" strokeWidth="3" />
       <line x1="30" y1="110" x2="30" y2="10" stroke="currentColor" strokeWidth="3" />
       <line x1="30" y1="10" x2="70" y2="10" stroke="currentColor" strokeWidth="3" />
@@ -69,8 +69,6 @@ export default function HangmanGame() {
   const [wrong, setWrong] = useState(0)
   const [hintMask, setHintMask] = useState(0)
   const [streak, setStreak] = useState(createStreakState())
-  const [autoMode, setAutoMode] = useState(false)
-  const [countdown, setCountdown] = useState<number | null>(null)
   const [runReveal, setRunReveal] = useState<MinigamePlayer | null>(null)
   const [lastRunHints, setLastRunHints] = useState<number | null>(null)
 
@@ -85,7 +83,6 @@ export default function HangmanGame() {
       setWrong(0)
       setHintMask(0)
       setPhase('playing')
-      setCountdown(null)
     },
     [players],
   )
@@ -117,24 +114,7 @@ export default function HangmanGame() {
     startRound(player?.id)
   }, [player?.id, startRound])
 
-  useEffect(() => {
-    if (phase !== 'won' || !autoMode) return
-    // Starts the visible countdown alongside the interval that drives it.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCountdown(3)
-    const t = setInterval(() => {
-      setCountdown((c) => {
-        if (c == null) return null
-        if (c <= 1) {
-          clearInterval(t)
-          goNext()
-          return null
-        }
-        return c - 1
-      })
-    }, 1000)
-    return () => clearInterval(t)
-  }, [phase, autoMode, goNext])
+  const { autoNext, setAutoNext, countdown } = useAutoNext(phase === 'won', goNext)
 
   const onLetter = (letter: string) => {
     if (phase !== 'playing' || !player || guessed.has(letter)) return
@@ -177,8 +157,8 @@ export default function HangmanGame() {
           maxWrong={HANGMAN_MAX_WRONG}
           showGiveUp={phase === 'playing'}
           onGiveUp={() => endRun()}
-          autoNext={autoMode}
-          onAutoNextChange={setAutoMode}
+          autoNext={autoNext}
+          onAutoNextChange={setAutoNext}
           showHintRow={phase === 'playing'}
         />
       )}
@@ -198,8 +178,8 @@ export default function HangmanGame() {
             <span
               key={i}
               className={`min-w-[1.1rem] text-center border-b-2 ${
-                isLetter ? 'border-gray-400' : 'border-transparent'
-              } ${phase === 'won' && isLetter ? 'text-green-600 dark:text-green-400 font-semibold' : ''}`}
+                isLetter ? 'border-line-dash' : 'border-transparent'
+              } ${phase === 'won' && isLetter ? 'text-success font-semibold' : ''}`}
             >
               {show ? ch : ''}
             </span>
@@ -214,21 +194,20 @@ export default function HangmanGame() {
               {HINTS.map((h) => {
                 const used = (hintMask & (1 << h.bit)) !== 0
                 return (
-                  <button
+                  <Button size="xs"
                     key={h.bit}
-                    type="button"
                     disabled={used}
                     onClick={() => revealHint(h.bit)}
-                    className="px-2 py-1 text-xs rounded border border-dashed border-gray-400 disabled:opacity-40"
+                    className="border-dashed border-line-dash font-normal text-inherit"
                   >
                     {h.label}
-                  </button>
+                  </Button>
                 )
               })}
             </div>
           )}
           <div
-            className={`space-y-1 text-sm text-center text-gray-600 dark:text-gray-300 mb-4 ${
+            className={`space-y-1 text-sm text-center text-ink-4 mb-4 ${
               mobile ? 'mg-hangman-reveals' : 'min-h-[4.5rem]'
             }`}
           >
@@ -249,42 +228,30 @@ export default function HangmanGame() {
             }`}
           >
             {LETTERS.map((L) => (
-              <button
+              <Button variant="ghost" size="bare"
                 key={L}
-                type="button"
                 disabled={guessed.has(L)}
                 onClick={() => onLetter(L)}
-                className="py-2 sm:py-1.5 text-sm sm:text-xs font-semibold rounded bg-gray-100 dark:bg-gray-800 disabled:opacity-30 hover:bg-blue-100 dark:hover:bg-gray-700"
+                className="py-2 sm:py-1.5 text-sm sm:text-xs font-semibold rounded bg-sunken-2 text-inherit hover:bg-track"
               >
                 {L}
-              </button>
+              </Button>
             ))}
           </div>
           {!mobile && (
-            <button
-              type="button"
-              onClick={() => endRun()}
-              className="block mx-auto text-sm text-red-600 hover:underline"
-            >
+            <Button variant="link" onClick={() => endRun()} className="text-danger block mx-auto text-sm">
               Give up
-            </button>
+            </Button>
           )}
         </>
       )}
 
       {phase === 'won' && (
         <div className="text-center">
-          <p className="text-green-600 font-semibold mb-2">
-            Correct! <span className="text-gray-800 dark:text-gray-100">{player.displayName}</span>
+          <p className="text-success font-semibold mb-2">
+            Correct! <span className="text-ink-2">{player.displayName}</span>
           </p>
-          {countdown != null && <p className="text-sm text-gray-500 mb-2">Next in {countdown}…</p>}
-          <button
-            type="button"
-            onClick={goNext}
-            className="px-4 py-2 rounded-md bg-blue-600 text-white text-sm font-medium"
-          >
-            Next player
-          </button>
+          <NextPlayer countdown={countdown} onNext={goNext} />
         </div>
       )}
     </>
@@ -296,99 +263,25 @@ export default function HangmanGame() {
       {runReveal ? <MinigameAnswerReveal player={runReveal} /> : null}
     </>
   )
-  const showAutoNext = phase === 'playing' || phase === 'won'
-  const autoToggle = showAutoNext ? (
-    <AutoNextToggle
-      checked={autoMode}
-      onChange={setAutoMode}
-      label="Auto next (3s)"
-    />
-  ) : null
-  const nameModal = (
-    <NameEntryModal
-      open={runEnd.showNameModal}
-      bestStreak={runEnd.pendingScore ?? 0}
-      submitting={runEnd.submitting}
-      error={runEnd.submitError}
-      onSubmit={runEnd.submitName}
-      onDismiss={runEnd.dismissModal}
-    />
-  )
-
-  if (mobile) {
-    return (
-      <MinigamePageMobile
-        slug="hangman"
-        title="Hangman"
-        subtitle="Guess the NBA player — build a streak"
-        stats={[
-          { label: 'Streak', value: streak.currentStreak },
-          { label: 'Best this run', value: streak.bestStreak },
-          { label: 'Hints used', value: streak.runHintsUsed },
-        ]}
-        controls={undefined}
-        lobby={phase === 'lobby' || !player}
-        runOver={runOver}
-        onStart={startNewGame}
-        board={board}
-        leaderboardDescription="Top 5 best streaks (fewer hints wins ties)"
-      >
-        {nameModal}
-      </MinigamePageMobile>
-    )
-  }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 pb-12">
-      <div className="mb-4">
-        <Link to="/minigames" className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
-          ← Minigames
-        </Link>
-      </div>
-      <div className="flex flex-col lg:flex-row gap-6">
-        <div className="flex-1">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-1">
-            Hangman
-          </h1>
-          <p className="text-gray-600 dark:text-gray-400 mb-4">Guess the NBA player — build a streak</p>
-
-          <div className="flex flex-wrap gap-4 text-sm mb-4">
-            <span className="font-semibold text-gray-800 dark:text-gray-100">
-              Streak: {streak.currentStreak}
-            </span>
-            <span className="text-gray-500">Best this run: {streak.bestStreak}</span>
-            <span className="text-gray-500">Hints used: {streak.runHintsUsed}</span>
-            {autoToggle}
-          </div>
-
-          {phase === 'lobby' && (
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-8 text-center bg-white dark:bg-gray-900">
-              {runOver}
-              <button
-                type="button"
-                onClick={startNewGame}
-                className="px-6 py-3 rounded-md bg-blue-600 text-white font-semibold"
-              >
-                Start New Game
-              </button>
-            </div>
-          )}
-
-          {(phase === 'playing' || phase === 'won') && player && (
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-6 bg-white dark:bg-gray-900">
-              {board}
-            </div>
-          )}
-        </div>
-        <div className="lg:w-72 shrink-0">
-          <LeaderboardCard
-            gameSlug="hangman"
-            description="Top 5 best streaks (fewer hints wins ties)"
-          />
-        </div>
-      </div>
-
-      {nameModal}
-    </div>
+    <MinigamePage
+      slug="hangman"
+      title="Hangman"
+      subtitle="Guess the NBA player — build a streak"
+      stats={[
+        { label: 'Streak', value: streak.currentStreak },
+        { label: 'Best this run', value: streak.bestStreak },
+        { label: 'Hints used', value: streak.runHintsUsed },
+      ]}
+      controls={phase !== 'lobby' && <AutoNextToggle checked={autoNext} onChange={setAutoNext} label="Auto next (3s)" />}
+      lobby={phase === 'lobby' || !player}
+      runOver={runOver}
+      onStart={startNewGame}
+      board={board}
+      boardClassName="p-6"
+      leaderboardDescription="Top 5 best streaks (fewer hints wins ties)"
+      runEnd={runEnd}
+    />
   )
 }

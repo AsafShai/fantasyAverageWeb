@@ -202,13 +202,36 @@ export function destinationTeamId(sides: DealSide[], destinations: Record<string
   return move?.toTeamId ?? null
 }
 
-function packageZ(
+export function packageZ(
   players: Player[],
   ranking: TradeRankingContext | undefined,
   viewMode: 'totals' | 'averages',
 ): Record<string, number> | null {
   if (!ranking || ranking.referencePool.length === 0 || players.length === 0) return null
   return tradeSideCategoryZs(players, ranking.referencePool, ranking.categories, ranking.reverseCategories, viewMode)
+}
+
+/** Per category what arrives minus what leaves, and their weighted average. */
+export function netByCategory(
+  categories: LedgerCategory['category'][],
+  lossZ: Record<string, number> | null,
+  gainZ: Record<string, number> | null,
+  weighted: Partial<Record<string, number>>,
+): { rows: LedgerCategory[]; netZ: number | null } {
+  let netSum = 0
+  let weightSum = 0
+  const rows = categories.map(category => {
+    const loss = lossZ?.[category] ?? null
+    const gain = gainZ?.[category] ?? null
+    const net = loss != null && gain != null ? gain - loss : null
+    if (net != null) {
+      const weight = weighted[category] ?? 1
+      netSum += net * weight
+      weightSum += weight
+    }
+    return { category, loss, gain, net }
+  })
+  return { rows, netZ: weightSum > 0 ? netSum / weightSum : null }
 }
 
 /** One ledger per team: who leaves, who arrives, and the package z of each. */
@@ -230,25 +253,13 @@ export function buildTeamLedgers(
     const gettingMoves = moves.filter(move => move.toTeamId === side.team.team_id)
     const lossZ = packageZ(leavingMoves.map(move => move.player), ranking, viewMode)
     const gainZ = packageZ(gettingMoves.map(move => move.player), ranking, viewMode)
-    let netSum = 0
-    let weightSum = 0
-    const rows: LedgerCategory[] = categories.map(category => {
-      const loss = lossZ?.[category] ?? null
-      const gain = gainZ?.[category] ?? null
-      const net = loss != null && gain != null ? gain - loss : null
-      if (net != null) {
-        const weight = weighted[category] ?? 1
-        netSum += net * weight
-        weightSum += weight
-      }
-      return { category, loss, gain, net }
-    })
+    const { rows, netZ } = netByCategory(categories, lossZ, gainZ, weighted)
     return {
       team: side.team,
       leaving: leavingMoves.map(move => ({ player: move.player, toTeamId: move.toTeamId })),
       getting: gettingMoves.map(move => ({ player: move.player, fromTeamId: move.fromTeamId })),
       categories: rows,
-      netZ: weightSum > 0 ? netSum / weightSum : null,
+      netZ,
     }
   })
   if (myTeamId == null) return ledgers

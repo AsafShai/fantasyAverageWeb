@@ -8,6 +8,8 @@ import { RosterCoverageBar } from './RosterCoverageBar'
 import { rosterDayCoverage, teamsPlayingOnDate } from '../utils/rosterCoverage'
 import { firstScheduleDay, formatSlateDate, opponentsByTeamDate } from '../utils/slateWindow'
 import { SCHEDULE_HORIZONS, type ScheduleHorizon } from './PlayerWeekColumns'
+import { Card, Heading, Toggle, Button } from '../ui'
+import { B2B_FILL } from '../ui/tones'
 
 interface RosterCoverageProps {
   players: Player[]
@@ -23,14 +25,14 @@ interface RosterCoverageProps {
 }
 
 function daySurface(day: ScheduleCalendarDay): string {
-  return day.slate_size > 0 ? 'bg-white text-gray-800' : 'bg-gray-50 text-gray-500'
+  return day.slate_size > 0 ? 'bg-surface text-ink-2' : 'bg-sunken text-muted'
 }
 
 function slateTone(day: ScheduleCalendarDay): string {
-  if (day.slate_size >= 12) return 'bg-blue-100 text-blue-900'
-  if (day.high_volume) return 'bg-blue-50 text-blue-800'
-  if (day.slate_size > 0) return 'bg-gray-100 text-gray-700'
-  return 'bg-gray-100 text-gray-500'
+  if (day.slate_size >= 12) return 'bg-chip-blue text-title-blue'
+  if (day.high_volume) return 'bg-tint-blue text-on-chip-blue'
+  if (day.slate_size > 0) return 'bg-sunken-2 text-ink-3'
+  return 'bg-sunken-2 text-muted'
 }
 
 export default function RosterCoverage({
@@ -88,81 +90,81 @@ export default function RosterCoverage({
   if (isLoading) {
     return embedded
       ? <div className="p-6"><LoadingSpinner /></div>
-      : <div className="rounded-lg bg-white p-6 shadow"><LoadingSpinner /></div>
+      : <Card look="soft" className="p-6"><LoadingSpinner /></Card>
   }
   if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load schedule coverage')} />
   if (!schedule || !visibleDays.length) return null
 
-  const shell = embedded ? 'mr-desk-cov' : 'rounded-lg bg-white p-4 shadow sm:p-6 dark:bg-gray-800'
+  const shell = embedded ? 'mr-desk-cov' : 'rounded-lg bg-surface p-4 shadow sm:p-6'
 
   return (
     <div className={shell}>
-      <div className={`flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between ${embedded ? 'pb-4' : 'border-b border-gray-100 pb-4 dark:border-gray-700'}`}>
+      <div className={`flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between ${embedded ? 'pb-4' : 'border-b border-line-soft pb-4'}`}>
         <div>
           {embedded ? <h2>Roster coverage</h2> : (
-            <h2 className="text-xl font-bold text-gray-900 sm:text-2xl dark:text-gray-100">Roster coverage</h2>
+            <Heading className="sm:text-2xl">Roster coverage</Heading>
           )}
-          <p className="mt-1 text-xs text-gray-500 sm:hidden dark:text-gray-400">
+          <p className="mt-1 text-xs text-muted sm:hidden">
             Blue bar = players with a game; orange at bottom = players on B2B.
           </p>
-          <p className="mt-1 hidden text-xs text-gray-500 sm:block dark:text-gray-400">
+          <p className="mt-1 hidden text-xs text-muted sm:block">
             Blue bar = rostered players with a game; orange at the bottom = players on B2B (count under each day).
           </p>
         </div>
-        <div className="flex rounded-lg border border-gray-200 p-1 text-xs">
+        <div className="flex rounded-lg border border-line p-1 text-xs">
           {SCHEDULE_HORIZONS.map(value => (
-            <button
+            <Toggle
+              on={horizon === value}
+              look="tabs"
               key={value}
-              type="button"
               onClick={() => onHorizonChange(value)}
-              className={`rounded-md px-4 py-3 sm:px-3 sm:py-2 ${horizon === value ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
+              className="px-4 py-3 sm:px-3 sm:py-2"
             >
               {value} days
-            </button>
+            </Toggle>
           ))}
         </div>
       </div>
 
       <div className="mr-desk-cov-days mt-4 flex gap-2 overflow-x-auto pb-2">
         {coverage.map(({ day, count, b2bCount }) => (
-          <button
-            type="button"
+          <Button variant="plain" size="bare"
             key={day.date}
             onClick={() => {
               setSelectedDate(day.date)
               onSelectDate?.(day.date)
             }}
-            className={`w-16 min-w-16 shrink-0 rounded-lg px-1.5 py-2 text-center leading-none transition-shadow ${daySurface(day)} ${activeDate === day.date ? 'border-[3px] border-blue-700 shadow-sm' : 'border-2 border-gray-200'}`}
+            className={`w-16 min-w-16 shrink-0 rounded-lg px-1.5 py-2 text-center leading-none transition-shadow ${daySurface(day)} ${activeDate === day.date ? 'border-[3px] border-accent-hover shadow-sm' : 'border-2 border-line'}`}
             aria-pressed={activeDate === day.date}
             aria-label={`${formatSlateDate(day.date, { weekday: 'short', month: 'short', day: 'numeric' })}: ${count} of ${roster.length} rostered players have an NBA game${b2bCount ? `, ${b2bCount} on a back-to-back` : ''}; ${day.slate_size} NBA games on the slate`}
           >
-            <div className="text-[10px] font-semibold uppercase leading-none">{formatSlateDate(day.date, { weekday: 'short' })}</div>
+            <div className="text-3xs font-semibold uppercase leading-none">{formatSlateDate(day.date, { weekday: 'short' })}</div>
             <div className="text-xs leading-none">{formatSlateDate(day.date, { month: 'short', day: 'numeric' })}</div>
             <div className="mr-desk-cov-track" aria-hidden="true">
               <RosterCoverageBar rosterSize={roster.length} count={count} b2bCount={b2bCount} />
             </div>
             <div className="mt-2 flex items-baseline justify-center gap-1 leading-none">
               <span className="text-lg font-bold">{count}</span>
-              <span className="text-[9px] font-semibold uppercase">of {roster.length}</span>
+              <span className="text-4xs font-semibold uppercase">of {roster.length}</span>
             </div>
-            <div className="mt-1 text-[9px] leading-none">rostered</div>
+            <div className="mt-1 text-4xs leading-none">rostered</div>
             {b2bCount > 0 ? (
-              <div className="mt-0.5 text-[9px] font-medium leading-tight text-orange-800/85 dark:text-orange-200/80">
+              <div className="mt-0.5 text-4xs font-medium leading-tight text-on-chip-orange/85">
                 {b2bCount} players on B2B
               </div>
             ) : null}
-            <div className={`mt-1 rounded-md px-1 py-1 text-[9px] font-medium leading-tight ${slateTone(day)}`}>{day.slate_size} NBA games</div>
-          </button>
+            <div className={`mt-1 rounded-md px-1 py-1 text-4xs font-medium leading-tight ${slateTone(day)}`}>{day.slate_size} NBA games</div>
+          </Button>
         ))}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-gray-500 dark:text-gray-400">
-        <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-blue-600 align-[-2px]" />Players with a game</span>
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
+        <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-accent align-[-2px]" />Players with a game</span>
         <span>
-          <span className="mr-1 inline-block h-3 w-3 rounded-sm bg-orange-400 align-[-2px] dark:bg-orange-600" />
+          <span className={`mr-1 inline-block h-3 w-3 rounded-sm align-[-2px] ${B2B_FILL}`} />
           Players on B2B
         </span>
-        <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-blue-100 align-[-2px]" />Slate label = total NBA games</span>
+        <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-chip-blue align-[-2px]" />Slate label = total NBA games</span>
       </div>
     </div>
   )

@@ -30,7 +30,7 @@ function PlayerIdentityCell({
   const src = photoSize === 'full' ? photoUrl || null : toListHeadshotUrl(photoUrl)
   return (
     <div className="flex items-center gap-2 min-w-0 w-full">
-      <div className="shrink-0 w-8 h-8 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600">
+      <div className="shrink-0 w-8 h-8 rounded-full overflow-hidden bg-track border border-line">
         {src ? (
           <>
             <img
@@ -69,12 +69,12 @@ function PlayerIdentityCell({
               playerId={playerId}
               className={
                 rowSelectOnMobile
-                  ? 'text-blue-700 dark:text-blue-300 hover:underline font-medium pointer-events-none lg:pointer-events-auto'
+                  ? 'text-link-strong hover:underline font-medium pointer-events-none lg:pointer-events-auto'
                   : undefined
               }
             />
           ) : (
-            <span className="font-medium text-gray-800 dark:text-gray-100">{name}</span>
+            <span className="font-medium text-ink-2">{name}</span>
           )}
         </div>
         <div
@@ -83,7 +83,7 @@ function PlayerIdentityCell({
           }`}
         >
           {teamAbbr ? (
-            <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">{teamAbbr}</span>
+            <span className="text-2xs font-semibold text-muted">{teamAbbr}</span>
           ) : null}
           <PositionPills positions={positions} />
         </div>

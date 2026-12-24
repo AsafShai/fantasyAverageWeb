@@ -2,10 +2,12 @@
 // frame and Baseline choice included) as a poster. The data is already on the
 // page; only the poster's fonts load when the menu opens. A new pick makes the
 // image again; while a new time frame loads, nothing can be shared.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useGetNbaPlayerQuery } from '../../store/api/fantasyApi'
 import type { ShootingBreakdownResponse } from '../../types/api'
 import { ShareCardButton, type ShareCardOptions } from './ShareCardButton'
+import { useRecapFonts } from './useRecapFonts'
+import { isWaiting, LOADING_KEY, useShareContent, type OnShareReady } from './useShareContent'
 import { ShootingShareCard, ShootingShareLoadingCard } from './ShootingShareCard'
 import { buildShootingShare, shootingShareKey, shootingShareMessage } from './shootingSharePayload'
 
@@ -13,30 +15,20 @@ function ShootingShareLoader({ playerId, data, baselineSeasons, onReady }: Share
   playerId: string
   data: ShootingBreakdownResponse
   baselineSeasons: number
-  onReady: (key: string, text: string | undefined) => void
+  onReady: OnShareReady
 }) {
   const bio = useGetNbaPlayerQuery(playerId, { skip: !playerId })
-  const [fontCss, setFontCss] = useState<string | null>(null)
-  const [fontsSettled, setFontsSettled] = useState(false)
-  useEffect(() => {
-    let live = true
-    import('./recapFonts')
-      .then((fonts) => { if (live) setFontCss(fonts.RECAP_FONT_CSS) })
-      .catch(() => undefined)
-      .finally(() => { if (live) setFontsSettled(true) })
-    return () => { live = false }
-  }, [])
+  const { fontCss, settled: fontsSettled } = useRecapFonts()
 
-  const bioWaiting = bio.data == null && !bio.isError && (bio.isLoading || bio.isFetching)
-  const ready = fontsSettled && !bioWaiting
+  const ready = fontsSettled && !isWaiting(bio)
   const bioData = bio.data
   const share = useMemo(() => (ready ? buildShootingShare(playerId, data, baselineSeasons, bioData) : null), [ready, playerId, data, baselineSeasons, bioData])
-  const key = share ? shootingShareKey(share, baselineSeasons) : 'loading'
+  const key = share ? shootingShareKey(share, baselineSeasons) : LOADING_KEY
   const text = share ? shootingShareMessage(share, `${window.location.origin}/player/${playerId}?tab=shooting`) : undefined
   useEffect(() => { onReady(key, text) }, [key, text, onReady])
 
-  if (!share) return <ShootingShareLoadingCard fontCss={fontCss ?? undefined} />
-  return <ShootingShareCard share={share} fontCss={fontCss ?? undefined} />
+  if (!share) return <ShootingShareLoadingCard fontCss={fontCss} />
+  return <ShootingShareCard share={share} fontCss={fontCss} />
 }
 
 export function ShootingShareButton({ playerId, data, baselineSeasons, refreshing = false, sheet = false }: {
@@ -47,20 +39,14 @@ export function ShootingShareButton({ playerId, data, baselineSeasons, refreshin
   refreshing?: boolean
   sheet?: boolean
 }) {
-  const [contentKey, setContentKey] = useState('loading')
-  const [shareText, setShareText] = useState<string | undefined>()
-  const onReady = useCallback((key: string, text: string | undefined) => {
-    setContentKey((prev) => (prev === key ? prev : key))
-    setShareText((prev) => (prev === text ? prev : text))
-  }, [])
+  const { onReady, share } = useShareContent()
 
   return (
     <ShareCardButton
       title={`${data.player_name} Shooting`}
       label="Share shooting"
-      contentKey={contentKey}
-      pending={contentKey === 'loading' || refreshing}
-      shareText={shareText}
+      {...share}
+      pending={share.pending || refreshing}
       sheet={sheet}
       variant="neutral"
       renderCard={(options: ShareCardOptions) => (

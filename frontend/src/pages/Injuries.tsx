@@ -23,6 +23,7 @@ interface Filters {
 }
 
 import { injuryTeamKey } from '../components/injuries/injuryFormat';
+import { Heading, Button } from '../ui'
 
 /** Widest first. The two narrower choices nest, so only one can be on. */
 type InjuryScope = 'all' | 'teams' | 'players'
@@ -50,19 +51,19 @@ function InjuryScopeControl({
       <div
         role="radiogroup"
         aria-label="Whose injuries to show"
-        className="flex w-full max-w-full flex-col overflow-hidden rounded-lg border border-gray-300 dark:border-gray-600 lg:inline-flex lg:w-auto lg:flex-row"
+        className="flex w-full max-w-full flex-col overflow-hidden rounded-lg border border-line-strong lg:inline-flex lg:w-auto lg:flex-row"
       >
         {INJURY_SCOPES.map(option => {
           const selected = scope === option.id
           return (
             <label
               key={option.id}
-              className={`flex min-h-[2.75rem] cursor-pointer items-center justify-center border-b border-gray-200 px-4 py-2.5 text-center text-sm font-medium leading-snug last:border-b-0 has-[:focus-visible]:relative has-[:focus-visible]:z-10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset dark:border-gray-600 lg:min-h-0 lg:min-w-0 lg:whitespace-nowrap lg:border-b-0 lg:border-r lg:px-4 lg:py-2 lg:last:border-r-0 ${
+              className={`flex min-h-[2.75rem] cursor-pointer items-center justify-center border-b border-line px-4 py-2.5 text-center text-sm font-medium leading-snug last:border-b-0 has-[:focus-visible]:relative has-[:focus-visible]:z-10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset lg:min-h-0 lg:min-w-0 lg:whitespace-nowrap lg:border-b-0 lg:border-r lg:px-4 lg:py-2 lg:last:border-r-0 ${
                 option.id === 'teams' ? 'lg:flex-[1.35]' : 'lg:shrink-0'
               } ${
                 selected
-                  ? 'bg-blue-600 text-white has-[:focus-visible]:ring-white'
-                  : 'bg-white text-gray-700 hover:bg-gray-50 has-[:focus-visible]:ring-blue-400 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
+                  ? 'bg-accent text-white has-[:focus-visible]:ring-white'
+                  : 'bg-surface text-ink-3 hover:bg-sunken has-[:focus-visible]:ring-focus'
               }`}
             >
               <input
@@ -78,9 +79,9 @@ function InjuryScopeControl({
           )
         })}
       </div>
-      {hint && <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
-      {rosterError && <p className="mt-1.5 text-xs text-gray-500">Could not load your roster, showing every injury.</p>}
-      {teamsError && <p className="mt-1.5 text-xs text-gray-500">Could not load NBA teams, showing every injury.</p>}
+      {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
+      {rosterError && <p className="mt-1.5 text-xs text-muted">Could not load your roster, showing every injury.</p>}
+      {teamsError && <p className="mt-1.5 text-xs text-muted">Could not load NBA teams, showing every injury.</p>}
     </div>
   )
 }
@@ -238,8 +239,8 @@ export default function Injuries() {
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-hidden lg:overflow-x-visible">
         <div className="mb-4">
-          <h1 className="text-2xl font-bold text-gray-800">Injury Report</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <Heading as="h1" size="page" className="text-ink-2">Injury Report</Heading>
+          <p className="text-sm text-muted mt-1">
             Live NBA injury statuses - updates streamed in real-time. Times shown in your local timezone.
           </p>
         </div>
@@ -252,25 +253,26 @@ export default function Injuries() {
           <div className="flex flex-col lg:flex-row gap-4">
             {/* Mobile-only collapsible notifications strip */}
             <div className="lg:hidden">
-              <button
-                type="button"
+              <Button
+                variant="raised"
+                size="md"
                 onClick={() => setNotifOpen(o => !o)}
-                className="w-full flex items-center justify-between px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm text-sm font-medium text-gray-700 dark:text-gray-200"
+                className="rounded-lg py-2.5 w-full flex items-center justify-between"
               >
                 <span className="flex items-center gap-2">
                   <span>Notifications</span>
                   {notifications.length > 0 && (
-                    <span className="bg-blue-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">
+                    <span className="bg-accent-bright text-white text-xs font-bold px-2 py-0.5 rounded-full">
                       {notifications.length}
                     </span>
                   )}
                 </span>
-                <svg className={`w-4 h-4 text-gray-400 transition-transform ${notifOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className={`w-4 h-4 text-faint transition-transform ${notifOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
-              </button>
+              </Button>
               {notifOpen && (
-                <div className="mt-1 border border-gray-200 rounded-lg overflow-y-auto" style={{ maxHeight: '16rem' }}>
+                <div className="mt-1 border border-line rounded-lg overflow-y-auto" style={{ maxHeight: '16rem' }}>
                   <NotificationsPanel notifications={notifications} />
                 </div>
               )}
@@ -290,7 +292,7 @@ export default function Injuries() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 space-y-1.5">
                     {myTeam && scope !== 'all' && (
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                      <p className="text-xs text-muted">
                         Search and filters below apply within your selection above.
                       </p>
                     )}
@@ -303,7 +305,7 @@ export default function Injuries() {
                     />
                   </div>
                   {lastReportTime && (
-                    <span className="text-xs text-gray-400 shrink-0 pt-2">
+                    <span className="text-xs text-faint shrink-0 pt-2">
                       Last report: {new Date(lastReportTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   )}
@@ -311,7 +313,7 @@ export default function Injuries() {
               </div>
               <div className="injury-table-scroll">
                 {myTeam && rosterNeeded && (rosterQuery.isLoading || (scope === 'teams' && nbaTeamsQuery.isLoading)) ? (
-                  <p className="py-6 text-sm text-gray-500">Loading your roster…</p>
+                  <p className="py-6 text-sm text-muted">Loading your roster…</p>
                 ) : (
                   <InjuryTable
                     records={filteredRecords}
@@ -322,7 +324,7 @@ export default function Injuries() {
                 )}
               </div>
               {records.length > 0 && (
-                <p className="text-xs text-gray-400 mt-2">
+                <p className="text-xs text-faint mt-2">
                   Showing {filteredRecords.length} of {records.length} player(s)
                 </p>
               )}

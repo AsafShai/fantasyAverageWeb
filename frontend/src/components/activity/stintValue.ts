@@ -14,9 +14,9 @@ export const VALUE_LEGEND =
   'Rank: place among all players over the same dates (1 = best). Z-score: per-game value, 0 = an average top-300 player.'
 
 export function rankTone(rank: number): string {
-  if (rank <= 50) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-  if (rank <= 150) return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'
-  return 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+  if (rank <= 50) return 'bg-chip-emerald text-on-chip-emerald'
+  if (rank <= 150) return 'bg-sunken-2 text-ink-3'
+  return 'bg-chip-red text-on-chip-red'
 }
 
 export function valueTitle(stint: PlayerStint): string | undefined {

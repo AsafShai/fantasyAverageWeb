@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import DataDateBadge from '../../components/DataDateBadge'
 import { TeamScoreboard } from '../../components/team/TeamScoreboard'
 import { averagesNote, liveSectionNote, startersNote, tonightGp, tonightPoints } from '../../utils/live'
-import { LiveBadgeMobile } from '../ui/LiveBadgeMobile'
-import { Card, Segmented } from '../ui'
+import { LiveBadgeMobile } from '../../ui/LiveBadgeMobile'
+import { PhoneCard, Segmented } from '../../ui'
 import MobileRoster from './MobileRoster'
 import MobileRosterCoverage from './MobileRosterCoverage'
 import type { MobileTeamDetailProps, TeamTab } from './types'
@@ -66,7 +66,7 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
 
       {p.tab === 'stats' && (
         <>
-          <Card title="Team statistics">
+          <PhoneCard title="Team statistics">
             <div>
               <div className="mr-kv"><span>Overall rank</span><b>#{t.ranking_stats.rank}</b></div>
               <div className="mr-kv">
@@ -94,8 +94,8 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
                 </b>
               </div>
             </div>
-          </Card>
-          <Card title="Shot chart">
+          </PhoneCard>
+          <PhoneCard title="Shot chart">
             <div className="mr-tiles mr-c3">
               {[
                 ['FGM', t.shot_chart.fgm],
@@ -111,8 +111,8 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
                 </div>
               ))}
             </div>
-          </Card>
-          <Card title="Per-game averages">
+          </PhoneCard>
+          <PhoneCard title="Per-game averages">
             <div className="mr-tiles mr-c4">
               {p.perGameCategories.map((k) => (
                 <div key={k} className="mr-tile" title={p.categoryNames[k] ?? k}>
@@ -121,7 +121,7 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
                 </div>
               ))}
             </div>
-          </Card>
+          </PhoneCard>
         </>
       )}
 
@@ -132,11 +132,11 @@ export default function MobileTeamDetail(p: MobileTeamDetailProps) {
       {p.tab === 'slots' && (
         <>
           {t.slot_usage && Object.keys(t.slot_usage).length > 0 && (
-            <Card title="Slot usage">
+            <PhoneCard title="Slot usage">
               {liveSectionNote(t.live, 'slots') && <span className="mr-meta">{liveSectionNote(t.live, 'slots')}</span>}
               {p.slotMeta}
               <div className="mr-tm-slots">{p.slotUsageNode}</div>
-            </Card>
+            </PhoneCard>
           )}
           <MobileRosterCoverage
             players={t.players ?? []}

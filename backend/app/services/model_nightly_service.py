@@ -730,9 +730,10 @@ class ModelNightlyService:
             return "db_unavailable"
         if has_date:
             # None ("no raw rows") is impossible here — has_date implies rows exist —
-            # so only an actual write failure is treated as one.
-            if await self._refresh_vectors_through(game_date) is False:
-                return "db_write_failed"
+            # so it means they could not be read: retry, like a failed write.
+            refreshed = await self._refresh_vectors_through(game_date)
+            if not refreshed:
+                return "db_write_failed" if refreshed is False else "db_unavailable"
             self._invalidate_inference_store()
             await self._record_run(db, game_date, "store_already_ingested", 0, 0)
             return "store_already_ingested"

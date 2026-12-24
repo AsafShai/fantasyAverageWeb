@@ -11,17 +11,11 @@
 .mr-pr-lab { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 /* Blue = calc mode, Purple = display mode (today's legend) */
 .mr-pr-calc .mr-seg-btn[aria-checked="true"],
-.mr-pr-calc .mr-seg-btn[aria-pressed="true"] { color: var(--mr-primary-2); }
+.mr-pr-calc .mr-seg-btn[aria-pressed="true"] { color: var(--mr-primary); }
 .mr-pr-disp .mr-seg-btn[aria-checked="true"],
-.mr-pr-disp .mr-seg-btn[aria-pressed="true"] { color: var(--mr-brand-to); }
-.mr-pr-blue { color: var(--mr-primary-2); font-weight: 600; }
-.mr-pr-purple { color: var(--mr-brand-to); font-weight: 600; }
-.dark .mr-pr-disp .mr-seg-btn[aria-checked="true"],
-.dark .mr-pr-disp .mr-seg-btn[aria-pressed="true"],
-.dark .mr-pr-purple { color: #A78BFA; }
-.dark .mr-pr-calc .mr-seg-btn[aria-checked="true"],
-.dark .mr-pr-calc .mr-seg-btn[aria-pressed="true"],
-.dark .mr-pr-blue { color: #60A5FA; }
+.mr-pr-disp .mr-seg-btn[aria-pressed="true"] { color: var(--mr-violet); }
+.mr-pr-blue { color: var(--mr-primary); font-weight: 600; }
+.mr-pr-purple { color: var(--mr-violet); font-weight: 600; }
 
 /* weights card */
 .mr-pr-weights { display: flex; flex-direction: column; gap: 4px; }
@@ -80,7 +74,7 @@
 .pr-rank { position: relative; align-items: flex-start; }
 .pr-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .pr-filters .mr-pr-calc .mr-seg-btn[aria-pressed="true"] { background: var(--mr-primary-2); color: #fff; box-shadow: none; }
-.pr-filters .mr-pr-disp .mr-seg-btn[aria-pressed="true"] { background: #7C3AED; color: #fff; box-shadow: none; }
+.pr-filters .mr-pr-disp .mr-seg-btn[aria-pressed="true"] { background: var(--tone-violet); color: #fff; box-shadow: none; }
 .pr-block, .pr-field, .pr-nba, .pr-fantasy-menu, .pr-show { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pr-period-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pr-period-root { min-width: 0; }

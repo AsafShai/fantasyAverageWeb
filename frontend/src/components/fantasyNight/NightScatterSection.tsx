@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import '../shootingMap/shootingMap.css'
-import { Segmented } from '../../mobile/ui/Segmented'
+import { Segmented } from '../../ui/Segmented'
 import { normalizePlayerName } from '../../utils/playerName'
 import { usePhoneViewport } from '../../mobile/flag'
 import { MinimumMinutesInput } from './MinimumMinutesInput'
@@ -15,6 +15,7 @@ import { describeMapStat, nightMapMessage, posterTeam } from './nightMapPoster'
 import './nightMap.css'
 import { buildNightScatter, isCategoryMetric, mapMetricLabel, metricLabel, nightCells, nightLineupOf, nightOwnerLabel, NIGHT_Z, type NightMapSettings, type NightScatterRow, type NightScatterScope } from './nightScatter'
 import { DEFAULT_MIN_MINUTES, type NightPlayerRow, type NightTeamRef, type NightWeights } from './fantasyNight'
+import { Heading } from '../../ui'
 
 const VALUE_VIEWS = [{ value: 'z', label: 'Z-scores' }, { value: 'stats', label: 'Stats' }] as const
 const SCOPES = [
@@ -123,7 +124,7 @@ export function NightScatterSection({ players, categories, reverseCategories, my
   const pickScope = (next: NightScatterScope) => change(next === 'fa' ? { scope: next, team: null } : { scope: next })
   const widen = (minutes: number) => { change({ scope: 'all', team: null, minMinutes: minutes }); setResets(n => n + 1) }
   const reset = (scope !== 'all' || team !== null || minMinutes !== DEFAULT_MIN_MINUTES) && !empty && (
-    <button type="button" className="nm-link -my-2 min-h-11 px-2 text-[13px] md:my-0 md:min-h-9" onClick={() => widen(DEFAULT_MIN_MINUTES)}>Reset filters</button>
+    <button type="button" className="nm-link -my-2 min-h-11 px-2 text-compact md:my-0 md:min-h-9" onClick={() => widen(DEFAULT_MIN_MINUTES)}>Reset filters</button>
   )
   const valuesSwitch = category && (
     <Segmented label="Map values" options={VALUE_VIEWS} value={values} onChange={next => change({ values: next })} size={phone ? 'md' : 'sm'} className="mr-fit nm-values" />
@@ -162,34 +163,34 @@ export function NightScatterSection({ players, categories, reverseCategories, my
           className="nm-field ps-9 pe-2" onChange={e => find(e.target.value, true)} onKeyDown={e => { if (e.key === 'Enter') find(query, false) }} />
         <datalist id="night-scatter-names">{rows.map(d => <option key={d.key} value={d.name} />)}</datalist>
       </div>
-      <p id="night-scatter-missing" role="status" className={missing ? 'pt-1.5 text-[13px] text-gray-600 dark:text-gray-300' : 'sr-only'}>
+      <p id="night-scatter-missing" role="status" className={missing ? 'pt-1.5 text-compact text-ink-4' : 'sr-only'}>
         {missing && 'Not on the map. Check the name or the filters.'}
       </p>
     </div>
   )
   const hint = (
-    <p className="text-[13px] text-gray-600 dark:text-gray-300">
+    <p className="text-compact text-ink-4">
       <span className="nm-hint-mouse">{MAC ? '⌘' : 'Ctrl'} + scroll to zoom, drag to move, click players to compare</span>
       <span className="nm-hint-touch">Pinch to zoom, tap players to compare</span>
     </p>
   )
   const clearPins = pinned.length > 0 && (
-    <button type="button" className="nm-link min-h-11 shrink-0 px-2 text-[13px] md:min-h-9" onClick={() => setPins(() => NO_PINS)}>Clear pins ({pinned.length})</button>
+    <button type="button" className="nm-link min-h-11 shrink-0 px-2 text-compact md:min-h-9" onClick={() => setPins(() => NO_PINS)}>Clear pins ({pinned.length})</button>
   )
   return (
     <section className="sm-root nm-card overflow-clip rounded-xl border shadow-sm" aria-labelledby="night-scatter-title" data-testid="night-scatter">
       <header className="flex items-start justify-between gap-6 px-3 pt-3 md:px-5 md:pt-5">
         <div className="min-w-0 flex-1">
           <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 md:min-h-0 md:items-baseline md:justify-start">
-            <h2 id="night-scatter-title" className="nm-title bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-xl font-bold text-transparent md:text-2xl dark:from-blue-400 dark:to-purple-400">Player map</h2>
+            <Heading id="night-scatter-title" className="text-transparent nm-title bg-gradient-to-r from-link to-brand-to bg-clip-text md:text-2xl dark:to-title-purple">Player map</Heading>
             {phone && valuesSwitch}
             <div className="flex w-full items-center justify-between md:w-auto">
-              <p className="whitespace-nowrap text-[13px] font-medium text-gray-600 tabular-nums md:text-sm dark:text-gray-300" data-testid="night-scatter-count" aria-live="polite">{rows.length} of {players.length} players</p>
+              <p className="whitespace-nowrap text-compact font-medium text-ink-4 tabular-nums md:text-sm" data-testid="night-scatter-count" aria-live="polite">{rows.length} of {players.length} players</p>
               {phone && <div className="flex items-center gap-1">{reset}{share}</div>}
             </div>
           </div>
-          {!phone && <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{about}</p>}
-          {scatter.missing > 0 && <p className="mt-1 text-[13px] text-gray-600 dark:text-gray-300" data-testid="night-scatter-missing">{scatter.missing} {NOT_TAKEN[metric] ?? `have no ${metricLabel(metric)}`}</p>}
+          {!phone && <p className="mt-1 text-sm text-ink-4">{about}</p>}
+          {scatter.missing > 0 && <p className="mt-1 text-compact text-ink-4" data-testid="night-scatter-missing">{scatter.missing} {NOT_TAKEN[metric] ?? `have no ${metricLabel(metric)}`}</p>}
         </div>
         {!phone && <div className="flex shrink-0 items-start gap-3"><div className="w-60">{search}</div><div className="nm-share">{share}</div></div>}
       </header>
@@ -228,9 +229,9 @@ export function NightScatterSection({ players, categories, reverseCategories, my
       </div>
 
       {empty ? (
-        <div className="mt-4 border-t border-gray-200 px-4 py-14 text-center dark:border-gray-700">
-          <p className="text-base font-semibold text-gray-900">No players match these filters</p>
-          <p className="mt-1 mb-4 text-sm text-gray-600 dark:text-gray-300">Lower the minimum minutes or widen who is shown.</p>
+        <div className="mt-4 border-t border-line px-4 py-14 text-center">
+          <p className="text-base font-semibold text-ink">No players match these filters</p>
+          <p className="mt-1 mb-4 text-sm text-ink-4">Lower the minimum minutes or widen who is shown.</p>
           <button type="button" className="nm-main" onClick={() => widen(0)}>Show all players</button>
         </div>
       ) : (
@@ -250,10 +251,10 @@ export function NightScatterSection({ players, categories, reverseCategories, my
             </NightStripChart>
           </div>
           <NightMapPins rows={pinned} metric={metric} weights={weights} onRemove={togglePin} />
-          <footer className="flex flex-col gap-1 border-t border-gray-200 px-3 py-2 md:px-5 md:py-3 dark:border-gray-700">
-            {phone && <p className="pt-1 text-[13px] text-gray-600 dark:text-gray-300">{about}</p>}
+          <footer className="flex flex-col gap-1 border-t border-line px-3 py-2 md:px-5 md:py-3">
+            {phone && <p className="pt-1 text-compact text-ink-4">{about}</p>}
             {phone && <div className="flex min-h-11 items-center justify-between gap-2">{hint}{clearPins}</div>}
-            <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-gray-600 dark:text-gray-300" aria-label="Legend">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-compact text-ink-4" aria-label="Legend">
               {colored && (
                 <>
                   <LegendItem mark={<rect x="1" y="1" width="12" height="12" rx="3" fill="var(--hot)" />}>{side('above')}</LegendItem>
@@ -275,7 +276,7 @@ export function NightScatterSection({ players, categories, reverseCategories, my
 function FieldIcon({ d, className }: { d: string; className: string }) {
   return (
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-      className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 ${className}`}><path d={d} /></svg>
+      className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted ${className}`}><path d={d} /></svg>
   )
 }
 

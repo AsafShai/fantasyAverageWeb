@@ -35,6 +35,6 @@ describe('Trade Analyzer layout', () => {
     const phoneBox = css.lastIndexOf('.tm-ph .tm-box')
     const phoneChecked = css.lastIndexOf('.tm-ph [aria-checked="true"] > .tm-box')
     expect(phoneChecked).toBeGreaterThan(phoneBox)
-    expect(rule('.tm-ph [aria-checked="true"] > .tm-box,\n.tm-ph [aria-pressed="true"] > .tm-box')).toMatch(/background:\s*#2563eb/)
+    expect(rule('.tm-ph [aria-checked="true"] > .tm-box,\n.tm-ph [aria-pressed="true"] > .tm-box')).toMatch(/background:\s*var\(--ui-accent\)/)
   })
 })

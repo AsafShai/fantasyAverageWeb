@@ -6,7 +6,6 @@ import { TradeVersusComparison } from '../Trade/components/TradeVersusComparison
 import { categoryOnlyColumns } from '../Trade/components/tradeComparisonColumns'
 import { aggregatePlayerAverages, aggregatePlayerStats, extraCountingCategories } from '../Trade/utils/tradeCalculations'
 import { CATEGORY_Z_NOTE, EVEN_Z_GAP, categoryTone, tradeSideCategoryZs } from '../Trade/utils/tradeCategoryZ'
-import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'
 import { MyTeamMark } from '../../components/MyTeamMark'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { FA, activeMoves, faInDeal, removeMove } from './dealModel'
@@ -147,7 +146,6 @@ function PlayersView() {
 /** Today's per-category Z comparison: what the team gets against what it gives. No score. */
 function SideBySide() {
   const { data, deal, laneName, playerOf, phone, weights, compareView, setCompareView, compareContext, setCompareContext } = useTM()
-  const dark = useIsDarkTheme()
   const { id, tabs } = useFocusTeam()
   const viewMode = compareView
   const context = compareContext
@@ -221,7 +219,7 @@ function SideBySide() {
   return (
     <>
       {toolbar}
-      <div className={`tc-shell tc-shell--pro${dark ? '' : ' tc-shell--light'}`} style={{ marginTop: 12 }}>
+      <div className="tc-shell tc-shell--pro" style={{ marginTop: 12 }}>
         <div className="tc-shell__body">
           <TradeVersusComparison
             embedded
@@ -418,7 +416,7 @@ function RosterImpact() {
       <span className="tm-bar" style={phone ? undefined : { display: 'block' }}>
         <span className="mid" />
         {r.change !== 0 && (
-          <span className="fill" style={{ [r.change > 0 ? 'left' : 'right']: '50%', width: `${width.toFixed(1)}%`, background: r.punted ? 'var(--tm-same-bar, #d1d5db)' : r.change > 0 ? '#10b981' : '#ef4444' }} />
+          <span className="fill" style={{ [r.change > 0 ? 'left' : 'right']: '50%', width: `${width.toFixed(1)}%`, background: r.punted ? 'var(--ui-track-3)' : r.change > 0 ? 'var(--ui-good-solid)' : 'var(--ui-danger-solid)' }} />
         )}
       </span>
     )

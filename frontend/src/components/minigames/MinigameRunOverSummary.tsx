@@ -9,11 +9,11 @@ export default function MinigameRunOverSummary({
   if (bestStreak == null) return null
   return (
     <div className="mb-3 space-y-1 text-center">
-      <p className="text-lg text-gray-800 dark:text-gray-100">
+      <p className="text-lg text-ink-2">
         Run over — best streak: <strong>{bestStreak}</strong>
       </p>
       {hintsUsed != null && (
-        <p className="text-sm text-gray-500 dark:text-gray-400">Hints used this run: {hintsUsed}</p>
+        <p className="text-sm text-muted">Hints used this run: {hintsUsed}</p>
       )}
     </div>
   )

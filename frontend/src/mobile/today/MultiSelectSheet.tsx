@@ -1,5 +1,6 @@
-import { BottomSheet } from '../ui/BottomSheet'
-import { useSheetHistory } from '../ui/useSheetHistory'
+import { BottomSheet } from '../../ui/BottomSheet'
+import { Checkbox } from '../../ui'
+import { useSheetHistory } from '../../ui/useSheetHistory'
 import { InjuryTeamLogo } from '../../components/injuries/injuryVisuals'
 import '../../components/injuries/injuryVisuals.css'
 
@@ -71,7 +72,7 @@ export function MultiSelectSheet({ label, title, options, selected, onChange, id
         <div role="group" aria-label={title}>
           {options.map((o) => (
             <label key={o} className="mr-opt mr-today-check">
-              <input type="checkbox" checked={selected.includes(o)} onChange={() => toggle(o)} />
+              <Checkbox checked={selected.includes(o)} onChange={() => toggle(o)} />
               <span className={optionLogo ? 'inj-team-row' : undefined}>
                 {optionLogo ? <InjuryTeamLogo abbr={optionLogo(o)} /> : null}
                 <span>{o}</span>

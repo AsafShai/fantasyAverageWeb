@@ -5,6 +5,7 @@ import { TradeSuggestionCard } from './components/TradeSuggestionCard';
 import { useGetTradeSuggestionsQuery } from '../../store/api/fantasyApi';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import type { Team, TradeSuggestionsResponse } from '../../types/api';
+import { Heading, Card, Button, Toggle } from '../../ui'
 
 type ViewMode = 'totals' | 'averages';
 
@@ -83,37 +84,29 @@ export const TradeSuggestions: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
       <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-3">
+        <Heading as="h1" size="hero" brand className="mb-3">
           🤖 AI Trade Suggestions
-        </h1>
-        <p className="text-gray-600 max-w-2xl mx-auto">
+        </Heading>
+        <p className="text-ink-4 max-w-2xl mx-auto">
           Select your team and let our AI analyze your needs to suggest optimal trades with other teams
         </p>
       </div>
 
       <div className="flex justify-center mb-6">
-        <div className="bg-white rounded-lg border border-gray-200 p-1 shadow-sm">
-          <button
+        <Card look="outlined" className="shadow-sm p-1">
+          <Toggle look="tabs" on={viewMode === 'totals'}
             onClick={() => setViewMode('totals')}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
-              viewMode === 'totals'
-                ? 'bg-blue-100 text-blue-700 shadow-sm'
-                : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50'
-            }`}
+            className="px-4 py-2 text-sm font-medium"
           >
             📊 Total Stats
-          </button>
-          <button
+          </Toggle>
+          <Toggle look="tabs" on={viewMode === 'averages'}
             onClick={() => setViewMode('averages')}
-            className={`px-4 py-2 rounded-md text-sm font-medium transition-all ${
-              viewMode === 'averages'
-                ? 'bg-blue-100 text-blue-700 shadow-sm'
-                : 'text-gray-600 hover:text-blue-600 hover:bg-blue-50'
-            }`}
+            className="px-4 py-2 text-sm font-medium"
           >
             📈 Per Game Averages
-          </button>
-        </div>
+          </Toggle>
+        </Card>
       </div>
 
       {!effectiveSuggestions && !isAnalyzing && (
@@ -126,13 +119,15 @@ export const TradeSuggestions: React.FC = () => {
           
           {selectedTeam && (
             <div className="mt-4 text-center">
-              <button
+              <Button
+                variant="primary"
+                size="lg"
                 onClick={handleGenerateTrades}
                 disabled={isAnalyzing}
-                className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                className="rounded-lg disabled:bg-mark disabled:opacity-100"
               >
                 {isAnalyzing ? 'Generating...' : 'Generate Trade Suggestions'}
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -140,37 +135,34 @@ export const TradeSuggestions: React.FC = () => {
 
       {isAnalyzing && (
         <div className="max-w-2xl mx-auto">
-          <div className="card p-8">
+          <Card look="raised" className="p-8">
             <div className="text-center">
               <div className="text-4xl mb-4">🤖</div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              <Heading size="page" className="mb-2">
                 AI Analyzing Trades for {selectedTeam?.team_name}
-              </h2>
-              <p className="text-gray-600 mb-6">
+              </Heading>
+              <p className="text-ink-4 mb-6">
                 Our AI is working hard to find the best trade opportunities for your team
               </p>
               <LoadingSpinner />
-              <p className="text-sm text-gray-500 mt-4">
+              <p className="text-sm text-muted mt-4">
                 This usually takes 10-15 seconds. Please don't refresh the page.
               </p>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
       {error && (
         <div className="max-w-md mx-auto mb-8">
-          <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-center">
-            <div className="text-red-600 font-medium mb-2">Failed to Generate Trades</div>
-            <div className="text-red-500 text-sm mb-3">
+          <div className="bg-tint-red border border-line-red rounded-lg p-4 text-center">
+            <div className="text-danger font-medium mb-2">Failed to Generate Trades</div>
+            <div className="text-danger text-sm mb-3">
               {getErrorMessage(error)}
             </div>
-            <button
-              onClick={handleRetry}
-              className="px-4 py-2 bg-red-600 text-white text-sm rounded-md hover:bg-red-700"
-            >
+            <Button variant="danger" size="md" onClick={handleRetry} className="font-normal">
               Try Again
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -178,22 +170,22 @@ export const TradeSuggestions: React.FC = () => {
       {effectiveSuggestions && (
         <div className="space-y-6">
           <div className="text-center">
-            <h2 className="text-xl font-bold text-gray-900 mb-2">
+            <Heading className="mb-2">
               Trade Suggestions for {effectiveSuggestions.user_team.team_name}
-            </h2>
+            </Heading>
             <div className="flex justify-center space-x-4">
               <button
                 onClick={handleGenerateNew}
                 disabled={isAnalyzing}
-                className="text-blue-600 hover:text-blue-700 font-medium disabled:text-gray-400 disabled:cursor-not-allowed"
+                className="text-accent hover:text-accent-hover font-medium disabled:text-faint disabled:cursor-not-allowed"
               >
                 {isAnalyzing ? '⏳ Generating...' : '🔄 Generate New Suggestions'}
               </button>
-              <span className="text-gray-300">|</span>
+              <span className="text-ghost">|</span>
               <button
                 onClick={handleReset}
                 disabled={isAnalyzing}
-                className="text-gray-600 hover:text-gray-700 font-medium disabled:text-gray-400 disabled:cursor-not-allowed"
+                className="text-ink-4 hover:text-ink-3 font-medium disabled:text-faint disabled:cursor-not-allowed"
               >
                 ← Select Different Team
               </button>
@@ -217,10 +209,10 @@ export const TradeSuggestions: React.FC = () => {
       {!selectedTeam && !isAnalyzing && !effectiveSuggestions && (
         <div className="text-center py-16">
           <div className="text-6xl mb-6">🤝</div>
-          <h3 className="text-xl font-semibold text-gray-800 mb-2">
+          <Heading as="h3" className="font-semibold text-ink-2 mb-2">
             Ready to Find Great Trades?
-          </h3>
-          <p className="text-gray-600">
+          </Heading>
+          <p className="text-ink-4">
             Select your team above to get AI-powered trade recommendations
           </p>
         </div>

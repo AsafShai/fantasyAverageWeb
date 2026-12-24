@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { NbaTeamOption } from '../../minigames/types'
+import PickList from './PickList'
+import { TextInput, useClickAway } from '../../ui'
 
 export default function TeamPicker({
   teams,
@@ -22,24 +24,11 @@ export default function TeamPicker({
     )
   }, [teams, query])
 
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('touchstart', onPointerDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('touchstart', onPointerDown)
-    }
-  }, [open])
+  useClickAway(rootRef, () => setOpen(false), { open })
 
   return (
     <div ref={rootRef} className="relative w-full max-w-md">
-      <input
+      <TextInput
         disabled={disabled}
         value={query}
         onChange={(e) => {
@@ -48,30 +37,14 @@ export default function TeamPicker({
         }}
         onFocus={() => setOpen(true)}
         placeholder="Filter by city or abbreviation…"
-        className="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+        className="px-3 py-2 w-full"
       />
       {open && !disabled && (
-        <ul className="absolute z-10 mt-1 max-h-52 w-full overflow-auto rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg text-sm">
-          {results.map((t) => (
-            <li key={t.abbr}>
-              <button
-                type="button"
-                className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-gray-800 flex justify-between gap-2"
-                onClick={() => {
-                  onPick(t)
-                  setQuery('')
-                  setOpen(false)
-                }}
-              >
-                <span className="font-medium text-gray-900 dark:text-gray-100">{t.label}</span>
-                <span className="text-gray-400">{t.abbr}</span>
-              </button>
-            </li>
-          ))}
-          {results.length === 0 && (
-            <li className="px-3 py-2 text-gray-400">No matches</li>
-          )}
-        </ul>
+        <PickList items={results} row={t => ({ key: t.abbr, name: t.label, note: t.abbr })} onPick={t => {
+          onPick(t)
+          setQuery('')
+          setOpen(false)
+        }} />
       )}
     </div>
   )

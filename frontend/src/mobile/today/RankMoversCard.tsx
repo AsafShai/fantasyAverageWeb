@@ -3,10 +3,10 @@ import { Link, useNavigate } from 'react-router'
 import type { LiveBlock, RankMover } from '../../types/api'
 import { liveMoment } from '../../utils/live'
 import { moversSubtitle, type MoversView } from '../../utils/liveTonight'
-import { Segmented } from '../ui'
+import { Segmented } from '../../ui'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { MyTeamMark } from '../../components/MyTeamMark'
-import { Card } from '../ui/Card'
+import { PhoneCard } from '../../ui/PhoneCard'
 import { MultiSelectSheet } from './MultiSelectSheet'
 import { arrowDelta, groupMovers, partLabel } from './groupMovers'
 
@@ -51,7 +51,7 @@ export function RankMoversCard({ movers: lastNight, tonightMovers, live }: { mov
   )
 
   return (
-    <Card
+    <PhoneCard
       title="Rank movers"
       action={
         <Link to="/rankings?view=rankings" className="mr-link">
@@ -116,6 +116,6 @@ export function RankMoversCard({ movers: lastNight, tonightMovers, live }: { mov
           All changes in Rankings
         </Link>
       )}
-    </Card>
+    </PhoneCard>
   )
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Card, Segmented } from '../../ui'
+import { PhoneCard, Segmented } from '../../../ui'
 import './analytics.css'
 
 export type EstimatorUrlTab = 'prob' | 'rank' | 'proj'
@@ -27,9 +27,9 @@ export function EstimatorMobile({ tab, onTab, children }: { tab: EstimatorUrlTab
 
 export function EstimatorCard({ title, share, explain, children }: { title: string; share?: ReactNode; explain: string; children: ReactNode }) {
   return (
-    <Card className="mr-es-card" title={title} action={share ? <div className="mr-es-share">{share}</div> : undefined}>
+    <PhoneCard className="mr-es-card" title={title} action={share ? <div className="mr-es-share">{share}</div> : undefined}>
       <p className="mr-meta mr-es-explain">{explain}</p>
       {children}
-    </Card>
+    </PhoneCard>
   )
 }

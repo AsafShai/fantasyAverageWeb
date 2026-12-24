@@ -3,7 +3,7 @@ import type { LeagueActivity, Pickup } from '../../types/activity'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import { usePlayerRanks } from '../../hooks/usePlayerRanks'
-import { Segmented } from '../../mobile/ui'
+import { Segmented } from '../../ui'
 import { fantasyTeamOptionLabel, myTeamRowClass } from '../../myTeam/display'
 import { categoryValue, formatCategory, formatDay, type StatMode } from '../../utils/leagueActivity'
 import {

@@ -11,6 +11,7 @@ import {
 } from '../../store/api/fantasyApi'
 import { slatePlayerValues } from '../boxScores/slateValues'
 import { ShareCardButton, type ShareCardOptions } from '../share/ShareCardButton'
+import { useRecapFonts } from '../share/useRecapFonts'
 import { DailyRecapLoadingCard, DailyRecapShareCard } from '../share/DailyRecapShareCard'
 import { toLocalIso } from '../../utils/dateRange'
 import {
@@ -119,16 +120,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
   // The poster's typefaces ride inside the card (see recapFonts.ts). Loaded
   // here so they cost nothing until someone opens Share; if the chunk fails
   // the poster still goes out, in the system's condensed faces.
-  const [fontCss, setFontCss] = useState<string | null>(null)
-  const [fontsSettled, setFontsSettled] = useState(false)
-  useEffect(() => {
-    let live = true
-    import('../share/recapFonts')
-      .then(fonts => { if (live) setFontCss(fonts.RECAP_FONT_CSS) })
-      .catch(() => undefined)
-      .finally(() => { if (live) setFontsSettled(true) })
-    return () => { live = false }
-  }, [])
+  const { fontCss, settled: fontsSettled } = useRecapFonts()
 
   const waiting = nightWaiting
     || !fontsSettled
@@ -176,7 +168,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
 
   useEffect(() => { onReady(key, text, notice) }, [key, text, notice, onReady])
 
-  if (waiting) return <DailyRecapLoadingCard dark={dark} fontCss={fontCss ?? undefined} />
+  if (waiting) return <DailyRecapLoadingCard dark={dark} fontCss={fontCss} />
   return (
     <DailyRecapShareCard
       dark={dark}
@@ -185,7 +177,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
       teamsLeftOut={nightNote.teamsLeftOut}
       offNight={offNight}
       recap={recap}
-      fontCss={fontCss ?? undefined}
+      fontCss={fontCss}
     />
   )
 }
@@ -214,7 +206,7 @@ export function DailyRecapShare({ sheet = false, seasonStart }: { sheet?: boolea
       notice={notice && (
         <>
           <p className="font-semibold">{notice.headline}</p>
-          {notice.detail && <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300">{notice.detail}</p>}
+          {notice.detail && <p className="mt-0.5 text-xs text-warning-strong">{notice.detail}</p>}
         </>
       )}
       renderCard={options => (

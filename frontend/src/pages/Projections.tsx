@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { SlateOptions } from '../components/SlateOptions';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useGetMatchupsTodayQuery, useGetMatchupDatesQuery, useGetUpcomingDatesQuery, useGetCurrentSlateDateQuery, useGetAllPlayersQuery, useGetTeamsListQuery } from '../store/api/fantasyApi';
 import { FF_PAST_SLATES } from '../config/featureFlags';
@@ -14,6 +15,8 @@ import { badgeFromStatus } from '../utils/injuryBadges';
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../myTeam/display';
 import { useMyTeam } from '../context/MyTeamContext';
 import { useFollowMyTeamValue } from '../hooks/useFollowMyTeam';
+import { Heading, Select, TextInput, Button, Table, Checkbox } from '../ui'
+import { StatusDot } from '../components/StatusDot'
 
 const STAT_COLS: [keyof ProjectionStats, string][] = [
   ['three_pm', '3PM'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'STL'], ['blk', 'BLK'], ['pts', 'PTS'],
@@ -21,16 +24,11 @@ const STAT_COLS: [keyof ProjectionStats, string][] = [
 
 function VFrac({ m, a }: { m: string; a: string }) {
   return (
-    <span className="inline-flex flex-col items-center leading-[0.9] text-xs align-middle ml-1 text-gray-500 dark:text-gray-400">
+    <span className="inline-flex flex-col items-center leading-[0.9] text-xs align-middle ml-1 text-muted">
       <span className="border-b border-current px-0.5">{m}</span>
       <span>{a}</span>
     </span>
   );
-}
-
-function StatusDot({ status, reason }: { status: 'green' | 'amber' | 'red'; reason?: string }) {
-  const color = status === 'green' ? 'bg-green-500' : status === 'amber' ? 'bg-amber-500' : 'bg-red-500';
-  return <span className={`inline-block w-2.5 h-2.5 rounded-full ${color}`} title={reason || undefined} />;
 }
 
 function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integerMode: boolean }) {
@@ -41,14 +39,14 @@ function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integ
   // still show the player and their game, just without projected numbers.
   if (!proj || proj.status === 'red' || !stats) {
     return (
-      <tr className="border-t border-gray-100 dark:border-gray-800">
-        <td className="px-3 py-2 whitespace-nowrap font-medium text-gray-900 dark:text-gray-100 sticky left-0 z-10 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700">
+      <tr className="border-t border-line-soft">
+        <td className="whitespace-nowrap font-medium text-ink">
           <StatusDot status="red" reason={proj?.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
         </td>
-        <td className="px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400">
+        <td className="whitespace-nowrap text-muted">
           {matchup.pro_team} {matchup.is_home ? 'vs' : '@'} {matchup.opponent}
         </td>
-        <td colSpan={9} className="px-3 py-2 italic text-gray-400 text-sm" title={proj?.reason}>not enough data</td>
+        <td colSpan={9} className="italic text-faint" title={proj?.reason}>not enough data</td>
       </tr>
     );
   }
@@ -60,35 +58,35 @@ function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integ
   const ft = projPctParts(stats.ft_pct, coherent ? coherent.ftm : stats.ftm, coherent ? coherent.fta : stats.fta, integerMode);
 
   return (
-    <tr className="border-t border-gray-100 dark:border-gray-800 hover:bg-blue-50/40 dark:hover:bg-gray-800/40">
-      <td className="px-3 py-2 whitespace-nowrap font-medium text-gray-900 dark:text-gray-100 sticky left-0 z-10 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700">
+    <tr className="border-t border-line-soft hover:bg-selected">
+      <td className="whitespace-nowrap font-medium text-ink">
         <StatusDot status={proj.status} reason={proj.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
       </td>
-      <td className="px-3 py-2 whitespace-nowrap text-gray-500 dark:text-gray-400">
+      <td className="whitespace-nowrap text-muted">
         {matchup.pro_team} {matchup.is_home ? 'vs' : '@'} {matchup.opponent}
       </td>
-      <td className="px-3 py-2">
+      <td>
         <div className="flex items-center gap-2 min-w-[120px]">
           <input
             type="range" min={0} max={48} step={1} value={Math.round(minutes)}
             onChange={(e) => onSlider(Number(e.target.value))}
-            className="w-24 accent-blue-600"
+            className="w-24 accent-accent"
           />
           <span className="tabular-nums w-6 text-right text-sm">{Math.round(minutes)}</span>
-          <button
+          <Button size="bare"
             onClick={resetToDefault}
             aria-label="Reset to default minutes"
             title={`Reset to default (${Math.round(proj.default_minutes)} min)`}
-            className={`text-xs leading-none px-1 py-0.5 rounded border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 ${isAdjusted ? '' : 'invisible'}`}
+            className={`rounded text-xs leading-none px-1 py-0.5 text-muted ${isAdjusted ? '' : 'invisible'}`}
           >
             ↺
-          </button>
+          </Button>
         </div>
       </td>
-      <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap">{fg.pct}{fg.ok && <VFrac m={fg.m} a={fg.a} />}</td>
-      <td className="px-2 py-2 text-right tabular-nums whitespace-nowrap">{ft.pct}{ft.ok && <VFrac m={ft.m} a={ft.a} />}</td>
+      <td className="px-2 text-right tabular-nums whitespace-nowrap">{fg.pct}{fg.ok && <VFrac m={fg.m} a={fg.a} />}</td>
+      <td className="px-2 text-right tabular-nums whitespace-nowrap">{ft.pct}{ft.ok && <VFrac m={ft.m} a={ft.a} />}</td>
       {STAT_COLS.map(([key]) => (
-        <td key={key} className="px-2 py-2 text-right tabular-nums whitespace-nowrap">
+        <td key={key} className="px-2 text-right tabular-nums whitespace-nowrap">
           {coherent && (key === 'pts' || key === 'three_pm')
             ? coherent[key]
             : fmtProjStat(stats[key] as number, integerMode)}
@@ -198,99 +196,81 @@ export default function Projections() {
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6 overflow-x-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Projections</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <Heading as="h1" size="page">Projections</Heading>
+          <p className="text-sm text-muted">
             {slateDate
               ? `Slate of ${slateDate} — predictions use current player state (what-if view).`
               : "Live model projections for tonight's games."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300 cursor-pointer select-none" title="Pick a game day. Past dates (debug) show that slate with current player state.">
+          <label className="flex items-center gap-2 text-sm text-ink-4 cursor-pointer select-none" title="Pick a game day. Past dates (debug) show that slate with current player state.">
             <span>Slate</span>
-            <select
+            <Select
               value={slateDate}
               onChange={(e) => setSlateDate(e.target.value)}
-              className="px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 max-w-[60vw] sm:max-w-none"
+              className="rounded py-1 max-w-[60vw] sm:max-w-none"
             >
-              <option value="">
-                {slateDate === '' && currentSlateDate
-                  ? `Upcoming (live) — ${currentSlateDate}`
-                  : slateDate === '' && currentSlateDate === null
-                    ? 'Upcoming (live) — no games scheduled'
-                    : 'Upcoming (live)'}
-              </option>
-              {upcomingDates.map((d) => <option key={d} value={d}>{d}</option>)}
-              {FF_PAST_SLATES && pastDates.length > 0 && (
-                <optgroup label="Past (debug)">
-                  {pastDates.map((d) => <option key={d} value={d}>{d}</option>)}
-                </optgroup>
-              )}
-            </select>
+              <SlateOptions value={slateDate} current={currentSlateDate} upcoming={upcomingDates} past={pastDates} />
+            </Select>
           </label>
-          <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300 cursor-pointer select-none">
-            <input type="checkbox" checked={integerMode} onChange={(e) => setIntegerMode(e.target.checked)} className="accent-blue-600" />
+          <label className="flex items-center gap-2 text-sm text-ink-4 cursor-pointer select-none">
+            <Checkbox checked={integerMode} onChange={(e) => setIntegerMode(e.target.checked)} className="accent-accent" />
             Integer projections
           </label>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <input
+        <TextInput
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search player..."
-          className="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded w-48 bg-white dark:bg-gray-800"
+          className="rounded px-3 w-48"
         />
-        <select
-          value={nbaTeam}
-          onChange={(e) => setNbaTeam(e.target.value)}
-          className="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800"
-        >
+        <Select value={nbaTeam} onChange={(e) => setNbaTeam(e.target.value)} className="rounded px-3">
           <option value="">All NBA Teams</option>
           {nbaTeamOptions.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
-        <select
+        </Select>
+        <Select
           value={fantasyTeamId}
           onChange={(e) => setFantasyTeamId(e.target.value)}
-          className="px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800"
+          className="rounded px-3"
         >
           <option value="">All Fantasy Teams</option>
           <option value="0">Free Agents / Waivers</option>
           {leadWithMyTeam(fantasyTeams ?? [], myTeamId).map((t) => (
             <option key={t.team_id} value={t.team_id}>{fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id))}</option>
           ))}
-        </select>
-        <span className="text-sm text-gray-500 dark:text-gray-400">{filtered.length} players</span>
+        </Select>
+        <span className="text-sm text-muted">{filtered.length} players</span>
       </div>
 
-      <div className="bg-white dark:bg-gray-900 shadow-lg rounded-lg border border-gray-200 dark:border-gray-700 overflow-auto max-h-[70vh]">
-        <table className="min-w-full text-sm">
-          <thead className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400">
-            <tr>
-              <th className="text-left px-3 py-2 sticky left-0 z-10 bg-gray-50 dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700">Player</th>
-              <th className="text-left px-3 py-2">Matchup</th>
-              <th className="px-3 py-2 w-40">Minutes</th>
-              <th className="px-2 py-2 text-right">FG%</th>
-              <th className="px-2 py-2 text-right">FT%</th>
-              {STAT_COLS.map(([, label]) => <th key={label} className="px-2 py-2 text-right">{label}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((matchup) => (
-              <ProjectionRow key={matchup.player_name} matchup={matchup} integerMode={integerMode} />
-            ))}
-            {filtered.length === 0 && (
-              <tr><td colSpan={9} className="px-3 py-8 text-center text-gray-400">
-                {withGames.length === 0
-                  ? (slateDate ? `No games on ${slateDate}.` : 'No games today.')
-                  : 'No players match the filters.'}
-              </td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <Table head="plain" pinned tall boxClassName="bg-surface shadow-lg rounded-lg border border-line">
+        <thead>
+          <tr>
+            <th>Player</th>
+            <th>Matchup</th>
+            <th className="w-40">Minutes</th>
+            <th className="px-2 text-right">FG%</th>
+            <th className="px-2 text-right">FT%</th>
+            {STAT_COLS.map(([, label]) => <th key={label} className="px-2 text-right">{label}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {filtered.map((matchup) => (
+            <ProjectionRow key={matchup.player_name} matchup={matchup} integerMode={integerMode} />
+          ))}
+          {filtered.length === 0 && (
+            <tr><td colSpan={9} className="py-8 text-center text-faint">
+              {withGames.length === 0
+                ? (slateDate ? `No games on ${slateDate}.` : 'No games today.')
+                : 'No players match the filters.'}
+            </td></tr>
+          )}
+        </tbody>
+      </Table>
     </div>
   );
 }

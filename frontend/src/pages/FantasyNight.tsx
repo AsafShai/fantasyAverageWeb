@@ -18,8 +18,8 @@ import { useCurrentNight } from '../hooks/useCurrentNight'
 import { usePersistedState } from '../hooks/usePersistedState'
 import MobileFantasyNight from '../mobile/pages/fantasyNight/MobileFantasyNight'
 import { useMobileRedesign } from '../mobile/flag'
-import { Segmented } from '../mobile/ui/Segmented'
-import type { SortState } from '../mobile/ui/DataTable'
+import { Segmented } from '../ui/Segmented'
+import type { SortState } from '../ui/DataTable'
 import {
   useGetAllPlayersQuery,
   useGetBoxScoreboardQuery,
@@ -32,6 +32,7 @@ import { getErrorMessage } from '../utils/errorMessage'
 import { DEFAULT_CATEGORIES, weightsDifferFromEven, type RankingCategory } from '../utils/playerRankings'
 import { addDays, easternToday, nbaSlateToday } from '../utils/slateWindow'
 import { orderCategories } from '../utils/statOrder'
+import { Button, Heading } from '../ui'
 
 function formatNightLabel(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -78,9 +79,8 @@ const TEAM_PLAYER_FILTERS = [{ value: 'all', label: 'All players' }, { value: 's
 const DEFAULT_PLAYER_SORT: SortState = { key: 'nightZ', dir: 'desc' }
 const ALWAYS_SORTABLE = new Set(['rank', 'player', 'nightZ', 'ownership', 'minutes', 'usage'])
 
-const EMPTY_BOX = 'rounded-xl border border-dashed border-gray-300 px-4 py-12 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400'
+const EMPTY_BOX = 'rounded-xl border border-dashed border-line-strong px-4 py-12 text-center text-sm text-muted'
 
-const NAV_BUTTON = 'grid h-10 w-10 place-items-center rounded-lg border border-gray-200 bg-white text-lg text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-white dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 dark:disabled:text-gray-600 dark:disabled:hover:bg-gray-900'
 
 /**
  * Fantasy Night: every fantasy team that played on a night, ranked by the
@@ -222,13 +222,13 @@ export default function FantasyNight() {
   const homeLabel = homeNight === today ? 'Tonight' : homeNight === lastNight ? 'Last night' : 'Latest night'
 
   const summary = byPlayers ? (playerRows && playerRows.length > 0 && (
-    <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-player-summary">
+    <p className="text-center text-compact text-muted" data-testid="night-player-summary">
       {gameCount} {gameCount === 1 ? 'game' : 'games'} · {graph ? playerRows.length : shownPlayers.length}
       {!graph && shownPlayers.length !== playerRows.length && ` of ${playerRows.length}`} {playerRows.length === 1 ? 'player' : 'players'}
       {liveNow && ' · includes live games'}
     </p>
   )) : night && night.playerCount > 0 && games && games.length > 0 ? (
-    <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-summary">
+    <p className="text-center text-compact text-muted" data-testid="night-summary">
       {gameCount} game{gameCount === 1 ? '' : 's'} · {night.rankedCount} of {leagueTeamCount} teams had a starter play
       {' · '}{night.playerCount} rostered player{night.playerCount === 1 ? '' : 's'} on the floor
       {inProgress && (finishedOnly ? ' · finished games' : ' · so far')}
@@ -248,7 +248,7 @@ export default function FantasyNight() {
       contentKey={[posterFonts ? 'type' : 'no-type', date, startersOnly, finishedOnly, shareTeams.map(team => `${team.key}:${team.avg}`).join(',')].join('|')}
       shareText={evenNight ? fantasyNightMessage(label, shareTeams, `${window.location.origin}/fantasy-night?date=${date}`) : undefined}
       notice={weighted ? (
-        <p className="text-xs text-gray-500 dark:text-gray-400">The image ranks with equal weights, not your category weights.</p>
+        <p className="text-xs text-muted">The image ranks with equal weights, not your category weights.</p>
       ) : undefined}
       renderCard={({ dark, highlightMyTeam }) => (
         <FantasyNightPoster
@@ -320,7 +320,7 @@ export default function FantasyNight() {
     body = !playerRows ? <LoadingSpinner /> : (
       <>
         {playerRows.some(row => row.ownership === 'unknown') && (
-          <p className="mb-2 text-sm text-gray-500 dark:text-gray-400">Fantasy rosters are unavailable for this date.</p>
+          <p className="mb-2 text-sm text-muted">Fantasy rosters are unavailable for this date.</p>
         )}
         {!graph ? <FantasyNightPlayersTable
           rows={shownPlayers}
@@ -356,9 +356,9 @@ export default function FantasyNight() {
     body = (
       <div className={EMPTY_BOX}>
         No game has finished yet on {label}.{' '}
-        <button type="button" className="font-semibold text-blue-700 hover:underline dark:text-blue-300" onClick={() => setCountLive(true)}>
+        <Button variant="link" className="text-link-strong font-semibold" onClick={() => setCountLive(true)}>
           Count live games
-        </button>{' '}
+        </Button>{' '}
         to see the night so far.
       </div>
     )
@@ -368,11 +368,11 @@ export default function FantasyNight() {
     body = (
       <div className="flex flex-col gap-2.5 md:gap-3">
         {playedHidden > 0 && (
-          <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-center text-xs text-muted">
             {playedHidden} team{playedHidden === 1 ? '' : 's'} hidden by the team filter ·{' '}
-            <button type="button" className="font-semibold text-blue-700 hover:underline dark:text-blue-300" onClick={() => setHiddenTeams([])}>
+            <Button variant="link" className="text-link-strong font-semibold" onClick={() => setHiddenTeams([])}>
               Show all
-            </button>
+            </Button>
           </p>
         )}
         {shown.length === 0 && (
@@ -381,11 +381,11 @@ export default function FantasyNight() {
           </div>
         )}
         {finishedOnly && night.playerCount === 0 && (
-          <p className="text-center text-[13px] text-gray-500 dark:text-gray-400" data-testid="night-none-finished">
+          <p className="text-center text-compact text-muted" data-testid="night-none-finished">
             No game has finished yet, so nothing counts.{' '}
-            <button type="button" className="font-semibold text-blue-700 hover:underline dark:text-blue-300" onClick={() => setCountLive(true)}>
+            <Button variant="link" className="text-link-strong font-semibold" onClick={() => setCountLive(true)}>
               Count live games
-            </button>{' '}
+            </Button>{' '}
             to rank the night so far.
           </p>
         )}
@@ -408,7 +408,7 @@ export default function FantasyNight() {
           />
         ))}
         {idle.length > 0 && (
-          <p className="mt-2 text-center text-[13px] text-gray-500 dark:text-gray-400">
+          <p className="mt-2 text-center text-compact text-muted">
             No player on the floor: {idle.map(team => team.name).join(', ')}
           </p>
         )}
@@ -424,7 +424,7 @@ export default function FantasyNight() {
       aria-labelledby={`${viewId}-tab-${option}`}
       hidden={view !== option}
       tabIndex={view === option ? 0 : undefined}
-      className="min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+      className="min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       {view === option ? body : null}
     </div>
@@ -463,10 +463,10 @@ export default function FantasyNight() {
   return (
     <div className="mx-auto max-w-screen-2xl px-4 pb-12 sm:px-6 lg:px-8">
       <div className="mb-5">
-        <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+        <Heading as="h1" size="hero" brand>
           Fantasy Night
-        </h1>
-        <p className="mt-1 text-[15px] text-gray-500 dark:text-gray-400">
+        </Heading>
+        <p className="mt-1 text-[15px] text-muted">
           {byPlayers
             ? `Every player who got on the floor, ranked by Night Z${weighted ? ' using your category weights' : ''}.`
             : <>Every fantasy team that played, and each of its players’ Night Z: the average of the category Z’s shown under each stat{ledeWeights}.</>}
@@ -486,21 +486,20 @@ export default function FantasyNight() {
         </div>
       </div>
       <div className="mb-2.5 flex flex-wrap items-center justify-center gap-2">
-        <button type="button" aria-label="Previous day" disabled={!prevDate} onClick={() => prevDate && goTo(prevDate)} className={NAV_BUTTON}>
+        <Button variant="raised" size="bare" aria-label="Previous day" disabled={!prevDate} onClick={() => prevDate && goTo(prevDate)} className="rounded-lg grid h-10 w-10 place-items-center text-lg disabled:hover:bg-surface">
           ‹
-        </button>
+        </Button>
         <SlateDatePicker date={date} label={label} min={seasonStart} max={max} onChange={goTo} />
-        <button type="button" aria-label="Next day" disabled={!nextDate} onClick={() => nextDate && goTo(nextDate)} className={NAV_BUTTON}>
+        <Button variant="raised" size="bare" aria-label="Next day" disabled={!nextDate} onClick={() => nextDate && goTo(nextDate)} className="rounded-lg grid h-10 w-10 place-items-center text-lg disabled:hover:bg-surface">
           ›
-        </button>
+        </Button>
         {showHome && (
-          <button
-            type="button"
+          <Button variant="raised" size="bare"
             onClick={() => goTo(homeNight)}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:border-gray-700 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-gray-800"
+            className="rounded-lg px-3 py-2 text-sm font-semibold text-link-strong"
           >
             {homeLabel}
-          </button>
+          </Button>
         )}
       </div>
       <div className="mb-5">{summary}</div>

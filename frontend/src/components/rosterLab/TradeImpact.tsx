@@ -17,10 +17,10 @@ import {
 import { categoryChange, categoryValue } from './format'
 import { TradeVersusRow } from '../../pages/Trade/components/TradeVersusRow'
 import { maxZGap, pillClassForLabel } from '../../pages/Trade/components/tradeVersusMath'
-import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'
 import '../../pages/Trade/trade-comparison.css'
 import '../../mobile/mobile.css'
 import './rosterLab.css'
+import { useClickAway, Checkbox } from '../../ui'
 
 const FREE_AGENTS = 'fa'
 const MAX_OTHERS = 15
@@ -191,16 +191,7 @@ function PlayerPicker({ label, pool, searchPool = pool, onPick }: {
   const [text, setText] = useState('')
   const rootRef = useRef<HTMLDivElement>(null)
   const listId = useId()
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointer)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-    }
-  }, [open])
+  useClickAway(rootRef, () => setOpen(false), { open })
   const term = text.trim().toLowerCase()
   const shown = (term.length >= 2 ? searchPool.filter(s => s.player.player_name.toLowerCase().includes(term)) : pool).slice(0, MAX_MATCHES)
   return (
@@ -269,7 +260,6 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
   const [mode, setMode] = usePersistedState<EffectMode>('rosterLab.mode', 'average')
   const decimals = MODE_DECIMALS[mode]
   const [search, setSearch] = useState('')
-  const dark = useIsDarkTheme()
   // Phones: the two long lists start folded; the trade box has its own pickers.
   const [rosterOpen, setRosterOpen] = useState(false)
   const [othersOpen, setOthersOpen] = useState(false)
@@ -421,7 +411,7 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
                   from="mine"
                   dimmed={!counted}
                   lead={(
-                    <input type="checkbox" className="rl-check" checked={counted} aria-label={`${s.player.player_name} counts in my roster`}
+                    <Checkbox className="rl-check" checked={counted} aria-label={`${s.player.player_name} counts in my roster`}
                       onChange={() => {
                         setRoster(r => ({ ...r, off: toggle(r.off, s.key) }))
                         if (counted) setTrade(t => ({ ...t, give: without(t.give, s.key) }))
@@ -442,7 +432,7 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
             })}
             {idle.map(name => (
               <li key={name} className="rl-player rl-player-off">
-                <input type="checkbox" className="rl-check" checked={false} disabled aria-label={`${name}: no games in this period`} />
+                <Checkbox className="rl-check" checked={false} disabled aria-label={`${name}: no games in this period`} />
                 <span className="rl-player-pick">
                   <span className="rl-player-text">
                     <span className="rl-player-name">{name}</span>
@@ -500,7 +490,7 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
                 <ul className="rl-players">
                   {deal.held.map(({ player: p, joins, counted, countedByDefault }) => (
                     <li key={p.key} className={`rl-player${joins ? ' rl-after-in' : ''}${counted ? '' : ' rl-player-off'}`}>
-                      <input type="checkbox" className="rl-check" checked={counted} aria-label={`${p.player.player_name} counts after the trade`}
+                      <Checkbox className="rl-check" checked={counted} aria-label={`${p.player.player_name} counts after the trade`}
                         onChange={() => countAfter(p.key, countedByDefault)} />
                       <span className="rl-player-pick rl-after-pick">
                         <PlayerHeadshot playerId={p.player.player_id} size={28} />
@@ -551,7 +541,7 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
                   </div>
                 </div>
 
-                <div className={`tc-shell tc-shell--pro rl-ba${dark ? '' : ' tc-shell--light'}`}>
+                <div className="tc-shell tc-shell--pro rl-ba">
                   <div className="rl-ba-head">
                     <RosterSideCard title="After the trade" players={deal.after} align="left" />
                     <RosterSideCard title="Before the trade" players={mine.counted} align="right" />

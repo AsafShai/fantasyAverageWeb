@@ -74,9 +74,9 @@ describe('RosterDayContent', () => {
     // Demin was never on a locked roster: plain text, not a button.
     expect(within(strip).queryByRole('button', { name: /Egor Demin/ })).toBeNull()
     fireEvent.click(within(strip).getByRole('button', { name: /Jarace Walker/ }))
-    expect(screen.getAllByTestId('roster-day-row')[0]).toHaveClass('bg-blue-50')
+    expect(screen.getAllByTestId('roster-day-row')[0]).toHaveClass('bg-tint-blue')
     fireEvent.click(within(strip).getByRole('button', { name: /Jarace Walker/ }))
-    expect(screen.getAllByTestId('roster-day-row')[0]).not.toHaveClass('bg-blue-50')
+    expect(screen.getAllByTestId('roster-day-row')[0]).not.toHaveClass('bg-tint-blue')
   })
 
   it('says when there were no moves, and shows the spinner while loading', () => {

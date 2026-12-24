@@ -10,7 +10,7 @@ instead of today's nav; pages that are not converted yet render unchanged inside
   viewport is below `md`. Desktop never changes.
 - **Tokens** `tokens.css`: `--mr-*` CSS variables (light + `.dark`), also exposed to
   Tailwind as `bg-mr-card`, `text-mr-muted`, `font-mr-num`, `rounded-mr-card` …
-- **Components** `ui/`: `Card`, `Button`, `Segmented`, `Chip`/`ChipRow`/`ChipSelect`,
+- **Components** `src/ui/` (shared with desktop, see its README): `PhoneCard`, `PhoneButton`, `Segmented`, `Chip`/`ChipRow`/`ChipSelect`,
   `SelectSheet`, `StatusPill`/`SlotPill`/`MoveKindPill`/`FaMark`, `Delta`,
   `DataTable` (sticky header, pinned first column, sortable, my-team row),
   `BottomSheet` + `useSheetHistory` (browser back closes the sheet first),
@@ -39,10 +39,10 @@ instead of today's nav; pages that are not converted yet render unchanged inside
   per-game line (Players list) for the shared `PeriodChips` (incl. Custom range),
   and Full profile / Trade Analyzer, which replace the sheet's history entry.
   No projection in the sheet (it stays on the profile).
-- **Filters pattern** `ui/Filters.tsx`: `FilterSearchRow` (search + "Filters (n)"),
+- **Filters pattern** `src/ui/Filters.tsx`: `FilterSearchRow` (search + "Filters (n)"),
   `ActiveFilterChips` (× clears one; "All …" defaults when none), `PositionFilter` (multi-select), `FiltersSheet`
   (Reset + Show results) and `FilterGroup`. Pair it with `useSheetHistory('filters')`.
-  `ui/PeriodChips.tsx` is TimePeriodSelector as a chip row (Custom opens today's
+  `src/ui/PeriodChips.tsx` is TimePeriodSelector as a chip row (Custom opens today's
   date-range picker). `DataTable.renderAfterRow` adds a row under a row (matchup panel).
 - **Pages** `pages/<page>/`: a converted page keeps its state, data and URL params in
   `src/pages/<Page>.tsx` and renders the phone layout from here when

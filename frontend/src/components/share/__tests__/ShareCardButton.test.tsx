@@ -156,7 +156,7 @@ describe('ShareCardMenu', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     await userEvent.click(button);
-    fireEvent.mouseDown(screen.getByText('outside'));
+    fireEvent.pointerDown(screen.getByText('outside'));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByTestId('card')).toBeNull();
   });

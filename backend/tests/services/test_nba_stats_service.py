@@ -4,7 +4,7 @@ import pytest
 import httpx
 from pathlib import Path
 from unittest.mock import Mock, patch, AsyncMock
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from app.services.nba_stats_service import NBAStatsService
 
 
@@ -700,3 +700,52 @@ class TestNBAStatsServiceSeasonBoundariesFromFixtures:
         assert days_left == len([d for d in dates[16:182] if d >= date(2026, 3, 1)])
         assert days_elapsed == len([d for d in dates[16:182] if d < date(2026, 3, 1)])
         assert days_elapsed + days_left == 182 - 16
+
+
+class TestGameDaysFollowTheUsDate:
+    """NBA days are US Eastern days; the server clock is UTC."""
+
+    @pytest.mark.parametrize("utc_now,elapsed,remaining", [
+        # 8:30 pm ET on Mar 1: that night's games are being played, not over.
+        (datetime(2026, 3, 2, 1, 30, tzinfo=timezone.utc), 1, 2),
+        # 1:30 am ET on Mar 2: Mar 1 is behind us.
+        (datetime(2026, 3, 2, 6, 30, tzinfo=timezone.utc), 2, 1),
+    ])
+    @pytest.mark.asyncio
+    async def test_tonight_counts_as_remaining_until_midnight_eastern(self, nba_stats_service, utc_now,
+                                                                      elapsed, remaining):
+        class _Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return utc_now.astimezone(tz) if tz else utc_now.replace(tzinfo=None)
+
+        days = [date(2026, 2, 28), date(2026, 3, 1), date(2026, 3, 2)]
+        nba_stats_service._get_cached_regular_season_calendar = AsyncMock(return_value=(days, 0, 2))
+        with patch('app.services.nba_stats_service.datetime', _Clock):
+            assert await nba_stats_service._fetch_nba_game_days(2026) == (elapsed, remaining)
+
+
+@pytest.mark.asyncio
+async def test_a_failed_probe_does_not_leave_a_wrong_season_window(nba_stats_service):
+    """ESPN refuses the season metadata and the day scoreboards for a moment.
+    That says nothing about where the season starts or ends: no window may be
+    kept from it (it would count preseason and playoff days for 24 hours)."""
+    calendar_dates = ['2025-10-15T00:00:00Z', '2025-10-22T00:00:00Z', '2026-03-01T00:00:00Z', '2026-04-15T00:00:00Z']
+    season_types = {'20251015': 1, '20251022': 2, '20260301': 2, '20260415': 3}
+    healthy = _routed_client_mock(calendar_dates, season_types)
+
+    async def refused(url, *args, **kwargs):
+        if 'calendartype=whitelist' in url:
+            return await healthy(url)
+        raise httpx.ConnectError("refused")
+
+    empty = {'season_id': None, 'value': None, 'ts': None}
+    nba_stats_service._calendar_cache, nba_stats_service._game_days_cache = dict(empty), dict(empty)
+    try:
+        with patch.object(nba_stats_service._client, 'get', AsyncMock(side_effect=refused)):
+            assert await nba_stats_service.get_regular_season_start_date(2026) is None
+        with patch.object(nba_stats_service._client, 'get', healthy):
+            dates, start_idx, end_idx = await nba_stats_service._get_cached_regular_season_calendar(2026)
+        assert dates[start_idx:end_idx + 1] == [date(2025, 10, 22), date(2026, 3, 1)]
+    finally:
+        nba_stats_service._calendar_cache, nba_stats_service._game_days_cache = dict(empty), dict(empty)

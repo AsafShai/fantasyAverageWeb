@@ -1,6 +1,7 @@
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../myTeam/display'
 import { valueTag, type ScoredPick, type buildDraftBoard } from '../../utils/draftReport'
 import { ReportDiff, ReportPlayer, ReportSection, ReportSelect, ReportVerdict } from './DraftReportUi'
+import { SortHeader } from '../../ui'
 
 export type DraftSortCol = 'pick' | 'diff' | 'valueRank'
 
@@ -46,11 +47,16 @@ export function DraftAllPicks({ picks, teams, myTeamId, sortCol, sortAsc, onSort
   ]
 
   const sortable = (col: DraftSortCol, label: string) => (
-    <th scope="col" className="dr-num" aria-sort={sortCol === col ? sortAsc ? 'ascending' : 'descending' : undefined}>
-      <button className="dr-sort" type="button" onClick={() => onSort(col)}>
-        {label}<span aria-hidden="true">{sortCol === col ? sortAsc ? '↑' : '↓' : '↕'}</span>
-      </button>
-    </th>
+    <SortHeader
+      active={sortCol === col}
+      dir={sortAsc ? 'asc' : 'desc'}
+      onSort={() => onSort(col)}
+      mark={{ up: '↑', down: '↓', idle: '↕' }}
+      className="dr-num"
+      buttonClassName="dr-sort"
+    >
+      {label}
+    </SortHeader>
   )
 
   return (

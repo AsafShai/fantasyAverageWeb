@@ -11,6 +11,7 @@ import { hasSlotUsageGuidance } from '../../utils/slotUsageAnalysis'
 import type { SlotBalancePresentation, SlotUsageGuidancePlan } from '../../utils/slotUsageAnalysis'
 import { SLOT_BALANCE_PANEL_CLASS, slotBalanceBadgeClass } from '../slotBalanceStyles'
 import './hints.css'
+import { Button } from '../../ui'
 
 function slotHintPayload(hint: TeamHint): {
   plan: SlotUsageGuidancePlan
@@ -24,9 +25,9 @@ function slotHintPayload(hint: TeamHint): {
 }
 
 const SEVERITY_BORDER: Record<TeamHint['severity'], string> = {
-  opportunity: 'border-l-emerald-500',
-  warning: 'border-l-amber-500',
-  info: 'border-l-slate-400',
+  opportunity: 'border-l-good-solid',
+  warning: 'border-l-warning-solid',
+  info: 'border-l-mark',
 }
 
 type HintsLayout = 'desktop' | 'mobile'
@@ -163,13 +164,9 @@ export default function ManagerHintsCard({
         ))}
       </ul>
       {!expanded && hiddenCount > 0 && (
-        <button
-          type="button"
-          className="mt-3 text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
-          onClick={() => setExpanded(true)}
-        >
+        <Button variant="link" className="mt-3 text-xs font-semibold" onClick={() => setExpanded(true)}>
           Show {hiddenCount} more
-        </button>
+        </Button>
       )}
     </section>
   )

@@ -19,9 +19,9 @@ import {
   type CategoryRow, type Filters, type Ownership, type StatFilter, type TabKey,
 } from '../../utils/trendsShared'
 import {
-  ActiveFilterChips, Card, Chip, ChipRow, DataTable, FilterGroup, FilterSearchRow, FiltersSheet, PositionFilter, Segmented,
+  ActiveFilterChips, PhoneCard, Chip, ChipRow, DataTable, FilterGroup, FilterSearchRow, FiltersSheet, PositionFilter, Segmented,
   useSheetHistory, type ActiveFilter, type Column, type SortState,
-} from '../ui'
+} from '../../ui'
 import './trends.css'
 
 export interface MobileTrendsProps {
@@ -144,7 +144,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
     if (selected) chartRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [selected])
   const chart = selected && (
-    <Card
+    <PhoneCard
       title={selected.name}
       action={<button type="button" className="mr-link" onClick={() => setSelected(null)}>Close</button>}
       className="mr-tr-chart"
@@ -168,7 +168,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
         categories={p.leagueCats}
         onCategoryChange={(cat) => setCatOverride({ id: selected.id, cat })}
       />
-    </Card>
+    </PhoneCard>
   )
 
   /** The chart as a full-width row right under the selected player's row. */
@@ -180,6 +180,14 @@ export default function MobileTrends(p: MobileTrendsProps) {
           <div className="mr-tr-inline" ref={chartRef}>{chart}</div>
         </td>
       </tr>
+    )
+  }
+
+  function moverTable<R>(caption: string, columns: Column<R>[], rows: R[], playerOf: (row: R) => number, none: boolean) {
+    return (
+      <DataTable caption={caption} columns={columns} rows={rows} rowKey={r => String(playerOf(r))} sort={sort} onSortChange={onSort}
+        isHighlighted={r => selected?.id === playerOf(r)} className="mr-tr-scroll" renderAfterRow={r => chartRow(playerOf(r), true, columns.length)}
+        empty={<span className="mr-tr-empty">{none ? 'No players qualify yet.' : 'No players match current filters.'}</span>} />
     )
   }
 
@@ -200,9 +208,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       { ...sortable('g15', `G(${w}D)`, `Games in the last ${w} days`), cell: (r) => r.games_last_15d },
       { key: 'owner', header: 'OWNER', headerLabel: 'Fantasy owner', align: 'left', cell: (r) => <Owner status={r.fantasy_status} /> },
     ]
-    table = <DataTable caption="Minutes movers" columns={cols} rows={rows} rowKey={(r) => String(r.player_id)} sort={sort} onSortChange={onSort}
-      isHighlighted={(r) => selected?.id === r.player_id} className="mr-tr-scroll" renderAfterRow={(r) => chartRow(r.player_id, true, cols.length)}
-      empty={<span className="mr-tr-empty">{noneQualify ? 'No players qualify yet.' : 'No players match current filters.'}</span>} />
+    table = moverTable('Minutes movers', cols, rows, r => r.player_id, noneQualify)
   } else if (p.tab === 'usage' && p.usage) {
     const rows = filterAndSort(p.usage, pass, USG_SORT_VAL[sort.key] ?? USG_SORT_VAL.delta, asc)
     noneQualify = p.usage.length === 0
@@ -222,9 +228,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       },
       { key: 'owner', header: 'OWNER', headerLabel: 'Fantasy owner', align: 'left', cell: (r) => <Owner status={r.fantasy_status} /> },
     ]
-    table = <DataTable caption="Usage and role" columns={cols} rows={rows} rowKey={(r) => String(r.player_id)} sort={sort} onSortChange={onSort}
-      isHighlighted={(r) => selected?.id === r.player_id} className="mr-tr-scroll" renderAfterRow={(r) => chartRow(r.player_id, true, cols.length)}
-      empty={<span className="mr-tr-empty">{noneQualify ? 'No players qualify yet.' : 'No players match current filters.'}</span>} />
+    table = moverTable('Usage and role', cols, rows, r => r.player_id, noneQualify)
   } else if (p.tab === 'categories' && p.categories) {
     const flagged: CategoryRow[] = p.categories.flatMap((item) => {
       const stat = item.stats.find((s: CategoryStatItem) => s.cat === p.activeCategory)
@@ -243,9 +247,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
       { ...sortable('g15', `G(${w}D)`, `Games in the last ${w} days`), cell: (r) => r.item.games_last_15d },
       { key: 'owner', header: 'OWNER', headerLabel: 'Fantasy owner', align: 'left', cell: (r) => <Owner status={r.item.fantasy_status} /> },
     ]
-    table = <DataTable caption={`${cat} movers`} columns={cols} rows={rows} rowKey={(r) => String(r.item.player_id)} sort={sort} onSortChange={onSort}
-      isHighlighted={(r) => selected?.id === r.item.player_id} className="mr-tr-scroll" renderAfterRow={(r) => chartRow(r.item.player_id, true, cols.length)}
-      empty={<span className="mr-tr-empty">{noneQualify ? 'No players qualify yet.' : 'No players match current filters.'}</span>} />
+    table = moverTable(`${cat} movers`, cols, rows, r => r.item.player_id, noneQualify)
   } else if (p.isShooting && p.regression) {
     const isForm = p.regression.mode === 'form'
     const k = p.regression.normal_range_sigma ?? 1.5
@@ -254,7 +256,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
     noneQualify = p.regression.items.length === 0
     const rows: ShootRow[] = groups.flatMap(({ group, stats }) =>
       stats.map((stat, i) => ({ group, stat, first: i === 0, siblings: stats.map((s) => s.stat) })))
-    const sub = 'block text-[10.5px] font-normal text-mr-faint'
+    const sub = 'block text-2xs font-normal text-mr-faint'
     // Shooting · Season on a phone: the gap and the luck test first, so they're on the first screen;
     // the Baseline rides under the gap, attempts under the stat and makes under Season%.
     const seasonCols: Column<ShootRow>[] = [
@@ -279,7 +281,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
         return (
           <span className="inline-flex items-center gap-1.5" title={verdict(sg, k)}>
             <RangeStrip className="h-4 w-16" min={-3} max={3} bandLo={-k} bandHi={k} baseline={0} value={sg} outside={out} />
-            <span className={`text-[11px] ${out ? 'font-semibold' : 'mr-tr-sub'}`}>{signed(sg, 1)}σ</span>
+            <span className={`text-2xs ${out ? 'font-semibold' : 'mr-tr-sub'}`}>{signed(sg, 1)}σ</span>
           </span>
         )
       } },
@@ -403,7 +405,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
           {p.gameNights !== null ? `${p.gameNights} game nights` : ''}
         </span>
       ) : null}
-      {p.customOpen && <Card>{p.customPanel}</Card>}
+      {p.customOpen && <PhoneCard>{p.customPanel}</PhoneCard>}
       {!p.isShootingSeasonTab && w < 10 && (
         <p className="mr-tr-warn">⚠ Short window ({w}d) — most rows will be based on very few games and marked <b>partial</b>.</p>
       )}
@@ -437,9 +439,9 @@ export default function MobileTrends(p: MobileTrendsProps) {
       )}
 
       {p.isLoading ? (
-        <Card><p className="mr-meta" role="status">Loading trends…</p></Card>
+        <PhoneCard><p className="mr-meta" role="status">Loading trends…</p></PhoneCard>
       ) : p.errorMessage ? (
-        <Card><p className="mr-tr-err" role="alert">{p.errorMessage}</p></Card>
+        <PhoneCard><p className="mr-tr-err" role="alert">{p.errorMessage}</p></PhoneCard>
       ) : (
         <>
           {p.eligibilityRule && <p className="mr-meta">{p.eligibilityRule}</p>}

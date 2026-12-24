@@ -17,6 +17,7 @@ import { useLiveQuery } from '../hooks/useLiveQuery'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileToday from '../mobile/today/MobileToday'
 import { DailyRecapShare } from '../components/today/DailyRecapShare'
+import { Heading } from '../ui'
 
 function formatSlate(slateDate: string | null): string {
   if (!slateDate) return 'No games scheduled'
@@ -57,12 +58,12 @@ const DesktopToday = () => {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex flex-col">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-bold text-gray-900 sm:text-2xl dark:text-gray-50">Today</h1>
+            <Heading as="h1" className="sm:text-2xl">Today</Heading>
             <DailyRecapShare seasonStart={summary?.season_start} />
           </div>
           <LiveBadge live={summary?.live} espnUpdatedAt={summary?.espn_updated_at} align="left" />
         </div>
-        <span className="text-[11px] text-gray-400 sm:text-xs dark:text-gray-500">
+        <span className="text-2xs text-faint sm:text-xs">
           {hub
             ? `${formatSlate(hub.slate_date)} · ${hub.games_count} ${hub.games_count === 1 ? 'game' : 'games'}`
             : hubError

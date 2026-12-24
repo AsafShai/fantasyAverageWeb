@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useSlateRowSort, type SlateSortKey as SortKey } from '../../hooks/useSlateRowSort'
 import type { ScheduleResponse, ScheduleTeam } from '../../types/api'
 import { METRIC_GLOSSARY } from '../../constants/metricGlossary'
 import InfoTip from '../../components/InfoTip'
 import { useSlateCalendar, SLATE_PRESETS } from '../../hooks/useSlateCalendar'
 import { HIGH_VOLUME_GAMES, easternToday, formatSlateDate, scheduleGrainColumnKey, type SlateDay, type SlateTeamRow } from '../../utils/slateWindow'
 import { NbaTeamLogo } from '../../components/NbaTeamSelect'
-import { Card, Chip, ChipRow, Segmented } from '../ui'
+import { PhoneCard, Chip, ChipRow, Segmented } from '../../ui'
 import './nba.css'
 
 export type ScheduleGrain = 'months' | 'weeks'
@@ -34,7 +34,7 @@ export default function MobileSchedule({ data, grain, onGrain, columns, valueFor
   return (
     <div className="mr-root mr-nba" data-testid="mobile-schedule">
       <div className="mr-nba-head">
-        <h1 className="mr-nba-title">Season schedule</h1>
+        <h1 className="mr-page-title mr-gradient-text">Season schedule</h1>
         <p className="mr-nba-lede">A full-season NBA schedule through a fantasy lens: density, rest, back-to-backs, and where each team’s games land by month.</p>
       </div>
 
@@ -47,7 +47,7 @@ export default function MobileSchedule({ data, grain, onGrain, columns, valueFor
 
       <SlateCards schedule={data} />
 
-      <Card aria-labelledby="mr-nba-season">
+      <PhoneCard aria-labelledby="mr-nba-season">
         <h2 id="mr-nba-season" className="mr-h2">Season {data.season}</h2>
         <span className="mr-meta">
           Blue cells show relative {grain === 'months' ? 'month' : 'week'} density.{' '}
@@ -103,7 +103,7 @@ export default function MobileSchedule({ data, grain, onGrain, columns, valueFor
           {grain === 'weeks' && 'Weeks start Monday. '}
           High-volume means {data.high_volume_threshold}+ NBA games league-wide on that date. This page reports schedule shape; it does not prescribe roster moves.
         </p>
-      </Card>
+      </PhoneCard>
     </div>
   )
 }
@@ -135,7 +135,7 @@ function SlateCards({ schedule }: { schedule: ScheduleResponse }) {
 
   return (
     <>
-      <Card aria-labelledby="mr-nba-gpn">
+      <PhoneCard aria-labelledby="mr-nba-gpn">
         <ChipRow label="Window">
           {windowOptions.map((o) => (
             <Chip
@@ -252,9 +252,9 @@ function SlateCards({ schedule }: { schedule: ScheduleResponse }) {
             ))}
           </div>
         </div>
-      </Card>
+      </PhoneCard>
 
-      <Card aria-labelledby="mr-nba-who">
+      <PhoneCard aria-labelledby="mr-nba-who">
         <h2 id="mr-nba-who" className="mr-h2">Who plays when</h2>
         <span className="mr-meta">
           tap a team to trace it · tap a column header to sort · Teams play {window.minGames}–{window.maxGames} games in this window · {window.ordinaryTeams} of {rows.length} at {window.modalGames}
@@ -271,12 +271,10 @@ function SlateCards({ schedule }: { schedule: ScheduleResponse }) {
           <b>B2B</b> = back-to-backs inside the window. <b>Next</b> = first game from today.
           Nights are <b>US Eastern game dates</b>, the same dates ESPN scores against.
         </p>
-      </Card>
+      </PhoneCard>
     </>
   )
 }
-
-type SortKey = 'abbreviation' | 'games' | 'delta' | 'b2b' | 'nextIndex'
 
 function NightGrid({ days, rows, selectedDayIndex, tracedTeam, onSelectDay, onToggleTeam }: {
   days: SlateDay[]
@@ -286,24 +284,7 @@ function NightGrid({ days, rows, selectedDayIndex, tracedTeam, onSelectDay, onTo
   onSelectDay: (index: number) => void
   onToggleTeam: (abbreviation: string) => void
 }) {
-  const [sortKey, setSortKey] = useState<SortKey>('delta')
-  const [sortDir, setSortDir] = useState<1 | -1>(-1)
-  const sorted = useMemo(() => {
-    const compare: Record<SortKey, (a: SlateTeamRow, b: SlateTeamRow) => number> = {
-      abbreviation: (a, b) => a.abbreviation.localeCompare(b.abbreviation),
-      games: (a, b) => a.games - b.games,
-      delta: (a, b) => a.delta - b.delta,
-      b2b: (a, b) => a.b2b - b.b2b,
-      nextIndex: (a, b) => b.nextIndex - a.nextIndex,
-    }
-    return [...rows].sort((a, b) => compare[sortKey](a, b) * sortDir || a.abbreviation.localeCompare(b.abbreviation))
-  }, [rows, sortDir, sortKey])
-
-  const toggleSort = (key: SortKey) => {
-    if (key === sortKey) return setSortDir((d) => (d === 1 ? -1 : 1))
-    setSortKey(key)
-    setSortDir(key === 'abbreviation' || key === 'nextIndex' ? 1 : -1)
-  }
+  const { sorted, sortKey, sortDir, toggleSort } = useSlateRowSort(rows)
 
   const head = (key: SortKey, label: string, cls: string, tip?: keyof typeof METRIC_GLOSSARY) => (
     <th scope="col" className={cls} aria-sort={sortKey === key ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}>

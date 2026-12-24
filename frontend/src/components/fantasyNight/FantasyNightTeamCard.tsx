@@ -9,7 +9,6 @@ import { slateCategoryDisplay, type SlateStatsView } from '../boxScores/slateCat
 import { slateCategoryComparison, slateSeasonAverages, type SlateComparison, type SlateSeasonAverages } from '../boxScores/slateSeasonAverages'
 import {
   categoryTone,
-  type CategoryTone,
   formatCategoryZ,
   formatNightZ,
   nightTone,
@@ -18,72 +17,28 @@ import {
   type NightStatCell,
   type NightTeam,
   type NightTeamStat,
-  type NightTone,
 } from './fantasyNight'
 import './nightComparison.css'
-
-/** Tile wash, border and Z ink for each step of Night Z. */
-const NIGHT_TONE_CLASS: Record<NightTone, { tile: string; border: string; ink: string; swatch: string }> = {
-  great: {
-    tile: 'bg-emerald-100 dark:bg-emerald-900/45',
-    border: 'border-emerald-300 dark:border-emerald-700',
-    ink: 'text-emerald-700 dark:text-emerald-300',
-    swatch: 'bg-emerald-200 border-emerald-300 dark:bg-emerald-800 dark:border-emerald-600',
-  },
-  good: {
-    tile: 'bg-emerald-50 dark:bg-emerald-950/45',
-    border: 'border-emerald-200 dark:border-emerald-800',
-    ink: 'text-emerald-600 dark:text-emerald-400',
-    swatch: 'bg-emerald-50 border-emerald-200 dark:bg-emerald-950 dark:border-emerald-800',
-  },
-  even: {
-    tile: 'bg-gray-50 dark:bg-gray-800/60',
-    border: 'border-gray-200 dark:border-gray-700',
-    ink: 'text-gray-700 dark:text-gray-200',
-    swatch: 'bg-gray-50 border-gray-200 dark:bg-gray-800 dark:border-gray-600',
-  },
-  poor: {
-    tile: 'bg-rose-50 dark:bg-rose-950/45',
-    border: 'border-rose-200 dark:border-rose-800',
-    ink: 'text-rose-600 dark:text-rose-400',
-    swatch: 'bg-rose-50 border-rose-200 dark:bg-rose-950 dark:border-rose-800',
-  },
-  awful: {
-    tile: 'bg-rose-100 dark:bg-rose-900/45',
-    border: 'border-rose-300 dark:border-rose-700',
-    ink: 'text-rose-700 dark:text-rose-300',
-    swatch: 'bg-rose-200 border-rose-300 dark:bg-rose-800 dark:border-rose-600',
-  },
-}
-
-/**
- * Category cell wash and Z ink for each step of category Z. Opacity variants
- * on purpose: index.css repaints plain bg-*-50/100 classes grey in dark mode.
- */
-const CELL_CLASS: Record<CategoryTone, { wash: string; ink: string }> = {
-  great: { wash: 'bg-emerald-200/70 dark:bg-emerald-700/55', ink: 'text-emerald-800 dark:text-emerald-200' },
-  up: { wash: 'bg-emerald-100/70 dark:bg-emerald-800/40', ink: 'text-emerald-700 dark:text-emerald-300' },
-  flat: { wash: 'bg-gray-100/70 dark:bg-white/[0.04]', ink: 'text-gray-600 dark:text-gray-300' },
-  down: { wash: 'bg-rose-100/70 dark:bg-rose-800/35', ink: 'text-rose-700 dark:text-rose-300' },
-  awful: { wash: 'bg-rose-200/70 dark:bg-rose-700/55', ink: 'text-rose-800 dark:text-rose-200' },
-}
+import { Heading, Tray, Toggle } from '../../ui'
+import { CELL_CLASS, NIGHT_TONE_CLASS } from './night.tones'
+import { ZBar } from '../ZBar'
 
 const LINEUP_LABEL: Record<NightLineup, string> = { started: 'Started', bench: 'Bench', ir: 'IR', unknown: 'Slot unknown' }
 
-const LINEUP_DOT: Record<NightLineup, string> = { ...FANTASY_LINEUP_DOT_CLASS, unknown: 'bg-gray-300 dark:bg-gray-600' }
+const LINEUP_DOT: Record<NightLineup, string> = { ...FANTASY_LINEUP_DOT_CLASS, unknown: 'bg-track-3' }
 
 /** Average ink: green above zero, red below, grey when there is none. */
 function averageInk(value: number | null): string {
-  if (value == null) return 'text-gray-400 dark:text-gray-500'
-  if (value > 0) return 'text-emerald-600 dark:text-emerald-400'
-  if (value < 0) return 'text-rose-600 dark:text-rose-400'
-  return 'text-gray-700 dark:text-gray-200'
+  if (value == null) return 'text-faint'
+  if (value > 0) return 'text-good'
+  if (value < 0) return 'text-bad'
+  return 'text-ink-3'
 }
 
 function rankBadgeClass(team: NightTeam): string {
-  if (team.rank === 1) return 'bg-gradient-to-br from-blue-600 to-purple-600 text-white'
-  if (team.last) return 'bg-rose-50 text-rose-600 dark:bg-rose-950/70 dark:text-rose-300'
-  return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200'
+  if (team.rank === 1) return 'bg-gradient-to-br from-brand-from to-brand-to text-white'
+  if (team.last) return 'bg-tint-rose text-bad'
+  return 'bg-sunken-2 text-ink-3'
 }
 
 /** Head and shoulders, cropped from the top, on the tile's own colour. */
@@ -123,12 +78,12 @@ function StatCell({ cell }: { cell: NightStatCell }) {
       data-testid="night-stat"
       data-punted={punted || undefined}
     >
-      <span className="whitespace-nowrap text-[10px] leading-3 font-semibold tracking-[0.02em] text-gray-500 dark:text-gray-400">{cell.label}</span>
-      <span className={`whitespace-nowrap text-[13px] leading-4 font-bold tabular-nums ${cell.empty ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-50'}`}>
+      <span className="whitespace-nowrap text-3xs leading-3 font-semibold tracking-[0.02em] text-muted">{cell.label}</span>
+      <span className={`whitespace-nowrap text-compact leading-4 font-bold tabular-nums ${cell.empty ? 'text-muted' : 'text-ink'}`}>
         {cell.value}
       </span>
-      <span className="whitespace-nowrap text-[10px] leading-3 tabular-nums text-gray-500 dark:text-gray-400">{cell.sub ?? ' '}</span>
-      <span className={`mt-0.5 whitespace-nowrap text-[11px] leading-[13px] font-bold tracking-[-0.03em] tabular-nums ${tone.ink}`}>
+      <span className="whitespace-nowrap text-3xs leading-3 tabular-nums text-muted">{cell.sub ?? ' '}</span>
+      <span className={`mt-0.5 whitespace-nowrap text-2xs leading-[13px] font-bold tracking-[-0.03em] tabular-nums ${tone.ink}`}>
         {cell.z == null ? ' ' : formatCategoryZ(cell.z)}
       </span>
     </div>
@@ -154,15 +109,15 @@ export function NightPlayerTile({ player, counted = true }: { player: NightPlaye
             <PlayerNameLink
               name={line.name}
               playerId={line.player_id}
-              className="text-gray-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:text-gray-50"
+              className="text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             />
           </div>
-          <div className="truncate text-xs text-gray-500 dark:text-gray-400">
+          <div className="truncate text-xs text-muted">
             {line.team_abbr} {line.is_home ? 'vs' : '@'} {line.opponent_abbr} · {minutes} min
             {line.game_status === 'live' && (counted ? (
-              <span className="ml-1.5 rounded bg-rose-500 px-1 py-px text-[10px] font-bold tracking-wide text-white" data-testid="night-player-live">LIVE</span>
+              <span className="ml-1.5 rounded bg-bad-solid px-1 py-px text-3xs font-bold tracking-wide text-white" data-testid="night-player-live">LIVE</span>
             ) : (
-              <span className="ml-1.5 rounded border border-rose-400 px-1 text-[10px] font-bold tracking-wide text-rose-600 dark:text-rose-300" data-testid="night-player-live">LIVE</span>
+              <span className="ml-1.5 rounded border border-bad px-1 text-3xs font-bold tracking-wide text-bad" data-testid="night-player-live">LIVE</span>
             ))}
           </div>
         </div>
@@ -170,14 +125,14 @@ export function NightPlayerTile({ player, counted = true }: { player: NightPlaye
           <div className={`text-[19px] leading-none font-extrabold tabular-nums ${tone.ink}`} data-testid="night-z">
             {formatNightZ(player.z)}
           </div>
-          <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-gray-600 dark:text-gray-300">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-2xs font-semibold text-ink-4">
             <span className={`inline-block h-[7px] w-[7px] rounded-full ${LINEUP_DOT[player.lineup]}`} aria-hidden="true" />
             {LINEUP_LABEL[player.lineup]}
           </span>
         </div>
       </div>
       <div
-        className={`grid gap-x-px border-t bg-white px-[3px] pt-1 pb-[5px] dark:bg-gray-900 ${tone.border} ${dashed}`}
+        className={`grid gap-x-px border-t bg-surface px-[3px] pt-1 pb-[5px] ${tone.border} ${dashed}`}
         style={{ gridTemplateColumns: `repeat(${player.stats.length || 1}, minmax(0, 1fr))` }}
       >
         {player.stats.map(cell => <StatCell key={cell.category} cell={cell} />)}
@@ -190,7 +145,7 @@ function TeamBreakdownHeading({ team, nameId, heading = false }: { team: NightTe
   const Name = heading ? 'h2' : 'p'
   return (
     <div className="flex items-center justify-between gap-2">
-      <Name id={nameId} className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{team.name}</Name>
+      <Name id={nameId} className="min-w-0 truncate text-sm font-semibold text-ink">{team.name}</Name>
       <p className={`shrink-0 text-base font-extrabold tabular-nums ${averageInk(team.avg)}`}>{team.avg == null ? '—' : formatNightZ(team.avg)}</p>
     </div>
   )
@@ -198,24 +153,6 @@ function TeamBreakdownHeading({ team, nameId, heading = false }: { team: NightTe
 
 function categoryZBarScale(stats: readonly NightTeamStat[]): number {
   return Math.max(1.5, ...stats.map(stat => Math.abs(stat.z ?? 0)))
-}
-
-/** A visual companion to the signed Avg Z; zero is at the center. */
-function CategoryZBar({ z, scale, muted = false }: { z: number; scale: number; muted?: boolean }) {
-  const positive = z > 0
-  const reach = Math.min(50, (Math.abs(z) / scale) * 50)
-  return (
-    <span className="relative mt-1 block h-1 overflow-hidden rounded-full bg-gray-200/80 dark:bg-gray-600/80" aria-hidden="true">
-      {reach > 0 && (
-        <span
-          data-testid="night-category-z-fill"
-          className={`absolute top-0 h-full rounded-full ${positive ? 'bg-emerald-500' : 'bg-rose-500'} ${muted ? 'opacity-50' : ''}`}
-          style={{ [positive ? 'left' : 'right']: '50%', width: `${reach}%` }}
-        />
-      )}
-      <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-gray-400/80 dark:bg-gray-300/70" />
-    </span>
-  )
 }
 
 function TeamStatTile({ stat, scale }: { stat: NightTeamStat; scale: number }) {
@@ -227,9 +164,9 @@ function TeamStatTile({ stat, scale }: { stat: NightTeamStat; scale: number }) {
       title={punted ? `${stat.label} punted: not in the average` : undefined}
       data-testid="night-team-stat"
     >
-      <div className="text-[11px] leading-4 font-semibold text-gray-600 dark:text-gray-300">{stat.label}</div>
+      <div className="text-2xs leading-4 font-semibold text-ink-4">{stat.label}</div>
       <div className={`text-[15px] leading-5 font-bold tabular-nums ${tone.ink}`}>{stat.z == null ? '—' : formatCategoryZ(stat.z)}</div>
-      <CategoryZBar z={stat.z ?? 0} scale={scale} />
+      <ZBar z={stat.z ?? 0} scale={scale} />
     </li>
   )
 }
@@ -240,7 +177,7 @@ function TeamBreakdownBody({ team }: { team: NightTeam }) {
   const started = team.starters.length
   return (
     <div>
-      <p className="text-[11px] leading-snug text-gray-500 dark:text-gray-400">
+      <p className="text-2xs leading-snug text-muted">
         Average Z per category · {started} {started === 1 ? 'starter' : 'starters'}
       </p>
       <ul className="mt-2 grid grid-cols-4 gap-1.5">
@@ -272,21 +209,19 @@ function NightColorBy({ target, onChange, hasTeamAverage }: {
 }) {
   return (
     <div role="group" aria-label="Color VS" className="flex shrink-0 items-center gap-2">
-      <span className="whitespace-nowrap text-xs font-medium text-gray-500 dark:text-gray-400">Color VS</span>
-      <div className="inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-950">
+      <span className="whitespace-nowrap text-xs font-medium text-muted">Color VS</span>
+      <Tray className="inline-flex p-0.5">
         {(['league', 'team'] as const).map(option => (
-          <button key={option} type="button" aria-pressed={option === target} disabled={option === 'team' && !hasTeamAverage}
-            className={`min-h-8 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-400 disabled:opacity-50 ${
-              option === target ? 'bg-white shadow-sm dark:bg-gray-700' : ''
-            }`}
+          <Toggle look="tray" on={option === target} key={option} disabled={option === 'team' && !hasTeamAverage}
             onClick={() => onChange(option)}
+            className="min-h-8 whitespace-nowrap px-2.5 text-xs font-semibold"
           >
-            <span className={option === target ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}>
+            <span className={option === target ? 'text-ink' : 'text-muted'}>
               {option === 'league' ? 'League avg' : 'Team avg'}
             </span>
-          </button>
+          </Toggle>
         ))}
-      </div>
+      </Tray>
     </div>
   )
 }
@@ -303,38 +238,34 @@ function TeamStarterBreakdown({ team, live, view, setView, compareTo, setCompare
   const comparison = useNightComparison(team, compareTo, average)
   if (!team.starterTotals) return <TeamBreakdownBody team={team} />
   return (
-    <section aria-label={`${team.name} starter stats`} className="mt-2 border-t border-gray-200 pt-2.5 dark:border-gray-700">
+    <section aria-label={`${team.name} starter stats`} className="mt-2 border-t border-line pt-2.5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div>
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+          <Heading as="h3" size="small" className="font-semibold">
             {average ? 'Starter average' : 'Starter total'}{live ? ' so far' : ''}
-          </h3>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          </Heading>
+          <p className="text-xs text-muted">
             {team.starterTotals.players} {team.starterTotals.players === 1 ? 'starter' : 'starters'}
             {average && ' · Per player'}
           </p>
         </div>
-        <div role="group" aria-label="Starter stats view" className="inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-gray-950">
+        <Tray role="group" aria-label="Starter stats view" className="inline-flex p-0.5">
           {(['total', 'average'] as const).map(option => (
-            <button
+            <Toggle look="tray" on={option === view}
               key={option}
-              type="button"
               onClick={() => setView(option)}
-              aria-pressed={option === view}
-              className={`min-h-8 rounded-md px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-blue-400 ${
-                option === view ? 'bg-white shadow-sm dark:bg-gray-700' : ''
-              }`}
+              className="min-h-8 px-2.5 text-xs font-semibold"
             >
-              <span className={option === view ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'}>
+              <span className={option === view ? 'text-ink' : 'text-muted'}>
                 {option === 'total' ? 'Total' : 'Average'}
               </span>
-            </button>
+            </Toggle>
           ))}
-        </div>
+        </Tray>
       </div>
       {average && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-gray-500 dark:text-gray-400">{comparison.status}</p>
+          <p className="text-xs text-muted">{comparison.status}</p>
           <NightColorBy target={comparison.target} onChange={setCompareTo} hasTeamAverage={comparison.hasTeamAverage} />
         </div>
       )}
@@ -367,32 +298,32 @@ function StarterStatGrid({ team, view, comparison }: { team: NightTeam; view: Sl
             data-heat={heat ? (favorable ? 'good' : 'poor') : undefined}
             style={heat ? { '--night-heat': `${6 + 26 * heat.strength}%` } as CSSProperties : undefined}
           >
-            <dt className="text-[11px] leading-4 font-semibold text-gray-600 dark:text-gray-300">{stat.label}</dt>
-            <dd className="text-sm leading-5 font-bold tabular-nums text-gray-900 dark:text-gray-50">
+            <dt className="text-2xs leading-4 font-semibold text-ink-4">{stat.label}</dt>
+            <dd className="text-sm leading-5 font-bold tabular-nums text-ink">
               <span>{value.main}</span>
               {heat && (
                 <>
-                  <span className="ml-0.5 align-middle text-[9px]" aria-hidden="true">{heat.direction === 'above' ? '▲' : '▼'}</span>
+                  <span className="ml-0.5 align-middle text-4xs" aria-hidden="true">{heat.direction === 'above' ? '▲' : '▼'}</span>
                   <span className="sr-only"> {heat.direction} {heat.target} season average</span>
                 </>
               )}
             </dd>
-            {value.sub && <dd className="text-[10px] leading-3 tabular-nums text-gray-500 dark:text-gray-400">{value.sub}</dd>}
+            {value.sub && <dd className="text-3xs leading-3 tabular-nums text-muted">{value.sub}</dd>}
             {compared && (
               <>
-                <dd className={`flex flex-wrap justify-center gap-x-1 leading-4 tabular-nums ${comparison?.target === 'league' ? 'text-[10px] font-semibold text-gray-800 dark:text-gray-100' : 'text-[9px] text-gray-600 dark:text-gray-300'}`}>
+                <dd className={`flex flex-wrap justify-center gap-x-1 leading-4 tabular-nums ${comparison?.target === 'league' ? 'text-3xs font-semibold text-ink-2' : 'text-4xs text-ink-4'}`}>
                   <span>League avg</span>{' '}<strong>{compared.benchmarks.league}</strong>
                 </dd>
-                <dd className={`flex flex-wrap justify-center gap-x-1 leading-4 tabular-nums ${comparison?.target === 'team' ? 'text-[10px] font-semibold text-gray-800 dark:text-gray-100' : 'text-[9px] text-gray-600 dark:text-gray-300'}`}>
+                <dd className={`flex flex-wrap justify-center gap-x-1 leading-4 tabular-nums ${comparison?.target === 'team' ? 'text-3xs font-semibold text-ink-2' : 'text-4xs text-ink-4'}`}>
                   <span>Team avg</span>{' '}<strong>{compared.benchmarks.team}</strong>
                 </dd>
               </>
             )}
-            <dd className={`mt-auto self-stretch px-1.5 pt-0.5 pb-0.5 text-[10px] leading-4 font-semibold tabular-nums ${tone.ink}`}
+            <dd className={`mt-auto self-stretch px-1.5 pt-0.5 pb-0.5 text-3xs leading-4 font-semibold tabular-nums ${tone.ink}`}
               title={stat.weight === 0 ? `${stat.label} punted: not in the average Z` : undefined}
             >
               Avg Z {stat.z == null ? '—' : formatCategoryZ(stat.z)}
-              <CategoryZBar z={stat.z ?? 0} scale={zScale} muted={stat.weight === 0} />
+              <ZBar z={stat.z ?? 0} scale={zScale} muted={stat.weight === 0} />
             </dd>
           </div>
         )
@@ -484,8 +415,8 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
   }
   return (
     <section
-      className={`rounded-2xl border bg-white shadow-sm transition-shadow dark:bg-gray-900 ${
-        mine ? 'border-blue-300 ring-1 ring-blue-300 dark:border-blue-700 dark:ring-blue-700' : 'border-gray-200 dark:border-gray-700'
+      className={`rounded-2xl border bg-surface shadow-sm transition-shadow ${
+        mine ? 'border-line-blue-strong ring-1 ring-line-blue-strong' : 'border-line'
       } ${open ? 'p-2.5 md:p-4' : 'px-2.5 py-2 hover:shadow-md md:px-4 md:py-2.5'}`}
       aria-label={`${team.name}, ${team.rank == null ? 'unranked' : `rank ${rank}`}`}
       data-testid="night-team"
@@ -499,36 +430,36 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
           {rank}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-px">
-          <h2 className="flex flex-wrap items-center gap-x-2 text-[17px] leading-tight font-bold text-gray-900 [overflow-wrap:anywhere] dark:text-gray-50">
+          <Heading size="hero" className="text-[17px] flex flex-wrap items-center gap-x-2 leading-tight [overflow-wrap:anywhere]">
             {toggleable ? (
               <button
                 type="button"
                 aria-expanded={open}
                 aria-controls={bodyId}
                 onClick={event => { event.stopPropagation(); onToggle() }}
-                className="rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+                className="rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 {team.name}
               </button>
             ) : team.name}
             {mine && (
-              <span className="rounded-full bg-blue-50 px-2 py-px text-[11px] font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">My Team</span>
+              <span className="rounded-full bg-tint-blue px-2 py-px text-2xs font-semibold text-link-strong">My Team</span>
             )}
-          </h2>
-          <div className="text-xs md:truncate text-gray-500 dark:text-gray-400">
+          </Heading>
+          <div className="text-xs md:truncate text-muted">
             {counts}{!open && <span className="hidden md:inline">{topLine(team)}</span>}
           </div>
         </div>
         {!open && <StarterFaces team={team} />}
         <div className="flex shrink-0 flex-col items-end">
-          <div className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">Starters avg Z</div>
+          <div className="whitespace-nowrap text-2xs font-semibold uppercase tracking-[0.06em] text-muted">Starters avg Z</div>
           {team.avg == null ? (
             <div className={`text-2xl leading-tight font-extrabold tabular-nums ${averageInk(team.avg)}`} data-testid="night-team-avg">—</div>
           ) : (
             <BreakdownButton
               title={team.name}
               ariaLabel={`${team.name} starters average Z ${formatNightZ(team.avg)}, show starter stats`}
-              className="cursor-pointer rounded px-0.5 text-2xl leading-tight font-extrabold tabular-nums underline decoration-dotted decoration-gray-300 decoration-2 underline-offset-4 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 dark:decoration-gray-600"
+              className="cursor-pointer rounded px-0.5 text-2xl leading-tight font-extrabold tabular-nums underline decoration-dotted decoration-line-strong decoration-2 underline-offset-4 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               testId="night-team-avg"
               heading={props => <TeamBreakdownHeading team={team} {...props} />}
               sheetOnPhone={phone}
@@ -545,7 +476,7 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
         </div>
         {toggleable && (
           <svg
-            className={`h-4 w-4 shrink-0 text-gray-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+            className={`h-4 w-4 shrink-0 text-faint transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
             fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"
           >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -559,13 +490,13 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
 
           {startersPlaying.length > 0 && (
             <>
-              <div className={`${benchOnly ? '' : 'mt-3'} mb-2 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-rose-600 dark:text-rose-300`}>
+              <div className={`${benchOnly ? '' : 'mt-3'} mb-2 flex items-center gap-2.5 whitespace-nowrap text-2xs font-semibold uppercase tracking-[0.06em] text-bad`}>
                 <span className="relative flex h-2 w-2" aria-hidden="true">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-bad-solid opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-bad-solid" />
                 </span>
                 Starters still playing, not in the average yet
-                <span className="h-px flex-1 bg-rose-200 dark:bg-rose-900" aria-hidden="true" />
+                <span className="h-px flex-1 bg-line-rose" aria-hidden="true" />
               </div>
               <TileGrid players={startersPlaying} label={`${team.name} still playing`} waiting={waiting} />
             </>
@@ -574,12 +505,12 @@ export function FantasyNightTeamCard({ team, startersOnly, mine = false, live = 
           {benchTiles.length > 0 && !(startersOnly && !benchOnly) && (
             <>
               {(!benchOnly || startersPlaying.length > 0) && (
-                <div className="mt-3 mb-2 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500 dark:text-gray-400">
+                <div className="mt-3 mb-2 flex items-center gap-2.5 whitespace-nowrap text-2xs font-semibold uppercase tracking-[0.06em] text-muted">
                   Bench, not in the average
-                  <span className="h-px flex-1 bg-gray-200 dark:bg-gray-700" aria-hidden="true" />
+                  <span className="h-px flex-1 bg-track" aria-hidden="true" />
                   <span className="inline-flex items-baseline gap-1.5">
                     Bench avg
-                    <span className={`text-[13px] font-bold tracking-normal tabular-nums ${averageInk(team.benchAvg)}`}>
+                    <span className={`text-compact font-bold tracking-normal tabular-nums ${averageInk(team.benchAvg)}`}>
                       {team.benchAvg == null ? '—' : formatNightZ(team.benchAvg)}
                     </span>
                   </span>

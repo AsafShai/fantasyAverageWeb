@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useMyTeam } from '../context/MyTeamContext'
+import { Select } from '../ui'
 
 export function MyTeamSelect({
   fullWidth = false,
@@ -17,23 +18,21 @@ export function MyTeamSelect({
           to={`/team/${myTeam.team_id}`}
           onClick={onNavigate}
           title={myTeam.team_name}
-          className={`text-xs font-semibold text-blue-700 hover:underline dark:text-blue-300 ${
+          className={`text-xs font-semibold text-link-strong hover:underline ${
             fullWidth ? 'min-w-0 flex-1 truncate' : 'whitespace-nowrap'
           }`}
         >
           {fullWidth ? myTeam.team_name : 'Go to my team ›'}
         </Link>
       )}
-      <select
+      <Select
         aria-label="My team"
         value={myTeamId ?? ''}
         onChange={(event) => {
           const value = event.target.value
           setMyTeamId(value === '' ? null : Number(value))
         }}
-        className={`truncate rounded-md border border-gray-300 bg-white px-1.5 py-1 text-xs text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 ${
-          fullWidth ? 'min-w-0 flex-1' : 'max-w-[9rem]'
-        }`}
+        className={`px-1.5 py-1 text-xs text-ink-3 truncate ${fullWidth ? 'min-w-0 flex-1' : 'max-w-[9rem]'}`}
       >
         <option value="">{myTeam ? 'Clear' : 'Select my team'}</option>
         {teams.map(team => (
@@ -41,7 +40,7 @@ export function MyTeamSelect({
             {team.team_name}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   )
 }

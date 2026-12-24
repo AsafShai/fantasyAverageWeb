@@ -1,22 +1,15 @@
+import { mixColors } from './colorUtils'
+
 // A classic heat scale: grey for a slim chance, through yellow and orange, to red
 // for a likely finish. Stops are evenly spaced along the scale.
 const LIGHT_RAMP = ['#f3f4f6', '#fdf6d8', '#fde68a', '#fcc24a', '#f7962a', '#ea6a1c', '#d13a1f', '#9f1d1d']
 const DARK_RAMP = ['#1f2937', '#3a3427', '#5e4419', '#8f5310', '#c2560e', '#e0631a', '#ef4b3c', '#f98a7a']
 const EMPTY = { light: '#f9fafb', dark: '#111827' }
 
-function hexToRgb(hex: string): [number, number, number] {
-  const n = parseInt(hex.slice(1), 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-
 function sampleRamp(ramp: string[], t: number): string {
   const x = Math.min(Math.max(t, 0), 1) * (ramp.length - 1)
   const i = Math.min(Math.floor(x), ramp.length - 2)
-  const f = x - i
-  const a = hexToRgb(ramp[i])
-  const b = hexToRgb(ramp[i + 1])
-  const [r, g, bl] = a.map((v, k) => Math.round(v + (b[k] - v) * f))
-  return `rgb(${r},${g},${bl})`
+  return mixColors(ramp[i], ramp[i + 1], x - i)
 }
 
 /**

@@ -5,6 +5,7 @@ import { PlayerSearchInput } from '../../../components/PlayerSearchInput';
 import LoadingSpinner from '../../../components/LoadingSpinner';
 import ErrorMessage from '../../../components/ErrorMessage';
 import { getErrorMessage } from '../../../utils/errorMessage';
+import { Card, Heading } from '../../../ui'
 
 interface FreeAgentSectionProps {
   players: Player[];
@@ -28,18 +29,18 @@ export const FreeAgentSection: React.FC<FreeAgentSectionProps> = ({
   const freeAgentCount = players.length;
 
   return (
-    <div className="card p-3">
+    <Card look="raised" className="p-3">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-lg font-bold text-gray-900">Free Agent Pool</h2>
+        <Heading size="card">Free Agent Pool</Heading>
         {!isLoading && !error && (
-          <div className="text-sm text-gray-500">
+          <div className="text-sm text-muted">
             {freeAgentCount} free agents available
           </div>
         )}
       </div>
 
       <div className="mb-3">
-        <label className="block text-xs font-medium text-gray-700 mb-1">
+        <label className="block text-xs font-medium text-ink-3 mb-1">
           Search Free Agents & Waivers
         </label>
         {isLoading ? (
@@ -58,12 +59,12 @@ export const FreeAgentSection: React.FC<FreeAgentSectionProps> = ({
       </div>
 
       {!isLoading && !error && selectedPlayers.length === 0 && (
-        <div className="text-center py-12 text-gray-500">
+        <div className="text-center py-12 text-muted">
           <div className="text-4xl mb-4">🔍</div>
           <p className="text-lg font-medium">Search for free agents</p>
           <p className="text-sm mt-1">Type at least 2 characters to see results</p>
         </div>
       )}
-    </div>
+    </Card>
   );
 };

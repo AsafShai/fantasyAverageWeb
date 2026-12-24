@@ -6,6 +6,7 @@ import WithWithoutResults from './withWithout/WithWithoutResults'
 import WithWithoutSetup from './withWithout/WithWithoutSetup'
 import { useWithWithout } from './withWithout/useWithWithout'
 import './withWithout/withWithout.css'
+import { Heading } from '../ui'
 
 export default function WithWithout() {
   const s = useWithWithout()
@@ -14,8 +15,8 @@ export default function WithWithout() {
     <div className="ww-page" data-testid={mobile ? 'mobile-with-without' : undefined}>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="grid min-w-0 flex-auto gap-1">
-          <h1 className="text-xl font-bold text-gray-900 sm:text-2xl dark:text-gray-50">With / Without</h1>
-          <p className="max-w-prose text-sm text-gray-600 dark:text-gray-300">Compare how teammates play when selected players sit.</p>
+          <Heading as="h1" className="sm:text-2xl">With / Without</Heading>
+          <p className="max-w-prose text-sm text-ink-4">Compare how teammates play when selected players sit.</p>
         </div>
         {s.season && <span className="ww-muted ml-auto text-xs">{s.season.season} season</span>}
       </header>

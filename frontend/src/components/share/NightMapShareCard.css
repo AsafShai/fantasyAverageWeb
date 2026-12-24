@@ -1,7 +1,8 @@
 /* The player map's poster. Tokens, hazard rule and footer come from
    DailyRecapShareCard.css (share-card--recap). Narrower than the other
    posters: it is read on a phone, in a chat. One look whatever the theme. */
-.share-card--nightmap { width: 1080px; }
+/* Both classes, so it wins whichever file the build puts last. */
+.share-card--recap.share-card--nightmap { width: 1080px; }
 .nmp-head .drc-brandbox { padding-bottom: 0; gap: 8px; }
 .nmp-head { padding: 30px 44px 22px; display: flex; flex-direction: column; gap: 18px; }
 .nmp-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }

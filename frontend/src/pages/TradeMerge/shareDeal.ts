@@ -1,8 +1,6 @@
 import type { Player, Team } from '../../types/api'
 import { FA, activeMoves, type Deal, type LaneId } from './dealModel'
-import type { DealSide } from '../Trade/utils/multiTeam'
-import { playerMoveKey, type TeamLedger } from '../Trade/utils/multiTeam'
-import { tradeSideCategoryZs } from '../Trade/utils/tradeCategoryZ'
+import { netByCategory, packageZ, playerMoveKey, type DealSide, type TeamLedger } from '../Trade/utils/multiTeam'
 import { effectiveRankingWeights, type RankingCategory } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
 import type { TradeRankingContext } from '../Trade/utils/playerValues'
@@ -52,31 +50,15 @@ export function buildMergeLedgers(
       const player = playerOf(m.key)
       return player ? [{ player, fromTeamId: m.from }] : []
     })
-    const lossZ = ranking && leaving.length
-      ? tradeSideCategoryZs(leaving.map(i => i.player), ranking.referencePool, ranking.categories, ranking.reverseCategories, viewMode)
-      : null
-    const gainZ = ranking && getting.length
-      ? tradeSideCategoryZs(getting.map(i => i.player), ranking.referencePool, ranking.categories, ranking.reverseCategories, viewMode)
-      : null
-    let netSum = 0
-    let weightSum = 0
-    const rows = categories.map(category => {
-      const loss = lossZ?.[category] ?? null
-      const gain = gainZ?.[category] ?? null
-      const net = loss != null && gain != null ? gain - loss : null
-      if (net != null) {
-        const weight = weighted[category] ?? 1
-        netSum += net * weight
-        weightSum += weight
-      }
-      return { category, loss, gain, net }
-    })
+    const lossZ = packageZ(leaving.map(i => i.player), ranking, viewMode)
+    const gainZ = packageZ(getting.map(i => i.player), ranking, viewMode)
+    const { rows, netZ } = netByCategory(categories, lossZ, gainZ, weighted)
     return {
       team: { team_id: id, team_name: teamName(id) } as Team,
       leaving,
       getting,
       categories: rows,
-      netZ: weightSum > 0 ? netSum / weightSum : null,
+      netZ,
     }
   })
   return { sides, ledgers, destinations }

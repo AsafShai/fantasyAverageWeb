@@ -1,4 +1,5 @@
 import React from 'react';
+import { Toggle, Tray } from '../../../ui'
 
 export type TradeMode = 'team' | 'freeAgent';
 
@@ -10,28 +11,24 @@ interface TradeModeToggleProps {
 export const TradeModeToggle: React.FC<TradeModeToggleProps> = ({ mode, onToggle }) => {
   return (
     <div className="flex items-center justify-center mb-3">
-      <div className="bg-gray-100 p-1.5 rounded-lg flex">
-        <button
+      <Tray className="p-1.5 flex">
+        <Toggle
+          on={mode === 'team'}
+          look="tray"
           onClick={() => onToggle('team')}
-          className={`px-6 py-2.5 rounded-md text-base font-semibold transition-all duration-200 ${
-            mode === 'team'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-600 hover:text-gray-800'
-          }`}
+          className={`px-6 py-2.5 text-base font-semibold ${mode === 'team' ? 'text-accent' : 'text-ink-4'}`}
         >
           🔄 Team vs Team
-        </button>
-        <button
+        </Toggle>
+        <Toggle
+          on={mode === 'freeAgent'}
+          look="tray"
           onClick={() => onToggle('freeAgent')}
-          className={`px-6 py-2.5 rounded-md text-base font-semibold transition-all duration-200 ${
-            mode === 'freeAgent'
-              ? 'bg-white text-blue-600 shadow-sm'
-              : 'text-gray-600 hover:text-gray-800'
-          }`}
+          className={`px-6 py-2.5 text-base font-semibold ${mode === 'freeAgent' ? 'text-accent' : 'text-ink-4'}`}
         >
           🆓 Team vs Free Agents
-        </button>
-      </div>
+        </Toggle>
+      </Tray>
     </div>
   );
 };

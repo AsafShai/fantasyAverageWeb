@@ -1,5 +1,6 @@
 import { SITE_LABEL, evenSplitLabel, type AdpSiteKey } from '../../utils/adp'
 import type { BlendWeights } from '../../hooks/useBlendSites'
+import { Button, Checkbox } from '../../ui'
 
 type Props = {
   /** The checked sites -- only these get a percent. */
@@ -27,14 +28,12 @@ export default function BlendWeightsPanel({ sites, weights }: Props) {
   return (
     <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
       <label className="inline-flex items-center gap-2 text-sm cursor-pointer py-1 lg:py-0">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={enabled}
           onChange={(e) => setEnabled(e.target.checked)}
-          className="rounded border-gray-300"
         />
-        <span className="font-medium text-gray-700 dark:text-gray-200">Weighted average</span>
-        <span className="text-[10px] font-semibold uppercase tracking-wide rounded px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300">
+        <span className="font-medium text-ink-3">Weighted average</span>
+        <span className="text-3xs font-semibold uppercase tracking-wide rounded px-1.5 py-0.5 bg-sunken-2 text-muted">
           Advanced
         </span>
       </label>
@@ -46,7 +45,7 @@ export default function BlendWeightsPanel({ sites, weights }: Props) {
             const canMove = !isLocked && sites.some((s) => s !== site && !locked.includes(s))
             return (
               <div key={site} className="flex w-full sm:w-auto items-center gap-2 text-sm">
-                <span className="w-14 shrink-0 text-gray-600 dark:text-gray-300">{SITE_LABEL[site]}</span>
+                <span className="w-14 shrink-0 text-ink-4">{SITE_LABEL[site]}</span>
                 <input
                   type="range"
                   min={0}
@@ -56,9 +55,9 @@ export default function BlendWeightsPanel({ sites, weights }: Props) {
                   disabled={!canMove}
                   onChange={(e) => setPercent(site, Number(e.target.value))}
                   aria-label={`${SITE_LABEL[site]} weight percent`}
-                  className="min-w-0 flex-1 sm:w-28 sm:flex-none accent-blue-600 disabled:opacity-50"
+                  className="min-w-0 flex-1 sm:w-28 sm:flex-none accent-accent disabled:opacity-50"
                 />
-                <span className="w-12 shrink-0 text-right font-semibold tabular-nums text-gray-700 dark:text-gray-200">
+                <span className="w-12 shrink-0 text-right font-semibold tabular-nums text-ink-3">
                   {even ? evenSplitLabel(sites.length) : (percents[site] ?? 0)}%
                 </span>
                 {sites.length > 2 ? (
@@ -70,8 +69,8 @@ export default function BlendWeightsPanel({ sites, weights }: Props) {
                     title={isLocked ? 'Locked: other sliders will not change it' : 'Lock this site'}
                     className={`shrink-0 inline-flex items-center justify-center min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 lg:p-1 rounded ${
                       isLocked
-                        ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
-                        : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
+                        ? 'text-link bg-tint-blue'
+                        : 'text-faint hover:text-ink-4'
                     }`}
                   >
                     <LockIcon locked={isLocked} />
@@ -80,13 +79,9 @@ export default function BlendWeightsPanel({ sites, weights }: Props) {
               </div>
             )
           })}
-          <button
-            type="button"
-            onClick={splitEvenly}
-            className="min-h-11 lg:min-h-0 px-2 py-1 rounded text-xs font-semibold border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300"
-          >
+          <Button size="xs" onClick={splitEvenly} className="text-ink-4 min-h-11 lg:min-h-0">
             Split evenly
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>

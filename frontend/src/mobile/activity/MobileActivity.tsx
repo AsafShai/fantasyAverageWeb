@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Chip, ChipRow } from '../ui'
+import { Chip, ChipRow } from '../../ui'
 import './activity.css'
 
 interface Props<T extends string> {

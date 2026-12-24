@@ -16,7 +16,7 @@ import InfoTip from '../../components/InfoTip'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import TeamB2bRestSection from '../../components/TeamB2bRestSection'
-import { Card, FaMark, Segmented, SelectSheet, StatusPill, type SegmentedOption } from '../ui'
+import { PhoneCard, FaMark, Segmented, SelectSheet, StatusPill, type SegmentedOption } from '../../ui'
 import './nba.css'
 
 interface MobileNbaTeamsProps {
@@ -43,7 +43,7 @@ export default function MobileNbaTeams({ teams, isLoading, error, selectedTeamId
   return (
     <div className="mr-root mr-nba" data-testid="mobile-nba-teams">
       <div className="mr-nba-head">
-        <h1 className="mr-nba-title">NBA Teams</h1>
+        <h1 className="mr-page-title mr-gradient-text">NBA Teams</h1>
         <p className="mr-nba-lede">Select a team to explore its depth chart and schedule</p>
       </div>
 
@@ -79,10 +79,10 @@ export default function MobileNbaTeams({ teams, isLoading, error, selectedTeamId
 
 function B2bRestCard({ teamId }: { teamId: string }) {
   return (
-    <Card className="mr-nba-b2b-wrap" aria-labelledby="nba-b2b-rest-heading">
+    <PhoneCard className="mr-nba-b2b-wrap" aria-labelledby="nba-b2b-rest-heading">
       <h2 id="nba-b2b-rest-heading" className="mr-h2 mr-nba-anchor">B2B rest</h2>
       <TeamB2bRestSection teamId={teamId} variant="mobile" />
-    </Card>
+    </PhoneCard>
   )
 }
 
@@ -102,7 +102,7 @@ function DepthChartCard({ teamId }: { teamId: string }) {
   const anyFa = positions.some((pos) => pos.players.some((p) => freeAgentIds.has(p.id)))
 
   return (
-    <Card aria-labelledby="nba-depth-chart-heading">
+    <PhoneCard aria-labelledby="nba-depth-chart-heading">
       <h2 id="nba-depth-chart-heading" className="mr-h2 mr-nba-anchor">Depth chart</h2>
       {isLoading ? (
         <LoadingSpinner />
@@ -166,7 +166,7 @@ function DepthChartCard({ teamId }: { teamId: string }) {
           )}
         </>
       ) : null}
-    </Card>
+    </PhoneCard>
   )
 }
 
@@ -185,7 +185,7 @@ function TeamScheduleCard({ teamId }: { teamId: string }) {
   const team = data?.teams.find((item) => item.team_id === Number(teamId))
 
   return (
-    <Card aria-labelledby="nba-team-schedule-heading">
+    <PhoneCard aria-labelledby="nba-team-schedule-heading">
       <h2 id="nba-team-schedule-heading" className="mr-h2">{team ? `${team.team_name} schedule` : 'Schedule'}</h2>
       {isLoading ? (
         <LoadingSpinner />
@@ -196,7 +196,7 @@ function TeamScheduleCard({ teamId }: { teamId: string }) {
       ) : (
         <TeamScheduleBody team={team} />
       )}
-    </Card>
+    </PhoneCard>
   )
 }
 
@@ -220,7 +220,7 @@ function TeamScheduleBody({ team }: { team: ScheduleTeam }) {
   const empty = view === 'results' ? 'No games played yet.' : view === 'upcoming' ? 'No games left this season.' : 'No games published yet.'
   return (
     <>
-      <p className="mr-meta">{s.record ? `${s.record.record} · ` : ''}{s.played} played, {s.left} left</p>
+      <p className="mr-meta">{s.summary}</p>
       <Segmented
         label="Show games"
         options={SCHEDULE_VIEWS.map((o) => ({ ...o, label: `${o.label} ${s.counts[o.value]}` }))}
@@ -233,27 +233,7 @@ function TeamScheduleBody({ team }: { team: ScheduleTeam }) {
         </div>
       )}
       <div className="mr-nba-tiles">
-        {view === 'upcoming' && (
-          <>
-            <Kpi label="Games left" value={s.left} metric="scheduleLeft" />
-            <Kpi label="Back-to-backs left" value={s.b2bLeft} metric="scheduleB2BLeft" />
-            <Kpi label="High-volume left" value={s.highVolumeLeft} metric="scheduleHighVolumeLeft" />
-          </>
-        )}
-        {view === 'results' && (
-          <>
-            <Kpi label="Record" value={s.record?.record ?? '—'} />
-            <Kpi label="Home" value={s.record?.home ?? '—'} />
-            <Kpi label="Away" value={s.record?.away ?? '—'} />
-          </>
-        )}
-        {view === 'all' && (
-          <>
-            <Kpi label="Record" value={s.record?.record ?? '—'} />
-            <Kpi label="Games left" value={s.left} metric="scheduleLeft" />
-            <Kpi label="Back-to-backs left" value={s.b2bLeft} metric="scheduleB2BLeft" />
-          </>
-        )}
+        {s.kpis.filter(kpi => !kpi.desktopOnly).map(({ label, value, metric }) => <Kpi key={label} label={label} value={value} metric={metric} />)}
       </div>
       {s.resultsFailed && view !== 'upcoming' && <p className="mr-meta">Scores could not be loaded; box score links still work.</p>}
       <div ref={scrollRef} className="mr-tw mr-nba-scroll" data-testid="team-schedule-scroll">

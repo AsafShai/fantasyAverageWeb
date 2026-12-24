@@ -58,13 +58,13 @@ describe('formatStatValue (tradeHelpers)', () => {
 
 describe('getComparisonColor / getComparisonIcon', () => {
   it('near zero is neutral', () => {
-    expect(getComparisonColor(0.2)).toContain('gray');
+    expect(getComparisonColor(0.2)).toBe('text-ink-4');
     expect(getComparisonIcon(0.2)).toBe('→');
   });
 
   it('positive vs negative', () => {
-    expect(getComparisonColor(2)).toContain('green');
-    expect(getComparisonColor(-2)).toContain('red');
+    expect(getComparisonColor(2)).toBe('text-success');
+    expect(getComparisonColor(-2)).toBe('text-danger');
     expect(getComparisonIcon(2)).toBe('↗️');
     expect(getComparisonIcon(-2)).toBe('↘️');
   });

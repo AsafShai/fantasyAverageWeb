@@ -2,7 +2,7 @@
 // exports components (React Fast Refresh needs that).
 
 export function myTeamRowClass(active: boolean): string {
-  return active ? 'shadow-[inset_4px_0_0_0_#2563eb]' : ''
+  return active ? 'shadow-mine' : ''
 }
 
 export function leadWithMyTeam<T extends { team_id: number }>(items: T[], myTeamId: number | null): T[] {

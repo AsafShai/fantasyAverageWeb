@@ -10,7 +10,7 @@ import { getErrorMessage } from '../../utils/errorMessage'
 import { addDays } from '../../utils/slateWindow'
 import { RosterDayOnlyPlayedToggle } from '../../components/RosterDayView'
 import { dayLabel, gameLabel, isBench, lineupSlotOrder, liveRosterMoment, moveNote, moveTime, pct, rosterDayCanFilterPlayed, rosterDayNote, rosterDayMatchup, rosterDayPlayerPlayed, startersDayLabel, starterTotals } from '../../utils/rosterDay'
-import { BottomSheet, Button, Card, Chip, ChipRow, InjuryMark, Segmented, SlotPill, useSheetHistory } from '../ui'
+import { BottomSheet, PhoneButton, PhoneCard, Chip, ChipRow, InjuryMark, Segmented, SlotPill, useSheetHistory, Checkbox } from '../../ui'
 import type { MobileTeamDetailProps } from './types'
 import HeatmapStatsSwitch from '../../components/team/HeatmapStatsSwitch'
 import { rosterStatHeatEligible, rosterStatHeatStyle, type RosterStatColumnKey } from '../../utils/teamRosterStatMeta'
@@ -146,9 +146,9 @@ function DailyRoster(p: MobileTeamDetailProps) {
 
   const stepper = (
     <div className="mr-row">
-      <Button className="mr-icon-btn" aria-label="Previous day" disabled={atStart} onClick={() => p.onRosterDate(addDays(date, -1))}>
+      <PhoneButton className="mr-icon-btn" aria-label="Previous day" disabled={atStart} onClick={() => p.onRosterDate(addDays(date, -1))}>
         ‹
-      </Button>
+      </PhoneButton>
       <label className="mr-tm-day">
         <span className="mr-select-label">{atToday ? `Today · ${dayLabel(date)}` : dayLabel(date)}</span>
         <span className="mr-caret" aria-hidden="true">▾</span>
@@ -161,13 +161,13 @@ function DailyRoster(p: MobileTeamDetailProps) {
           onChange={(e) => e.target.value && p.onRosterDate(e.target.value)}
         />
       </label>
-      <Button className="mr-icon-btn" aria-label="Next day" disabled={atToday} onClick={() => p.onRosterDate(addDays(date, 1))}>
+      <PhoneButton className="mr-icon-btn" aria-label="Next day" disabled={atToday} onClick={() => p.onRosterDate(addDays(date, 1))}>
         ›
-      </Button>
+      </PhoneButton>
       {!atToday && (
-        <Button size="sm" onClick={() => p.onRosterDate(p.rosterDayLast)}>
+        <PhoneButton size="sm" onClick={() => p.onRosterDate(p.rosterDayLast)}>
           Today
-        </Button>
+        </PhoneButton>
       )}
     </div>
   )
@@ -275,7 +275,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
         </div>
       )}
       {note && <span className="mr-meta" data-testid="roster-day-note">{note}</span>}
-      <Card title="Moves" action={day.moves.length ? <span className="mr-meta">{day.moves.length} {day.is_today ? 'today' : 'this day'}</span> : undefined} data-testid="roster-day-moves">
+      <PhoneCard title="Moves" action={day.moves.length ? <span className="mr-meta">{day.moves.length} {day.is_today ? 'today' : 'this day'}</span> : undefined} data-testid="roster-day-moves">
         {day.moves.length === 0 ? (
           <span className="mr-meta">No adds or drops this day</span>
         ) : (
@@ -297,8 +297,8 @@ function DailyRoster(p: MobileTeamDetailProps) {
             })}
           </div>
         )}
-      </Card>
-      <Card
+      </PhoneCard>
+      <PhoneCard
         title="Roster"
         action={<span className="mr-meta">Starters ({startersDayLabel(day, noSpoilers)}) · {starterGames} {starterGames === 1 ? 'game' : 'games'}</span>}
         className="mr-tm-table"
@@ -345,7 +345,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
             </table>
           </div>
         )}
-      </Card>
+      </PhoneCard>
       <span className="mr-meta">
         {day.is_today
           ? 'STATUS: OUT/Q/D/P = out, questionable, doubtful, probable (NBA injury report) · pill tagged ESPN = ESPN status, when his team has no NBA report that day · “—” in OPP = no game. Tap an opponent for the matchup and projection.'
@@ -402,9 +402,9 @@ function StatsRoster(p: MobileTeamDetailProps) {
           onChange={(v) => p.onShowAverages(v === 'avg')}
         />
         {p.showSortReset && (
-          <Button size="sm" onClick={p.onResetSort}>
+          <PhoneButton size="sm" onClick={p.onResetSort}>
             Reset sort
-          </Button>
+          </PhoneButton>
         )}
       </div>
       <ChipRow label="Period">
@@ -432,7 +432,7 @@ function StatsRoster(p: MobileTeamDetailProps) {
         </div>
       )}
       {customOpen && (
-        <Card>
+        <PhoneCard>
           <DateRangePicker
             seasonStart={p.seasonStart}
             initialStart={p.customRange?.start ?? ''}
@@ -443,7 +443,7 @@ function StatsRoster(p: MobileTeamDetailProps) {
               setCustomOpen(false)
             }}
           />
-        </Card>
+        </PhoneCard>
       )}
       {p.timePeriod === 'custom' && p.customRange && (
         <div className="mr-tm-notice">
@@ -451,9 +451,9 @@ function StatsRoster(p: MobileTeamDetailProps) {
         </div>
       )}
       {!p.team.players ? (
-        <Card>
+        <PhoneCard>
           <span className="mr-meta">Roster data is currently unavailable. Team stats are from the last known snapshot.</span>
-        </Card>
+        </PhoneCard>
       ) : (
         <div className="mr-tm-table">
           <div className="mr-tw mr-noscroll" role="region" aria-label="Roster stats" tabIndex={0}>
@@ -466,7 +466,7 @@ function StatsRoster(p: MobileTeamDetailProps) {
                   <th scope="col" className="mr-c">
                     <label className="mr-th-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                       INCL
-                      <input type="checkbox" className="mr-tm-check" checked={p.allIncluded} onChange={p.onToggleAll} aria-label="Include all players" />
+                      <Checkbox className="mr-tm-check" checked={p.allIncluded} onChange={p.onToggleAll} aria-label="Include all players" />
                     </label>
                   </th>
                   <Th label="POS" sortKey="positions" className="mr-l" {...sortProps} />
@@ -487,8 +487,7 @@ function StatsRoster(p: MobileTeamDetailProps) {
                       </th>
                       <StatusCell injury={injuryBadgeFor(injuryBadges, pl.player_name)} />
                       <td className="mr-c">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           className="mr-tm-check"
                           checked={!noData && p.isIncluded(pl.player_name)}
                           disabled={noData}
@@ -564,7 +563,7 @@ function ScheduleRoster(p: MobileTeamDetailProps) {
           </Chip>
         ))}
       </ChipRow>
-      <Card title={`Who plays${p.whoPlaysHeading ? ` · ${p.whoPlaysHeading}` : ''}?`}>
+      <PhoneCard title={`Who plays${p.whoPlaysHeading ? ` · ${p.whoPlaysHeading}` : ''}?`}>
         {p.whoPlays.length === 0 ? (
           <span className="mr-meta">No games for your roster this day.</span>
         ) : (
@@ -585,11 +584,11 @@ function ScheduleRoster(p: MobileTeamDetailProps) {
             })}
           </ul>
         )}
-      </Card>
+      </PhoneCard>
       {!p.team.players ? (
-        <Card>
+        <PhoneCard>
           <span className="mr-meta">Roster data is currently unavailable.</span>
-        </Card>
+        </PhoneCard>
       ) : (
         <div className="mr-tm-table">
           <div className="mr-tw mr-noscroll" role="region" aria-label="Roster schedule" tabIndex={0}>

@@ -16,13 +16,13 @@ export default function MinigameAnswerReveal({
         <img
           src={player.photoUrl}
           alt=""
-          className="w-24 h-24 rounded-full object-cover object-top border-2 border-gray-200 dark:border-gray-600"
+          className="w-24 h-24 rounded-full object-cover object-top border-2 border-line"
         />
       ) : null}
-      <p className="text-sm text-gray-600 dark:text-gray-300">
-        {label}: <strong className="text-gray-900 dark:text-gray-100">{player.displayName}</strong>
+      <p className="text-sm text-ink-4">
+        {label}: <strong className="text-ink">{player.displayName}</strong>
       </p>
-      {detail ? <p className="text-xs text-gray-500 dark:text-gray-400">{detail}</p> : null}
+      {detail ? <p className="text-xs text-muted">{detail}</p> : null}
     </div>
   )
 }

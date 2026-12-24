@@ -1,4 +1,5 @@
 import { useParams } from 'react-router'
+import { Checkbox } from '../ui'
 import { useState, useMemo, useEffect } from 'react'
 import React from 'react'
 import { usePersistedState } from '../hooks/usePersistedState'
@@ -819,32 +820,31 @@ const TeamDetail = () => {
             />
           )
         ) : !team_detail.players ? (
-          <div className="py-12 text-center text-gray-400 text-sm dark:text-gray-500">
+          <div className="py-12 text-center text-faint text-sm">
             Roster data is currently unavailable. Team stats above are from the last known snapshot.
           </div>
         ) : (
         <>
         <div className="mr-tm-table-wrap">
-          <table className="min-w-full border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-gray-200 [&_td]:border-gray-200 dark:[&_th]:border-gray-700 dark:[&_td]:border-gray-700">
-            <thead className="sticky top-0 z-20 bg-gray-50 dark:bg-gray-900">
+          <table className="min-w-full border-separate border-spacing-0 [&_th]:border-b [&_td]:border-b [&_th]:border-line-card [&_td]:border-line-card">
+            <thead className="sticky top-0 z-20 bg-sunken">
               <tr>
                 {columns.map((column) => (
                   <th
                     key={column.key}
                     onClick={column.sortable !== false ? () => handleSort(column.key) : undefined}
-                    className={`px-4 py-3 text-${column.align} text-xs font-medium text-gray-500 uppercase tracking-wider dark:text-gray-400 ${
-                      column.sortable !== false ? 'cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800' : ''
+                    className={`px-4 py-3 text-${column.align} text-xs font-medium text-muted uppercase tracking-wider ${
+                      column.sortable !== false ? 'cursor-pointer hover:bg-sunken-2' : ''
                     } transition-colors duration-150 ${
-                      column.key === 'player_name' ? 'sticky left-0 z-10 border-r border-r-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900' : ''
+                      column.key === 'player_name' ? 'sticky left-0 z-10 border-r border-line-card bg-sunken' : ''
                     } ${
                       showSchedule && column.day?.date === scheduleSpotlightDate ? 'mr-tm-spot' : ''
                     }`}
                   >
                     {column.key === 'include' ? (
                       <div className="flex flex-col items-center justify-center gap-1">
-                        <span className="text-xs font-medium text-gray-500 uppercase">Include</span>
-                        <input
-                          type="checkbox"
+                        <span className="text-xs font-medium text-muted uppercase">Include</span>
+                        <Checkbox
                           checked={includedPlayers === null || includedPlayers.size === visiblePlayers.length}
                           onChange={toggleAllPlayers}
                           className="mr-tm-check"
@@ -854,7 +854,7 @@ const TeamDetail = () => {
                     ) : 'day' in column && column.day ? (
                       <button
                         type="button"
-                        className="flex w-full items-center justify-center rounded px-1 py-0.5 text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                        className="flex w-full items-center justify-center rounded px-1 py-0.5 text-muted transition-colors hover:bg-sunken-2"
                         onClick={() => setScheduleFocusDate(column.day!.date)}
                       >
                         <WeekDayHeading day={column.day} />
@@ -873,19 +873,18 @@ const TeamDetail = () => {
                 ))}
               </tr>
             </thead>
-            <tbody className="bg-white dark:bg-gray-800">
+            <tbody className="bg-surface">
               {sortedPlayers.map((player, idx) => {
                 const noData = player.has_data === false
                 return (
                   <React.Fragment key={idx}>
-                    <tr className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-400 dark:text-gray-500">
+                    <tr className="hover:bg-sunken">
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-faint">
                         <SlotPill slot={player.lineup_slot} />
                       </td>
                       {!showSchedule && (
                       <td className="px-4 py-3 whitespace-nowrap text-center">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={!noData && isPlayerIncluded(player.player_name)}
                           disabled={noData}
                           onChange={() => togglePlayerInclusion(player.player_name)}
@@ -894,19 +893,19 @@ const TeamDetail = () => {
                         />
                       </td>
                       )}
-                      <td className={`px-4 py-3 ${nameCellWrapClass(player.player_name)} text-sm font-medium text-gray-900 sticky left-0 z-10 border-r border-r-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100`}>
+                      <td className={`px-4 py-3 ${nameCellWrapClass(player.player_name)} text-sm font-medium text-ink sticky left-0 z-10 border-r border-line-card bg-surface`}>
                         <span className="inline-flex items-center gap-2">
                           <PlayerHeadshot playerId={player.player_id} />
                           <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />
                         </span>
                       </td>
                       {!showSchedule && (
-                        <td className="px-4 py-3 whitespace-nowrap text-sm align-top text-gray-600 dark:text-gray-300">
+                        <td className="px-4 py-3 whitespace-nowrap text-sm align-top text-ink-4">
                           <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} />
                         </td>
                       )}
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{player.positions.join(', ')}</td>
-                      <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{player.pro_team}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-muted">{player.positions.join(', ')}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-sm text-muted">{player.pro_team}</td>
                       {showSchedule ? (
                         <>
                           {weekDays.map(day => {
@@ -914,19 +913,19 @@ const TeamDetail = () => {
                             return (
                             <td
                               key={day.date}
-                              className={`px-4 py-3 whitespace-nowrap text-sm text-center text-gray-900 ${rosterScheduleCellClass(day.date === scheduleSpotlightDate, b2b)}`}
+                              className={`px-4 py-3 whitespace-nowrap text-sm text-center text-ink ${rosterScheduleCellClass(day.date === scheduleSpotlightDate, b2b)}`}
                             >
                               <WeekOpponent opponent={weekOpponent(opponents, player.pro_team, day.date)} />
                             </td>
                             )
                           })}
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-semibold text-gray-900">
+                          <td className="px-4 py-3 whitespace-nowrap text-sm text-center font-semibold text-ink">
                             {weekGameCount(opponents, player.pro_team, weekDays)}
                           </td>
                         </>
                       ) : noData ? (
                         <td
-                          className="px-4 py-3 text-center italic text-gray-400 dark:text-gray-500"
+                          className="px-4 py-3 text-center italic text-faint"
                           colSpan={statsNoDataColSpan}
                           title="Not available for a custom range — try Last 7/15/30/Season"
                         >
@@ -934,73 +933,73 @@ const TeamDetail = () => {
                         </td>
                       ) : (
                         <>
-                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-500 dark:text-gray-400 font-mono text-xs">
+                          <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-muted font-mono text-xs">
                             {player.player_id != null
                               ? rosterStatMeta.rankByPlayerId.get(player.player_id) ?? '—'
                               : '—'}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'usg_pct')}
                           >
                             {formatUsg(player)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'minutes')}
                           >
                             {formatStat(player.stats.minutes, player.stats.gp)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'fg_percentage')}
                           >
                             {formatStat(player.stats.fg_percentage, player.stats.gp, true)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'ft_percentage')}
                           >
                             {formatStat(player.stats.ft_percentage, player.stats.gp, true)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'three_pm')}
                           >
                             {formatStat(player.stats.three_pm, player.stats.gp)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'reb')}
                           >
                             {formatStat(player.stats.reb, player.stats.gp)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'ast')}
                           >
                             {formatStat(player.stats.ast, player.stats.gp)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'stl')}
                           >
                             {formatStat(player.stats.stl, player.stats.gp)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'blk')}
                           >
                             {formatStat(player.stats.blk, player.stats.gp)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'pts')}
                           >
                             {formatStat(player.stats.pts, player.stats.gp)}
                           </td>
                           <td
-                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-gray-900"
+                            className="px-4 py-3 whitespace-nowrap text-sm text-right text-ink"
                             style={rosterStatCellStyle(player, 'gp')}
                           >
                             {player.stats.gp}
@@ -1012,45 +1011,45 @@ const TeamDetail = () => {
                 )
               })}
               <tr className="mr-tm-avg">
-                <td className="px-4 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">-</td>
+                <td className="px-4 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
                 {!showSchedule && (
                   <td className="px-4 py-3 whitespace-nowrap text-center">
-                    <span className="text-blue-600 dark:text-blue-400">-</span>
+                    <span className="text-link">-</span>
                   </td>
                 )}
-                <td className="sticky left-0 z-10 border-r border-r-gray-200 px-4 py-3 text-sm font-bold whitespace-nowrap">
+                <td className="sticky left-0 z-10 border-r border-r-line-card px-4 py-3 text-sm font-bold whitespace-nowrap">
                   {showAverages ? 'Avg' : 'Total'} ({getTimePeriodLabel()})
                 </td>
                 {!showSchedule && (
-                  <td className="px-4 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">—</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-sm text-link-strong">—</td>
                 )}
-                <td className="px-4 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">
+                <td className="px-4 py-3 whitespace-nowrap text-sm text-link-strong">
                   {showStats
                     ? `${playersForAverage.length} players`
                     : `${includedPlayers === null ? visiblePlayers.length : includedPlayers.size} players`}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap text-sm text-blue-700 dark:text-blue-300">-</td>
+                <td className="px-4 py-3 whitespace-nowrap text-sm text-link-strong">-</td>
                 {showSchedule ? (
                   <>
                     {weekDays.map(day => (
                       <td key={day.date} className={`px-4 py-3 whitespace-nowrap text-sm ${day.date === scheduleSpotlightDate ? 'mr-tm-spot' : ''}`} />
                     ))}
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-blue-900" />
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-title-blue" />
                   </>
                 ) : (
                   <>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-700 dark:text-blue-300">—</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-700 dark:text-blue-300">—</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatStat(teamAverage.minutes, showAverages ? 1 : teamAverage.gp)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatNumber(teamAverage.fg_percentage * 100)}%</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatNumber(teamAverage.ft_percentage * 100)}%</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatStat(teamAverage.three_pm, showAverages ? 1 : teamAverage.gp)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatStat(teamAverage.reb, showAverages ? 1 : teamAverage.gp)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatStat(teamAverage.ast, showAverages ? 1 : teamAverage.gp)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatStat(teamAverage.stl, showAverages ? 1 : teamAverage.gp)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatStat(teamAverage.blk, showAverages ? 1 : teamAverage.gp)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{formatStat(teamAverage.pts, showAverages ? 1 : teamAverage.gp)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-blue-900">{teamAverage.gp}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-link-strong">—</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-link-strong">—</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{formatStat(teamAverage.minutes, showAverages ? 1 : teamAverage.gp)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{formatNumber(teamAverage.fg_percentage * 100)}%</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{formatNumber(teamAverage.ft_percentage * 100)}%</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{formatStat(teamAverage.three_pm, showAverages ? 1 : teamAverage.gp)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{formatStat(teamAverage.reb, showAverages ? 1 : teamAverage.gp)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{formatStat(teamAverage.ast, showAverages ? 1 : teamAverage.gp)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{formatStat(teamAverage.stl, showAverages ? 1 : teamAverage.gp)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{formatStat(teamAverage.blk, showAverages ? 1 : teamAverage.gp)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{formatStat(teamAverage.pts, showAverages ? 1 : teamAverage.gp)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-right text-title-blue">{teamAverage.gp}</td>
                   </>
                 )}
               </tr>

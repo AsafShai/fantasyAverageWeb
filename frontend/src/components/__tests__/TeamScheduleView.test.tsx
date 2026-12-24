@@ -90,8 +90,8 @@ describe('TeamScheduleView', () => {
     const rows = [...screen.getByRole('table').querySelectorAll('tr[data-row-index]')]
     // Today's line is the top edge of tonight's game, the first not yet played.
     expect(rows[2]).toContainElement(today)
-    expect(rows[2].className).toContain('border-t-blue-500')
-    expect(rows[1].className).not.toContain('border-t-blue-500')
+    expect(rows[2].className).toContain('border-t-focus')
+    expect(rows[1].className).not.toContain('border-t-focus')
     expect(await screen.findAllByRole('link', { name: /^Box score:/ })).toHaveLength(2)
     expect(screen.getByText('0 · B2B')).toBeInTheDocument()
   })

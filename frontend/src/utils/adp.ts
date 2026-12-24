@@ -207,12 +207,12 @@ export const LAST_YEAR_COLS: StatCol[] = [
 ]
 
 export function adpDeltaClass(adp: number | null | undefined, blend: number | null | undefined): string {
-  if (adp == null || blend == null) return 'text-gray-400'
+  if (adp == null || blend == null) return 'text-faint'
   const d = adp - blend
-  if (d <= -4) return 'text-emerald-600 dark:text-emerald-400 font-semibold'
+  if (d <= -4) return 'text-good font-semibold'
   if (d <= -1.5) return 'text-emerald-700 dark:text-emerald-300'
-  if (d >= 4) return 'text-rose-600 dark:text-rose-400 font-semibold'
-  if (d >= 1.5) return 'text-rose-700 dark:text-rose-300'
+  if (d >= 4) return 'text-bad font-semibold'
+  if (d >= 1.5) return 'text-bad-strong'
   return ''
 }
 
@@ -234,17 +234,17 @@ export function isReverseRound(roundIndex: number, threeRr = true): boolean {
 }
 
 export const DRAFT_TEAM_COLORS = [
-  'bg-red-100 dark:bg-red-950/70 border-red-300 dark:border-red-800',
-  'bg-orange-100 dark:bg-orange-950/70 border-orange-300 dark:border-orange-800',
-  'bg-amber-100 dark:bg-amber-950/70 border-amber-300 dark:border-amber-800',
-  'bg-yellow-100 dark:bg-yellow-950/70 border-yellow-300 dark:border-yellow-800',
+  'bg-chip-red border-red-300 dark:border-red-800',
+  'bg-chip-orange border-orange-300 dark:border-orange-800',
+  'bg-chip-amber border-amber-300 dark:border-amber-800',
+  'bg-chip-yellow border-yellow-300 dark:border-yellow-800',
   'bg-lime-100 dark:bg-lime-950/70 border-lime-300 dark:border-lime-800',
-  'bg-green-100 dark:bg-green-950/70 border-green-300 dark:border-green-800',
-  'bg-emerald-100 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-800',
+  'bg-chip-green border-green-300 dark:border-green-800',
+  'bg-chip-emerald border-emerald-300 dark:border-emerald-800',
   'bg-teal-100 dark:bg-teal-950/70 border-teal-300 dark:border-teal-800',
   'bg-cyan-100 dark:bg-cyan-950/70 border-cyan-300 dark:border-cyan-800',
   'bg-sky-100 dark:bg-sky-950/70 border-sky-300 dark:border-sky-800',
-  'bg-blue-100 dark:bg-blue-950/70 border-blue-300 dark:border-blue-800',
+  'bg-chip-blue border-blue-300 dark:border-blue-800',
   'bg-indigo-100 dark:bg-indigo-950/70 border-indigo-300 dark:border-indigo-800',
   'bg-violet-100 dark:bg-violet-950/70 border-violet-300 dark:border-violet-800',
   'bg-purple-100 dark:bg-purple-950/70 border-purple-300 dark:border-purple-800',

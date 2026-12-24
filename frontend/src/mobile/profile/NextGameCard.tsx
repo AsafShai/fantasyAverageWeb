@@ -4,7 +4,7 @@ import type { ProjectionStats } from '../../types/api'
 import { coherentInts } from '../../utils/coherentRound'
 import { fmtStat, formatGameDate, pctCell, relativeDay } from '../../utils/nextGameFormat'
 import { useSheetProjection } from '../player/useSheetProjection'
-import { Card, MinutesStepper } from '../ui'
+import { PhoneCard, MinutesStepper, Checkbox } from '../../ui'
 
 /**
  * Next-game projection on a phone: the desktop card's line (status dot,
@@ -20,9 +20,9 @@ export default function NextGameCard({ playerId, playerName }: { playerId: strin
 
   if (loading) {
     return (
-      <Card title="Next game" aria-label="Next game projection" fold={{ open, onToggle: toggle }}>
+      <PhoneCard title="Next game" aria-label="Next game projection" fold={{ open, onToggle: toggle }}>
         <div className="mr-pp-skel" aria-hidden="true" />
-      </Card>
+      </PhoneCard>
     )
   }
   if (!projection) return null
@@ -55,7 +55,7 @@ export default function NextGameCard({ playerId, playerName }: { playerId: strin
   ]
 
   return (
-    <Card title="Next game" aria-label="Next game projection" fold={{ open, onToggle: toggle }}>
+    <PhoneCard title="Next game" aria-label="Next game projection" fold={{ open, onToggle: toggle }}>
       <div className="mr-pp-row">
         <span className="mr-pp-proj-badge">Projected</span>
         <span className={`mr-pp-dot ${dot}`} title={data.reason || undefined} aria-label={data.reason || `Status ${data.status}`} role="img" />
@@ -66,7 +66,7 @@ export default function NextGameCard({ playerId, playerName }: { playerId: strin
       <div className="mr-pp-row">
         <MinutesStepper value={Math.round(minutes)} defaultValue={defaultMinutes} onChange={setMinutes} playerName={playerName} />
         <label className="mr-pp-check">
-          <input type="checkbox" checked={integerMode} onChange={(e) => setIntegerMode(e.target.checked)} />
+          <Checkbox checked={integerMode} onChange={(e) => setIntegerMode(e.target.checked)} />
           Integer projections
         </label>
       </div>
@@ -94,6 +94,6 @@ export default function NextGameCard({ playerId, playerName }: { playerId: strin
           </tbody>
         </table>
       </div>
-    </Card>
+    </PhoneCard>
   )
 }

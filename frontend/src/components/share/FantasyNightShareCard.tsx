@@ -1,8 +1,9 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import type { ShareCardTheme } from './ShareCard'
 import { chipName, formatNightZ, type NightPlayer, type NightTeam } from '../fantasyNight/fantasyNight'
 import { familyName, zChipStyle } from './recapStarters'
 // The base card rules first: the poster's own must come after to win.
+import { useRecapFonts } from './useRecapFonts'
 import './ShareCard.css'
 import './DailyRecapShareCard.css'
 import './FantasyNightShareCard.css'
@@ -167,14 +168,6 @@ export const FantasyNightShareCard = ({
  * failed: the poster then goes out in the system's condensed faces), so the
  * page can hold the image until the type is in. */
 export function FantasyNightPoster({ onFonts, ...props }: Omit<FantasyNightShareCardProps, 'fontCss'> & { onFonts: () => void }) {
-  const [fontCss, setFontCss] = useState<string | null>(null)
-  useEffect(() => {
-    let live = true
-    import('./recapFonts')
-      .then(fonts => { if (live) setFontCss(fonts.RECAP_FONT_CSS) })
-      .catch(() => undefined)
-      .finally(() => { if (live) onFonts() })
-    return () => { live = false }
-  }, [onFonts])
-  return <FantasyNightShareCard {...props} fontCss={fontCss ?? undefined} />
+  const { fontCss } = useRecapFonts(onFonts)
+  return <FantasyNightShareCard {...props} fontCss={fontCss} />
 }

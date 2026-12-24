@@ -26,6 +26,7 @@ import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRank
 import { FF_ROSTER_LAB } from '../../config/featureFlags';
 import { playerKey } from '../../components/rosterLab/rosterMath';
 import type { TradeEffectPreset } from '../../components/rosterLab/TradeImpact';
+import { Heading } from '../../ui'
 
 const PERIOD_LABELS: Record<Exclude<TimePeriod, 'custom'>, string> = {
   season: 'Season',
@@ -246,12 +247,25 @@ export const Trade: React.FC = () => {
       <Link
         to="/trade-effect"
         state={{ tradeEffect: effectPreset }}
-        className="inline-flex items-center gap-2 rounded-lg border border-blue-300 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-500 dark:bg-blue-900/30 dark:text-blue-200 dark:hover:bg-blue-900/50"
+        className="inline-flex items-center gap-2 rounded-lg border border-line-blue-strong bg-tint-blue px-4 py-2 text-sm font-semibold text-link-strong hover:bg-chip-blue"
       >
         ⚖️ See what this trade does to {teamA.team_name}'s roster →
       </Link>
     </div>
   );
+
+  const rerouteDialog = reroute && (
+  <SendToDialog
+    playerName={reroute.player.player_name}
+    teams={sendToFor(reroute.fromTeamId)}
+    currentTeamId={destinationTeamId(sidesInDeal, destinations, reroute.fromTeamId, reroute.player)}
+    onChoose={(teamId) => {
+      setDestination(reroute.fromTeamId, reroute.player, teamId)
+      setReroute(null)
+    }}
+    onCancel={() => setReroute(null)}
+  />
+  )
 
   if (mobile) {
     return (
@@ -318,18 +332,7 @@ export const Trade: React.FC = () => {
         extraSides={extraTeams.map(team => ({ team, players: extraPlayers[team.team_id] ?? [] }))}
         destinations={destinations}
       />
-      {reroute && (
-        <SendToDialog
-          playerName={reroute.player.player_name}
-          teams={sendToFor(reroute.fromTeamId)}
-          currentTeamId={destinationTeamId(sidesInDeal, destinations, reroute.fromTeamId, reroute.player)}
-          onChoose={(teamId) => {
-            setDestination(reroute.fromTeamId, reroute.player, teamId)
-            setReroute(null)
-          }}
-          onCancel={() => setReroute(null)}
-        />
-      )}
+      {rerouteDialog}
     </>
     );
   }
@@ -338,10 +341,10 @@ export const Trade: React.FC = () => {
     <div className="max-w-none mx-auto px-4 py-3">
       {/* Header */}
       <div className="text-center mb-4">
-        <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+        <Heading as="h1" size="page" brand className="mb-2">
           🔄 Trade Analyzer
-        </h1>
-        <p className="text-sm text-gray-600 max-w-2xl mx-auto">
+        </Heading>
+        <p className="text-sm text-ink-4 max-w-2xl mx-auto">
           {tradeMode === 'team'
             ? 'Select players from two teams to analyze potential trades with comprehensive statistical breakdowns'
             : 'Compare your team players against free agents and waivers to find the best pickups'}
@@ -443,7 +446,7 @@ export const Trade: React.FC = () => {
 
       {/* The period sits with the results it changes, so trying another one needs no scroll back to the top. */}
       <section className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="Stats period">
-        <h2 className="text-sm font-semibold text-gray-800 dark:text-gray-100">Stats period</h2>
+        <Heading size="small" className="font-semibold text-ink-2">Stats period</Heading>
         <TimePeriodSelector value={timePeriod} onChange={setTimePeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
       </section>
 
@@ -470,18 +473,7 @@ export const Trade: React.FC = () => {
         extraSides={extraTeams.map(team => ({ team, players: extraPlayers[team.team_id] ?? [] }))}
         destinations={destinations}
       />
-      {reroute && (
-        <SendToDialog
-          playerName={reroute.player.player_name}
-          teams={sendToFor(reroute.fromTeamId)}
-          currentTeamId={destinationTeamId(sidesInDeal, destinations, reroute.fromTeamId, reroute.player)}
-          onChoose={(teamId) => {
-            setDestination(reroute.fromTeamId, reroute.player, teamId)
-            setReroute(null)
-          }}
-          onCancel={() => setReroute(null)}
-        />
-      )}
+      {rerouteDialog}
     </div>
   );
 };

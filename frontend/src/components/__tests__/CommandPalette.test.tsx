@@ -130,7 +130,7 @@ describe('CommandPalette injury badges', () => {
     const kuzma = (await within(dialog).findByText('Kyle', { exact: false })).closest('div.flex')!
     const badge = await within(kuzma as HTMLElement).findByText('Probable')
     // Injuries page colors: Probable is blue.
-    expect(badge).toHaveClass('bg-blue-100', 'text-blue-800')
+    expect(badge).toHaveClass('bg-chip-blue', 'text-on-chip-blue')
     expect(within(dialog).queryByText('OUT')).toBeNull()
   })
 })

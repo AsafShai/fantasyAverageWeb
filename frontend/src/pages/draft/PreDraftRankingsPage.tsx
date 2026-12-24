@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   DndContext,
@@ -61,6 +61,8 @@ import {
   type DraftRankingsState,
 } from '../../utils/draftRankings'
 import type { AdpMetric, AdpPlayer, LastYearStats, ProviderMeta } from '../../types/api'
+import { Button, Heading, Card, TextInput, Select, Toggle, Dialog, MenuItem, useClickAway, Checkbox } from '../../ui'
+import FooterStat from '../../components/draft/FooterStat'
 
 const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const
 type StatsFrom = 'actual' | 'projection'
@@ -68,14 +70,14 @@ type StatsFrom = 'actual' | 'projection'
 const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 
 function DeltaBadge({ rank, compareRank }: { rank: number; compareRank: number | null }) {
-  if (compareRank == null) return <span className="text-gray-400">—</span>
+  if (compareRank == null) return <span className="text-faint">—</span>
   const delta = rank - compareRank
   const cls =
     delta < 0
-      ? 'text-emerald-600 dark:text-emerald-400'
+      ? 'text-good'
       : delta > 0
-        ? 'text-rose-600 dark:text-rose-400'
-        : 'text-gray-400'
+        ? 'text-bad'
+        : 'text-faint'
   return <span className={`tabular-nums font-medium ${cls}`}>{delta > 0 ? `+${delta}` : delta}</span>
 }
 
@@ -83,25 +85,10 @@ function LastYearCells({ stats }: { stats?: LastYearStats | null }) {
   return (
     <div className="hidden lg:flex items-center shrink-0">
       {LAST_YEAR_COLS.map((col) => (
-        <div key={col.key} className="w-11 text-right tabular-nums text-xs text-gray-600 dark:text-gray-300">
+        <div key={col.key} className="w-11 text-right tabular-nums text-xs text-ink-4">
           {stats ? formatLastYearStat(stats[col.key], col.pct, col.whole) : '—'}
         </div>
       ))}
-    </div>
-  )
-}
-
-function FooterStat({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
-  return (
-    <div className="min-w-0 text-center">
-      <div className="text-[10px] uppercase tracking-wide text-gray-400 leading-none">{label}</div>
-      <div className="mt-0.5 tabular-nums text-xs text-gray-700 dark:text-gray-200 leading-tight">{children}</div>
     </div>
   )
 }
@@ -122,7 +109,7 @@ const RankRowFooter = memo(function RankRowFooter({
   const other: AdpMetric = metric === 'adp' ? 'rank' : 'adp'
   return (
     <div className="lg:hidden mt-2 w-full space-y-1.5">
-      <div className="grid grid-cols-4 gap-x-1 gap-y-1.5 rounded-md bg-blue-50 dark:bg-blue-950/50 ring-1 ring-inset ring-blue-200/80 dark:ring-blue-800 py-1.5 px-0.5">
+      <div className="grid grid-cols-4 gap-x-1 gap-y-1.5 rounded-md bg-tint-blue ring-1 ring-inset ring-line-blue py-1.5 px-0.5">
         <FooterStat label="Blend #">{blendRankValue(player, metric) ?? '—'}</FooterStat>
         <FooterStat label={BLEND_LABEL[metric]}>{formatAdp(blendValue(player, metric))}</FooterStat>
         <FooterStat label="Δ Blend">
@@ -131,7 +118,7 @@ const RankRowFooter = memo(function RankRowFooter({
         <FooterStat label={`Δ ${BLEND_LABEL[other]}`}>
           <DeltaBadge rank={rank} compareRank={blendRankValue(player, other)} />
           {blendRankValue(player, other) != null ? (
-            <span className="ml-1 text-[10px] text-gray-400">#{blendRankValue(player, other)}</span>
+            <span className="ml-1 text-3xs text-faint">#{blendRankValue(player, other)}</span>
           ) : null}
         </FooterStat>
         <FooterStat label="Δ Last">
@@ -166,7 +153,7 @@ const RankRowBody = memo(function RankRowBody({
   return (
     <div className="min-w-0 flex-1">
       <div className="flex items-center gap-2 sm:gap-3">
-        <div className="w-6 lg:w-10 shrink-0 text-right tabular-nums text-sm font-semibold text-gray-700 dark:text-gray-200">
+        <div className="w-6 lg:w-10 shrink-0 text-right tabular-nums text-sm font-semibold text-ink-3">
           {rank}
         </div>
         <div className="min-w-0 flex-1">
@@ -182,12 +169,12 @@ const RankRowBody = memo(function RankRowBody({
         </div>
         <LastYearCells stats={stats} />
         <div
-          className="hidden lg:block w-24 shrink-0 text-right text-sm tabular-nums text-gray-500"
+          className="hidden lg:block w-24 shrink-0 text-right text-sm tabular-nums text-muted"
           title={`Pick order if the board were sorted by ${BLEND_LABEL[metric]}`}
         >
           {blendRankValue(player, metric) ?? '—'}
         </div>
-        <div className="hidden lg:block w-16 shrink-0 text-right text-sm tabular-nums text-gray-500">
+        <div className="hidden lg:block w-16 shrink-0 text-right text-sm tabular-nums text-muted">
           {formatAdp(blendValue(player, metric))}
         </div>
         <div className="hidden lg:block w-14 shrink-0 text-right text-sm">
@@ -198,7 +185,7 @@ const RankRowBody = memo(function RankRowBody({
           {/* The baseline this delta is measured against belongs on screen: it is the other
               metric's ordinal, and no other column on this view shows it. */}
           {blendRankValue(player, other) != null ? (
-            <div className="text-[10px] text-gray-400 font-normal leading-none">
+            <div className="text-3xs text-faint font-normal leading-none">
               #{blendRankValue(player, other)}
             </div>
           ) : null}
@@ -242,16 +229,17 @@ const SortableRankRow = memo(function SortableRankRow({
       ref={setNodeRef}
       style={style}
       onClick={() => onSelect(player.id)}
-      className={`flex flex-col gap-0 px-3 py-2.5 sm:py-2 border-b border-gray-100 dark:border-gray-800 select-none ${
+      className={`flex flex-col gap-0 px-3 py-2.5 sm:py-2 border-b border-line-soft select-none ${
         isDragging ? 'opacity-30' : ''
       } ${
-        selected ? 'bg-blue-50 dark:bg-blue-900/30' : 'bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800/70'
+        selected ? 'bg-tint-blue' : 'bg-surface hover:bg-sunken'
       }`}
     >
       <div className="flex items-center gap-1.5 sm:gap-3">
-        <button
-          type="button"
-          className="shrink-0 w-7 h-10 lg:w-8 lg:h-10 flex items-center justify-center rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-grab active:cursor-grabbing touch-none touch-manipulation"
+        <Button
+          variant="ghost"
+          size="bare"
+          className="text-faint shrink-0 w-7 h-10 lg:w-8 lg:h-10 flex items-center justify-center hover:text-ink-3 cursor-grab touch-none touch-manipulation"
           aria-label={`Drag ${player.name} to reorder`}
           title="Drag to reorder"
           onClick={(e) => e.stopPropagation()}
@@ -266,19 +254,19 @@ const SortableRankRow = memo(function SortableRankRow({
             <circle cx="5" cy="13" r="1.4" />
             <circle cx="11" cy="13" r="1.4" />
           </svg>
-        </button>
+        </Button>
         <RankRowBody player={player} rank={rank} lastRank={lastRank} stats={stats} metric={metric} />
-        <button
-          type="button"
+        <Button
+          size="xs"
           onClick={(e) => {
             e.stopPropagation()
             onMoveTo(player.id)
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="hidden sm:inline-flex shrink-0 w-[4.5rem] px-2 py-1 rounded-md text-xs font-semibold border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
+          className="text-ink-4 rounded-md hidden sm:inline-flex shrink-0 w-[4.5rem]"
         >
           Move to
-        </button>
+        </Button>
       </div>
       <RankRowFooter player={player} rank={rank} lastRank={lastRank} stats={stats} metric={metric} />
     </div>
@@ -366,16 +354,8 @@ export default function PreDraftRankingsPage() {
     }
   }, [])
 
-  useEffect(() => {
-    if (!resetOpen && !moreOpen) return
-    const onPointer = (e: MouseEvent) => {
-      const target = e.target as Node
-      if (resetMenuRef.current && !resetMenuRef.current.contains(target)) setResetOpen(false)
-      if (moreMenuRef.current && !moreMenuRef.current.contains(target)) setMoreOpen(false)
-    }
-    document.addEventListener('mousedown', onPointer)
-    return () => document.removeEventListener('mousedown', onPointer)
-  }, [resetOpen, moreOpen])
+  useClickAway(resetMenuRef, () => setResetOpen(false), { open: resetOpen })
+  useClickAway(moreMenuRef, () => setMoreOpen(false), { open: moreOpen })
 
   const commit = useCallback(
     (next: DraftRankingsState) => {
@@ -698,20 +678,6 @@ export default function PreDraftRankingsPage() {
     reader.readAsText(file)
   }
 
-  useEffect(() => {
-    if (!pendingImport) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPendingImport(null)
-    }
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = prev
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [pendingImport])
-
   const confirmPendingImport = () => {
     if (!pendingImport) return
     commit({ ...board, order: pendingImport.order })
@@ -728,8 +694,6 @@ export default function PreDraftRankingsPage() {
     listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const btnGhost =
-    'px-3 py-1.5 text-xs rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
 
   if (isLoading) return <LoadingSpinner />
   if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load ADP')} />
@@ -747,51 +711,46 @@ export default function PreDraftRankingsPage() {
     setWorking(next)
   }
 
-  const menuItem =
-    'w-full text-left px-3 py-2.5 sm:py-2 text-sm sm:text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed'
-  const saveClass = dirty
-    ? 'btn-primary text-xs py-2 sm:py-1.5 px-3 ring-2 ring-blue-300 dark:ring-blue-500 shadow-md'
-    : 'px-3 py-2 sm:py-1.5 text-xs rounded-md border border-gray-300 dark:border-gray-600 text-gray-400 cursor-not-allowed'
 
   return (
     <div className={`max-w-screen-2xl mx-auto px-4 sm:px-6 ${dirty ? 'pb-24 lg:pb-0' : ''}`}>
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-3 mb-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">Pre-Draft Rankings</h1>
-          <p className="hidden sm:block text-sm text-gray-500 dark:text-gray-400 mt-1">
+          <Heading as="h1" size="page" className="text-ink-2">Pre-Draft Rankings</Heading>
+          <p className="hidden sm:block text-sm text-muted mt-1">
             Drag the handle to reorder. Board is ordered from {BLEND_LABEL[source]} — switching that re-sorts
             every player. Edits stay on this page until you save.
           </p>
-          <p className="sm:hidden text-sm text-gray-500 dark:text-gray-400 mt-1">
+          <p className="sm:hidden text-sm text-muted mt-1">
             Drag to reorder. Tap a player for stats and actions.
           </p>
           {dirty ? (
-            <p className="text-xs font-medium text-amber-700 dark:text-amber-300 mt-1">Unsaved changes</p>
+            <p className="text-xs font-medium text-warning-strong mt-1">Unsaved changes</p>
           ) : null}
         </div>
         <div className="flex flex-col items-start sm:items-end gap-1">
-          <Link to="/draft/rankings-adp" className="text-sm text-blue-700 dark:text-blue-300 hover:underline whitespace-nowrap">
+          <Link to="/draft/rankings-adp" className="text-sm text-link-strong hover:underline whitespace-nowrap">
             Rankings &amp; ADP
           </Link>
-          <Link to="/draft/board" className="text-sm text-blue-700 dark:text-blue-300 hover:underline whitespace-nowrap">
+          <Link to="/draft/board" className="text-sm text-link-strong hover:underline whitespace-nowrap">
             Open draft board
           </Link>
         </div>
       </div>
 
-      <div className="card p-3 sm:p-4 mb-4 space-y-3">
+      <Card look="raised" className="p-3 sm:p-4 mb-4 space-y-3">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
-          <input
+          <TextInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search player…"
-            className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 sm:py-1.5 text-base sm:text-sm w-full sm:w-48"
+            className="px-3 py-2 text-base sm:py-1.5 sm:text-sm w-full sm:w-48"
           />
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
               value={teamFilter}
               onChange={(e) => setTeamFilter(e.target.value)}
-              className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-2 sm:py-1.5 text-base sm:text-sm"
+              className="py-2 text-base sm:py-1.5 sm:text-sm"
             >
               <option value="">All teams</option>
               {teams.map((t) => (
@@ -799,90 +758,83 @@ export default function PreDraftRankingsPage() {
                   {t}
                 </option>
               ))}
-            </select>
+            </Select>
             {POSITIONS.map((pos) => (
-              <button
+              <Toggle
+                on={posFilter.includes(pos)}
+                look="outline"
                 key={pos}
-                type="button"
                 onClick={() => setPosFilter((prev) => (prev.includes(pos) ? prev.filter((p) => p !== pos) : [...prev, pos]))}
-                className={`min-w-[2.5rem] px-2 py-1.5 sm:py-1 rounded text-xs font-semibold border ${
-                  posFilter.includes(pos)
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
-                }`}
+                className="py-1.5 min-w-[2.5rem] sm:py-1"
               >
                 {pos}
-              </button>
+              </Toggle>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Show stats from</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Show stats from</span>
             {([
               ['actual', actualSeasonShort],
               ['projection', `${projectionSeasonShort} proj`],
             ] as const).map(([mode, label]) => (
-              <button
+              <Toggle
+                on={resolvedStatsFrom === mode}
+                look="outline"
                 key={mode}
-                type="button"
                 onClick={() => setStatsFrom(mode)}
-                className={`px-2 py-1.5 sm:py-1 rounded text-xs font-semibold border ${
-                  resolvedStatsFrom === mode
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
-                }`}
+                className="py-1.5 sm:py-1"
               >
                 {label}
-              </button>
+              </Toggle>
             ))}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Blend sites</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Blend sites</span>
           {available.map((site) => (
             <label key={site} className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={sites.includes(site)}
                 onChange={() => toggleSite(site)}
-                className="rounded border-gray-300"
               />
               {SITE_LABEL[site]}
             </label>
           ))}
-          <span className="hidden lg:inline text-xs text-gray-400">Shared with the ADP / Rankings page</span>
+          <span className="hidden lg:inline text-xs text-faint">Shared with the ADP / Rankings page</span>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
             <span
-              className="text-xs font-semibold uppercase tracking-wide text-gray-500"
+              className="text-xs font-semibold uppercase tracking-wide text-muted"
               title="Re-sorts your whole board into this blend's order. Undoable, and stays unsaved until you press Save."
             >
               Order by
             </span>
             {(['adp', 'rank'] as AdpMetric[]).map((key) => (
-              <button
+              <Toggle
+                on={source === key}
+                look="outline"
                 key={key}
-                type="button"
                 onClick={() => setSource(key)}
-                className={`px-2 py-1.5 sm:py-1 rounded text-xs font-semibold border ${
-                  source === key
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300'
-                }`}
+                className="py-1.5 sm:py-1"
               >
                 {BLEND_LABEL[key]}
-              </button>
+              </Toggle>
             ))}
           </div>
         </div>
         <BlendWeightsPanel sites={sites} weights={weights} />
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={saveRankings} disabled={!dirty} className={saveClass}>
+          <Button
+            variant={dirty ? 'primary' : 'outline'}
+            onClick={saveRankings}
+            disabled={!dirty}
+            className={`py-2 sm:py-1.5 text-xs ${dirty ? 'font-medium ring-2 ring-glow shadow-md' : 'text-faint disabled:opacity-100'}`}
+          >
             Save rankings
-          </button>
+          </Button>
           <div className="hidden sm:flex flex-wrap items-center gap-2">
             <div ref={resetMenuRef} className="relative">
-              <button
-                type="button"
-                className={btnGhost}
+              <Button
+                className="text-xs"
                 onClick={() => {
                   setMoreOpen(false)
                   setResetOpen((o) => !o)
@@ -891,46 +843,44 @@ export default function PreDraftRankingsPage() {
                 aria-haspopup="menu"
               >
                 Reset ▾
-              </button>
+              </Button>
               {resetOpen && (
                 <div
                   role="menu"
-                  className="absolute left-0 mt-1 z-20 min-w-[13rem] rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg py-1"
+                  className="absolute left-0 mt-1 z-20 min-w-[13rem] rounded-md border border-line bg-surface shadow-lg py-1"
                 >
-                  <button type="button" role="menuitem" disabled={!dirty} onClick={restoreSaved} className={menuItem}>
+                  <MenuItem role="menuitem" disabled={!dirty} onClick={restoreSaved} className="py-2.5 text-ink-3 sm:py-2 sm:text-xs">
                     Restore saved board
-                  </button>
-                  <button type="button" role="menuitem" onClick={resetToBlend} className={menuItem}>
+                  </MenuItem>
+                  <MenuItem role="menuitem" onClick={resetToBlend} className="py-2.5 text-ink-3 sm:py-2 sm:text-xs">
                     {`Reset to ${BLEND_LABEL[source]} order`}
-                  </button>
+                  </MenuItem>
                 </div>
               )}
             </div>
-            <button type="button" className={btnGhost} onClick={undo}>
+            <Button className="text-xs" onClick={undo}>
               Undo
-            </button>
-            <button type="button" className={btnGhost} onClick={redo}>
+            </Button>
+            <Button className="text-xs" onClick={redo}>
               Redo
-            </button>
-            <button type="button" className={btnGhost} onClick={exportCsv}>
+            </Button>
+            <Button className="text-xs" onClick={exportCsv}>
               Export CSV
-            </button>
-            <button type="button" className={btnGhost} onClick={() => fileRef.current?.click()}>
+            </Button>
+            <Button className="text-xs" onClick={() => fileRef.current?.click()}>
               Import CSV
-            </button>
-            <button
-              type="button"
-              className={`${btnGhost} hidden lg:inline-flex`}
+            </Button>
+            <Button
+              className="text-xs hidden lg:inline-flex"
               onClick={() => void applyOnEspn()}
               title={espnHelper ? 'Helper connected' : 'Requires the Chrome helper'}
             >
               Apply on ESPN
-            </button>
+            </Button>
           </div>
           <div ref={moreMenuRef} className="relative sm:hidden ml-auto">
-            <button
-              type="button"
-              className={btnGhost}
+            <Button
+              className="text-xs"
               onClick={() => {
                 setResetOpen(false)
                 setMoreOpen((o) => !o)
@@ -939,79 +889,73 @@ export default function PreDraftRankingsPage() {
               aria-haspopup="menu"
             >
               More
-            </button>
+            </Button>
             {moreOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-1 z-20 min-w-[13rem] rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg py-1"
+                className="absolute right-0 mt-1 z-20 min-w-[13rem] rounded-md border border-line bg-surface shadow-lg py-1"
               >
-                <button
-                  type="button"
+                <MenuItem
                   role="menuitem"
                   disabled={!dirty}
                   onClick={() => {
                     restoreSaved()
                     setMoreOpen(false)
                   }}
-                  className={menuItem}
+                  className="py-2.5 text-ink-3 sm:py-2 sm:text-xs"
                 >
                   Restore saved board
-                </button>
-                <button
-                  type="button"
+                </MenuItem>
+                <MenuItem
                   role="menuitem"
                   onClick={() => {
                     resetToBlend()
                     setMoreOpen(false)
                   }}
-                  className={menuItem}
+                  className="py-2.5 text-ink-3 sm:py-2 sm:text-xs"
                 >
                   {`Reset to ${BLEND_LABEL[source]} order`}
-                </button>
-                <button
-                  type="button"
+                </MenuItem>
+                <MenuItem
                   role="menuitem"
                   onClick={() => {
                     undo()
                     setMoreOpen(false)
                   }}
-                  className={menuItem}
+                  className="py-2.5 text-ink-3 sm:py-2 sm:text-xs"
                 >
                   Undo
-                </button>
-                <button
-                  type="button"
+                </MenuItem>
+                <MenuItem
                   role="menuitem"
                   onClick={() => {
                     redo()
                     setMoreOpen(false)
                   }}
-                  className={menuItem}
+                  className="py-2.5 text-ink-3 sm:py-2 sm:text-xs"
                 >
                   Redo
-                </button>
-                <button
-                  type="button"
+                </MenuItem>
+                <MenuItem
                   role="menuitem"
                   onClick={() => {
                     exportCsv()
                     setMoreOpen(false)
                   }}
-                  className={menuItem}
+                  className="py-2.5 text-ink-3 sm:py-2 sm:text-xs"
                 >
                   Export CSV
-                </button>
-                <button
-                  type="button"
+                </MenuItem>
+                <MenuItem
                   role="menuitem"
                   onClick={() => {
                     fileRef.current?.click()
                     setMoreOpen(false)
                   }}
-                  className={menuItem}
+                  className="py-2.5 text-ink-3 sm:py-2 sm:text-xs"
                 >
                   Import CSV
-                </button>
+                </MenuItem>
               </div>
             )}
           </div>
@@ -1028,42 +972,42 @@ export default function PreDraftRankingsPage() {
           />
         </div>
         {selectedPlayer ? (
-          <div className="hidden lg:flex flex-wrap items-center gap-2 pt-1 border-t border-gray-100 dark:border-gray-800">
-            <span className="text-xs text-gray-500">Selected</span>
-            <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{selectedPlayer.name}</span>
-            <span className="text-xs text-gray-400">#{selectedRank > 0 ? selectedRank : '—'}</span>
-            <button type="button" className={btnGhost} onClick={() => moveSelected(-1)} aria-label="Move up">
+          <div className="hidden lg:flex flex-wrap items-center gap-2 pt-1 border-t border-line-soft">
+            <span className="text-xs text-muted">Selected</span>
+            <span className="text-sm font-medium text-ink-2">{selectedPlayer.name}</span>
+            <span className="text-xs text-faint">#{selectedRank > 0 ? selectedRank : '—'}</span>
+            <Button className="text-xs" onClick={() => moveSelected(-1)} aria-label="Move up">
               ↑ Up
-            </button>
-            <button type="button" className={btnGhost} onClick={() => moveSelected(1)} aria-label="Move down">
+            </Button>
+            <Button className="text-xs" onClick={() => moveSelected(1)} aria-label="Move down">
               ↓ Down
-            </button>
-            <button type="button" className={btnGhost} onClick={() => setMovePlayerId(selectedPlayer.id)}>
+            </Button>
+            <Button className="text-xs" onClick={() => setMovePlayerId(selectedPlayer.id)}>
               Move to…
-            </button>
+            </Button>
           </div>
         ) : (
-          <p className="hidden lg:block text-xs text-gray-400">Click a player to select, then use ↑/↓ or drag the handle.</p>
+          <p className="hidden lg:block text-xs text-faint">Click a player to select, then use ↑/↓ or drag the handle.</p>
         )}
         {espnMsg ? (
-          <p className="text-sm text-gray-600 dark:text-gray-300">{espnMsg}</p>
+          <p className="text-sm text-ink-4">{espnMsg}</p>
         ) : null}
         {importMsg ? (
           <p
             className={`text-sm ${
               importMsg.startsWith('Imported ')
-                ? 'text-gray-600 dark:text-gray-300'
-                : 'text-rose-600 dark:text-rose-400'
+                ? 'text-ink-4'
+                : 'text-bad'
             }`}
           >
             {importMsg}
           </p>
         ) : null}
-      </div>
+      </Card>
 
       {/* overflow-x-clip, not hidden: hidden would make the card a scroll
           container and pin the sticky column header to it instead of the page. */}
-      <div ref={listRef} className="card overflow-x-clip">
+      <Card look="raised" ref={listRef} className="overflow-x-clip">
         {/* Changing page scrolls the list top into view, so the pager has to exist up here
             too -- otherwise every click leaves the controls off-screen below the fold. */}
         {visible.length > 0 ? (
@@ -1076,15 +1020,15 @@ export default function PreDraftRankingsPage() {
             to={to}
             onPage={goToPage}
             onPageSize={setPageSize}
-            className="border-b border-gray-200 dark:border-gray-700"
+            className="border-b border-line"
           />
         ) : null}
-        <div className="lg:hidden sticky top-14 z-20 flex items-center gap-1.5 px-3 py-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+        <div className="lg:hidden sticky top-14 z-20 flex items-center gap-1.5 px-3 py-2 bg-sunken border-b border-line text-2xs font-medium uppercase tracking-wider text-muted">
           <div className="w-7 shrink-0" />
           <div className="w-6 shrink-0 text-right">Rank</div>
           <div className="min-w-0 flex-1">Player</div>
         </div>
-        <div className="hidden lg:flex sticky top-14 z-20 items-center gap-3 px-3 py-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 text-[11px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+        <div className="hidden lg:flex sticky top-14 z-20 items-center gap-3 px-3 py-2 bg-sunken border-b border-line text-2xs font-medium uppercase tracking-wider text-muted">
           <div className="w-8 shrink-0" />
           <div className="w-10 shrink-0 text-right">Rank</div>
           <div className="min-w-0 flex-1">Player</div>
@@ -1150,9 +1094,9 @@ export default function PreDraftRankingsPage() {
           </SortableContext>
           <DragOverlay dropAnimation={{ duration: 180, easing: 'ease-out' }}>
             {activePlayer ? (
-              <div className="flex flex-col px-3 py-2 rounded-lg border border-blue-300 dark:border-blue-600 bg-white dark:bg-gray-900 shadow-xl w-[calc(100vw-1.5rem)] max-w-lg">
+              <div className="flex flex-col px-3 py-2 rounded-lg border border-line-blue-strong bg-surface shadow-xl w-[calc(100vw-1.5rem)] max-w-lg">
                 <div className="flex items-start lg:items-center gap-3">
-                  <div className="w-8 shrink-0 flex items-center justify-center text-gray-400">
+                  <div className="w-8 shrink-0 flex items-center justify-center text-faint">
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                       <circle cx="5" cy="3" r="1.4" />
                       <circle cx="11" cy="3" r="1.4" />
@@ -1182,7 +1126,7 @@ export default function PreDraftRankingsPage() {
           </DragOverlay>
         </DndContext>
         {visible.length === 0 ? (
-          <p className="text-center text-sm text-gray-500 py-8">No players match these filters.</p>
+          <p className="text-center text-sm text-muted py-8">No players match these filters.</p>
         ) : (
           <PaginationBar
             page={safePage}
@@ -1193,10 +1137,10 @@ export default function PreDraftRankingsPage() {
             to={to}
             onPage={goToPage}
             onPageSize={setPageSize}
-            className="border-t border-gray-200 dark:border-gray-700"
+            className="border-t border-line"
           />
         )}
-      </div>
+      </Card>
       {isBelowLg && selectedPlayer && !movePlayer && !activeId ? (
         <PlayerDetailSheet
           player={selectedPlayer}
@@ -1231,47 +1175,35 @@ export default function PreDraftRankingsPage() {
         <EspnHelperInstallDialog onClose={() => setEspnHelpOpen(false)} onRetry={() => void applyOnEspn()} />
       ) : null}
       {pendingImport ? (
-        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 px-0 sm:px-4" onClick={() => setPendingImport(null)}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="import-confirm-title"
-            className="w-full sm:max-w-md rounded-t-2xl sm:rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 id="import-confirm-title" className="text-lg font-bold text-gray-900 dark:text-gray-100">
-              Replace current order?
-            </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
-              This will replace your current order with {pendingImport.matched} players from this CSV. The change
-              stays unsaved until you click Save.
+        <Dialog onClose={() => setPendingImport(null)} labelledBy="import-confirm-title" layerClassName="z-[60]">
+          <Heading size="card" id="import-confirm-title">
+            Replace current order?
+          </Heading>
+          <p className="text-sm text-muted mt-2">
+            This will replace your current order with {pendingImport.matched} players from this CSV. The change
+            stays unsaved until you click Save.
+          </p>
+          {pendingImport.unknown.length ? (
+            <p className="text-sm text-warning-strong mt-2">
+              {pendingImport.unknown.length} id{pendingImport.unknown.length === 1 ? '' : 's'} in the file are not on
+              the current board and will be skipped.
             </p>
-            {pendingImport.unknown.length ? (
-              <p className="text-sm text-amber-700 dark:text-amber-300 mt-2">
-                {pendingImport.unknown.length} id{pendingImport.unknown.length === 1 ? '' : 's'} in the file are not on
-                the current board and will be skipped.
-              </p>
-            ) : null}
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingImport(null)}
-                className="flex-1 sm:flex-none px-3 py-2.5 sm:py-1.5 text-sm rounded-md border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200"
-              >
-                Cancel
-              </button>
-              <button type="button" onClick={confirmPendingImport} className="btn-primary flex-1 sm:flex-none text-sm py-2.5 sm:py-1.5 px-4">
-                Replace order
-              </button>
-            </div>
+          ) : null}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button onClick={() => setPendingImport(null)} className="py-2.5 flex-1 sm:flex-none sm:py-1.5">
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={confirmPendingImport} size="md" className="flex-1 sm:flex-none py-2.5 sm:py-1.5">
+              Replace order
+            </Button>
           </div>
-        </div>
+        </Dialog>
       ) : null}
       {dirty && !selectedId ? (
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-gray-200 dark:border-gray-700 bg-white/95 dark:bg-gray-900/95 backdrop-blur px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button type="button" onClick={saveRankings} className="btn-primary w-full py-2.5 text-sm">
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t border-line bg-overlay backdrop-blur px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <Button variant="primary" onClick={saveRankings} size="md" className="w-full py-2.5">
             Save rankings
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>

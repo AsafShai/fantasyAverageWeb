@@ -125,7 +125,7 @@ describe('MockProjectedStandings', () => {
     expect(screen.getByText('2. Team 2')).toBeInTheDocument()
     const youRow = screen.getByText('1. You').closest('tr')
     expect(youRow).toHaveAttribute('data-user-row', 'true')
-    expect(screen.getByText('1. You').closest('td')).toHaveClass('bg-blue-100')
+    expect(screen.getByText('1. You').closest('td')).toHaveClass('bg-chip-blue')
     expect(screen.getByRole('button', { name: 'Totals' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Averages' })).toBeInTheDocument()
     expect(screen.getByText('All players')).toBeInTheDocument()

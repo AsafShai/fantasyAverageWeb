@@ -3,9 +3,9 @@ import DataDateBadge from '../../../components/DataDateBadge'
 import { MyTeamMark } from '../../../components/MyTeamMark'
 import type { LiveBlock, Team } from '../../../types/api'
 import { averagesNote } from '../../../utils/live'
-import { LiveBadgeMobile } from '../../ui/LiveBadgeMobile'
+import { LiveBadgeMobile } from '../../../ui/LiveBadgeMobile'
 import { getHeatmapColor, getTextColor } from '../../../utils/colorUtils'
-import { Button, Card, Chip, ChipRow, DataTable, Segmented, type Column, type SortState } from '../../ui'
+import { PhoneButton, PhoneCard, Chip, ChipRow, DataTable, Segmented, type Column, type SortState } from '../../../ui'
 import './analytics.css'
 
 export type AnalyticsUrlTab = 'heat' | 'race' | 'shots'
@@ -141,7 +141,7 @@ export function AnalyticsMobile(p: AnalyticsMobileProps) {
       <Segmented label="League Analytics section" className="mr-an-tabs" options={ANALYTICS_TAB_OPTIONS} value={p.tab} onChange={p.onTab} />
 
       {p.tab === 'heat' && (
-        <Card
+        <PhoneCard
           className="mr-an-card"
           title={
             <>
@@ -181,13 +181,13 @@ export function AnalyticsMobile(p: AnalyticsMobileProps) {
             </div>
           </div>
           <div className="mr-an-frow">
-            <Button variant="primary" size="sm" disabled={!p.startDate || !p.endDate || !!p.dateError} onClick={p.onApply}>
+            <PhoneButton variant="primary" size="sm" disabled={!p.startDate || !p.endDate || !!p.dateError} onClick={p.onApply}>
               Apply
-            </Button>
+            </PhoneButton>
             {(p.startDate || p.endDate) && (
-              <Button size="sm" onClick={p.onClear}>
+              <PhoneButton size="sm" onClick={p.onClear}>
                 Clear
-              </Button>
+              </PhoneButton>
             )}
             <ChipRow label="Quick date range presets" className="mr-an-quick">
               {QUICK_DAYS.map((d) => (
@@ -216,10 +216,10 @@ export function AnalyticsMobile(p: AnalyticsMobileProps) {
             rowClassName={(r) => (p.highlightedTeamId === r.team.team_id ? 'mr-an-spot' : undefined)}
             empty="No heatmap data"
           />
-        </Card>
+        </PhoneCard>
       )}
 
-      {p.tab === 'race' && <Card className="mr-an-card">{p.race}</Card>}
+      {p.tab === 'race' && <PhoneCard className="mr-an-card">{p.race}</PhoneCard>}
       {p.tab === 'shots' && p.shots}
     </div>
   )

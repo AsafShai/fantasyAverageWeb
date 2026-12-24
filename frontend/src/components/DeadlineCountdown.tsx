@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { Heading } from '../ui'
+import { BANNER } from '../ui/tones'
 
 const VISIBLE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -40,10 +42,10 @@ const DeadlineCountdown = ({ deadline }: DeadlineCountdownProps) => {
   }).format(deadlineMs)
 
   return (
-    <div className="bg-gradient-to-r from-red-600 to-orange-500 rounded-lg shadow-lg p-6 text-white">
+    <div className={`${BANNER.deadline} rounded-lg shadow-lg p-6`}>
       <div className="text-center mb-4">
-        <h2 className="text-2xl font-bold tracking-wide">Trade Deadline</h2>
-        <p className="text-red-100 mt-1">{label}</p>
+        <Heading size="page" className="text-inherit tracking-wide">Trade Deadline</Heading>
+        <p className="text-white/85 mt-1">{label}</p>
       </div>
       <div className="flex justify-center gap-4">
         {[
@@ -54,7 +56,7 @@ const DeadlineCountdown = ({ deadline }: DeadlineCountdownProps) => {
         ].map(({ value, label }) => (
           <div key={label} className="flex flex-col items-center bg-white/20 rounded-xl px-5 py-4 min-w-[72px]">
             <span className="text-5xl font-bold tabular-nums leading-none">{pad(value)}</span>
-            <span className="text-sm font-medium text-red-100 mt-2">{label}</span>
+            <span className="text-sm font-medium text-white/85 mt-2">{label}</span>
           </div>
         ))}
       </div>

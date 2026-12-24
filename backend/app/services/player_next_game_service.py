@@ -77,7 +77,9 @@ class PlayerNextGameService:
         games = await self._matchups.get_games_today()
         resolved = self._matchups.get_schedule_date()
         info = games.get(team)
-        if info is not None and resolved:
+        # Tonight's slate stays the default until its last game ends: a team
+        # whose own game is already over plays next on a later day.
+        if info is not None and resolved and not getattr(info, 'finished', False):
             return resolved, canonical_abbr(info.opponent), info.is_home
 
         try:

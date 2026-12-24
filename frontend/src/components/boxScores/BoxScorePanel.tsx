@@ -15,6 +15,7 @@ import { ZScoreButton, type ZScoreSource } from './ZScoreBreakdown'
 import type { BoxPlayerLine, BoxTeamBox, BoxTeamTotals, FantasyNightContext, GameBoxScore, SlatePlayerValue } from '../../types/boxScore'
 import { fantasyLineupState, FantasyLineupMark, ON_COURT_DOT_CLASS, ON_COURT_MARK_TEXT_CLASS, resolveFantasyContext } from './fantasyLineupMark'
 import './boxScoreSections.css'
+import { Heading, Toggle, Card, Tray, Button, Checkbox } from '../../ui'
 
 export type PlayerValues = Map<string, SlatePlayerValue>
 
@@ -38,7 +39,7 @@ export const BOX_LINE_COLUMNS: { key: keyof BoxTeamTotals; label: string }[] = [
 
 function Hidden({ label = 'Score hidden' }: { label?: string }) {
   return (
-    <span className="text-gray-300 dark:text-gray-600" aria-label={label} title="Hidden while No spoilers is on">
+    <span className="text-ghost" aria-label={label} title="Hidden while No spoilers is on">
       –
     </span>
   )
@@ -46,19 +47,19 @@ function Hidden({ label = 'Score hidden' }: { label?: string }) {
 
 function StatCell({ value, hide, emphasize = false, alert = false }: { value: string; hide: boolean; emphasize?: boolean; alert?: boolean }) {
   if (hide) return <Hidden />
-  if (!value) return <span className="text-gray-300 dark:text-gray-600">—</span>
-  if (alert) return <span className="font-semibold text-rose-600 dark:text-rose-400" title="Fouled out">{value}</span>
+  if (!value) return <span className="text-ghost">—</span>
+  if (alert) return <span className="font-semibold text-bad" title="Fouled out">{value}</span>
   const margin = emphasize && value.startsWith('+') && value !== '+0'
-    ? 'text-emerald-600 dark:text-emerald-400'
+    ? 'text-good'
     : emphasize && value.startsWith('-')
-      ? 'text-rose-600 dark:text-rose-400'
+      ? 'text-bad'
       : ''
   return <span className={margin}>{value}</span>
 }
 
 export function JerseyNumber({ jersey }: { jersey?: string }) {
   if (!jersey) return null
-  return <span className="shrink-0 tabular-nums text-[11px] font-medium text-gray-500 dark:text-gray-400">{jersey}</span>
+  return <span className="shrink-0 tabular-nums text-2xs font-medium text-muted">{jersey}</span>
 }
 
 export function OnCourtDot() {
@@ -73,8 +74,8 @@ export function OnCourtDot() {
 
 export function LiveMark() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">
-      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+    <span className="inline-flex shrink-0 items-center gap-1 text-3xs font-semibold uppercase tracking-wide text-bad">
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-bad-solid" />
       Live
     </span>
   )
@@ -82,7 +83,7 @@ export function LiveMark() {
 
 export function OnCourtMark() {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-wide ${ON_COURT_MARK_TEXT_CLASS}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 text-3xs font-semibold uppercase tracking-wide ${ON_COURT_MARK_TEXT_CLASS}`}>
       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ON_COURT_DOT_CLASS}`} />
       On the court
     </span>
@@ -93,8 +94,8 @@ export function PlayerStatus({ ejected, fouledOut: out }: { ejected?: boolean; f
   if (!ejected && !out) return null
   return (
     <>
-      {out && <span className="shrink-0 text-[10px] font-semibold text-rose-600 dark:text-rose-400">Fouled out</span>}
-      {ejected && <span className="shrink-0 text-[10px] font-semibold text-rose-600 dark:text-rose-400">Ejected</span>}
+      {out && <span className="shrink-0 text-3xs font-semibold text-bad">Fouled out</span>}
+      {ejected && <span className="shrink-0 text-3xs font-semibold text-bad">Ejected</span>}
     </>
   )
 }
@@ -104,7 +105,7 @@ function TeamMark({ team, size = 'md' }: { team: { logo: string; abbreviation: s
   if (!team.logo) {
     return (
       <span
-        className={`grid ${box} shrink-0 place-items-center rounded-full bg-gray-100 text-[10px] font-bold text-gray-600 dark:bg-gray-700 dark:text-gray-200`}
+        className={`grid ${box} shrink-0 place-items-center rounded-full bg-sunken-2 text-3xs font-bold text-ink-4`}
       >
         {team.abbreviation.slice(0, 3)}
       </span>
@@ -115,10 +116,10 @@ function TeamMark({ team, size = 'md' }: { team: { logo: string; abbreviation: s
 
 function ScoreFigure({ score, hide, winner }: { score: number | null; hide: boolean; winner: boolean }) {
   const tone = hide || score == null
-    ? 'text-gray-300 dark:text-gray-600'
+    ? 'text-ghost'
     : winner
-      ? 'text-gray-900 dark:text-white'
-      : 'text-gray-400 dark:text-gray-500'
+      ? 'text-ink'
+      : 'text-faint'
   return (
     <span className={`text-3xl font-bold tabular-nums leading-none sm:text-4xl ${tone}`}>
       {hide ? <Hidden /> : score == null ? '–' : score}
@@ -129,14 +130,14 @@ function ScoreFigure({ score, hide, winner }: { score: number | null; hide: bool
 function Linescore({ game, hideScores }: { game: GameBoxScore; hideScores: boolean }) {
   if (game.periods.length === 0 || hideScores) return null
   const row = (team: BoxTeamBox) => (
-    <tr className="border-t border-gray-100 dark:border-gray-800">
-      <th className="px-2 py-1.5 text-left font-semibold text-gray-700 dark:text-gray-200">{team.abbreviation}</th>
+    <tr className="border-t border-line-soft">
+      <th className="px-2 py-1.5 text-left font-semibold text-ink-3">{team.abbreviation}</th>
       {game.periods.map((_, index) => (
-        <td key={index} className="px-2 py-1.5 text-center tabular-nums text-gray-600 dark:text-gray-300">
+        <td key={index} className="px-2 py-1.5 text-center tabular-nums text-ink-4">
           <StatCell value={team.linescores[index] ?? ''} hide={false} />
         </td>
       ))}
-      <td className={`px-2 py-1.5 text-center font-bold tabular-nums ${team.winner ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}>
+      <td className={`px-2 py-1.5 text-center font-bold tabular-nums ${team.winner ? 'text-ink' : 'text-muted'}`}>
         <StatCell value={team.score == null ? '' : String(team.score)} hide={false} />
       </td>
     </tr>
@@ -146,12 +147,12 @@ function Linescore({ game, hideScores }: { game: GameBoxScore; hideScores: boole
       <table className="mx-auto text-xs">
         <caption className="sr-only">Score by period</caption>
         <thead>
-          <tr className="text-[11px] uppercase tracking-wide text-gray-400">
+          <tr className="text-2xs uppercase tracking-wide text-faint">
             <th className="px-2 py-1" />
             {game.periods.map(period => (
               <th key={period} className="px-2 py-1 text-center font-medium">{period}</th>
             ))}
-            <th className="px-2 py-1 text-center font-semibold text-gray-500">T</th>
+            <th className="px-2 py-1 text-center font-semibold text-muted">T</th>
           </tr>
         </thead>
         <tbody>
@@ -165,14 +166,14 @@ function Linescore({ game, hideScores }: { game: GameBoxScore; hideScores: boole
 
 export function ZValue({ z }: { z: number }) {
   const tone = z >= 0.5
-    ? 'font-semibold text-emerald-600 dark:text-emerald-400'
+    ? 'font-semibold text-good'
     : z <= -0.5
-      ? 'text-rose-600 dark:text-rose-400'
-      : 'text-gray-700 dark:text-gray-200'
+      ? 'text-bad'
+      : 'text-ink-3'
   return <span className={tone}>{signedZ(z)}</span>
 }
 
-const TAG_CLASS = 'inline-block rounded bg-indigo-50 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
+const TAG_CLASS = 'inline-block rounded bg-tint-indigo px-1.5 py-0.5 align-middle text-3xs font-semibold text-alt-ink'
 
 /**
  * The fantasy team that had the player that night. `full` shows the team's
@@ -186,9 +187,9 @@ export function FantasyTeamTag({ value, full = false, showLineup = true }: {
   showLineup?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
-  if (!value) return <span className="text-gray-300 dark:text-gray-600">—</span>
+  if (!value) return <span className="text-ghost">—</span>
   if (!value.fantasy_team) {
-    return <span className="text-[10px] font-semibold uppercase text-gray-400" title="Free agent that night">FA</span>
+    return <span className="text-3xs font-semibold uppercase text-faint" title="Free agent that night">FA</span>
   }
   const lineup = showLineup ? fantasyLineupState(value) : null
   const name = value.fantasy_team_name ?? value.fantasy_team
@@ -202,7 +203,7 @@ export function FantasyTeamTag({ value, full = false, showLineup = true }: {
         aria-expanded={expanded}
         aria-label={expanded ? `${name}, show abbreviation` : `${value.fantasy_team}: ${name}`}
         title={name}
-        className={`${TAG_CLASS} cursor-pointer whitespace-nowrap hover:bg-indigo-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:hover:bg-indigo-900`}
+        className={`${TAG_CLASS} cursor-pointer whitespace-nowrap hover:bg-chip-indigo focus:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
       >
         {expanded ? name : value.fantasy_team}
       </button>
@@ -216,8 +217,8 @@ export function FantasyTeamTag({ value, full = false, showLineup = true }: {
   )
 }
 
-const MINE_ROW = 'bg-blue-50 dark:bg-blue-950'
-const MINE_EDGE = 'shadow-[inset_3px_0_0_0_#2563eb]'
+const MINE_ROW = 'bg-tint-blue'
+const MINE_EDGE = 'shadow-mine'
 
 function isMine(ids: ReadonlySet<string> | undefined, playerId: string | number | null | undefined): boolean {
   return Boolean(ids && playerId != null && playerId !== '' && ids.has(String(playerId)))
@@ -243,25 +244,25 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live, 
       <div className="mb-2 flex items-center gap-2" style={accent ? { borderTop: `3px solid ${accent}`, paddingTop: '0.75rem' } : undefined}>
         <TeamMark team={team} />
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{team.name}</h3>
+          <Heading as="h3" size="small" className="font-semibold truncate">{team.name}</Heading>
           {team.record && !hideScores && (
-            <p className="text-[11px] text-gray-400">{team.record}</p>
+            <p className="text-2xs text-faint">{team.record}</p>
           )}
         </div>
       </div>
       {groups.length === 0 ? (
-        <p className="py-6 text-sm text-gray-400">The box score is not available yet.</p>
+        <p className="py-6 text-sm text-faint">The box score is not available yet.</p>
       ) : hideScores ? (
         <NameList groups={groups} teamName={team.name} mineIds={mineIds} live={live} starterIds={starterIds} values={values} fantasyPlayers={fantasyPlayers} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+        <div className="overflow-x-auto rounded-lg border border-line">
           <table className="min-w-full text-xs">
             <caption className="sr-only">{team.name} box score</caption>
-            <thead className="bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+            <thead className="bg-sunken text-2xs uppercase tracking-wide text-muted">
               <tr>
                 {live && <th className="p-0" aria-hidden="true" />}
                 <th className="p-0" aria-hidden="true" />
-                <th className="sticky left-0 z-20 whitespace-nowrap bg-gray-50 px-3 py-2 text-left font-semibold dark:bg-gray-800">Player</th>
+                <th className="sticky left-0 z-20 whitespace-nowrap bg-sunken px-3 py-2 text-left font-semibold">Player</th>
                 <th className="p-0" aria-hidden="true" />
                 {values && (
                   <>
@@ -285,9 +286,9 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live, 
                 <tr>
                   <th
                     colSpan={BOX_LINE_COLUMNS.length + lead}
-                    className="bg-gray-50 px-3 py-1 text-left text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:bg-gray-800"
+                    className="bg-sunken px-3 py-1 text-left text-3xs font-semibold uppercase tracking-wider text-faint"
                   >
-                    <span className={`sticky left-3 inline-flex items-center gap-1.5 ${group.label === 'On the court' ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>
+                    <span className={`sticky left-3 inline-flex items-center gap-1.5 ${group.label === 'On the court' ? 'text-good' : ''}`}>
                       {group.label === 'On the court' && <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${ON_COURT_DOT_CLASS}`} />}
                       {group.label}
                     </span>
@@ -308,14 +309,14 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live, 
               </tbody>
             ))}
             <tfoot>
-              <tr className="border-t-2 border-gray-200 font-semibold dark:border-gray-600">
+              <tr className="border-t-2 border-line font-semibold">
                 {live && <td />}
                 <td />
-                <th className="sticky left-0 z-10 bg-white px-3 py-2 text-left text-gray-800 dark:bg-gray-900 dark:text-gray-100">Total</th>
+                <th className="sticky left-0 z-10 bg-surface px-3 py-2 text-left text-ink-2">Total</th>
                 <td />
                 {values && <td colSpan={2} />}
                 {BOX_LINE_COLUMNS.map(column => (
-                  <td key={column.key} className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-gray-800 dark:text-gray-100">
+                  <td key={column.key} className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-ink-2">
                     {column.key === 'usg' ? null : <StatCell value={team.totals[column.key]} hide={false} />}
                   </td>
                 ))}
@@ -326,7 +327,7 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live, 
       )}
       {!hideScores && <Shooting team={team} />}
       {team.did_not_play.length > 0 && (
-        <p className="mt-2 text-[11px] leading-relaxed text-gray-400">
+        <p className="mt-2 text-2xs leading-relaxed text-faint">
           <span className="font-semibold uppercase tracking-wide">Did not play </span>
           {team.did_not_play.map((player, index) => {
             const label = hideScores || !player.reason ? player.name : `${player.name} (${player.reason})`
@@ -334,8 +335,8 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live, 
             return (
               <span key={player.player_id || player.name}>
                 {index > 0 && ', '}
-                <span className={mine ? 'rounded-sm bg-blue-100 px-0.5 font-medium text-blue-900 dark:bg-blue-900 dark:text-blue-100' : undefined}>
-                  {player.jersey && <span className="mr-1 tabular-nums font-medium text-gray-500 dark:text-gray-400">{player.jersey}</span>}
+                <span className={mine ? 'rounded-sm bg-chip-blue px-0.5 font-medium text-title-blue' : undefined}>
+                  {player.jersey && <span className="mr-1 tabular-nums font-medium text-muted">{player.jersey}</span>}
                   <span>{label}</span>
                 </span>
               </span>
@@ -350,9 +351,9 @@ function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds, live, 
 function PlayerMarks({ player, nameOnly = false, started = false, position = true }: { player: BoxPlayerLine; nameOnly?: boolean; started?: boolean; position?: boolean }) {
   return (
     <>
-      {position && !nameOnly && player.position && <span className="shrink-0 text-[10px] font-normal text-gray-400">{player.position}</span>}
+      {position && !nameOnly && player.position && <span className="shrink-0 text-3xs font-normal text-faint">{player.position}</span>}
       {started && (
-        <span className="shrink-0 text-[10px] font-medium text-gray-400 dark:text-gray-500" title="Starting five">
+        <span className="shrink-0 text-3xs font-medium text-faint" title="Starting five">
           Started
         </span>
       )}
@@ -370,7 +371,7 @@ function PlayerName({ player, live, nameOnly = false, started = false }: { playe
       <PlayerNameLink
         name={player.name}
         playerId={player.player_id}
-        className="text-gray-800 hover:underline dark:text-gray-100"
+        className="text-ink-2 hover:underline"
       />
       <PlayerMarks player={player} nameOnly={nameOnly} started={started} />
     </span>
@@ -387,15 +388,15 @@ function NameList({ groups, teamName, mineIds, live, starterIds, values, fantasy
   fantasyPlayers?: Record<string, FantasyNightContext>
 }) {
   return (
-    <div className="rounded-lg border border-gray-200 dark:border-gray-700">
+    <div className="rounded-lg border border-line">
       {groups.map(group => (
         <div key={group.label}>
-          <p className={`bg-gray-50/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider dark:bg-gray-800/80 ${group.label === 'On the court' ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-400'}`}>
+          <p className={`bg-table-head/80 px-3 py-1 text-3xs font-semibold uppercase tracking-wider ${group.label === 'On the court' ? 'text-good' : 'text-faint'}`}>
             {group.label}
           </p>
           <ul>
             {group.players.map(player => (
-              <li key={player.player_id || player.name} className={`flex items-center justify-between gap-2 border-t border-gray-100 px-3 py-1.5 text-xs font-medium dark:border-gray-800 ${isMine(mineIds, player.player_id) ? `${MINE_ROW} ${MINE_EDGE}` : ''}`}>
+              <li key={player.player_id || player.name} className={`flex items-center justify-between gap-2 border-t border-line-soft px-3 py-1.5 text-xs font-medium ${isMine(mineIds, player.player_id) ? `${MINE_ROW} ${MINE_EDGE}` : ''}`}>
                 <PlayerName player={player} live={live} nameOnly started={starterIds?.has(player.player_id || player.name) ?? false} />
                 <FantasyTeamTag value={resolveFantasyContext(player.player_id, values, fantasyPlayers)} showLineup={Boolean(values || fantasyPlayers)} />
               </li>
@@ -428,7 +429,7 @@ function PlayerRow({
   const value = resolveFantasyContext(player.player_id, values, fantasyPlayers)
   const slateValue = values?.get(String(player.player_id))
   return (
-    <tr className={`border-t border-gray-100 dark:border-gray-800 ${mine ? MINE_ROW : ''}`}>
+    <tr className={`border-t border-line-soft ${mine ? MINE_ROW : ''}`}>
       {live && (
         <td className="whitespace-nowrap py-1.5 pl-3 pr-1 text-left align-middle">
           {player.on_court && <OnCourtDot />}
@@ -437,17 +438,17 @@ function PlayerRow({
       <td className="py-1.5 pl-1.5 pr-1 align-middle">
         <PlayerHeadshot playerId={player.player_id} size={28} />
       </td>
-      <th className={`sticky left-0 z-10 py-1.5 pl-1.5 pr-1.5 text-left align-middle font-medium ${mine ? `${MINE_ROW} ${MINE_EDGE}` : 'bg-white dark:bg-gray-900'}`}>
+      <th className={`sticky left-0 z-10 py-1.5 pl-1.5 pr-1.5 text-left align-middle font-medium ${mine ? `${MINE_ROW} ${MINE_EDGE}` : 'bg-surface'}`}>
         <span className="flex items-center gap-1.5">
           <JerseyNumber jersey={player.jersey} />
           <span className={`leading-snug ${nameCellWrapClass(player.name)}`}>
             <PlayerNameLink
               name={wrapFriendlyName(player.name)}
               playerId={player.player_id}
-              className="text-gray-800 hover:underline dark:text-gray-100"
+              className="text-ink-2 hover:underline"
             />
           </span>
-          {player.position && <span className="shrink-0 text-[10px] font-normal text-gray-400">{player.position}</span>}
+          {player.position && <span className="shrink-0 text-3xs font-normal text-faint">{player.position}</span>}
         </span>
       </th>
       <td className="whitespace-nowrap py-1.5 pr-2 text-left align-middle">
@@ -466,13 +467,13 @@ function PlayerRow({
             ) : slateValue ? (
               <ZValue z={slateValue.z} />
             ) : (
-              <span className="text-gray-300 dark:text-gray-600">—</span>
+              <span className="text-ghost">—</span>
             )}
           </td>
         </>
       )}
       {BOX_LINE_COLUMNS.map(column => (
-        <td key={column.key} className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-gray-700 dark:text-gray-200">
+        <td key={column.key} className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-ink-3">
           <StatCell value={player[column.key]} hide={false} emphasize={column.key === 'plus_minus'} alert={column.key === 'pf' && fouledOut(player.pf)} />
         </td>
       ))}
@@ -492,11 +493,11 @@ function Shooting({ team }: { team: BoxTeamBox }) {
   ].filter(item => item.value)
   if (items.length === 0) return null
   return (
-    <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500 dark:text-gray-400">
+    <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-muted">
       {items.map(item => (
         <div key={item.label} className="flex gap-1">
           <dt>{item.label}</dt>
-          <dd className="font-semibold tabular-nums text-gray-700 dark:text-gray-200">{item.value}</dd>
+          <dd className="font-semibold tabular-nums text-ink-3">{item.value}</dd>
         </div>
       ))}
     </dl>
@@ -595,7 +596,7 @@ function PregameRosters({ game, players, loading, error, mineIds, fantasyPlayers
       </div>
       <div className="bxs-pregame-controls">
         <label className="bxs-roster-filter">
-          <input type="checkbox" role="switch" checked={hideUnrostered} onChange={event => setHideUnrostered(event.target.checked)} />
+          <Checkbox role="switch" checked={hideUnrostered} onChange={event => setHideUnrostered(event.target.checked)} />
           <span>Rostered players only</span>
           <span className="bxs-roster-filter-track" aria-hidden="true" />
         </label>
@@ -665,28 +666,27 @@ export default function BoxScorePanel({
   const meta = [when, game.venue, attendance].filter(Boolean).join(' · ')
 
   return (
-    <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-900 sm:p-6">
+    <Card as="section" look="outlined" className="rounded-xl shadow-sm p-4 sm:p-6">
       <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
         <TeamHeader team={game.away} hide={hide} align="left" />
         <div className="hidden max-w-[9rem] text-center sm:block">
-          <p className={`text-[11px] font-semibold uppercase tracking-wide ${game.status === 'live' ? 'text-rose-600' : 'text-gray-500 dark:text-gray-400'}`}>
+          <p className={`text-2xs font-semibold uppercase tracking-wide ${game.status === 'live' ? 'text-bad' : 'text-muted'}`}>
             {center}
           </p>
         </div>
         <TeamHeader team={game.home} hide={hide} align="right" />
       </div>
-      {meta && <p className="mt-3 text-center text-[11px] text-gray-400">{meta}</p>}
+      {meta && <p className="mt-3 text-center text-2xs text-faint">{meta}</p>}
       {spoilable && onToggleReveal && (
         <div className="mt-3 flex justify-center">
-          <button
-            type="button"
+          <Button variant="plain" size="bare"
             onClick={onToggleReveal}
             className={revealed
-              ? 'rounded-full px-3 py-1.5 text-xs font-semibold text-gray-500 ring-1 ring-gray-200 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:text-gray-400 dark:ring-gray-700 dark:hover:text-gray-100'
-              : 'rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300'}
+              ? 'rounded-full px-3 py-1.5 text-xs font-semibold text-muted ring-1 ring-line-card hover:text-ink-2'
+              : 'rounded-full bg-alt px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90'}
           >
             {revealed ? 'Hide this game again' : 'Show this game'}
-          </button>
+          </Button>
         </div>
       )}
       <div className="mt-4">
@@ -697,24 +697,25 @@ export default function BoxScorePanel({
         <PregameRosters game={game} players={pregame ?? null} loading={pregameLoading} error={pregameError} mineIds={mineIds} fantasyPlayers={fantasyPlayers} />
       ) : (
         <>
-          <div role="tablist" aria-label="Team" className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-gray-800">
+          <Tray role="tablist" aria-label="Team" className="mt-5 grid grid-cols-2 gap-1">
             {(['away', 'home'] as const).map(key => {
               const team = game[key]
               const selected = side === key
               return (
-                <button
+                <Toggle
+                  on={selected}
+                  look="tray"
                   key={key}
-                  type="button"
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setSide(key)}
-                  className={`rounded-md px-2 py-2 text-sm font-semibold transition-colors ${selected ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-white' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'}`}
+                  className="px-2 py-2 text-sm font-semibold"
                 >
                   {team.abbreviation}
-                </button>
+                </Toggle>
               )
             })}
-          </div>
+          </Tray>
           <div className="mt-4">
             <PlayerTable
               team={shown}
@@ -730,7 +731,7 @@ export default function BoxScorePanel({
       )}
       {!hide && <PlayByPlay game={game} mineIds={mineIds} />}
       {!hide && !awaitingTip && <RotationCard game={game} side={side} mineIds={mineIds} />}
-    </section>
+    </Card>
   )
 }
 
@@ -740,8 +741,8 @@ function TeamHeader({ team, hide, align }: { team: BoxTeamBox; hide: boolean; al
     <div className={`flex min-w-0 items-center gap-2 sm:gap-3 ${end ? 'flex-row-reverse text-right' : ''}`}>
       <TeamMark team={team} size="lg" />
       <div className="min-w-0">
-        <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100 sm:text-base">{team.short_name || team.name}</p>
-        {team.record && !hide && <p className="text-[11px] text-gray-400">{team.record}</p>}
+        <p className="truncate text-sm font-semibold text-ink sm:text-base">{team.short_name || team.name}</p>
+        {team.record && !hide && <p className="text-2xs text-faint">{team.record}</p>}
         <div className={`mt-1 ${end ? 'flex justify-end' : ''}`}>
           <ScoreFigure score={team.score} hide={hide} winner={team.winner && !hide} />
         </div>

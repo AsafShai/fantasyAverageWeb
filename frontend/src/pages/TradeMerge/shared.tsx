@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { WeightSliders } from '../../components/playerRankings/WeightSliders'
-import { BottomSheet } from '../../mobile/ui'
+import { BottomSheet } from '../../ui'
 import { CATEGORY_LABELS } from '../../utils/playerRankings'
 import { getHeatmapColor, getTextColor } from '../../utils/colorUtils'
 import { useIsDarkTheme } from '../../hooks/useIsDarkTheme'

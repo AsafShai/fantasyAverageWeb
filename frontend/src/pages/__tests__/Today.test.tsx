@@ -259,13 +259,13 @@ describe('Today page', () => {
     await waitFor(() => expect(screen.getByText('Rank movers')).toBeInTheDocument());
 
     const moversHeading = screen.getByText('Rank movers');
-    const moversCard = moversHeading.closest('div.rounded-lg') as HTMLElement;
+    const moversCard = moversHeading.closest('.ui-card') as HTMLElement;
     const moversScroller = moversCard.querySelector('.overflow-y-auto');
     expect(moversScroller).not.toBeNull();
     expect(moversScroller?.querySelector('th.sticky, [class*="sticky"]')).not.toBeNull();
 
     const rosterHeading = screen.getByText('Roster health today');
-    const rosterCard = rosterHeading.closest('div.rounded-lg') as HTMLElement;
+    const rosterCard = rosterHeading.closest('.ui-card') as HTMLElement;
     expect(rosterCard.querySelector('.overflow-y-auto')).toBeNull();
   });
 });

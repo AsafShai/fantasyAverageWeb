@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import DataDateBadge from '../../../components/DataDateBadge'
 import { MyTeamMark } from '../../../components/MyTeamMark'
 import type { TeamShotStats } from '../../../types/api'
-import { Card, DataTable, type Column, type SortState } from '../../ui'
+import { PhoneCard, DataTable, type Column, type SortState } from '../../../ui'
 import './analytics.css'
 
 type Tone = 'good' | 'mid' | 'bad'
@@ -61,7 +61,7 @@ export function ShootingStatsMobile({ shots, dataDate, sort, onSort, isMyTeam, p
   ]
 
   return (
-    <Card className="mr-shots">
+    <PhoneCard className="mr-shots">
       <div className="mr-shots-head">
         <h2 className="mr-h2">League Shooting Statistics</h2>
         {dataDate && <DataDateBadge dataDate={dataDate} />}
@@ -79,6 +79,6 @@ export function ShootingStatsMobile({ shots, dataDate, sort, onSort, isMyTeam, p
         isHighlighted={(t) => isMyTeam(t.team.team_id)}
         empty="No shooting data"
       />
-    </Card>
+    </PhoneCard>
   )
 }

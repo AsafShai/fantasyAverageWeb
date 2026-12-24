@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { PLAYER_STAT_ROWS, formatPlayerStat } from '../utils/playerStatRows'
 import WaiverClearTag from '../components/WaiverClearTag'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useUrlState } from '../hooks/useUrlState'
 import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, WEIGHTS_NOTE, timeFrameScope } from './playerProfileTabs'
-import type { CustomDateRange, PlayerStatKey, TimePeriod } from '../types/api'
+import type { CustomDateRange, TimePeriod } from '../types/api'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import { CoverageNotice } from '../components/DateRangePicker'
 import LoadingSpinner from '../components/LoadingSpinner'
@@ -28,30 +29,7 @@ import PlayerProfileMobile from '../mobile/profile/PlayerProfileMobile'
 import { PlayerShareButton } from '../components/share/PlayerShareButton'
 import ShootingTab from '../components/shooting/ShootingTab'
 import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
-
-
-const STAT_ROWS: { key: PlayerStatKey; label: string; isPct?: boolean }[] = [
-  { key: 'minutes', label: 'MIN' },
-  { key: 'fgm', label: 'FGM' },
-  { key: 'fga', label: 'FGA' },
-  { key: 'fg_percentage', label: 'FG%', isPct: true },
-  { key: 'ftm', label: 'FTM' },
-  { key: 'fta', label: 'FTA' },
-  { key: 'ft_percentage', label: 'FT%', isPct: true },
-  { key: 'three_pm', label: '3PM' },
-  { key: 'reb', label: 'REB' },
-  { key: 'ast', label: 'AST' },
-  { key: 'stl', label: 'STL' },
-  { key: 'blk', label: 'BLK' },
-  { key: 'pts', label: 'PTS' },
-  { key: 'gp', label: 'GP' },
-]
-
-function formatStat(value: number, isPct?: boolean): string {
-  if (isPct) return `${(value * 100).toFixed(1)}%`
-  if (Number.isInteger(value)) return String(value)
-  return value.toFixed(1)
-}
+import { Button, Heading, Card, Toggle, Table } from '../ui'
 
 const PlayerProfile = () => {
   // Phones with the redesign on get the mobile layout; desktop is unchanged.
@@ -101,17 +79,13 @@ const PlayerProfileDesktop = () => {
   return (
     <div className="max-w-5xl mx-auto px-4">
       <div className="mb-4">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
-        >
+        <Button variant="link" onClick={handleBack} className="text-sm">
           {backLabel(from)}
-        </button>
+        </Button>
       </div>
 
       <div className="mb-8 flex flex-col sm:flex-row gap-6 items-start">
-        <div className="shrink-0 w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600">
+        <div className="shrink-0 w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden bg-track border border-line">
           {bio.photo_url ? (
             <img
               src={bio.photo_url}
@@ -119,24 +93,24 @@ const PlayerProfileDesktop = () => {
               className="w-full h-full object-cover object-top"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-3xl text-gray-400">
+            <div className="w-full h-full flex items-center justify-center text-3xl text-faint">
               🏀
             </div>
           )}
         </div>
 
         <div className="min-w-0">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-1">
+          <Heading as="h1" size="hero" brand className="mb-1">
             {bio.display_name}
             {bio.jersey_number ? (
-              <span className="ml-2 text-gray-500 dark:text-gray-400 font-semibold text-2xl">
+              <span className="ml-2 text-muted font-semibold text-2xl">
                 #{bio.jersey_number}
               </span>
             ) : null}
-          </h1>
-          <p className="text-gray-700 dark:text-gray-300 text-lg mb-2">
+          </Heading>
+          <p className="text-ink-3 text-lg mb-2">
             {nbaTeamId ? (
-              <Link to={`/nba-teams?team=${encodeURIComponent(nbaTeamId)}`} className="text-blue-600 dark:text-blue-400 hover:underline">
+              <Link to={`/nba-teams?team=${encodeURIComponent(nbaTeamId)}`} className="text-link hover:underline">
                 {bio.team} ({bio.team_abbr})
               </Link>
             ) : (
@@ -151,26 +125,27 @@ const PlayerProfileDesktop = () => {
               {fantasyEntry.status === 'ONTEAM' && fantasyEntry.fantasy_team_name ? (
                 <Link
                   to={`/team/${fantasyEntry.team_id}`}
-                  className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-300 dark:border-blue-800 hover:bg-blue-200 dark:hover:bg-blue-900/60"
+                  className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded bg-chip-blue text-link-strong border border-line-blue-strong hover:border-focus"
                 >
                   Rostered by {fantasyEntry.fantasy_team_name}
                 </Link>
               ) : (
-                <span className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-300 dark:border-gray-600">
+                <span className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded bg-sunken-2 text-ink-4 border border-line-strong">
                   {fantasyEntry.status === 'WAIVERS' ? 'Waivers' : 'Free Agent'}
                 </span>
               )}
               {fantasyEntry.status === 'WAIVERS' && <WaiverClearTag clearsAt={fantasyEntry.waiver_clears_at} large />}
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="xs"
                 onClick={() => {
                   const link = tradeLinkForPlayer(fantasyEntry, teams, myTeamId)
                   navigate(link.path, { state: link.state })
                 }}
-                className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded bg-blue-600 text-white border border-blue-600 hover:bg-blue-700"
+                className="py-0.5 font-medium inline-flex items-center border border-accent"
               >
                 Trade Analyzer
-              </button>
+              </Button>
             </>)}
             <PlayerShareButton playerId={playerId} playerName={bio.display_name} />
           </div>
@@ -179,55 +154,52 @@ const PlayerProfileDesktop = () => {
           </div>
           <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-sm">
             <div>
-              <dt className="text-gray-500 dark:text-gray-400">Conference</dt>
-              <dd className="text-gray-900 dark:text-gray-100 font-medium">{bio.conference}</dd>
+              <dt className="text-muted">Conference</dt>
+              <dd className="text-ink font-medium">{bio.conference}</dd>
             </div>
             <div>
-              <dt className="text-gray-500 dark:text-gray-400">Division</dt>
-              <dd className="text-gray-900 dark:text-gray-100 font-medium">{bio.division}</dd>
+              <dt className="text-muted">Division</dt>
+              <dd className="text-ink font-medium">{bio.division}</dd>
             </div>
             <div>
-              <dt className="text-gray-500 dark:text-gray-400">Height</dt>
-              <dd className="text-gray-900 dark:text-gray-100 font-medium">{bio.height ?? '—'}</dd>
+              <dt className="text-muted">Height</dt>
+              <dd className="text-ink font-medium">{bio.height ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-gray-500 dark:text-gray-400">Age</dt>
-              <dd className="text-gray-900 dark:text-gray-100 font-medium">{bio.age ?? '—'}</dd>
+              <dt className="text-muted">Age</dt>
+              <dd className="text-ink font-medium">{bio.age ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-gray-500 dark:text-gray-400">Nationality</dt>
-              <dd className="text-gray-900 dark:text-gray-100 font-medium">{bio.nationality ?? '—'}</dd>
+              <dt className="text-muted">Nationality</dt>
+              <dd className="text-ink font-medium">{bio.nationality ?? '—'}</dd>
             </div>
           </dl>
         </div>
       </div>
 
-      <div role="tablist" aria-label="Player page section" className="mb-6 grid grid-cols-4 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
+      <div role="tablist" aria-label="Player page section" className="mb-6 grid grid-cols-4 gap-1 rounded-xl bg-sunken-2 p-1">
         {PLAYER_TAB_OPTIONS.map((option) => {
           const selected = tab === option.value
           return (
-            <button
+            <Toggle
+              on={selected}
+              look="tabs"
               key={option.value}
-              type="button"
               role="tab"
               aria-selected={selected}
               onClick={() => setUrl({ tab: option.value })}
-              className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                selected
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-100'
-              }`}
+              className={`rounded-lg px-3 py-2 text-sm font-semibold ${selected ? 'shadow-sm' : 'text-muted'}`}
             >
               {option.label}
-            </button>
+            </Toggle>
           )
         })}
       </div>
 
       {(tab === 'stats' || tab === 'shooting') && (
       <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-        <span className="text-sm font-medium text-gray-600 dark:text-gray-300 shrink-0">
-          Time frame <span className="font-normal text-gray-400 dark:text-gray-500">· {timeFrameScope(tab)}</span>
+        <span className="text-sm font-medium text-ink-4 shrink-0">
+          Time frame <span className="font-normal text-faint">· {timeFrameScope(tab)}</span>
         </span>
         <TimePeriodSelector
           value={timePeriod}
@@ -262,37 +234,29 @@ const PlayerProfileDesktop = () => {
         />
       )}
 
-      <div className="bg-white dark:bg-gray-900 rounded-lg shadow border border-gray-200 dark:border-gray-700 p-6">
+      <Card className="p-6">
         <div className={`flex flex-col sm:flex-row justify-between items-start gap-3 ${statsOpen ? 'mb-4' : ''}`}>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+          <Heading size="page">
             <FoldTitle open={statsOpen} onToggle={toggleStats}>
-              Stats <span className="text-base font-normal text-gray-500 dark:text-gray-400">· {periodLabel}</span>
+              Stats <span className="text-base font-normal text-muted">· {periodLabel}</span>
             </FoldTitle>
-          </h2>
+          </Heading>
           {statsOpen && <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-3">
-            <div className="flex self-start border border-gray-300 dark:border-gray-600 rounded overflow-hidden">
-              <button
-                type="button"
-                className={`flex-1 sm:flex-none px-3 py-1.5 text-sm whitespace-nowrap transition-all duration-200 border-r border-gray-300 dark:border-gray-600 ${
-                  showAverages
-                    ? 'bg-blue-600 text-white font-medium'
-                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'
-                }`}
+            <div className="flex self-start border border-line-strong rounded overflow-hidden">
+              <Toggle
+                on={showAverages}
+                className={`flex-1 sm:flex-none px-3 py-1.5 text-sm whitespace-nowrap border-r border-line-strong ${showAverages ? 'font-medium' : ''}`}
                 onClick={() => setShowAverages(true)}
               >
                 Per Game
-              </button>
-              <button
-                type="button"
-                className={`flex-1 sm:flex-none px-3 py-1.5 text-sm whitespace-nowrap transition-all duration-200 ${
-                  !showAverages
-                    ? 'bg-blue-600 text-white font-medium'
-                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700'
-                }`}
+              </Toggle>
+              <Toggle
+                on={!showAverages}
+                className={`flex-1 sm:flex-none px-3 py-1.5 text-sm whitespace-nowrap ${!showAverages ? 'font-medium' : ''}`}
                 onClick={() => setShowAverages(false)}
               >
                 Totals
-              </button>
+              </Toggle>
             </div>
           </div>}
         </div>
@@ -315,41 +279,39 @@ const PlayerProfileDesktop = () => {
         ) : statsError ? (
           <ErrorMessage message={getErrorMessage(statsError, 'Failed to load player stats')} />
         ) : !hasData || !stats ? (
-          <div className="py-12 text-center text-gray-400 text-sm">
+          <div className="py-12 text-center text-faint text-sm">
             No stats available for this time range.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-800">
-                <tr>
-                  {STAT_ROWS.map((row) => (
-                    <th
-                      key={row.key}
-                      className="px-3 py-2 text-center text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider"
-                    >
-                      {row.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="bg-white dark:bg-gray-900">
-                <tr>
-                  {STAT_ROWS.map((row) => (
-                    <td
-                      key={row.key}
-                      className="px-3 py-3 text-center text-gray-900 dark:text-gray-100 font-medium whitespace-nowrap"
-                    >
-                      {formatStat(stats[row.key], row.isPct)}
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <Table lines>
+            <thead>
+              <tr>
+                {PLAYER_STAT_ROWS.map((row) => (
+                  <th
+                    key={row.key}
+                    className="text-center"
+                  >
+                    {row.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="bg-surface">
+              <tr>
+                {PLAYER_STAT_ROWS.map((row) => (
+                  <td
+                    key={row.key}
+                    className="py-3 text-center text-ink font-medium whitespace-nowrap"
+                  >
+                    {formatPlayerStat(stats[row.key], row.isPct)}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </Table>
         )}
         </>)}
-      </div>
+      </Card>
 
       <PlayerPastSeasonsCard playerId={playerId} />
 

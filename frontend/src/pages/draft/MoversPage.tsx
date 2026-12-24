@@ -22,6 +22,7 @@ import {
   shortDateRange,
 } from '../../utils/adpMovers'
 import type { AdpMetric, AdpMover, AdpMoversSection, AdpSnapshotHistory } from '../../types/api'
+import { Heading, Card, Toggle, TextInput, Checkbox } from '../../ui'
 
 const SITE_STORAGE: Record<AdpMetric, string> = {
   adp: 'draft.movers.adpSites',
@@ -30,10 +31,10 @@ const SITE_STORAGE: Record<AdpMetric, string> = {
 
 function MoverRow({ mover, index, kind }: { mover: AdpMover; index: number; kind: 'up' | 'down' }) {
   const color =
-    kind === 'up' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+    kind === 'up' ? 'text-good' : 'text-bad'
   return (
-    <li className="flex items-center gap-2 py-2 border-b border-gray-100 dark:border-gray-800 last:border-b-0">
-      <span className="w-4 shrink-0 text-right text-xs tabular-nums text-gray-400">{index + 1}</span>
+    <li className="flex items-center gap-2 py-2 border-b border-line-soft last:border-b-0">
+      <span className="w-4 shrink-0 text-right text-xs tabular-nums text-faint">{index + 1}</span>
       <span className={`w-14 shrink-0 text-right text-lg font-bold tabular-nums ${color}`}>
         {formatMoveDelta(mover.delta)}
       </span>
@@ -45,7 +46,7 @@ function MoverRow({ mover, index, kind }: { mover: AdpMover; index: number; kind
           teamAbbr={mover.team_abbr}
           positions={mover.positions}
         />
-        <div className="pl-10 text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
+        <div className="pl-10 text-2xs tabular-nums text-muted">
           {formatAdp(mover.from_value)} → {formatAdp(mover.to_value)}
         </div>
       </div>
@@ -68,8 +69,8 @@ function MoverList({
 }) {
   const accent =
     kind === 'up'
-      ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300'
-      : 'border-rose-500 text-rose-700 dark:text-rose-300'
+      ? 'border-good-solid text-good-strong'
+      : 'border-bad-solid text-bad-strong'
   return (
     <div className="min-w-0">
       <h3 className={`text-xs font-bold uppercase tracking-wide pb-1 mb-1 border-b-2 ${accent}`}>{title}</h3>
@@ -80,7 +81,7 @@ function MoverList({
           ))}
         </ol>
       ) : (
-        <p className="text-sm text-gray-400 py-3">{empty}</p>
+        <p className="text-sm text-faint py-3">{empty}</p>
       )}
     </div>
   )
@@ -100,14 +101,14 @@ function InOutList({
   if (!movers.length) return null
   return (
     <div className="min-w-0">
-      <h4 className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-1">{title}</h4>
+      <Heading as="h4" size="label" className="text-muted mb-1">{title}</Heading>
       <ul className={`flex flex-wrap gap-1.5 ${scroll ? 'max-h-32 overflow-y-auto overscroll-contain' : ''}`}>
         {movers.map((m) => (
           <li
             key={m.id}
-            className="text-xs rounded-full px-2 py-0.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"
+            className="text-xs rounded-full px-2 py-0.5 bg-sunken-2 text-ink-3"
           >
-            {m.name} <span className="tabular-nums text-gray-500">{formatAdp(m[field])}</span>
+            {m.name} <span className="tabular-nums text-muted">{formatAdp(m[field])}</span>
           </li>
         ))}
       </ul>
@@ -134,16 +135,16 @@ function SectionCard({
   // Rankings come back uncapped, so each list scrolls inside the card instead of stretching the page.
   const scroll = metric === 'rank'
   return (
-    <section className="card p-3 sm:p-4 min-w-0">
+    <Card as="section" look="raised" className="p-3 sm:p-4 min-w-0">
       <div className="flex items-baseline justify-between gap-2 mb-2">
-        <h2 className="text-base font-bold text-gray-800 dark:text-gray-100">
+        <Heading size="base" className="text-ink-2">
           {section.label} {unit === 'ADP' ? 'ADP' : 'Rankings'}
-        </h2>
-        {range ? <span className="text-xs text-gray-500 tabular-nums whitespace-nowrap">{range}</span> : null}
+        </Heading>
+        {range ? <span className="text-xs text-muted tabular-nums whitespace-nowrap">{range}</span> : null}
       </div>
-      {section.note ? <p className="text-xs text-amber-700 dark:text-amber-300 mb-2">{section.note}</p> : null}
+      {section.note ? <p className="text-xs text-warning-strong mb-2">{section.note}</p> : null}
       {nothing && !section.note ? (
-        <p className="text-sm text-gray-400 py-2">No movement in {depth} for this period.</p>
+        <p className="text-sm text-faint py-2">No movement in {depth} for this period.</p>
       ) : null}
       {!nothing ? (
         <div className={`grid gap-4 ${direction === 'both' ? 'sm:grid-cols-2' : ''}`}>
@@ -156,22 +157,22 @@ function SectionCard({
         </div>
       ) : null}
       {section.entered.length || section.exited.length ? (
-        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 space-y-2">
+        <div className="mt-3 pt-3 border-t border-line-soft space-y-2">
           <InOutList title={`New in ${depth}`} movers={section.entered} field="to_value" scroll={scroll} />
           <InOutList title={`Dropped out of ${depth}`} movers={section.exited} field="from_value" scroll={scroll} />
         </div>
       ) : null}
       {section.compared ? (
-        <p className="mt-2 text-[11px] text-gray-400">{section.compared} players compared.</p>
+        <p className="mt-2 text-2xs text-faint">{section.compared} players compared.</p>
       ) : null}
-    </section>
+    </Card>
   )
 }
 
 function HistoryNote({ history, metric }: { history: AdpSnapshotHistory[]; metric: AdpMetric }) {
   if (!history.length) return null
   return (
-    <div className="text-xs text-gray-500 dark:text-gray-400 space-y-0.5">
+    <div className="text-xs text-muted space-y-0.5">
       {history.map((h) => (
         <p key={h.key}>
           <span className="font-semibold">{h.label}:</span>{' '}
@@ -209,21 +210,17 @@ function Segmented<T extends string | number>({
 }) {
   return (
     <div className="flex items-center gap-2 min-w-0">
-      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 shrink-0">{label}</span>
-      <div className="inline-flex flex-wrap rounded-md border border-gray-300 dark:border-gray-600 overflow-hidden">
+      <span className="text-xs font-semibold uppercase tracking-wide text-muted shrink-0">{label}</span>
+      <div className="inline-flex flex-wrap rounded-md border border-line-strong overflow-hidden">
         {options.map((opt) => (
-          <button
+          <Toggle
+            on={value === opt.key}
             key={String(opt.key)}
-            type="button"
             onClick={() => onChange(opt.key)}
-            className={`min-h-9 px-2.5 py-1 text-xs font-semibold ${
-              value === opt.key
-                ? 'bg-blue-600 text-white'
-                : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'
-            }`}
+            className="min-h-9 px-2.5 py-1 text-xs font-semibold"
           >
             {opt.label}
-          </button>
+          </Toggle>
         ))}
       </div>
     </div>
@@ -268,21 +265,21 @@ export default function MoversPage() {
     <div className="max-w-screen-2xl mx-auto px-4 sm:px-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100">
+          <Heading as="h1" size="page" className="text-ink-2">
             {metric === 'adp' ? 'ADP Movers' : 'Rankings Movers'}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 max-w-3xl">
+          </Heading>
+          <p className="text-sm text-muted mt-1 max-w-3xl">
             {metric === 'adp'
               ? 'Who is climbing and sliding in drafts. Each site’s ADP is saved once a day, and a move is the change between the two dates. Blend only counts sites that list the player on both dates.'
               : 'How each site’s own rankings changed. Sites republish rankings every week or two, so “Latest update” compares each site’s newest list with the one before it.'}
           </p>
         </div>
-        <Link to="/draft/rankings-adp" className="text-sm text-blue-700 dark:text-blue-300 hover:underline whitespace-nowrap">
+        <Link to="/draft/rankings-adp" className="text-sm text-link-strong hover:underline whitespace-nowrap">
           Open Rankings &amp; ADP
         </Link>
       </div>
 
-      <div className="card p-3 sm:p-4 mb-4 space-y-3">
+      <Card look="raised" className="p-3 sm:p-4 mb-4 space-y-3">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <Segmented
             label="View"
@@ -294,14 +291,12 @@ export default function MoversPage() {
             onChange={setMetric}
           />
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Sites</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Sites</span>
             {available.map((site) => (
               <label key={site} className="inline-flex items-center gap-1.5 text-sm cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={activeSites.includes(site)}
                   onChange={() => toggleSite(site)}
-                  className="rounded border-gray-300"
                 />
                 {SITE_LABEL[site]}
               </label>
@@ -322,22 +317,22 @@ export default function MoversPage() {
           <Segmented label="Period" options={windows} value={period} onChange={setPeriod} />
           {period === 'custom' ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <input
+              <TextInput
                 type="date"
                 value={customFrom}
                 max={customTo || undefined}
                 onChange={(e) => setCustomFrom(e.target.value)}
                 aria-label="From date"
-                className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1"
+                className="py-1 text-base"
               />
-              <span className="text-gray-400">→</span>
-              <input
+              <span className="text-faint">→</span>
+              <TextInput
                 type="date"
                 value={customTo}
                 min={customFrom || undefined}
                 onChange={(e) => setCustomTo(e.target.value)}
                 aria-label="To date"
-                className="rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1"
+                className="py-1 text-base"
               />
             </div>
           ) : null}
@@ -348,10 +343,10 @@ export default function MoversPage() {
             onChange={setTop}
           />
         </div>
-      </div>
+      </Card>
 
       {args === null ? (
-        <p className="text-sm text-gray-500 py-6 text-center">Pick a start date to compare.</p>
+        <p className="text-sm text-muted py-6 text-center">Pick a start date to compare.</p>
       ) : isLoading && !data ? (
         <LoadingSpinner />
       ) : error && !data ? (

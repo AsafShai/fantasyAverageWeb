@@ -3,7 +3,7 @@ import { useGetLeagueSummaryQuery } from '../../store/api/fantasyApi'
 import DateRangePicker from '../../components/DateRangePicker'
 import type { CustomDateRange, TimePeriod } from '../../types/api'
 import { timePeriodLabel } from '../../hooks/usePlayerProfileData'
-import { BottomSheet, Chip, ChipRow, useSheetHistory } from '../ui'
+import { BottomSheet, Chip, ChipRow, useSheetHistory } from '../../ui'
 
 const PERIODS: { value: TimePeriod; label: string; emoji: string }[] = [
   { value: 'season', label: 'Full Season', emoji: '📅' },

@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { MinigamePlayer } from '../../minigames/types'
+import PickList from './PickList'
+import { TextInput, Button, Popover, useClickAway } from '../../ui'
 
 export default function PlayerPicker({
   players,
@@ -41,20 +43,7 @@ export default function PlayerPicker({
       .slice(0, 100)
   }, [players, query, excluded])
 
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('touchstart', onPointerDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('touchstart', onPointerDown)
-    }
-  }, [open])
+  useClickAway(rootRef, () => setOpen(false), { open })
 
   const commitGuess = (player: MinigamePlayer) => {
     onGuess(player)
@@ -84,7 +73,7 @@ export default function PlayerPicker({
   return (
     <div ref={rootRef} className={`relative w-full max-w-md ${open ? 'z-30' : 'z-0'}`}>
       <div className="flex min-w-0 items-center gap-2">
-        <input
+        <TextInput
           disabled={disabled}
           value={selected ? selected.displayName : query}
           onChange={(e) => {
@@ -101,7 +90,7 @@ export default function PlayerPicker({
             }
           }}
           placeholder="Search player…"
-          className="min-w-0 flex-1 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
+          className="px-3 py-2 min-w-0 flex-1"
         />
         {selected && !hideHeadshot && selected.photoUrl ? (
           <img
@@ -110,64 +99,42 @@ export default function PlayerPicker({
             className="h-10 w-10 shrink-0 rounded-full object-cover object-top"
           />
         ) : null}
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="md"
           disabled={disabled || (!selected && !query.trim())}
           onClick={trySubmitFromInput}
-          className="shrink-0 px-4 py-2 rounded-md bg-blue-600 text-white text-sm font-medium disabled:opacity-40"
+          className="shrink-0"
         >
           Guess
-        </button>
+        </Button>
       </div>
       {open && !disabled && (
-        <ul className="absolute z-50 mt-1 max-h-56 w-full overflow-auto rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-xl text-sm isolate">
-          {results.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-gray-800 flex justify-between gap-2"
-                onClick={() => {
-                  setSelected(p)
-                  setQuery(p.displayName)
-                  setOpen(false)
-                }}
-              >
-                <span className="font-medium text-gray-900 dark:text-gray-100">{p.displayName}</span>
-                <span className="text-gray-400">{p.teamAbbr}</span>
-              </button>
-            </li>
-          ))}
-          {results.length === 0 && (
-            <li className="px-3 py-2 text-gray-400">No matches</li>
-          )}
-        </ul>
+        <PickList items={results} row={p => ({ key: p.id, name: p.displayName, note: p.teamAbbr })} onPick={p => {
+          setSelected(p)
+          setQuery(p.displayName)
+          setOpen(false)
+        }} />
       )}
       {confirming && (
-        <div
-          className="mt-3 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/40 p-3 text-sm"
-          role="dialog"
+        <Popover
+          className="mt-3 rounded-lg border-line-blue bg-selected text-sm shadow-none"
           aria-label="Confirm guess"
         >
-          <p className="mb-2 text-gray-800 dark:text-gray-100">
+          <p className="mb-2 text-ink-2">
             Lock in <strong>{confirming.displayName}</strong>? A wrong name ends your streak.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => commitGuess(confirming)}
-              className="px-3 py-1.5 rounded-md bg-blue-600 text-white text-sm font-medium"
-            >
+            <Button variant="primary" onClick={() => commitGuess(confirming)} className="font-medium">
               Yes, submit
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               onClick={() => setConfirming(null)}
-              className="px-3 py-1.5 rounded-md border border-gray-300 dark:border-gray-600 text-sm"
             >
               Cancel
-            </button>
+            </Button>
           </div>
-        </div>
+        </Popover>
       )}
     </div>
   )

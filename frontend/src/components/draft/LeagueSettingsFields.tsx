@@ -5,6 +5,7 @@ import {
   LEAGUE_SIZE_MIN,
   type LeagueBoardSettings,
 } from '../../utils/adp'
+import { Button, Toggle } from '../../ui'
 
 function Stepper({
   label,
@@ -22,31 +23,29 @@ function Stepper({
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <div className="text-sm font-medium text-gray-800 dark:text-gray-100">{label}</div>
-        <div className="text-xs text-gray-400">
+        <div className="text-sm font-medium text-ink-2">{label}</div>
+        <div className="text-xs text-faint">
           {min}–{max}
         </div>
       </div>
       <div className="inline-flex items-center gap-2">
-        <button
-          type="button"
+        <Button size="bare"
           disabled={value <= min}
           onClick={() => onChange(value - 1)}
-          className="w-9 h-9 rounded-md border border-gray-300 dark:border-gray-600 text-lg leading-none disabled:opacity-40"
           aria-label={`Decrease ${label}`}
+          className="h-9 w-9 text-lg leading-none text-inherit"
         >
           −
-        </button>
+        </Button>
         <span className="w-8 text-center text-base font-semibold tabular-nums">{value}</span>
-        <button
-          type="button"
+        <Button size="bare"
           disabled={value >= max}
           onClick={() => onChange(value + 1)}
-          className="w-9 h-9 rounded-md border border-gray-300 dark:border-gray-600 text-lg leading-none disabled:opacity-40"
           aria-label={`Increase ${label}`}
+          className="h-9 w-9 text-lg leading-none text-inherit"
         >
           +
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -77,28 +76,22 @@ export default function LeagueSettingsFields({
       />
       <div className="flex items-center justify-between gap-4">
         <div>
-          <div className="text-sm font-medium text-gray-800 dark:text-gray-100">Include 3RR</div>
-          <div className="text-xs text-gray-400">Rounds 2 and 3 both go last to first</div>
+          <div className="text-sm font-medium text-ink-2">Include 3RR</div>
+          <div className="text-xs text-faint">Rounds 2 and 3 both go last to first</div>
         </div>
-        <div className="inline-flex rounded-md border border-gray-300 dark:border-gray-600 overflow-hidden">
-          <button
-            type="button"
+        <div className="inline-flex rounded-md border border-line-strong overflow-hidden">
+          <Toggle on={value.threeRr}
             onClick={() => onChange({ ...value, threeRr: true })}
-            className={`px-3 py-1.5 text-xs font-semibold ${
-              value.threeRr ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-gray-300'
-            }`}
+            className="px-3 py-1.5 text-xs font-semibold"
           >
             Yes
-          </button>
-          <button
-            type="button"
+          </Toggle>
+          <Toggle on={!value.threeRr}
             onClick={() => onChange({ ...value, threeRr: false })}
-            className={`px-3 py-1.5 text-xs font-semibold ${
-              !value.threeRr ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-gray-300'
-            }`}
+            className="px-3 py-1.5 text-xs font-semibold"
           >
             No
-          </button>
+          </Toggle>
         </div>
       </div>
     </div>

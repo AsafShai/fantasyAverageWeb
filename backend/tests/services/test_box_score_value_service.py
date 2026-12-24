@@ -186,3 +186,35 @@ async def test_fantasy_nights_match_the_box_score_roster():
     }
     assert found[missed] is None
     assert free[night]["fantasy_team"] is None and free[night]["started"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_past_night_missing_a_box_or_its_rosters_is_not_kept_for_hours():
+    """ESPN failing for one game's box (or the night's rosters) for a moment
+    must not leave that game's players off the page for six hours."""
+    from app.services.box_score_service import BoxScoreUnavailable
+
+    board = {"date": "2026-10-25", "games": [
+        {"game_id": "100", "status": "final"}, {"game_id": "200", "status": "final"}]}
+    good = {"100": _box("100", "final", [_player("1", "A")], []), "200": _box("200", "final", [_player("2", "B")], [])}
+    roster = {1: {"team_id": 7, "slot": "PG"}}
+
+    async def ttl(box, rosters):
+        svc.clear_box_score_value_cache()
+        with patch.object(svc, "scoreboard_for", AsyncMock(return_value=board)), \
+             patch.object(svc, "boxscore_for", AsyncMock(side_effect=box)), \
+             patch.object(svc, "fantasy_roster_for", AsyncMock(return_value=rosters)), \
+             patch.object(svc, "_league_categories", AsyncMock(return_value=(["PTS"], set()))), \
+             patch.object(svc, "_fantasy_teams", AsyncMock(return_value=({7: "TTP"}, {7: "T"}))):
+            before = svc.time.monotonic()
+            await slate_values(date(2026, 10, 25))
+        return svc._cache["2026-10-25"][0] - before
+
+    def one_down(game_id):
+        if game_id == "200":
+            raise BoxScoreUnavailable("down")
+        return good[game_id]
+
+    assert await ttl(lambda gid: good[gid], roster) > 3600
+    assert await ttl(one_down, roster) < 600
+    assert await ttl(lambda gid: good[gid], {}) < 600

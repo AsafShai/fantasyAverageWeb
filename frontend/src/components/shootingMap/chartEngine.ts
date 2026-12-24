@@ -1,3 +1,4 @@
+import { mixColors } from '../../utils/colorUtils'
 import { isScoped, type ShotScope } from '../../utils/shootingMap'
 import { passesFilter, type ChartMeta, type ScatterFilter, type ScatterRow, type ScatterThresholds, type ScatterView } from '../../utils/scatterMap'
 
@@ -59,14 +60,6 @@ function niceTicks(a: number, b: number, n: number, minStep = 0) {
   return { ticks, step }
 }
 
-function hex(c: string): number[] {
-  const h = c.replace('#', '')
-  return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16))
-}
-function mix(a: string, b: string, t: number): string {
-  const A = hex(a), B = hex(b)
-  return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'
-}
 function shortName(n: string): string {
   const p = n.split(' ')
   return p.length > 1 ? p[0][0] + '. ' + p.slice(1).join(' ') : n
@@ -123,7 +116,7 @@ export function createShootingMapChart(
 
   const color = (d: Row) => {
     const t = Math.max(-1, Math.min(1, d.z / 2))
-    return mix(palette['--neutral'], t > 0 ? palette['--hot'] : palette['--cold'], Math.pow(Math.abs(t), 0.8))
+    return mixColors(palette['--neutral'], t > 0 ? palette['--hot'] : palette['--cold'], Math.pow(Math.abs(t), 0.8))
   }
   function render() {
     if (!input) return

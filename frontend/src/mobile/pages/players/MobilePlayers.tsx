@@ -23,7 +23,7 @@ import { easternToday, opponentsByTeamDate, weekGameCount, weekOpponent, weekSch
 import { FF_PAST_SLATES } from '../../../config/featureFlags'
 import {
   ActiveFilterChips,
-  Card,
+  PhoneCard,
   Chip,
   ChipRow,
   DataTable,
@@ -38,7 +38,7 @@ import {
   type ActiveFilter,
   type Column,
   type SortState,
-} from '../../ui'
+} from '../../../ui'
 import { ensureMobileFonts } from '../../fonts'
 import '../../mobile.css'
 import './players.css'
@@ -364,13 +364,13 @@ export default function MobilePlayers(p: MobilePlayersProps) {
       )}
 
       {p.isLoading ? (
-        <Card>
+        <PhoneCard>
           <p className="mr-meta" role="status">Loading players...</p>
-        </Card>
+        </PhoneCard>
       ) : p.error ? (
-        <Card>
+        <PhoneCard>
           <p className="mr-pl-error" role="alert">Error loading players</p>
-        </Card>
+        </PhoneCard>
       ) : (
         <DataTable
           caption="Players"

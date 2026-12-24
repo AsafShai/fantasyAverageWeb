@@ -6,7 +6,7 @@ import { fantasyTeamOptionLabel, leadWithMyTeam } from '../myTeam/display'
 import { usePersistedState } from '../hooks/usePersistedState'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import { useMobileRedesign } from '../mobile/flag'
-import { PeriodChips } from '../mobile/ui'
+import { PeriodChips, Card, Heading, Toggle, Button, TextInput, Select } from '../ui'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
@@ -23,18 +23,14 @@ import type { CustomDateRange, TimePeriod } from '../types/api'
 import '../components/shootingMap/shootingMap.css'
 
 // Site control styles (same classes as Trends / Player Rankings).
-const SEG_GROUP = 'flex rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden text-xs sm:text-sm'
-const segBtn = (on: boolean) =>
-  `flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap ${on ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600'}`
-const FIELD = 'px-2 py-2 sm:py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm'
-const CARD = 'bg-white dark:bg-gray-800 rounded-xl shadow'
+const SEG_GROUP = 'flex rounded-lg border border-line-strong overflow-hidden text-xs sm:text-sm'
 const MIN_GP_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20]
 const MIN_MIN_OPTIONS = [0, 5, 10, 15, 20, 25, 30]
 const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C']
 const LIST_SIZE = 6
-const ROW_LABEL = 'w-[84px] text-xs font-semibold tracking-wider uppercase text-gray-600 dark:text-gray-300'
+const ROW_LABEL = 'w-[84px] text-xs font-semibold tracking-wider uppercase text-ink-4'
 const pill = (on: boolean) =>
-  `min-h-8 px-3 rounded-full border text-[13px] font-semibold whitespace-nowrap ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600'}`
+  `min-h-8 px-3 rounded-full border text-compact font-semibold whitespace-nowrap ${on ? 'border-accent bg-accent text-white' : 'border-line-strong bg-surface text-ink-3 hover:bg-sunken'}`
 
 type Pair = [StatId, StatId]
 /** The chart each analysis opens with, and returns to: the pair it last showed. */
@@ -58,7 +54,7 @@ function Seg<T extends string>({ label, value, options, onChange }: {
   return (
     <div className={SEG_GROUP} role="group" aria-label={label}>
       {options.map(([v, text]) => (
-        <button key={v} type="button" aria-pressed={value === v} className={segBtn(value === v)} onClick={() => onChange(v)}>{text}</button>
+        <Toggle key={v} on={value === v} className="flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap" onClick={() => onChange(v)}>{text}</Toggle>
       ))}
     </div>
   )
@@ -68,7 +64,7 @@ function Seg<T extends string>({ label, value, options, onChange }: {
 function Headshot({ playerId }: { playerId: number | null | undefined }) {
   const src = playerId != null ? toListHeadshotUrl(`https://a.espncdn.com/i/headshots/nba/players/full/${playerId}.png`) : null
   return (
-    <div className="hidden md:block shrink-0 w-8 h-8 rounded-full overflow-hidden bg-gray-200 dark:bg-gray-700 border border-gray-200 dark:border-gray-600">
+    <div className="hidden md:block shrink-0 w-8 h-8 rounded-full overflow-hidden bg-track border border-line">
       {src ? (
         <>
           <img
@@ -113,24 +109,23 @@ function ChartPicker({ mode, cx, cy, onPick, onCustom }: {
           const current = on ? (m.options.find(o => samePair(o, cx, cy))?.label ?? `${cx} × ${cy}`) : null
           return (
             <div key={m.id} className="relative">
-              <button type="button" aria-pressed={on} aria-haspopup={menu ? 'menu' : undefined} aria-expanded={menu ? isOpen : undefined}
+              <Toggle look="outline" on={on} aria-haspopup={menu ? 'menu' : undefined} aria-expanded={menu ? isOpen : undefined}
                 onClick={() => { if (menu) setOpen(isOpen ? null : m.id); else { setOpen(null); onCustom() } }}
-                className={`min-h-[38px] px-3.5 rounded-lg border text-sm font-semibold whitespace-nowrap ${on
-                  ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-900/40 dark:text-blue-200'
-                  : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600'}`}>
+                className={`min-h-[38px] rounded-lg px-3.5 text-sm whitespace-nowrap ${on ? 'border-link bg-tint-blue text-link-strong' : 'bg-surface text-ink-3 hover:bg-sunken'}`}
+              >
                 {m.label}{current && <span className="font-normal">: {current}</span>}
-                {menu && <span aria-hidden="true" className="ml-2 text-[11px]">▾</span>}
-              </button>
+                {menu && <span aria-hidden="true" className="ml-2 text-2xs">▾</span>}
+              </Toggle>
               {isOpen && (
                 <div role="menu" aria-label={m.label}
-                  className="absolute top-11 left-0 z-[21] min-w-[190px] p-1.5 flex flex-col gap-0.5 rounded-[10px] border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-xl">
+                  className="absolute top-11 left-0 z-[21] min-w-[190px] p-1.5 flex flex-col gap-0.5 rounded-[10px] border border-line bg-surface shadow-xl">
                   {m.options.map(o => {
                     const sel = on && samePair(o, cx, cy)
                     return (
                       <button key={o.label} type="button" role="menuitemradio" aria-checked={sel} onClick={() => { setOpen(null); onPick(m.id, o) }}
                         className={`min-h-9 px-3 rounded-md text-left text-sm font-semibold whitespace-nowrap ${sel
-                          ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-200'
-                          : 'text-gray-900 dark:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-700'}`}>{o.label}</button>
+                          ? 'bg-tint-blue text-link-strong'
+                          : 'text-ink hover:bg-sunken'}`}>{o.label}</button>
                     )
                   })}
                 </div>
@@ -149,29 +144,29 @@ function PlayerItem({ d, meta, onFocus, onRemove }: {
   const location = useLocation()
   const id = d.player.player_id
   return (
-    <li className="py-2 border-t border-gray-100 dark:border-gray-700 first:border-t-0 flex items-center gap-2.5">
+    <li className="py-2 border-t border-line-soft first:border-t-0 flex items-center gap-2.5">
       <Headshot playerId={id} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
           <button type="button" title="Show on the map" onClick={() => onFocus(d.key)}
-            className="min-w-0 truncate text-left text-sm font-medium text-gray-900 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400">
+            className="min-w-0 truncate text-left text-sm font-medium text-ink hover:text-link">
             {d.name}
           </button>
           <span className="flex items-center gap-2 shrink-0">
-            <span className={`text-sm font-semibold tabular-nums ${d.z >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
+            <span className={`text-sm font-semibold tabular-nums ${d.z >= 0 ? 'text-good-strong' : 'text-danger-strong'}`}>
               {meta.impact(d)}
             </span>
             {onRemove && (
               <button type="button" aria-label={`Remove ${d.name}`} onClick={() => onRemove(d.key)}
-                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 text-base leading-none">×</button>
+                className="text-muted hover:text-ink-3 text-base leading-none">×</button>
             )}
           </span>
         </div>
-        <div className="text-xs text-gray-600 dark:text-gray-400 tabular-nums mt-0.5">
+        <div className="text-xs text-ink-4 tabular-nums mt-0.5">
           {/* Ranks are among the top 200; a team's other players get none. */}
           {d.team} · {meta.values(d)}
           {id != null && (
-            <> · <Link className="text-blue-600 dark:text-blue-400 hover:underline" to={`/player/${id}`} state={{ from: `${location.pathname}${location.search}` }}>Profile</Link></>
+            <> · <Link className="text-link hover:underline" to={`/player/${id}`} state={{ from: `${location.pathname}${location.search}` }}>Profile</Link></>
           )}
         </div>
       </div>
@@ -325,16 +320,16 @@ export default function ShootingMap() {
   const span = period === 'season' ? (end ? `Through ${fmtDay(end)}` : 'Season') : start && end ? `${fmtDay(start)} – ${fmtDay(end)}` : ''
 
   const listCard = (title: string, rows: ScatterRow[], empty: string, removable = false) => (
-    <div className={`${CARD} p-4`}>
-      <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">{title}</h2>
+    <Card look="soft" className="rounded-xl p-4">
+      <Heading size="small" className="font-semibold mb-1">{title}</Heading>
       {rows.length > 0 ? (
         <ul>
           {rows.map(d => <PlayerItem key={d.key} d={d} meta={M} onFocus={focus} onRemove={removable ? remove : undefined} />)}
         </ul>
       ) : (
-        <p className="text-sm text-gray-500 dark:text-gray-400">{empty}</p>
+        <p className="text-sm text-muted">{empty}</p>
       )}
-    </div>
+    </Card>
   )
   const scoped = scopeLabel ? ` · ${scopeLabel}` : ''
 
@@ -367,27 +362,36 @@ export default function ShootingMap() {
   const thresholdBox = (th: ChartMeta['th1'], text: string, setText: (v: string) => void) => (
     <label className="flex items-center gap-1.5">
       <span>{th.label} ≥</span>
-      <input type="number" inputMode="decimal" min={0} max={th.suffix === '%' ? 100 : undefined} step={th.step} placeholder="any"
-        className={`${FIELD} w-16 text-center`}
-        aria-label={`Minimum ${th.label}${th.suffix === '/g' ? ' per game' : ''}`} value={text} onChange={e => setText(e.target.value)} />
-      {th.suffix && <span className="text-gray-500 dark:text-gray-400">{th.suffix}</span>}
+      <TextInput
+        type="number"
+        inputMode="decimal"
+        min={0}
+        max={th.suffix === '%' ? 100 : undefined}
+        step={th.step}
+        placeholder="any"
+        className="rounded-lg py-2 sm:py-1.5 w-16 text-center"
+        aria-label={`Minimum ${th.label}${th.suffix === '/g' ? ' per game' : ''}`}
+        value={text}
+        onChange={e => setText(e.target.value)}
+      />
+      {th.suffix && <span className="text-muted">{th.suffix}</span>}
     </label>
   )
 
   return (
-    <div className="sm-root min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
+    <div className="sm-root min-h-screen bg-sunken p-4">
       <div className="max-w-screen-2xl mx-auto">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">🎯 Player Scatter Map</h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400">{subtitle}</p>
+            <Heading as="h1" size="page" className="mb-1">🎯 Player Scatter Map</Heading>
+            <p className="text-sm text-ink-4">{subtitle}</p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400" aria-hidden="true">
+          <div className="flex items-center gap-2 text-xs text-ink-4" aria-hidden="true">
             <span>{M.words.low}</span><span className="sm-ramp" /><span>{M.words.high}</span>
           </div>
         </div>
 
-        <section className={`${CARD} px-4 py-3.5 mb-4 flex flex-col gap-2.5`} aria-label="Chart">
+        <Card as="section" look="soft" className="rounded-xl px-4 py-3.5 mb-4 flex flex-col gap-2.5" aria-label="Chart">
           <ChartPicker mode={mode} cx={cx} cy={cy} onPick={(m, o) => setPair(o.x, o.y, m)}
             onCustom={() => { const [x, y] = storedPair('custom', storedPairs); setPair(x, y, 'custom') }} />
           {mode === 'custom' && (
@@ -395,19 +399,22 @@ export default function ShootingMap() {
               {([[0, 'X axis', cx], [1, 'Y axis', cy]] as [0 | 1, string, StatId][]).map(([axis, title, value]) => (
                 <div key={title} className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <span className={ROW_LABEL}>{title}</span>
-                  <div className="flex max-w-full overflow-x-auto rounded-lg border border-gray-300 dark:border-gray-600 text-sm" role="group" aria-label={title}>
+                  <div className="flex max-w-full overflow-x-auto rounded-lg border border-line-strong text-sm" role="group" aria-label={title}>
                     {AXIS_ORDER.map(id => (
-                      <button key={id} type="button" aria-pressed={value === id} onClick={() => pickAxis(axis, id)}
-                        className={`shrink-0 min-w-[52px] px-3 py-[7px] whitespace-nowrap font-semibold ${value === id ? 'bg-blue-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600'}`}>{id}</button>
+                      <Toggle
+                        on={value === id}
+                        key={id}
+                        onClick={() => pickAxis(axis, id)}
+                        className="shrink-0 min-w-[52px] px-3 py-[7px] whitespace-nowrap font-semibold"
+                      >{id}</Toggle>
                     ))}
                   </div>
-                  <span className="text-sm text-gray-600 dark:text-gray-300">{STATS[value].name}{pctLike(STATS[value]) ? '' : ' per game'}</span>
+                  <span className="text-sm text-ink-4">{STATS[value].name}{pctLike(STATS[value]) ? '' : ' per game'}</span>
                 </div>
               ))}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <button type="button" onClick={() => setPair(cy, cx)}
-                  className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-600 text-[13px]">Swap axes</button>
-                <span className="text-[13px] text-gray-600 dark:text-gray-300">Ideas:</span>
+                <Button onClick={() => setPair(cy, cx)} className="rounded-lg text-compact bg-surface">Swap axes</Button>
+                <span className="text-compact text-ink-4">Ideas:</span>
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Ideas">
                   {MODES[2].options.map(o => (
                     <button key={o.label} type="button" aria-pressed={samePair(o, cx, cy)} className={pill(samePair(o, cx, cy))} onClick={() => setPair(o.x, o.y)}>{o.label}</button>
@@ -416,52 +423,56 @@ export default function ShootingMap() {
               </div>
             </>
           )}
-          <p className="text-[13px] text-gray-600 dark:text-gray-300"><span className="font-semibold text-gray-900 dark:text-gray-100">Color:</span> {ruleText}</p>
-        </section>
+          <p className="text-compact text-ink-4"><span className="font-semibold text-ink">Color:</span> {ruleText}</p>
+        </Card>
 
-        <div className={`${CARD} p-4 mb-6`} role="toolbar" aria-label="Display options">
+        <Card look="soft" className="rounded-xl p-4 mb-6" role="toolbar" aria-label="Display options">
           <div className="flex flex-wrap items-center gap-2">
             {shot && <Seg<ShotUnit> label="Units" value={unit} onChange={setUnit} options={[['pg', 'Per game'], ['tot', 'Totals']]} />}
             <div className={`${SEG_GROUP} max-w-full overflow-x-auto [scrollbar-width:none]`} role="group" aria-label="Filter">
               {chips.map(([key, label]) => label && (
-                <button key={key} type="button" aria-pressed={filter === key} className={segBtn(filter === key)} onClick={() => setFilter(key)}>{label}</button>
+                <Toggle key={key} on={filter === key} className="flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap" onClick={() => setFilter(key)}>{label}</Toggle>
               ))}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <label htmlFor="sm-team" className="sr-only">NBA team</label>
-            <select id="sm-team" className={`${FIELD} min-w-0 basis-[calc(50%-4px)] sm:basis-auto`} value={team ?? ''} onChange={e => setParam('team', e.target.value)}>
+            <Select id="sm-team" className="rounded-lg py-2 sm:py-1.5 min-w-0 basis-[calc(50%-4px)] sm:basis-auto" value={team ?? ''} onChange={e => setParam('team', e.target.value)}>
               <option value="">All NBA teams</option>
               {teams.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
+            </Select>
             <label htmlFor="sm-fteam" className="sr-only">Fantasy team</label>
-            <select id="sm-fteam" className={`${FIELD} min-w-0 basis-[calc(50%-4px)] sm:basis-auto sm:max-w-[200px]`} value={fantasyParamValue(fantasy)}
-              onChange={e => setParam('fteam', e.target.value)}>
+            <Select
+              id="sm-fteam"
+              className="rounded-lg py-2 sm:py-1.5 min-w-0 basis-[calc(50%-4px)] sm:basis-auto sm:max-w-[200px]"
+              value={fantasyParamValue(fantasy)}
+              onChange={e => setParam('fteam', e.target.value)}
+            >
               <option value="">All fantasy teams</option>
               <option value="rostered">Rostered</option>
               <option value="fa">Free agents / waivers</option>
               {leadWithMyTeam(fantasyTeams ?? [], myTeamId).map(t => (
                 <option key={t.team_id} value={t.team_id}>{fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id))}</option>
               ))}
-            </select>
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600 dark:text-gray-300" role="group" aria-label="Positions">
+            </Select>
+            <div className="flex items-center gap-2 text-xs sm:text-sm text-ink-4" role="group" aria-label="Positions">
               <span>Position</span>
               {/* Any of the picked positions; none picked means everyone. */}
               <div className={SEG_GROUP}>
                 {POSITIONS.map(pos => {
                   const on = positions.includes(pos)
                   return (
-                    <button key={pos} type="button" aria-pressed={on} className={`${segBtn(on)} min-w-10 font-semibold`}
-                      onClick={() => setPositions(on ? positions.filter(x => x !== pos) : [...positions, pos])}>{pos}</button>
+                    <Toggle key={pos} on={on} className="flex-1 sm:flex-none px-2.5 py-2 sm:py-1.5 whitespace-nowrap min-w-10 font-semibold"
+                      onClick={() => setPositions(on ? positions.filter(x => x !== pos) : [...positions, pos])}>{pos}</Toggle>
                   )
                 })}
               </div>
             </div>
             <div className="relative w-full sm:w-auto">
               <label htmlFor="sm-q" className="sr-only">Find a player</label>
-              <input
+              <TextInput
                 id="sm-q" list="sm-names" placeholder="Search player…" autoComplete="off" value={query}
-                className={`${FIELD} w-full sm:min-w-[170px]`}
+                className="rounded-lg py-2 sm:py-1.5 w-full sm:min-w-[170px]"
                 onChange={e => {
                   setQuery(e.target.value)
                   setSearchMiss(false)
@@ -470,26 +481,30 @@ export default function ShootingMap() {
                 }}
                 onKeyDown={e => { if (e.key === 'Enter') trySearch(query) }}
               />
-              {searchMiss && <div className="absolute left-2 top-full mt-0.5 text-xs text-red-600 dark:text-red-400" role="status">No player found</div>}
+              {searchMiss && <div className="absolute left-2 top-full mt-0.5 text-xs text-danger" role="status">No player found</div>}
               <datalist id="sm-names">
                 {data.rows.map(d => <option key={d.key} value={d.name} />)}
               </datalist>
             </div>
-            <label className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 dark:text-gray-300">
+            <label className="flex items-center gap-1.5 text-xs sm:text-sm text-ink-4">
               <span>Min games</span>
-              <select className={FIELD} value={minGp} onChange={e => setMinGp(Number(e.target.value))}
-                title="Fewest games in the selected period">
+              <Select
+                className="rounded-lg py-2 sm:py-1.5"
+                value={minGp}
+                onChange={e => setMinGp(Number(e.target.value))}
+                title="Fewest games in the selected period"
+              >
                 {(MIN_GP_OPTIONS.includes(minGp) ? MIN_GP_OPTIONS : [...MIN_GP_OPTIONS, minGp].sort((a, b) => a - b))
                   .map(n => <option key={n} value={n}>{n}+</option>)}
-              </select>
+              </Select>
             </label>
             {hasMin && (
-              <label className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-600 dark:text-gray-300">
+              <label className="flex items-center gap-1.5 text-xs sm:text-sm text-ink-4">
                 <span>Min minutes per game</span>
-                <select className={FIELD} value={minMin} onChange={e => setMinMin(Number(e.target.value))}>
+                <Select className="rounded-lg py-2 sm:py-1.5" value={minMin} onChange={e => setMinMin(Number(e.target.value))}>
                   {(MIN_MIN_OPTIONS.includes(minMin) ? MIN_MIN_OPTIONS : [...MIN_MIN_OPTIONS, minMin].sort((a, b) => a - b))
                     .map(n => <option key={n} value={n}>{n === 0 ? 'Any' : `${n}+`}</option>)}
-                </select>
+                </Select>
               </label>
             )}
           </div>
@@ -500,24 +515,24 @@ export default function ShootingMap() {
               <TimePeriodSelector value={period} onChange={setPeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
             )}
           </div>
-        </div>
+        </Card>
 
         {error ? (
           <ErrorMessage message={getErrorMessage(error, 'Failed to load players.')} />
         ) : isLoading ? (
           <div className="py-16"><LoadingSpinner /></div>
         ) : data.rows.length === 0 ? (
-          <div className={`${CARD} p-8 text-center text-sm text-gray-600 dark:text-gray-400`}>{emptyText}</div>
+          <Card look="soft" className="rounded-xl p-8 text-center text-sm text-ink-4">{emptyText}</Card>
         ) : (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start" style={{ opacity: isFetching ? 0.6 : 1 }}>
             <ShootingMapChart
               ref={chartRef} input={chartInput} viewKey={viewKey} onToggle={toggle} onDragMode={setDragMode}
               toolbar={(
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-gray-600 dark:text-gray-300" role="group" aria-label="Thresholds">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-ink-4" role="group" aria-label="Thresholds">
                   {thresholdBox(M.th1, minXText, setMinXText)}
                   {thresholdBox(M.th2, minYText, setMinYText)}
                   {(minX !== null || minY !== null) && (
-                    <button type="button" className="text-blue-600 dark:text-blue-400 hover:underline" onClick={clearThresholds}>Clear</button>
+                    <Button variant="link" onClick={clearThresholds}>Clear</Button>
                   )}
                 </div>
               )}
@@ -532,7 +547,7 @@ export default function ShootingMap() {
           </div>
         )}
 
-        <div className="mt-6 space-y-2 text-xs text-gray-600 dark:text-gray-400 max-w-4xl">
+        <div className="mt-6 space-y-2 text-xs text-ink-4 max-w-4xl">
           {rates ? (
             <>
               <p>

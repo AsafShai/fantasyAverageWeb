@@ -77,7 +77,6 @@
 .drc-half--best .drc-strip--teamz .drc-up { color: #bbf7d0; }
 .drc-half--best .drc-strip--teamz .drc-down { color: #fecaca; }
 .drc-team { font-family: var(--drc-display); font-size: 44px; line-height: 1.05; text-transform: uppercase; overflow-wrap: anywhere; }
-.drc-place { font-family: var(--drc-display); font-size: 48px; line-height: 1; }
 .drc-figure { display: flex; align-items: flex-end; gap: 12px; }
 .drc-total { font-family: var(--drc-display); font-size: 132px; line-height: 1; white-space: nowrap; }
 .drc-half .drc-total { font-size: 96px; }
@@ -101,9 +100,6 @@
 .drc-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); white-space: nowrap; }
 .drc-strip b { display: block; font-size: 14px; line-height: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); }
 .drc-strip span { display: block; }
-.drc-strip--cats { padding-top: 10px; border-top: 2px solid #4b5563; font-size: 23px; font-weight: 700; line-height: 26px; }
-.drc-half--best .drc-strip--cats { border-top-color: rgba(255, 255, 255, 0.6); }
-.drc-half--best .drc-strip--cats b { color: #ffffff; }
 .drc-strip--deltas { margin-top: 10px; padding-top: 8px; border-top: 2px solid var(--drc-line); font-size: 22px; font-weight: 700; line-height: 24px; color: var(--drc-mute); }
 .drc-strip--deltas b { line-height: 18px; }
 .drc-strip--line { text-align: center; font-size: 26px; font-weight: 600; line-height: 30px; }
