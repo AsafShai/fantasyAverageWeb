@@ -178,7 +178,7 @@ export default function HangmanGame() {
             <span
               key={i}
               className={`min-w-[1.1rem] text-center border-b-2 ${
-                isLetter ? 'border-mark' : 'border-transparent'
+                isLetter ? 'border-line-dash' : 'border-transparent'
               } ${phase === 'won' && isLetter ? 'text-success font-semibold' : ''}`}
             >
               {show ? ch : ''}
@@ -198,7 +198,7 @@ export default function HangmanGame() {
                     key={h.bit}
                     disabled={used}
                     onClick={() => revealHint(h.bit)}
-                    className="border-dashed border-mark font-normal text-inherit"
+                    className="border-dashed border-line-dash font-normal text-inherit"
                   >
                     {h.label}
                   </Button>
