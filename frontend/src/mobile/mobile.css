@@ -346,23 +346,49 @@ button.mr-tab { border: none; background: none; padding: 0; cursor: pointer; fon
 .mr-ps-label { font-weight: 700; }
 .mr-ps-periods { flex: none; min-width: 0; }
 .mr-ps-empty { margin: 0; min-height: 60px; display: flex; align-items: center; }
-.mr-ps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mr-ps-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 .mr-ps-tile {
-  background: var(--mr-sunken); border-radius: 10px; padding: 8px;
-  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  background: var(--mr-sunken); border-radius: 10px; padding: 7px 6px;
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
 }
+.mr-ps-tile[data-z-direction="up"] { --mr-ps-z-accent: var(--mr-up); --mr-ps-z-text: var(--mr-pill-avail-fg); }
+.mr-ps-tile[data-z-direction="down"] { --mr-ps-z-accent: var(--mr-down); --mr-ps-z-text: var(--mr-pill-out-fg); }
+.mr-ps-tile[data-z-direction] {
+  background: color-mix(in srgb, var(--mr-ps-z-accent) var(--mr-ps-z-heat), var(--mr-sunken));
+}
+.mr-ps-stat-foot { display: flex; flex-direction: column; gap: 3px; margin-top: auto; }
+.mr-ps-stat-z, .mr-ps-shots {
+  font-size: 10px; line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.mr-ps-stat-z { color: var(--mr-ps-z-text, var(--mr-muted)); white-space: nowrap; }
+.mr-ps-shots { color: var(--mr-text-2); overflow-wrap: anywhere; }
+.mr-ps-tile .mr-ps-tv { line-height: 1.1; }
+.mr-ps-z-track {
+  position: relative; display: block; height: 4px; border-radius: 999px;
+  background: color-mix(in srgb, var(--mr-text) 14%, transparent);
+}
+.mr-ps-z-track::after {
+  content: ""; position: absolute; inset: 0 auto 0 50%; width: 1px;
+  background: color-mix(in srgb, var(--mr-text) 45%, transparent);
+}
+.mr-ps-z-fill {
+  position: absolute; inset-block: 0; width: var(--mr-ps-z-reach); border-radius: inherit;
+  background: var(--mr-ps-z-accent);
+}
+.mr-ps-tile[data-z-direction="up"] .mr-ps-z-fill { left: 50%; }
+.mr-ps-tile[data-z-direction="down"] .mr-ps-z-fill { right: 50%; }
 .mr-ps-tl { font-size: 10px; font-weight: 700; color: var(--mr-muted); letter-spacing: 0.04em; text-transform: uppercase; }
 .mr-ps-tv { font-family: var(--mr-font-num); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mr-ps-value {
-  background: var(--mr-sunken); border-radius: 10px; padding: 8px 10px;
-  display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; row-gap: 2px; min-width: 0;
+  background: var(--mr-sunken); border-radius: 10px; padding: 8px 0; margin: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.mr-ps-zl { margin-left: 6px; }
-.mr-ps-value .mr-ps-tv .mr-meta { font-family: inherit; font-size: 12px; font-weight: 500; }
-.mr-ps-rank-out { font-size: 14px; }
+.mr-ps-summary-stat { display: flex; flex-direction: column; gap: 3px; padding: 0 8px; min-width: 0; }
+.mr-ps-summary-stat + .mr-ps-summary-stat { border-inline-start: 1px solid var(--mr-border); }
+.mr-ps-summary-stat dd { margin: 0; font-size: clamp(14px, 4vw, 17px); line-height: 1.15; overflow-wrap: anywhere; }
+.mr-ps-rank-out { font-size: 12px; }
 .mr-ps-up { color: var(--mr-up); }
 .mr-ps-down { color: var(--mr-down); }
-.mr-ps-pos { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mr-ps-actions { display: flex; gap: 8px; }
 /* The sheet scrolls inside on short screens; the two buttons stay on screen. */
 .mr-sheet.mr-ps-sheet { padding-bottom: 0; }
@@ -375,8 +401,8 @@ button.mr-tab { border: none; background: none; padding: 0; cursor: pointer; fon
   .mr-ps-sheet { gap: 8px; }
   .mr-ps-sheet .mr-h1 { font-size: 20px; }
   .mr-ps-grid { gap: 4px; }
-  .mr-ps-tile { padding: 5px 8px; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 4px; }
-  .mr-ps-value { padding: 5px 8px; }
+  .mr-ps-tile { padding-block: 6px; }
+  .mr-ps-value { padding-block: 6px; }
   .mr-ps-tv { font-size: 15px; }
   .mr-ps-sheet .mr-ps-actions { padding-top: 8px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 }
