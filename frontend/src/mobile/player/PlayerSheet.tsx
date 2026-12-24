@@ -1,12 +1,13 @@
 import { waiverClear } from '../../utils/waiverClear'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { timePeriodLabel } from '../../hooks/usePlayerProfileData'
 import { useGetAllPlayersQuery, useGetNbaPlayerQuery, useGetTeamPlayersQuery } from '../../store/api/fantasyApi'
 import type { CustomDateRange, Player, TimePeriod } from '../../types/api'
-import { DEFAULT_CATEGORIES, getPlayerRankSummary } from '../../utils/playerRankings'
+import { DEFAULT_CATEGORIES, getPlayerRankSummary, getRawValue, type PlayerRankSummary } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
+import { playerUsgPct } from '../../utils/teamRosterStatMeta'
 import { BottomSheet, PeriodChips, StatusPill } from '../ui'
 import { usePlayerSheet } from './usePlayerSheet'
 import { tradeLinkForPlayer } from './tradePreset'
@@ -20,15 +21,18 @@ import { injuryBadgeTitle } from '../../utils/injuryBadges'
  * phone, over the page it was opened on. Only data the site already shows:
  * per-game stats from the Players list for the shared period chips (Season,
  * Last 7 / 15 / 30 days, Custom range),
- * the fantasy owner and lineup slot, and the player's overall / position rank and
+ * the fantasy owner and lineup slot, and the player's overall rank and
  * z-score for the selected period (ranked the same way as the full profile).
  * No projection here (kept on the full profile). Full profile and Trade
  * Analyzer lead to the full pages.
  */
 
 const f1 = (v: number) => v.toFixed(1)
+const perGame = (total: number, games: number) => games > 0 ? f1(total / games) : '—'
 /** .485 style, as in the design. */
 const f3 = (v: number) => v.toFixed(3).replace(/^0/, '')
+const SHEET_CATEGORIES = ['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FG%', 'FT%']
+const Z_CAP = 2.5 // Same centered scale as the full profile's category bars.
 
 function slotLabel(slot: string | null | undefined): string | null {
   if (!slot) return null
@@ -51,22 +55,94 @@ const HEADINGS: Partial<Record<TimePeriod, string>> = {
   last_30: 'LAST 30 DAYS',
 }
 
-function statTiles(p: Player): { k: string; v: string }[] {
+interface SheetStat {
+  label: string
+  value: string
+  shots?: string
+  z?: number
+}
+
+function statTiles(p: Player, zScores?: Record<string, number>): SheetStat[] {
   const s = p.stats
   const gp = s.gp
-  const per = (v: number) => (gp > 0 ? f1(v / gp) : '—')
-  const pct = (v: number, att: number) => (att > 0 ? f3(v) : '—')
-  return [
-    { k: 'MPG', v: per(s.minutes) },
-    { k: 'PTS', v: per(s.pts) },
-    { k: 'REB', v: per(s.reb) },
-    { k: 'AST', v: per(s.ast) },
-    { k: 'STL', v: per(s.stl) },
-    { k: 'BLK', v: per(s.blk) },
-    { k: '3PM', v: per(s.three_pm) },
-    { k: 'FG%', v: pct(s.fg_percentage, s.fga) },
-    { k: 'FT%', v: pct(s.ft_percentage, s.fta) },
-  ]
+  return SHEET_CATEGORIES.map(label => {
+    const z = zScores?.[label]
+    const raw = getRawValue(p, label, 'totals')
+    if (label === 'FG%' || label === 'FT%') {
+      const [made, attempts] = label === 'FG%' ? [s.fgm, s.fga] : [s.ftm, s.fta]
+      return {
+        label,
+        value: gp > 0 && attempts > 0 ? f3(raw) : '—',
+        shots: gp > 0 ? `${perGame(made, gp)}/${perGame(attempts, gp)}` : undefined,
+        z,
+      }
+    }
+    return { label, value: perGame(raw, gp), z }
+  })
+}
+
+function PlayerSummary({ player, rank, busy }: { player: Player; rank: PlayerRankSummary | null; busy: boolean }) {
+  const { minutes, gp } = player.stats
+  const usage = gp > 0 ? playerUsgPct(player) : null
+  return (
+    <dl className="mr-ps-value" aria-label="Fantasy value" data-testid="sheet-rank" aria-busy={busy || undefined}>
+      <div className="mr-ps-summary-stat">
+        <dt className="mr-ps-tl">Rank</dt>
+        <dd className="mr-ps-tv">
+          {rank?.rank != null ? (
+            `#${rank.rank}`
+          ) : rank ? (
+            <span className="mr-ps-rank-out">Outside top {rank.poolSize}</span>
+          ) : '—'}
+        </dd>
+      </div>
+      <div className="mr-ps-summary-stat">
+        <dt className="mr-ps-tl">Z<span className="sr-only">-score</span></dt>
+        <dd className={`mr-ps-tv ${rank ? zTone(rank.totalZ) : ''}`} data-testid="sheet-z">
+          {rank ? `${rank.totalZ >= 0 ? '+' : ''}${rank.totalZ.toFixed(2)}` : '—'}
+        </dd>
+      </div>
+      <div className="mr-ps-summary-stat">
+        <dt className="mr-ps-tl">MPG</dt>
+        <dd className="mr-ps-tv">{perGame(minutes, gp)}</dd>
+      </div>
+      <div className="mr-ps-summary-stat">
+        <dt className="mr-ps-tl">USG%</dt>
+        <dd className="mr-ps-tv">{usage === null ? '—' : `${f1(usage)}%`}</dd>
+      </div>
+    </dl>
+  )
+}
+
+function StatTile({ label, value, shots, z }: SheetStat) {
+  const score = z != null && Number.isFinite(z) ? z : null
+  const direction = score === null || score === 0 ? undefined : score > 0 ? 'up' : 'down'
+  const magnitude = score === null ? 0 : Math.min(Math.abs(score) / Z_CAP, 1)
+  const style = direction
+    ? { '--mr-ps-z-reach': `${50 * magnitude}%`, '--mr-ps-z-heat': `${26 * magnitude}%` } as CSSProperties
+    : undefined
+  return (
+    <div className="mr-ps-tile" role="listitem" data-z-direction={direction} style={style}>
+      <span className="mr-ps-tl">{label}</span>
+      <span className="mr-ps-tv">{value}</span>
+      {shots && (
+        <span className="mr-ps-shots" title="Made / attempted per game">
+          <span className="sr-only">Made / attempted per game: </span>{shots}
+        </span>
+      )}
+      {score !== null && (
+        <div className="mr-ps-stat-foot">
+          <span className="mr-ps-stat-z">
+            <span aria-hidden="true">Z </span><span className="sr-only">Z-score </span>
+            {score >= 0 ? '+' : ''}{score.toFixed(2)}
+          </span>
+          <span className="mr-ps-z-track" aria-hidden="true">
+            {direction && <span className="mr-ps-z-fill" />}
+          </span>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default function PlayerSheet() {
@@ -102,13 +178,12 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
       : periodList?.players.find((p) => p.player_id != null && String(p.player_id) === playerId && p.has_data !== false) ?? null
   // Rank for the selected period, computed exactly like the full profile's
   // Fantasy Value card (per game, equal weights, league categories).
-  const apiCategories = all?.categories
   const rankList = period === 'season' ? all : periodList
+  const categories = rankList?.categories?.length ? rankList.categories : all?.categories?.length ? all.categories : DEFAULT_CATEGORIES
   const rankSummary = useMemo(() => {
     if (!rankList) return null
-    const categories = orderCategories(apiCategories?.length ? apiCategories : DEFAULT_CATEGORIES)
-    return getPlayerRankSummary(rankList.players, Number(playerId), categories, new Set(rankList.reverse_categories ?? []))
-  }, [rankList, apiCategories, playerId])
+    return getPlayerRankSummary(rankList.players, Number(playerId), orderCategories(categories), new Set(rankList.reverse_categories ?? all?.reverse_categories ?? []))
+  }, [rankList, categories, all?.reverse_categories, playerId])
   const heading = isCustom
     ? timePeriodLabel('custom', customRange).toUpperCase()
     : HEADINGS[period] ?? 'SEASON'
@@ -152,36 +227,10 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
           </span>
           {periodPlayer ? (
             <>
-            {rankSummary && (
-              <div className="mr-ps-value" aria-label="Fantasy value" data-testid="sheet-rank" aria-busy={periodFetching || undefined}>
-                <span className="mr-ps-tl">Rank</span>
-                {rankSummary.rank != null ? (
-                  <span className="mr-ps-tv">
-                    #{rankSummary.rank} <span className="mr-meta">of {rankSummary.poolSize}</span>
-                  </span>
-                ) : (
-                  <span className="mr-ps-tv mr-ps-rank-out">Outside top {rankSummary.poolSize}</span>
-                )}
-                <span className="mr-ps-tl mr-ps-zl">Z</span>
-                <span className={`mr-ps-tv ${zTone(rankSummary.totalZ)}`} data-testid="sheet-z">
-                  {rankSummary.totalZ >= 0 ? '+' : ''}
-                  {rankSummary.totalZ.toFixed(2)}
-                </span>
-                {rankSummary.positionRanks.length > 0 && (
-                  <span className="mr-meta mr-ps-pos">
-                    {rankSummary.positionRanks.map(({ position, rank }) => `#${rank} ${position}`).join(' · ')}
-                  </span>
-                )}
+              <PlayerSummary player={periodPlayer} rank={rankSummary} busy={periodFetching} />
+              <div className="mr-ps-grid" role="list" aria-label="Per game" aria-busy={periodFetching || undefined}>
+                {statTiles(periodPlayer, rankSummary?.zScores).map(tile => <StatTile key={tile.label} {...tile} />)}
               </div>
-            )}
-            <div className="mr-ps-grid" role="list" aria-label="Per game" aria-busy={periodFetching || undefined}>
-              {statTiles(periodPlayer).map((t) => (
-                <div key={t.k} className="mr-ps-tile" role="listitem">
-                  <span className="mr-ps-tl">{t.k}</span>
-                  <span className="mr-ps-tv">{t.v}</span>
-                </div>
-              ))}
-            </div>
             </>
           ) : (
             <p className="mr-meta mr-ps-empty">{periodFetching || !periodList ? 'Loading…' : 'No games in this period.'}</p>
