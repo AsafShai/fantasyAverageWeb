@@ -145,7 +145,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
     if (!chart || selected?.id !== id || !last) return null
     return (
       <tr>
-        <td colSpan={colSpan} className="border-b border-mr-border! p-0!">
+        <td colSpan={colSpan} className="border-b border-b-mr-border! p-0!">
           <div className="sticky left-0 w-[100cqw] p-2 text-left whitespace-normal" ref={chartRef}>{chart}</div>
         </td>
       </tr>
