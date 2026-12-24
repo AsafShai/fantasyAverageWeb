@@ -1010,3 +1010,55 @@ async def test_get_standings_updated_at_is_none_on_db_fallback(provider):
     }
 
     assert await provider.get_standings_updated_at() is None
+
+
+# --- a failed snapshot write is not a finished one --------------------------
+
+class _DownPool:
+    """A pool whose connections all fail: the database is unreachable."""
+
+    def acquire(self):
+        class _Conn:
+            async def __aenter__(self):
+                raise ConnectionError("database unreachable")
+
+            async def __aexit__(self, *exc):
+                return False
+        return _Conn()
+
+
+def _full_totals_frame():
+    return pl.DataFrame({
+        'team_id': [1, 2], 'team_name': ['A', 'B'], 'GP': [10, 10],
+        'FGM': [40, 41], 'FGA': [80, 85], 'FG%': [0.5, 0.48], 'FTM': [10, 11], 'FTA': [12, 14], 'FT%': [0.83, 0.79],
+        '3PM': [9, 8], 'AST': [20, 21], 'REB': [30, 31], 'STL': [5, 6], 'BLK': [3, 4], 'PTS': [100, 101],
+    })
+
+
+@pytest.mark.asyncio
+async def test_a_day_whose_db_write_failed_is_written_by_the_next_sync(provider, monkeypatch):
+    """The upserts log a database error and return; the day must then stay
+    unsynced so the next payload writes it, not be marked done and lost."""
+    from app.config import settings
+    from app.services.data_transformer import DataTransformer
+    from app.services.db_service import DBService
+
+    monkeypatch.setattr(settings, 'database_url', 'postgres://test/x')
+    db = DBService.__new__(DBService)
+    monkeypatch.setattr(db, '_get_pool', AsyncMock(return_value=_DownPool()))
+    provider.db_service = db
+    provider.data_transformer = DataTransformer()
+    provider.get_ranking_categories = AsyncMock(return_value=list(RANKING_CATEGORIES))
+    provider.get_reverse_categories = AsyncMock(return_value=set())
+    provider._schedule_games = AsyncMock(return_value={})
+
+    assert await provider._sync_db_if_needed(6, _full_totals_frame()) is False
+    assert provider.known_snapshot_period() == 0
+
+    # The database is back: the same day is written.
+    for name in ('upsert_rankings_averages', 'upsert_rankings_totals', 'upsert_daily_snapshot'):
+        monkeypatch.setattr(db, name, AsyncMock(return_value=True))
+    monkeypatch.setattr(db, 'get_db_max_scoring_period', AsyncMock(return_value=0))
+    await provider._sync_db_if_needed(6, _full_totals_frame())
+    db.upsert_daily_snapshot.assert_awaited_once()
+    assert provider.known_snapshot_period() == 5

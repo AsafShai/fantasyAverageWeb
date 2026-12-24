@@ -194,7 +194,8 @@ def test_limits_of_a_slate():
     live = [{"status": "live", "start_time": ""}]
     final = [{"status": "final", "start_time": ""}]
     assert values._slate_limits(live, date(2000, 1, 1), False) == (60, 120)
-    assert values._slate_limits(final, date(2000, 1, 1), True) == (6 * 3600, 24 * 3600)
+    assert values._slate_limits(final, date(2000, 1, 1), True) == (60, 120)   # a box is missing
+    assert values._slate_limits(final, date(2000, 1, 1), False) == (6 * 3600, 24 * 3600)
 
 
 # --- the rosters behind a game log ------------------------------------------------

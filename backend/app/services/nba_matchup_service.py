@@ -24,7 +24,7 @@ from app.utils.single_flight import serve_saved
 from app.utils.ssl_context import shared_ssl_context
 from app.utils.team_abbr_map import TEAM_ID_TO_ABBR, canonical_abbr
 from model_stats_inference.espn import client as espn_client
-from model_stats_inference.espn.games import event_game_date, is_countable, is_final
+from model_stats_inference.espn.games import event_game_date, expected_events, is_final
 
 # How far forward the default view searches for the next slate. Covers the
 # All-Star break (~6 days); anything longer (offseason) is genuinely "no games".
@@ -44,6 +44,7 @@ def _season_str(season_id: int) -> str:
 class GameInfo:
     opponent: str  # canonical abbreviation
     is_home: bool
+    finished: bool = False  # already final, on a slate with other games still to end
 
 
 # stat key served to the UI -> aggregate column from get_team_defense_aggregates
@@ -174,7 +175,10 @@ class NbaMatchupService:
             hit = self._explicit_cache.get(date)
             saved = None
             if hit is not None:
-                saved = freshness.SLATE_FUTURE.saved(hit[1], (datetime.now() - hit[0]).total_seconds())
+                # Its games also say which are over.
+                today = datetime.now(ZoneInfo('America/New_York')).strftime('%Y%m%d')
+                limits = freshness.SLATE_FUTURE if date > today else freshness.SLATE_TODAY
+                saved = limits.saved(hit[1], (datetime.now() - hit[0]).total_seconds())
             return dict(await serve_saved(
                 self._inflight, ('pinned', date), saved, lambda: self._fetch_pinned_date(date),
                 name=f'slate-refresh-{date}'))
@@ -217,9 +221,10 @@ class NbaMatchupService:
 
     async def _fetch_pinned_date(self, date: str) -> dict[str, GameInfo]:
         resp = await espn_client.scoreboard_async(self._client, date)
-        # The same countability filter as the default slate: no NBA Cup
-        # final or All-Star game, which count in no fantasy matchup.
-        games = self._games_from([e for e in resp.get('events', []) if is_countable(e)])
+        # The same filter as the default slate: no NBA Cup final or
+        # All-Star game, which count in no fantasy matchup, and no
+        # postponed game, which ESPN keeps on its original date.
+        games = self._games_from(expected_events(resp))
         if len(self._explicit_cache) >= _EXPLICIT_DATE_MAX_ENTRIES:
             self._explicit_cache.clear()
         self._explicit_cache[date] = (datetime.now(), games)
@@ -336,8 +341,7 @@ class NbaMatchupService:
         resp = await espn_client.scoreboard_async(self._client, day.strftime('%Y%m%d'))
         events = [
             (event_game_date(event), self._slim_event(event))
-            for event in resp.get('events', [])
-            if is_countable(event)
+            for event in expected_events(resp)
         ]
         self._day_events[day] = (datetime.now(), events)
         return events
@@ -365,8 +369,9 @@ class NbaMatchupService:
                 # scoreboard abbreviations are site dialect (NY/GS/…) — normalize
                 a_abbr = canonical_abbr(a['team']['abbreviation'])
                 b_abbr = canonical_abbr(b['team']['abbreviation'])
-                games[a_abbr] = GameInfo(opponent=b_abbr, is_home=a.get('homeAway') == 'home')
-                games[b_abbr] = GameInfo(opponent=a_abbr, is_home=b.get('homeAway') == 'home')
+                over = is_final(event)
+                games[a_abbr] = GameInfo(opponent=b_abbr, is_home=a.get('homeAway') == 'home', finished=over)
+                games[b_abbr] = GameInfo(opponent=a_abbr, is_home=b.get('homeAway') == 'home', finished=over)
         return games
 
     async def close(self) -> None:

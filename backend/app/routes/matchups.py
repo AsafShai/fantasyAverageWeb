@@ -15,7 +15,7 @@ from app.services import freshness, injury_service
 from app.services.live_projection_service import LiveProjectionService
 from app.services.nba_matchup_service import get_shared_matchup_service
 from app.utils.name_matching import normalize_player_name
-from app.utils.single_flight import Saved, serve_saved
+from app.utils.single_flight import serve_saved
 
 router = APIRouter()
 logger = logging.getLogger(__name__)

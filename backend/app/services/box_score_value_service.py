@@ -238,10 +238,13 @@ def _fantasy_player_context(
     }
 
 
-def _slate_limits(games: list[dict], day: date, complete: bool) -> tuple[float, float]:
+def _slate_limits(games: list[dict], day: date, missing: bool) -> tuple[float, float]:
     """(fresh, maximum age) in seconds, by the clock now. ``games``: the slate's
     games as they were when it was built."""
-    if complete and day < _eastern_today():
+    # A box or the rosters that could not be read may be there in a moment.
+    if missing:
+        return MINUTE, 2 * MINUTE
+    if games and all(game["status"] == "final" for game in games) and day < _eastern_today():
         return 6 * HOUR, DAY
     now = _now()
     if any(game["status"] == "live" or _due(game, now) for game in games):
@@ -254,8 +257,8 @@ async def slate_values(day: date) -> dict:
     saved = None
     hit = _cache.get(key)
     if hit is not None:
-        built_at, games, complete, payload = hit[1]
-        saved = Saved(payload, time.monotonic() - built_at, *_slate_limits(games, day, complete))
+        built_at, games, missing, payload = hit[1]
+        saved = Saved(payload, time.monotonic() - built_at, *_slate_limits(games, day, missing))
     return await serve_saved(_inflight, ("slate", key), saved, lambda: _build_slate(day, hit and hit[1][1]),
                              name=f"slate-values-{key}")
 
@@ -353,10 +356,9 @@ async def _build_slate(day: date, last_games: list[dict] | None = None) -> dict:
         "players": rows,
         "fantasy_players": fantasy_players,
     }
-    # A slate missing a box is not the finished night yet, even when every game is over.
-    settled = complete and payload["games_counted"] == len(started)
+    missing = not roster or any(isinstance(box, Exception) for box in boxes)
     timing = [{"game_id": game["game_id"], "status": game["status"], "start_time": game.get("start_time")} for game in games]
-    ttl_dict.store(_cache, key, built_at + DAY, (built_at, timing, settled, payload), _MAX_SLATES)
+    ttl_dict.store(_cache, key, built_at + (2 * MINUTE if missing else DAY), (built_at, timing, missing, payload), _MAX_SLATES)
     return payload
 
 

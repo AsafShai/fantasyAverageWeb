@@ -51,6 +51,9 @@ from app.utils.ssl_context import shared_ssl_context
 logger = logging.getLogger(__name__)
 
 EASTERN = ZoneInfo("America/New_York")
+# ESPN closes a night around 03:00 ET. Until this long past midnight, last
+# night's stat lines and moves can still change and must not be stored for good.
+NIGHT_CLOSES_AFTER = timedelta(hours=5)
 
 # ESPN stat id -> RosterDayStats field, for the single-period stat line. The
 # order is also the stored array's order (fantasy_roster_day.stats): append
@@ -91,6 +94,10 @@ RESPONSE_CACHE_SIZE = 128
 # matters most there. The age cap is the data generations' safety cap.
 STORED_CACHE_SIZE = 512       # ~16 small rows per team-day, a few moves per period
 STORED_TTL_S = data_generation.MAX_AGE_S
+
+
+def _now_eastern() -> datetime:
+    return datetime.now(EASTERN)
 
 
 def eastern_today() -> date:
@@ -421,11 +428,12 @@ class RosterDayService:
                 self._stored_moves.set(period, sorted(as_dicts(rows), key=lambda tx: tx["at"]), STORED_TTL_S)
             return as_dicts(rows)
 
-    async def _moves_around(self, period: int, today_period: int) -> list[dict]:
+    async def _moves_around(self, period: int, today_period: int, open_from: int) -> list[dict]:
         """Transactions filed under period-1 .. period+1: everything that can take
-        effect on ``period`` or the day after it."""
+        effect on ``period`` or the day after it. ``open_from`` is the first
+        period that can still change; only those before it are stored."""
         periods = [p for p in (period - 1, period, period + 1) if 1 <= p <= today_period]
-        past = [p for p in periods if p < today_period]
+        past = [p for p in periods if p < open_from]
         known = {p: hit for p in past if (hit := self._stored_moves.get(p)) is not None}
         unknown = [p for p in past if p not in known]
         saved = (await self._db.get_saved_roster_periods(unknown, "moves") or set()) if unknown else set()
@@ -435,7 +443,7 @@ class RosterDayService:
                 self._stored_moves.set(p, [tx for tx in read if tx["scoring_period_id"] == p], STORED_TTL_S)
         stored = sorted([tx for txs in known.values() for tx in txs] + (read or []), key=lambda tx: tx["at"])
         missing = [p for p in periods if p not in saved and p not in known]
-        fetched = await asyncio.gather(*(self._period_moves(p, live=p >= today_period) for p in missing))
+        fetched = await asyncio.gather(*(self._period_moves(p, live=p >= open_from) for p in missing))
         return stored + [tx for part in fetched for tx in part]
 
     # -- the day ------------------------------------------------------------
@@ -490,6 +498,7 @@ class RosterDayService:
         period = (day - season_start).days + 1
         today_period = (today - season_start).days + 1
         is_today = day == today
+        open_from = min(today_period, ((_now_eastern() - NIGHT_CLOSES_AFTER).date() - season_start).days + 1)
         live_today = live_on and is_today and espn_period is not None
 
         teams = {int(t["team_id"]) for t in await provider.get_team_names()}
@@ -521,14 +530,14 @@ class RosterDayService:
             if state is None or state.period != espn_period:
                 state = live_state
             response = await self._build_day(
-                team_id, day, period, today_period, live_today, state, season_start, max(last_day, season_start))
+                team_id, day, period, today_period, open_from, live_today, state, season_start, max(last_day, season_start))
             self._responses.set(key, (built_at, days_ago, response), freshness.ROSTER_PAST.quiet_s)
             return response
 
         return await serve_saved(self._building, key, saved, build, name=f"roster-day-refresh-{team_id}-{period}")
 
     async def _build_day(
-        self, team_id: int, day: date, period: int, today_period: int, live_today: bool,
+        self, team_id: int, day: date, period: int, today_period: int, open_from: int, live_today: bool,
         live_state, season_start: date, last_date: date,
     ) -> RosterDay:
         provider = get_data_provider()
@@ -546,8 +555,8 @@ class RosterDayService:
         pro_games = games_for_period(schedule_payload, period)
 
         roster, txs, directory = await asyncio.gather(
-            self._team_roster(period, team_id, live=is_today),
-            self._moves_around(period, today_period),
+            self._team_roster(period, team_id, live=period >= open_from),
+            self._moves_around(period, today_period, open_from),
             player_names(),
         )
         tonight: dict[int, lo.TonightPlayer] = {}

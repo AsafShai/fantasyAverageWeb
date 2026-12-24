@@ -640,3 +640,37 @@ async def test_explicit_date_leaves_out_the_nba_cup_final(service):
         games = await service.get_games_today(date='20261211')
 
     assert games == {}
+
+
+def _postponed(event: dict) -> dict:
+    event['status'] = {'type': {'name': 'STATUS_POSTPONED', 'state': 'post', 'completed': False}}
+    return event
+
+
+@pytest.mark.asyncio
+async def test_a_postponed_game_is_not_on_the_slate(service):
+    """Its players have no game tonight, on the default slate and on a picked date."""
+    today = _today()
+    events_by_day = {today: [
+        _postponed(_scoreboard_event(13, 30, 'LAL', 'CHA', completed=False, game_date=today)),
+        _scoreboard_event(18, 9, 'NY', 'GS', completed=False, game_date=today),
+    ]}
+    with patch.object(service._client, 'get', new_callable=AsyncMock, side_effect=_client_get_by_day(events_by_day)):
+        assert set(await service.get_games_today()) == {'NYK', 'GSW'}
+        assert set(await service.get_games_today(today.strftime('%Y%m%d'))) == {'NYK', 'GSW'}
+
+
+@pytest.mark.asyncio
+async def test_a_postponed_game_does_not_hold_the_default_slate(service):
+    """Everything else today is final: the slate moves on to tomorrow."""
+    today, tomorrow = _today(), _today() + timedelta(days=1)
+    events_by_day = {
+        today: [
+            _postponed(_scoreboard_event(13, 30, 'LAL', 'CHA', completed=False, game_date=today)),
+            _scoreboard_event(2, 5, 'BOS', 'CLE', completed=True, game_date=today),
+        ],
+        tomorrow: [_scoreboard_event(18, 9, 'NY', 'GS', completed=False, game_date=tomorrow)],
+    }
+    with patch.object(service._client, 'get', new_callable=AsyncMock, side_effect=_client_get_by_day(events_by_day)):
+        assert set(await service.get_games_today()) == {'NYK', 'GSW'}
+    assert service.get_schedule_date() == tomorrow.isoformat()

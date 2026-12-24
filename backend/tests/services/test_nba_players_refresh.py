@@ -186,3 +186,11 @@ async def test_refresh_refuses_to_replace_when_too_few(monkeypatch):
         await refresh_nba_players_catalog()
     replace.assert_not_called()
     assert MIN_PLAYERS == 100
+
+
+def test_dedupe_keeps_two_players_who_share_a_name():
+    """One player listed on two rosters is one entry; two players with the same
+    name are two, or the second one's page does not exist."""
+    unique = _dedupe_and_preserve(
+        [_player("espn-1", "Jalen Smith"), _player("espn-2", "Jalen Smith"), _player("espn-1", "Jalen Smith")], {})
+    assert [p["id"] for p in unique] == ["espn-1", "espn-2"]

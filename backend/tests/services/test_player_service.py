@@ -1095,3 +1095,33 @@ class TestAvailabilityFilter:
         waivers = player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200, A.WAIVERS)
         free_agents = player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200, A.FREE_AGENTS)
         assert len({plain, waivers, free_agents}) == 3
+
+
+def _namesakes_frame():
+    row = {'team_id': 0, 'Positions': 'PG', 'FG%': 0.0, 'FT%': 0.0,
+           **{c: 0.0 for c in ('PTS', 'REB', 'AST', 'STL', 'BLK', 'FGM', 'FGA', 'FTM', 'FTA', '3PM', 'MIN')}, 'GP': 0}
+    return pl.DataFrame([
+        {'Name': 'Jalen Smith', 'player_id': 11, 'Pro Team': 'CHI', **row},
+        {'Name': 'Jalen Smith', 'player_id': 22, 'Pro Team': 'DAL', **row},
+        {'Name': 'Jalen Smith', 'player_id': 33, 'Pro Team': 'BOS', **row},   # has not played
+        {'Name': 'Nikola Jokić', 'player_id': None, 'Pro Team': 'DEN', **row},
+    ])
+
+
+@pytest.mark.parametrize('period', [StatTimePeriod.LAST_7, StatTimePeriod.CUSTOM])
+def test_players_who_share_a_name_get_their_own_numbers(period):
+    """Two players with one name: matched on the name alone, both rows showed
+    whichever of the two the database returned first."""
+    from app.services.player_service import merge_windowed_players_df
+
+    zeros = {c: 0.0 for c in ('reb', 'ast', 'stl', 'blk', 'fgm', 'fga', 'ftm', 'fta', 'three_pm', 'min', 'fg_pct', 'ft_pct')}
+    agg = pl.DataFrame([
+        {'player_id': 22, 'player_name': 'Jalen Smith', 'gp': 3, 'pts': 60.0, **zeros},
+        {'player_id': 11, 'player_name': 'Jalen Smith', 'gp': 4, 'pts': 20.0, **zeros},
+        {'player_id': 44, 'player_name': 'Nikola Jokic', 'gp': 2, 'pts': 50.0, **zeros},
+    ])
+    usg = ({'jalensmith': 21.0, 'nikolajokic': 30.0}, {11: 15.0, 22: 25.0, 44: 30.0})
+    out = merge_windowed_players_df(period, _namesakes_frame(), agg, usg_lookup=usg)
+    assert out['PTS'].to_list() == [20.0, 60.0, 0.0, 50.0]   # Jokić has no id here: still matched by name
+    assert out['GP'].to_list() == [4, 3, 0, 2]
+    assert out['USG%'].to_list() == [15.0, 25.0, 0.0, 30.0]

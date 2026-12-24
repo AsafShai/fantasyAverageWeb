@@ -97,3 +97,24 @@ async def test_falls_back_to_scoreboards_when_the_schedule_is_unavailable(svc):
     ]
 
     assert await service._find_next_game('LAL') == (day, 'BOS', False)
+
+
+@pytest.mark.asyncio
+async def test_a_game_already_over_tonight_is_not_the_next_game(svc):
+    """Tonight's slate stays the default one until its last game ends; a team
+    whose own game is over plays next on a later day."""
+    from app.services.nba_matchup_service import NbaMatchupService
+
+    def event(home, away, completed):
+        return {'status': {'type': {'completed': completed}}, 'competitions': [{'competitors': [
+            {'homeAway': 'home', 'team': {'abbreviation': home}}, {'homeAway': 'away', 'team': {'abbreviation': away}}]}]}
+
+    service, provider = svc
+    today = _today()
+    service._matchups.get_games_today.return_value = NbaMatchupService._games_from(
+        [event('LAL', 'CHA', True), event('BOS', 'NY', False)])
+    provider.get_pro_team_schedules.return_value = _payload(
+        _game(1, today, LAL, CHA), _game(2, today + timedelta(days=2), BOS, LAL))
+
+    assert await service._find_next_game('LAL') == ((today + timedelta(days=2)).isoformat(), 'BOS', False)
+    assert await service._find_next_game('BOS') == (today.isoformat(), 'NYK', True)

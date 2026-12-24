@@ -280,12 +280,11 @@ def merge_windowed_players_df(
     if agg_df.is_empty():
         windowed = np.zeros(n, dtype=bool)
     else:
-        agg_df = agg_df.with_columns(pl.Series(
-            '_join_key', [resolve_join_key(x) for x in agg_df['player_name'].to_list()], dtype=pl.String))
-        agg_df = agg_df.unique(subset=['_join_key'], keep='first', maintain_order=True)
         stat_cols = {c: db for c, db in stat_cols.items() if db in agg_df.columns}
-        db_cols = ['_join_key'] + list(stat_cols.values())
-        merged = merged.join(agg_df.select(db_cols), on='_join_key', how='left', maintain_order='left')
+        merged = merged.with_columns(pl.Series('_agg_row', _match_agg_rows(merged, agg_df), dtype=pl.Int64))
+        db_rows = agg_df.select(list(stat_cols.values())).with_columns(
+            pl.Series('_agg_row', range(agg_df.height), dtype=pl.Int64))
+        merged = merged.join(db_rows, on='_agg_row', how='left', maintain_order='left').drop('_agg_row')
         gp_db = merged['gp']
         windowed = (gp_db.is_not_null() & ~gp_db.cast(pl.Float64).is_nan()).to_numpy()
         merged = merged.with_columns([
@@ -357,7 +356,9 @@ def merge_windowed_players_df(
                 if hit is not None:
                     usg_arr[i] = hit
                     continue
-            hit = by_key.get(join_keys[i])
+            # By name only for a player with games in the window: else the
+            # usage found is a namesake's.
+            hit = by_key.get(join_keys[i]) if windowed[i] or agg_df.is_empty() else None
             if hit is not None:
                 usg_arr[i] = hit
         if zero_matched.any():
@@ -366,6 +367,29 @@ def merge_windowed_players_df(
 
     drop_cols = ['_join_key'] + list(_DB_STAT_COLS.values()) + list(_DB_EXTRA_STAT_COLS.values())
     return merged.drop([c for c in drop_cols if c in merged.columns])
+
+
+def _player_ids(df: pl.DataFrame) -> list[Optional[int]]:
+    if 'player_id' not in df.columns:
+        return [None] * df.height
+    return [None if pid is None or pid != pid else int(pid) for pid in df['player_id'].to_list()]
+
+
+def _match_agg_rows(merged: pl.DataFrame, agg_df: pl.DataFrame) -> list[Optional[int]]:
+    """The agg_df row of each player in ``merged``: by ESPN id, which both
+    carry, so two players with one name keep their own numbers; by name for
+    whoever is left without one."""
+    espn_ids, agg_ids = _player_ids(merged), _player_ids(agg_df)
+    by_id = {pid: i for i, pid in enumerate(agg_ids) if pid is not None}
+    listed = set(espn_ids)
+    by_key: dict[str, int] = {}
+    for i, name in enumerate(agg_df['player_name'].to_list()):
+        if agg_ids[i] is None or agg_ids[i] not in listed:
+            by_key.setdefault(resolve_join_key(name), i)
+    return [
+        by_id[pid] if pid in by_id else by_key.get(key)
+        for pid, key in zip(espn_ids, merged['_join_key'].to_list())
+    ]
 
 
 def _overlay(merged: pl.DataFrame, espn_col: str, db_col: str, windowed: np.ndarray) -> pl.Series:
