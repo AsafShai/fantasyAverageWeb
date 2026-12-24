@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode, type RefObject } from 'react'
 import { cx } from './cx'
 import { useDismiss } from './useDismiss'
 
@@ -14,16 +14,19 @@ interface DialogProps {
   /** Raise it when it opens over another dialog, e.g. `z-[60]`. */
   layerClassName?: string
   className?: string
+  /** What takes the focus on opening; default the window itself. */
+  initialFocus?: RefObject<HTMLElement | null>
   children: ReactNode
 }
 
 const WIDTH = { sm: 'sm:max-w-sm', md: 'sm:max-w-md', lg: 'sm:max-w-lg', xl: 'sm:max-w-3xl' }
 
-/** Modal window: dims the page, closes on Escape or a click outside. */
+/** Modal window: dims the page, holds the focus, closes on Escape or a click outside. */
 export function Dialog({
-  onClose, labelledBy, label, look = 'modal', size = 'md', layerClassName = 'z-50', className, children,
+  onClose, labelledBy, label, look = 'modal', size = 'md', layerClassName = 'z-50', className, initialFocus, children,
 }: DialogProps) {
-  useDismiss(onClose)
+  const panel = useRef<HTMLDivElement>(null)
+  useDismiss(onClose, panel, { initialFocus })
   const sheet = look === 'sheet'
   const modal = look === 'modal'
   return (
@@ -32,7 +35,9 @@ export function Dialog({
       onClick={onClose}
     >
       <div
+        ref={panel}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby={labelledBy}
         aria-label={label}

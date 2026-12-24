@@ -26,6 +26,23 @@ of the site in light and dark without extra work.
 
 `npm run lint` fails on anything that breaks rules 1, 2 and 6, `npm test` on 7.
 
+## Keyboard and screen readers
+
+The components do most of this. When you write something of your own:
+
+- **Names.** Every field, icon button, table, chart and window has one: `aria-label`, or a real label. A placeholder is not a name.
+  Emoji, arrows and drawings next to text get `aria-hidden="true"`.
+- **Headings.** One `h1` per page, then `h2`, then `h3`. `Heading` takes the level (`as`) apart from the look (`size`).
+- **Rows that can be clicked** keep their `onClick` for the mouse and have a `RowLink` or `RowButton` around the name.
+- **Tables.** `aria-label` on the table, `scope="col"` on headings, and `<th scope="row">` for the name at the start of a row (it looks like a `td`).
+  Sorting is `SortHeader`; when the cell is your own, `SortButton` inside a `<th aria-sort={ariaSort(dir)}>`.
+- **Tabs** are `tabProps`, `tabPanelProps` and `tabKeys`; round choices of your own are `radioProps` and `radioKeys`; lists and menus take `arrowKeys`.
+- **Something that opens.** A window that covers the page uses `Dialog`, `BottomSheet` or `useDismiss`: they take the focus, keep it and give it back.
+  A menu or list uses `useClickAway` and `useOpenFocus`. Do not listen for Escape yourself: it goes to whatever was opened last.
+- **Saying something.** `useAnnounce(text)` when a result changed because of what the user did, `role="alert"` for an error.
+  Not for live scores: they would never stop talking.
+- **Focus outline** only with `focus-visible:`.
+
 ## Which colour
 
 | For | Use |
@@ -61,7 +78,7 @@ of the site in light and dark without extra work.
 | Window over the page | `Dialog` (`look`, `size`) | `BottomSheet` + `useSheetHistory` |
 | Small window next to its button | `Popover` | `BottomSheet` |
 | On/off switch | `SwitchTrack` inside a `role="switch"` button | same |
-| Button that opens your own list | `SelectButton` | `ChipSelect` |
+| Button that opens your own list | `SelectButton`, with a ✕ `ClearableSelectButton` | `ChipSelect` |
 | Table | `Table` with plain `th`/`td`, `SortHeader` for sorting; `size="own" head="own"` when the cells bring their own look | `DataTable`; `PhoneTable` for merged cells or rows between the rows |
 | Label over a number | `StatTile` | `StatTile` |
 | Tinted message | `Notice` | `PhoneNotice` |
@@ -78,7 +95,9 @@ Start from `artifact-template.html`: one file with this theme and these looks (`
 ## Files
 
 - `theme.css`: colours and shadows. `tones.css`: data colours. `ui.css`: how each desktop component looks.
-- `useClickAway`: closes your own popup on an outside press or Escape. `SearchMenu`: a searchable list of teams or players.
+- `useClickAway`: closes your own popup on an outside press, on Escape, or when Tab leaves it.
+- `layers.ts`: which open thing Escape and Tab belong to. `announce.ts`: the hidden line screen readers read out.
+- `SearchMenu`: a searchable list of teams or players.
 - `hooks/useDateRangeFilter`: from–to fields with quick ranges and their check.
 - `components/PageSkeleton`, `mobile/PhoneSkeletons`: the main pages' placeholders, shown while a page's code and data load. Change a page's top, change its placeholder.
 - `components/minigames/MinigamePage`: the frame of every minigame.
