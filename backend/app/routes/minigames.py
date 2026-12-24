@@ -1,7 +1,8 @@
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
+from app.exceptions import DataSourceError
 from app.minigames import GAME_SLUGS
 from app.minigames import leaderboard as lb
 from app.minigames.players import build_nba_team_options, find_player_by_id, get_players
@@ -18,6 +19,7 @@ from app.models.minigame_models import (
     WhoAmIGuessRow,
 )
 from app.utils.openapi_docs import documented
+from app.utils.rate_limit import limiter
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -45,6 +47,8 @@ async def get_leaderboard(game_slug: str):
     try:
         rows = await lb.get_top5(game_slug)
         return {"rows": rows}
+    except DataSourceError:
+        raise
     except Exception as e:
         logger.exception("leaderboard get failed: %s", e)
         raise HTTPException(status_code=500, detail="Failed to load leaderboard")
@@ -62,7 +66,8 @@ async def qualify_leaderboard(game_slug: str, body: QualifyRequest):
 
 
 @router.post("/{game_slug}/leaderboard", response_model=MinigameLeaderboardResponse)
-async def submit_leaderboard(game_slug: str, body: SubmitLeaderboardRequest):
+@limiter.limit("10/minute")
+async def submit_leaderboard(request: Request, game_slug: str, body: SubmitLeaderboardRequest):
     _slug_or_404(game_slug)
     try:
         rows = await lb.submit_score(
@@ -71,6 +76,8 @@ async def submit_leaderboard(game_slug: str, body: SubmitLeaderboardRequest):
         return {"rows": rows}
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
+    except DataSourceError:
+        raise
     except Exception as e:
         logger.exception("leaderboard submit failed: %s", e)
         raise HTTPException(status_code=500, detail="Failed to submit score")

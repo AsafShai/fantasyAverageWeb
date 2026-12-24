@@ -4,7 +4,7 @@ import pytest
 import pytest_asyncio
 from fastapi.testclient import TestClient
 from httpx import AsyncClient
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import AsyncMock, patch
 import asyncio
 
 # Mock environment variables for testing
@@ -37,7 +37,6 @@ class MockDBService:
     players when the aggregate has at least one game in the window."""
 
     async def aggregate_player_games(self, start, end, season):
-        import pandas as pd
         import polars as pl
         return pl.DataFrame(), None, None
 
@@ -53,7 +52,6 @@ class MockDataProvider:
     """Mock DataProvider that doesn't interfere with singleton pattern."""
 
     def __init__(self):
-        import pandas as pd
         self.db_service = MockDBService()
         # What get_live_state returns: None is the flag-off behaviour (no live
         # block); a test sets a LiveState to simulate the flag on.
@@ -375,7 +373,6 @@ async def async_client():
 @pytest.fixture
 def sample_totals_df():
     """Sample totals DataFrame for testing - matches ESPN data structure"""
-    import pandas as pd
     return pl.DataFrame({
         'team_id': [1, 2, 3],
         'team_name': ['Team Alpha', 'Team Beta', 'Team Gamma'],
@@ -397,7 +394,6 @@ def sample_totals_df():
 @pytest.fixture
 def sample_averages_df():
     """Sample averages DataFrame for testing - matches per-game structure"""
-    import pandas as pd
     return pl.DataFrame({
         'team_id': [1, 2, 3],
         'team_name': ['Team Alpha', 'Team Beta', 'Team Gamma'],
@@ -415,7 +411,6 @@ def sample_averages_df():
 @pytest.fixture
 def sample_rankings_df():
     """Sample rankings DataFrame for testing - matches ranking structure"""
-    import pandas as pd
     return pl.DataFrame({
         'team_id': [1, 2, 3],
         'team_name': ['Team Alpha', 'Team Beta', 'Team Gamma'],
@@ -435,7 +430,6 @@ def sample_rankings_df():
 @pytest.fixture
 def sample_stats_calculator_averages_df():
     """Sample averages DataFrame for stats calculator testing - values create distinct rankings"""
-    import pandas as pd
     return pl.DataFrame({
         'team_id': [1, 2, 3],
         'team_name': ['Team Alpha', 'Team Beta', 'Team Gamma'],

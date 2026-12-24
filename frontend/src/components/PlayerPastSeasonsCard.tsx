@@ -2,8 +2,7 @@ import { FoldTitle } from './FoldTitle'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { useGetNbaPlayerSeasonsQuery } from '../store/api/fantasyApi'
 import { PAST_SEASON_COLS } from '../utils/pastSeasons'
-import LoadingSpinner from './LoadingSpinner'
-import { Card, Heading, Table } from '../ui'
+import { Card, Heading, Loading, SkeletonRows, Table } from '../ui'
 
 /** Per-game averages for the player's last few completed seasons (ESPN). */
 const PlayerPastSeasonsCard = ({ playerId }: { playerId: string }) => {
@@ -19,7 +18,7 @@ const PlayerPastSeasonsCard = ({ playerId }: { playerId: string }) => {
         </FoldTitle>
       </Heading>
       {!open ? null : isLoading ? (
-        <div className="py-8"><LoadingSpinner /></div>
+        <Loading><SkeletonRows count={4} /></Loading>
       ) : isError ? (
         <p className="py-6 text-center text-faint text-sm">Couldn't load previous seasons from ESPN.</p>
       ) : seasons.length === 0 ? (

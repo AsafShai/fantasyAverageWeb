@@ -1,7 +1,7 @@
 import { useGetLeagueSummaryQuery, useGetRankChangesQuery, useGetRankingsQuery, useGetTodayHubQuery } from '../store/api/fantasyApi'
 import { liveMoment } from '../utils/live'
 import { topTeamsMeta } from '../utils/liveTonight'
-import LoadingSpinner from '../components/LoadingSpinner'
+import { HomeSkeleton, TodayCardsSkeleton } from '../components/PageSkeleton'
 import ErrorMessage from '../components/ErrorMessage'
 import DeadlineCountdown from '../components/DeadlineCountdown'
 import RankMovers from '../components/today/RankMovers'
@@ -42,7 +42,7 @@ const DesktopToday = () => {
   const { data: changes } = useLiveQuery(useGetRankChangesQuery, 'averages' as const, { skip: !tonight })
 
   if (summaryLoading || rankingsLoading) {
-    return <LoadingSpinner />
+    return <HomeSkeleton />
   }
 
   if (summaryError || rankingsError) {
@@ -73,7 +73,7 @@ const DesktopToday = () => {
       </div>
 
       {hubLoading ? (
-        <LoadingSpinner />
+        <TodayCardsSkeleton />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-[2fr_3fr]">
           <RankMovers movers={hub?.movers ?? []} tonightMovers={hub?.tonight_movers} live={hub?.live} />

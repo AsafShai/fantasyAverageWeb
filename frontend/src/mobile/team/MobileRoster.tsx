@@ -10,7 +10,7 @@ import { getErrorMessage } from '../../utils/errorMessage'
 import { addDays } from '../../utils/slateWindow'
 import { RosterDayOnlyPlayedToggle } from '../../components/RosterDayView'
 import { dayLabel, gameLabel, isBench, lineupSlotOrder, liveRosterMoment, moveNote, moveTime, pct, rosterDayCanFilterPlayed, rosterDayNote, rosterDayMatchup, rosterDayPlayerPlayed, startersDayLabel, starterTotals } from '../../utils/rosterDay'
-import { BottomSheet, PhoneButton, PhoneCard, Chip, ChipRow, InjuryMark, Segmented, SlotPill, useSheetHistory, Checkbox } from '../../ui'
+import { BottomSheet, PhoneButton, PhoneCard, Chip, ChipRow, InjuryMark, Loading, Segmented, SkeletonRows, SlotPill, useSheetHistory, Checkbox } from '../../ui'
 import type { MobileTeamDetailProps } from './types'
 import HeatmapStatsSwitch from '../../components/team/HeatmapStatsSwitch'
 import { rosterStatHeatEligible, rosterStatHeatStyle, type RosterStatColumnKey } from '../../utils/teamRosterStatMeta'
@@ -183,7 +183,7 @@ function DailyRoster(p: MobileTeamDetailProps) {
     return (
       <>
         {stepper}
-        <span className="mr-meta">Loading this day…</span>
+        <Loading className="min-h-screen"><PhoneCard><SkeletonRows count={13} row="h-9" /></PhoneCard></Loading>
       </>
     )
 

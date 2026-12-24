@@ -55,10 +55,11 @@ from app.models.activity_models import (
     Trade,
     TradeSide,
 )
+from app.services import freshness
 from app.services.data_transformer import DataTransformer
 from app.services.stint_value import StintValuer
 from app.utils.espn_stat_map import STAT_ID_TO_CATEGORY
-from app.utils import background_tasks
+from app.utils.single_flight import Saved, serve_saved
 from app.utils.ssl_context import shared_ssl_context
 
 logger = logging.getLogger(__name__)
@@ -91,12 +92,11 @@ MIN_RELEASED_GAMES = 5
 CARDS_TTL_SECONDS = 5 * 60
 STATS_TTL_SECONDS = 30 * 60
 SCHEDULE_TTL_SECONDS = 24 * 60 * 60
-# A built feed this recently checked is served while a due refresh runs in the
-# background: the refresh is up to 11 ESPN round trips (mostly 304s) held under
-# the cache lock, 1.3-2.5 s in production, and the visitor who arrived after a
-# TTL used to wait for all of it. Past this (an idle stretch), the request
-# refreshes in the foreground as before.
-STALE_SERVE_SECONDS = 60 * 60
+# A built feed is served while a due refresh runs in the background: the
+# refresh is a dozen ESPN requests, up to 6 s in production. It may be this old
+# when games were on since it was built (a line taken mid-game must not stand
+# in for the final one), and two hours otherwise (freshness.ACTIVITY_QUIET_S).
+STALE_SERVE_SECONDS = freshness.ACTIVITY_GAMES_S
 FETCH_CONCURRENCY = 4
 FETCH_RETRIES = 2
 
@@ -756,8 +756,8 @@ class _ActivityCache:
         self.merged: Optional[tuple[list[dict], dict[int, str]]] = None
         self.merged_version = -1
         self.lock = asyncio.Lock()
-        # A background refresh was spawned and has not taken the lock yet.
-        self.refreshing = False
+        # The running refresh of the feed, see serve_saved.
+        self.inflight: dict = {}
         # The pool valuer for the player page's z-scores, kept until the
         # cards, stats or latest period move.
         self.valuer: Optional[StintValuer] = None
@@ -878,29 +878,43 @@ class LeagueActivityService:
     async def _refresh_cards(self, now: float) -> None:
         """League settings, teams and every player card's transactions."""
         if _cache.cards is None or now - _cache.cards_at >= CARDS_TTL_SECONDS:
-            if _cache.league is None:
-                _cache.etags.pop('league', None)
-            league = await self._get(
-                [('view', 'mSettings'), ('view', 'mTeam'), ('view', 'mPendingTransactions')], etag_key='league')
-            if league is not None:
-                _cache.league = league
-                _cache.cards_version += 1
-            if _cache.cards is None:
-                _cache.etags.pop('cards', None)
-            cards = await self._cards()
-            if cards is not None:
-                _cache.cards, _cache.pool_ids, _cache.names = cards
-                _cache.cards_version += 1
+            # Each stores its own answer: the ETag of one that arrived is already
+            # remembered, so its content must not be lost if the other fails.
+            results = await asyncio.gather(self._refresh_league(), self._refresh_card_list(), return_exceptions=True)
+            for result in results:
+                if isinstance(result, BaseException):
+                    raise result
             _cache.cards_at = now
+
+    async def _refresh_league(self) -> None:
+        if _cache.league is None:
+            _cache.etags.pop('league', None)
+        league = await self._get(
+            [('view', 'mSettings'), ('view', 'mTeam'), ('view', 'mPendingTransactions')], etag_key='league')
+        if league is not None:
+            _cache.league = league
+            _cache.cards_version += 1
+
+    async def _refresh_card_list(self) -> None:
+        if _cache.cards is None:
+            _cache.etags.pop('cards', None)
+        cards = await self._cards()
+        if cards is not None:
+            _cache.cards, _cache.pool_ids, _cache.names = cards
+            _cache.cards_version += 1
 
     async def _refresh(self) -> None:
         now = time.monotonic()
-        await self._refresh_cards(now)
-        await self._ensure_schedule(now)
+        results = await asyncio.gather(
+            self._refresh_cards(now), self._ensure_schedule(now), return_exceptions=True)
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
         ids = list(dict.fromkeys([c['id'] for c in _cache.cards] + _cache.pool_ids))
         missing = [i for i in ids if i not in _cache.stats]
-        if now - _cache.stats_at >= STATS_TTL_SECONDS:
-            missing, _cache.stats_at = ids, now
+        stats_due = now - _cache.stats_at >= STATS_TTL_SECONDS
+        if stats_due:
+            missing = ids
             # Batch boundaries move when the card list changes; drop the ETags
             # of batches this refresh no longer asks for, or they pile up.
             live = {('stats', tuple(ids[i:i + STATS_BATCH])) for i in range(0, len(ids), STATS_BATCH)}
@@ -916,6 +930,10 @@ class LeagueActivityService:
                     changed = True
             if changed:
                 _cache.stats_version += 1
+        if stats_due:
+            # Only once they are in: a failed read must stay due, or the feed
+            # would be stamped as checked with the old lines.
+            _cache.stats_at = now
 
     async def close(self) -> None:
         if self._client is not None:
@@ -940,26 +958,22 @@ class LeagueActivityService:
         )
 
     async def get_activity(self) -> LeagueActivity:
-        """The feed; when one is built and a refresh is due (or already
-        running), that feed is returned at once and the refresh runs behind it."""
+        """The feed; one that is due for a refresh is returned at once while
+        that refresh runs behind it, up to its maximum age."""
         now = time.monotonic()
-        if (
-            _cache.result is not None
-            and now - _cache.cards_at < STALE_SERVE_SECONDS
-            and (_cache.lock.locked() or self._refresh_due(now))
-        ):
-            if not _cache.lock.locked() and not _cache.refreshing:
-                _cache.refreshing = True
-
-                async def run() -> None:
-                    try:
-                        await self._get_activity_locked()
-                    finally:
-                        _cache.refreshing = False
-
-                background_tasks.spawn(run(), name="league-activity-refresh")
-            return _cache.result
-        return await self._get_activity_locked()
+        saved = None
+        if _cache.result is not None and _cache.result_checked is not None:
+            # When this feed was last confirmed by ESPN. The player history page
+            # refreshes the cards on its own, which does not make the feed newer.
+            checked_at = min(_cache.result_checked[:2])
+            due = self._refresh_due(now) or _cache.result_checked != (
+                _cache.cards_at, _cache.stats_at, _cache.schedule_at)
+            age_s = now - checked_at
+            quiet = not freshness.games_on_since(age_s)
+            saved = Saved(_cache.result, age_s, 0.0 if due else float('inf'),
+                          freshness.ACTIVITY_QUIET_S if quiet else STALE_SERVE_SECONDS)
+        return await serve_saved(_cache.inflight, 'feed', saved, self._get_activity_locked,
+                                 name='league-activity-refresh')
 
     async def _get_activity_locked(self) -> LeagueActivity:
         async with _cache.lock:

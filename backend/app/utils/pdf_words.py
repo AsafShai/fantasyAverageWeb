@@ -97,8 +97,6 @@ def _page_chars(page: pdfium.PdfPage) -> list[_Char]:
     try:
         tp = textpage.raw
         ox, oy = ctypes.c_double(), ctypes.c_double()
-        left, right = ctypes.c_float(), ctypes.c_float()
-        bottom, top = ctypes.c_float(), ctypes.c_float()
         rect = pdfium_c.FS_RECTF()
         fonts: dict = {}
         chars: list[_Char] = []

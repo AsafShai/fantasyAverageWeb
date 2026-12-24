@@ -116,6 +116,11 @@ class LiveOverlayService:
     def known_final(self, period: int) -> frozenset:
         return frozenset(self._final_ids) if period == self._final_period else frozenset()
 
+    def days_to_check(self, period: int, games: Mapping[str, int], now_ms: Optional[int] = None) -> list[date]:
+        """The scoreboard days final_game_ids would ask about now."""
+        due = lo.games_due_for_final_check(games, self.known_final(period), now_ms or _now_ms())
+        return sorted({datetime.fromtimestamp(games[g] / 1000, tz=EASTERN).date() for g in due})
+
     async def final_game_ids(
         self,
         period: int,
@@ -127,15 +132,13 @@ class LiveOverlayService:
 
         Asks only about games 1 h 45 min past tip, never again about one seen
         final, and not at all once every game is final. ``scoreboard`` is
-        box_score_service.scoreboard_for, whose 60 s cache is shared with Box
-        Scores, Today and matchups. A failed scoreboard call counts nothing
+        box_score_service.scoreboard_for_finals, whose cache is shared with
+        Box Scores. A failed scoreboard call counts nothing
         new as final: averages lag, they are never wrong."""
         if period != self._final_period:
             self._final_period = period
             self._final_ids = set()
-        due = lo.games_due_for_final_check(games, self._final_ids, now_ms or _now_ms())
-        days = sorted({datetime.fromtimestamp(games[g] / 1000, tz=EASTERN).date() for g in due})
-        for day in days:
+        for day in self.days_to_check(period, games, now_ms):
             try:
                 board = await scoreboard(day)
             except Exception as e:

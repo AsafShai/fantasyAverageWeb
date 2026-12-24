@@ -8,17 +8,16 @@ already uses.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
 import time
 from datetime import date, datetime, timedelta
-from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.utils import ttl_dict
+from app.utils.single_flight import Saved, serve_saved
 from model_stats_inference.espn import site_host
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn.games import is_called_off, is_excluded_by_notes
@@ -48,18 +47,24 @@ _PLAYER_STATS = (
     ("+/-", "plus_minus"),
 )
 
-_cache: dict[str, tuple[float, dict]] = {}
+# key -> (when to drop it, (when ESPN answered, the parsed payload))
+_cache: dict[str, tuple[float, tuple[float, dict]]] = {}
 # A bad ESPN payload is remembered briefly so the next poll does not ask again.
 _failures: dict[str, tuple[float, Exception]] = {}
-_inflight: dict[str, asyncio.Task] = {}
+_inflight: dict = {}
 _NEGATIVE_TTL = 45.0
 # A slate is ~10-15 boxes plus its scoreboard, ~0.4 MB each in memory: room for
-# today, last night and a few nights someone browsed. Expired entries go first.
-_MAX_ENTRIES = 64
+# today, last night and a night someone browsed. Entries past their maximum age go first.
+_MAX_ENTRIES = 48
 _MAX_FAILURES = 64
 # Live games change often, but ESPN starts returning unusable payloads when
 # the same scoreboard and every box are fetched every few seconds.
-_LIVE_TTL = 60.0
+# So a live payload is refreshed behind the visitor after 30 s, and never
+# served once it is a minute old. A finished night only gets the odd
+# correction; before the first tip nothing on a board or box moves.
+_LIVE = (30.0, 60.0)          # (fresh, maximum age) in seconds
+_FINAL = (6 * 60 * 60.0, 24 * 60 * 60.0)
+_KEEP_S = _FINAL[1]
 _client: httpx.AsyncClient | None = None
 
 
@@ -87,19 +92,9 @@ def _http() -> httpx.AsyncClient:
     return _client
 
 
-def _store(key: str, payload: dict, ttl: float) -> dict:
-    ttl_dict.store(_cache, key, time.monotonic() + ttl, payload, _MAX_ENTRIES)
-    return payload
-
-
-def _cached(key: str) -> dict | None:
-    hit = _cache.get(key)
-    if hit is None:
-        return None
-    expires, payload = hit
-    if time.monotonic() > expires:
-        _cache.pop(key, None)
-        return None
+def _store(key: str, payload: dict) -> dict:
+    now = time.monotonic()
+    ttl_dict.store(_cache, key, now + _KEEP_S, (now, payload), _MAX_ENTRIES)
     return payload
 
 
@@ -118,18 +113,32 @@ def _remember_failure(key: str, exc: Exception) -> None:
     ttl_dict.store(_failures, key, time.monotonic() + _NEGATIVE_TTL, exc, _MAX_FAILURES)
 
 
-async def _single_flight(key: str, fetch):
-    """One ESPN fetch serves every caller that arrives while it is in flight."""
-    current = _inflight.get(key)
-    if current is not None:
-        return await asyncio.shield(current)
-    task = asyncio.create_task(fetch())
-    _inflight[key] = task
-    try:
-        return await task
-    finally:
-        if _inflight.get(key) is task:
-            _inflight.pop(key, None)
+async def _saved_or_fetch(key: str, limits, load, max_age_s: float | None = None) -> dict:
+    """The saved payload within its limits (``limits(payload)`` is its fresh
+    time and maximum age by the clock now), else what ``load`` gets from ESPN."""
+    saved = None
+    hit = _cache.get(key)
+    if hit is not None:
+        stored_at, payload = hit[1]
+        fresh_s, limit_s = limits(payload)
+        saved = Saved(payload, time.monotonic() - stored_at, fresh_s, max(limit_s, max_age_s or 0.0))
+    failed = _recent_failure(key)
+    if failed is not None:
+        # ESPN just failed on this one: no new request, only what is saved.
+        if saved is not None and saved.age_s < saved.max_age_s:
+            return saved.value
+        raise failed
+
+    async def fetch() -> dict:
+        try:
+            payload = await load()
+        except BoxScoreUnavailable as exc:
+            _remember_failure(key, exc)
+            raise
+        _failures.pop(key, None)
+        return _store(key, payload)
+
+    return await serve_saved(_inflight, key, saved, fetch, name=f"box-score-refresh-{key}")
 
 
 async def _get_json(url: str, params: dict[str, str]) -> dict:
@@ -153,75 +162,61 @@ def _eastern_today() -> date:
     return datetime.now(EASTERN).date()
 
 
-def _scoreboard_ttl(parsed: dict, day: date) -> float:
+def _scoreboard_limits(parsed: dict, day: date) -> tuple[float, float]:
+    """(fresh, maximum age) in seconds, by the clock now: a board saved before
+    a tip-off stops being good at that tip, not when its time runs out."""
     games = parsed["games"]
     today = _eastern_today()
     # A past night that is over, or had no games at all, does not change.
     if all(game["status"] == "final" for game in games) and day < today:
-        return 6 * 60 * 60
+        return _FINAL
     if day > today:
-        return 30 * 60
-    if any(game["status"] == "live" for game in games):
-        return _LIVE_TTL
-    return 60
+        return 30 * 60.0, 24 * 60 * 60.0
+    now = _now()
+    if any(game["status"] == "live" or _due(game, now) for game in games):
+        return _LIVE
+    return 60.0, 60 * 60.0
 
 
-def _box_ttl(status: str) -> float:
-    if status == "final":
-        return 6 * 60 * 60
-    if status == "live":
-        return _LIVE_TTL
-    return 10 * 60
+def _due(game: dict, now: datetime) -> bool:
+    """Still listed as scheduled, but its tip time has passed."""
+    start = _start(game)
+    return game["status"] == "scheduled" and start is not None and start <= now
 
 
-async def scoreboard_for(day: date) -> dict:
-    key = f"sb:{day.isoformat()}"
-    cached = _cached(key)
-    if cached is not None:
-        return cached
-    failed = _recent_failure(key)
-    if failed is not None:
-        raise failed
+def _box_limits(parsed: dict) -> tuple[float, float]:
+    if parsed["status"] == "final":
+        return _FINAL
+    if parsed["status"] == "live" or _due(parsed, _now()):
+        return _LIVE
+    return 10 * 60.0, 60 * 60.0
 
-    async def fetch() -> dict:
-        again = _cached(key)
-        if again is not None:
-            return again
-        try:
-            payload = await _get_json(SCOREBOARD_URL, {"dates": day.strftime("%Y%m%d"), "limit": "100"})
-            parsed = parse_scoreboard(payload, day)
-        except BoxScoreUnavailable as exc:
-            _remember_failure(key, exc)
-            raise
-        _failures.pop(key, None)
-        return _store(key, parsed, _scoreboard_ttl(parsed, day))
 
-    return await _single_flight(key, fetch)
+async def scoreboard_for(day: date, max_age_s: float | None = None) -> dict:
+    """One day's games. ``max_age_s`` accepts an older saved board than usual."""
+    async def load() -> dict:
+        payload = await _get_json(SCOREBOARD_URL, {"dates": day.strftime("%Y%m%d"), "limit": "100"})
+        return parse_scoreboard(payload, day)
+
+    return await _saved_or_fetch(
+        f"sb:{day.isoformat()}", lambda board: _scoreboard_limits(board, day), load, max_age_s)
+
+
+# A game once final stays final, so asking only "which games are over?" can use
+# an older board: at worst a finished game is counted a poll later.
+_FINALS_MAX_AGE_S = 3 * 60.0
+
+
+async def scoreboard_for_finals(day: date) -> dict:
+    """scoreboard_for, for callers that only read which games are final."""
+    return await scoreboard_for(day, _FINALS_MAX_AGE_S)
 
 
 async def boxscore_for(game_id: str) -> dict:
-    key = f"box:{game_id}"
-    cached = _cached(key)
-    if cached is not None:
-        return cached
-    failed = _recent_failure(key)
-    if failed is not None:
-        raise failed
+    async def load() -> dict:
+        return parse_boxscore(await _get_json(SUMMARY_URL, {"event": game_id}), game_id)
 
-    async def fetch() -> dict:
-        again = _cached(key)
-        if again is not None:
-            return again
-        try:
-            payload = await _get_json(SUMMARY_URL, {"event": game_id})
-            parsed = parse_boxscore(payload, game_id)
-        except BoxScoreUnavailable as exc:
-            _remember_failure(key, exc)
-            raise
-        _failures.pop(key, None)
-        return _store(key, parsed, _box_ttl(parsed["status"]))
-
-    return await _single_flight(key, fetch)
+    return await _saved_or_fetch(f"box:{game_id}", _box_limits, load)
 
 
 # --- the current night ---------------------------------------------------------

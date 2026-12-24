@@ -60,7 +60,7 @@ async def test_get_depth_chart_raw_refetches_after_ttl_expiry(service, monkeypat
     await service.get_depth_chart_raw(13)
 
     fetched_at, data = service._cache[13]
-    service._cache[13] = (fetched_at - 7201, data)
+    service._cache[13] = (fetched_at - 24 * 3600 - 1, data)
 
     await service.get_depth_chart_raw(13)
 

@@ -514,6 +514,10 @@
   .ui-card-outlined { @apply border border-line; }
   .ui-card-panel { @apply border border-line shadow; }
 
+  /* ── Skeleton: a grey shape where content is loading ── */
+  .ui-skeleton { @apply block animate-pulse rounded bg-track motion-reduce:animate-none; }
+  .mr-root .ui-skeleton { background: var(--mr-border); }
+
   /* ── Dialog ── */
   .ui-dialog { @apply w-full overflow-y-auto rounded-t-2xl bg-surface shadow-xl; }
   .ui-dialog-modal { @apply max-h-[90vh] border border-line p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-xl; }

@@ -2872,7 +2872,7 @@
           "ADP"
         ],
         "summary": "Refresh Adp",
-        "description": "Re-fetch one provider (or all of them) now, ignoring the 24h TTL.",
+        "description": "Re-fetch one provider (or all of them) now, ignoring the 24h TTL.\n\nPublic, and each call scrapes the ADP sites, so all callers share one limit.",
         "operationId": "refresh_adp_api_adp_refresh_post",
         "parameters": [
           {
@@ -3461,6 +3461,21 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/client-errors": {
+      "post": {
+        "tags": [
+          "Client Errors"
+        ],
+        "summary": "Report Client Error",
+        "description": "One log line per crash seen in a browser. The body is read by hand\nbecause the page sends it as text/plain, which needs no CORS preflight.",
+        "operationId": "report_client_error_api_client_errors_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           }
         }
       }
@@ -8926,12 +8941,14 @@
         "properties": {
           "bestStreak": {
             "type": "integer",
+            "maximum": 1000.0,
             "minimum": 0.0
           },
           "hintsUsed": {
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 100000.0,
                 "minimum": 0.0
               },
               {
@@ -10817,12 +10834,14 @@
           },
           "bestStreak": {
             "type": "integer",
+            "maximum": 1000.0,
             "minimum": 1.0
           },
           "hintsUsed": {
             "anyOf": [
               {
                 "type": "integer",
+                "maximum": 100000.0,
                 "minimum": 0.0
               },
               {

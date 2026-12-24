@@ -2,13 +2,19 @@ import { defineConfig } from 'vite'
 import { configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { bootPlugin } from './scripts/bootPlugin.ts'
+
+// The commit a build was made from, so a crash report says which release it came from.
+const APP_VERSION = process.env.RENDER_GIT_COMMIT?.slice(0, 7) || 'local'
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    ...bootPlugin(APP_VERSION),
   ],
+  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   build: {
     rollupOptions: {
       output: {
@@ -27,9 +33,15 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     // Playwright specs live in e2e/ and run with `npm run test:e2e`.
     exclude: [...configDefaults.exclude, 'e2e/**'],
+    projects: [
+      // Plain logic runs without a browser environment: starting jsdom took far
+      // longer than the tests. A .test.ts that needs one starts with
+      // `// @vitest-environment jsdom`.
+      { extends: true, test: { name: 'logic', include: ['src/**/*.test.ts'], environment: 'node' } },
+      { extends: true, test: { name: 'components', include: ['src/**/*.test.tsx'], environment: 'jsdom' } },
+    ],
   },
 })

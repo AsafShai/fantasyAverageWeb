@@ -1,7 +1,6 @@
 """serving/surprise.py (pandas-free, used nightly by the web process) must give
 exactly what research/surprise_pandas.py (the pandas original) gives."""
 
-from datetime import date
 
 import numpy as np
 import pandas as pd

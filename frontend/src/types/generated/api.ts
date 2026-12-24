@@ -1212,6 +1212,8 @@ export interface paths {
         /**
          * Refresh Adp
          * @description Re-fetch one provider (or all of them) now, ignoring the 24h TTL.
+         *
+         *     Public, and each call scrapes the ADP sites, so all callers share one limit.
          */
         post: operations["refresh_adp_api_adp_refresh_post"];
         delete?: never;
@@ -1323,6 +1325,27 @@ export interface paths {
         get: operations["get_night_api_surprises__game_date__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/client-errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report Client Error
+         * @description One log line per crash seen in a browser. The body is read by hand
+         *     because the page sends it as text/plain, which needs no CORS preflight.
+         */
+        post: operations["report_client_error_api_client_errors_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5442,6 +5465,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    report_client_error_api_client_errors_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -79,11 +79,11 @@ describe('RosterDayContent', () => {
     expect(screen.getAllByTestId('roster-day-row')[0]).not.toHaveClass('bg-tint-blue')
   })
 
-  it('says when there were no moves, and shows the spinner while loading', () => {
+  it('says when there were no moves, and shows placeholders while loading', () => {
     renderDay({ ...DAY, moves: [] })
     expect(screen.getByText('No adds or drops this day')).toBeInTheDocument()
     renderDay(undefined, true)
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
   })
 
   it('hides per-game stat columns for today on desktop (stats stay on past days)', () => {
