@@ -4,6 +4,7 @@
     uv run python -m model_stats_inference.research.accuracy.players train 2025-26
     uv run python -m model_stats_inference.research.accuracy.players report 2025-26
     uv run python -m model_stats_inference.research.accuracy.players report 2026-27
+    uv run python -m model_stats_inference.research.accuracy.players minutes
 
 2026-27 is scored with the shipped models, which were trained before it began.
 Earlier seasons are scored with models of the same recipe trained only on the
@@ -106,9 +107,14 @@ def load_replay(season: str) -> pd.DataFrame:
     return pd.read_parquet(CACHE / f"replay_{season}.parquet")
 
 
-def served_minutes(rows: pd.DataFrame) -> np.ndarray:
-    """LiveProjectionService's default: the plain average of his last 5 appearances."""
+def last5_minutes(rows: pd.DataFrame) -> np.ndarray:
+    """The default minutes until December 2026: the average of his last 5 appearances."""
     return rows["AVG_L5_MIN"].round(1).to_numpy()
+
+
+def mixed_minutes(rows: pd.DataFrame, season_weight: float = 0.4) -> np.ndarray:
+    """Last 5 appearances mixed with his season average."""
+    return ((1 - season_weight) * rows["AVG_L5_MIN"] + season_weight * rows["AVG_NOW_MIN"]).round(1).to_numpy()
 
 
 def blend(rows: pd.DataFrame, stat: str) -> pd.Series:
@@ -136,15 +142,15 @@ def fmt(change: tuple[float, float, float]) -> str:
 def report(season: str) -> None:
     rows = load_replay(season)
     night = rows["GAME_DATE"].to_numpy()
-    served, known = predict(rows, served_minutes(rows), models_dir(season)), predict(rows, rows["MIN"], models_dir(season))
+    served, known = predict(rows, last5_minutes(rows), models_dir(season)), predict(rows, rows["MIN"], models_dir(season))
     print(f"\n== {season}: {len(rows):,} player games, {len(np.unique(night))} nights, "
           f"{'shipped models' if season == SHIPPED_SEASON else 'same recipe, trained on earlier seasons'}")
 
     print("\nMINUTES: root-mean-square / mean miss")
-    for name, p in {"served (last 5)": served_minutes(rows), **{n: rows[f"{c}_MIN"] for n, c in BASELINES.items()},
+    for name, p in {"served (last 5)": last5_minutes(rows), **{n: rows[f"{c}_MIN"] for n, c in BASELINES.items()},
                     "50/50 season + last 15": blend(rows, "MIN")}.items():
         print(f"  {name:<24} {rmse(rows['MIN'], p):.2f} / {mae(rows['MIN'], p):.2f}   served against it: "
-              f"{fmt(mse_change(rows['MIN'], served_minutes(rows), p, night))}")
+              f"{fmt(mse_change(rows['MIN'], last5_minutes(rows), p, night))}")
 
     print("\nBEFORE THE GAME (minutes guessed): root-mean-square miss, and the model against each baseline")
     print(f"  {'stat':<5} {'model':>6} {'mean miss':>9} {'season':>7} {'last10':>7} {'last15':>7} {'blend':>7}   model vs blend, % RMSE   | % mean miss")
@@ -172,8 +178,34 @@ def report(season: str) -> None:
         every = np.mean([100 * (rmse(r[t], s[t]) / rmse(r[t], blend(r, t)) - 1) for t in TARGETS])
         print(f"  {name:<34} n={len(r):>6,}  PTS {rmse(r['PTS'], s['PTS']):.2f}, {fmt(mse_change(r['PTS'], s['PTS'], blend(r, 'PTS'), n))}"
               f"  bias {np.mean(s['PTS'] - r['PTS']):+.2f}   all ten stats {every:+.1f}%   "
-              f"minutes miss {rmse(r['MIN'], served_minutes(r)):.2f} (blend {rmse(r['MIN'], blend(r, 'MIN')):.2f}), "
-              f"bias {np.mean(served_minutes(r) - r['MIN']):+.1f}")
+              f"minutes miss {rmse(r['MIN'], last5_minutes(r)):.2f} (blend {rmse(r['MIN'], blend(r, 'MIN')):.2f}), "
+              f"bias {np.mean(last5_minutes(r) - r['MIN']):+.1f}")
+
+
+def minutes() -> None:
+    """The better default minutes: the weight is chosen on 2024-25 and 2025-26,
+    then the choice is scored once on 2026-27, on minutes and on every stat."""
+    for season in ("2024-25", "2025-26"):
+        rows = load_replay(season)
+        print(season, "minutes miss by weight on the season average:",
+              {w: round(rmse(rows["MIN"], mixed_minutes(rows, w)), 3) for w in (0, .2, .3, .4, .5, .6, 1)})
+    for season in ("2025-26", SHIPPED_SEASON):
+        rows = load_replay(season)
+        night, directory = rows["GAME_DATE"].to_numpy(), models_dir(season)
+        old_min, new_min = last5_minutes(rows), mixed_minutes(rows)
+        old, new = predict(rows, old_min, directory), predict(rows, new_min, directory)
+        print(f"\n{season}: 60% last 5 + 40% season against last 5 alone (% change of the miss, negative is better)")
+        print(f"  {'':<5} {'before':>6} {'after':>6}   root-mean-square           mean miss                  after, against the 50/50 averages")
+        for t in ["MIN", *TARGETS]:
+            y = rows[t]
+            o, w = (old_min, new_min) if t == "MIN" else (old[t], new[t])
+            print(f"  {t:<5} {rmse(y, o):6.3f} {rmse(y, w):6.3f}   {fmt(mse_change(y, w, o, night))}   "
+                  f"{fmt(mae_change(y, w, o, night))}   {fmt(mse_change(y, w, blend(rows, t), night))}")
+        for name, mask in groups(rows).items():
+            r = rows[mask]
+            if len(r) > 100:
+                print(f"  {name:<34} n={len(r):>6,}  minutes {fmt(mse_change(r['MIN'], new_min[mask], old_min[mask], night[mask]))}"
+                      f"   PTS {fmt(mse_change(r['PTS'], new['PTS'][mask], old['PTS'][mask], night[mask]))}")
 
 
 # --- leak checks ---------------------------------------------------------------
@@ -218,6 +250,8 @@ def main() -> None:
     what, seasons = sys.argv[1], sys.argv[2:]
     if what == "leaks":
         leaks()
+    elif what == "minutes":
+        minutes()
     for season in seasons:
         {"train": train, "report": report}[what](season)
 

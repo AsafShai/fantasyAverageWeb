@@ -48,6 +48,10 @@ def baselines(players: pd.DataFrame) -> pd.DataFrame:
         out[f"AVG_SEASON_{s}"] = season.fillna(career)
         for k in (5, 10, 15):
             out[f"AVG_L{k}_{s}"] = prior.groupby(by).transform(lambda x: x.rolling(k, min_periods=1).mean())
+    # The season average as the minutes default reads it: over the season of his
+    # latest game, so on opening night it is last season's, not his career's.
+    so_far = df["MIN"].astype(float).groupby(by_season).transform(lambda x: x.expanding().mean())
+    out["AVG_NOW_MIN"] = so_far.groupby(by).shift(1)
     out["SEASON_GAMES"] = df.groupby(by_season).cumcount()
     return pd.DataFrame(out)
 
