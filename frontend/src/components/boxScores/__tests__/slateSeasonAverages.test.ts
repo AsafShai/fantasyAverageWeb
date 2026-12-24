@@ -4,13 +4,15 @@ import { slateCategoryComparison, slateComparisonHeat, slateSeasonAverages } fro
 
 function row(teamId: number, stats: Partial<RankingStats>): RankingStats {
   return {
-    team: { team_id: teamId, team_name: `Team ${teamId}` },
+    rank: null, category_ranks: null, stats: null,
+    team: { abbrev: null, team_id: teamId, team_name: `Team ${teamId}` },
     gp: 0, fg_percentage: 0, ft_percentage: 0, three_pm: 0, reb: 0, ast: 0, stl: 0, blk: 0, pts: 0, total_points: 0,
     ...stats,
   }
 }
 
 const rankings: LeagueRankings = {
+  data_date: null, date_range_start: null, date_range_end: null, actual_start_date: null, actual_end_date: null, league_team_count: null,
   last_updated: '2026-11-18',
   categories: ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'PTS'],
   averages_rankings: [

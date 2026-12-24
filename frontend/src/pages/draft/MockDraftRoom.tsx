@@ -332,6 +332,7 @@ function asIndex(player: MockSessionPlayer): AdpIndexPlayer {
     blend_rank: null,
     ranking_blend: null,
     ranking_blend_rank: null,
+    fringe: false,
   }
 }
 

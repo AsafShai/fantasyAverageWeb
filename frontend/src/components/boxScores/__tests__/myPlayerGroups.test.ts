@@ -7,6 +7,7 @@ function slateValue(stats: Record<string, number>): SlatePlayerValue {
 }
 
 const lakers: BoxScoreGame = {
+  counts: true,
   game_id: '1',
   status: 'scheduled',
   status_detail: '7:00 PM EDT',
@@ -80,6 +81,7 @@ describe('myAppearances', () => {
 describe('playedMinutesByGame', () => {
   function line(id: string, gameId: string, min: number): SlateLine {
     return {
+      on_court: false, usg: '', oreb: '', dreb: '', pf: '', plus_minus: '',
       player_id: id, name: id, position: 'G', team_abbr: 'LAL', team_logo: '', opponent_abbr: 'BOS',
       is_home: true, game_id: gameId, game_status: 'final', min: String(min), pts: '', reb: '', ast: '',
       stl: '', blk: '', tov: '', fg: '', fg3: '', ft: '', stats: { MIN: min }, fantasy_team: null,
@@ -89,6 +91,7 @@ describe('playedMinutesByGame', () => {
 
   it('counts exact seconds and confirmed appearances rounded down to zero minutes', () => {
     const values: SlateValues = {
+      fantasy_players: {},
       date: 'x', complete: true, games_counted: 1, categories: [], reverse_categories: [],
       players: [
         line('1', 'g', 20),
@@ -184,8 +187,8 @@ describe('mySlateCategoryTotals', () => {
 
 describe('active lineup filter', () => {
   const fantasy = {
-    '23': { fantasy_team: 'DOR', started: true, lineup_slot: 'PG' },
-    '24': { fantasy_team: 'DOR', started: false, lineup_slot: 'BE' },
+    '23': { fantasy_team: 'DOR', fantasy_team_name: null, started: true, lineup_slot: 'PG' },
+    '24': { fantasy_team: 'DOR', fantasy_team_name: null, started: false, lineup_slot: 'BE' },
   }
 
   it('treats only started slots as active', () => {

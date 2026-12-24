@@ -13,7 +13,7 @@ const ALL_CATEGORIES = ['FG%', 'FT%', '3PM', 'AST', 'REB', 'STL', 'BLK', 'PTS'];
 describe('Rankings page — phone redesign', () => {
 function team(overrides: Partial<RankingStats> = {}): RankingStats {
   const base = {
-    team: { team_id: 1, team_name: 'Alpha Squad' },
+    team: { team_id: 1, team_name: 'Alpha Squad', abbrev: null },
     fg_percentage: 0.467,
     ft_percentage: 0.8,
     three_pm: 100,
@@ -65,7 +65,7 @@ function requestUrl(input: RequestInfo | URL): string {
           return jsonResponse({
             averages_rankings: [
               team({
-                team: { team_id: 1, team_name: 'Alpha Squad' },
+                team: { abbrev: null, team_id: 1, team_name: 'Alpha Squad' },
                 rank: 1,
                 total_points: 8,
                 pts: 115.3,
@@ -73,7 +73,7 @@ function requestUrl(input: RequestInfo | URL): string {
                 category_ranks: { 'FG%': 3, 'FT%': 1, '3PM': 2, AST: 2, REB: 2, STL: 2, BLK: 2, PTS: 2 },
               }),
               team({
-                team: { team_id: 2, team_name: 'Beta Ballers' },
+                team: { abbrev: null, team_id: 2, team_name: 'Beta Ballers' },
                 rank: 2,
                 total_points: 4,
                 pts: 121.0,
@@ -83,14 +83,14 @@ function requestUrl(input: RequestInfo | URL): string {
             ],
             totals_rankings: [
               team({
-                team: { team_id: 1, team_name: 'Alpha Squad' },
+                team: { abbrev: null, team_id: 1, team_name: 'Alpha Squad' },
                 rank: 2,
                 total_points: 4,
                 pts: 4000,
                 category_ranks: { 'FG%': 2, 'FT%': 2, '3PM': 2, AST: 2, REB: 2, STL: 2, BLK: 2, PTS: 1 },
               }),
               team({
-                team: { team_id: 2, team_name: 'Beta Ballers' },
+                team: { abbrev: null, team_id: 2, team_name: 'Beta Ballers' },
                 rank: 1,
                 total_points: 8,
                 pts: 9000,

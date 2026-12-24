@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.config import settings
 
+from app.models.box_score_models import BoxScoreboard, CurrentNight, GameBoxScore, NbaSeasonWindow, SlateValues
 from app.services.box_score_service import (
     BoxScoreNotFound,
     BoxScoreUnavailable,
@@ -12,11 +13,12 @@ from app.services.box_score_service import (
     scoreboard_for,
 )
 from app.services.box_score_value_service import slate_values
+from app.utils.openapi_docs import documented
 
 router = APIRouter()
 
 
-@router.get("/season")
+@router.get("/season", response_model=NbaSeasonWindow)
 async def season_window():
     """Regular-season first and last game dates, for the box-score calendar."""
     return {
@@ -25,7 +27,7 @@ async def season_window():
     }
 
 
-@router.get("/scoreboard")
+@router.get("/scoreboard", responses=documented(CurrentNight | BoxScoreboard))
 async def scoreboard(game_date: date | None = Query(None, alias="date")):
     """One night's games. With no date, the current night: the latest one a
     counting game has tipped off on, with `next_tip`, the next night's first tip."""
@@ -37,7 +39,7 @@ async def scoreboard(game_date: date | None = Query(None, alias="date")):
         raise HTTPException(status_code=503, detail="Box scores are temporarily unavailable") from exc
 
 
-@router.get("/scoreboard/values")
+@router.get("/scoreboard/values", responses=documented(SlateValues))
 async def scoreboard_values(game_date: date = Query(..., alias="date")):
     try:
         return await slate_values(game_date)
@@ -45,7 +47,7 @@ async def scoreboard_values(game_date: date = Query(..., alias="date")):
         raise HTTPException(status_code=503, detail="Box scores are temporarily unavailable") from exc
 
 
-@router.get("/games/{game_id}/boxscore")
+@router.get("/games/{game_id}/boxscore", responses=documented(GameBoxScore))
 async def boxscore(game_id: str):
     if not game_id.isdigit():
         raise HTTPException(status_code=404, detail="Game not found")

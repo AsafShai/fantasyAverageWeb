@@ -55,6 +55,7 @@ const HOME = ['h1', 'h2', 'h3', 'h4', 'h5']
 
 function synthetic(plays: BoxPlay[], opts: { awayBench?: string[]; live?: boolean; onCourt?: string[]; periods?: string[] } = {}): GameBoxScore {
   return {
+    attendance: null,
     game_id: 'g', status: opts.live ? 'live' : 'final', status_detail: '', start_time: '', broadcast: '', venue: '',
     periods: opts.periods ?? ['1', '2', '3', '4'],
     away: team('A', AWAY, opts.awayBench ?? ['a6', 'a7'], opts.onCourt),
@@ -248,9 +249,8 @@ describe('buildRotation', () => {
   it('returns null without usable plays', () => {
     expect(buildRotation(synthetic([]))).toBeNull()
     const old = quarters(4, p => (p === 1 ? [sub(1, '6:00', 'a6', 'a1')] : [])).map(row => ({ ...row, athlete_ids: undefined }))
-    expect(buildRotation(synthetic(old as BoxPlay[]))).toBeNull()
-    const noPlays = synthetic([])
-    delete noPlays.plays
+    expect(buildRotation(synthetic(old as unknown as BoxPlay[]))).toBeNull()
+    const noPlays = { ...synthetic([]), plays: undefined } as unknown as GameBoxScore
     expect(buildRotation(noPlays)).toBeNull()
   })
 })

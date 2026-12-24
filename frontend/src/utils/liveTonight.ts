@@ -73,7 +73,7 @@ const day = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-
  * block on a range only when it reaches tonight, so null means "an ordinary
  * past range" (or the flag off).
  */
-export function liveRangeNote(live: LiveBlock | undefined | null, start: string | undefined, end: string | undefined): string | null {
+export function liveRangeNote(live: LiveBlock | undefined | null, start: string | null | undefined, end: string | null | undefined): string | null {
   if (!live || !start || !end) return null
   const moment = liveMoment(live)
   if (moment === 'live') return `${day(start)} – tonight (live). Averages count tonight’s finished games; totals include games in progress.`

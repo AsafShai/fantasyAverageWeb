@@ -7,6 +7,7 @@ import TradeTree from '../TradeTree'
 
 function stint(id: number, team: number, start: string, over: Partial<PlayerStint> = {}): PlayerStint {
   return {
+    value: null,
     player_id: id, name: `Player ${id}`, team_id: team, start, end: start, days: 5, games_played: 6, team_games: 6,
     totals: { PTS: 60, REB: 30, AST: 12 }, exit: 'season_end', exit_trade_id: null, picked_up_after: null, ...over,
   }
@@ -21,6 +22,7 @@ function trade(id: string, date: string, sides: [number, PlayerStint[]][]): Trad
 
 // Team 1 gets P10 and P11 in t1; flips P10 in t2 for P20; flips P20 in t3 for P30 and P31.
 const activity: LeagueActivity = {
+  pending_trades: [], current_pickups: [], pickups: [],
   season_id: 2026, season_over: true, latest_date: '2026-04-13', categories: ['PTS'], moves: [], released: [],
   last_updated: '2026-04-14T00:00:00Z',
   teams: [1, 2, 3, 4].map(i => ({ team_id: i, name: `Team ${i}`, abbrev: `T${i}` })),

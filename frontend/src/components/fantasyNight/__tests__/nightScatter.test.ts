@@ -15,6 +15,7 @@ const TEAMS: Team[] = [{ team_id: 1, team_name: 'Team One', abbrev: 'ONE' }, { t
 
 function line(id: string, minutes: number, pts: number, fg: string, team: string | null, started: boolean | null = true): SlateLine {
   return {
+    on_court: false, usg: '', oreb: '', dreb: '', pf: '', plus_minus: '',
     player_id: id, name: `Player ${id}`, position: 'G', team_abbr: 'LAL', team_logo: '', opponent_abbr: 'UTAH', is_home: true, game_id: '1',
     game_status: 'final', min: String(minutes), pts: '', reb: '', ast: '', stl: '', blk: '', tov: '', fg, fg3: '', ft: '',
     stats: { MIN: minutes, PTS: pts }, fantasy_team: team, fantasy_team_name: team && `Team ${team}`,
@@ -22,6 +23,7 @@ function line(id: string, minutes: number, pts: number, fg: string, team: string
   }
 }
 const slate: SlateValues = {
+  fantasy_players: {},
   date: '2026-12-02', complete: true, games_counted: 1, categories: ['FG%', 'PTS'], reverse_categories: [],
   players: [
     line('a', 30, 30, '10-20', 'ONE'),

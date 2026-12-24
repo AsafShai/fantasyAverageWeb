@@ -9,3 +9,5 @@ Read `src/ui/README.md` before writing or changing any UI. In short:
 - A page made outside the app (for example a Claude artifact) starts from `src/ui/artifact-template.html`: keep its head, replace its body.
 
 Check with `npm run lint`, `npm run build` and `npm test`.
+
+The API's types are generated from the backend: after changing a backend model or route, run `npm run api:types` (needs `uv`) and commit `src/types/generated/`. Never edit those files; the app imports the types through `src/types/`.

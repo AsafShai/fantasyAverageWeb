@@ -19,6 +19,7 @@ import {
 
 function stint(id: number, team: number, over: Partial<PlayerStint> = {}): PlayerStint {
   return {
+    value: null,
     player_id: id, name: `P${id}`, team_id: team, start: '2026-01-01', end: '2026-01-10', days: 10,
     games_played: 4, team_games: 5, totals: { PTS: 40, REB: 20, FGM: 15, FGA: 30, FTM: 6, FTA: 8 },
     exit: 'season_end', exit_trade_id: null, picked_up_after: null, ...over,

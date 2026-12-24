@@ -99,7 +99,7 @@ describe('RosterDayContent', () => {
     expect(screen.queryByTestId('roster-day-mobile-totals')).toBeNull()
   })
 
-  const LIVE = { active: true, period: 16, as_of: '2026-11-06T01:42:00Z', games_total: 4, games_live: 2, games_final: 1, official_updated_at: null }
+  const LIVE = { active: true, period: 16, slate_date: null, as_of: '2026-11-06T01:42:00Z', games_total: 4, games_live: 2, games_final: 1, official_updated_at: null }
   const liveToday = (live = LIVE): RosterDay => ({
     ...DAY, is_today: true, date: '2026-11-05', last_date: '2026-11-05', live,
     players: [

@@ -6,6 +6,7 @@ import { buildShareMessage } from '../boomOrBustMessage'
 import type { SurpriseRow } from '../../../types/api'
 
 const row = (over: Partial<SurpriseRow>): SurpriseRow => ({
+  fantasy_team_id: null,
   game_date: '2026-10-20', player_id: 1, player_name: 'Paul George', team_abbr: 'BOS', opponent_abbr: 'DET', is_home: false,
   minutes: 31, pts: 38, reb: 5, ast: 3, fg3m: 7, stl: 5, blk: 0, fgm: 12, fga: 21, ftm: 7, fta: 8,
   score: 2.64, metric_z: 0.7, metric_err: 1.6, has_estimate: true, verdict: 'good', fantasy_team: 'DOR', fantasy_team_name: "Dor's Injured Team", lineup_slot: 'SF', started: true,
@@ -87,6 +88,16 @@ describe('buildShareMessage', () => {
       '💩 Busts: *Jayson Tatum* −1.9 (26% FG%) · Dor\'s Injured Team',
       '🔗 https://app.example/boom-or-bust',
     ])
+  })
+
+  it('leaves out a driver the server has no number for, such as FG% without an attempt', () => {
+    const noShots = row({ player_name: 'No Shots', fga: 0, fgm: 0, score: -2, reasons: [
+      { stat: 'FG_PCT', value: null, avg: 0.47, z: -1.4 }, { stat: 'PTS', value: null, avg: 12, z: -1.3 }, { stat: 'REB', value: 1, avg: 6, z: -1.1 },
+    ] })
+    const nothing = row({ player_name: 'No Numbers', score: -2, reasons: [{ stat: 'PTS', value: null, avg: 12, z: -1.3 }] })
+    const msg = buildShareMessage('Oct 20, 2026', [], [noShots, nothing], 'u')
+    expect(msg).toContain("*No Shots* −2.0 (1 REB) · Dor's Injured Team")
+    expect(msg).toContain("*No Numbers* −2.0 · Dor's Injured Team")
   })
 
   it('caps the names and marks an empty list', () => {

@@ -378,8 +378,8 @@ interface PlayersFilterCardProps {
   setPlayingOnSlateOnly: (value: boolean) => void
   integerMode: boolean
   setIntegerMode: (value: boolean) => void
-  actualStart?: string
-  actualEnd?: string
+  actualStart?: string | null
+  actualEnd?: string | null
   resultCount: number
 }
 

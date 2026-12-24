@@ -6,7 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
-from app.models.injury_models import InjuryBadgesResponse, InjuryRecord, InjuryNotification
+from app.models.injury_models import InjuryBadgesResponse, InjuryRecord, InjuryNotification, InjuryStatus
 from app.services import injury_service
 
 router = APIRouter()
@@ -45,7 +45,7 @@ async def get_notifications():
     return injury_service.notification_history
 
 
-@router.get("/status")
+@router.get("/status", response_model=InjuryStatus)
 async def get_injury_status():
     return {
         "last_report_time": injury_service.last_report_time,
@@ -53,7 +53,15 @@ async def get_injury_status():
     }
 
 
-@router.get("/stream")
+@router.get(
+    "/stream",
+    response_class=StreamingResponse,
+    responses={200: {
+        "description": "Server-sent events. An unnamed event's data is an InjuryNotification; "
+                       "a fetch_update event's data is {report_time}: a report was just read.",
+        "content": {"text/event-stream": {"schema": {"type": "string"}}},
+    }},
+)
 async def injury_stream(request: Request):
     """SSE endpoint — pushes InjuryNotification events to connected clients."""
     queue: asyncio.Queue = asyncio.Queue()

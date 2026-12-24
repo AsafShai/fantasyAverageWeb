@@ -132,24 +132,28 @@ export function leagueHistory() {
   const base = { from_team_id: null, pick: null, round: null, swapped: [], in_trade: false, trade_sides: [], trade_drops: [] }
   const stintStats: PlayerStintStats[] = [
     {
+      ir: null, usg: null, usage_games: 0, z: null,
       team_id: 1, start: '2026-10-28', end: '2026-11-04', current: true, games_played: 4, unsplit_games: 0,
       totals: { PTS: 78, MIN: 124, FGM: 29, FGA: 62 },
-      started: { gp: 4, totals: { PTS: 78, MIN: 124, FGM: 29, FGA: 62 } },
-      bench: { gp: 0, totals: {} },
+      started: { usg: null, usage_games: 0, z: null, gp: 4, totals: { PTS: 78, MIN: 124, FGM: 29, FGA: 62 } },
+      bench: { usg: null, usage_games: 0, z: null, gp: 0, totals: {} },
     },
     {
+      ir: null, usg: null, usage_games: 0, z: null,
       team_id: 4, start: '2026-10-22', end: '2026-10-28', current: false, games_played: 3, unsplit_games: 0,
       totals: { PTS: 80, MIN: 108, FGM: 25, FGA: 49 },
-      started: { gp: 2, totals: { PTS: 58, MIN: 73, FGM: 17, FGA: 33 } },
-      bench: { gp: 1, totals: { PTS: 22, MIN: 35, FGM: 8, FGA: 16 } },
+      started: { usg: null, usage_games: 0, z: null, gp: 2, totals: { PTS: 58, MIN: 73, FGM: 17, FGA: 33 } },
+      bench: { usg: null, usage_games: 0, z: null, gp: 1, totals: { PTS: 22, MIN: 35, FGM: 8, FGA: 16 } },
     },
     {
+      ir: null, usg: null, usage_games: 0, z: null,
       team_id: 8, start: '2026-10-21', end: '2026-10-21', current: false, games_played: 0, unsplit_games: 0,
-      totals: {}, started: { gp: 0, totals: {} }, bench: { gp: 0, totals: {} },
+      totals: {}, started: { usg: null, usage_games: 0, z: null, gp: 0, totals: {} }, bench: { usg: null, usage_games: 0, z: null, gp: 0, totals: {} },
     },
     {
+      ir: null, usg: null, usage_games: 0, z: null,
       team_id: 4, start: '2026-10-15', end: '2026-10-20', current: false, games_played: 0, unsplit_games: 0,
-      totals: {}, started: { gp: 0, totals: {} }, bench: { gp: 0, totals: {} },
+      totals: {}, started: { usg: null, usage_games: 0, z: null, gp: 0, totals: {} }, bench: { usg: null, usage_games: 0, z: null, gp: 0, totals: {} },
     },
   ]
   return {

@@ -16,8 +16,8 @@ export interface RankWindow {
 export function periodRankWindow(
   timePeriod: TimePeriod,
   customRange: CustomDateRange | null,
-  seasonStart?: string,
-  dataDate?: string,
+  seasonStart?: string | null,
+  dataDate?: string | null,
   today: string = todayIso(),
 ): RankWindow | null {
   if (timePeriod === 'season') return null;

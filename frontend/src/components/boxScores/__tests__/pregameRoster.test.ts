@@ -32,10 +32,10 @@ describe('rosterSide', () => {
   it('drops players who are out and keeps a lesser injury next to the name', () => {
     const rows = rosterSide(
       chart([
-        { id: '1', display_name: 'Questionable Guy', short_name: 'Q', injury: { status: 'Questionable' } },
-        { id: '2', display_name: 'Out Guy', short_name: 'O', injury: { status: 'Out' } },
+        { id: '1', display_name: 'Questionable Guy', short_name: 'Q', injury: { source: 'report', status: 'Questionable' } },
+        { id: '2', display_name: 'Out Guy', short_name: 'O', injury: { source: 'report', status: 'Out' } },
         { id: '3', display_name: 'Healthy Guy', short_name: 'H', injury: null },
-        { id: '4', display_name: 'Cleared Guy', short_name: 'C', injury: { status: 'Available' } },
+        { id: '4', display_name: 'Cleared Guy', short_name: 'C', injury: { source: 'report', status: 'Available' } },
       ]),
       [player(1, 'Questionable Guy', 8, ['PG', 'SG']), player(2, 'Out Guy'), player(3, 'Healthy Guy'), player(4, 'Cleared Guy')],
       new Map([[8, 'DOR']]),
@@ -54,7 +54,7 @@ describe('rosterSide', () => {
         { id: '1', display_name: 'Rostered', short_name: 'R', injury: null },
         { id: '2', display_name: 'Free Agent', short_name: 'F', injury: null },
         { id: '3', display_name: 'Unknown', short_name: 'U', injury: null },
-        { id: '4', display_name: 'Sitting Out', short_name: 'S', injury: { status: 'Out' } },
+        { id: '4', display_name: 'Sitting Out', short_name: 'S', injury: { source: 'report', status: 'Out' } },
       ]),
       [player(1, 'Rostered'), { ...player(2, 'Free Agent'), team_id: 0, status: 'FREEAGENT', fantasy_team_name: null }],
       new Map([[8, 'DOR']]),

@@ -60,7 +60,7 @@ const fullHub: TodayHub = {
       probable: 0, questionable: 0, doubtful: 0, out: 0,
     },
   ],
-  last_nightly: { game_date: '2026-09-17', rows: 240 },
+  last_nightly: { status: '', game_date: '2026-09-17', rows: 240 },
 };
 
 const emptyHub: TodayHub = {

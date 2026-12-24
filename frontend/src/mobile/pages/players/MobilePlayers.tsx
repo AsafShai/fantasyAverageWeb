@@ -75,8 +75,8 @@ export interface MobilePlayersProps {
   isLoading: boolean
   error: unknown
   players: Player[]
-  actualStart?: string
-  actualEnd?: string
+  actualStart?: string | null
+  actualEnd?: string | null
   filters: PlayerFilters
   setFilters: Dispatch<SetStateAction<PlayerFilters>>
   teams?: Array<{ team_id: number; team_name: string }>

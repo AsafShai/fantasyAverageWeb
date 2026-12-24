@@ -18,18 +18,20 @@ import {
 
 function team(id: number, name: string, total: number, ranks: Record<string, number>): RankingStats {
   return {
-    team: { team_id: id, team_name: name },
+    rank: null, stats: null,
+    team: { abbrev: null, team_id: id, team_name: name },
     fg_percentage: 0, ft_percentage: 0, three_pm: 0, ast: 0, reb: 0, stl: 0, blk: 0, pts: 0,
     gp: 8, total_points: total, category_ranks: ranks,
   }
 }
 
 function move(id: number, name: string, total: number | null, rank: number | null = null): TeamRankChange {
-  return { team_id: id, team_name: name, total_delta: total, rank_delta: rank, gp_delta: 1, categories: {} }
+  return { stat_deltas: {}, team_id: id, team_name: name, total_delta: total, rank_delta: rank, gp_delta: 1, categories: {} }
 }
 
 function player(partial: Partial<SlatePlayerValue> & Pick<SlatePlayerValue, 'name' | 'z'>): SlatePlayerValue {
   return {
+    on_court: false, usg: '', oreb: '', dreb: '', pf: '', plus_minus: '',
     player_id: partial.player_id ?? partial.name,
     name: partial.name,
     position: 'SF',
@@ -60,6 +62,7 @@ function player(partial: Partial<SlatePlayerValue> & Pick<SlatePlayerValue, 'nam
 
 function surprise(name: string, score: number): SurpriseRow {
   return {
+    fantasy_team_id: null, fantasy_team_name: null,
     game_date: '2026-11-18',
     player_id: name.length,
     player_name: name,

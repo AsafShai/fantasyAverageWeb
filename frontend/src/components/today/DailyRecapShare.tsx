@@ -50,7 +50,7 @@ function dayAfter(iso: string): string {
 }
 
 function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
-  seasonStart?: string
+  seasonStart?: string | null
   onReady: (key: string, text: string | undefined, notice: RecapNotice) => void
 }) {
   // Opening Share asks the backend again which night is finished: every game
@@ -185,7 +185,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
 /** Share button for the Today page. Requests start when the menu opens.
  * The night is the newest one the backend calls finished, never the live
  * slate, and the menu names it before anything is sent. */
-export function DailyRecapShare({ sheet = false, seasonStart }: { sheet?: boolean; seasonStart?: string }) {
+export function DailyRecapShare({ sheet = false, seasonStart }: { sheet?: boolean; seasonStart?: string | null }) {
   const [contentKey, setContentKey] = useState('loading')
   const [shareText, setShareText] = useState<string | undefined>()
   const [notice, setNotice] = useState<RecapNotice | null>(null)

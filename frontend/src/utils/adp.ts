@@ -367,6 +367,7 @@ export function hydrateAdpPlayer(index: AdpIndexPlayer, full?: AdpPlayer): AdpPl
     ranking_blend: index.ranking_blend,
     ranking_blend_rank: index.ranking_blend_rank,
     ranking_spread: null,
+    fringe: index.fringe,
     last_year: null,
     projection: null,
   }

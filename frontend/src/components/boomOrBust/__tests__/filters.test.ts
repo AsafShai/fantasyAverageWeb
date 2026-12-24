@@ -3,6 +3,7 @@ import type { SurpriseRow } from '../../../types/api'
 import { applyFilters, filterOptions, filtersLabel, FREE_AGENTS, NO_FILTERS } from '../filters'
 
 const row = (over: Partial<SurpriseRow>): SurpriseRow => ({
+  fantasy_team_id: null,
   game_date: '2026-11-24', player_id: 1, player_name: 'Player', team_abbr: 'BOS', opponent_abbr: 'LAL', is_home: true,
   minutes: 30, pts: 20, reb: 5, ast: 4, fg3m: 2, stl: 1, blk: 0, fgm: 8, fga: 15, ftm: 2, fta: 2,
   score: 2.4, metric_z: 2, metric_err: 1, has_estimate: true,

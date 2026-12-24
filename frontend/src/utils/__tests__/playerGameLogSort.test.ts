@@ -4,6 +4,7 @@ import { sortGameLog, toggleGameLogSort, type GameLogSort } from '../playerGameL
 
 function game(overrides: Partial<PlayerGameLogGame>): PlayerGameLogGame {
   return {
+    usg: null, fantasy: null, stats: {},
     game_id: '1',
     season: '2026-27',
     game_date: '2026-10-28',

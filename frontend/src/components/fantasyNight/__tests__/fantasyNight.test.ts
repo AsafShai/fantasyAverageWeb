@@ -33,6 +33,7 @@ interface LineOptions {
 function line(id: string, stats: Record<string, number>, options: LineOptions = {}): SlateLine {
   const { team = 'ONE', teamName = 'Team One', started = true, slot = started ? 'PG' : 'BE', fg = '', ft = '', fg3 = '' } = options
   return {
+    on_court: false, usg: '', oreb: '', dreb: '', pf: '', plus_minus: '',
     player_id: id, name: `Player ${id}`, position: 'G', team_abbr: 'LAL', team_logo: '', opponent_abbr: 'UTAH',
     is_home: true, game_id: '1', game_status: 'final', min: String(stats.MIN ?? 0), pts: '', reb: '', ast: '',
     stl: '', blk: '', tov: '', fg, fg3, ft, stats,
@@ -41,7 +42,7 @@ function line(id: string, stats: Record<string, number>, options: LineOptions = 
 }
 
 function slate(players: SlateLine[], categories = ['PTS']): SlateValues {
-  return { date: '2026-12-02', complete: true, games_counted: 3, categories, reverse_categories: [], players }
+  return { fantasy_players: {}, date: '2026-12-02', complete: true, games_counted: 3, categories, reverse_categories: [], players }
 }
 
 const seasonPlayer = (name: string, pts: number, gp = 10): Player => ({
@@ -75,7 +76,7 @@ describe('Fantasy Night player rows', () => {
         { ...line('fa', { MIN: 17, PTS: 20 }, noOwner), game_status: 'live', usg: '19.5%' },
         { ...line('dnp', { MIN: 0, PTS: 0 }), played_seconds: 0 },
       ]),
-      fantasy_players: { bench: { fantasy_team: 'TWO', lineup_slot: 'BE', started: false } },
+      fantasy_players: { bench: { fantasy_team_name: null, fantasy_team: 'TWO', lineup_slot: 'BE', started: false } },
     }
     const weights = { PTS: 1.5 }
     const rows = buildNightPlayerRows(values, SEASON, TEAMS, weights)

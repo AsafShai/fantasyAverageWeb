@@ -9,11 +9,15 @@ from app.services import nba_player_catalog
 from app.minigames.who_am_i import compute_who_am_i_feedback
 from app.models.minigame_models import (
     MinigameLeaderboardResponse,
+    MinigamePlayerBundle,
+    NbaTeamOptions,
     QualifyRequest,
     QualifyResponse,
     SubmitLeaderboardRequest,
     WhoAmIGuessRequest,
+    WhoAmIGuessRow,
 )
+from app.utils.openapi_docs import documented
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -25,12 +29,12 @@ def _slug_or_404(game_slug: str) -> str:
     return game_slug
 
 
-@router.get("/players")
+@router.get("/players", responses=documented(MinigamePlayerBundle))
 async def get_minigame_players():
     return await nba_player_catalog.get_minigame_bundle()
 
 
-@router.get("/teams")
+@router.get("/teams", response_model=NbaTeamOptions)
 async def get_minigame_teams():
     return {"teams": build_nba_team_options(get_players())}
 
@@ -72,7 +76,7 @@ async def submit_leaderboard(game_slug: str, body: SubmitLeaderboardRequest):
         raise HTTPException(status_code=500, detail="Failed to submit score")
 
 
-@router.post("/who-am-i/feedback")
+@router.post("/who-am-i/feedback", response_model=WhoAmIGuessRow)
 async def who_am_i_feedback(body: WhoAmIGuessRequest):
     players = get_players()
     secret = find_player_by_id(players, body.secretPlayerId)

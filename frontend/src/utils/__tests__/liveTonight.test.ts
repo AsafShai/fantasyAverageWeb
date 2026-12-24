@@ -6,6 +6,7 @@ import {
 } from '../liveTonight'
 
 const block = (over: Partial<LiveBlock> = {}): LiveBlock => ({
+  slate_date: null,
   active: true, period: 24, as_of: '2026-11-13T08:42:00Z',
   games_total: 4, games_live: 2, games_final: 1, official_updated_at: '2026-11-12T08:15:00Z', ...over,
 })

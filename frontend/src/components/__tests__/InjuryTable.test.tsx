@@ -8,6 +8,7 @@ import InjuryTable from '../injuries/InjuryTable';
 
 function rec(partial: Partial<InjuryRecord> = {}): InjuryRecord {
   return {
+    game_date: null,
     game: 'DAL@BOS',
     team: 'DAL',
     player: 'Star Player',
