@@ -1,11 +1,11 @@
-# One PR a week per part, minor and patch versions together. Major versions are
+# One PR a month per part, minor and patch versions together. Major versions are
 # left out: they need a decision. extension/ is left out on purpose.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /frontend
     target-branch: dev
-    schedule: { interval: weekly, day: sunday }
+    schedule: { interval: monthly }
     groups:
       frontend: { patterns: ['*'] }
     ignore:
@@ -16,7 +16,7 @@ updates:
   - package-ecosystem: uv
     directory: /backend
     target-branch: dev
-    schedule: { interval: weekly, day: sunday }
+    schedule: { interval: monthly }
     groups:
       backend: { patterns: ['*'] }
     ignore:
