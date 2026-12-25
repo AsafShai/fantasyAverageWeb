@@ -70,23 +70,30 @@ jobs:
         working-directory: backend
         run: PYTHONPATH=. uv run pytest
 
-  # Lint, type check + build, and unit tests share one install.
+  # Lint, type check + build, and the two halves of the unit tests run side by
+  # side, so the wait is the slowest one rather than all of them added up.
   frontend-checks:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    name: frontend-checks (${{ matrix.check }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: lint
+            command: npm run lint
+          - check: build
+            command: npm run build
+          - check: unit 1 of 2
+            command: npm test -- --shard=1/2
+          - check: unit 2 of 2
+            command: npm test -- --shard=2/2
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/frontend-deps
-      - name: Lint
-        run: npm run lint
-        working-directory: frontend
-      - name: Type check and build
-        run: npm run build
-        working-directory: frontend
-      - name: Unit tests
-        run: npm test
+      - run: ${{ matrix.command }}
         working-directory: frontend
 
   # Split across eight machines, so the slowest job in the run shrinks with each
