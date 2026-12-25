@@ -1,8 +1,11 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 import { API_BASE_URL } from './support/mockApi'
 
 const PORT = 5174
 const BASE_URL = `http://localhost:${PORT}`
+// Not dist/, which holds the real build: this one has test-only flags.
+const CI_DIST = 'node_modules/.tmp/e2e-dist'
 
 export default defineConfig({
   testDir: '.',
@@ -24,7 +27,12 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['iPhone 13'], browserName: 'chromium' } },
   ],
   webServer: {
-    command: `npm run dev -- --port ${PORT} --strictPort`,
+    // CI tests the built site: the dev server sends every source file on its own,
+    // hundreds per page load, and compiles them on the cores the browsers need.
+    command: process.env.CI
+      ? `npx vite build --outDir ${CI_DIST} --emptyOutDir && npx vite preview --outDir ${CI_DIST} --port ${PORT} --strictPort`
+      : `npm run dev -- --port ${PORT} --strictPort`,
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
