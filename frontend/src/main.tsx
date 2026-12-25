@@ -7,9 +7,11 @@ import App from './App.tsx'
 import { store } from './store/store'
 import { mainStylesLoaded } from './boot/mainStyles'
 import { applyFeatureFlagQuery } from './mobile/flag'
+import { addChartMeasureBox } from './utils/chartMeasureBox'
 
 // ?ff=mobile / ?ff=off: per-browser switch for the mobile redesign.
 applyFeatureFlagQuery()
+addChartMeasureBox()
 
 // Until then index.html's own header stays on screen.
 mainStylesLoaded().then(() => createRoot(document.getElementById('root')!).render(
