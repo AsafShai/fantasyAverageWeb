@@ -141,18 +141,64 @@ describe('useLineups', () => {
     expect(result.current.changes).toEqual([])
   })
 
-  it('a change that fails on another game day is dropped, not asked forever', async () => {
+  it('a change that fails on another game day is asked once there, and kept for its own day', async () => {
     teamMinutes.mockImplementation(({ out }: { out: string[] }) => Promise.resolve(answer(out, 40)))
     const { result, rerender } = renderHook(({ slate }) => useLineups(slate, true), { initialProps: { slate: SLATE } })
     act(() => result.current.setPlays('GSW', 'Podziemski', 'Curry', false))
     await waitFor(() => expect(result.current.changes).toHaveLength(1))
 
     teamMinutes.mockReset()
-    teamMinutes.mockRejectedValue({ status: 500 })
+    teamMinutes.mockRejectedValue({ status: 429 })
     rerender({ slate: SLATE.map((m) => ({ ...m, game_date: '2026-12-28', opponent: 'PHO' })) })
-    await waitFor(() => expect(result.current.dialog('GSW', 'Podziemski')?.failed).toBe(true))
+    await waitFor(() => expect(result.current.stalled).toEqual(['GSW']))
     expect(teamMinutes).toHaveBeenCalledTimes(1)
     expect(result.current.changes).toEqual([])
+
+    // Back on the day it was made for: still there, with its minutes, and nothing asked.
+    rerender({ slate: SLATE })
+    await waitFor(() => expect(result.current.changes).toEqual([{ key: 'GSW', team: 'GSW', player: null, out: ['Curry'], plays: [] }]))
+    expect(minutesOf(result.current.rows, 'Podziemski')).toBe(40)
+    expect(result.current.stalled).toEqual([])
+    expect(teamMinutes).toHaveBeenCalledTimes(1)
+  })
+
+  it('a stalled change is asked again on Try again', async () => {
+    teamMinutes.mockImplementation(({ out }: { out: string[] }) => Promise.resolve(answer(out, 40)))
+    const { result, rerender } = renderHook(({ slate }) => useLineups(slate, true), { initialProps: { slate: SLATE } })
+    act(() => result.current.setPlays('GSW', 'Podziemski', 'Curry', false))
+    await waitFor(() => expect(result.current.changes).toHaveLength(1))
+    teamMinutes.mockRejectedValueOnce({ status: 429 })
+    rerender({ slate: SLATE.map((m) => ({ ...m, game_date: '2026-12-28', opponent: 'PHO' })) })
+    await waitFor(() => expect(result.current.stalled).toEqual(['GSW']))
+
+    act(() => result.current.retry())
+    await waitFor(() => expect(result.current.changes).toHaveLength(1))
+    expect(result.current.stalled).toEqual([])
+  })
+
+  it('a choice holds on a day whose report already agrees with it, and through a later change there', async () => {
+    teamMinutes.mockImplementation(({ out }: { out: string[] }) => Promise.resolve(answer(out, 40)))
+    const { result, rerender } = renderHook(({ slate }) => useLineups(slate, true), { initialProps: { slate: SLATE } })
+    act(() => result.current.setPlays('GSW', 'Podziemski', 'Curry', false))
+    await waitFor(() => expect(result.current.changes).toHaveLength(1))
+
+    // Another day, whose report already has Curry out: nothing of the visitor's to list.
+    const later = SLATE.map((m) => ({
+      ...m, game_date: '2026-12-28', opponent: 'PHO',
+      ...(m.player_name === 'Curry' ? { projection: projection(0, { counted_out: true, significant: true }) } : {}),
+    }))
+    rerender({ slate: later })
+    await waitFor(() => expect(teamMinutes).toHaveBeenLastCalledWith({ team: 'GSW', out: ['Curry', 'Butler'], game_date: '2026-12-28' }))
+    await waitFor(() => expect(result.current.dialog('GSW', 'Podziemski')?.pending).toBe(false))
+    expect(result.current.changes).toEqual([])
+    expect(result.current.edited('GSW', 'Podziemski')).toBe(false)
+
+    act(() => result.current.setPlays('GSW', 'Podziemski', 'Lendeborg', false))
+    await waitFor(() => expect(result.current.changes).toEqual([{ key: 'GSW', team: 'GSW', player: null, out: ['Lendeborg'], plays: [] }]))
+
+    // Back on the first day: Curry is still out for the visitor, and Lendeborg too.
+    rerender({ slate: SLATE })
+    await waitFor(() => expect(result.current.changes).toEqual([{ key: 'GSW', team: 'GSW', player: null, out: ['Curry', 'Lendeborg'], plays: [] }]))
   })
 
   it('two quick changes that both fail leave no change listed', async () => {

@@ -13,7 +13,7 @@ import { coherentInts } from '../utils/coherentRound';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ErrorMessage from '../components/ErrorMessage';
 import InjuryBadge from '../components/InjuryBadge';
-import { badgeFromStatus } from '../utils/injuryBadges';
+import { badgeFromStatus, slateStatus } from '../utils/injuryBadges';
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../myTeam/display';
 import { useMyTeam } from '../context/MyTeamContext';
 import { useFollowMyTeamValue } from '../hooks/useFollowMyTeam';
@@ -56,7 +56,7 @@ function ProjectionRow({ matchup, integerMode, playerId, lineup, edited, onOpenL
             <StatusDot status="red" reason={proj?.reason} />
             <PlayerHeadshot playerId={playerId} />
             <span>{matchup.player_name}</span>
-            <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
+            <InjuryBadge info={badgeFromStatus(matchup.player_name, slateStatus(matchup), matchup.injury_source, matchup)} />
           </span>
         </th>
         <td className="whitespace-nowrap text-muted">
@@ -80,7 +80,7 @@ function ProjectionRow({ matchup, integerMode, playerId, lineup, edited, onOpenL
             <StatusDot status={proj.status} reason={proj.reason} />
             <PlayerHeadshot playerId={playerId} />
             <span>{matchup.player_name}</span>
-            <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
+            <InjuryBadge info={badgeFromStatus(matchup.player_name, slateStatus(matchup), matchup.injury_source, matchup)} />
           </span>
       </td>
       <td className="whitespace-nowrap text-muted">
@@ -140,6 +140,8 @@ export default function Projections() {
   // Who plays can be changed on the live slate and on any coming game day, not on a past one.
   const canEdit = isLiveSlate || upcomingDates.includes(slateDate);
   const lineups = useLineups(matchups, canEdit, refetch);
+  // Only the minutes model marks significant players: without it every default is the plain one.
+  const hasMinutesModel = useMemo(() => matchups.some((m) => m.projection?.significant), [matchups]);
   const [lineupFor, setLineupFor] = useState<{ team: string; player: string } | null>(null);
   const openLineup = lineupFor ? lineups.dialog(lineupFor.team, lineupFor.player) : undefined;
   const openedFrom = lineupFor && lineups.rows.find((m) => m.player_name === lineupFor.player)?.projection;
@@ -167,10 +169,12 @@ export default function Projections() {
     if (!m.on_depth_chart) return false;
     // An Out player is hidden only while the minutes count him out: not one
     // the visitor switched to playing, nor one ESPN expects back by a later game.
+    // With the minutes model a player the minutes take as playing stays (ESPN's
+    // Out for a later day he is expected back by); without it, hide by status.
     if (canEdit && (m.injury_status === 'Out' || m.injury_status === 'Suspended')
-      && m.projection?.counted_out !== false && !lineups.switchedOn.has(m.player_name)) return false;
+      && (!hasMinutesModel || m.projection?.counted_out !== false) && !lineups.switchedOn.has(m.player_name)) return false;
     return true;
-  }), [lineups.rows, lineups.switchedOn, canEdit]);
+  }), [lineups.rows, lineups.switchedOn, canEdit, hasMinutesModel]);
 
   const nbaTeamOptions = useMemo(
     () => Array.from(new Set(withGames.map((m) => m.pro_team))).sort(),
@@ -286,7 +290,8 @@ export default function Projections() {
         <span className="text-sm text-muted">{filtered.length} players</span>
       </div>
 
-      <LineupChanges playerIds={playerIdMap} changes={lineups.changes} onDrop={lineups.drop} onResetAll={lineups.resetAll} />
+      <LineupChanges playerIds={playerIdMap} changes={lineups.changes} onDrop={lineups.drop} onResetAll={lineups.resetAll}
+        stalled={lineups.stalled.length} onRetry={lineups.retry} />
       <Table aria-label="Projections" head="plain" pinned tall boxClassName="bg-surface shadow-lg rounded-lg border border-line">
         <thead>
           <tr>

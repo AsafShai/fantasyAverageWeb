@@ -815,7 +815,18 @@ async def injury_badges(
         except Exception as e:
             logger.warning(f"ESPN players unavailable for injury statuses: {type(e).__name__}: {e}")
             players_df = None
-    return injury_badges_from_frame(day, players_df, include_available=include_available)
+    badges = injury_badges_from_frame(day, players_df, include_available=include_available)
+    return with_return_dates(badges, await espn_return_dates() or {})
+
+
+def with_return_dates(badges: list[InjuryBadge], returns: dict[str, date]) -> list[InjuryBadge]:
+    """ESPN's statuses with the day ESPN expects each player back."""
+    from app.utils.name_matching import normalize_player_name
+
+    for badge in badges:
+        if badge.source == "espn" and (back := returns.get(normalize_player_name(badge.player))) is not None:
+            badge.return_date = back.isoformat()
+    return badges
 
 
 def injury_badges_from_frame(
@@ -833,25 +844,36 @@ def injury_badges_from_frame(
 
 _ESPN_INJURIES_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"
 _RETURN_DATES_TTL = 30 * 60
+_RETURN_DATES_RETRY = 2 * 60
 _return_dates: tuple[float, dict[str, date]] | None = None
+_return_dates_failed_at: float | None = None
 
 
-async def espn_return_dates() -> dict[str, date]:
+async def espn_return_dates() -> dict[str, date] | None:
     """Normalized player name -> the day ESPN expects him back, for everyone on
-    its injury list (one request, kept for half an hour). A failed fetch gives
-    the last answer, or nothing: then nobody is counted out by a return date."""
-    global _return_dates
-    if _return_dates is not None and time.monotonic() - _return_dates[0] < _RETURN_DATES_TTL:
+    its injury list (one request, kept for half an hour). None when ESPN could
+    not be read and there is no earlier answer: the caller must not take that
+    as "nobody is out". A failure is remembered for two minutes, so a slate
+    build does not wait on ESPN again right away."""
+    global _return_dates, _return_dates_failed_at
+    now = time.monotonic()
+    if _return_dates is not None and now - _return_dates[0] < _RETURN_DATES_TTL:
         return _return_dates[1]
+    last = _return_dates[1] if _return_dates is not None else None
+    if _return_dates_failed_at is not None and now - _return_dates_failed_at < _RETURN_DATES_RETRY:
+        return last
+    from model_stats_inference.espn import site_host
+
     try:
         async with httpx.AsyncClient(timeout=15.0, verify=shared_ssl_context()) as client:
-            response = await client.get(_ESPN_INJURIES_URL)
+            response = await site_host.get(client, _ESPN_INJURIES_URL)
             response.raise_for_status()
         dates = parse_return_dates(response.json())
     except (httpx.HTTPError, ValueError) as e:
         logger.warning(f"ESPN return dates unavailable: {type(e).__name__}: {e}")
-        return _return_dates[1] if _return_dates is not None else {}
-    _return_dates = (time.monotonic(), dates)
+        _return_dates_failed_at = now
+        return last
+    _return_dates, _return_dates_failed_at = (now, dates), None
     return dates
 
 
@@ -889,9 +911,14 @@ def counted_out(day: date, badges: dict[str, InjuryBadge], returns: dict[str, da
     )
 
 
-async def counted_out_on(day: date, badges: dict[str, InjuryBadge]) -> frozenset[str]:
-    """counted_out, fetching ESPN's return dates only when the game is on a later day."""
-    return counted_out(day, badges, await espn_return_dates() if day > today_et() else None)
+async def counted_out_on(day: date, badges: dict[str, InjuryBadge]) -> frozenset[str] | None:
+    """counted_out, with ESPN's return dates for a game on a later day. None
+    when that day's dates could not be read: who is out is then unknown, and
+    the default minutes must be the plain ones rather than the model's."""
+    if day <= today_et():
+        return counted_out(day, badges)
+    returns = await espn_return_dates()
+    return None if returns is None else counted_out(day, badges, returns)
 
 
 def badges_by_player(badges: list[InjuryBadge]) -> dict[str, InjuryBadge]:

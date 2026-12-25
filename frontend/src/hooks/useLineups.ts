@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { slateStatus } from '../utils/injuryBadges'
 import { useTeamMinutesMutation } from '../store/api/fantasyApi'
 import type { PlayerMatchup, Projection } from '../types/api'
 import { usePersistedState } from './usePersistedState'
@@ -48,14 +49,20 @@ interface Override {
   basis: string
   /** Everyone taken as out, replacing the report. */
   out: string[]
-  /** What the visitor asked for, against the report: it holds from day to day. */
-  wants: { out: string[]; plays: string[] }
+  /** What the visitor chose, per player (true: plays). It holds from day to
+   *  day whatever each day's report says, so a later change never undoes it. */
+  choice: Record<string, boolean>
   projections: Record<string, Projection> | null
   pending: boolean
 }
 
 const keyOf = (team: string, player: string | null) => (player === null ? team : `${team}|${player}`)
 const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every((n) => b.includes(n))
+/** Who is out once the visitor's choices are put over `base` (the report, or the team's what-if). */
+const withChoice = (base: string[], choice: Record<string, boolean>) => [
+  ...base.filter((n) => choice[n] !== true),
+  ...Object.keys(choice).filter((n) => choice[n] === false && !base.includes(n)),
+]
 
 /**
  * Who plays tonight, per NBA team, on the Projections page. The server takes
@@ -83,6 +90,8 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
   const latest = useRef<Record<string, number>>({})
   /** Per what-if: the last one the server answered, to go back to when a request fails. */
   const confirmed = useRef<Record<string, Override>>({})
+  /** Per what-if: the game it could not be asked for, so it is not asked for that one forever. */
+  const stuck = useRef<Record<string, string>>({})
 
   const basis = useMemo(() => {
     const byTeam: Record<string, string> = {}
@@ -126,7 +135,7 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
         name: m.player_name,
         plays: !p.counted_out,
         reportedPlays: !p.counted_out,
-        status: m.injury_status ?? null,
+        status: slateStatus(m),
         source: m.injury_source ?? null,
         minutes: p.base_minutes ?? p.default_minutes,
       })
@@ -149,15 +158,10 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
         .filter((p) => scope === 'team' || p.name !== player)
         // While a change is on its way the switch already shows what was asked.
         .map((p) => (asked ? { ...p, plays: !asked.out.includes(p.name) } : p)),
-      edited: !!mine, pending: !!mine?.pending, failed: key in failures,
+      edited: !!mine && !sameNames(mine.out, (mine.player !== null ? overrides[team]?.out : undefined) ?? reportedOut[team] ?? []),
+      pending: !!mine?.pending, failed: key in failures,
     }
-  }, [lineups, overrides, failures, scope])
-
-  /** The row's projection follows a what-if: the team's, or the player's own. */
-  const edited = useCallback(
-    (team: string, player: string) => team in overrides || keyOf(team, player) in overrides,
-    [overrides],
-  )
+  }, [lineups, overrides, reportedOut, failures, scope])
 
   const put = useCallback((key: string, override: Override | undefined) => {
     setOverrides((o) => {
@@ -181,6 +185,7 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
   const drop = useCallback((key: string) => {
     latest.current[key] = (latest.current[key] ?? 0) + 1
     delete confirmed.current[key]
+    delete stuck.current[key]
     put(key, undefined)
     setFailed(key, false)
   }, [put, setFailed])
@@ -200,10 +205,12 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
       put(key, confirmed.current[key] = { ...asked, projections, pending: false })
     } catch (error) {
       if (!current()) return
-      // Back to the last what-if the server answered for this game (or none), so the page
-      // never lists a change the minutes do not follow, and pressing again asks again.
+      // Back to the last what-if the server answered (or none), so the page never lists a
+      // change the minutes do not follow, and pressing again asks again. One answered for
+      // another game is kept for that game: a request failing here does not lose it there.
       const back = confirmed.current[key]
-      put(key, back?.basis === asked.basis ? back : undefined)
+      if (back && back.basis !== asked.basis) stuck.current[key] = asked.basis
+      put(key, back)
       if ((error as { status?: number }).status === 409) onStale?.()   // the slate moved on to another game
       else setFailed(key, true)
     }
@@ -218,6 +225,7 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
   const resetAll = useCallback(() => {
     for (const key of Object.keys(saved)) latest.current[key] = (latest.current[key] ?? 0) + 1
     confirmed.current = {}
+    stuck.current = {}
     setOverrides({})
     setFailures({})
   }, [saved])
@@ -229,19 +237,21 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
     // Every teammate taken as out, significant or not, with this one changed.
     const reported = reportedOut[team] ?? []
     const start = only === null ? reported : overrides[team]?.out ?? reported
-    const before = overrides[key]
-    const out = new Set(before?.out ?? start)
-    if (plays) out.delete(name)
-    else out.add(name)
-    const list = [...out]
-    if (sameNames(list, start)) {
+    const before = saved[key]
+    const choice = { ...before?.choice }
+    // Switching him back to where this game starts from is taking the choice back.
+    if (plays === !start.includes(name)) delete choice[name]
+    else choice[name] = plays
+    if (Object.keys(choice).length === 0) {
       drop(key)   // nothing of his own left: the slate's numbers, or the team's what-if
       return
     }
-    const wants = { out: list.filter((n) => !reported.includes(n)), plays: reported.filter((n) => !list.includes(n)) }
-    const asked = { team, player: only, basis: basis[team], out: list, wants, projections: before?.projections ?? null, pending: true }
+    const asked = {
+      team, player: only, basis: basis[team], out: withChoice(start, choice), choice,
+      projections: overrides[key]?.projections ?? null, pending: true,
+    }
     void send(key, asked, matchups.find((m) => m.pro_team === team)?.game_date ?? null)
-  }, [matchups, overrides, reportedOut, basis, scope, drop, send])
+  }, [matchups, saved, overrides, reportedOut, basis, scope, drop, send])
 
   // A change made for another game day, or before the latest injury report,
   // is asked again for the game the page shows now.
@@ -250,13 +260,15 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
     for (const [key, o] of Object.entries(saved)) {
       const now = basis[o.team]
       if (now === undefined || now === o.basis) continue
+      if (stuck.current[key] === now) continue
       const reported = reportedOut[o.team] ?? []
-      const out = [...reported.filter((n) => !o.wants.plays.includes(n)), ...o.wants.out.filter((n) => !reported.includes(n))]
+      const team = o.player !== null ? saved[o.team] : undefined
+      const out = withChoice(team ? withChoice(reported, team.choice) : reported, o.choice)
       const gameDate = matchups.find((m) => m.pro_team === o.team)?.game_date ?? null
       // After this render, not within it: the request starts by marking the change as pending.
       queueMicrotask(() => { void send(key, { ...o, basis: now, out, projections: null, pending: true }, gameDate) })
     }
-  }, [saved, basis, reportedOut, matchups, enabled, send])
+  }, [saved, basis, reportedOut, matchups, enabled, send, failures])
 
   /** Every what-if in force, against the injury report: what the page lists above the table. */
   const changes = useMemo((): LineupChange[] => (enabled ? Object.entries(overrides) : []).map(([key, o]) => {
@@ -271,13 +283,30 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
   }).filter((c) => c.out.length + c.plays.length > 0).sort((a, b) => a.team.localeCompare(b.team) || Number(a.player !== null) - Number(b.player !== null)
     || (a.player ?? '').localeCompare(b.player ?? '')), [overrides, reportedOut, enabled])
 
+  /** The row's projection follows a what-if: the team's, or the player's own. */
+  const edited = useCallback(
+    (team: string, player: string) => changes.some((c) => c.team === team && (c.player === null || c.player === player)),
+    [changes],
+  )
+
+  /** Changes made for another game that could not be asked for the one shown: kept for theirs. */
+  const stalled = useMemo(
+    () => (enabled ? Object.entries(saved) : [])
+      .filter(([key, o]) => key in failures && basis[o.team] !== undefined && o.basis !== basis[o.team]).map(([key]) => key),
+    [saved, failures, basis, enabled],
+  )
+  const retry = useCallback(() => {
+    for (const key of stalled) delete stuck.current[key]
+    setFailures((f) => Object.fromEntries(Object.entries(f).filter(([key]) => !stalled.includes(key))))
+  }, [stalled])
+
   /** Players the visitor switched to playing for the whole team: shown even where Out is hidden. */
   const switchedOn = useMemo(
     () => new Set(changes.filter((c) => c.player === null).flatMap((c) => c.plays)),
     [changes],
   )
 
-  return { rows, lineups, dialog, edited, scope, setScope, setPlays, reset, resetAll, drop, changes, switchedOn }
+  return { rows, lineups, dialog, edited, scope, setScope, setPlays, reset, resetAll, drop, changes, switchedOn, stalled, retry }
 }
 
 export type Lineups = ReturnType<typeof useLineups>

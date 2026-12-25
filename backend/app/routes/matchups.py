@@ -96,8 +96,10 @@ def apply_injury_changes(changes: dict[str, Optional[str]]) -> None:
     for key, (cached_at, rows) in list(_response_cache.items()):
         # A player crossing into or out of Out/Doubtful moves his teammates'
         # default minutes: that slate is rebuilt, not patched.
+        # Out to the minutes, not by the tag: a player ESPN lists as Out but
+        # expects back is counted as playing until the report says Out.
         if any(
-            (row.injury_status in OUT_STATUSES) != (changes[name] in OUT_STATUSES)
+            (row.projection.counted_out if row.projection else row.injury_status in OUT_STATUSES) != (changes[name] in OUT_STATUSES)
             for row in rows
             if (name := normalize_player_name(row.player_name)) in changes
         ):
@@ -186,6 +188,9 @@ async def team_minutes(request: Request, body: TeamMinutesRequest) -> list[TeamM
         if body.game_date not in await _matchup_service.get_upcoming_game_dates():
             raise HTTPException(status_code=409, detail=f'The slate moved on to {slate_date}')
         games_today = await _matchup_service.get_games_today(date=body.game_date.replace('-', ''))
+        if await injury_service.espn_return_dates() is None:
+            # That slate was built with plain defaults: a what-if would not match it.
+            raise HTTPException(status_code=503, detail='Who is out on that day is not known yet')
     game = games_today.get(body.team)
     if game is None:
         raise HTTPException(status_code=404, detail=f'{body.team} does not play on that slate')
@@ -256,7 +261,13 @@ async def _build_matchups(date: Optional[str], cache_key: str) -> list[PlayerMat
     # submitted it, otherwise ESPN; none for a past slate.
     slate_day = date_cls.fromisoformat(resolved_date) if resolved_date else injury_service.today_et()
     injury_lookup = injury_service.badges_by_player(injury_service.injury_badges_from_frame(slate_day, players_df))
-    out_names = await injury_service.counted_out_on(slate_day, injury_lookup)
+    # ESPN's expected return dates: shown with its statuses, and for a later
+    # day they decide who is counted out (counted_out). None for a past slate.
+    today = injury_service.today_et()
+    returns = await injury_service.espn_return_dates() if slate_day >= today else {}
+    # A later day without ESPN's dates: who is out is unknown, so plain 60/40 (None).
+    out_names = None if slate_day > today and returns is None else injury_service.counted_out(slate_day, injury_lookup, returns)
+    returns = returns or {}
 
     # The charts first (kept for two hours): the minutes must not take a
     # player who left the league as a teammate who plays.
@@ -331,6 +342,10 @@ async def _build_matchups(date: Optional[str], cache_key: str) -> list[PlayerMat
             on_depth_chart=on_depth_chart,
             injury_status=(badge := injury_lookup.get(normalize_player_name(row['Name']))) and badge.status,
             injury_source=badge.source if badge else None,
+            injury_return=(
+                back.isoformat() if badge and badge.source == 'espn'
+                and (back := returns.get(normalize_player_name(row['Name']))) else None
+            ),
         ))
 
     logger.info(

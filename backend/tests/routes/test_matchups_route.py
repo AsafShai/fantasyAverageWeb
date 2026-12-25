@@ -1,4 +1,7 @@
+from types import SimpleNamespace
 import pytest
+
+from app.utils.name_matching import normalize_player_name
 import polars as pl
 from unittest.mock import AsyncMock, MagicMock
 from fastapi.testclient import TestClient
@@ -430,6 +433,20 @@ async def test_a_player_going_out_rebuilds_the_slate(mock_services, swr_clock):
 
 
 @pytest.mark.asyncio
+async def test_a_report_ruling_out_a_player_taken_as_playing_rebuilds_the_slate(mock_services, swr_clock):
+    """On a later day ESPN's Out with a return date by the game is taken as
+    playing. The report then says Out: the tag is the same, the minutes are not."""
+    await matchups_route.get_matchups_today(date=None)
+    cached_at, rows = matchups_route._response_cache['today']
+    playing = rows[0].model_copy(update={'injury_status': 'Out', 'projection': SimpleNamespace(counted_out=False)})
+    matchups_route._response_cache['today'] = (cached_at, [playing, *rows[1:]])
+
+    matchups_route.apply_injury_changes({normalize_player_name(rows[0].player_name): 'Out'})
+
+    assert 'today' not in matchups_route._response_cache
+
+
+@pytest.mark.asyncio
 async def test_slate_built_across_an_injury_report_is_not_cached(mock_services, swr_clock):
     svc, _ = mock_services
     release = asyncio.Event()
@@ -511,10 +528,21 @@ class TestTeamMinutes:
         client, projections = self._client(monkeypatch)
         from app.routes import matchups
         matchups._matchup_service.get_upcoming_game_dates = AsyncMock(return_value=['2026-01-15', '2026-01-18'])
+        monkeypatch.setattr(matchups.injury_service, 'espn_return_dates', AsyncMock(return_value={}))
         resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-18'})
         assert resp.status_code == 200
         assert matchups._matchup_service.get_games_today.await_args.kwargs == {'date': '20260118'}
         projections.project_today.assert_awaited_once()
+
+    def test_a_coming_day_without_espns_return_dates_is_not_answered(self, mock_services, monkeypatch):
+        """That day's slate shows plain defaults then: a what-if would not match it."""
+        client, projections = self._client(monkeypatch)
+        from app.routes import matchups
+        matchups._matchup_service.get_upcoming_game_dates = AsyncMock(return_value=['2026-01-15', '2026-01-18'])
+        monkeypatch.setattr(matchups.injury_service, 'espn_return_dates', AsyncMock(return_value=None))
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-18'})
+        assert resp.status_code == 503
+        projections.project_today.assert_not_awaited()
 
     def test_refuses_a_what_if_for_a_slate_that_moved_on(self, mock_services, monkeypatch):
         client, projections = self._client(monkeypatch)

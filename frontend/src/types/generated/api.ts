@@ -1897,6 +1897,7 @@ export interface components {
             game_time_utc: string | null;
             report_time: string | null;
             reason: ("no_game" | "not_submitted" | "no_report") | null;
+            return_date: string | null;
         };
         InjuryBadgesResponse: {
             date: string;
@@ -2390,6 +2391,7 @@ export interface components {
             on_depth_chart: boolean;
             injury_status: string | null;
             injury_source: ("report" | "espn") | null;
+            injury_return: string | null;
         };
         PlayerNextGameProjection: {
             player_name: string;
