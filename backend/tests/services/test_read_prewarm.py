@@ -49,6 +49,7 @@ async def test_a_failing_step_is_logged_and_the_rest_still_run(caplog):
 async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
     """Each page's own read, with the page's arguments: so the cache key is the page's."""
     from app.config import settings
+    from app.minigames import leaderboard
     from app.services.db_service import DBService
     from app.services import (
         nba_matchup_service,
@@ -74,6 +75,7 @@ async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
          patch.object(trend_service, "get_shared_trend_service", lambda: trends), \
          patch.object(today_service.TodayService, "_latest_nightly_run", AsyncMock()) as nightly_run, \
          patch.object(today_service.TodayService, "_recap_night_run", AsyncMock()) as recap_night, \
+         patch.object(leaderboard, "refresh_cache", AsyncMock()) as leaderboards, \
          patch.object(today_service.TodayService, "_get_movers", AsyncMock()) as movers, \
          patch.object(today_service.TodayService, "_stored_rank_changes", AsyncMock()) as rank_changes, \
          patch.object(DBService, "get_season_snapshots", AsyncMock()) as snapshots, \
@@ -93,6 +95,7 @@ async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
     trends.prewarm_game_log_inputs.assert_awaited_once_with()
     nightly_run.assert_awaited_once_with()
     recap_night.assert_awaited_once_with()
+    leaderboards.assert_awaited_once_with()
     movers.assert_awaited_once_with()
     assert [c.args for c in rank_changes.await_args_list] == [("averages",), ("totals",)]
     snapshots.assert_awaited_once_with(settings.league_id, settings.season_id)

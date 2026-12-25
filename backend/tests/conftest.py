@@ -303,6 +303,14 @@ def reset_box_store_and_data_generations():
     DBService._rankings_season_loads.clear()
 
 @pytest.fixture(autouse=True)
+def reset_leaderboard_cache():
+    """The minigame leaderboards are kept in memory between submits."""
+    from app.minigames import leaderboard
+    leaderboard.clear_cache()
+    yield
+    leaderboard.clear_cache()
+
+@pytest.fixture(autouse=True)
 def no_read_prewarm(monkeypatch):
     """The startup's and the jobs' cache refill (read_prewarm) reads through the real services:
     off in unit tests, which fake the job's own database. test_read_prewarm
