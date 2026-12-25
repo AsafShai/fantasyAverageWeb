@@ -3,48 +3,15 @@ import type { DefRanks, DefValues, PlayerMatchup, PlayerStats, ProjectionStats }
 import { usePredictProjectionMutation } from '../store/api/fantasyApi';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { coherentInts } from '../utils/coherentRound';
+import { bestCat, RANK_LABELS } from '../utils/bestCat';
 import { MinutesStepper } from '../ui/MinutesStepper';
 import './MatchupDisplay.css';
 import { Toggle } from '../ui'
-
-const RANK_LABELS: Record<keyof DefRanks, string> = {
-  fg_pct: 'FG%',
-  three_pm: '3PM',
-  reb: 'REB',
-  ast: 'AST',
-  stl: 'STL',
-  blk: 'BLK',
-  pts: 'PTS',
-};
-
-// Per-game benchmarks for weighting best-cat by player strength
-const LEAGUE_BENCHMARKS: Record<keyof DefRanks, number> = {
-  pts: 20.0,
-  reb: 8.0,
-  ast: 6.0,
-  stl: 1.5,
-  blk: 1.0,
-  three_pm: 2.5,
-  fg_pct: 0.46,
-};
 
 // Opponent-rank keys in the app-wide stat order (RANK_LABELS' order), limited
 // to the ones this matchup carries.
 function rankKeys(ranks: DefRanks): (keyof DefRanks)[] {
   return (Object.keys(RANK_LABELS) as (keyof DefRanks)[]).filter(k => ranks[k] !== undefined);
-}
-
-function playerPg(stat: keyof DefRanks, s: PlayerStats): number {
-  const gp = s.gp || 1;
-  switch (stat) {
-    case 'pts': return s.pts / gp;
-    case 'reb': return s.reb / gp;
-    case 'ast': return s.ast / gp;
-    case 'stl': return s.stl / gp;
-    case 'blk': return s.blk / gp;
-    case 'three_pm': return s.three_pm / gp;
-    case 'fg_pct': return s.fg_percentage;
-  }
 }
 
 function rankColor(rank: number): 'green' | 'yellow' | 'red' {
@@ -72,24 +39,7 @@ const RANK_TEXT_COLOR: Record<'green' | 'yellow' | 'red', string> = {
 };
 
 function BestCatBadge({ ranks, playerStats }: { ranks: DefRanks; playerStats?: PlayerStats }) {
-  const entries = Object.entries(ranks) as [keyof DefRanks, number][];
-  let bestKey: keyof DefRanks;
-  let bestRank: number;
-
-  if (playerStats && playerStats.gp > 0) {
-    const scored = entries.map(([key, rank]) => {
-      const pg = playerPg(key, playerStats);
-      const score = (pg / LEAGUE_BENCHMARKS[key]) * (rank / 30);
-      return { key, rank, score };
-    });
-    const best = scored.sort((a, b) => b.score - a.score)[0];
-    bestKey = best.key;
-    bestRank = best.rank;
-  } else {
-    const best = entries.sort(([, a], [, b]) => b - a)[0];
-    bestKey = best[0];
-    bestRank = best[1];
-  }
+  const [bestKey, bestRank] = bestCat(ranks, playerStats);
 
   const color = rankColor(bestRank);
   return (

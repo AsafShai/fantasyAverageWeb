@@ -1,6 +1,6 @@
 import { waiverClear } from '../../../utils/waiverClear'
 import { injuryBadgeFor, injuryBadgeTitle } from '../../../utils/injuryBadges'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
   ComparisonOperator,
   Player,
@@ -33,6 +33,7 @@ import {
   type ActiveFilter,
   type Column,
 } from '../../../ui'
+import { bestCat, RANK_LABELS } from '../../../utils/bestCat'
 import { usePlayerRows } from '../../../hooks/usePlayerRows'
 import type { PlayersPage } from '../../../hooks/usePlayersPage'
 import { OPERATOR_OPTIONS, POSITIONS, STATUS_OPTIONS, STAT_OPTIONS, operatorLabel, playerTeamLabel, shownStat } from '../../../utils/playerList'
@@ -60,11 +61,42 @@ export default function MobilePlayers(p: PlayersPage) {
   const { filters, setFilters, showAverages, tableMode } = p
   const showSchedule = tableMode === 'schedule'
 
-  const fmt = (pl: Player, k: PlayerStatKey) => {
+  const fmt = useCallback((pl: Player, k: PlayerStatKey) => {
     const v = shownStat(pl, k, showAverages)
     if (isPct(k)) return v.toFixed(3).replace(/^0(?=\.)/, '')
     return v.toFixed(showAverages ? 1 : 0)
-  }
+  }, [showAverages])
+
+  // What each column shows, to keep it as wide as with every row drawn.
+  const { injuryBadges, matchupMap, teamMap } = p
+  const texts = useMemo(() => {
+    const list: ((pl: Player) => string)[] = [
+      (pl) => pl.player_name,
+      (pl) => {
+        const clear = pl.status === 'WAIVERS' ? waiverClear(pl.waiver_clears_at) : null
+        return `${injuryBadgeFor(injuryBadges, pl.player_name)?.status ?? ''}${clear ? ` Clears ${clear.when}` : ''}`
+      },
+      (pl) => pl.pro_team,
+      (pl) => pl.positions.join(', '),
+      (pl) => playerTeamLabel(pl, teamMap),
+    ]
+    if (showSchedule) {
+      list.push(...weekDays.map((day) => (pl: Player) => `vs ${weekOpponent(opponents, pl.pro_team, day.date) ?? ''}`))
+    } else {
+      const keys = ['minutes', 'fg_percentage', 'ft_percentage', 'three_pm', 'reb', 'ast', 'stl', 'blk', 'pts', 'gp'] as const
+      list.push(...keys.map((key) => (pl: Player) => {
+        if (pl.has_data === false) return key === 'minutes' ? 'No data for this range' : '—'
+        return key === 'gp' ? String(pl.stats.gp) : fmt(pl, key)
+      }))
+      list.push((pl) => {
+        const matchup = matchupMap.get(pl.player_name)
+        if (!matchup) return ''
+        const [cat, rank] = bestCat(matchup.def_ranks, pl.stats)
+        return `vs ${matchup.opponent} ${RANK_LABELS[cat]} #${rank}`
+      })
+    }
+    return list
+  }, [injuryBadges, matchupMap, teamMap, showSchedule, weekDays, opponents, fmt])
 
   // ── filters ──
   const set = (patch: Partial<PlayerFilters>) => setFilters((f) => ({ ...f, ...patch }))
@@ -270,6 +302,8 @@ export default function MobilePlayers(p: PlayersPage) {
           sort={sort}
           onSortChange={setSort}
           maxHeight={maxHeight}
+          windowTexts={texts}
+          isOpen={(pl) => !showSchedule && expanded.has(pl.player_name) && p.matchupMap.has(pl.player_name)}
           empty={<span className="mr-empty-stay">No players match these filters</span>}
           renderAfterRow={(pl) => {
             const m = p.matchupMap.get(pl.player_name)
