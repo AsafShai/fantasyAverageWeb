@@ -118,7 +118,8 @@ class TestSettledRangeBeforeTheRollover:
         start, end, settled, progress, got_state = await self._call(ranking_service)
         assert end == self.NIGHT - timedelta(days=1) and got_state is None
         assert settled is deltas['stored']
-        ranking_service.data_provider.get_totals_df.assert_not_awaited()
+        # The official standings may be read for the team names, never the live ones.
+        assert not any(c.kwargs.get('live') for c in ranking_service.data_provider.get_totals_df.await_args_list)
 
     @pytest.mark.asyncio
     async def test_another_nights_slate_stays_stored(self, ranking_service):
@@ -588,6 +589,25 @@ class TestDynamicCategoriesDateRange:
         )
 
         assert 'TO' in result.categories
+
+    @pytest.mark.asyncio
+    async def test_a_past_range_shows_the_current_team_name(self, real_ranking_service):
+        """Team 1 is "Alpha" on ESPN today; its stored rows still say "Old Alpha"."""
+        from datetime import date as _date
+        self._stub_range(
+            real_ranking_service,
+            [self._snapshot(1, "Old Alpha", 1000, 120, 40, 400, 850),
+             self._snapshot(2, "Beta", 900, 60, 40, 380, 800)],
+            [self._snapshot(1, "Old Alpha", 400, 60, 20, 160, 340),
+             self._snapshot(2, "Beta", 300, 20, 20, 150, 320)],
+        )
+
+        result = await real_ranking_service.get_league_rankings(
+            start_date=_date(2026, 1, 1), end_date=_date(2026, 1, 31)
+        )
+
+        for table in (result.averages_rankings, result.totals_rankings):
+            assert {row.team.team_id: row.team.team_name for row in table} == {1: "Alpha", 2: "Beta"}
 
     @pytest.mark.asyncio
     async def test_turnovers_are_differenced_and_reverse_ranked(self, real_ranking_service):

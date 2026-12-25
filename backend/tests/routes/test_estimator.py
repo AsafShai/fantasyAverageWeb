@@ -177,3 +177,17 @@ def test_empty_results_rerun_inline_at_most_once_per_cooldown(test_client):
         assert test_client.get("/api/estimator/results").status_code == 404
 
     assert service.run_and_store.await_count == 1
+
+
+@patch("app.routes.estimator.current_team_names", new_callable=AsyncMock, return_value={1: "Renamed"})
+@patch("app.routes.estimator.DataProvider")
+@patch("app.routes.estimator.EstimatorService")
+def test_estimator_results_show_the_current_team_name(mock_svc_cls, mock_prov_cls, _names, test_client):
+    payload = _full_payload()
+    payload["rank_probabilities"] = [{"team_id": 1, "team_name": "Alpha", "rank": 1, "prob": 1.0}]
+    mock_svc_cls.return_value.get_latest = AsyncMock(return_value=payload)
+
+    data = test_client.get("/api/estimator/results").json()
+    assert data["rankings"][0]["team_name"] == "Renamed"
+    assert data["rank_probabilities"][0]["team_name"] == "Renamed"
+    assert payload["rankings"][0]["team_name"] == "Alpha"

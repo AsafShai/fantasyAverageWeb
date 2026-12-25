@@ -74,6 +74,14 @@ class TestEstimateWithoutSlotData:
             assert row['estimated_final_pts'] > pts_now[row['team_id']] * 2
         assert len(ranking) == 2
 
+    def test_a_renamed_team_is_shown_under_its_newest_name(self):
+        renamed = make_snapshot(1, 30)
+        renamed.loc[renamed['scoring_period_id'] > 20, 'team_name'] = 'Renamed'
+        df = pd.concat([renamed, make_snapshot(2, 30)], ignore_index=True)
+
+        for table in run_estimate(FantasyEstimator(), df, 30.0):
+            assert set(table.loc[table['team_id'] == 1, 'team_name']) == {'Renamed'}
+
     def test_team_missing_from_slot_data_falls_back(self):
         df = pd.concat([make_snapshot(1, 30), make_snapshot(2, 30)], ignore_index=True)
         slot_proj_df = pd.DataFrame([{'team_id': 1, 'team_name': 'Team 1', 'proj_total': 700.0}])
