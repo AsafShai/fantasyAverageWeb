@@ -29,7 +29,9 @@ export function useAdjustableProjection(matchup: PlayerMatchup, resetKey: number
   // background revalidation) can't silently wipe an adjusted slider.
   // The date and the side too: two straight games against one opponent are two games.
   const gameKey = `${matchup.game_date}|${matchup.opponent}|${matchup.is_home}|${resetKey}`
-  const slateKey = `${gameKey}|${proj?.default_minutes}`
+  // Who is out moves the line even when the default minutes stay where they were.
+  const outKey = whoIsOutKey(proj)
+  const slateKey = `${gameKey}|${proj?.default_minutes}|${outKey}`
   const [syncedGameKey, setSyncedGameKey] = useState(gameKey)
   const [syncedSlateKey, setSyncedSlateKey] = useState(slateKey)
   if (slateKey !== syncedSlateKey) {
@@ -45,21 +47,38 @@ export function useAdjustableProjection(matchup: PlayerMatchup, resetKey: number
   // (A default that moves under hand-set minutes keeps the pending re-predict: it is still his number.)
   useEffect(() => () => clearTimeout(timer.current), [gameKey])
 
-  const setMinutes = (v: number) => {
-    setManual(Math.round(v) !== Math.round(proj?.default_minutes ?? 0))
-    setMinutesState(v)
+  // The row as it is when a waiting re-predict fires, not as it was when the timer was set.
+  const latest = useRef({ matchup, proj })
+  useEffect(() => { latest.current = { matchup, proj } })
+  const rePredict = (v: number) => {
     clearTimeout(timer.current)
     timer.current = setTimeout(async () => {
+      const { matchup: m, proj: p } = latest.current
       try {
         const res = await predict({
-          player_name: matchup.player_name, opponent: matchup.opponent,
-          is_home: matchup.is_home, minutes: v,
+          player_name: m.player_name, opponent: m.opponent, is_home: m.is_home, minutes: v,
           // Who is out changes the line, not only the minutes: the same teammates as his slate line.
-          ...whoIsOut(matchup.pro_team, proj),
+          ...whoIsOut(m.pro_team, p),
         }).unwrap()
         setStats(res.stats)
       } catch { /* ignore transient predict errors */ }
     }, 350)
+  }
+  // Hand-set minutes stay when who is out changes, but their line was computed
+  // with the old list: ask again with the kept minutes and the new one.
+  const predictedFor = useRef(`${gameKey}|${outKey}`)
+  useEffect(() => {
+    const key = `${gameKey}|${outKey}`
+    if (predictedFor.current === key) return
+    predictedFor.current = key
+    if (manual) rePredict(minutes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of who is out asks again
+  }, [gameKey, outKey])
+
+  const setMinutes = (v: number) => {
+    setManual(Math.round(v) !== Math.round(proj?.default_minutes ?? 0))
+    setMinutesState(v)
+    rePredict(v)
   }
 
   // Restore default minutes + the original default-t stats (no network round
@@ -86,6 +105,11 @@ export function whoIsOut(
 ): { team?: string; out_teammates?: string[] } {
   if (!proj || proj.out_known === false) return {}
   return { team, out_teammates: [...(proj.out_teammates ?? []), ...(proj.out_unseen ?? [])] }
+}
+
+/** Changes exactly when what `whoIsOut` sends does: a slate row re-syncs on it. */
+export function whoIsOutKey(proj: Parameters<typeof whoIsOut>[1]): string {
+  return JSON.stringify(whoIsOut('', proj))
 }
 
 export function fmtProjStat(n: number, integer: boolean): string {

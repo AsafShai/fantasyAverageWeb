@@ -15,7 +15,7 @@ import argparse
 
 import pandas as pd
 
-from . import config
+from . import absence, config
 from . import models as registry
 from .train import cross_validate_target, ensure_feature_sets, load_feature_set, _prepare
 
@@ -27,7 +27,7 @@ def run(model_names: list[str]) -> pd.DataFrame:
         raise FileNotFoundError(
             f"{config.FEATURE_MATRIX} not found — run the research pipeline first."
         )
-    matrix = pd.read_parquet(config.FEATURE_MATRIX)
+    matrix = absence.attach(pd.read_parquet(config.FEATURE_MATRIX))
     ensure_feature_sets()
 
     print(f"Comparing {model_names} on {len(config.TARGETS)} targets "

@@ -45,6 +45,42 @@ describe('useAdjustableProjection', () => {
     expect(whoIsOut('GSW', null)).toEqual({})
   })
 
+  it('shows the new line when who is out changes and the default minutes do not', () => {
+    const line = (pts: number, out: string[]) => {
+      const m = matchup(33)
+      m.projection!.stats = { pts } as NonNullable<PlayerMatchup['projection']>['stats']
+      m.projection!.out_teammates = out
+      return m
+    }
+    const { result, rerender } = renderHook(({ m }) => useAdjustableProjection(m), { initialProps: { m: line(18, []) } })
+    rerender({ m: line(21, ['Stephen Curry']) })
+    expect(result.current.stats?.pts).toBe(21)
+  })
+
+  it('asks again with the kept minutes when who is out changes under hand-set minutes', () => {
+    vi.useFakeTimers()
+    predict.mockClear()
+    const out = (names: string[]) => {
+      const m = matchup(33)
+      m.projection!.out_teammates = names
+      return m
+    }
+    const { result, rerender } = renderHook(({ m }) => useAdjustableProjection(m), { initialProps: { m: out([]) } })
+    act(() => result.current.setMinutes(36))
+    // The star goes out while the first re-predict still waits: it must send the new list.
+    rerender({ m: out(['Stephen Curry']) })
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(predict).toHaveBeenCalledTimes(1)
+    expect(predict).toHaveBeenLastCalledWith(expect.objectContaining({ minutes: 36, out_teammates: ['Stephen Curry'] }))
+    // And once it has landed, a later change asks again.
+    rerender({ m: out([]) })
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(predict).toHaveBeenCalledTimes(2)
+    expect(predict).toHaveBeenLastCalledWith(expect.objectContaining({ minutes: 36, out_teammates: [] }))
+    expect(result.current.minutes).toBe(36)
+    vi.useRealTimers()
+  })
+
   it('keeps minutes set by hand when only the default moves under them', () => {
     const { result, rerender } = setup()
     act(() => result.current.setMinutes(20))

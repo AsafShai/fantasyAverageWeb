@@ -2,13 +2,14 @@
 
     uv run python -m model_stats_inference.research.accuracy.players leaks
     uv run python -m model_stats_inference.research.accuracy.players train 2025-26
+    uv run python -m model_stats_inference.research.accuracy.players train 2026-27
     uv run python -m model_stats_inference.research.accuracy.players report 2025-26
     uv run python -m model_stats_inference.research.accuracy.players report 2026-27
     uv run python -m model_stats_inference.research.accuracy.players minutes
 
-2026-27 is scored with the shipped models, which were trained before it began.
-Earlier seasons are scored with models of the same recipe trained only on the
-seasons before them (``train``).
+Every season is scored with models of the shipped recipe trained only on the
+seasons before it (``train``): the shipped models themselves have seen 2026-27
+since December 2026, so they are not a test of it.
 """
 
 from __future__ import annotations
@@ -29,7 +30,6 @@ from ...training import config as tconfig
 from ...training import reconcile
 from .common import CACHE, SEASONS, TARGETS, load_games, mae, mae_change, mse_change, rmse
 
-SHIPPED_SEASON = "2026-27"
 BASELINES = {"season average": "AVG_SEASON", "last 10": "AVG_L10", "last 15": "AVG_L15"}
 
 
@@ -54,7 +54,7 @@ def matrix_for(seasons: list[str]) -> pd.DataFrame:
 
 
 def models_dir(season: str):
-    return tconfig.MODELS_DIR if season == SHIPPED_SEASON else CACHE / f"models_before_{season}"
+    return CACHE / f"models_before_{season}"
 
 
 def _fit(m: pd.DataFrame, t: str, out) -> SimpleNamespace:
@@ -145,7 +145,7 @@ def report(season: str) -> None:
     night = rows["GAME_DATE"].to_numpy()
     served, known = predict(rows, last5_minutes(rows), models_dir(season)), predict(rows, rows["MIN"], models_dir(season))
     print(f"\n== {season}: {len(rows):,} player games, {len(np.unique(night))} nights, "
-          f"{'shipped models' if season == SHIPPED_SEASON else 'same recipe, trained on earlier seasons'}")
+          "the shipped recipe, trained on earlier seasons")
 
     print("\nMINUTES: root-mean-square / mean miss")
     for name, p in {"served (last 5)": last5_minutes(rows), **{n: rows[f"{c}_MIN"] for n, c in BASELINES.items()},
@@ -190,7 +190,7 @@ def minutes() -> None:
         rows = load_replay(season)
         print(season, "minutes miss by weight on the season average:",
               {w: round(rmse(rows["MIN"], mixed_minutes(rows, w)), 3) for w in (0, .2, .3, .4, .5, .6, 1)})
-    for season in ("2025-26", SHIPPED_SEASON):
+    for season in ("2025-26", "2026-27"):
         rows = load_replay(season)
         night, directory = rows["GAME_DATE"].to_numpy(), models_dir(season)
         old_min, new_min = last5_minutes(rows), mixed_minutes(rows)

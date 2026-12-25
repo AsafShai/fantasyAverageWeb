@@ -19,6 +19,7 @@ def _mock(monkeypatch):
     project_one = AsyncMock(return_value={'stats': _STATS})
     monkeypatch.setattr('app.routes.projections._projection_service.project_one', project_one)
     provider = MagicMock()
+    provider.saved_players_df.return_value = None
     provider.get_players_df = AsyncMock(return_value=_PLAYERS)
     monkeypatch.setattr('app.routes.projections.get_data_provider', lambda: provider)
     charts = MagicMock()
@@ -51,8 +52,20 @@ def test_without_a_team_the_line_is_not_told_who_is_out(monkeypatch):
     provider.get_players_df.assert_not_awaited()
 
 
-def test_a_roster_that_cannot_be_read_still_answers(monkeypatch):
+def test_the_saved_roster_is_used_however_old(monkeypatch):
+    # A slider move does not wait for ESPN.
+    project_one, provider = _mock(monkeypatch)
+    provider.saved_players_df.return_value = _PLAYERS
+    provider.get_players_df.side_effect = RuntimeError('ESPN is down')
+    res = TestClient(app).post('/api/projections/predict', json={**_BODY, 'team': 'LAL', 'out_teammates': []})
+    assert res.status_code == 200 and project_one.await_args.kwargs['out_names'] == frozenset()
+    provider.get_players_df.assert_not_awaited()
+
+
+def test_without_any_roster_there_is_no_line(monkeypatch):
+    # Not a line that ignores who is out: the slider keeps the one it shows.
     project_one, provider = _mock(monkeypatch)
     provider.get_players_df.side_effect = RuntimeError('ESPN is down')
     res = TestClient(app).post('/api/projections/predict', json={**_BODY, 'team': 'LAL', 'out_teammates': []})
-    assert res.status_code == 200 and project_one.await_args.kwargs['out_names'] is None
+    assert res.status_code == 503
+    project_one.assert_not_awaited()

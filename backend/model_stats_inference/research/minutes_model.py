@@ -66,7 +66,9 @@ POS = ("G", "F", "C")
 
 def load() -> tuple[pd.DataFrame, pd.DataFrame]:
     def read(kind: str) -> pd.DataFrame:
-        return pd.concat([pd.read_parquet(p) for p in sorted(glob.glob(str(CACHE / f"espn_*_{kind}.parquet")))])
+        # The newest months are cached with plain dates, the older with timestamps.
+        return pd.concat([pd.read_parquet(p).assign(GAME_DATE=lambda x: pd.to_datetime(x["GAME_DATE"]))
+                          for p in sorted(glob.glob(str(CACHE / f"espn_*_{kind}.parquet")))])
 
     p = read("players").drop_duplicates(["PLAYER_ID", "GAME_ID"])
     p = p[p["MIN"].notna() & (p["MIN"] > 0)]

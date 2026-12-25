@@ -1,4 +1,3 @@
-import asyncio
 import logging
 
 import polars as pl
@@ -38,15 +37,19 @@ async def predict_projection(request: Request, body: PredictProjectionRequest) -
     roster, out_names = None, None
     if body.team is not None:
         # The team's roster as the slate projects it, so the line is told who is out as the slate's was.
+        # The saved players, however old: a slider move must not wait for ESPN. Without a roster there
+        # is no honest line, and the slider keeps the one it shows.
         try:
-            players_df, charts = await asyncio.gather(
-                get_data_provider().get_players_df(stat_split_type_id=0),
-                DepthChartService().get_on_depth_chart_names({body.team}),
-            )
+            provider = get_data_provider()
+            players_df = provider.saved_players_df()
+            if players_df is None:
+                players_df = await provider.get_players_df(stat_split_type_id=0)
+            charts = await DepthChartService().get_on_depth_chart_names({body.team})
             roster = without_inactive(players_df.filter(pl.col('Pro Team') == body.team), charts)
-            out_names = frozenset(normalize_player_name(n) for n in body.out_teammates)
         except Exception as exc:
-            logger.warning(f"Re-predict for {body.player_name}: no roster, nobody taken as out: {type(exc).__name__}: {exc}")
+            logger.warning(f"Re-predict for {body.player_name}: no roster: {type(exc).__name__}: {exc}")
+            raise HTTPException(status_code=503, detail='the roster is not available') from exc
+        out_names = frozenset(normalize_player_name(n) for n in body.out_teammates)
     result = await _projection_service.project_one(
         body.player_name, body.opponent, body.is_home, body.minutes,
         team=body.team, players_df=roster, out_names=out_names,

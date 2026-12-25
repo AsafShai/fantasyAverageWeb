@@ -3,7 +3,7 @@ import type { DefRanks, DefValues, PlayerMatchup, PlayerStats, ProjectionStats }
 import { usePredictProjectionMutation } from '../store/api/fantasyApi';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { minutesNote } from '../hooks/useNextGameProjection';
-import { whoIsOut } from '../hooks/useAdjustableProjection';
+import { whoIsOut, whoIsOutKey } from '../hooks/useAdjustableProjection';
 import { coherentInts } from '../utils/coherentRound';
 import { MinutesStepper } from '../ui/MinutesStepper';
 import './MatchupDisplay.css';
@@ -182,7 +182,8 @@ export function MatchupExpandPanel({
   const [stats, setStats] = useState<ProjectionStats | null>(proj?.stats ?? null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const slateKey = `${matchup.opponent}|${proj?.default_minutes}`;
+  // Who is out moves the line even when the default minutes do not.
+  const slateKey = `${matchup.opponent}|${proj?.default_minutes}|${whoIsOutKey(proj)}`;
   const [syncedSlateKey, setSyncedSlateKey] = useState(slateKey);
   if (slateKey !== syncedSlateKey) {
     setSyncedSlateKey(slateKey);
