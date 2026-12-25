@@ -130,4 +130,41 @@ describe('useLineups', () => {
     expect(result.current.changes).toEqual([])
     expect(minutesOf(result.current.rows, 'Podziemski')).toBe(33)
   })
+
+  it('two quick changes that both fail leave no change listed', async () => {
+    let fail: Array<(reason: unknown) => void> = []
+    teamMinutes.mockImplementation(() => new Promise((_, reject) => { fail.push(reject) }))
+    const { result } = renderHook(() => useLineups(SLATE, true))
+
+    act(() => result.current.setPlays('GSW', 'Podziemski', 'Curry', false))
+    act(() => result.current.setPlays('GSW', 'Podziemski', 'Lendeborg', false))
+    await act(async () => { fail.forEach((reject) => reject({ status: 500 })); fail = [] })
+
+    await waitFor(() => expect(result.current.dialog('GSW', 'Podziemski')?.failed).toBe(true))
+    expect(result.current.changes).toEqual([])
+    expect(result.current.edited('GSW', 'Podziemski')).toBe(false)
+  })
+
+  it("a player's own change is told against his team's, never as an empty entry", async () => {
+    teamMinutes.mockImplementation(({ out }: { out: string[] }) => Promise.resolve(answer(out, 40)))
+    const { result } = renderHook(() => useLineups(SLATE, true))
+    act(() => result.current.setPlays('GSW', 'Podziemski', 'Curry', false))
+    await waitFor(() => expect(result.current.changes).toHaveLength(1))
+
+    act(() => result.current.setScope('player'))
+    act(() => result.current.setPlays('GSW', 'Lendeborg', 'Curry', true))   // back in, for Lendeborg only
+    await waitFor(() => expect(result.current.changes).toHaveLength(2))
+    expect(result.current.changes[1]).toEqual({ key: 'GSW|Lendeborg', team: 'GSW', player: 'Lendeborg', out: [], plays: ['Curry'] })
+  })
+
+  it('lists no change where the changes do not apply', async () => {
+    teamMinutes.mockImplementation(({ out }: { out: string[] }) => Promise.resolve(answer(out, 40)))
+    const { result, rerender } = renderHook(({ enabled }) => useLineups(SLATE, enabled), { initialProps: { enabled: true } })
+    act(() => result.current.setPlays('GSW', 'Podziemski', 'Curry', false))
+    await waitFor(() => expect(result.current.changes).toHaveLength(1))
+
+    rerender({ enabled: false })
+    expect(result.current.changes).toEqual([])
+    expect(minutesOf(result.current.rows, 'Podziemski')).toBe(33)
+  })
 })

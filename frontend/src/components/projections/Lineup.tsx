@@ -1,8 +1,9 @@
 import { useId } from 'react'
 import InjuryBadge from '../InjuryBadge'
+import { PlayerHeadshot } from '../PlayerHeadshot'
 import { badgeFromStatus } from '../../utils/injuryBadges'
 import { Button, Dialog, Heading, Toggle } from '../../ui'
-import { changeText, type LineupChange, type LineupScope, type TeamLineup } from '../../hooks/useLineups'
+import { changeScope, type LineupChange, type LineupScope, type TeamLineup } from '../../hooks/useLineups'
 
 function PeopleIcon() {
   return (
@@ -44,8 +45,10 @@ export function LineupButton({ team, out, edited, onOpen }: {
 
 /** Who plays tonight for one team: every significant player with his injury
  *  status, and whether the projections take him as playing. */
-export function LineupDialog({ lineup, player, scope, onScope, onSetPlays, onReset, onClose }: {
+export function LineupDialog({ lineup, player, playerIds, scope, onScope, onSetPlays, onReset, onClose }: {
   lineup: TeamLineup
+  /** Each player's id by name, for his photo. */
+  playerIds?: Map<string, number>
   /** The player whose row opened this, with the default minutes his slider has now. */
   player?: { name: string; minutes: number }
   /** A change moves every row of the team, or only this player's. */
@@ -63,8 +66,8 @@ export function LineupDialog({ lineup, player, scope, onScope, onSetPlays, onRes
         Out, Doubtful and Suspended count as not playing. Change who plays to see the minutes move.
       </p>
       {player && (
-        <div role="group" aria-label="Changes apply to" className="mt-3 flex items-center gap-2 text-xs text-muted">
-          <span>Apply to</span>
+        <div role="group" aria-label="Apply injury override to" className="mt-3 flex items-center gap-2 text-xs text-muted">
+          <span>Apply injury override to</span>
           <span className="inline-flex min-w-0 rounded-full border border-line bg-sunken-2/90 p-0.5">
             <Toggle look="pill" on={scope === 'team'} onClick={() => onScope('team')} className="px-3 py-1 text-2xs">
               All of {lineup.team}
@@ -76,13 +79,15 @@ export function LineupDialog({ lineup, player, scope, onScope, onSetPlays, onRes
         </div>
       )}
       {player && (
-        <p className="mt-3 rounded-md bg-sunken px-3 py-2 text-sm text-ink-3" aria-live="polite">
-          {player.name}: default now <span className="font-semibold tabular-nums text-ink">{player.minutes.toFixed(1)} min</span>
+        <p className="mt-3 flex items-center gap-2.5 rounded-md bg-sunken px-3 py-2 text-sm text-ink-3" aria-live="polite">
+          <PlayerHeadshot playerId={playerIds?.get(player.name)} size={36} loading="eager" />
+          <span>{player.name}: default now <span className="font-semibold tabular-nums text-ink">{player.minutes.toFixed(1)} min</span></span>
         </p>
       )}
       <ul className="mt-3 divide-y divide-line-soft">
         {lineup.players.map((p) => (
           <li key={p.name} className="flex items-center gap-2 py-2">
+            <PlayerHeadshot playerId={playerIds?.get(p.name)} size={32} loading="eager" className={p.plays ? '' : 'opacity-50 grayscale'} />
             <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-ink">
               <span className="truncate">{p.name}</span>
               <span className="shrink-0"><InjuryBadge info={badgeFromStatus(p.name, p.status, p.source)} /></span>
@@ -116,21 +121,32 @@ export function LineupDialog({ lineup, player, scope, onScope, onSetPlays, onRes
 
 /** Above the table: every what-if in force, so a change that moves a whole
  *  team is never out of sight, each with its own undo. */
-export function LineupChanges({ changes, onDrop, onResetAll }: {
+export function LineupChanges({ changes, playerIds, onDrop, onResetAll }: {
   changes: LineupChange[]
+  /** Each player's id by name, for his photo. */
+  playerIds?: Map<string, number>
   onDrop: (key: string) => void
   onResetAll: () => void
 }) {
   if (changes.length === 0) return null
   return (
-    <div role="group" aria-label="Your lineup changes" className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-sunken px-3 py-2 text-sm text-ink-3">
-      <span className="font-semibold text-ink">Your lineup changes</span>
+    <div role="group" aria-label="Your lineup changes" className="mb-3 flex flex-wrap items-center gap-2">
+      <span className="mr-1 text-sm font-semibold text-ink">Your lineup changes</span>
       {changes.map((c) => (
-        <span key={c.key} className="inline-flex items-center gap-1 rounded bg-chip-blue py-0.5 pl-2 pr-1 text-xs font-medium text-on-chip-blue">
-          {c.team}{c.player ? `, only ${c.player}` : ''}: {changeText(c)}
+        <span key={c.key} className="inline-flex items-stretch overflow-hidden rounded-full border border-line bg-surface text-xs shadow-sm">
+          {/* Who it applies to: a team in blue, one player with his photo. */}
+          <span className={`inline-flex items-center gap-1.5 py-1 pr-2.5 font-semibold ${c.player ? 'bg-sunken-2 pl-1 text-ink' : 'bg-chip-blue pl-3 text-on-chip-blue'}`}>
+            {c.player && <PlayerHeadshot playerId={playerIds?.get(c.player)} size={22} loading="eager" />}
+            {c.player ? <>Only {c.player}</> : <>All of {c.team}</>}
+          </span>
+          {/* What changed for them. */}
+          <span className="inline-flex items-center gap-2.5 px-2.5 font-medium">
+            {c.out.map((n) => <span key={n} className="text-bad">✕ {n}</span>)}
+            {c.plays.map((n) => <span key={n} className="text-good">✓ {n}</span>)}
+          </span>
           <Button variant="plain" size="bare" onClick={() => onDrop(c.key)}
-            aria-label={`Undo the change for ${c.player ?? c.team}`} title="Undo this change"
-            className="rounded px-1 leading-none hover:bg-sunken-2">✕</Button>
+            aria-label={`Undo the change for ${changeScope(c)}`} title="Undo this change"
+            className="border-l border-line px-2 leading-none text-muted hover:bg-sunken-2 hover:text-ink">✕</Button>
         </span>
       ))}
       <Button variant="outline" size="sm" onClick={onResetAll} className="ml-auto">↺ Reset to injury report</Button>

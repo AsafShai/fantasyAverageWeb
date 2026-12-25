@@ -253,14 +253,14 @@ async def _build_matchups(date: Optional[str], cache_key: str) -> list[PlayerMat
     # submitted it, otherwise ESPN; none for a past slate.
     slate_day = date_cls.fromisoformat(resolved_date) if resolved_date else injury_service.today_et()
     injury_lookup = injury_service.badges_by_player(injury_service.injury_badges_from_frame(slate_day, players_df))
-    out_names, long_out_names = injury_service.counted_out(slate_day, injury_lookup)
+    out_names = await injury_service.counted_out_on(slate_day, injury_lookup)
 
     # The charts first (kept for two hours): the minutes must not take a
     # player who left the league as a teammate who plays.
     depth_chart_names = await _depth_chart_service.get_on_depth_chart_names(set(games_today.keys()))
     try:
         projections = await _projection_service.project_today(
-            without_inactive(players_df, depth_chart_names), games_today, out_names, long_out_names=long_out_names,
+            without_inactive(players_df, depth_chart_names), games_today, out_names,
         )
     except Exception as exc:
         logger.error(f'Live projection fetch failed, serving matchups without projections: {type(exc).__name__}: {exc}', exc_info=exc)
