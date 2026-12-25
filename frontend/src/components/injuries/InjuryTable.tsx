@@ -86,7 +86,7 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
             <SortHeader active={sortKey === 'last_update'} dir={sortDir} onSort={() => handleSort('last_update')} mark={SORT_MARK} className={thSortClass}>Last Update</SortHeader>
           </tr>
         </thead>
-        <tbody className="bg-surface inj-row-dividers">
+        <tbody className="bg-surface">
           {sorted.map(r => {
               const key = injuryRecordKey(r);
             const { gameTime, matchup } = parseGameParts(r);
@@ -98,7 +98,7 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
                   className="inj-arrival-row hover:bg-sunken"
                 >
                 <td className="whitespace-nowrap">
-                  <span className="inj-team-row">
+                  <span className="inline-flex min-w-0 items-center gap-2">
                     <InjuryTeamLogo abbr={teamAbbr(r.team)} />
                     <span className="font-medium text-ink-2">{r.team}</span>
                     {teamId && <RosterLink team={r.team} teamId={teamId} />}
@@ -167,7 +167,7 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
                 <InjuryPlayerPhoto name={r.player} playerId={playerIdFor?.(r.player, r.team)} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-ink-2 text-sm truncate">{r.player}</p>
-                  <p className="mt-0.5 inj-team-row min-w-0 text-xs text-muted">
+                  <p className="mt-0.5 inline-flex min-w-0 items-center gap-2 text-xs text-muted">
                     <InjuryTeamLogo abbr={teamAbbr(r.team)} />
                     <span className="truncate">{r.team}</span>
                     {teamId && <RosterLink team={r.team} teamId={teamId} />}

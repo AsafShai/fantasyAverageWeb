@@ -39,19 +39,10 @@
 .mr-pp-bio dl, .mr-pp-bio dd { margin: 0; }
 
 /* tiles */
-.mr-pp-tiles { display: grid; gap: 6px; }
-.mr-pp-tiles.mr-c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.mr-pp-tiles.mr-c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.mr-pp-tile {
-  background: var(--mr-sunken); border-radius: 10px; padding: 8px; min-width: 0;
-  display: flex; flex-direction: column; gap: 2px;
-}
-.mr-pp-tl { font-size: 10px; font-weight: 700; color: var(--mr-muted); letter-spacing: 0.04em; text-transform: uppercase; }
 .mr-pp-tl-row { display: inline-flex; align-items: center; gap: 4px; justify-content: space-between; }
-.mr-pp-tv { font-family: var(--mr-font-num); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.mr-pp-tv.mr-pp-sm { font-size: 14px; }
+.mr-tile-v.mr-pp-sm { font-size: 14px; }
 .mr-pp-ma { display: block; font-family: var(--mr-font-num); font-size: 10px; font-variant-numeric: tabular-nums; color: var(--mr-text-2); }
-.mr-pp-tile .mr-meta { font-weight: 400; font-family: var(--mr-font); }
+.mr-tile .mr-meta { font-weight: 400; font-family: var(--mr-font); }
 
 /* time frame */
 .mr-pp-frame { display: flex; flex-direction: column; gap: 6px; }

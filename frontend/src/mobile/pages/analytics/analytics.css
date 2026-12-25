@@ -25,11 +25,6 @@
 .mr-an-frow .mr-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .mr-an-quick { flex: 1; }
 
-.mr-an-note {
-  margin: 0; padding: 8px 12px; border-radius: 12px; font-size: 12.5px;
-  background: var(--mr-pill-quest-bg); color: var(--mr-pill-quest-fg);
-}
-.mr-an-note-err { background: var(--mr-pill-out-bg); color: var(--mr-pill-out-fg); }
 
 /* heat table: the color fills the whole cell, rank in brackets under the value */
 .mr-an-table .mr-t td.mr-an-heat { padding: 0; min-width: 64px; }

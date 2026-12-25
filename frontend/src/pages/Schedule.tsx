@@ -9,7 +9,7 @@ import { getErrorMessage } from '../utils/errorMessage'
 import { easternToday, formatSlateDate, scheduleGrainColumnKey, weekStart } from '../utils/slateWindow'
 import { useMobileRedesign } from '../mobile/flag'
 import MobileSchedule from '../mobile/nba/MobileSchedule'
-import { Heading, Card, Toggle, Notice } from '../ui'
+import { Heading, Card, Toggle, Notice, Table } from '../ui'
 
 const MONTHS = ['October', 'November', 'December', 'January', 'February', 'March', 'April']
 
@@ -144,28 +144,28 @@ export default function Schedule() {
       </div>
 
       <Card className="max-h-[70vh] overflow-auto">
-        <table className={`${grain === 'months' ? 'min-w-[980px]' : 'min-w-[1500px]'} w-full border-collapse text-sm`}>
+        <Table size="roomy" head="own" box={false} className={`${grain === 'months' ? 'min-w-[980px]' : 'min-w-[1500px]'} w-full`}>
           <thead className="sticky top-0 z-20 bg-sunken text-xs uppercase tracking-wide text-muted">
             <tr>
-              <th className="sticky left-0 z-30 border-b border-line bg-sunken px-3 py-3 text-left">Team</th>
+              <th className="sticky left-0 z-30 border-b border-line bg-sunken text-left">Team</th>
               {columns.map(column => (
                 <th
                   key={column}
-                  className={`border-b border-line px-3 py-3 text-right whitespace-nowrap ${isNowColumn(column) ? nowHeaderClass : ''}`}
+                  className={`border-b border-line text-right whitespace-nowrap ${isNowColumn(column) ? nowHeaderClass : ''}`}
                   aria-current={isNowColumn(column) ? 'date' : undefined}
                 >
                   {grain === 'months' ? column : formatSlateDate(column, { month: 'short', day: 'numeric' })}
                 </th>
               ))}
-              <th className="border-b border-line px-3 py-3 text-right"><MetricHeader label="Total" metric="scheduleTotal" /></th>
-              <th className="border-b border-line px-3 py-3 text-right"><MetricHeader label="B2B" metric="scheduleB2B" /></th>
-              <th className="border-b border-line px-3 py-3 text-right"><MetricHeader label="High volume" metric="scheduleHighVolume" /></th>
+              <th className="border-b border-line text-right"><MetricHeader label="Total" metric="scheduleTotal" /></th>
+              <th className="border-b border-line text-right"><MetricHeader label="B2B" metric="scheduleB2B" /></th>
+              <th className="border-b border-line text-right"><MetricHeader label="High volume" metric="scheduleHighVolume" /></th>
             </tr>
           </thead>
           <tbody>
             {data.teams.map(team => (
               <tr key={team.team_id} className="border-b border-line-soft last:border-0 hover:bg-selected">
-                <th className="sticky left-0 z-10 whitespace-nowrap border-r border-line-soft bg-surface px-3 py-3 text-left font-semibold text-ink-2">
+                <th className="sticky left-0 z-10 whitespace-nowrap border-r border-line-soft bg-surface text-left font-semibold text-ink-2">
                   {team.team_name}
                 </th>
                 {columns.map(column => {
@@ -175,19 +175,19 @@ export default function Schedule() {
                   return (
                     <td
                       key={column}
-                      className={`px-3 py-3 text-right font-medium ${isNowColumn(column) ? nowCellClass : heatClass(value, minCell, maxCell)}`}
+                      className={`text-right font-medium ${isNowColumn(column) ? nowCellClass : heatClass(value, minCell, maxCell)}`}
                     >
                       {value}
                     </td>
                   )
                 })}
-                <td className="px-3 py-3 text-right font-semibold text-ink-2">{team.total_games}</td>
-                <td className="px-3 py-3 text-right text-ink-3">{team.b2b_count}</td>
-                <td className="px-3 py-3 text-right text-ink-3">{team.high_volume_games}</td>
+                <td className="text-right font-semibold text-ink-2">{team.total_games}</td>
+                <td className="text-right text-ink-3">{team.b2b_count}</td>
+                <td className="text-right text-ink-3">{team.high_volume_games}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </Card>
       <p className="mt-3 text-xs text-muted">
         {grain === 'weeks' && 'Weeks start Monday. '}

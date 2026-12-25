@@ -298,3 +298,8 @@
 }
 .mq-proj-slider-reset:hover { background: var(--ui-sunken-2); }
 .mq-invisible { visibility: hidden; }
+
+/* In a phone table (DataTable), which brings its own spacing. */
+.mr-t .mq-cell { padding: 0; font-size: 12.5px; }
+.mr-t .mq-expand-td { text-align: left; white-space: normal; }
+.mr-t .mq-expand-content { background: var(--mr-sunken); border-top-color: var(--mr-divider); padding: 12px; }

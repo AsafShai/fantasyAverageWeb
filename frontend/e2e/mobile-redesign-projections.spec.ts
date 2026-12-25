@@ -84,18 +84,18 @@ test.describe('phone Projections', () => {
 
   test('one card per player, sorted by PTS, nothing lost', async ({ page }) => {
     await openProjections(page)
-    const names = page.locator('.mr-pj-card .mr-pj-name')
+    const names = page.getByTestId('projection-card').locator('[role=img] + *')
     await expect(names).toHaveText(['Luka Doncic', 'Cooper Flagg', 'Victor Wembanyama', 'Jalen Brunson', 'Tyrese Haliburton', 'Rookie Guy'])
     await expect(page.getByText('6 players')).toBeVisible()
     await expect(page.getByText('Slate')).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Integer projections' })).toBeChecked()
-    const luka = page.locator('.mr-pj-card').first()
+    const luka = page.getByTestId('projection-card').first()
     await expect(luka).toContainText('LAL vs POR')
     await expect(luka.getByRole('group', { name: 'Minutes for Luka Doncic' })).toContainText('36')
     await expect(luka).toContainText('PTS33')
-    await expect(page.locator('.mr-pj-card').nth(2)).toContainText('Questionable')
-    await expect(page.locator('.mr-pj-card').nth(2)).toContainText('Minutes uncertain (role change)')
-    await expect(page.locator('.mr-pj-card').last()).toContainText('not enough data')
+    await expect(page.getByTestId('projection-card').nth(2)).toContainText('Questionable')
+    await expect(page.getByTestId('projection-card').nth(2)).toContainText('Minutes uncertain (role change)')
+    await expect(page.getByTestId('projection-card').last()).toContainText('not enough data')
     await expectNoHorizontalScroll(page)
     await shots(page, 'projections-light')
   })
@@ -103,12 +103,12 @@ test.describe('phone Projections', () => {
   test('sort chips reorder the cards', async ({ page }) => {
     await openProjections(page)
     await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'MIN' }).click()
-    await expect(page.locator('.mr-pj-card .mr-pj-name').first()).toHaveText('Cooper Flagg')
+    await expect(page.getByTestId('projection-card').locator('[role=img] + *').first()).toHaveText('Cooper Flagg')
   })
 
   test('minutes stepper re-predicts; Reset to default minutes puts every card back', async ({ page }) => {
     const api = await openProjections(page)
-    const luka = page.locator('.mr-pj-card').first()
+    const luka = page.getByTestId('projection-card').first()
     await luka.getByRole('button', { name: 'More minutes for Luka Doncic' }).click()
     await expect(luka.getByRole('group', { name: 'Minutes for Luka Doncic' })).toContainText('37')
     await expect.poll(api.predictedCount).toBe(1)
@@ -126,7 +126,7 @@ test.describe('phone Projections', () => {
     if (process.env.MR_SHOTS) await page.screenshot({ path: `${process.env.MR_SHOTS}/projections-filters.png` })
     await page.goBack()
     await expect(sheet).toHaveCount(0)
-    await expect(page.locator('.mr-pj-card')).toHaveCount(1)
+    await expect(page.getByTestId('projection-card')).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Remove filter DAL' })).toBeVisible()
   })
 

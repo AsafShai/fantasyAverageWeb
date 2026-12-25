@@ -9,6 +9,7 @@ import { MOVE_FILTERS, filterMoves, moveMatchesKind, type MoveFilter } from '../
 import { SelectSheet } from '../../ui'
 
 const PAGE = 100
+const DATE = 'min-h-10.5 w-full rounded-md border border-mr-border bg-mr-card px-2.5 text-sm/normal text-mr-text scheme-light'
 const ALL = 'all'
 
 /** Phone Activity tab: Team/Type sheets, From/To dates, counts, moves grouped by day. */
@@ -34,8 +35,8 @@ export default function MobileActivityFeed({ activity }: { activity: LeagueActiv
   ]
   return (
     <>
-      <div className="mr-act-grid" role="group" aria-label="Activity filters">
-        <div className="mr-act-field">
+      <div className="grid grid-cols-2 gap-2.5 [&_.mr-select]:rounded-md!" role="group" aria-label="Activity filters">
+        <div className="flex min-w-0 flex-col gap-1">
           <span className="mr-meta">Team</span>
           <SelectSheet
             id="activity-team"
@@ -46,17 +47,17 @@ export default function MobileActivityFeed({ activity }: { activity: LeagueActiv
             wide
           />
         </div>
-        <div className="mr-act-field">
+        <div className="flex min-w-0 flex-col gap-1">
           <span className="mr-meta">Type</span>
           <SelectSheet id="activity-kind" label="Type" options={MOVE_FILTERS} value={kind} onChange={resetPaging(setKind)} wide />
         </div>
-        <label className="mr-act-field">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className="mr-meta">From</span>
-          <input type="date" className="mr-act-date" value={from} max={to || undefined} onChange={(e) => resetPaging(setFrom)(e.target.value)} />
+          <input type="date" className={DATE} value={from} max={to || undefined} onChange={(e) => resetPaging(setFrom)(e.target.value)} />
         </label>
-        <label className="mr-act-field">
+        <label className="flex min-w-0 flex-col gap-1">
           <span className="mr-meta">To</span>
-          <input type="date" className="mr-act-date" value={to} min={from || undefined} onChange={(e) => resetPaging(setTo)(e.target.value)} />
+          <input type="date" className={DATE} value={to} min={from || undefined} onChange={(e) => resetPaging(setTo)(e.target.value)} />
         </label>
       </div>
 

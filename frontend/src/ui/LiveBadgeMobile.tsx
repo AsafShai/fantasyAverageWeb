@@ -1,3 +1,4 @@
+import { PhoneNotice } from './PhoneNotice'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import EspnUpdatedNote from '../components/EspnUpdatedNote'
@@ -44,7 +45,7 @@ export function LiveBadgeMobile({ live, espnUpdatedAt, note, noteClassName }: Pr
         <span aria-hidden="true">▾</span>
       </button>
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Tonight's games">
-        {note && <p className="mr-live-note">{note}</p>}
+        {note && <PhoneNotice className="mb-2 rounded-[10px] px-2.5 text-xs/normal">{note}</PhoneNotice>}
         <Segmented
           label="Spoiler visibility"
           options={[{ value: 'full', label: 'Full box' }, { value: 'hide', label: '🚫 No spoilers' }]}

@@ -7,7 +7,7 @@ import {
   type StatMode,
 } from '../../utils/leagueActivity'
 import { teamColors } from '../../utils/playerLeagueHistory'
-import { SortHeader, SwitchTrack } from '../../ui'
+import { SortHeader, SwitchTrack, Table } from '../../ui'
 
 const ROLE_CLASS: Record<string, string> = {
   Started: 'text-good-strong',
@@ -277,91 +277,89 @@ function TeamTable({
   })
   const headBg = 'bg-sunken font-semibold'
   return (
-    <div className="overflow-x-auto rounded-lg border border-line" data-testid="stint-table">
-      <table className="w-full border-separate border-spacing-0 text-2xs md:text-xs">
-        <thead>
-          <tr className="text-3xs uppercase tracking-wide text-faint">
-            <SortHead label="Team" column="team" sort={sort} onSort={onSort} align="left" className={`px-2 py-2 text-left ${headBg} ${STICKY}`} />
-            <SortHead label="GP" column="gp" sort={sort} onSort={onSort} align="right" className={`px-1.5 py-2 text-right md:px-2.5 ${headBg}`} />
-            {cats.map((cat) => (
-              <SortHead
-                key={cat}
-                label={cat}
-                column={cat}
-                sort={sort}
-                onSort={onSort}
-                align="right"
-                className={`px-1.5 py-2 text-right md:px-2.5 ${headBg} ${cat === Z ? 'border-l border-line' : ''}`}
-              />
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {ordered.map(({ key, teamId, span, unsplit, line, details }) => {
-            const open = openKeys.has(key)
-            const team = teams.get(teamId)
-            const abbrev = team?.abbrev ?? `Team ${teamId}`
-            const color = colors.get(teamId)
-            const toggle = () => setOpenKeys((prev) => {
-              const next = new Set(prev)
-              if (next.has(key)) next.delete(key)
-              else next.add(key)
-              return next
-            })
-            const face = open
-              ? 'bg-sunken'
-              : 'bg-surface group-hover:bg-sunken'
-            const edge = color && open ? { boxShadow: `inset 3px 0 0 ${color}` } : undefined
-            const label = (
-              <>
-                <span className="flex items-center gap-1.5">
-                  <Chevron open={open} />
-                  {color && <i aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: color }} />}
-                  <span className="font-semibold text-ink">{abbrev}</span>
-                  {team?.name && (
-                    <span className="hidden font-normal text-muted md:inline">{team.name}</span>
-                  )}
-                  <span className="hidden text-ghost md:inline">·</span>
-                  <span className="hidden font-normal text-faint tabular-nums md:inline">{span}</span>
-                </span>
-                <span className="mt-0.5 block pl-4 font-normal text-3xs text-faint tabular-nums md:hidden">{span}</span>
-                {unsplit > 0 && (
-                  <span className="mt-0.5 block pl-4 text-3xs font-normal text-faint">{unsplitLabel(unsplit)}</span>
+    <Table size="own" head="own" className="w-full border-separate border-spacing-0 text-2xs md:text-xs" boxClassName="rounded-lg border border-line" box={{ 'data-testid': 'stint-table' }}>
+      <thead>
+        <tr className="text-3xs uppercase tracking-wide text-faint">
+          <SortHead label="Team" column="team" sort={sort} onSort={onSort} align="left" className={`px-2 py-2 text-left ${headBg} ${STICKY}`} />
+          <SortHead label="GP" column="gp" sort={sort} onSort={onSort} align="right" className={`px-1.5 py-2 text-right md:px-2.5 ${headBg}`} />
+          {cats.map((cat) => (
+            <SortHead
+              key={cat}
+              label={cat}
+              column={cat}
+              sort={sort}
+              onSort={onSort}
+              align="right"
+              className={`px-1.5 py-2 text-right md:px-2.5 ${headBg} ${cat === Z ? 'border-l border-line' : ''}`}
+            />
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {ordered.map(({ key, teamId, span, unsplit, line, details }) => {
+          const open = openKeys.has(key)
+          const team = teams.get(teamId)
+          const abbrev = team?.abbrev ?? `Team ${teamId}`
+          const color = colors.get(teamId)
+          const toggle = () => setOpenKeys((prev) => {
+            const next = new Set(prev)
+            if (next.has(key)) next.delete(key)
+            else next.add(key)
+            return next
+          })
+          const face = open
+            ? 'bg-sunken'
+            : 'bg-surface group-hover:bg-sunken'
+          const edge = color && open ? { boxShadow: `inset 3px 0 0 ${color}` } : undefined
+          const label = (
+            <>
+              <span className="flex items-center gap-1.5">
+                <Chevron open={open} />
+                {color && <i aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: color }} />}
+                <span className="font-semibold text-ink">{abbrev}</span>
+                {team?.name && (
+                  <span className="hidden font-normal text-muted md:inline">{team.name}</span>
                 )}
-              </>
-            )
-            return (
-              <Fragment key={key}>
-                <tr className="group cursor-pointer" onClick={toggle}>
-                  <th scope="row" style={edge} className={`whitespace-nowrap border-t border-line px-2 py-2 text-left align-middle font-normal ${STICKY} ${face}`}>
-                    <button type="button" aria-expanded={open} className="block text-left">{label}</button>
+                <span className="hidden text-ghost md:inline">·</span>
+                <span className="hidden font-normal text-faint tabular-nums md:inline">{span}</span>
+              </span>
+              <span className="mt-0.5 block pl-4 font-normal text-3xs text-faint tabular-nums md:hidden">{span}</span>
+              {unsplit > 0 && (
+                <span className="mt-0.5 block pl-4 text-3xs font-normal text-faint">{unsplitLabel(unsplit)}</span>
+              )}
+            </>
+          )
+          return (
+            <Fragment key={key}>
+              <tr className="group cursor-pointer" onClick={toggle}>
+                <th scope="row" style={edge} className={`whitespace-nowrap border-t border-line px-2 py-2 text-left align-middle font-normal ${STICKY} ${face}`}>
+                  <button type="button" aria-expanded={open} className="block text-left">{label}</button>
+                </th>
+                <td className={`border-t border-line px-1.5 py-2 text-right tabular-nums whitespace-nowrap md:px-2.5 ${face} ${line.gp ? 'font-medium text-ink' : 'text-ghost'}`}>
+                  {line.gp}
+                </td>
+                <StatCells line={line} cats={cats} mode={mode} summary bg={face} rule="border-line" />
+              </tr>
+              {open && details.map((role) => (
+                <tr key={role.label}>
+                  <th
+                    scope="row"
+                    style={edge}
+                    className={`border-t border-line-soft px-2 py-1.5 pl-8 text-left font-medium ${STICKY} bg-sunken ${ROLE_CLASS[role.label]}`}
+                  >
+                    {role.label}
                   </th>
-                  <td className={`border-t border-line px-1.5 py-2 text-right tabular-nums whitespace-nowrap md:px-2.5 ${face} ${line.gp ? 'font-medium text-ink' : 'text-ghost'}`}>
-                    {line.gp}
+                  <td className={`border-t border-line-soft px-1.5 py-1.5 text-right tabular-nums whitespace-nowrap md:px-2.5 bg-sunken ${role.line.gp ? 'text-ink-4' : 'text-ghost'}`}>
+                    {role.line.gp}
                   </td>
-                  <StatCells line={line} cats={cats} mode={mode} summary bg={face} rule="border-line" />
+                  <StatCells line={role.line} cats={cats} mode={mode} bg="bg-sunken" rule="border-line-soft" />
                 </tr>
-                {open && details.map((role) => (
-                  <tr key={role.label}>
-                    <th
-                      scope="row"
-                      style={edge}
-                      className={`border-t border-line-soft px-2 py-1.5 pl-8 text-left font-medium ${STICKY} bg-sunken ${ROLE_CLASS[role.label]}`}
-                    >
-                      {role.label}
-                    </th>
-                    <td className={`border-t border-line-soft px-1.5 py-1.5 text-right tabular-nums whitespace-nowrap md:px-2.5 bg-sunken ${role.line.gp ? 'text-ink-4' : 'text-ghost'}`}>
-                      {role.line.gp}
-                    </td>
-                    <StatCells line={role.line} cats={cats} mode={mode} bg="bg-sunken" rule="border-line-soft" />
-                  </tr>
-                ))}
-              </Fragment>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+              ))}
+            </Fragment>
+          )
+        })}
+      </tbody>
+    </Table>
   )
 }
 

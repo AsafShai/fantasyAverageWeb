@@ -4,7 +4,7 @@ import type { LiveBlock, RankingStats, TeamRankChange } from '../../../types/api
 import DataDateBadge from '../../../components/DataDateBadge'
 import { MyTeamMark } from '../../../components/MyTeamMark'
 import { LiveBadgeMobile } from '../../../ui/LiveBadgeMobile'
-import { PhoneButton, Chip, ChipRow, DataTable, Delta, Segmented, SelectSheet, type Column } from '../../../ui'
+import { PhoneButton, Chip, ChipRow, DataTable, Delta, Segmented, SelectSheet, type Column, PhoneNotice } from '../../../ui'
 import './rankings.css'
 
 export type RankingsView = 'standings' | 'rankings'
@@ -309,17 +309,17 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
         </div>
       )}
 
-      {p.mismatchNote && <p className="mr-rk-note">{p.mismatchNote}</p>}
-      {p.rangeError && <p className="mr-rk-note mr-rk-note-err">{p.rangeError}</p>}
+      {p.mismatchNote && <PhoneNotice>{p.mismatchNote}</PhoneNotice>}
+      {p.rangeError && <PhoneNotice tone="error">{p.rangeError}</PhoneNotice>}
 
-      <div className="mr-rk-tiles">
-        <div className="mr-rk-tile">
-          <span className="mr-rk-tl">⚡ NBA Avg Pace</span>
-          <span className="mr-rk-tv">{p.pace == null ? '—' : p.pace.toFixed(1)}</span>
+      <div className="mr-tiles mr-c2">
+        <div className="mr-tile bg-mr-card! px-2.5!">
+          <span className="mr-tile-k">⚡ NBA Avg Pace</span>
+          <span className="mr-tile-v">{p.pace == null ? '—' : p.pace.toFixed(1)}</span>
         </div>
-        <div className="mr-rk-tile">
-          <span className="mr-rk-tl">📅 Days Remaining</span>
-          <span className="mr-rk-tv">{p.daysLeft ?? 0}</span>
+        <div className="mr-tile bg-mr-card! px-2.5!">
+          <span className="mr-tile-k">📅 Days Remaining</span>
+          <span className="mr-tile-v">{p.daysLeft ?? 0}</span>
         </div>
       </div>
 
@@ -363,12 +363,12 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
                       <MyTeamMark teamId={t.team.team_id} />
                     </span>
                     <span className="mr-rk-tot">
-                      <span className="mr-rk-tl">Total</span>
+                      <span className="mr-tile-k">Total</span>
                       <b>{p.cellDisplay(t, 'total_points')}</b>
                       {m && <span className="mr-rk-tot-d"><Delta value={m.total_delta} kind="total" digits={1} /></span>}
                     </span>
                     <span className="mr-rk-tot">
-                      <span className="mr-rk-tl">GP</span>
+                      <span className="mr-tile-k">GP</span>
                       <b>{p.cellDisplay(t, 'gp')}</b>
                       {m && <span className="mr-rk-tot-d"><Delta value={m.gp_delta} kind="gp" /></span>}
                     </span>
@@ -376,7 +376,7 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
                   <div className="mr-rk-cgrid">
                     {p.categoryKeys.map((k) => (
                       <div key={k} className="mr-rk-cg">
-                        <span className="mr-rk-tl">{k}</span>
+                        <span className="mr-tile-k">{k}</span>
                         {isStandings && slots
                           // Raw stats are wide ("46.7000%", "4837 +125▼1"): moves go under the value.
                           ? (

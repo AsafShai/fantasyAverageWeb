@@ -20,7 +20,7 @@ import { maxZGap, pillClassForLabel } from '../../pages/Trade/components/tradeVe
 import '../../pages/Trade/trade-comparison.css'
 import '../../mobile/mobile.css'
 import './rosterLab.css'
-import { useClickAway, Checkbox } from '../../ui'
+import { useClickAway, Checkbox, Table } from '../../ui'
 
 const FREE_AGENTS = 'fa'
 const MAX_OTHERS = 15
@@ -95,39 +95,37 @@ const shortName = (name: string) => {
 function TradedStats({ out, incoming, categories }: { out: ScoredPlayer[]; incoming: ScoredPlayer[]; categories: RankingCategory[] }) {
   const rows = [...out.map(p => ['give', p] as const), ...incoming.map(p => ['get', p] as const)]
   return (
-    <div className="rl-traded">
-      <table className="rl-traded-table mr-num">
-        <caption className="rl-traded-caption">Games played, and per game</caption>
-        <thead>
-          <tr>
-            <th scope="col" className="rl-traded-name">Player</th>
-            <th scope="col" className="rl-traded-gp">GP</th>
-            <th scope="col">MIN</th>
-            {categories.map(cat => <th key={cat} scope="col">{cat}</th>)}
-            <th scope="col" className="rl-traded-z">Z</th>
+    <Table size="own" head="own" className="rl-traded-table mr-num" boxClassName="rl-traded">
+      <caption className="rl-traded-caption">Games played, and per game</caption>
+      <thead>
+        <tr>
+          <th scope="col" className="rl-traded-name">Player</th>
+          <th scope="col" className="rl-traded-gp">GP</th>
+          <th scope="col">MIN</th>
+          {categories.map(cat => <th key={cat} scope="col">{cat}</th>)}
+          <th scope="col" className="rl-traded-z">Z</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([side, p]) => (
+          <tr key={`${side}:${p.key}`} className={`rl-traded-${side}`}>
+            <th scope="row" className="rl-traded-name">
+              <span className="rl-traded-mark" aria-hidden="true">{side === 'give' ? '−' : '+'}</span>
+              <span className="rl-traded-player rl-traded-short">{shortName(p.player.player_name)}</span>
+              <span className="rl-traded-player rl-traded-full">{p.player.player_name}</span>
+              <span className="rl-sr">{side === 'give' ? ', you give' : ', you get'}</span>
+            </th>
+            <td>{p.player.stats.gp}</td>
+            <td className="rl-traded-split">{(p.player.stats.minutes / Math.max(p.player.stats.gp, 1)).toFixed(1)}</td>
+            {categories.map(cat => {
+              const value = getRawValue(p.player, cat, 'per_game')
+              return <td key={cat}>{PERCENTAGE_CATEGORIES.has(cat) ? (value * 100).toFixed(1) : value.toFixed(1)}</td>
+            })}
+            <td className={p.totalZ >= 0 ? 'rl-up' : 'rl-down'}>{signed(p.totalZ)}</td>
           </tr>
-        </thead>
-        <tbody>
-          {rows.map(([side, p]) => (
-            <tr key={`${side}:${p.key}`} className={`rl-traded-${side}`}>
-              <th scope="row" className="rl-traded-name">
-                <span className="rl-traded-mark" aria-hidden="true">{side === 'give' ? '−' : '+'}</span>
-                <span className="rl-traded-player rl-traded-short">{shortName(p.player.player_name)}</span>
-                <span className="rl-traded-player rl-traded-full">{p.player.player_name}</span>
-                <span className="rl-sr">{side === 'give' ? ', you give' : ', you get'}</span>
-              </th>
-              <td>{p.player.stats.gp}</td>
-              <td className="rl-traded-split">{(p.player.stats.minutes / Math.max(p.player.stats.gp, 1)).toFixed(1)}</td>
-              {categories.map(cat => {
-                const value = getRawValue(p.player, cat, 'per_game')
-                return <td key={cat}>{PERCENTAGE_CATEGORIES.has(cat) ? (value * 100).toFixed(1) : value.toFixed(1)}</td>
-              })}
-              <td className={p.totalZ >= 0 ? 'rl-up' : 'rl-down'}>{signed(p.totalZ)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   )
 }
 

@@ -2,7 +2,7 @@ import type { MinutesMoverItem, UsageRoleItem, RegressionStatItem, RegressionSta
 
 /**
  * Tabs, filters and sort keys of the Trends page, shared by the desktop
- * tables (pages/Trends.tsx) and the phone layout (mobile/trends).
+ * tables (components/trends) and the phone layout (mobile/trends).
  */
 
 export type TabKey = 'minutes' | 'usage' | 'categories' | 'shooting-season' | 'shooting-form'
@@ -97,6 +97,14 @@ export const USG_SORT_VAL: Record<string, (r: UsageRoleItem) => number | string>
 export interface CategoryRow {
   item: CategoryMoverItem
   stat: CategoryStatItem
+}
+
+/** Categories tab: the players whose change in `cat` is worth listing. */
+export function flaggedRows(items: CategoryMoverItem[], cat: string): CategoryRow[] {
+  return items.flatMap(item => {
+    const stat = item.stats.find(s => s.cat === cat)
+    return stat?.flagged ? [{ item, stat }] : []
+  })
 }
 
 export const CAT_SORT_VAL: Record<string, (r: CategoryRow) => number | string> = {

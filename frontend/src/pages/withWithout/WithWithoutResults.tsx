@@ -7,6 +7,7 @@ import { PlayerGameLog } from './WithWithoutGames'
 import { zText } from './format'
 import { Delta, Icon, Kind, Portrait, Segmented, ZChange } from './primitives'
 import { Z_SORTS, type WithWithoutState } from './useWithWithout'
+import { Table } from '../../ui'
 
 function Toolbar({ s, title }: { s: WithWithoutState; title: string }) {
   const allSorts = [
@@ -101,23 +102,20 @@ function ComparisonDetails({ s, row, id }: { s: WithWithoutState; row: TeammateR
   return (
     <section className="ww-details" id={id} aria-label={`${row.player.name} split details`}>
       <h3>Per-game breakdown</h3>
-      <div className="ww-breakdown">
-        <table className="ww-breakdown-table">
-          <caption className="sr-only">With and without averages by stat</caption>
-          <thead><tr><th scope="col">Stat</th><th scope="col"><Kind kind="with" /></th><th scope="col"><Kind kind="without" /></th><th scope="col">Change</th></tr></thead>
-          <tbody>
-            {s.columns.map(cat => (
-              <tr key={cat} data-active={s.sort === cat || undefined}>
-                <th scope="row">{cat}</th>
-                <td>{formatStat(cat, row.withVals[cat])}</td>
-                <td>{formatStat(cat, row.withoutVals[cat])}</td>
-                <td><Delta cat={cat} value={row.deltas[cat]} reverse={s.reverse} /></td>
-              </tr>
-            ))}
-            <tr><th scope="row">Z</th><td>{zText(row.zWith)}</td><td>{zText(row.zWithout)}</td><td><ZChange value={row.zDelta} /></td></tr>
-          </tbody>
-        </table>
-      </div>
+      <Table size="own" head="own" className="ww-breakdown-table" caption="With and without averages by stat" boxClassName="ww-breakdown">
+        <thead><tr><th scope="col">Stat</th><th scope="col"><Kind kind="with" /></th><th scope="col"><Kind kind="without" /></th><th scope="col">Change</th></tr></thead>
+        <tbody>
+          {s.columns.map(cat => (
+            <tr key={cat} data-active={s.sort === cat || undefined}>
+              <th scope="row">{cat}</th>
+              <td>{formatStat(cat, row.withVals[cat])}</td>
+              <td>{formatStat(cat, row.withoutVals[cat])}</td>
+              <td><Delta cat={cat} value={row.deltas[cat]} reverse={s.reverse} /></td>
+            </tr>
+          ))}
+          <tr><th scope="row">Z</th><td>{zText(row.zWith)}</td><td>{zText(row.zWithout)}</td><td><ZChange value={row.zDelta} /></td></tr>
+        </tbody>
+      </Table>
       <div className="ww-filter-row ww-detail-actions">
         <button type="button" className="ww-action" aria-expanded={logOpen} onClick={() => s.toggleLog(playerId)}>
           <Icon name="calendar" />Game-by-game log
@@ -184,46 +182,43 @@ function ComparisonTable({ s }: { s: WithWithoutState }) {
   return (
     <div className="ww-table-wrap">
       <p className="ww-table-hint ww-muted">Select a column to sort. Scroll sideways for more stats.</p>
-      <div className="ww-scroll ww-results-scroll" tabIndex={0} role="region" aria-label="Teammate comparison table">
-        <table className="ww-table ww-results-table">
-          <caption className="sr-only">Teammate comparisons with and without selected players</caption>
-          <thead>
-            <tr>
-              <SortHeader s={s} sort="name" tip="Sort by player name">Player</SortHeader>
-              <SortHeader s={s} sort="gpw" tip="Games the teammate played in the with group">GP with</SortHeader>
-              <SortHeader s={s} sort="gpwo" tip="Games the teammate played in the without group">GP w/o</SortHeader>
-              {Z_SORTS.map(sort => <SortHeader key={sort.key} s={s} sort={sort.key} tip={sort.tip}>{sort.label}</SortHeader>)}
-              {s.columns.map(cat => <SortHeader key={cat} s={s} sort={cat} tip={`Sort by ${cat}`}>{cat}</SortHeader>)}
-            </tr>
-          </thead>
-          <tbody>
-            {s.rows.map(row => {
-              const id = row.player.player_id
-              const panelId = `${tableId}-${id}`
-              const mine = s.myTeamId != null && row.player.owner?.team_id === s.myTeamId
-              return (
-                <Fragment key={id}>
-                  <tr data-mine={mine || undefined}>
-                    <th scope="row" data-active={s.sort === 'name' || undefined}>
-                      <Identity row={row} mine={mine} size={36} position={s.positionLabel(id)} />
-                      <RowActions s={s} row={row} panelId={panelId} table />
-                    </th>
-                    <td data-active={s.sort === 'gpw' || undefined}>{row.withGroup.games}</td>
-                    <td data-active={s.sort === 'gpwo' || undefined}>{row.withoutGroup.games}</td>
-                    <td data-active={s.sort === 'zw' || undefined}>{zText(row.zWith)}</td>
-                    <td data-active={s.sort === 'zwo' || undefined}>{zText(row.zWithout)}</td>
-                    <td data-active={s.sort === 'zd' || undefined}><ZChange value={row.zDelta} /></td>
-                    {s.columns.map(cat => <td key={cat} data-active={s.sort === cat || undefined}><StatValue s={s} row={row} cat={cat} /></td>)}
-                  </tr>
-                  {s.isOpen(id) && <tr><td className="ww-expanded-cell" colSpan={6 + s.columns.length}>
-                    <div className="ww-expanded-width"><ComparisonDetails s={s} row={row} id={panelId} /></div>
-                  </td></tr>}
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      <Table size="own" head="own" className="ww-table ww-results-table" caption="Teammate comparisons with and without selected players" box={{ role: 'region', 'aria-label': 'Teammate comparison table', tabIndex: 0 }} boxClassName="ww-scroll ww-results-scroll">
+        <thead>
+          <tr>
+            <SortHeader s={s} sort="name" tip="Sort by player name">Player</SortHeader>
+            <SortHeader s={s} sort="gpw" tip="Games the teammate played in the with group">GP with</SortHeader>
+            <SortHeader s={s} sort="gpwo" tip="Games the teammate played in the without group">GP w/o</SortHeader>
+            {Z_SORTS.map(sort => <SortHeader key={sort.key} s={s} sort={sort.key} tip={sort.tip}>{sort.label}</SortHeader>)}
+            {s.columns.map(cat => <SortHeader key={cat} s={s} sort={cat} tip={`Sort by ${cat}`}>{cat}</SortHeader>)}
+          </tr>
+        </thead>
+        <tbody>
+          {s.rows.map(row => {
+            const id = row.player.player_id
+            const panelId = `${tableId}-${id}`
+            const mine = s.myTeamId != null && row.player.owner?.team_id === s.myTeamId
+            return (
+              <Fragment key={id}>
+                <tr data-mine={mine || undefined}>
+                  <th scope="row" data-active={s.sort === 'name' || undefined}>
+                    <Identity row={row} mine={mine} size={36} position={s.positionLabel(id)} />
+                    <RowActions s={s} row={row} panelId={panelId} table />
+                  </th>
+                  <td data-active={s.sort === 'gpw' || undefined}>{row.withGroup.games}</td>
+                  <td data-active={s.sort === 'gpwo' || undefined}>{row.withoutGroup.games}</td>
+                  <td data-active={s.sort === 'zw' || undefined}>{zText(row.zWith)}</td>
+                  <td data-active={s.sort === 'zwo' || undefined}>{zText(row.zWithout)}</td>
+                  <td data-active={s.sort === 'zd' || undefined}><ZChange value={row.zDelta} /></td>
+                  {s.columns.map(cat => <td key={cat} data-active={s.sort === cat || undefined}><StatValue s={s} row={row} cat={cat} /></td>)}
+                </tr>
+                {s.isOpen(id) && <tr><td className="ww-expanded-cell" colSpan={6 + s.columns.length}>
+                  <div className="ww-expanded-width"><ComparisonDetails s={s} row={row} id={panelId} /></div>
+                </td></tr>}
+              </Fragment>
+            )
+          })}
+        </tbody>
+      </Table>
     </div>
   )
 }

@@ -120,11 +120,12 @@ test('Injuries: dark desktop report and notifications have consistent dividers',
   const rows = page.locator('tbody tr')
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   await expect(rows).toHaveCount(3)
-  await expect(rows.first()).toHaveCSS('border-bottom-width', '1px')
-  await expect(rows.nth(1)).toHaveCSS('border-bottom-width', '1px')
-  await expect(rows.last()).toHaveCSS('border-bottom-width', '0px')
-  const firstColor = await rows.first().evaluate(row => getComputedStyle(row).borderBottomColor)
-  await expect(rows.nth(1)).toHaveCSS('border-bottom-color', firstColor, { timeout: 1000 })
+  // The table draws each divider on the top edge of the row below it.
+  await expect(rows.first()).toHaveCSS('border-top-width', '0px')
+  await expect(rows.nth(1)).toHaveCSS('border-top-width', '1px')
+  await expect(rows.last()).toHaveCSS('border-top-width', '1px')
+  const firstColor = await rows.nth(1).evaluate(row => getComputedStyle(row).borderTopColor)
+  await expect(rows.last()).toHaveCSS('border-top-color', firstColor, { timeout: 1000 })
   await expect(page.locator('tbody')).not.toHaveCSS('background-color', firstColor)
 
   const notices = page.getByRole('list').filter({ hasText: 'Another Player' }).getByRole('listitem')

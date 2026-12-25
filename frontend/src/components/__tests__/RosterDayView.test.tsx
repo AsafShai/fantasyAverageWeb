@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router'
 import type { RosterDay } from '../../types/api'
 import type { InjuryBadgeInfo } from '../../types/injury'
 import { buildInjuryBadgeMap } from '../../utils/injuryBadges'
-import { RosterDayContent, RosterDayStepper } from '../RosterDayView'
+import { RosterDayContent } from '../RosterDayView'
+import { RosterDayStepper } from '../rosterDay/RosterDayControls'
 
 // Badges come from /injuries/badges; the hook already drops past days.
 const badges = vi.hoisted(() => ({ list: [] as InjuryBadgeInfo[] }))

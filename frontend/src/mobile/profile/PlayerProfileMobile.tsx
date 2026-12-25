@@ -149,11 +149,11 @@ export default function PlayerProfileMobile() {
 
       <details className="mr-card mr-pp-bio">
         <summary className="mr-h2">Bio</summary>
-        <dl className="mr-pp-tiles mr-c3">
+        <dl className="mr-tiles mr-c3">
           {bioTiles.map((t) => (
-            <div key={t.k} className="mr-pp-tile">
-              <dt className="mr-pp-tl">{t.k}</dt>
-              <dd className="mr-pp-tv mr-pp-sm">{t.v}</dd>
+            <div key={t.k} className="mr-tile">
+              <dt className="mr-tile-k">{t.k}</dt>
+              <dd className="mr-tile-v mr-pp-sm">{t.v}</dd>
             </div>
           ))}
         </dl>

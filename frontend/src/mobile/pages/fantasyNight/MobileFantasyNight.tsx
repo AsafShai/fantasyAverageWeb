@@ -3,7 +3,6 @@ import SlateDatePicker from '../../../components/boxScores/SlateDatePicker'
 import { teamFilterLabel, toggleHiddenTeam, type NightTeamRef } from '../../../components/fantasyNight/fantasyNight'
 import { BottomSheet, useSheetHistory, Checkbox } from '../../../ui'
 import '../../nba/nba.css'
-import './fantasyNight.css'
 
 interface MobileFantasyNightProps {
   date: string
@@ -43,7 +42,7 @@ function TeamSheet({ options, hidden, onChange, myTeamId }: { options: NightTeam
     <>
       <button
         type="button"
-        className={`mr-select mr-wide ${active ? 'mr-fn-sel-on' : ''}`.trim()}
+        className={`mr-select mr-wide ${active ? 'border-mr-primary! text-mr-primary!' : ''}`.trim()}
         aria-haspopup="dialog"
         aria-expanded={sheet.open}
         aria-label={`Fantasy teams: ${label}`}
@@ -57,7 +56,7 @@ function TeamSheet({ options, hidden, onChange, myTeamId }: { options: NightTeam
         onClose={sheet.hide}
         title="Fantasy teams"
         action={(
-          <span className="mr-fn-sheet-actions">
+          <span className="inline-flex gap-3.5">
             {active
               ? <button type="button" className="mr-link" onClick={() => onChange([])}>Select all</button>
               : <button type="button" className="mr-link" onClick={() => onChange(options.map(option => option.key))}>Clear</button>}
@@ -67,10 +66,10 @@ function TeamSheet({ options, hidden, onChange, myTeamId }: { options: NightTeam
       >
         <div role="group" aria-label="Fantasy teams">
           {options.map(option => (
-            <label key={option.key} className="mr-opt mr-fn-check">
-              <Checkbox checked={!hidden.includes(option.key)} onChange={() => onChange(toggleHiddenTeam(hidden, option.key))} />
-              <span className="mr-fn-check-name">{option.name}</span>
-              {myTeamId != null && option.teamId === myTeamId && <span className="mr-fn-mine">My Team</span>}
+            <label key={option.key} className="mr-opt flex! items-center gap-2.5">
+              <Checkbox className="size-4.5 shrink-0 accent-mr-primary" checked={!hidden.includes(option.key)} onChange={() => onChange(toggleHiddenTeam(hidden, option.key))} />
+              <span className="min-w-0 flex-1 truncate">{option.name}</span>
+              {myTeamId != null && option.teamId === myTeamId && <span className="shrink-0 text-xs/normal font-semibold text-mr-primary">My Team</span>}
             </label>
           ))}
         </div>
@@ -91,9 +90,9 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
     teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, weights, ledeWeights, body,
   } = props
   return (
-    <div className="mr-root mr-nba mr-fn" data-testid="mobile-fantasy-night">
+    <div className="mr-root mr-page" data-testid="mobile-fantasy-night">
       <div className="mr-nba-head">
-        <div className="mr-fn-titlerow">
+        <div className="flex items-center justify-between gap-2">
           <h1 className="mr-page-title mr-gradient-text">Fantasy Night</h1>
           {share}
         </div>

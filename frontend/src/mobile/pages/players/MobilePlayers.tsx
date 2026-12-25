@@ -1,25 +1,20 @@
 import { waiverClear } from '../../../utils/waiverClear'
 import { injuryBadgeFor, injuryBadgeTitle } from '../../../utils/injuryBadges'
-import type { InjuryBadgeInfo } from '../../../types/injury'
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import { useEffect, useState } from 'react'
 import type {
   ComparisonOperator,
-  CustomDateRange,
   Player,
   PlayerFilters,
-  PlayerMatchup,
   PlayerStatKey,
-  ScheduleResponse,
   StatFilter,
-  TimePeriod,
 } from '../../../types/api'
 import { CoverageNotice } from '../../../components/DateRangePicker'
 import { MatchupCell, MatchupExpandRow } from '../../../components/MatchupDisplay'
-import { WeekDayHeading, WeekOpponent, SCHEDULE_HORIZONS, type PlayerTableMode, type ScheduleHorizon } from '../../../components/PlayerWeekColumns'
+import { WeekDayHeading, WeekOpponent, SCHEDULE_HORIZONS, type ScheduleHorizon } from '../../../components/PlayerWeekColumns'
 import PlayerNameLink from '../../../components/PlayerNameLink'
 import { useMyTeam } from '../../../context/MyTeamContext'
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../../myTeam/display'
-import { easternToday, opponentsByTeamDate, weekGameCount, weekOpponent, weekScheduleDays } from '../../../utils/slateWindow'
+import { weekGameCount, weekOpponent } from '../../../utils/slateWindow'
 import { FF_PAST_SLATES } from '../../../config/featureFlags'
 import {
   ActiveFilterChips,
@@ -37,77 +32,14 @@ import {
   useSheetHistory,
   type ActiveFilter,
   type Column,
-  type SortState,
 } from '../../../ui'
+import { usePlayerRows } from '../../../hooks/usePlayerRows'
+import type { PlayersPage } from '../../../hooks/usePlayersPage'
+import { OPERATOR_OPTIONS, POSITIONS, STATUS_OPTIONS, STAT_OPTIONS, operatorLabel, playerTeamLabel, shownStat } from '../../../utils/playerList'
 import { PhonePlayerRowsSkeleton } from '../../PhoneSkeletons'
 import { ensureMobileFonts } from '../../fonts'
-import '../../mobile.css'
-import './players.css'
 
-const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const
-const STATUS_OPTIONS = [
-  { value: 'ONTEAM', label: 'On Team' },
-  { value: 'FREEAGENT', label: 'Free Agent' },
-  { value: 'WAIVERS', label: 'Waivers' },
-] as const
-
-const STAT_OPTIONS: { value: PlayerStatKey; label: string }[] = [
-  { value: 'minutes', label: 'Minutes' },
-  { value: 'pts', label: 'PTS' },
-  { value: 'reb', label: 'REB' },
-  { value: 'ast', label: 'AST' },
-  { value: 'stl', label: 'STL' },
-  { value: 'blk', label: 'BLK' },
-  { value: 'fg_percentage', label: 'FG%' },
-  { value: 'ft_percentage', label: 'FT%' },
-  { value: 'three_pm', label: '3PM' },
-]
-const OPERATOR_OPTIONS: { value: ComparisonOperator; label: string }[] = [
-  { value: 'eq', label: '=' },
-  { value: 'gt', label: '>' },
-  { value: 'gte', label: '>=' },
-  { value: 'lt', label: '<' },
-  { value: 'lte', label: '<=' },
-]
 const statLabel = (k: PlayerStatKey) => STAT_OPTIONS.find((o) => o.value === k)?.label ?? k.toUpperCase()
-const opLabel = (o: ComparisonOperator) => OPERATOR_OPTIONS.find((x) => x.value === o)?.label ?? o
-
-export interface MobilePlayersProps {
-  isLoading: boolean
-  error: unknown
-  players: Player[]
-  actualStart?: string | null
-  actualEnd?: string | null
-  filters: PlayerFilters
-  setFilters: Dispatch<SetStateAction<PlayerFilters>>
-  teams?: Array<{ team_id: number; team_name: string }>
-  teamMap: Map<number, string>
-  showAverages: boolean
-  setShowAverages: (v: boolean) => void
-  timePeriod: TimePeriod
-  setTimePeriod: (v: TimePeriod) => void
-  customRange: CustomDateRange | null
-  setCustomRange: (v: CustomDateRange | null) => void
-  integerMode: boolean
-  setIntegerMode: (v: boolean) => void
-  tableMode: PlayerTableMode
-  setTableMode: (v: PlayerTableMode) => void
-  scheduleHorizon: ScheduleHorizon
-  setScheduleHorizon: (v: ScheduleHorizon) => void
-  slateDate: string
-  setSlateDate: (v: string) => void
-  upcomingDates: string[]
-  pastDates: string[]
-  currentSlateDate: string | null | undefined
-  selectedSlateDate: string
-  slateUsable: boolean
-  playingOnSlateOnly: boolean
-  setPlayingOnSlateOnly: (v: boolean) => void
-  matchupMap: Map<string, PlayerMatchup>
-  /** Injury badges for the picked slate, by normalized name (useInjuryBadges). */
-  injuryBadges: Map<string, InjuryBadgeInfo>
-  schedule: ScheduleResponse | undefined
-}
 
 const isPct = (k: string) => k === 'fg_percentage' || k === 'ft_percentage'
 
@@ -118,55 +50,21 @@ const isPct = (k: string) => k === 'fg_percentage' || k === 'ft_percentage'
  * Stats/Schedule and Per Game/Totals, period chips, and the table with the
  * name pinned and the text columns (NBA, Pos, Team) after the stats.
  */
-export default function MobilePlayers(p: MobilePlayersProps) {
+export default function MobilePlayers(p: PlayersPage) {
   useEffect(() => ensureMobileFonts(), [])
   const sheet = useSheetHistory('filters')
   const { myTeamId, isMyTeam } = useMyTeam()
-  const [sort, setSort] = useState<SortState | null>(null)
-  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const { rows, sort, setSort, expanded, toggleExpanded, weekDays, opponents } = usePlayerRows(p)
   const [draft, setDraft] = useState<{ stat: PlayerStatKey | ''; operator: ComparisonOperator | ''; value: string }>({ stat: '', operator: '', value: '' })
 
   const { filters, setFilters, showAverages, tableMode } = p
   const showSchedule = tableMode === 'schedule'
-  const weekDays = useMemo(() => weekScheduleDays(easternToday(), p.scheduleHorizon), [p.scheduleHorizon])
-  const opponents = useMemo(() => (p.schedule ? opponentsByTeamDate(p.schedule) : new Map<string, string>()), [p.schedule])
-
-  const teamDisplay = (pl: Player) =>
-    pl.status === 'ONTEAM' && pl.team_id !== 0
-      ? p.teamMap.get(pl.team_id) || 'Unknown Team'
-      : pl.status === 'FREEAGENT'
-        ? 'Free Agent'
-        : pl.status === 'WAIVERS'
-          ? 'Waivers'
-          : 'Unknown'
-
-  const perGame = (pl: Player, k: PlayerStatKey) =>
-    showAverages && k !== 'gp' && !isPct(k) ? (pl.stats.gp > 0 ? pl.stats[k] / pl.stats.gp : 0) : pl.stats[k]
 
   const fmt = (pl: Player, k: PlayerStatKey) => {
-    const v = pl.stats[k]
+    const v = shownStat(pl, k, showAverages)
     if (isPct(k)) return v.toFixed(3).replace(/^0(?=\.)/, '')
-    if (showAverages) return pl.stats.gp > 0 ? (v / pl.stats.gp).toFixed(1) : '0.0'
-    return v.toFixed(0)
+    return v.toFixed(showAverages ? 1 : 0)
   }
-
-  const rows = useMemo(() => {
-    if (!sort) return p.players
-    const val = (pl: Player): string | number => {
-      if (sort.key === 'player_name') return pl.player_name
-      if (sort.key === 'pro_team') return pl.pro_team
-      if (sort.key === 'team_id') return teamDisplay(pl)
-      if (sort.key === 'week_games') return weekGameCount(opponents, pl.pro_team, weekDays)
-      if (sort.key in pl.stats) return perGame(pl, sort.key as PlayerStatKey)
-      return 0
-    }
-    return [...p.players].sort((a, b) => {
-      const av = val(a)
-      const bv = val(b)
-      return sort.dir === 'asc' ? (av > bv ? 1 : -1) : av < bv ? 1 : -1
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.players, sort, showAverages, opponents, weekDays, p.teamMap])
 
   // ── filters ──
   const set = (patch: Partial<PlayerFilters>) => setFilters((f) => ({ ...f, ...patch }))
@@ -187,7 +85,7 @@ export default function MobilePlayers(p: MobilePlayersProps) {
   ;(filters.stat_filters ?? []).forEach((f, i) =>
     active.push({
       key: `sf${i}`,
-      label: `${statLabel(f.stat)} ${opLabel(f.operator)} ${f.value}`,
+      label: `${statLabel(f.stat)} ${operatorLabel(f.operator)} ${f.value}`,
       onRemove: () => set({ stat_filters: (filters.stat_filters ?? []).filter((_, j) => j !== i) }),
     }),
   )
@@ -211,14 +109,6 @@ export default function MobilePlayers(p: MobilePlayersProps) {
   }
 
   // ── table ──
-  const toggleExpand = (name: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(name)) next.delete(name)
-      else next.add(name)
-      return next
-    })
-
   const nameCol: Column<Player> = {
     key: 'player_name',
     header: 'NAME',
@@ -226,16 +116,16 @@ export default function MobilePlayers(p: MobilePlayersProps) {
     pinned: true,
     sortable: true,
     firstDir: 'asc',
-    className: 'mr-pl-name',
+    className: 'max-w-[150px]! font-semibold!',
     cell: (pl) => {
       const injury = injuryBadgeFor(p.injuryBadges, pl.player_name)
       const status = injury?.status
       const clear = pl.status === 'WAIVERS' ? waiverClear(pl.waiver_clears_at) : null
       return (
         <>
-          <PlayerNameLink name={pl.player_name} playerId={pl.player_id} className="mr-pl-link" />
+          <PlayerNameLink name={pl.player_name} playerId={pl.player_id} className="block truncate text-mr-text no-underline" />
           {(status || clear) && (
-            <span className="mr-pl-status">
+            <span className="mt-0.5 flex flex-wrap gap-1 leading-none [&>.mr-pill]:text-3xs/[1.4]!">
               {injury && <StatusPill status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />}
               {clear && (
                 <span className={`mr-pill ${clear.soon ? 'mr-pill-quest' : 'mr-pill-bench'}`} title={clear.full}>
@@ -253,12 +143,12 @@ export default function MobilePlayers(p: MobilePlayersProps) {
     key,
     header: showAverages ? avg : tot,
     sortable: true,
-    cell: (pl) => (noData(pl) ? <span className="mr-pl-nodata" title="Not available for a custom range — try Last 7/15/30/Season">—</span> : fmt(pl, key)),
+    cell: (pl) => (noData(pl) ? <span className="text-mr-faint italic" title="Not available for a custom range — try Last 7/15/30/Season">—</span> : fmt(pl, key)),
   })
   const textCols: Column<Player>[] = [
     { key: 'pro_team', header: 'NBA', headerLabel: 'NBA Team', align: 'left', sortable: true, firstDir: 'asc', cell: (pl) => pl.pro_team },
     { key: 'pos', header: 'POS', headerLabel: 'Position', align: 'left', cell: (pl) => pl.positions.join(', ') },
-    { key: 'team_id', header: 'TEAM', headerLabel: 'Fantasy team', align: 'left', sortable: true, firstDir: 'asc', cell: teamDisplay },
+    { key: 'team_id', header: 'TEAM', headerLabel: 'Fantasy team', align: 'left', sortable: true, firstDir: 'asc', cell: (pl) => playerTeamLabel(pl, p.teamMap) },
   ]
 
   const columns: Column<Player>[] = showSchedule
@@ -269,7 +159,7 @@ export default function MobilePlayers(p: MobilePlayersProps) {
           header: <WeekDayHeading day={day} />,
           headerLabel: `${day.weekday} ${day.label}`,
           align: 'center',
-          className: day.date === p.selectedSlateDate ? 'mr-pl-sel' : undefined,
+          className: day.date === p.selectedSlateDate ? 'bg-mr-row-me!' : undefined,
           cell: (pl) => <WeekOpponent opponent={weekOpponent(opponents, pl.pro_team, day.date)} />,
         })),
         { key: 'week_games', header: 'Games', align: 'center', sortable: true, cell: (pl) => <b>{weekGameCount(opponents, pl.pro_team, weekDays)}</b> },
@@ -279,7 +169,7 @@ export default function MobilePlayers(p: MobilePlayersProps) {
         nameCol,
         {
           ...stat('minutes', 'MPG', 'MIN'),
-          cell: (pl) => (noData(pl) ? <span className="mr-pl-nodata" title="Not available for a custom range — try Last 7/15/30/Season">No data for this range</span> : fmt(pl, 'minutes')),
+          cell: (pl) => (noData(pl) ? <span className="text-mr-faint italic" title="Not available for a custom range — try Last 7/15/30/Season">No data for this range</span> : fmt(pl, 'minutes')),
         },
         stat('fg_percentage', 'FG%', 'FG%'),
         stat('ft_percentage', 'FT%', 'FT%'),
@@ -299,7 +189,7 @@ export default function MobilePlayers(p: MobilePlayersProps) {
             <MatchupCell
               matchup={p.matchupMap.get(pl.player_name)}
               isExpanded={expanded.has(pl.player_name)}
-              onToggle={() => toggleExpand(pl.player_name)}
+              onToggle={() => toggleExpanded(pl.player_name)}
               playerStats={pl.stats}
             />
           ),
@@ -310,7 +200,7 @@ export default function MobilePlayers(p: MobilePlayersProps) {
   const maxHeight = typeof window !== 'undefined' ? Math.max(360, window.innerHeight - 140) : undefined
 
   return (
-    <div className="mr-root mr-page mr-players">
+    <div className="mr-root mr-page">
       <h1 className="mr-h1">Players</h1>
 
       <FilterSearchRow
@@ -368,19 +258,19 @@ export default function MobilePlayers(p: MobilePlayersProps) {
         <PhonePlayerRowsSkeleton />
       ) : p.error ? (
         <PhoneCard>
-          <p className="mr-pl-error" role="alert">Error loading players</p>
+          <p className="text-sm/normal text-mr-down" role="alert">Error loading players</p>
         </PhoneCard>
       ) : (
         <DataTable
           caption="Players"
-          className="mq-scroll-container mr-pl-table"
+          className="mq-scroll-container"
           columns={columns}
           rows={rows}
           rowKey={(pl) => String(pl.player_id ?? pl.player_name)}
           sort={sort}
           onSortChange={setSort}
           maxHeight={maxHeight}
-          empty={<span className="mr-pl-empty">No players match these filters</span>}
+          empty={<span className="mr-empty-stay">No players match these filters</span>}
           renderAfterRow={(pl) => {
             const m = p.matchupMap.get(pl.player_name)
             return !showSchedule && m && expanded.has(pl.player_name) ? (
@@ -420,7 +310,7 @@ export default function MobilePlayers(p: MobilePlayersProps) {
         </FilterGroup>
 
         <FilterGroup label="Stat filter">
-          <div className="mr-pl-statrow">
+          <div className="flex min-w-0 gap-1.5 [&>:first-child]:flex-1">
             <select className="mr-field" aria-label="Filter by stat" value={draft.stat} onChange={(e) => setDraft((d) => ({ ...d, stat: e.target.value as PlayerStatKey | '' }))}>
               <option value="">Filter by stat</option>
               {STAT_OPTIONS.map((o) => (
@@ -430,7 +320,7 @@ export default function MobilePlayers(p: MobilePlayersProps) {
               ))}
             </select>
             <select
-              className="mr-field mr-pl-op"
+              className="mr-field w-[118px] flex-none"
               aria-label="Operator"
               value={draft.operator}
               onChange={(e) => setDraft((d) => ({ ...d, operator: e.target.value as ComparisonOperator | '' }))}
@@ -443,7 +333,7 @@ export default function MobilePlayers(p: MobilePlayersProps) {
               ))}
             </select>
             <input
-              className="mr-field mr-pl-val"
+              className="mr-field w-[76px] flex-none"
               type="number"
               inputMode="decimal"
               step="0.1"
@@ -463,10 +353,10 @@ export default function MobilePlayers(p: MobilePlayersProps) {
                   key={`${f.stat}-${f.operator}-${f.value}-${i}`}
                   selected
                   removable
-                  aria-label={`Remove filter ${statLabel(f.stat)} ${opLabel(f.operator)} ${f.value}`}
+                  aria-label={`Remove filter ${statLabel(f.stat)} ${operatorLabel(f.operator)} ${f.value}`}
                   onClick={() => set({ stat_filters: (filters.stat_filters ?? []).filter((_, j) => j !== i) })}
                 >
-                  {statLabel(f.stat)} {opLabel(f.operator)} {f.value}
+                  {statLabel(f.stat)} {operatorLabel(f.operator)} {f.value}
                 </Chip>
               ))}
             </ChipRow>

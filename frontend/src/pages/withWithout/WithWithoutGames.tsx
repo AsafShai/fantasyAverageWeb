@@ -4,6 +4,7 @@ import { formatStat, gameLogLabel, type TeammateRow } from '../../utils/withWith
 import { matchupText, shortDate } from './format'
 import { BoxScoreLink, Icon, Kind, Portrait, TeamMark } from './primitives'
 import type { WithWithoutState } from './useWithWithout'
+import { Table } from '../../ui'
 
 const attendance = (entry: WithWithoutEntry) => entry == null ? 'Off team' : entry === 0 ? 'Sat' : 'Played'
 
@@ -111,39 +112,36 @@ export function PlayerGameLog({ s, row }: { s: WithWithoutState; row: TeammateRo
             onClick={() => s.setLogFilter(id, tab.key)}>{tab.label} · {tab.count}</button>
         ))}
       </div>
-      <div className="ww-scroll ww-log-scroll" tabIndex={0} role="region" aria-label={`${row.player.name} game log`}>
-        <table className="ww-table ww-log-table">
-          <caption className="sr-only">{row.player.name} game-by-game stats</caption>
-          <thead>
-            <tr>
-              <th scope="col">Game</th>
-              {s.columns.map(cat => <th scope="col" key={cat}>{gameLogLabel(cat)}</th>)}
+      <Table size="own" head="own" className="ww-table ww-log-table" caption={<>{row.player.name} game-by-game stats</>} box={{ role: 'region', 'aria-label': `${row.player.name} game log`, tabIndex: 0 }} boxClassName="ww-scroll ww-log-scroll">
+        <thead>
+          <tr>
+            <th scope="col">Game</th>
+            {s.columns.map(cat => <th scope="col" key={cat}>{gameLogLabel(cat)}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {log.games.map(g => (
+            <tr key={g.game.game_id}>
+              <th scope="row">
+                <div className="ww-log-game">
+                  <strong>{shortDate(g.game.date)} {matchupText(g.game)}</strong>
+                  <span className="ww-log-meta"><GameResult game={g.game} />{g.dnp ? <Kind kind="unused">DNP</Kind> : <Kind kind={g.kind} />}</span>
+                  <BoxScoreLink game={g.game} />
+                </div>
+              </th>
+              {g.cells.map((value, i) => <td key={s.columns[i]} className="ww-num">{value}</td>)}
             </tr>
-          </thead>
-          <tbody>
-            {log.games.map(g => (
-              <tr key={g.game.game_id}>
-                <th scope="row">
-                  <div className="ww-log-game">
-                    <strong>{shortDate(g.game.date)} {matchupText(g.game)}</strong>
-                    <span className="ww-log-meta"><GameResult game={g.game} />{g.dnp ? <Kind kind="unused">DNP</Kind> : <Kind kind={g.kind} />}</span>
-                    <BoxScoreLink game={g.game} />
-                  </div>
-                </th>
-                {g.cells.map((value, i) => <td key={s.columns[i]} className="ww-num">{value}</td>)}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            {([['with', row.withVals], ['without', row.withoutVals]] as const).map(([key, values]) => (
-              <tr key={key}>
-                <th scope="row"><Kind kind={key}>Avg {key}</Kind></th>
-                {s.columns.map(cat => <td className="ww-num" key={cat}>{formatStat(cat, values[cat])}</td>)}
-              </tr>
-            ))}
-          </tfoot>
-        </table>
-      </div>
+          ))}
+        </tbody>
+        <tfoot>
+          {([['with', row.withVals], ['without', row.withoutVals]] as const).map(([key, values]) => (
+            <tr key={key}>
+              <th scope="row"><Kind kind={key}>Avg {key}</Kind></th>
+              {s.columns.map(cat => <td className="ww-num" key={cat}>{formatStat(cat, values[cat])}</td>)}
+            </tr>
+          ))}
+        </tfoot>
+      </Table>
     </div>
   )
 }
