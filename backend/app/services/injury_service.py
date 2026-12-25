@@ -49,6 +49,12 @@ _pending_db_writes: dict[str, InjuryRecord | tuple[str, str]] = {}
 # When the oldest queued change was first seen by a poll (monotonic); None while
 # nothing is queued.
 _oldest_change_at: float | None = None
+# On a deploy the new process reads the table before the old one stops and
+# writes its queue. These players' stamps were not in the table at startup, so
+# they were given the startup time; recheck_startup_stamps looks once more when
+# the old process is gone, while the database is still awake from the startup.
+STAMP_RECHECK_DELAY_S = 90.0
+_startup_stamped: set[str] = set()
 
 
 class _StatusChange(InjuryRecord):
@@ -947,15 +953,23 @@ async def flush_pending_db_writes() -> int:
     _pending_db_writes.clear()
     db_service = get_db_service()
     failed = 0
+    waiting = dict(batch)
     for key, change in batch.items():
         try:
             if isinstance(change, InjuryRecord):
                 ok = await db_service.upsert_injury_status(change, restamp=isinstance(change, _StatusChange))
             else:
                 ok = await db_service.delete_injury_status(*change)
+        except asyncio.CancelledError:
+            # A shutdown stopped the poll mid-flush: the shutdown's own flush
+            # writes the rest (this one again, which changes nothing).
+            for k, unwritten in waiting.items():
+                _pending_db_writes.setdefault(k, unwritten)
+            raise
         except Exception as e:
             ok = False
             logger.warning(f"Injury DB write failed for {key}: {type(e).__name__}: {e}")
+        del waiting[key]
         if ok is False:
             failed += 1
             _pending_db_writes.setdefault(key, change)
@@ -1033,6 +1047,41 @@ def _reconcile_table_with_report(
     return queued
 
 
+def _stored_stamps(db_rows: list[dict]) -> dict[tuple[str, str | None], str]:
+    """("team|player", status) -> when the table says that status began."""
+    stamps: dict[tuple[str, str | None], str] = {}
+    for row in db_rows:
+        ts = row.get("last_updated")
+        if ts is not None:
+            if isinstance(ts, datetime):
+                ts = ts.astimezone(timezone.utc).isoformat(timespec="seconds")
+            stamps[f"{row['team']}|{row['player']}", row.get("status")] = str(ts)
+    return stamps
+
+
+async def recheck_startup_stamps() -> None:
+    """Take over the stamps the previous process wrote while it shut down (see
+    _startup_stamped). A status this process has since seen change keeps its own."""
+    await asyncio.sleep(STAMP_RECHECK_DELAY_S)
+    if not _startup_stamped:
+        return
+    stamps = _stored_stamps(await get_db_service().load_all_injury_statuses())
+    taken = 0
+    for key in _startup_stamped:
+        record = injury_store.get(key)
+        stamp = stamps.get((key, record.status)) if record else None
+        queued = _pending_db_writes.get(key)
+        if stamp is None or stamp >= record.last_update or isinstance(queued, _StatusChange):
+            continue
+        injury_store[key] = record.model_copy(update={"last_update": stamp})
+        if isinstance(queued, InjuryRecord):
+            _pending_db_writes[key] = queued.model_copy(update={"last_update": stamp})
+        taken += 1
+    _startup_stamped.clear()
+    if taken:
+        logger.info(f"Injury stamps: {taken} taken over from the previous process")
+
+
 async def initialize() -> None:
     """Fetch and store the latest injury report on startup (no notifications).
 
@@ -1056,20 +1105,16 @@ async def initialize() -> None:
     db_rows = await db_service.load_all_injury_statuses()
     if db_rows:
         _load_table_rows(db_rows)
-    db_timestamps: dict[tuple[str, str | None], str] = {}
-    for row in db_rows:
-        key = f"{row['team']}|{row['player']}"
-        ts = row.get("last_updated")
-        if ts is not None:
-            if isinstance(ts, datetime):
-                ts = ts.astimezone(timezone.utc).isoformat(timespec="seconds")
-            db_timestamps[key, row.get("status")] = str(ts)
+    db_timestamps = _stored_stamps(db_rows)
 
     now_il = get_utc_now_str()
     report = await asyncio.to_thread(_parse_and_trim, pdf_bytes)
     records = report.records
+    _startup_stamped.clear()
     for record in records:
         key = f"{record.team}|{record.player}"
+        if (key, record.status) not in db_timestamps:
+            _startup_stamped.add(key)
         last_update = db_timestamps.get((key, record.status), now_il)
         injury_store[key] = record.model_copy(update={"last_update": last_update})
 

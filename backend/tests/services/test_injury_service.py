@@ -1,4 +1,5 @@
 import json
+import asyncio
 import logging
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -928,3 +929,71 @@ class TestReportsByDate:
         monkeypatch.setattr(inj, "today_et", lambda: date(2026, 12, 11))
         inj._store_report_dates(inj.InjuryReport([]), None)
         assert inj.date_report(date(2026, 12, 10)) is None
+
+
+class TestDeploy:
+    """A deploy starts the new process before the old one stops and flushes."""
+
+    @pytest.mark.asyncio
+    async def test_shutdown_during_a_flush_loses_nothing(self, monkeypatch):
+        from unittest.mock import MagicMock
+
+        written, started = [], asyncio.Event()
+
+        async def write(record, **_):
+            if record.player == "B" and not started.is_set():
+                started.set()
+                await asyncio.Event().wait()   # the poll is cancelled here
+            written.append(record.player)
+            return True
+
+        monkeypatch.setattr(inj, "get_db_service", lambda: MagicMock(upsert_injury_status=write))
+        for player in "ABC":
+            inj._queue_upsert(_rec(player=player))
+        poll = asyncio.create_task(inj.flush_pending_db_writes())
+        await started.wait()
+        poll.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await poll
+        assert sorted(inj._pending_db_writes) == ["LAL|B", "LAL|C"]
+
+        await inj.flush_pending_db_writes()   # what the shutdown runs next
+        assert written == ["A", "B", "C"] and not inj._pending_db_writes
+
+    async def _start(self, monkeypatch, rows_after_old_process):
+        from unittest.mock import AsyncMock, MagicMock
+
+        db = MagicMock(rename_injury_team=AsyncMock(),
+                       load_all_injury_statuses=AsyncMock(side_effect=[[], rows_after_old_process]))
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        monkeypatch.setattr(inj, "injury_store", {})
+        monkeypatch.setattr(inj, "STAMP_RECHECK_DELAY_S", 0)
+        monkeypatch.setattr(inj, "fetch_pdf_bytes", AsyncMock(return_value=b"pdf"))
+        monkeypatch.setattr(inj, "parse_injury_report", lambda _: inj.InjuryReport([_rec(player="A", status="Out")]))
+        await inj.initialize()
+        return db
+
+    @pytest.mark.asyncio
+    async def test_takes_over_the_stamp_the_old_process_wrote(self, monkeypatch):
+        old = "2026-01-01T10:00:00+00:00"
+        await self._start(monkeypatch, [{"team": "LAL", "player": "A", "status": "Out", "last_updated": old}])
+        assert inj.injury_store["LAL|A"].last_update != old
+        await inj.recheck_startup_stamps()
+        assert inj.injury_store["LAL|A"].last_update == old
+        assert inj._pending_db_writes["LAL|A"].last_update == old
+
+    @pytest.mark.asyncio
+    async def test_a_status_changed_since_startup_keeps_its_own_stamp(self, monkeypatch):
+        await self._start(monkeypatch, [
+            {"team": "LAL", "player": "A", "status": "Out", "last_updated": "2026-01-01T10:00:00+00:00"}])
+        inj.injury_store["LAL|A"] = changed = _rec(player="A", status="Doubtful")
+        inj._queue_upsert(changed, seen_changing=True)
+        await inj.recheck_startup_stamps()
+        assert inj.injury_store["LAL|A"] is changed
+
+    @pytest.mark.asyncio
+    async def test_no_second_read_when_every_stamp_was_stored(self, monkeypatch):
+        db = await self._start(monkeypatch, [])
+        inj._startup_stamped.clear()
+        await inj.recheck_startup_stamps()
+        assert db.load_all_injury_statuses.await_count == 1
