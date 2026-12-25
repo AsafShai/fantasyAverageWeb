@@ -5,6 +5,7 @@ import type { NightSurprises, PeriodSurprises, SurpriseRow } from '../../types/a
 import BoomOrBust from '../BoomOrBust'
 
 const row = (over: Partial<SurpriseRow>): SurpriseRow => ({
+  fantasy_team_id: null, fantasy_team_name: null,
   game_date: '2024-01-05',
   player_id: 1,
   player_name: 'Player',

@@ -10,6 +10,7 @@ import FaReportView from '../../../components/draft/FaReportView'
 vi.mock('../../flag', () => ({ useMobileRedesign: () => true }))
 
 const pick = (p: Partial<ScoredPick> & Pick<ScoredPick, 'pick' | 'round' | 'team_id' | 'team_name' | 'player_name'>): ScoredPick => ({
+  player_id: null,
   gp: 12, mpg: 31.2, totalZ: 4.1, valueRank: 3, diff: 0, badge: 'Fair', ...p,
 })
 

@@ -22,35 +22,39 @@ function player(id: number, name: string, pts: number): Player {
   }
 }
 
-function detail(rank: number, points: number, ptsPoints: number, players?: Player[]): TeamDetail {
+function detail(rank: number, points: number, ptsPoints: number, players: Player[] = []): TeamDetail {
   return {
-    team: { team_id: 3, team_name: 'Brick City Ballers' },
+    team: { abbrev: null, team_id: 3, team_name: 'Brick City Ballers' },
     espn_url: '',
     players,
     ranking_stats: {
+      category_ranks: null, stats: null,
       rank, total_points: points, gp: 100,
-      team: { team_id: 3, team_name: 'Brick City Ballers' },
+      team: { abbrev: null, team_id: 3, team_name: 'Brick City Ballers' },
       fg_percentage: 0.5, ft_percentage: 0.8, three_pm: 10, ast: 20, reb: 40, stl: 8, blk: 5, pts: 100,
     },
     raw_averages: {
+      stats: null,
       gp: 312, fg_percentage: 0.48, ft_percentage: 0.8, three_pm: 1, ast: 2, reb: 4, stl: 1, blk: 1, pts: 10,
-      team: { team_id: 3, team_name: 'Brick City Ballers' },
+      team: { abbrev: null, team_id: 3, team_name: 'Brick City Ballers' },
     },
     category_ranks: { PTS: ptsPoints, TO: 2 },
     slot_usage: { PG: { games_used: 40, cap: 82, remaining: 42 } },
     shot_chart: {
-      team: { team_id: 3, team_name: 'Brick City Ballers' },
+      team: { abbrev: null, team_id: 3, team_name: 'Brick City Ballers' },
       fgm: 0, fga: 0, fg_percentage: 0, ftm: 0, fta: 0, ft_percentage: 0, gp: 0,
     },
     data_date: '2026-12-03',
+    actual_start: null,
+    actual_end: null,
   }
 }
 
 const series: TeamTimeSeriesPoint[] = [
-  { date: '2026-11-01', team_id: 3, team_name: 'Brick City Ballers', rk_total: 70, rk_pts: 8 },
-  { date: '2026-11-01', team_id: 4, team_name: 'Other', rk_total: 60, rk_pts: 4 },
-  { date: '2026-12-01', team_id: 3, team_name: 'Brick City Ballers', rk_total: 80, rk_pts: 10 },
-  { date: '2026-12-01', team_id: 4, team_name: 'Other', rk_total: 90, rk_pts: 6 },
+  { rk_fg_pct: null, rk_ft_pct: null, rk_three_pm: null, rk_reb: null, rk_ast: null, rk_stl: null, rk_blk: null, ranks: null, gp: null, fg_pct: null, ft_pct: null, three_pm: null, reb: null, ast: null, stl: null, blk: null, pts: null, values: null, date: '2026-11-01', team_id: 3, team_name: 'Brick City Ballers', rk_total: 70, rk_pts: 8 },
+  { rk_fg_pct: null, rk_ft_pct: null, rk_three_pm: null, rk_reb: null, rk_ast: null, rk_stl: null, rk_blk: null, ranks: null, gp: null, fg_pct: null, ft_pct: null, three_pm: null, reb: null, ast: null, stl: null, blk: null, pts: null, values: null, date: '2026-11-01', team_id: 4, team_name: 'Other', rk_total: 60, rk_pts: 4 },
+  { rk_fg_pct: null, rk_ft_pct: null, rk_three_pm: null, rk_reb: null, rk_ast: null, rk_stl: null, rk_blk: null, ranks: null, gp: null, fg_pct: null, ft_pct: null, three_pm: null, reb: null, ast: null, stl: null, blk: null, pts: null, values: null, date: '2026-12-01', team_id: 3, team_name: 'Brick City Ballers', rk_total: 80, rk_pts: 10 },
+  { rk_fg_pct: null, rk_ft_pct: null, rk_three_pm: null, rk_reb: null, rk_ast: null, rk_stl: null, rk_blk: null, ranks: null, gp: null, fg_pct: null, ft_pct: null, three_pm: null, reb: null, ast: null, stl: null, blk: null, pts: null, values: null, date: '2026-12-01', team_id: 4, team_name: 'Other', rk_total: 90, rk_pts: 6 },
 ]
 
 function dossier() {
@@ -75,7 +79,7 @@ describe('roster origin', () => {
     { id: '2', kind: 'add' as const, at: '2026-11-20', team_id: 3, other_team_id: null, trade_id: null, added: [{ player_id: 3, name: 'Mid' }], dropped: [] },
     { id: '3', kind: 'add' as const, at: '2026-10-01', team_id: 3, other_team_id: null, trade_id: null, added: [{ player_id: 1, name: 'Star' }], dropped: [] },
   ]
-  const picks = [{ pick: 1, round: 1, team_id: 3, team_name: 'Brick', player_name: 'Star' }]
+  const picks = [{ pick: 1, round: 1, team_id: 3, team_name: 'Brick', player_name: 'Star', player_id: null }]
 
   it('uses the latest arrival, and a draft only when nothing came after it', () => {
     expect(rosterOrigin(1, 'Star', 3, moves, picks)).toBe('pickup')
@@ -165,6 +169,7 @@ describe('team dossier roster', () => {
 describe('team value trends', () => {
   // Season totals so far on each day: [day, team, games, PTS, FGM, FGA].
   const day = (date: string, team: number, gp: number, pts: number, fgm: number, fga: number): TeamTimeSeriesPoint => ({
+    rk_fg_pct: null, rk_ft_pct: null, rk_three_pm: null, rk_reb: null, rk_ast: null, rk_stl: null, rk_blk: null, rk_pts: null, rk_total: null, ranks: null, fg_pct: null, ft_pct: null, three_pm: null, reb: null, ast: null, stl: null, blk: null, pts: null,
     date, team_id: team, team_name: `T${team}`, gp, values: { PTS: pts, FGM: fgm, FGA: fga },
   })
   const totals: TeamTimeSeriesPoint[] = [

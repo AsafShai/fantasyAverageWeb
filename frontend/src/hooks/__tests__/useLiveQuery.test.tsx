@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from '../useLiveQuery'
 import type { LiveBlock } from '../../utils/live'
 
-const live: LiveBlock = { active: true, period: 24, as_of: null, games_total: 4, games_live: 2, games_final: 0, official_updated_at: null }
+const live: LiveBlock = { slate_date: null, active: true, period: 24, as_of: null, games_total: 4, games_live: 2, games_final: 0, official_updated_at: null }
 
 describe('useLiveQuery', () => {
   it('starts without polling, then polls at 60 s skipping unfocused tabs once the data says games are live', () => {

@@ -205,7 +205,7 @@ export function buildScoredPicks(
   })
 
   return picks.map(draftPick => {
-    const pick = { ...draftPick, player_id: draftPick.player_id ?? idsByName.get(draftPick.player_name) }
+    const pick = { ...draftPick, player_id: draftPick.player_id ?? idsByName.get(draftPick.player_name) ?? null }
     const player = playerByName.get(pick.player_name)
     if (!player) return dnpPick(pick, null)
     // Under 10 GP still sits in the rank pool above, so everyone else's number
@@ -396,7 +396,7 @@ export function buildDraftBoard(picks: ScoredPick[]) {
 // Only color once two months of the season have elapsed.
 export const HEAT_MIN_SEASON_MONTHS = 2
 
-export function isHeatReady(seasonStart: string | undefined, now: Date = new Date()): boolean {
+export function isHeatReady(seasonStart: string | null | undefined, now: Date = new Date()): boolean {
   if (!seasonStart) return false
   const ready = new Date(`${seasonStart}T00:00:00`)
   if (isNaN(ready.getTime())) return false

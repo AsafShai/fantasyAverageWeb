@@ -9,7 +9,7 @@ export const isPercentageCategory = (category: string) => PERCENTAGE_CATEGORIES.
 
 /** "2026-10-19" → "Oct 19, 2026"; anything else (or nothing) passes through
  * so a backend-formatted date still shows as-is. */
-export function formatAsOf(date?: string, now: Date = new Date()): string {
+export function formatAsOf(date?: string | null, now: Date = new Date()): string {
   const toLabel = (d: Date) =>
     d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   if (!date) return toLabel(now);

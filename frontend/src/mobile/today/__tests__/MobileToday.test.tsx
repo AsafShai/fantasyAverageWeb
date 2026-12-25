@@ -62,7 +62,7 @@ const hub: TodayHub = {
     { team_id: 3, team_name: "Amihai's Awesome", games_tonight: 11, available_tonight: 4, probable: 1, questionable: 2, doubtful: 1, out: 3 },
     { team_id: 1, team_name: '50 Shades of Shai', games_tonight: 7, available_tonight: 6, probable: 0, questionable: 1, doubtful: 0, out: 0 },
   ],
-  last_nightly: { game_date: '2026-09-17', rows: 240 },
+  last_nightly: { status: '', game_date: '2026-09-17', rows: 240 },
 }
 
 const latest: LatestMoves = {

@@ -97,7 +97,7 @@ export function useStandingsRace() {
       : v.toLocaleString(undefined, { maximumFractionDigits: 1 })
 
   const gpByDateTeam = useMemo(() => {
-    const m = new Map<string, number | undefined>()
+    const m = new Map<string, number | null>()
     data?.data.forEach(p => m.set(`${p.date}|${p.team_id}`, p.gp))
     livePoints.forEach(p => m.set(`${p.date}|${p.team_id}`, p.gp))
     return m

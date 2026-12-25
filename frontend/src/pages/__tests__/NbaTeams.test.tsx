@@ -19,22 +19,22 @@ const depthChart: TeamDepthChart = {
       abbreviation: 'PG',
       display_name: 'Point Guard',
       players: [
-        { id: '1', display_name: 'Healthy', short_name: 'H' },
+        { injury: null, id: '1', display_name: 'Healthy', short_name: 'H' },
         {
           id: '2',
           display_name: 'Hurt',
           short_name: 'Hu',
-          injury: { status: 'Out' },
+          injury: { source: 'report', status: 'Out' },
         },
-        { id: '3', display_name: 'Dup', short_name: 'D' },
+        { injury: null, id: '3', display_name: 'Dup', short_name: 'D' },
       ],
     },
     {
       abbreviation: 'SG',
       display_name: 'Shooting Guard',
       players: [
-        { id: '3', display_name: 'Dup', short_name: 'D' },
-        { id: '4', display_name: 'Two', short_name: 'T' },
+        { injury: null, id: '3', display_name: 'Dup', short_name: 'D' },
+        { injury: null, id: '4', display_name: 'Two', short_name: 'T' },
       ],
     },
   ],

@@ -45,3 +45,8 @@ class InjuryBadge(BaseModel):
 class InjuryBadgesResponse(BaseModel):
     date: str
     badges: list[InjuryBadge]
+
+
+class InjuryStatus(BaseModel):
+    last_report_time: str | None
+    version: str

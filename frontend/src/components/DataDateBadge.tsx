@@ -1,5 +1,5 @@
 interface DataDateBadgeProps {
-  dataDate?: string
+  dataDate?: string | null
 }
 
 const DataDateBadge = ({ dataDate }: DataDateBadgeProps) => {

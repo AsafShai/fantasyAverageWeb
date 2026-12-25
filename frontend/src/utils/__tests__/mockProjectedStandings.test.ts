@@ -30,6 +30,7 @@ const stats = (overrides: Partial<LastYearStats> = {}): LastYearStats => ({
 const EMPTY_SITE = { adp: null, rank: null, ranking: null }
 
 const player = (id: string, line?: LastYearStats | null, projection?: LastYearStats | null): AdpPlayer => ({
+  fringe: false,
   id,
   espn_id: Number(id) || null,
   name: id,

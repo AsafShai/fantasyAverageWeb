@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
+import type { MayOmit } from '../../types/api'
 import type { ActivityTeam, PlayerLeagueHistory, PlayerStintStats, StintRoleLine } from '../../types/activity'
 import {
   categoryValue,
@@ -30,7 +31,7 @@ function unsplitLabel(n: number): string {
 }
 
 /** A stat line plus the two rates that are not rebuilt from totals. */
-type Line = StintRoleLine
+type Line = MayOmit<StintRoleLine, 'usage_games'>
 type GamesMode = 'started' | 'all'
 
 const MIN = 'MIN'

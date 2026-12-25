@@ -23,6 +23,7 @@ const season = Array.from({ length: 320 }, (_, i) => seasonPlayer(i))
 
 function game(overrides: Partial<PlayerGameLogGame> = {}): PlayerGameLogGame {
   return {
+    usg: null, fantasy: null, stats: {},
     game_id: '401', season: '2026-27', game_date: '2026-12-03', opponent: 'LAL', is_home: true, team_pts: 110, opp_pts: 100,
     minutes: 34, pts: 27, reb: 8, ast: 10, stl: 0, blk: 1, tov: 4, fg3m: 3, fg3a: 6, fgm: 6, fga: 11, ftm: 12, fta: 14,
     plus_minus: 5, ...overrides,
@@ -32,6 +33,7 @@ const log = (games: PlayerGameLogGame[]): PlayerGameLogResponse =>
   ({ player_id: 7, current_season: '2026-27', games, categories: CATS, reverse_categories: ['TO'] })
 
 const boxLine: SlateLine = {
+  on_court: false, usg: '', oreb: '', dreb: '', pf: '', plus_minus: '',
   player_id: '7', name: 'Him', position: 'F', team_abbr: 'POR', team_logo: '', opponent_abbr: 'UTAH', is_home: true,
   game_id: '401', game_status: 'final', min: '34', pts: '', reb: '', ast: '', stl: '', blk: '', tov: '', fg: '', fg3: '', ft: '',
   stats: { MIN: 34, PTS: 27, REB: 8, TO: 4, FGM: 6, FGA: 11, 'FG%': 6 / 11 },
@@ -41,7 +43,7 @@ const boxLine: SlateLine = {
 describe('zByGame', () => {
   it('gives a game the Z the box score gives it', () => {
     const box = slatePlayerValues(
-      { date: '2026-12-03', complete: true, games_counted: 1, categories: CATS, reverse_categories: ['TO'], players: [boxLine] },
+      { fantasy_players: {}, date: '2026-12-03', complete: true, games_counted: 1, categories: CATS, reverse_categories: ['TO'], players: [boxLine] },
       season,
     )[0].z
     const fromServerStats = zByGame(log([game({ stats: boxLine.stats })]), season).get('401')

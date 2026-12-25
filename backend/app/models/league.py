@@ -31,7 +31,7 @@ class LeagueSummary(LiveAware):
     nba_game_days_left: Optional[int] = None
     nba_game_days_elapsed: Optional[int] = None
     category_leaders: Dict[str, RankingStats]
-    league_averages: Optional[AverageStats] = None
+    league_averages: AverageStats
     last_updated: datetime
     data_date: Optional[date] = None
     season_start: Optional[date] = None

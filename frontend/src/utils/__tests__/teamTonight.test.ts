@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LiveBlock, TeamTonight } from '../../types/api'
 import { slotTonightNote, startersNote, tonightGp, tonightPoints } from '../live'
 
-const LIVE: LiveBlock = { active: true, period: 24, as_of: null, games_total: 4, games_live: 2, games_final: 1, official_updated_at: null }
+const LIVE: LiveBlock = { slate_date: null, active: true, period: 24, as_of: null, games_total: 4, games_live: 2, games_final: 1, official_updated_at: null }
 const FINAL: LiveBlock = { ...LIVE, games_live: 0, games_final: 4 }
 const T: TeamTonight = { gp: 2, points: -3, slots: { SF: 1, F: 1 }, starters_live: 2 }
 

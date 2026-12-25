@@ -34,7 +34,7 @@ interface HeatRow {
 export interface AnalyticsMobileProps {
   tab: AnalyticsUrlTab
   onTab: (tab: AnalyticsUrlTab) => void
-  dataDate?: string
+  dataDate?: string | null
   espnUpdatedAt?: string | null
   live?: LiveBlock | null
 
@@ -48,7 +48,7 @@ export interface AnalyticsMobileProps {
 
   startDate: string
   endDate: string
-  minDate?: string
+  minDate?: string | null
   today: string
   dateError: string
   onStartDate: (v: string) => void
@@ -157,7 +157,7 @@ export function AnalyticsMobile(p: AnalyticsMobileProps) {
                 type="date"
                 className="mr-an-inp"
                 value={p.startDate}
-                min={p.minDate}
+                min={p.minDate ?? undefined}
                 max={p.endDate || p.today}
                 onChange={(e) => p.onStartDate(e.target.value)}
               />
@@ -174,7 +174,7 @@ export function AnalyticsMobile(p: AnalyticsMobileProps) {
                 type="date"
                 className="mr-an-inp"
                 value={p.endDate}
-                min={p.startDate || p.minDate}
+                min={p.startDate || (p.minDate ?? undefined)}
                 max={p.today}
                 onChange={(e) => p.onEndDate(e.target.value)}
               />

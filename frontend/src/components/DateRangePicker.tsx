@@ -4,7 +4,7 @@ import { validateDateRange, formatShort, todayIso } from '../utils/dateRange'
 import { Card, Button, Notice, TextInput } from '../ui'
 
 interface DateRangePickerProps {
-  seasonStart?: string
+  seasonStart?: string | null
   today?: string
   initialStart?: string
   initialEnd?: string
@@ -52,7 +52,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
             value={start}
-            min={seasonStart}
+            min={seasonStart ?? undefined}
             max={fixedEnd ?? (end || today)}
             onChange={(e) => setStart(e.target.value)}
             className={`w-full sm:w-auto px-3 py-1.5 rounded-md text-sm bg-field text-ink-2 border focus:outline-none focus:ring-2 focus:ring-focus ${
@@ -69,7 +69,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
             value={effectiveEnd}
-            min={start || seasonStart}
+            min={start || (seasonStart ?? undefined)}
             max={today}
             disabled={!!fixedEnd}
             onChange={(e) => !fixedEnd && setEnd(e.target.value)}
@@ -107,8 +107,8 @@ export default DateRangePicker
 interface CoverageNoticeProps {
   requestedStart?: string
   requestedEnd?: string
-  actualStart?: string
-  actualEnd?: string
+  actualStart?: string | null
+  actualEnd?: string | null
 }
 
 export function CoverageNotice({ requestedStart, requestedEnd, actualStart, actualEnd }: CoverageNoticeProps) {

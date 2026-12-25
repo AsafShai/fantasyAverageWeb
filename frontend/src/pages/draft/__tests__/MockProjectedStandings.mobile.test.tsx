@@ -28,6 +28,7 @@ const EMPTY_SITE = { adp: null, rank: null, ranking: null }
 
 function adp(id: string, stats: LastYearStats | null): AdpPlayer {
   return {
+    fringe: false,
     id,
     espn_id: 1,
     name: id,

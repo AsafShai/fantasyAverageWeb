@@ -7,6 +7,7 @@ import { formatStatValue, rankValue, statMetricOptionsFor, statValue } from '../
 
 function point(overrides: Partial<TeamTimeSeriesPoint> = {}): TeamTimeSeriesPoint {
   return {
+    ranks: null, fg_pct: null, ft_pct: null, three_pm: null, reb: null, ast: null, stl: null, blk: null, pts: null, values: null,
     date: '2026-01-31',
     team_id: 1,
     team_name: 'Alpha Squad',

@@ -1,7 +1,7 @@
 """The ``live`` block live-capable responses carry (plans/live_data_updates_design.md,
 "Response contract addition")."""
 from datetime import date, datetime
-from typing import Any, ClassVar, Optional
+from typing import ClassVar, Optional
 
 from pydantic import BaseModel, model_serializer
 
@@ -24,8 +24,10 @@ class OmitWhenNone(BaseModel):
     fields existed."""
     omit_when_none: ClassVar[tuple[str, ...]] = ()
 
+    # No return type: with one (even Any), Pydantic takes the JSON schema from it
+    # and the OpenAPI schema of every model below becomes an empty {}.
     @model_serializer(mode='wrap')
-    def _omit_absent(self, handler) -> Any:
+    def _omit_absent(self, handler):
         data = handler(self)
         if isinstance(data, dict):
             for name in self.omit_when_none:

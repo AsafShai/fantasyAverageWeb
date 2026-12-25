@@ -30,6 +30,7 @@ function makePlayer(overrides: {
 
 function makePick(overrides: { pick: number; player_name: string; team_id?: number; team_name?: string; round?: number }): DraftPick {
   return {
+    player_id: null,
     pick: overrides.pick,
     round: overrides.round ?? 1,
     team_id: overrides.team_id ?? 1,
@@ -225,11 +226,11 @@ describe.skip('buildTeamGrades', () => {
     // a team that busts every slot falls well under 0.82 and earns an F. Grades
     // are absolute, so both can coexist without a forced distribution.
     const beat = [30, 40, 50].map((pick, i) => ({
-      pick, round: 3, team_id: 1, team_name: 'Beat', player_name: `A${i}`,
+      pick, round: 3, team_id: 1, team_name: 'Beat', player_name: `A${i}`, player_id: null,
       gp: 70, mpg: 30, totalZ: 1, valueRank: pick - 20, diff: 20, badge: 'Steal' as const,
     }))
     const missed = [30, 40, 50].map((pick, i) => ({
-      pick, round: 3, team_id: 2, team_name: 'Missed', player_name: `B${i}`,
+      pick, round: 3, team_id: 2, team_name: 'Missed', player_name: `B${i}`, player_id: null,
       gp: 70, mpg: 30, totalZ: -1, valueRank: pick + 120, diff: -120, badge: 'Bust' as const,
     }))
     const grades = buildTeamGrades([...beat, ...missed])
@@ -245,8 +246,8 @@ describe.skip('buildTeamGrades', () => {
 
   it('rewards the same raw diff more when it happens at an earlier pick', () => {
     const scoredPicks = [
-      { pick: 50, round: 5, team_id: 1, team_name: 'Early', player_name: 'A', gp: 70, mpg: 30, totalZ: 0, valueRank: 100, diff: -50, badge: 'Bust' as const },
-      { pick: 120, round: 10, team_id: 2, team_name: 'Late', player_name: 'B', gp: 70, mpg: 30, totalZ: 0, valueRank: 170, diff: -50, badge: 'Bust' as const },
+      { pick: 50, round: 5, team_id: 1, team_name: 'Early', player_name: 'A', player_id: null, gp: 70, mpg: 30, totalZ: 0, valueRank: 100, diff: -50, badge: 'Bust' as const },
+      { pick: 120, round: 10, team_id: 2, team_name: 'Late', player_name: 'B', player_id: null, gp: 70, mpg: 30, totalZ: 0, valueRank: 170, diff: -50, badge: 'Bust' as const },
     ]
     const grades = buildTeamGrades(scoredPicks)
 
@@ -260,8 +261,8 @@ describe.skip('buildTeamGrades', () => {
 
   it('ignores INJ/DNP picks when grading', () => {
     const scoredPicks = [
-      { pick: 10, round: 1, team_id: 1, team_name: 'T', player_name: 'Hit', gp: 70, mpg: 30, totalZ: 1, valueRank: 8, diff: 2, badge: 'Fair' as const },
-      { pick: 20, round: 2, team_id: 1, team_name: 'T', player_name: 'Injured', gp: 3, mpg: 20, totalZ: 0, valueRank: null, diff: null, badge: 'INJ' as const },
+      { pick: 10, round: 1, team_id: 1, team_name: 'T', player_name: 'Hit', player_id: null, gp: 70, mpg: 30, totalZ: 1, valueRank: 8, diff: 2, badge: 'Fair' as const },
+      { pick: 20, round: 2, team_id: 1, team_name: 'T', player_name: 'Injured', player_id: null, gp: 3, mpg: 20, totalZ: 0, valueRank: null, diff: null, badge: 'INJ' as const },
     ]
     const [grade] = buildTeamGrades(scoredPicks)
     // Ratio is driven only by the one judged pick (10 -> #8), not the injury.
@@ -273,8 +274,8 @@ describe.skip('buildTeamGrades', () => {
 describe('buildTeamDiffRanking', () => {
   it('excludes DNP picks from diff totals but lists them as unranked', () => {
     const scoredPicks = [
-      { pick: 10, round: 1, team_id: 1, team_name: 'T', player_name: 'Ranked', gp: 70, mpg: 30, totalZ: 1, valueRank: 8, diff: 2, badge: 'Fair' as const },
-      { pick: 11, round: 1, team_id: 1, team_name: 'T', player_name: 'Ghost', gp: 0, mpg: null, totalZ: null, valueRank: null, diff: null, badge: 'DNP' as const },
+      { pick: 10, round: 1, team_id: 1, team_name: 'T', player_name: 'Ranked', player_id: null, gp: 70, mpg: 30, totalZ: 1, valueRank: 8, diff: 2, badge: 'Fair' as const },
+      { pick: 11, round: 1, team_id: 1, team_name: 'T', player_name: 'Ghost', player_id: null, gp: 0, mpg: null, totalZ: null, valueRank: null, diff: null, badge: 'DNP' as const },
     ]
     const [team] = buildTeamDiffRanking(scoredPicks)
     expect(team.avgDiff).toBe(2)
@@ -285,7 +286,7 @@ describe('buildTeamDiffRanking', () => {
 
   it('limits each team to its first N picks when topN is set', () => {
     const pk = (pick: number, round: number, team_id: number, diff: number) => ({
-      pick, round, team_id, team_name: `T${team_id}`, player_name: `P${pick}`, gp: 70, mpg: 30, totalZ: 1,
+      pick, round, team_id, team_name: `T${team_id}`, player_name: `P${pick}`, player_id: null, gp: 70, mpg: 30, totalZ: 1,
       valueRank: pick - diff, diff, badge: 'Fair' as const,
     })
     const scoredPicks = [pk(1, 1, 1, 4), pk(2, 1, 2, -2), pk(4, 2, 1, -20), pk(3, 2, 2, 10)]
@@ -299,8 +300,8 @@ describe('buildTeamDiffRanking', () => {
 describe('topSteals', () => {
   it('includes steals regardless of games played', () => {
     const scoredPicks = [
-      { pick: 1, round: 1, team_id: 1, team_name: 'T', player_name: 'Low GP Steal', gp: 20, mpg: 30, totalZ: 1, valueRank: 1, diff: 50, badge: 'Steal' as const },
-      { pick: 2, round: 1, team_id: 1, team_name: 'T', player_name: 'Qualified Steal', gp: 60, mpg: 30, totalZ: 1, valueRank: 2, diff: 40, badge: 'Steal' as const },
+      { pick: 1, round: 1, team_id: 1, team_name: 'T', player_name: 'Low GP Steal', player_id: null, gp: 20, mpg: 30, totalZ: 1, valueRank: 1, diff: 50, badge: 'Steal' as const },
+      { pick: 2, round: 1, team_id: 1, team_name: 'T', player_name: 'Qualified Steal', player_id: null, gp: 60, mpg: 30, totalZ: 1, valueRank: 2, diff: 40, badge: 'Steal' as const },
     ]
     const steals = topSteals(scoredPicks)
 
@@ -310,8 +311,8 @@ describe('topSteals', () => {
 
   it('weights a steal at an earlier pick above the same raw diff late', () => {
     const scoredPicks = [
-      { pick: 100, round: 9, team_id: 1, team_name: 'T', player_name: 'Earlier Steal', gp: 60, mpg: 30, totalZ: 1, valueRank: 50, diff: 50, badge: 'Steal' as const },
-      { pick: 170, round: 14, team_id: 1, team_name: 'T', player_name: 'Later Steal', gp: 60, mpg: 30, totalZ: 1, valueRank: 120, diff: 50, badge: 'Steal' as const },
+      { pick: 100, round: 9, team_id: 1, team_name: 'T', player_name: 'Earlier Steal', player_id: null, gp: 60, mpg: 30, totalZ: 1, valueRank: 50, diff: 50, badge: 'Steal' as const },
+      { pick: 170, round: 14, team_id: 1, team_name: 'T', player_name: 'Later Steal', player_id: null, gp: 60, mpg: 30, totalZ: 1, valueRank: 120, diff: 50, badge: 'Steal' as const },
     ]
     const steals = topSteals(scoredPicks)
 
@@ -322,9 +323,9 @@ describe('topSteals', () => {
 describe('topBusts', () => {
   it('excludes INJ and DNP entirely — an injury is not a bust', () => {
     const scoredPicks = [
-      { pick: 5, round: 1, team_id: 1, team_name: 'T', player_name: 'Never Played', gp: 0, mpg: 0, totalZ: null, valueRank: null, diff: null, badge: 'DNP' as const },
-      { pick: 10, round: 1, team_id: 1, team_name: 'T', player_name: 'Injured Early', gp: 3, mpg: 20, totalZ: 0.5, valueRank: null, diff: null, badge: 'INJ' as const },
-      { pick: 6, round: 1, team_id: 1, team_name: 'T', player_name: 'Real Bust', gp: 70, mpg: 30, totalZ: -1, valueRank: 60, diff: -54, badge: 'Bust' as const },
+      { pick: 5, round: 1, team_id: 1, team_name: 'T', player_name: 'Never Played', player_id: null, gp: 0, mpg: 0, totalZ: null, valueRank: null, diff: null, badge: 'DNP' as const },
+      { pick: 10, round: 1, team_id: 1, team_name: 'T', player_name: 'Injured Early', player_id: null, gp: 3, mpg: 20, totalZ: 0.5, valueRank: null, diff: null, badge: 'INJ' as const },
+      { pick: 6, round: 1, team_id: 1, team_name: 'T', player_name: 'Real Bust', player_id: null, gp: 70, mpg: 30, totalZ: -1, valueRank: 60, diff: -54, badge: 'Bust' as const },
     ]
     const busts = topBusts(scoredPicks)
 
@@ -333,8 +334,8 @@ describe('topBusts', () => {
 
   it('weights a bust at an earlier pick worse than the same raw diff late', () => {
     const scoredPicks = [
-      { pick: 50, round: 5, team_id: 1, team_name: 'T', player_name: 'Early Miss', gp: 70, mpg: 30, totalZ: -1, valueRank: 100, diff: -50, badge: 'Bust' as const },
-      { pick: 120, round: 10, team_id: 1, team_name: 'T', player_name: 'Late Miss', gp: 70, mpg: 30, totalZ: -1, valueRank: 170, diff: -50, badge: 'Bust' as const },
+      { pick: 50, round: 5, team_id: 1, team_name: 'T', player_name: 'Early Miss', player_id: null, gp: 70, mpg: 30, totalZ: -1, valueRank: 100, diff: -50, badge: 'Bust' as const },
+      { pick: 120, round: 10, team_id: 1, team_name: 'T', player_name: 'Late Miss', player_id: null, gp: 70, mpg: 30, totalZ: -1, valueRank: 170, diff: -50, badge: 'Bust' as const },
     ]
     const busts = topBusts(scoredPicks)
 

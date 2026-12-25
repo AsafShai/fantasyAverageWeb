@@ -70,6 +70,8 @@ function PregameSide({ team, players, mineIds, hideUnrostered, fantasyPlayers, a
                     value={resolveFantasyContext(player.playerId, undefined, fantasyPlayers) ?? {
                       fantasy_team: player.fantasyTeam,
                       fantasy_team_name: player.fantasyTeamName,
+                      lineup_slot: null,
+                      started: null,
                     }}
                   />
                 </div>

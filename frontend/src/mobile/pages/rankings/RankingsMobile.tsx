@@ -26,7 +26,7 @@ type SortDir = 'asc' | 'desc'
 export interface RankingsMobileProps {
   title: string
   explainer: string
-  dataDate?: string
+  dataDate?: string | null
   espnUpdatedAt?: string | null
   live?: LiveBlock | null
   /** The averages/totals live note; it opens from the badge on a phone. */
@@ -42,7 +42,7 @@ export interface RankingsMobileProps {
 
   startDate: string
   endDate: string
-  minDate?: string
+  minDate?: string | null
   today: string
   dateError: string
   onStartDate: (v: string) => void
@@ -268,7 +268,7 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
               <input
                 type="date"
                 value={p.startDate}
-                min={p.minDate}
+                min={p.minDate ?? undefined}
                 max={p.endDate || p.today}
                 onChange={(e) => p.onStartDate(e.target.value)}
               />
@@ -278,7 +278,7 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
               <input
                 type="date"
                 value={p.endDate}
-                min={p.startDate || p.minDate}
+                min={p.startDate || (p.minDate ?? undefined)}
                 max={p.today}
                 onChange={(e) => p.onEndDate(e.target.value)}
               />

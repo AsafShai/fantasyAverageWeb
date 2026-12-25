@@ -15,6 +15,7 @@ vi.mock('../../hooks/useInjuryData', () => ({
 
 function rec(p: Partial<InjuryRecord>): InjuryRecord {
   return {
+    game_time_utc: null, game_date: null,
     game: 'A@B',
     team: p.team ?? 'DAL',
     player: p.player ?? 'P',

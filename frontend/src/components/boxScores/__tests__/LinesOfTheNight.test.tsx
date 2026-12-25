@@ -12,6 +12,7 @@ vi.mock('../../../config/featureFlags', async (importOriginal) => ({
 }))
 
 const luka: SlatePlayerValue = {
+  on_court: false, usg: '', oreb: '', dreb: '', pf: '', plus_minus: '',
   player_id: '3945274', name: 'Luka Doncic', position: 'G', team_abbr: 'LAL', team_logo: '',
   opponent_abbr: 'UTAH', is_home: false, game_id: '1', game_status: 'final',
   min: '38', pts: '52', reb: '8', ast: '10', stl: '2', blk: '0', tov: '4',

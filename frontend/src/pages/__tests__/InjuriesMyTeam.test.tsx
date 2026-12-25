@@ -28,6 +28,7 @@ vi.mock('../../context/MyTeamContext', () => {
 });
 
 const rec = (player: string, team: string): InjuryRecord => ({
+  game_time_utc: null, game_date: null,
   game: 'A@B', team, player, status: 'Out', injury: '', last_update: '2025-01-01T00:00:00Z',
 });
 

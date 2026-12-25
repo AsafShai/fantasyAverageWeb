@@ -51,7 +51,7 @@ export function fantasyScopeLabel(scope: FantasyScope, teams: { team_id: number;
 }
 
 /** "2026–27" for a date in that season (seasons start in October). */
-export function seasonLabel(day: string | undefined): string | null {
+export function seasonLabel(day: string | null | undefined): string | null {
   if (!day) return null
   const [y, m] = day.split('-').map(Number)
   const start = m >= 8 ? y : y - 1

@@ -148,7 +148,7 @@ const Analytics = () => {
               aria-describedby={dateError ? 'heatmap-date-error' : undefined}
               type="date"
               value={startDate}
-              min={summary?.season_start}
+              min={summary?.season_start ?? undefined}
               max={endDate || today}
               onChange={(e) => setStartDate(e.target.value)}
               className="px-3"
@@ -171,7 +171,7 @@ const Analytics = () => {
               aria-describedby={dateError ? 'heatmap-date-error' : undefined}
               type="date"
               value={endDate}
-              min={startDate || summary?.season_start}
+              min={startDate || (summary?.season_start ?? undefined)}
               max={today}
               onChange={(e) => setEndDate(e.target.value)}
               className="px-3"

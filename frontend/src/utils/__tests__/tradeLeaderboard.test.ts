@@ -3,6 +3,7 @@ import type { PlayerStint, Trade } from '../../types/activity'
 import { rankTradedPlayers } from '../tradeLeaderboard'
 
 const player = (id: number, name: string, team: number): PlayerStint => ({
+  value: null,
   player_id: id, name, team_id: team, start: '2026-12-01', end: '2026-12-01', days: 0,
   games_played: 0, team_games: 0, totals: {}, exit: 'traded', exit_trade_id: null, picked_up_after: null,
 })
