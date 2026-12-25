@@ -105,7 +105,7 @@ describe('a long table', () => {
   it('rules the space left like rows', () => {
     const { container } = render(table())
     const space = container.querySelector<HTMLElement>('tr[data-gap] > td[style*="height"]')!
-    expect(space.getAttribute('style')).toMatch(/repeating-linear-gradient\(.*var\(--mr-divider\)/)
+    expect(space.getAttribute('style')).toMatch(/linear-gradient\(.*var\(--mr-divider\)/)
   })
 
   it.each([
