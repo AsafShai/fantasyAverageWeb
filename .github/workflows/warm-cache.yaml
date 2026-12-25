@@ -36,7 +36,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
+      # This image can carry a different Node patch, so it saves its own packages.
       - uses: ./.github/actions/frontend-deps
+        with:
+          save: 'true'
       - uses: ./.github/actions/playwright-browser
         with:
           save: 'true'
