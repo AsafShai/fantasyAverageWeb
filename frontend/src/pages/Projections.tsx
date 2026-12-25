@@ -7,7 +7,7 @@ import type { Player, PlayerMatchup } from '../types/api';
 import { useAdjustableProjection, fmtProjStat, projPctParts } from '../hooks/useAdjustableProjection';
 import { useLineups, outTeammates, type TeamLineup } from '../hooks/useLineups';
 import { LineupButton, LineupChanges, LineupDialog } from '../components/projections/Lineup';
-import { DesktopMinutes, IntegerSwitch, MatchupMark, NbaTeamMenu, ProjectionHeat, ProjectionHeatKey, ProjectionStatusDot, ProjectionZ } from '../components/projections/ProjectionBits';
+import { DesktopMinutes, FantasyTeamsMenu, IntegerSwitch, MatchupMark, NbaTeamMenu, ProjectionHeat, ProjectionHeatKey, ProjectionStatusDot, ProjectionZ } from '../components/projections/ProjectionBits';
 import { useMobileRedesign } from '../mobile/flag';
 import MobileProjections from '../mobile/projections/MobileProjections';
 import { coherentInts } from '../utils/coherentRound';
@@ -16,14 +16,15 @@ import {
   type ProjectionSortDir, type ProjectionSortKey,
 } from '../utils/projectionDisplay';
 import type { RankingCategory } from '../utils/playerRankings';
+import { matchesNbaTeam } from '../components/playerRankings/nbaTeams';
 import ErrorMessage from '../components/ErrorMessage';
 import InjuryBadge from '../components/InjuryBadge';
 import PlayerNameLink from '../components/PlayerNameLink';
 import { badgeFromStatus, slateStatus } from '../utils/injuryBadges';
-import { fantasyTeamOptionLabel, leadWithMyTeam } from '../myTeam/display';
+import { leadWithMyTeam } from '../myTeam/display';
 import { useMyTeam } from '../context/MyTeamContext';
 import { useFollowMyTeamValue } from '../hooks/useFollowMyTeam';
-import { Button, Card, Heading, Loading, SearchInput, Select, SkeletonRows, SortHeader, Table, useAnnounce } from '../ui'
+import { Button, Card, Heading, Loading, SearchInput, SkeletonRows, SortHeader, Table, useAnnounce } from '../ui'
 import { PlayerHeadshot } from '../components/PlayerHeadshot'
 import { NbaTeamLogo } from '../components/NbaTeamSelect'
 
@@ -172,8 +173,9 @@ export default function Projections() {
   const openedFrom = lineupFor && lineups.rows.find((m) => m.player_name === lineupFor.player)?.projection;
   const [integerMode, setIntegerMode] = usePersistedState('projections.integerMode', true);
   const [search, setSearch] = useState('');
-  const [nbaTeam, setNbaTeam] = useState('');
-  const [fantasyTeamId, setFantasyTeamId] = useState('');
+  // Teams picked in each filter; none = all. Fantasy team '0' is free agents and waivers.
+  const [nbaTeams, setNbaTeams] = useState<string[]>([]);
+  const [fantasyTeamIds, setFantasyTeamIds] = useState<string[]>([]);
   const [resetKey, setResetKey] = useState(0)
   const [adjusted, setAdjusted] = useState<Set<string>>(() => new Set())
   const markAdjusted = useCallback((name: string, on: boolean) => {
@@ -188,15 +190,16 @@ export default function Projections() {
   const [sort, setSort] = useState<{ key: ProjectionSortKey; dir: ProjectionSortDir }>({ key: 'z', dir: 'desc' });
   const { myTeamId, isMyTeam } = useMyTeam();
   useFollowMyTeamValue(
-    fantasyTeamId === '' ? null : fantasyTeamId,
+    fantasyTeamIds.length === 0 ? null : fantasyTeamIds.join(),
     myTeamId == null ? null : String(myTeamId),
-    setFantasyTeamId,
+    (id) => setFantasyTeamIds([id]),
   );
 
   const { data: allPlayers, isLoading: playersLoading } = useGetAllPlayersQuery({ page: 1, limit: 1200 });
   // The order is by Z against these players: without them the list would open in one order and jump to another.
   const isLoading = matchupsLoading || playersLoading;
-  const { data: fantasyTeams } = useGetTeamsListQuery();
+  const { data: teamsList } = useGetTeamsListQuery();
+  const fantasyTeams = leadWithMyTeam(teamsList ?? [], myTeamId).map((t) => ({ id: String(t.team_id), name: t.team_name, mine: isMyTeam(t.team_id) }));
 
   const playerTeamMap = useMemo(() => {
     const m = new Map<string, number>();
@@ -212,21 +215,19 @@ export default function Projections() {
   }), [lineups.rows, lineups.switchedOn, canEdit, hasMinutesModel]);
 
   const nbaTeamOptions = useMemo(
-    () => Array.from(new Set(withGames.map((m) => m.pro_team))).sort(),
-    [withGames]
+    // A picked team stays listed on a slate it does not play, so it can be unpicked.
+    () => Array.from(new Set([...withGames.map((m) => m.pro_team), ...nbaTeams])).sort(),
+    [withGames, nbaTeams]
   );
 
   const filtered = useMemo(() => {
     return withGames.filter((m) => {
       if (search && !m.player_name.toLowerCase().includes(search.toLowerCase())) return false;
-      if (nbaTeam && m.pro_team !== nbaTeam) return false;
-      if (fantasyTeamId !== '') {
-        const teamId = playerTeamMap.get(m.player_name);
-        if (String(teamId ?? '') !== fantasyTeamId) return false;
-      }
+      if (!matchesNbaTeam(m.pro_team, nbaTeams)) return false;
+      if (fantasyTeamIds.length > 0 && !fantasyTeamIds.includes(String(playerTeamMap.get(m.player_name)))) return false;
       return true;
     });
-  }, [withGames, search, nbaTeam, fantasyTeamId, playerTeamMap]);
+  }, [withGames, search, nbaTeams, fantasyTeamIds, playerTeamMap]);
 
   const zPool = useMemo(
     () => projectionZPool(allPlayers?.players, withGames, integerMode),
@@ -237,7 +238,7 @@ export default function Projections() {
     () => sortProjectionRows(filtered, sort.key, sort.dir, zPool, integerMode),
     [filtered, sort, zPool, integerMode],
   )
-  const filtersOn = search !== '' || nbaTeam !== '' || fantasyTeamId !== ''
+  const filtersOn = search !== '' || nbaTeams.length > 0 || fantasyTeamIds.length > 0
   useAnnounce(isLoading || mobile ? null : `${rows.length} players`, 900);
 
   const playerIdMap = useMemo(() => {
@@ -266,12 +267,12 @@ export default function Projections() {
         setIntegerMode={setIntegerMode}
         search={search}
         setSearch={setSearch}
-        nbaTeam={nbaTeam}
-        setNbaTeam={setNbaTeam}
+        nbaTeams={nbaTeams}
+        setNbaTeams={setNbaTeams}
         nbaTeamOptions={nbaTeamOptions}
-        fantasyTeamId={fantasyTeamId}
-        setFantasyTeamId={setFantasyTeamId}
-        fantasyTeams={leadWithMyTeam(fantasyTeams ?? [], myTeamId).map((t) => ({ id: String(t.team_id), name: t.team_name, mine: isMyTeam(t.team_id) }))}
+        fantasyTeamIds={fantasyTeamIds}
+        setFantasyTeamIds={setFantasyTeamIds}
+        fantasyTeams={fantasyTeams}
         matchups={filtered}
         lineups={lineups}
         totalWithGames={withGames.length}
@@ -287,7 +288,7 @@ export default function Projections() {
   const whatIf = !!slateDate
 
   return (
-    <div className="mx-auto max-w-screen-2xl space-y-3 overflow-x-hidden p-4 sm:p-6">
+    <div className="mx-auto max-w-screen-2xl space-y-3 overflow-x-clip p-4 sm:p-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -325,25 +326,14 @@ export default function Projections() {
             placeholder="Search player..."
             className="w-full sm:w-56"
           />
-          <NbaTeamMenu value={nbaTeam} options={nbaTeamOptions} onChange={setNbaTeam} />
-          <Select
-            aria-label="Fantasy team"
-            value={fantasyTeamId}
-            onChange={(e) => setFantasyTeamId(e.target.value)}
-            className="min-w-44"
-          >
-            <option value="">All Fantasy Teams</option>
-            <option value="0">Free Agents / Waivers</option>
-            {leadWithMyTeam(fantasyTeams ?? [], myTeamId).map((t) => (
-              <option key={t.team_id} value={t.team_id}>{fantasyTeamOptionLabel(t.team_name, isMyTeam(t.team_id))}</option>
-            ))}
-          </Select>
+          <NbaTeamMenu value={nbaTeams} options={nbaTeamOptions} onChange={setNbaTeams} />
+          <FantasyTeamsMenu value={fantasyTeamIds} teams={fantasyTeams} onChange={setFantasyTeamIds} />
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <IntegerSwitch on={integerMode} onChange={setIntegerMode} />
             <span className="rounded-full bg-sunken px-2.5 py-1 text-xs font-semibold tabular-nums text-ink-3">{isLoading ? 'Loading…' : `${rows.length} players`}</span>
           </div>
           {filtersOn && (
-            <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setNbaTeam(''); setFantasyTeamId('') }}>
+            <Button variant="ghost" size="sm" onClick={() => { setSearch(''); setNbaTeams([]); setFantasyTeamIds([]) }}>
               Clear filters
             </Button>
           )}

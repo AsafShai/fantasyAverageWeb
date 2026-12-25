@@ -1,10 +1,11 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { NbaTeamLogo } from '../NbaTeamSelect'
 import { NBA_TEAMS } from '../playerRankings/nbaTeams'
-import { Button, MenuItem, SelectButton, SwitchTrack, TextInput, arrowKeys, clearOnEscape, useClickAway, useOpenFocus } from '../../ui'
+import { Button, ClearableSelectButton, MenuItem, SearchMenu, SwitchTrack, TextInput, arrowKeys, clearOnEscape, useClickAway, useOpenFocus } from '../../ui'
+import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import { PlayerZBreakdownButton } from '../boxScores/ZScoreBreakdown'
 import type { ScoreExplanation } from '../../utils/playerRankings'
-import { matchupLabel, projectionZHeat, PROJECTION_STATUS, PROJECTION_Z_TITLE, signedProjectionZ } from '../../utils/projectionDisplay'
+import { matchupLabel, projectionZHeat, PROJECTION_STATUS, PROJECTION_Z_TITLE, signedProjectionZ, toggleTeam } from '../../utils/projectionDisplay'
 
 const TEAM_LIST_KEYS = arrowKeys({ items: '[role="option"]' })
 
@@ -21,10 +22,11 @@ function nbaTeamMatches(abbr: string, query: string) {
   return abbr.toLowerCase().includes(q) || name.toLowerCase().includes(q) || aliases.toLowerCase().includes(q)
 }
 
+/** Desktop NBA-team menu: tick as many as you like, none = all. */
 export function NbaTeamMenu({ value, options, onChange }: {
-  value: string
+  value: string[]
   options: string[]
-  onChange: (team: string) => void
+  onChange: (teams: string[]) => void
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -38,44 +40,38 @@ export function NbaTeamMenu({ value, options, onChange }: {
     .map(abbr => ({ abbr, name: nbaTeamName(abbr) }))
     .filter(team => nbaTeamMatches(team.abbr, query))
     .sort((a, b) => a.name.localeCompare(b.name))
-  const showAll = !searching
-  const pick = (team: string) => {
-    onChange(team)
-    setQuery('')
-    setOpen(false)
-  }
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>) => {
     clearOnEscape(event, query, setQuery)
     if (event.key !== 'Enter') return
     event.preventDefault()
-    if (teams[0]) pick(teams[0].abbr)
-    else if (showAll) pick('')
+    if (!searching || !teams[0]) return
+    onChange(toggleTeam(value, teams[0].abbr))
+    setQuery('')
   }
 
   return (
     <div ref={root} className="relative">
-      <SelectButton
-        aria-label="NBA team"
+      <ClearableSelectButton
+        aria-label={`NBA team: ${value.length ? value.map(nbaTeamName).join(', ') : 'all'}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        active={value !== ''}
+        active={value.length > 0}
+        onClear={value.length > 0 ? () => onChange([]) : undefined}
+        clearLabel="Clear NBA teams"
+        clearClassName="text-focus hover:text-accent-hover"
+        caret={<span aria-hidden="true" className="text-faint">▾</span>}
         onClick={() => {
           setOpen(current => !current)
           setQuery('')
         }}
         className="min-w-48"
       >
-        {value ? (
-          <>
-            <NbaTeamLogo abbr={value} size={16} />
-            <span className="min-w-0 flex-1 truncate">{nbaTeamName(value)}</span>
-          </>
-        ) : (
-          <span className="min-w-0 flex-1 truncate">All NBA Teams</span>
-        )}
-        <span aria-hidden="true" className="text-faint">▾</span>
-      </SelectButton>
+        {value.length === 1 && <NbaTeamLogo abbr={value[0]} size={16} />}
+        <span className="min-w-0 flex-1 truncate">
+          {value.length === 0 ? 'All NBA Teams' : value.length === 1 ? nbaTeamName(value[0]) : `${value.length} NBA teams`}
+        </span>
+      </ClearableSelectButton>
       {open && (
         <div
           ref={menu}
@@ -98,11 +94,12 @@ export function NbaTeamMenu({ value, options, onChange }: {
             id={listId}
             role="listbox"
             aria-label="NBA team"
+            aria-multiselectable="true"
             tabIndex={-1}
             className="max-h-72 overflow-y-auto p-1 focus:outline-none"
           >
-            {showAll && (
-              <MenuItem role="option" aria-selected={value === ''} on={value === ''} onClick={() => pick('')} className="flex items-center gap-2">
+            {!searching && (
+              <MenuItem role="option" aria-selected={value.length === 0} on={value.length === 0} onClick={() => onChange([])} className="flex items-center gap-2">
                 All NBA Teams
               </MenuItem>
             )}
@@ -111,9 +108,9 @@ export function NbaTeamMenu({ value, options, onChange }: {
               <MenuItem
                 key={team.abbr}
                 role="option"
-                aria-selected={value === team.abbr}
-                on={value === team.abbr}
-                onClick={() => pick(team.abbr)}
+                aria-selected={value.includes(team.abbr)}
+                on={value.includes(team.abbr)}
+                onClick={() => onChange(toggleTeam(value, team.abbr))}
                 className="flex items-center gap-2"
               >
                 <NbaTeamLogo abbr={team.abbr} size={18} />
@@ -125,6 +122,38 @@ export function NbaTeamMenu({ value, options, onChange }: {
         </div>
       )}
     </div>
+  )
+}
+
+/** Desktop fantasy-team menu: several teams, free agents included, none = all. */
+export function FantasyTeamsMenu({ value, teams, onChange }: {
+  value: string[]
+  teams: { id: string; name: string; mine: boolean }[]
+  onChange: (ids: string[]) => void
+}) {
+  const choices = [
+    { key: '', label: 'All Fantasy Teams' },
+    { key: '0', label: 'Free Agents / Waivers' },
+    ...teams.map(team => ({ key: team.id, label: fantasyTeamOptionLabel(team.name, team.mine) })),
+  ]
+  return (
+    <SearchMenu
+      name="Fantasy teams"
+      summary={value.length === 0
+        ? 'All Fantasy Teams'
+        : value.length === 1
+          ? choices.find(choice => choice.key === value[0])?.label ?? '1 fantasy team'
+          : `${value.length} fantasy teams`}
+      onClear={value.length > 0 ? () => onChange([]) : undefined}
+      placeholder="Waivers, team…"
+      options={query => choices
+        .filter(choice => choice.label.toLowerCase().includes(query.trim().toLowerCase()))
+        .map(choice => ({ ...choice, selected: choice.key === '' ? value.length === 0 : value.includes(choice.key) }))}
+      onPick={choice => onChange(choice.key === '' ? [] : toggleTeam(value, choice.key))}
+      multiple
+      empty="No teams match"
+      className="min-w-44"
+    />
   )
 }
 
