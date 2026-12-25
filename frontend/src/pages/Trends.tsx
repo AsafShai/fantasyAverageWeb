@@ -23,8 +23,8 @@ export default function Trends() {
         <p className="text-xs text-muted py-2">
           {t.anchorLoading ? 'Loading latest game day…' : 'Could not determine the latest game day.'}
         </p>
-      ) : (
-        <>
+              ) : (
+                <>
           <DateRangePicker
             seasonStart={t.customMinStartIso}
             fixedEnd={t.anchorIso}
@@ -32,8 +32,8 @@ export default function Trends() {
             onApply={t.handleCustomApply}
           />
           {t.customError && <p role="alert" className="mt-1 text-xs text-danger"><span aria-hidden="true">⚠</span> {t.customError}</p>}
-        </>
-      )}
+                </>
+              )}
     </>
   )
 

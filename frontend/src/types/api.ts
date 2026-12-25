@@ -308,6 +308,7 @@ export type DefValues = Schemas['DefValues']
 export type ProjectionStatus = Schemas['Projection']['status']
 export type ProjectionStats = Schemas['ProjectionStats']
 export type Projection = Schemas['Projection']
+export type TeamMinutesPlayer = Schemas['TeamMinutesPlayer']
 export type SurpriseReason = Schemas['SurpriseReason']
 
 /**

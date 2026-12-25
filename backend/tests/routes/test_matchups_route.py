@@ -1,4 +1,7 @@
+from types import SimpleNamespace
 import pytest
+
+from app.utils.name_matching import normalize_player_name
 import polars as pl
 from unittest.mock import AsyncMock, MagicMock
 from fastapi.testclient import TestClient
@@ -402,10 +405,10 @@ async def test_injury_report_patches_cached_slate_without_resetting_its_age(mock
     assert first[0].injury_status is None
     cached_at = matchups_route._response_cache['today'][0]
 
-    matchups_route.apply_injury_changes({'anthonydavis': 'Out', 'someoneelse': 'Doubtful'})
+    matchups_route.apply_injury_changes({'anthonydavis': 'Questionable', 'someoneelse': 'Doubtful'})
 
     served = await matchups_route.get_matchups_today(date=None)
-    assert served[0].injury_status == 'Out'
+    assert served[0].injury_status == 'Questionable'
     assert served[0].player_name == 'Anthony Davis'
     assert matchups_route._response_cache['today'][0] == cached_at
     assert svc.get_games_today.await_count == 1  # patched in place, not rebuilt
@@ -413,6 +416,34 @@ async def test_injury_report_patches_cached_slate_without_resetting_its_age(mock
 
     matchups_route.apply_injury_changes({'anthonydavis': None})
     assert (await matchups_route.get_matchups_today(date=None))[0].injury_status is None
+
+
+@pytest.mark.asyncio
+async def test_a_player_going_out_rebuilds_the_slate(mock_services, swr_clock):
+    """Out and Doubtful move the teammates' default minutes, so that slate is
+    built again rather than patched."""
+    svc, _ = mock_services
+    await matchups_route.get_matchups_today(date=None)
+
+    matchups_route.apply_injury_changes({'anthonydavis': 'Out'})
+
+    assert 'today' not in matchups_route._response_cache
+    await matchups_route.get_matchups_today(date=None)
+    assert svc.get_games_today.await_count == 2
+
+
+@pytest.mark.asyncio
+async def test_a_report_ruling_out_a_player_taken_as_playing_rebuilds_the_slate(mock_services, swr_clock):
+    """On a later day ESPN's Out with a return date by the game is taken as
+    playing. The report then says Out: the tag is the same, the minutes are not."""
+    await matchups_route.get_matchups_today(date=None)
+    cached_at, rows = matchups_route._response_cache['today']
+    playing = rows[0].model_copy(update={'injury_status': 'Out', 'projection': SimpleNamespace(counted_out=False)})
+    matchups_route._response_cache['today'] = (cached_at, [playing, *rows[1:]])
+
+    matchups_route.apply_injury_changes({normalize_player_name(rows[0].player_name): 'Out'})
+
+    assert 'today' not in matchups_route._response_cache
 
 
 @pytest.mark.asyncio
@@ -462,14 +493,71 @@ class TestInactiveListing:
     """ESPN keeps retired players under their last NBA team; they are not sent."""
 
     def test_unowned_never_played_off_depth_chart_is_inactive(self):
-        assert matchups_route._inactive_listing({'status': 'FREEAGENT', 'GP': 0}, on_depth_chart=False)
+        assert matchups_route.inactive_listing({'status': 'FREEAGENT', 'GP': 0}, on_depth_chart=False)
 
     def test_depth_chart_player_is_kept_even_without_games(self):
         # e.g. an injured rookie yet to debut, still listed by his team
-        assert not matchups_route._inactive_listing({'status': 'FREEAGENT', 'GP': 0}, on_depth_chart=True)
+        assert not matchups_route.inactive_listing({'status': 'FREEAGENT', 'GP': 0}, on_depth_chart=True)
 
     def test_rostered_player_is_kept(self):
-        assert not matchups_route._inactive_listing({'status': 'ONTEAM', 'GP': 0}, on_depth_chart=False)
+        assert not matchups_route.inactive_listing({'status': 'ONTEAM', 'GP': 0}, on_depth_chart=False)
 
     def test_free_agent_who_played_is_kept(self):
-        assert not matchups_route._inactive_listing({'status': 'FREEAGENT', 'GP': 3}, on_depth_chart=False)
+        assert not matchups_route.inactive_listing({'status': 'FREEAGENT', 'GP': 3}, on_depth_chart=False)
+
+
+class TestTeamMinutes:
+    """POST /team-minutes: the what-if for one team of the upcoming slate."""
+
+    def _client(self, monkeypatch, *, model: bool = True):
+        projections = MagicMock()
+        projections.has_minutes_model = AsyncMock(return_value=model)
+        projections.project_today = AsyncMock(return_value={})
+        monkeypatch.setattr('app.routes.matchups._projection_service', projections)
+        from app.utils.rate_limit import limiter
+        monkeypatch.setattr(limiter, 'enabled', False)
+        return TestClient(app), projections
+
+    def test_answers_for_the_slate_the_page_shows(self, mock_services, monkeypatch):
+        client, projections = self._client(monkeypatch)
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': ['Anthony Davis'], 'game_date': '2026-01-15'})
+        assert resp.status_code == 200
+        assert projections.project_today.await_args.args[2] == frozenset({'anthonydavis'})
+
+    def test_answers_for_a_coming_game_day_with_that_days_games(self, mock_services, monkeypatch):
+        client, projections = self._client(monkeypatch)
+        from app.routes import matchups
+        matchups._matchup_service.get_upcoming_game_dates = AsyncMock(return_value=['2026-01-15', '2026-01-18'])
+        monkeypatch.setattr(matchups.injury_service, 'espn_return_dates', AsyncMock(return_value={}))
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-18'})
+        assert resp.status_code == 200
+        assert matchups._matchup_service.get_games_today.await_args.kwargs == {'date': '20260118'}
+        projections.project_today.assert_awaited_once()
+
+    def test_a_coming_day_without_espns_return_dates_is_not_answered(self, mock_services, monkeypatch):
+        """That day's slate shows plain defaults then: a what-if would not match it."""
+        client, projections = self._client(monkeypatch)
+        from app.routes import matchups
+        matchups._matchup_service.get_upcoming_game_dates = AsyncMock(return_value=['2026-01-15', '2026-01-18'])
+        monkeypatch.setattr(matchups.injury_service, 'espn_return_dates', AsyncMock(return_value=None))
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-18'})
+        assert resp.status_code == 503
+        projections.project_today.assert_not_awaited()
+
+    def test_refuses_a_what_if_for_a_slate_that_moved_on(self, mock_services, monkeypatch):
+        client, projections = self._client(monkeypatch)
+        from app.routes import matchups
+        matchups._matchup_service.get_upcoming_game_dates = AsyncMock(return_value=['2026-01-15', '2026-01-18'])
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-14'})
+        assert resp.status_code == 409
+        projections.project_today.assert_not_awaited()
+
+    def test_a_team_off_the_slate_is_not_found(self, mock_services, monkeypatch):
+        client, _ = self._client(monkeypatch)
+        assert client.post('/api/matchups/team-minutes', json={'team': 'BOS', 'out': []}).status_code == 404
+
+    def test_without_the_minutes_model_it_fails_instead_of_answering_plain_defaults(self, mock_services, monkeypatch):
+        client, projections = self._client(monkeypatch, model=False)
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-15'})
+        assert resp.status_code == 503
+        projections.project_today.assert_not_awaited()

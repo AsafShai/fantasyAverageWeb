@@ -40,6 +40,8 @@ class InjuryBadge(BaseModel):
     report_time: str | None = None
     # source="espn": why the report was not used.
     reason: Literal["no_game", "not_submitted", "no_report"] | None = None
+    # source="espn": the ISO day ESPN expects him back, when it gives one.
+    return_date: str | None = None
 
 
 class InjuryBadgesResponse(BaseModel):

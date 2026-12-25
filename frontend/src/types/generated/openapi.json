@@ -1812,6 +1812,51 @@
         }
       }
     },
+    "/api/matchups/team-minutes": {
+      "post": {
+        "tags": [
+          "Matchups"
+        ],
+        "summary": "Team Minutes",
+        "description": "What-if for one team of the upcoming slate, or of a coming game day: its players' default minutes\nand projections when exactly ``out`` do not play. The visitor's own view of\nwho plays; nothing is stored.",
+        "operationId": "team_minutes_api_matchups_team_minutes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamMinutesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamMinutesPlayer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projections/player/{player_id}": {
       "get": {
         "tags": [
@@ -5838,6 +5883,16 @@
                 "type": "null"
               }
             ]
+          },
+          "return_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5851,7 +5906,8 @@
           "matchup",
           "game_time_utc",
           "report_time",
-          "reason"
+          "reason",
+          "return_date"
         ],
         "description": "A player's injury badge for one day: from the NBA report when his team\nhas submitted it for that day's game, else from ESPN's status."
       },
@@ -8075,6 +8131,16 @@
                 "type": "null"
               }
             ]
+          },
+          "injury_return": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -8093,7 +8159,8 @@
           "game_date",
           "on_depth_chart",
           "injury_status",
-          "injury_source"
+          "injury_source",
+          "injury_return"
         ]
       },
       "PlayerNextGameProjection": {
@@ -8135,6 +8202,27 @@
           "default_minutes": {
             "type": "number"
           },
+          "base_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counted_out": {
+            "type": "boolean",
+            "default": false
+          },
+          "out_teammates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -8167,6 +8255,9 @@
           "is_home",
           "scheduled",
           "default_minutes",
+          "base_minutes",
+          "counted_out",
+          "out_teammates",
           "status",
           "reason",
           "stats"
@@ -8793,6 +8884,31 @@
           "default_minutes": {
             "type": "number"
           },
+          "base_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "significant": {
+            "type": "boolean",
+            "default": false
+          },
+          "counted_out": {
+            "type": "boolean",
+            "default": false
+          },
+          "out_teammates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -8819,6 +8935,10 @@
         "type": "object",
         "required": [
           "default_minutes",
+          "base_minutes",
+          "significant",
+          "counted_out",
+          "out_teammates",
           "status",
           "reason",
           "stats"
@@ -11449,6 +11569,53 @@
           "team_score",
           "opponent_score",
           "won"
+        ]
+      },
+      "TeamMinutesPlayer": {
+        "properties": {
+          "player_name": {
+            "type": "string"
+          },
+          "projection": {
+            "$ref": "#/components/schemas/Projection"
+          }
+        },
+        "type": "object",
+        "required": [
+          "player_name",
+          "projection"
+        ]
+      },
+      "TeamMinutesRequest": {
+        "properties": {
+          "team": {
+            "type": "string",
+            "maxLength": 5
+          },
+          "out": {
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "type": "array",
+            "maxItems": 30,
+            "default": []
+          },
+          "game_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "team"
         ]
       },
       "TeamPrediction": {

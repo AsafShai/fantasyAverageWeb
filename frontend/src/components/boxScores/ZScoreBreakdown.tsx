@@ -52,11 +52,12 @@ function tileStat(line: CategoryZBreakdown): { posted: string; league: string } 
   return { posted: countText(line.playerValue), league: `league avg ${countText(line.poolMean)}` }
 }
 
-export function ZBreakdownBody({ explanation, live, columns, weights }: {
+export function ZBreakdownBody({ explanation, live, columns, weights, about }: {
   explanation: ScoreExplanation
   live: boolean
   columns: 2 | 4
   weights?: Readonly<Record<string, number>>
+  about?: string
 }) {
   const ordered = orderCategories(explanation.categories.map(line => line.category))
   const byCat = new Map(explanation.categories.map(line => [line.category, line]))
@@ -66,7 +67,7 @@ export function ZBreakdownBody({ explanation, live, columns, weights }: {
   return (
     <div>
       <p className="text-2xs leading-snug text-muted">
-        {live ? 'So far tonight' : 'This game'} vs the league average · {weighted ? 'Night Z averages the weighted scores' : 'equal weights'}
+        {about ?? `${live ? 'So far tonight' : 'This game'} vs the league average · ${weighted ? 'Night Z averages the weighted scores' : 'equal weights'}`}
       </p>
       <ul className={`mt-2 grid gap-1.5 ${columns === 4 ? 'grid-cols-4' : 'grid-cols-2'}`}>
         {rows.map(line => {
@@ -283,7 +284,7 @@ export function ZScoreButton({ z, name, playerId, live = false, stats, source }:
 }
 
 /** Reuse the box-score UI when the row already has the breakdown behind its Z. */
-export function PlayerZBreakdownButton({ z, name, playerId, live = false, explanation, weights, sheetOnPhone, displayZ = signedZ(z) }: {
+export function PlayerZBreakdownButton({ z, name, playerId, live = false, explanation, weights, sheetOnPhone, displayZ = signedZ(z), about, className }: {
   z: number
   name: string
   playerId?: string
@@ -292,6 +293,8 @@ export function PlayerZBreakdownButton({ z, name, playerId, live = false, explan
   weights?: Readonly<Record<string, number>>
   sheetOnPhone?: boolean
   displayZ?: string
+  about?: string
+  className?: string
 }) {
   const label = <span className={`${zTone(z)}${z >= 0.5 ? ' font-semibold' : ''}`}>{displayZ}</span>
   if (!explanation) return label
@@ -299,10 +302,10 @@ export function PlayerZBreakdownButton({ z, name, playerId, live = false, explan
     <BreakdownButton
       title={name}
       ariaLabel={`${name} z-score ${displayZ}, show breakdown`}
-      className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-line-click underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${zTone(z)}`}
+      className={`cursor-pointer rounded px-0.5 tabular-nums underline decoration-dotted decoration-line-click underline-offset-2 hover:decoration-current focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${zTone(z)}${className ? ` ${className}` : ''}`}
       sheetOnPhone={sheetOnPhone}
       heading={props => <BreakdownHeading name={name} playerId={playerId} z={z} displayZ={displayZ} {...props} />}
-      body={mobile => <ZBreakdownBody explanation={explanation} live={live} columns={mobile ? 2 : 4} weights={weights} />}
+      body={mobile => <ZBreakdownBody explanation={explanation} live={live} columns={mobile ? 2 : 4} weights={weights} about={about} />}
     >
       {/* The colour sits on a span: the mobile shell's unlayered `.mr-root button { color: inherit }` beats Tailwind colours on the button itself. */}
       {label}
