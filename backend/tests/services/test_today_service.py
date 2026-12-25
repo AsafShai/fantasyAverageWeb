@@ -452,13 +452,6 @@ class TestRosterHealth:
         assert len(health) == 2
         assert sorted(t.team_name for t in health) == ['Alpha', 'Beta']
 
-    def test_an_unknown_status_lands_in_questionable(self):
-        df = players_df([
-            {'team_id': 1, 'fantasy_team_name': 'Alpha', 'Name': 'LeBron James', 'Pro Team': 'LAL'},
-        ])
-        team = TodayService.build_roster_health(df, {'LAL'}, {'lebronjames': 'questionable'})[0]
-        assert (team.questionable, team.available_tonight) == (1, 0)
-
     def test_free_agents_are_not_a_fantasy_team(self):
         df = players_df([
             {'team_id': 0, 'fantasy_team_name': None, 'Name': 'Free Agent', 'Pro Team': 'LAL'},

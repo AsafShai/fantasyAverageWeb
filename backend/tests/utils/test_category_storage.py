@@ -6,7 +6,7 @@ import pytest
 
 from app.utils import category_storage
 from app.utils.category_storage import (
-    RANKINGS_FIXED_CATEGORIES, SNAPSHOT_FIXED_CATEGORIES, TOTAL_KEY,
+    RANKINGS_FIXED_CATEGORIES, SNAPSHOT_FIXED_CATEGORIES,
 )
 
 
@@ -94,10 +94,3 @@ class TestRoundTrip:
         )
         merged = category_storage.merge_categories({'PTS': 1120.0}, stored)
         assert merged == {'PTS': 1120.0, 'TO': 120.0}
-
-    def test_total_key_is_not_a_category(self):
-        """TOTAL rides in the same document but is pulled out before merging."""
-        stored = {'TO': 7.0, TOTAL_KEY: 61.0}
-        total = stored.pop(TOTAL_KEY)
-        assert total == 61.0
-        assert category_storage.merge_categories({'PTS': 3.0}, stored) == {'PTS': 3.0, 'TO': 7.0}

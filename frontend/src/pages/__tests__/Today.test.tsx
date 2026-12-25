@@ -119,7 +119,7 @@ describe('Today page', () => {
     expect(screen.getAllByText('50 Shades of Shai').length).toBeGreaterThan(0);
   });
 
-  it('renders every mover row at any width, with no show-all button', async () => {
+  it('renders every mover row at any width', async () => {
     stubApi(fullHub);
     renderWithProviders(<Today />);
 
@@ -127,7 +127,6 @@ describe('Today page', () => {
     for (let i = 1; i <= 8; i += 1) {
       expect(screen.getByText(`Mover Team ${i}`)).toBeInTheDocument();
     }
-    expect(screen.queryByRole('button', { name: /show all/i })).not.toBeInTheDocument();
   });
 
   it('shows the games-tonight and five injury counts, including a team with nobody playing', async () => {

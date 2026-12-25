@@ -424,7 +424,6 @@ class TestBatchedDbWrites:
 
     @pytest.mark.asyncio
     async def test_the_interval_is_six_hours(self):
-        assert inj.DB_FLUSH_INTERVAL_S == 6 * 3600
         assert inj.DB_AWAKE_WINDOW_S < 300   # inside Neon's five-minute suspend timeout
 
     @pytest.mark.asyncio

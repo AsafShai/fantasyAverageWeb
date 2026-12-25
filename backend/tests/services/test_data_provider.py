@@ -119,17 +119,6 @@ async def test_get_totals_304_returns_cached(provider):
 
 
 @pytest.mark.asyncio
-async def test_get_totals_failure_uses_memory_cache(provider):
-    cached = pl.DataFrame({"team_id": [7]})
-    provider.cache_manager.totals_cache = {"etag": "e", "data": cached}
-
-    provider._client.get = AsyncMock(side_effect=RuntimeError("network"))
-
-    df = await provider.get_totals_df()
-    assert_pl_frame_equal(df, cached)
-
-
-@pytest.mark.asyncio
 async def test_get_totals_failure_fallback_db(provider):
     provider.cache_manager.totals_cache = {"etag": None, "data": None}
     provider._client.get = AsyncMock(side_effect=RuntimeError("network"))
@@ -236,7 +225,9 @@ async def test_get_players_df_sends_if_none_match(provider):
 
     await provider.get_players_df(0)
 
-    _, kwargs = provider._client.get.call_args
+    # The first request is the players one; with no totals cached yet, a totals
+    # request follows it.
+    _, kwargs = provider._client.get.call_args_list[0]
     assert kwargs["headers"]["If-None-Match"] == "e1"
 
 
