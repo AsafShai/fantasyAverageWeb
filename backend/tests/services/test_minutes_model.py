@@ -3,7 +3,6 @@
 from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
-import numpy as np
 
 from model_stats_inference.serving.minutes import FEATURES, MODEL_PATH, MinutesModel, MinutesState
 
