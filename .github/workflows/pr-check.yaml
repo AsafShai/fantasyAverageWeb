@@ -65,9 +65,15 @@ jobs:
         working-directory: backend
         run: uv sync --frozen
 
+      # One test process per core, a whole file at a time. Each process keeps its maths libraries to one thread:
+      # several processes that each spread over all cores stall each other.
       - name: Run tests
         working-directory: backend
-        run: PYTHONPATH=. uv run pytest
+        env:
+          OMP_NUM_THREADS: 1
+          OPENBLAS_NUM_THREADS: 1
+          POLARS_MAX_THREADS: 1
+        run: PYTHONPATH=. uv run pytest -n auto --dist loadfile
 
   # Lint, type check + build, and the two halves of the unit tests run side by
   # side, so the wait is the slowest one rather than all of them added up.
