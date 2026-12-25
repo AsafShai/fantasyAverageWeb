@@ -692,57 +692,95 @@ class TestPlayedOnlyDateRange(TestDynamicCategoriesDateRange):
         assert result.league_team_count == 3
 
 
+class _SnapshotConn:
+    """Answers the category probe and the season load; counts the loads."""
+
+    def __init__(self, days):
+        self.days = days
+        self.loads = 0
+
+    async def fetchval(self, query, *args):
+        return False
+
+    async def fetch(self, query, *args):
+        self.loads += 1
+        return [{
+            "scoring_period_id": i + 1, "date": day, "team_id": 1, "team_name": "A", "gp": i + 1,
+            "fgm": i, "fga": 2 * i, "fg_pct": 0.5, "ftm": i, "fta": i, "ft_pct": 1.0,
+            "three_pm": i, "reb": i, "ast": i, "stl": i, "blk": i, "pts": 100 * (i + 1),
+        } for i, day in enumerate(self.days)]
+
+
 class TestRangeReadsAreKept:
-    """A date range's snapshots are read once per standings write."""
+    """Every date range is answered from the season's rows, which DBService
+    reads once per standings write."""
+
+    @pytest.fixture
+    def conn(self, ranking_service, monkeypatch):
+        from datetime import date
+        from types import SimpleNamespace
+        from app.services.db_service import DBService
+
+        conn = _SnapshotConn([date(2026, 11, d) for d in (9, 17, 18)])
+
+        class Acquire:
+            async def __aenter__(self):
+                return conn
+
+            async def __aexit__(self, *exc):
+                return False
+
+        db = object.__new__(DBService)
+        monkeypatch.setattr(DBService, "_dynamic_columns", None)
+        monkeypatch.setattr(db, "_get_pool", AsyncMock(return_value=SimpleNamespace(acquire=Acquire)), raising=False)
+        ranking_service.data_provider.db_service = db
+        return conn
 
     @pytest.mark.asyncio
-    async def test_read_once_until_a_standings_write(self, ranking_service):
+    async def test_read_once_until_a_standings_write(self, ranking_service, conn):
         from datetime import date
         from app.utils import data_generation
 
-        read = AsyncMock(return_value=_stored_through(date(2026, 11, 18), date(2026, 11, 18)))
-        ranking_service.data_provider.db_service.get_snapshots_for_date_range = read
-        ranking_service._compute_delta = Mock(return_value=pl.DataFrame({'team_id': [1]}))
         span = (date(2026, 11, 18), date(2026, 11, 19))
-
-        first = await ranking_service.range_deltas(*span, settled=True)
+        start, end, delta, _, _ = await ranking_service.range_deltas(*span, settled=True)
+        assert (start, end) == (date(2026, 11, 18), date(2026, 11, 18))
+        assert delta["PTS"].to_list() == [100]
         again = await ranking_service.range_deltas(*span, settled=True)
-        assert first[:2] == again[:2] and read.await_count == 1
+        assert again[2].equals(delta) and conn.loads == 1
+
+        # Another range needs no read of its own.
+        start, _, delta, _, _ = await ranking_service.range_deltas(date(2026, 11, 10), date(2026, 11, 19), settled=True)
+        assert start == date(2026, 11, 10) and delta["PTS"].to_list() == [200]
+        assert conn.loads == 1
 
         data_generation.bump(data_generation.NIGHTLY, data_generation.BOX_SCORES)   # other tables
         await ranking_service.range_deltas(*span, settled=True)
-        assert read.await_count == 1
+        assert conn.loads == 1
 
+        conn.days.append(date(2026, 11, 19))
         data_generation.bump(data_generation.STANDINGS)   # the snapshot sync
-        await ranking_service.range_deltas(*span, settled=True)
-        assert read.await_count == 2
-
-        await ranking_service.range_deltas(date(2026, 11, 10), date(2026, 11, 19), settled=True)
-        assert read.await_count == 3   # another range is its own read
+        _, end, _, _, _ = await ranking_service.range_deltas(*span, settled=True)
+        assert end == date(2026, 11, 19) and conn.loads == 2
 
     @pytest.mark.asyncio
-    async def test_a_range_with_no_snapshot_is_not_kept(self, ranking_service):
+    async def test_a_range_before_the_first_snapshot_is_not_found(self, ranking_service, conn):
         from datetime import date
 
-        read = AsyncMock(return_value=(None, None, [], []))
-        ranking_service.data_provider.db_service.get_snapshots_for_date_range = read
         for _ in range(2):
             with pytest.raises(ResourceNotFoundError):
-                await ranking_service.range_deltas(date(2026, 11, 18), date(2026, 11, 19))
-        assert read.await_count == 2
+                await ranking_service.range_deltas(date(2026, 11, 1), date(2026, 11, 8))
+        assert conn.loads == 1   # a real answer, from the rows in memory
 
     @pytest.mark.asyncio
-    async def test_the_safety_cap_reads_again(self, ranking_service):
+    async def test_a_sync_that_wrote_is_read_in_the_same_request(self, ranking_service, conn):
+        """The recap's night right after ESPN's rollover: synced, then read again."""
         from datetime import date
-        from app.services import ranking_service as module
         from app.utils import data_generation
 
-        read = AsyncMock(return_value=_stored_through(date(2026, 11, 18), date(2026, 11, 18)))
-        ranking_service.data_provider.db_service.get_snapshots_for_date_range = read
-        ranking_service._compute_delta = Mock(return_value=pl.DataFrame({'team_id': [1]}))
-        span = (date(2026, 11, 18), date(2026, 11, 19))
-        await ranking_service.range_deltas(*span, settled=True)
-        gen, stored_at, value = module._range_reads[span]
-        module._range_reads[span] = (gen, stored_at - data_generation.MAX_AGE_S - 1, value)
-        await ranking_service.range_deltas(*span, settled=True)
-        assert read.await_count == 2
+        async def sync():
+            conn.days.append(date(2026, 11, 19))
+            data_generation.bump(data_generation.STANDINGS)
+            return True
+        ranking_service.data_provider.sync_db_now = AsyncMock(side_effect=sync)
+        _, end, _, _, _ = await ranking_service.range_deltas(date(2026, 11, 19), date(2026, 11, 20), settled=True)
+        assert end == date(2026, 11, 19) and conn.loads == 2

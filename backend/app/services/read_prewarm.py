@@ -49,6 +49,15 @@ async def _run(what: str, steps: list[tuple[str, Callable[[], Awaitable[object]]
     return failed
 
 
+def _startup_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
+    from app.config import settings
+    from app.services.db_service import get_db_service
+
+    db = get_db_service()
+    # Every date range of the standings and the heatmap is answered from these rows.
+    return [("season snapshots", lambda: db.get_season_snapshots(settings.league_id, settings.season_id))]
+
+
 def _standings_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
     # Deferred imports: these services sit above the jobs that call this.
     from app.services.today_service import TodayService
@@ -59,7 +68,7 @@ def _standings_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
         for mode in ("averages", "totals"):
             await today._stored_rank_changes(mode)
 
-    return [("today movers", today._get_movers), ("rank changes", rank_changes)]
+    return [("today movers", today._get_movers), ("rank changes", rank_changes), *_startup_steps()]
 
 
 def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
@@ -106,6 +115,11 @@ def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
         ("recap night", TodayService()._recap_night_run),
         *_standings_steps(),
     ]
+
+
+async def after_startup() -> list[str]:
+    """After startup, whose own reads have just woken the database."""
+    return await _run("startup", _startup_steps())
 
 
 async def after_nightly() -> list[str]:
