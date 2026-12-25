@@ -93,7 +93,7 @@ export function TeamRosterTable({ t }: { t: TeamDetailPage }) {
                   />
                 </td>
                 )}
-                <th scope="row" className={`${nameCellWrapClass(player.player_name)} font-medium text-ink sticky left-0 z-10 border-r border-line-card bg-surface`}>
+                <th scope="row" className={`ui-row-name ${nameCellWrapClass(player.player_name)} font-medium text-ink sticky left-0 z-10 border-r border-line-card bg-surface`}>
                   <span className="inline-flex items-center gap-2">
                     <PlayerHeadshot playerId={player.player_id} />
                     <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />

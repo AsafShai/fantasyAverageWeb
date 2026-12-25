@@ -13,12 +13,9 @@
   }
 }
 
-@layer base {
-  /* The name at the start of a row is a header for screen readers; it looks like the other cells. */
-  tbody th[scope="row"] { font-weight: inherit; text-align: inherit; }
-}
-
 @layer components {
+  /* The name at the start of a row, a th for screen readers, looks like the cells beside it. */
+  .ui-row-name { font-weight: inherit; text-align: inherit; }
   /* The spoken page name, for as long as the page has no title of its own (components/PageFrame). */
   main:has(h1:not(.ui-page-name)) .ui-page-name { display: none; }
 

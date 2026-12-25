@@ -121,7 +121,7 @@ export function RankingsTable({
                 {formatGain(gainZ ?? null, 2)}
               </td>
             )}
-            <th scope="row" className="font-medium text-ink whitespace-nowrap text-xs sm:text-sm sticky left-11 z-10 bg-surface group-hover:bg-sunken border-r border-line">
+            <th scope="row" className="ui-row-name font-medium text-ink whitespace-nowrap text-xs sm:text-sm sticky left-11 z-10 bg-surface group-hover:bg-sunken border-r border-line">
               <span className={`inline-flex flex-col items-start gap-0.5 max-w-full${onToggleLock ? ' w-full' : ''}`}>
                 <span className={`inline-flex items-center gap-1.5 max-w-full${onToggleLock ? ' pr-locked-name' : ''}`}>
                 {isAverage ? <span className="font-semibold">Avg</span> : <PlayerNameLink name={ranked.player.player_name} playerId={ranked.player.player_id} />}

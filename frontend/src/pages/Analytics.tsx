@@ -271,7 +271,7 @@ const Analytics = () => {
                   }`}
                 >
                   <th scope="row"
-                    className={`px-4 py-2 cursor-pointer transition-colors duration-150 ${
+                    className={`ui-row-name px-4 py-2 cursor-pointer transition-colors duration-150 ${
                       isHighlighted ? 'font-bold' : 'font-medium hover:bg-sunken-2'
                     } ${myTeamRowClass(isMyTeam(team.team_id))}`}
                     onClick={() => handleTeamClick(team.team_id)}

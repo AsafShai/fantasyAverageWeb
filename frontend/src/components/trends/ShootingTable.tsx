@@ -119,7 +119,7 @@ export function ShootingTable({ items, filters, windowDays, baselineSeasons, mod
               >
                 {i === 0 && (
                   <>
-                    <th scope="row" rowSpan={stats.length} className="align-top font-medium text-ink whitespace-nowrap sticky left-0 z-10 bg-surface border-r border-line">
+                    <th scope="row" rowSpan={stats.length} className="ui-row-name align-top font-medium text-ink whitespace-nowrap sticky left-0 z-10 bg-surface border-r border-line">
                       <Caret open={openStat !== undefined} />{group.player_name}
                     </th>
                     <td rowSpan={stats.length} className="hidden sm:table-cell align-top text-muted">{group.pro_team}</td>

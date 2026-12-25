@@ -40,7 +40,7 @@ function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integ
   if (!proj || proj.status === 'red' || !stats) {
     return (
       <tr className="border-t border-line-soft">
-        <th scope="row" className="whitespace-nowrap font-medium text-ink">
+        <th scope="row" className="ui-row-name whitespace-nowrap font-medium text-ink">
           <StatusDot status="red" reason={proj?.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
         </th>
         <td className="whitespace-nowrap text-muted">

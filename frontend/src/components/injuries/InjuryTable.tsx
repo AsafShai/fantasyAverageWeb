@@ -106,7 +106,7 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
                 </td>
                 <td className="text-ink-4 whitespace-nowrap">{gameTime || '—'}</td>
                 <td className="text-ink-4 whitespace-nowrap">{matchup || '—'}</td>
-                <th scope="row" className="text-ink-2 whitespace-nowrap py-2">
+                <th scope="row" className="ui-row-name text-ink-2 whitespace-nowrap py-2">
                     <span className="inline-flex items-center gap-2.5">
                       <InjuryPlayerPhoto name={r.player} playerId={playerIdFor?.(r.player, r.team)} />
                       {r.player}

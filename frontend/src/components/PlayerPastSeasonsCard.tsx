@@ -39,7 +39,7 @@ const PlayerPastSeasonsCard = ({ playerId }: { playerId: string }) => {
           <tbody className="bg-surface divide-y divide-line-soft">
             {seasons.map((s) => (
               <tr key={s.season}>
-                <th scope="row" className="py-2.5 font-semibold text-ink whitespace-nowrap">{s.season_label}</th>
+                <th scope="row" className="ui-row-name py-2.5 font-semibold text-ink whitespace-nowrap">{s.season_label}</th>
                 <td className="py-2.5 text-ink-4 whitespace-nowrap">{s.teams.join(' / ') || '—'}</td>
                 {PAST_SEASON_COLS.map((c) => (
                   <td key={c.key} className="py-2.5 text-center text-ink whitespace-nowrap">

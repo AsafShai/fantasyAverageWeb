@@ -136,7 +136,7 @@ const ShootingStatsSection = () => {
         <tbody className="bg-surface divide-y divide-line">
           {shots.map((team: TeamShotStats) => (
             <tr key={team.team.team_id} className="hover:bg-tint-orange-hover transition-colors duration-150 border-b border-line-soft">
-              <th scope="row" className={myTeamRowClass(isMyTeam(team.team.team_id))}>
+              <th scope="row" className={`ui-row-name ${myTeamRowClass(isMyTeam(team.team.team_id))}`}>
                 <Link
                   to={`/team/${team.team.team_id}`}
                   className="text-accent hover:text-accent-hover font-semibold transition-colors duration-150 hover:underline"

@@ -87,7 +87,7 @@ export const MockPlayerTableRow = memo(function MockPlayerTableRow({
       }`}
     >
       <td className="px-2 py-2 tabular-nums text-xs text-muted">{rank}</td>
-      <th scope="row" className="px-2 py-2 min-w-[12rem]">
+      <th scope="row" className="ui-row-name px-2 py-2 min-w-[12rem]">
         <PlayerIdentityCell
           link={false}
           name={player.name}

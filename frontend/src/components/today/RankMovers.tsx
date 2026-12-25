@@ -125,7 +125,7 @@ export default function RankMovers(props: RankMoversProps) {
                   onClick={() => navigate(`/team/${mover.team_id}`)}
                   className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-sunken"
                 >
-                  <th scope="row" className={`max-w-[8rem] px-1.5 py-1.5 text-xs text-ink sm:max-w-[11rem] sm:px-3 sm:text-sm ${myTeamRowClass(isMyTeam(mover.team_id))}`}>
+                  <th scope="row" className={`ui-row-name max-w-[8rem] px-1.5 py-1.5 text-xs text-ink sm:max-w-[11rem] sm:px-3 sm:text-sm ${myTeamRowClass(isMyTeam(mover.team_id))}`}>
                     <span className="inline-flex max-w-full items-center">
                       <RowLink to={`/team/${mover.team_id}`} className="truncate">{mover.team_name}</RowLink>
                       <MyTeamMark teamId={mover.team_id} />

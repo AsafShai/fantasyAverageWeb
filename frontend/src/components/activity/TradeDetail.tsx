@@ -249,14 +249,14 @@ const TradeDetail = ({
           </thead>
           <tbody className="tabular-nums">
             <tr className="border-b border-line-soft font-semibold">
-              <th scope="row" className="text-ink">GP</th>
+              <th scope="row" className="ui-row-name text-ink">GP</th>
               <td className="text-right">{gpCell(lines[0])}</td>
               <td>{shareBar(lines[0].gp, lines[1].gp)}</td>
               <td className="text-right">{gpCell(lines[1])}</td>
             </tr>
             {categories.map(cat => (
               <tr key={cat} className="border-b border-line-soft">
-                <th scope="row" className="text-ink">{cat}</th>
+                <th scope="row" className="ui-row-name text-ink">{cat}</th>
                 <td className="text-right whitespace-nowrap">{cell(lines[0], cat)}</td>
                 <td>
                   {isPctCategory(cat) ? (
@@ -325,7 +325,7 @@ const TradeDetail = ({
                   key={`${i}-${row.openSpot}-${row.stint.player_id}`}
                   className={`border-b border-line-soft ${row.counted ? '' : 'text-faint italic'}`}
                 >
-                  <th scope="row" className="whitespace-nowrap">
+                  <th scope="row" className="ui-row-name whitespace-nowrap">
                     <SideDot side={i as 0 | 1} />
                     {row.stint.name}
                     {row.openSpot && <span className="ml-1 text-xs text-faint">open spot</span>}

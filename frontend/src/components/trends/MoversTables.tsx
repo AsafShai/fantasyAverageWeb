@@ -74,7 +74,7 @@ function MoversTable<R>({ caption, rows: all, playerOf, sortValues, filters, col
                 onClick={() => toggle(player.player_id)}
                 className="group cursor-pointer border-b border-line-soft hover:bg-sunken"
               >
-                <th scope="row" className={`${PINNED} font-medium text-ink whitespace-nowrap bg-surface group-hover:bg-sunken`}>
+                <th scope="row" className={`ui-row-name ${PINNED} font-medium text-ink whitespace-nowrap bg-surface group-hover:bg-sunken`}>
                   <Caret open={isOpen} />
                   <RowButton aria-expanded={isOpen} onClick={() => toggle(player.player_id)}>{player.player_name}</RowButton>
                   {player.low_sample && <PartialMark />}

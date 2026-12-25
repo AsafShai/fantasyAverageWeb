@@ -169,7 +169,7 @@ export function SurpriseTable({
           // One player can have two rows over a period (two big nights): the key is the player-night.
           <tr key={`${row.player_id}-${row.game_date}`} className="group hover:bg-sunken">
             <td className={`${td} text-right text-faint ${stickyRank} ${stickyCell}`}>{startRank + i}</td>
-            <th scope="row" className={`px-1.5 py-2 sm:px-2 ${share ? 'min-w-[12rem]' : `sm:min-w-[12rem] ${nameCellWrapClass(row.player_name)}`} ${stickyPlayer} ${stickyCell}`}>
+            <th scope="row" className={`ui-row-name px-1.5 py-2 sm:px-2 ${share ? 'min-w-[12rem]' : `sm:min-w-[12rem] ${nameCellWrapClass(row.player_name)}`} ${stickyPlayer} ${stickyCell}`}>
               <PlayerCell row={row} eager={eager} share={share} />
             </th>
             {showDate && <td className={`${td} text-left tabular-nums`}>{fmtNight(row.game_date)}</td>}

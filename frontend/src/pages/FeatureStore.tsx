@@ -64,7 +64,7 @@ function FeatureTable({ title, features, quicks }: { title: string; features: Re
         <tbody>
           {rows.map(([k, v]) => (
             <tr key={k} className="border-t border-line-soft">
-              <th scope="row" className="py-1.5 font-mono text-xs text-ink-3">{k}</th>
+              <th scope="row" className="ui-row-name py-1.5 font-mono text-xs text-ink-3">{k}</th>
               <td className={`py-1.5 text-right tabular-nums ${v == null ? 'text-ghost' : 'text-ink'}`}>{fmt(v)}</td>
             </tr>
           ))}

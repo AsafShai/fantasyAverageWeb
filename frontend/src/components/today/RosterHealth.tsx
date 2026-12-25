@@ -133,7 +133,7 @@ export default function RosterHealth({ slateDate, gamesCount, teams }: RosterHea
                 onClick={() => navigate(`/team/${team.team_id}`)}
                 className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-sunken"
               >
-                <th scope="row" className={`sticky left-0 z-10 max-w-[6rem] bg-surface px-1.5 py-1.5 text-xs text-ink sm:max-w-[8rem] sm:px-2 sm:text-sm ${myTeamRowClass(isMyTeam(team.team_id))}`}>
+                <th scope="row" className={`ui-row-name sticky left-0 z-10 max-w-[6rem] bg-surface px-1.5 py-1.5 text-xs text-ink sm:max-w-[8rem] sm:px-2 sm:text-sm ${myTeamRowClass(isMyTeam(team.team_id))}`}>
                   <span className="inline-flex max-w-full items-center">
                     <RowLink to={`/team/${team.team_id}`} className="truncate">{team.team_name}</RowLink>
                     <MyTeamMark teamId={team.team_id} />

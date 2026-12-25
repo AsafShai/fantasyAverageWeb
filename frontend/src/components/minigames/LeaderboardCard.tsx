@@ -45,7 +45,7 @@ export default function LeaderboardCard({
                 className={`${PODIUM[r.rank] ?? ''} border-t border-line-soft`}
               >
                 <td className="py-1.5 pr-2 font-mono text-muted">{r.rank}</td>
-                <th scope="row" className="py-1.5 pr-2 font-medium text-ink">
+                <th scope="row" className="ui-row-name py-1.5 pr-2 font-medium text-ink">
                   {r.displayName}
                 </th>
                 <td className="py-1.5 pr-2 text-right font-semibold text-link">

@@ -84,7 +84,7 @@ export function PlayersTable({
           return (
             <Fragment key={player.player_id ?? player.player_name}>
               <tr>
-                <th scope="row"><PlayerNameLink name={player.player_name} playerId={player.player_id} /> <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} /></th>
+                <th scope="row" className="ui-row-name"><PlayerNameLink name={player.player_name} playerId={player.player_id} /> <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} /></th>
                 <td>{player.pro_team}</td>
                 <td>{player.positions.join(', ')}</td>
                 <td>

@@ -292,7 +292,7 @@ export default function WhoAmIGame() {
         <tbody>
           {rows.map((row) => (
             <tr key={row.guessedPlayerId}>
-              <th scope="row" className="p-1 font-medium whitespace-nowrap">{row.guessedName}</th>
+              <th scope="row" className="ui-row-name p-1 font-medium whitespace-nowrap">{row.guessedName}</th>
               {WHO_AM_I_COLUMNS.map((c) => {
                 const cell = row.feedback[c.key]
                 return (

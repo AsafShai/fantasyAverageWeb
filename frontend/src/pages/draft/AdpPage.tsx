@@ -123,7 +123,7 @@ const AdpTableRow = memo(function AdpTableRow({
   return (
     <tr className="border-b border-line-soft hover:bg-sunken">
       <td className="text-right text-muted">{listRank}</td>
-      <th scope="row" className="sticky left-0 z-10 bg-surface">
+      <th scope="row" className="ui-row-name sticky left-0 z-10 bg-surface">
         <PlayerIdentityCell
           name={player.name}
           playerId={player.espn_id}

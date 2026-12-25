@@ -34,7 +34,7 @@ The components do most of this. When you write something of your own:
   Emoji, arrows and drawings next to text get `aria-hidden="true"`.
 - **Headings.** One `h1` per page, then `h2`, then `h3`. `Heading` takes the level (`as`) apart from the look (`size`).
 - **Rows that can be clicked** keep their `onClick` for the mouse and have a `RowLink` or `RowButton` around the name.
-- **Tables.** `aria-label` on the table, `scope="col"` on headings, and `<th scope="row">` for the name at the start of a row (it looks like a `td`).
+- **Tables.** `aria-label` on the table, `scope="col"` on headings, and `<th scope="row" className="ui-row-name">` for the name at the start of a row (the class makes it look like a `td`).
   Sorting is `SortHeader`; when the cell is your own, `SortButton` inside a `<th aria-sort={ariaSort(dir)}>`.
 - **Tabs** are `tabProps`, `tabPanelProps` and `tabKeys`; round choices of your own are `radioProps` and `radioKeys`; lists and menus take `arrowKeys`.
 - **Something that opens.** A window that covers the page uses `Dialog`, `BottomSheet` or `useDismiss`: they take the focus, keep it and give it back.

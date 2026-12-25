@@ -48,7 +48,7 @@ function DepthChartTable({ positions, freeAgentIds }: { positions: DepthChartPos
             key={pos.abbreviation}
             className="border-b border-line-soft hover:bg-sunken transition-colors"
           >
-            <th scope="row" className="py-2.5 text-xs font-semibold text-muted uppercase tracking-wider whitespace-nowrap w-36">
+            <th scope="row" className="ui-row-name py-2.5 text-xs font-semibold text-muted uppercase tracking-wider whitespace-nowrap w-36">
               {pos.display_name}
             </th>
             {Array.from({ length: MAX_DEPTH }, (_, i) => {

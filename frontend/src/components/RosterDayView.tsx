@@ -90,7 +90,7 @@ export function RosterDayContent({
           <td className="whitespace-nowrap text-faint">
             <SlotPill slot={player.lineup_slot} activeTitle="Lineup slot at lock" />
           </td>
-          <th scope="row" className={`${nameCellWrapClass(player.player_name)} font-medium text-ink sticky left-0 z-10 border-r border-line-card ${stickyBg}`}>
+          <th scope="row" className={`ui-row-name ${nameCellWrapClass(player.player_name)} font-medium text-ink sticky left-0 z-10 border-r border-line-card ${stickyBg}`}>
             <span className="inline-flex items-center gap-2 align-middle">
               <PlayerHeadshot playerId={player.player_id} />
               <PlayerNameLink name={wrapFriendlyName(player.player_name)} playerId={player.player_id} />

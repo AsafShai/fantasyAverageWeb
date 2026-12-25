@@ -161,7 +161,7 @@ function RankProbabilityHeatmap({ teams, asOf }: { teams: TeamRankProbability[];
                 className={`transition-all duration-150 ${isSelected ? 'border-[3px] border-black dark:border-white' : ''}`}
               >
                 <th scope="row"
-                  className={`py-1.5 whitespace-nowrap cursor-pointer transition-colors duration-150 ${isSelected ? 'font-bold text-ink' : 'font-medium text-ink-2 hover:bg-sunken-2'} ${myTeamRowClass(isMyTeam(team.team_id))}`}
+                  className={`ui-row-name py-1.5 whitespace-nowrap cursor-pointer transition-colors duration-150 ${isSelected ? 'font-bold text-ink' : 'font-medium text-ink-2 hover:bg-sunken-2'} ${myTeamRowClass(isMyTeam(team.team_id))}`}
                   onClick={() => setSelectedTeamId(prev => prev === team.team_id ? null : team.team_id)}
                 >
                   <RowButton aria-pressed={isSelected} onClick={() => setSelectedTeamId(prev => prev === team.team_id ? null : team.team_id)}>{team.team_name}</RowButton>
@@ -296,7 +296,7 @@ function RankingTable({ rankings, asOf }: { rankings: TeamRanking[]; asOf: strin
           {sorted.map(team => (
             <tr key={team.team_id} className="border-b border-line-soft hover:bg-sunken">
               <td className="font-bold">{team.rank}</td>
-              <th scope="row" className={`font-medium whitespace-nowrap ${myTeamRowClass(isMyTeam(team.team_id))}`}>
+              <th scope="row" className={`ui-row-name font-medium whitespace-nowrap ${myTeamRowClass(isMyTeam(team.team_id))}`}>
                 {team.team_name}
                 <MyTeamMark teamId={team.team_id} />
               </th>
@@ -418,7 +418,7 @@ function ProjectionSummary({ predictions }: { predictions: TeamPrediction[] }) {
         <tbody>
           {sorted.map(team => (
             <tr key={team.team_id} className="border-b border-line-soft hover:bg-sunken">
-              <th scope="row" className={`font-medium whitespace-nowrap ${myTeamRowClass(isMyTeam(team.team_id))}`}>
+              <th scope="row" className={`ui-row-name font-medium whitespace-nowrap ${myTeamRowClass(isMyTeam(team.team_id))}`}>
                 {team.team_name}
                 <MyTeamMark teamId={team.team_id} />
               </th>

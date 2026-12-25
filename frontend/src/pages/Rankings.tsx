@@ -451,7 +451,7 @@ const Rankings = () => {
                     <Delta value={movesByTeam.get(team.team.team_id)?.rank_delta} showSame />
                   </span>
                 </td>
-                <th scope="row" className={`${TEAM_NAME_CELL_CLASS} sticky left-0 z-10 bg-surface group-hover:bg-tint-blue ${isMyTeam(team.team.team_id) ? 'shadow-mine-pinned' : 'shadow-pinned'}`}>
+                <th scope="row" className={`ui-row-name ${TEAM_NAME_CELL_CLASS} sticky left-0 z-10 bg-surface group-hover:bg-tint-blue ${isMyTeam(team.team.team_id) ? 'shadow-mine-pinned' : 'shadow-pinned'}`}>
                   <div className={TEAM_NAME_BOX_CLASS}>
                     <Link
                       to={`/team/${team.team.team_id}`}

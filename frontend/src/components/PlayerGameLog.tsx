@@ -184,7 +184,7 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
               const date = logDate(game.game_date)
               return (
                 <tr key={game.game_id} className="group">
-                  <th scope="row" className={`${stickyBody} left-0 border-t border-line-soft px-2 py-1.5 min-w-[4.75rem]`}>
+                  <th scope="row" className={`ui-row-name ${stickyBody} left-0 border-t border-line-soft px-2 py-1.5 min-w-[4.75rem]`}>
                     <time dateTime={game.game_date} className="block leading-tight">
                       <span className="block text-3xs uppercase tracking-wide text-faint">{date.weekday}</span>
                       <span className="text-ink-3">{date.day}</span>
