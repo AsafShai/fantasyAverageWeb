@@ -60,15 +60,23 @@ def _startup_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
 
 def _standings_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
     # Deferred imports: these services sit above the jobs that call this.
+    from app.config import settings
+    from app.services.db_service import get_db_service
     from app.services.today_service import TodayService
 
     today = TodayService()
+    db = get_db_service()
+
+    async def over_time() -> None:
+        # The over-time chart's default source.
+        await db.get_rankings_over_time("team_rankings_averages", None, settings.league_id, settings.season_id)
 
     async def rank_changes() -> None:
         for mode in ("averages", "totals"):
             await today._stored_rank_changes(mode)
 
-    return [("today movers", today._get_movers), ("rank changes", rank_changes), *_startup_steps()]
+    return [("today movers", today._get_movers), ("rank changes", rank_changes),
+            ("over time", over_time), *_startup_steps()]
 
 
 def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:

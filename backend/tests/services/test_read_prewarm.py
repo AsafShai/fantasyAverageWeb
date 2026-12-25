@@ -76,7 +76,8 @@ async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
          patch.object(today_service.TodayService, "_recap_night_run", AsyncMock()) as recap_night, \
          patch.object(today_service.TodayService, "_get_movers", AsyncMock()) as movers, \
          patch.object(today_service.TodayService, "_stored_rank_changes", AsyncMock()) as rank_changes, \
-         patch.object(DBService, "get_season_snapshots", AsyncMock()) as snapshots:
+         patch.object(DBService, "get_season_snapshots", AsyncMock()) as snapshots, \
+         patch.object(DBService, "get_rankings_over_time", AsyncMock()) as over_time:
         assert await read_prewarm.after_nightly() == []
 
     assert [c.args[0] for c in windowed.await_args_list] == [
@@ -95,6 +96,8 @@ async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
     movers.assert_awaited_once_with()
     assert [c.args for c in rank_changes.await_args_list] == [("averages",), ("totals",)]
     snapshots.assert_awaited_once_with(settings.league_id, settings.season_id)
+    over_time.assert_awaited_once_with(
+        "team_rankings_averages", None, settings.league_id, settings.season_id)
 
 
 @pytest.mark.asyncio
@@ -111,6 +114,7 @@ async def test_after_the_refill_a_date_range_reads_nothing(real_steps, refill):
 
     with patch.object(TodayService, "_get_movers", AsyncMock()), \
          patch.object(TodayService, "_stored_rank_changes", AsyncMock()), \
+         patch.object(DBService, "get_rankings_over_time", AsyncMock()), \
          patch.object(DBService, "_load_season_snapshots", autospec=True, side_effect=load) as loads:
         data_generation.bump(data_generation.STANDINGS)
         assert await refill() == []

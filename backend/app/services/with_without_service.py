@@ -25,7 +25,7 @@ from app.services.db_service import DBService
 from app.services.roster_stints import service as stints_service
 from app.services.roster_stints.matching import name_tokens
 from app.services.roster_stints.service import RosterStintsService, current_season, eastern_today
-from app.services import injury_service
+from app.services import injury_service, player_box_store
 from app.utils import data_generation, ttl_dict
 from model_stats_inference.espn.teams import TEAM_ID_TO_ABBR, TEAM_ID_TO_NAME, TEAM_IDS
 
@@ -37,7 +37,7 @@ LINE_FIELDS = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "3PM", "FGM", "FGA", "F
 _COLUMNS = ["min", "pts", "reb", "ast", "stl", "blk", "fg3m", "fgm", "fga", "ftm", "fta", "tov", "fg3a", "oreb", "dreb", "pf"]
 _APPROX_SOURCES = {"box", "box_only"}
 CACHE_TTL = 30 * 60
-# A team without rows: no games yet, or the database could not be read.
+# A team without rows or stints: no games yet, or the database could not be read.
 EMPTY_TTL = 60
 
 # Keyed by the stints build too, so each rebuild orphaned 30 teams' payloads;
@@ -45,11 +45,12 @@ EMPTY_TTL = 60
 _cache: dict[tuple, tuple[float, dict]] = {}
 _MAX_ENTRIES = 30
 
-# The team's stored rows (box scores and stints) under the payload: the payload
-# carries today's owners and outs, so it keeps CACHE_TTL, but rebuilding it
-# reads these again only after a box-score write (its data generation), a
-# stints rebuild (part of the key) or the safety cap: each read after five
-# idle minutes wakes the scale-to-zero database.
+# The payload's stored rows (box scores and stints) come from memory: the
+# season's box scores in player_box_store, the stints in roster_stints.service.
+# Only when that store can't serve are a team's rows read from the database and
+# kept here, until a box-score write (its data generation), a stints rebuild
+# (part of the key) or the safety cap: each read after five idle minutes wakes
+# the scale-to-zero database.
 # (season, team_id, stints build) -> (box-score generation, time.monotonic(), data)
 _stored: dict[tuple, tuple[tuple, float, tuple]] = {}
 
@@ -65,6 +66,11 @@ def clear_cache() -> None:
 
 async def _stored_team_data(season: str, team_id: int, stints_build) -> tuple:
     """((games, rows), stints) for the team, read once per write."""
+    store = await player_box_store.get_store(season)
+    if store is not None:
+        _stored.clear()   # the store holds the same rows, for every team
+        games, rows = store.team_season(team_id, _COLUMNS)
+        return (_games(games), rows), await RosterStintsService().team_stints(season, team_id)
     key = (season, team_id, stints_build)
     hit = _stored.get(key)
     if hit is not None and data_generation.is_fresh(hit[0], (data_generation.BOX_SCORES,), hit[1]):
@@ -72,7 +78,7 @@ async def _stored_team_data(season: str, team_id: int, stints_build) -> tuple:
     generation = data_generation.current(data_generation.BOX_SCORES)
     data = await asyncio.gather(_query(team_id, season), RosterStintsService().team_stints(season, team_id))
     (games, rows), stints = data
-    if games and rows:   # nothing: no games yet, or the read failed
+    if games and rows and stints:   # nothing: no games yet, or the read failed
         for k in [k for k in _stored if k[:2] == key[:2]]:
             del _stored[k]   # one entry per team: an older stints build's goes
         _stored[key] = (generation, time.monotonic(), (data[0], data[1]))
@@ -193,6 +199,8 @@ def build_team_payload(
 
 
 async def _query(team_id: int, season: str) -> tuple[list[dict], list[dict]]:
+    """The team's games and player lines from the database: the fallback when
+    player_box_store can't serve (SeasonBoxStore.team_season gives the same)."""
     pool = await DBService()._get_pool()
     if pool is None:
         return [], []
@@ -214,9 +222,14 @@ async def _query(team_id: int, season: str) -> tuple[list[dict], list[dict]]:
             FROM fs_player_games p
             LEFT JOIN fs_team_games t ON t.team_id = p.team_id AND t.game_id = p.game_id
             WHERE p.season = $1 AND p.team_id = $2
+            ORDER BY p.game_date, p.game_id, p.player_id
             """,
             season, team_id,
         )
+    return _games(game_rows), [dict(r) for r in rows]
+
+
+def _games(game_rows) -> list[dict]:
     games = []
     for g in game_rows:
         pts, opp = int(g["pts"]), int(g["opp_pts"])
@@ -228,7 +241,7 @@ async def _query(team_id: int, season: str) -> tuple[list[dict], list[dict]]:
             "home": " vs. " in (g["matchup"] or ""),
             "result": f"{'W' if pts > opp else 'L'} {max(pts, opp)}-{min(pts, opp)}",
         })
-    return games, [dict(r) for r in rows]
+    return games
 
 
 async def _owners() -> dict[int, dict | None]:
@@ -263,5 +276,5 @@ async def team_payload(team_id: int) -> dict:
         team_id, season, games, rows, stints, owners, out_today_by_team().get(team_id, {}),
         list(categories), [c for c in categories if c in reverse],
     )
-    ttl_dict.store(_cache, key, time.monotonic() + (CACHE_TTL if games and rows else EMPTY_TTL), payload, _MAX_ENTRIES)
+    ttl_dict.store(_cache, key, time.monotonic() + (CACHE_TTL if games and rows and stints else EMPTY_TTL), payload, _MAX_ENTRIES)
     return payload
