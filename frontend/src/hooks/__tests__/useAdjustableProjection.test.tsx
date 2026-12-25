@@ -1,0 +1,51 @@
+import { act, renderHook } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import type { PlayerMatchup } from '../../types/api'
+import { useAdjustableProjection } from '../useAdjustableProjection'
+
+vi.mock('../../store/api/fantasyApi', () => ({
+  usePredictProjectionMutation: () => [() => ({ unwrap: () => new Promise(() => {}) })],
+}))
+
+function matchup(defaultMinutes: number, over: Partial<PlayerMatchup> = {}): PlayerMatchup {
+  return {
+    player_name: 'Podziemski', pro_team: 'GSW', opponent: 'DEN', is_home: true, game_date: '2026-12-25',
+    projection: { default_minutes: defaultMinutes, status: 'green', reason: '', stats: null },
+    ...over,
+  } as PlayerMatchup
+}
+
+const setup = () => renderHook(({ m }) => useAdjustableProjection(m), { initialProps: { m: matchup(33) } })
+
+describe('useAdjustableProjection', () => {
+  it('follows the default while the minutes were not set by hand', () => {
+    const { result, rerender } = setup()
+    rerender({ m: matchup(35) })   // a teammate was switched to out
+    expect(result.current.minutes).toBe(35)
+    expect(result.current.isAdjusted).toBe(false)
+  })
+
+  it('keeps minutes set by hand when only the default moves under them', () => {
+    const { result, rerender } = setup()
+    act(() => result.current.setMinutes(20))
+    rerender({ m: matchup(35) })
+    expect(result.current.minutes).toBe(20)
+    expect(result.current.isAdjusted).toBe(true)
+  })
+
+  it('setting the minutes back to the default is not a hand-set number', () => {
+    const { result, rerender } = setup()
+    act(() => result.current.setMinutes(20))
+    act(() => result.current.setMinutes(33))
+    rerender({ m: matchup(35) })
+    expect(result.current.minutes).toBe(35)
+  })
+
+  it('drops hand-set minutes on another game, also a second straight one against the same opponent', () => {
+    const { result, rerender } = setup()
+    act(() => result.current.setMinutes(20))
+    rerender({ m: matchup(34, { game_date: '2026-12-27', is_home: false }) })
+    expect(result.current.minutes).toBe(34)
+    expect(result.current.isAdjusted).toBe(false)
+  })
+})

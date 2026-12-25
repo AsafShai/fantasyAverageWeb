@@ -27,7 +27,8 @@ export function useAdjustableProjection(matchup: PlayerMatchup, resetKey: number
   // and show the previous slate's numbers. Keyed on stable primitives, not
   // the `proj` object identity, so a same-slate refetch (e.g. RTK Query
   // background revalidation) can't silently wipe an adjusted slider.
-  const gameKey = `${matchup.opponent}|${resetKey}`
+  // The date and the side too: two straight games against one opponent are two games.
+  const gameKey = `${matchup.game_date}|${matchup.opponent}|${matchup.is_home}|${resetKey}`
   const slateKey = `${gameKey}|${proj?.default_minutes}`
   const [syncedGameKey, setSyncedGameKey] = useState(gameKey)
   const [syncedSlateKey, setSyncedSlateKey] = useState(slateKey)
