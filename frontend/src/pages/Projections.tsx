@@ -19,6 +19,7 @@ import { useMyTeam } from '../context/MyTeamContext';
 import { useFollowMyTeamValue } from '../hooks/useFollowMyTeam';
 import { Heading, Select, TextInput, Button, Table, Checkbox, useAnnounce } from '../ui'
 import { StatusDot } from '../components/StatusDot'
+import { PlayerHeadshot } from '../components/PlayerHeadshot'
 
 const STAT_COLS: [keyof ProjectionStats, string][] = [
   ['three_pm', '3PM'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'STL'], ['blk', 'BLK'], ['pts', 'PTS'],
@@ -33,8 +34,9 @@ function VFrac({ m, a }: { m: string; a: string }) {
   );
 }
 
-function ProjectionRow({ matchup, integerMode, lineup, edited, onOpenLineup }: {
+function ProjectionRow({ matchup, integerMode, playerId, lineup, edited, onOpenLineup }: {
   matchup: PlayerMatchup; integerMode: boolean
+  playerId: number | undefined
   /** His team's significant players, when who plays can be changed (the live slate). */
   lineup: TeamLineup | undefined
   /** His numbers follow the visitor's what-if, not the injury report. */
@@ -50,7 +52,12 @@ function ProjectionRow({ matchup, integerMode, lineup, edited, onOpenLineup }: {
     return (
       <tr className="border-t border-line-soft">
         <th scope="row" className="ui-row-name whitespace-nowrap font-medium text-ink">
-          <StatusDot status="red" reason={proj?.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
+          <span className="inline-flex items-center gap-2">
+            <StatusDot status="red" reason={proj?.reason} />
+            <PlayerHeadshot playerId={playerId} />
+            <span>{matchup.player_name}</span>
+            <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
+          </span>
         </th>
         <td className="whitespace-nowrap text-muted">
           {matchup.pro_team} {matchup.is_home ? 'vs' : '@'} {matchup.opponent}
@@ -69,7 +76,12 @@ function ProjectionRow({ matchup, integerMode, lineup, edited, onOpenLineup }: {
   return (
     <tr className="border-t border-line-soft hover:bg-selected">
       <td className="whitespace-nowrap font-medium text-ink">
-        <StatusDot status={proj.status} reason={proj.reason} /> <span className="ml-1">{matchup.player_name}</span> <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
+        <span className="inline-flex items-center gap-2">
+            <StatusDot status={proj.status} reason={proj.reason} />
+            <PlayerHeadshot playerId={playerId} />
+            <span>{matchup.player_name}</span>
+            <InjuryBadge info={badgeFromStatus(matchup.player_name, matchup.injury_status, matchup.injury_source)} />
+          </span>
       </td>
       <td className="whitespace-nowrap text-muted">
         {matchup.pro_team} {matchup.is_home ? 'vs' : '@'} {matchup.opponent}
@@ -151,8 +163,10 @@ export default function Projections() {
 
   const withGames = useMemo(() => lineups.rows.filter((m) => {
     if (!m.on_depth_chart) return false;
-    // An Out player the visitor switched to playing is shown again.
-    if (isLiveSlate && (m.injury_status === 'Out' || m.injury_status === 'Suspended') && !lineups.switchedOn.has(m.player_name)) return false;
+    // An Out player is hidden only while the minutes count him out: not one
+    // the visitor switched to playing, nor one ESPN expects back by a later game.
+    if (isLiveSlate && (m.injury_status === 'Out' || m.injury_status === 'Suspended')
+      && m.projection?.counted_out !== false && !lineups.switchedOn.has(m.player_name)) return false;
     return true;
   }), [lineups.rows, lineups.switchedOn, isLiveSlate]);
 
@@ -270,7 +284,7 @@ export default function Projections() {
         <span className="text-sm text-muted">{filtered.length} players</span>
       </div>
 
-      <LineupChanges changes={lineups.changes} onDrop={lineups.drop} onResetAll={lineups.resetAll} />
+      <LineupChanges playerIds={playerIdMap} changes={lineups.changes} onDrop={lineups.drop} onResetAll={lineups.resetAll} />
       <Table aria-label="Projections" head="plain" pinned tall boxClassName="bg-surface shadow-lg rounded-lg border border-line">
         <thead>
           <tr>
@@ -284,7 +298,7 @@ export default function Projections() {
         </thead>
         <tbody>
           {filtered.map((matchup) => (
-            <ProjectionRow key={matchup.player_name} matchup={matchup} integerMode={integerMode}
+            <ProjectionRow key={matchup.player_name} matchup={matchup} integerMode={integerMode} playerId={playerIdMap.get(matchup.player_name)}
               lineup={lineups.lineups.get(matchup.pro_team)} edited={lineups.edited(matchup.pro_team, matchup.player_name)} onOpenLineup={(team, player) => setLineupFor({ team, player })} />
           ))}
           {filtered.length === 0 && (
@@ -299,6 +313,7 @@ export default function Projections() {
       {openLineup && (
         <LineupDialog
           lineup={openLineup}
+          playerIds={playerIdMap}
           player={lineupFor && openedFrom ? { name: lineupFor.player, minutes: openedFrom.default_minutes } : undefined}
           scope={lineups.scope}
           onScope={lineups.setScope}

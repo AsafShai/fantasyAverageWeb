@@ -76,6 +76,8 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
   const [scope, setScope] = usePersistedState<LineupScope>('projections.lineupScope', 'team')
   const [teamMinutes] = useTeamMinutesMutation()
   const latest = useRef<Record<string, number>>({})
+  /** Per what-if: the last one the server answered, to go back to when a request fails. */
+  const confirmed = useRef<Record<string, Override>>({})
 
   const basis = useMemo(() => {
     const byTeam: Record<string, string> = {}
@@ -173,11 +175,12 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
   /** Forget one what-if (also one whose request is still on its way). */
   const drop = useCallback((key: string) => {
     latest.current[key] = (latest.current[key] ?? 0) + 1
+    delete confirmed.current[key]
     put(key, undefined)
     setFailed(key, false)
   }, [put, setFailed])
 
-  const send = useCallback(async (key: string, asked: Override, before: Override | undefined, gameDate: string | null) => {
+  const send = useCallback(async (key: string, asked: Override, gameDate: string | null) => {
     const turn = (latest.current[key] ?? 0) + 1
     latest.current[key] = turn
     const current = () => latest.current[key] === turn
@@ -189,11 +192,12 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
       const projections = Object.fromEntries(
         players.filter((p) => asked.player === null || p.player_name === asked.player).map((p) => [p.player_name, p.projection]),
       )
-      put(key, { ...asked, projections, pending: false })
+      put(key, confirmed.current[key] = { ...asked, projections, pending: false })
     } catch (error) {
       if (!current()) return
-      // The switch goes back to what it showed, so pressing it again asks again.
-      put(key, before)
+      // Back to the last what-if the server answered (or none), so the page never
+      // lists a change the minutes do not follow, and pressing again asks again.
+      put(key, confirmed.current[key])
       if ((error as { status?: number }).status === 409) onStale?.()   // the slate moved on to another game
       else setFailed(key, true)
     }
@@ -207,6 +211,7 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
 
   const resetAll = useCallback(() => {
     for (const key of Object.keys(saved)) latest.current[key] = (latest.current[key] ?? 0) + 1
+    confirmed.current = {}
     setOverrides({})
     setFailures({})
   }, [saved])
@@ -228,18 +233,21 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
       return
     }
     const asked = { team, player: only, basis: basis[team], out: list, projections: before?.projections ?? null, pending: true }
-    void send(key, asked, before && { ...before, pending: false }, matchups.find((m) => m.pro_team === team)?.game_date ?? null)
+    void send(key, asked, matchups.find((m) => m.pro_team === team)?.game_date ?? null)
   }, [matchups, overrides, reportedOut, basis, scope, drop, send])
 
   /** Every what-if in force, against the injury report: what the page lists above the table. */
-  const changes = useMemo((): LineupChange[] => Object.entries(overrides).map(([key, o]) => {
-    const reported = reportedOut[o.team] ?? []
+  const changes = useMemo((): LineupChange[] => (enabled ? Object.entries(overrides) : []).map(([key, o]) => {
+    // A player's own what-if starts from his team's, so it is told against that.
+    const reported = (o.player !== null ? overrides[o.team]?.out : undefined) ?? reportedOut[o.team] ?? []
     return {
       key, team: o.team, player: o.player,
       out: o.out.filter((n) => !reported.includes(n)),
       plays: reported.filter((n) => !o.out.includes(n)),
     }
-  }), [overrides, reportedOut])
+  // A team's own change first, then its players', so a long list reads team by team.
+  }).filter((c) => c.out.length + c.plays.length > 0).sort((a, b) => a.team.localeCompare(b.team) || Number(a.player !== null) - Number(b.player !== null)
+    || (a.player ?? '').localeCompare(b.player ?? '')), [overrides, reportedOut, enabled])
 
   /** Players the visitor switched to playing for the whole team: shown even where Out is hidden. */
   const switchedOn = useMemo(
@@ -255,6 +263,11 @@ export type Lineups = ReturnType<typeof useLineups>
 /** The row's own lamp: significant teammates who do not play tonight. */
 export function outTeammates(matchup: PlayerMatchup): string[] {
   return matchup.projection?.out_teammates ?? []
+}
+
+/** Who a what-if applies to, in words: "All of GSW" or "Only Brandin Podziemski (GSW)". */
+export function changeScope(change: LineupChange): string {
+  return change.player ? `Only ${change.player} (${change.team})` : `All of ${change.team}`
 }
 
 /** What a what-if changed against the injury report, in words: "Curry out, Butler plays". */

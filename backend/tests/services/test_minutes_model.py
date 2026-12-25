@@ -144,14 +144,14 @@ def _season_state(games: int = 12) -> MinutesState:
     return state
 
 
-def _slate(state, out_names=frozenset(), model=None, *, long_out_names=frozenset(), rows=ROWS, names=NAMES):
+def _slate(state, out_names=frozenset(), model=None, *, rows=ROWS, names=NAMES):
     from app.services.nba_matchup_service import GameInfo
 
     service, store, patched = _service(state, model or MinutesModel.load(MODEL_PATH), names)
     with patched, patch("app.services.live_projection_service.current_season", return_value="2026-27"), \
             patch("app.services.live_projection_service.team_id_for_abbr", return_value=DEN):
         return service._slate_minutes(
-            store, rows, {"DEN": GameInfo(opponent="LAL", is_home=True)}, out_names, DAY + timedelta(days=24), long_out_names,
+            store, rows, {"DEN": GameInfo(opponent="LAL", is_home=True)}, out_names, DAY + timedelta(days=24),
         )
 
 
@@ -188,16 +188,6 @@ def test_a_new_arrival_taken_as_out_stays_listed_but_moves_nobody():
     assert out[6]["out_teammates"] == []                     # his new teammates never played with him
 
 
-def test_espn_out_for_a_later_day_holds_only_after_a_long_absence():
-    recent = _slate(_season_state(), long_out_names=frozenset({"player1"}))   # played two days ago
-    assert not recent[1]["counted_out"] and recent[6]["out_teammates"] == []
-    state = MinutesState()
-    for g in range(12):                                      # the star's last game is 20 days back
-        state.add_game(DEN, "2026-27", DAY + timedelta(days=2 * g), [(pid, float(m), pos) for pid, m, pos in ROSTER if pid != 1 or g < 3])
-    gone = _slate(state, long_out_names=frozenset({"player1"}))
-    assert gone[1]["counted_out"] and gone[1]["default_minutes"] == 0.0
-
-
 def test_who_counts_as_out_today_and_on_a_later_day():
     from app.models.injury_models import InjuryBadge
     from app.services import injury_service
@@ -209,9 +199,24 @@ def test_who_counts_as_out_today_and_on_a_later_day():
         "questionable": InjuryBadge(player="Questionable", team="Denver Nuggets", status="Questionable", source="report"),
     }
     with patch.object(injury_service, "today_et", return_value=DAY):
-        assert injury_service.counted_out(DAY, badges) == ({"reported", "espnout", "doubtful"}, frozenset())
-        # ESPN's status is today's: for a later game it holds only after a long absence.
-        assert injury_service.counted_out(DAY + timedelta(days=4), badges) == ({"reported"}, {"espnout", "doubtful"})
+        assert injury_service.counted_out(DAY, badges) == {"reported", "espnout", "doubtful"}
+        # ESPN's status is today's: for a later game it holds until the day ESPN expects him back.
+        later = DAY + timedelta(days=4)
+        assert injury_service.counted_out(later, badges) == {"reported"}
+        returns = {"espnout": later + timedelta(days=1), "doubtful": later, "questionable": later + timedelta(days=9)}
+        assert injury_service.counted_out(later, badges, returns) == {"reported", "espnout"}
+
+
+def test_return_dates_are_read_from_espns_injury_list():
+    from app.services import injury_service
+
+    payload = {"injuries": [{"injuries": [
+        {"athlete": {"displayName": "Jimmy Butler III"}, "status": "Out", "details": {"returnDate": "2027-01-10"}},
+        {"athlete": {"displayName": "No Date"}, "status": "Out", "details": {}},
+        {"athlete": {"displayName": "Bad Date"}, "status": "Out", "details": {"returnDate": "soon"}},
+    ]}, {"injuries": None}]}
+    from app.utils.name_matching import normalize_player_name
+    assert injury_service.parse_return_dates(payload) == {normalize_player_name("Jimmy Butler III"): date(2027, 1, 10)}
 
 
 def test_a_player_who_left_the_league_is_not_a_teammate():

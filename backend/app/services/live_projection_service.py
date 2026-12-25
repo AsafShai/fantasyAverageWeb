@@ -51,11 +51,6 @@ _MINUTES_HISTORY_DAYS = 400
 # After a failed load (database down at warm-up) it is tried again this often,
 # so one blip does not leave the defaults on 60/40 until the next nightly.
 _MINUTES_RETRY_S = 600
-# ESPN's Out for a game on a later day is believed only for a player who has
-# not played for this long: a long injury holds, last night's rest does not.
-LONG_OUT_DAYS = 7
-
-
 @dataclass(slots=True)
 class _Minutes:
     """The default-minutes model and the box-score state it reads (~0.3 MB)."""
@@ -131,16 +126,13 @@ class LiveProjectionService:
 
     async def project_today(
         self, players_df: pl.DataFrame, games_today: dict[str, GameInfo],
-        out_names: frozenset[str] = frozenset(), *, long_out_names: frozenset[str] = frozenset(),
-        cache: bool = True,
+        out_names: frozenset[str] = frozenset(), *, cache: bool = True,
     ) -> dict[str, dict]:
         """player_name -> {default_minutes, base_minutes, significant, counted_out,
         out_teammates, status, reason, stats|None} for every player with a game
         today who resolves in the live store. ``out_names`` (normalized) are the
         players taken as not playing: they get 0 minutes and their teammates'
-        defaults move. ``long_out_names`` are taken the same way only if they
-        have not played for LONG_OUT_DAYS (injury_service.counted_out).
-        ``cache=False`` for a what-if that must not push the real
+        defaults move (injury_service.counted_out). ``cache=False`` for a what-if that must not push the real
         slate out of the cache."""
         inference = await self._ensure_inference()
         if inference is None or not games_today:
@@ -151,7 +143,7 @@ class LiveProjectionService:
         unmatched: list[str] = []
         today = _today()
         rows = players_df.to_dicts()
-        defaults = self._slate_minutes(inference.store, rows, games_today, out_names, today, long_out_names)
+        defaults = self._slate_minutes(inference.store, rows, games_today, out_names, today)
         for row in rows:
             name = str(row.get('Name', ''))
             info = games_today.get(str(row.get('Pro Team', '')))
@@ -207,11 +199,10 @@ class LiveProjectionService:
 
     def _slate_minutes(
         self, store: FeatureStore, rows: list[dict], games_today: dict[str, GameInfo],
-        out_names: frozenset[str], today: date, long_out_names: frozenset[str] = frozenset(),
+        out_names: frozenset[str], today: date,
     ) -> dict[int, dict]:
         """player id -> his default minutes tonight and what moved them. Without
-        the minutes model every default is the plain 60/40 and nobody is out.
-        ``long_out_names`` are out only if they last played LONG_OUT_DAYS ago or more."""
+        the minutes model every default is the plain 60/40 and nobody is out."""
         rosters: dict[str, dict[int, str]] = {}
         for row in rows:
             team, name = str(row.get('Pro Team', '')), str(row.get('Name', ''))
@@ -227,11 +218,7 @@ class LiveProjectionService:
             if minutes is None or team_id is None:
                 defaults.update((pid, _plain_default(base[pid])) for pid in names)
                 continue
-            out = {
-                pid for pid, name in names.items()
-                if (key := normalize_player_name(name)) in out_names
-                or (key in long_out_names and _long_absent(minutes.state.last_played(pid), today))
-            }
+            out = {pid for pid, name in names.items() if normalize_player_name(name) in out_names}
             night = minutes.state.night(
                 team_id, [pid for pid in names if pid not in out], list(out), today, games_today[team].is_home, season,
             )
@@ -257,7 +244,6 @@ class LiveProjectionService:
     async def project_next_game(
         self, player_name: str, opponent: str, is_home: bool, minutes: float | None = None,
         *, team: str | None = None, players_df: pl.DataFrame | None = None, out_names: frozenset[str] = frozenset(),
-        long_out_names: frozenset[str] = frozenset(),
     ) -> dict | None:
         """Single player, full projection envelope (default_minutes + status +
         stats) — the player-page card, which has no batch slate to read from.
@@ -279,7 +265,7 @@ class LiveProjectionService:
         if team is not None and players_df is not None:
             roster = players_df.filter(pl.col('Pro Team') == team).to_dicts()
             game = GameInfo(opponent=opponent, is_home=is_home)
-            default = self._slate_minutes(inference.store, roster, {team: game}, out_names, today, long_out_names).get(pid)
+            default = self._slate_minutes(inference.store, roster, {team: game}, out_names, today).get(pid)
         if default is None:
             default = _plain_default(_default_minutes(inference.store, pid))
         req = PredictionRequest(
@@ -311,10 +297,6 @@ class LiveProjectionService:
         if errors[0] is not None:
             return None
         return {'stats': _stat_dict(results[0])}
-
-
-def _long_absent(last_played: date | None, today: date) -> bool:
-    return last_played is None or (today - last_played).days >= LONG_OUT_DAYS
 
 
 def _plain_default(base: float) -> dict:
