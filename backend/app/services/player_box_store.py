@@ -290,6 +290,14 @@ class SeasonBoxStore:
             for r in rows.select("player_id", "game_date", "player_name", "min").iter_rows(named=True)
         ]
 
+    def appearances(self) -> list[dict]:
+        """Every row of the season, DNPs included, oldest first: what the roster
+        stints rebuild reads (RosterStintsService._appearances)."""
+        return (self.players
+                .select("player_id", "player_name", "team_id", "game_date", pl.col("position").cast(pl.String))
+                .sort("game_date", maintain_order=True)
+                .to_dicts())
+
     def team_season(self, team_id: int, stat_cols: list[str]) -> tuple[list[dict], list[dict]]:
         """The With / Without page's two reads (with_without_service._query)
         from memory: the team's games with both scores, and every line its
