@@ -2539,6 +2539,8 @@ export interface components {
             opponent: string;
             is_home: boolean;
             minutes: number;
+            team?: string | null;
+            out_teammates?: string[] | null;
         };
         PredictProjectionResponse: {
             stats: components["schemas"]["ProjectionStats"];

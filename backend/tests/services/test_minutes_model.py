@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
 
-from model_stats_inference.serving.minutes import FEATURES, MODEL_PATH, MinutesModel, MinutesState
+from model_stats_inference.serving.minutes import ABSENCE_FEATURES, FEATURES, MODEL_PATH, MinutesModel, MinutesState
 
 TEAM, DAY = 7, date(2026, 11, 1)
 STAR, STARTER, BENCH, OTHER = 1, 2, 3, 4
@@ -55,6 +55,46 @@ def test_a_teammate_long_out_still_counts_and_coming_back_shows():
     back = _night(state, [STAR, STARTER, BENCH, OTHER], [])
     assert _row(back, STARTER)["RET_OTH"] == 36.0 and _row(back, STARTER)["D_OUT_SUM"] == -36.0
     assert _row(back, STAR)["MISSED"] == 5.0 and _row(back, STAR)["RET_OTH"] == 0.0
+
+
+def test_coming_back_from_an_absence_is_remembered_for_his_next_games():
+    # The star plays 4 games, misses 4, and comes back.
+    state = _state(games=8, star_plays=lambda g: g < 4)
+    back = _row(_night(state, [STAR, STARTER, BENCH, OTHER], [], games=8), STAR)
+    assert (back["RET_NO"], back["RET_ABS"], back["PRE_GAP"]) == (1.0, 4.0, 0.0)
+    assert back["RET_GAP"] != back["RET_GAP"]                # no game since the return yet
+    steady = _row(_night(state, [STAR, STARTER, BENCH, OTHER], [], games=8), STARTER)
+    assert steady["RET_NO"] != steady["RET_NO"]              # he never left
+
+    # His first game back is 20 minutes, 16 under the 36 he played before.
+    state.add_game(TEAM, "2026-27", DAY + timedelta(days=16), [(STAR, 20.0, "G"), (STARTER, 30.0, "G"), (OTHER, 24.0, "F")])
+    second = _row(state.night(TEAM, [STAR, STARTER, OTHER], [], DAY + timedelta(days=18), True, "2026-27"), STAR)
+    assert (second["RET_NO"], second["RET_ABS"], second["RET_GAP"]) == (2.0, 4.0, -16.0)
+    assert second["PRE_GAP"] > 0                             # his default has dropped since
+
+
+def test_the_stat_models_are_told_what_the_teammates_out_produce():
+    state = MinutesState()
+    for g in range(6):
+        # (PTS, FGA, AST, REB, FG3A, FTA)
+        state.add_game(TEAM, "2026-27", DAY + timedelta(days=2 * g), [
+            (STAR, 36.0, "G", (30, 20, 8, 5, 9, 7)), (STARTER, 30.0, "G", (12, 10, 4, 3, 4, 2)),
+            (BENCH, 8.0, "F", (2, 2, 0, 1, 1, 0)), (OTHER, 24.0, "F", (10, 8, 2, 6, 2, 2)),
+        ])
+
+    def told(playing, out):
+        night = _night(state, playing, out)
+        return {pid: dict(zip(ABSENCE_FEATURES, row)) for pid, row in zip(night.player_ids, night.absence)}
+
+    out = told([STARTER, BENCH, OTHER], [STAR])
+    assert (out[STARTER]["OUT_MIN"], out[STARTER]["OUT_N"], out[STARTER]["D_OUT_MIN"]) == (36.0, 1.0, 36.0)
+    assert out[STARTER]["OUT_MIN_POS"] == 36.0 and out[OTHER]["OUT_MIN_POS"] == 0.0     # a guard is out
+    assert [out[OTHER][f"VAC_{s}"] for s in ("PTS", "FGA", "AST", "REB", "FG3A", "FTA")] == [30, 20, 8, 5, 9, 7]
+    assert out[OTHER]["DVAC_PTS"] == 30.0                    # he played all of his last games
+    nobody = told([STAR, STARTER, BENCH, OTHER], [])
+    assert set(nobody[STAR].values()) == {0.0}
+    bench = told([STAR, STARTER, OTHER], [BENCH])            # an 8-minute player leaves nothing
+    assert set(bench[STAR].values()) == {0.0}
 
 
 def test_own_minutes_and_default():
@@ -148,6 +188,10 @@ def _season_state(games: int = 12) -> MinutesState:
 
 
 def _slate(state, out_names=frozenset(), model=None, *, rows=ROWS, names=NAMES):
+    return _slate_and_absence(state, out_names, model, rows=rows, names=names)[0]
+
+
+def _slate_and_absence(state, out_names=frozenset(), model=None, *, rows=ROWS, names=NAMES):
     from app.services.nba_matchup_service import GameInfo
 
     service, store, patched = _service(state, model or MinutesModel.load(MODEL_PATH), names)
@@ -164,6 +208,15 @@ def test_a_player_taken_as_out_gets_zero_and_his_teammates_know_why():
     assert defaults[6]["out_teammates"] == ["Player 1"] and not defaults[6]["counted_out"]
     assert defaults[6]["default_minutes"] > _slate(_season_state())[6]["default_minutes"] + 2
     assert not defaults[9]["significant"]                    # an 8-minute player
+
+
+def test_the_slate_tells_the_stat_models_who_is_out():
+    _, absence = _slate_and_absence(_season_state(), frozenset({"player1"}))
+    assert absence[6]["OUT_MIN"] == 36.0 and absence[6]["OUT_N"] == 1.0 and 1 not in absence
+    # Who is out is not known: nobody is, as the plain defaults have it.
+    _, unknown = _slate_and_absence(_season_state(), None)
+    assert unknown[6]["OUT_MIN"] == 0.0 and unknown[1]["OUT_N"] == 0.0
+    assert _slate_and_absence(None)[1] == {}                 # no minutes model: nothing to tell
 
 
 def test_a_bench_player_taken_as_out_is_nobodys_reason():

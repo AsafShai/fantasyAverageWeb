@@ -1,5 +1,7 @@
+import asyncio
 import logging
 
+import polars as pl
 from fastapi import APIRouter, HTTPException
 
 from app.models.projection_models import (
@@ -7,7 +9,10 @@ from app.models.projection_models import (
     PredictProjectionRequest,
     PredictProjectionResponse,
 )
+from app.services.data_provider import get_data_provider
+from app.services.depth_chart_service import DepthChartService, without_inactive
 from app.services.live_projection_service import LiveProjectionService
+from app.utils.name_matching import normalize_player_name
 from app.services.player_next_game_service import PlayerNextGameService
 
 router = APIRouter()
@@ -27,8 +32,21 @@ async def player_next_game_projection(player_id: str) -> PlayerNextGameProjectio
 
 @router.post('/predict', response_model=PredictProjectionResponse)
 async def predict_projection(body: PredictProjectionRequest) -> PredictProjectionResponse:
+    roster, out_names = None, None
+    if body.team is not None and body.out_teammates is not None:
+        # The team's roster as the slate projects it, so the line is told who is out as the slate's was.
+        try:
+            players_df, charts = await asyncio.gather(
+                get_data_provider().get_players_df(stat_split_type_id=0),
+                DepthChartService().get_on_depth_chart_names({body.team}),
+            )
+            roster = without_inactive(players_df.filter(pl.col('Pro Team') == body.team), charts)
+            out_names = frozenset(normalize_player_name(n) for n in body.out_teammates)
+        except Exception as exc:
+            logger.warning(f"Re-predict for {body.player_name}: no roster, nobody taken as out: {type(exc).__name__}: {exc}")
     result = await _projection_service.project_one(
-        body.player_name, body.opponent, body.is_home, body.minutes
+        body.player_name, body.opponent, body.is_home, body.minutes,
+        team=body.team, players_df=roster, out_names=out_names,
     )
     if result is None:
         raise HTTPException(status_code=404, detail='no projection available for this player')

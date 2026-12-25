@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PlayerMatchup } from '../../types/api'
 import { useAdjustableProjection } from '../useAdjustableProjection'
 
+const predict = vi.hoisted(() => vi.fn((...args: unknown[]) => ({ args, unwrap: () => new Promise(() => {}) })))
 vi.mock('../../store/api/fantasyApi', () => ({
-  usePredictProjectionMutation: () => [() => ({ unwrap: () => new Promise(() => {}) })],
+  usePredictProjectionMutation: () => [predict],
 }))
 
 function matchup(defaultMinutes: number, over: Partial<PlayerMatchup> = {}): PlayerMatchup {
@@ -23,6 +24,17 @@ describe('useAdjustableProjection', () => {
     rerender({ m: matchup(35) })   // a teammate was switched to out
     expect(result.current.minutes).toBe(35)
     expect(result.current.isAdjusted).toBe(false)
+  })
+
+  it('re-predicts with the teammates his slate line has as out', () => {
+    vi.useFakeTimers()
+    const m = matchup(33)
+    m.projection!.out_teammates = ['Stephen Curry']
+    const { result } = renderHook(() => useAdjustableProjection(m))
+    act(() => result.current.setMinutes(20))
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(predict).toHaveBeenLastCalledWith(expect.objectContaining({ minutes: 20, team: 'GSW', out_teammates: ['Stephen Curry'] }))
+    vi.useRealTimers()
   })
 
   it('keeps minutes set by hand when only the default moves under them', () => {

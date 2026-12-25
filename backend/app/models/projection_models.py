@@ -60,6 +60,11 @@ class PredictProjectionRequest(BaseModel):
     opponent: str  # ESPN abbreviation
     is_home: bool
     minutes: float
+    # His team (ESPN abbreviation) and the significant teammates taken as out,
+    # as his slate line has them (Projection.out_teammates): the re-predicted
+    # line is told who is out as that line was. Without them: nobody is.
+    team: str | None = Field(default=None, max_length=5)
+    out_teammates: list[Annotated[str, Field(max_length=80)]] | None = Field(default=None, max_length=30)
 
 
 class PredictProjectionResponse(BaseModel):

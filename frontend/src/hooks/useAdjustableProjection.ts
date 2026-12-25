@@ -54,6 +54,8 @@ export function useAdjustableProjection(matchup: PlayerMatchup, resetKey: number
         const res = await predict({
           player_name: matchup.player_name, opponent: matchup.opponent,
           is_home: matchup.is_home, minutes: v,
+          // Who is out changes the line, not only the minutes: the same teammates as his slate line.
+          team: matchup.pro_team, out_teammates: proj?.out_teammates ?? [],
         }).unwrap()
         setStats(res.stats)
       } catch { /* ignore transient predict errors */ }

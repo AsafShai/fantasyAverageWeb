@@ -20,7 +20,18 @@ Significant is judged by his default from when he last played, however long
 ago: a starter out for two months still counts, and still shows as someone who
 can be switched back to playing.
 
-Memory: the state keeps ten numbers a player and ten small sets a team.
+A player who comes back after RETURN_GAMES or more team games out is followed
+for his next RETURN_MEMORY games: which game it is, how long he was out, his
+default before he went out and what he has played since. Without them the
+model put him back on his old minutes in his second game back (over by 1.1
+minutes a game, 1.7 after ten or more games out; with them 0.0 and 0.3,
+measured on 2026-27).
+
+``Night.absence`` is the same report told to the stat models
+(ABSENCE_FEATURES, training/absence.py): the minutes the significant teammates
+out leave, and what they produce a game.
+
+Memory: the state keeps some eighty numbers a player and ten small sets a team.
 """
 
 from __future__ import annotations
@@ -39,11 +50,14 @@ SEASON_WEIGHT = 0.4     # the season average's share of the 60/40 default
 MIN_GAMES = 10          # games on record before the model speaks for a player (as the stat models)
 MAX_MINUTES = 48.0
 REST_CAP = 30.0
+RETURN_GAMES = 3        # team games missed in a row from which his next game is a return
+RETURN_MEMORY = 8       # his games after a return that still count as coming back
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "minutes" / "MIN.trees.npz"
 
 PLAYER_FEATURES = [
     "BASE", "L1", "L3", "L5", "L10", "SD10", "MAX5", "MIN5", "SEASON_AVG", "SEASON_G", "TEAM_AVG", "TEAM_G",
     "REST", "HOME", "MISSED", "TG_NO",
+    "RET_NO", "RET_ABS", "PRE_GAP", "RET_GAP",
     "TR_L1_L5", "TR_L3_L10", "TR_L5_SEASON", "TR_L3_TEAM", "SLOPE10", "EWM3",
 ]
 REPORT_FEATURES = [
@@ -52,6 +66,13 @@ REPORT_FEATURES = [
     "D_OUT_SUM", "D_OUT_POS", "D_AVAIL_OTH", "D_AVAIL_POS_OTH",
 ]
 FEATURES = [*PLAYER_FEATURES, *REPORT_FEATURES]
+# What the stat models are told about tonight's absences (training/absence.py):
+# the minutes the significant teammates out leave, and what they produce a game.
+VACATED_STATS = ["PTS", "FGA", "AST", "REB", "FG3A", "FTA"]
+ABSENCE_FEATURES = [
+    "OUT_MIN", "OUT_MIN_POS", "OUT_N", "D_OUT_MIN",
+    *[f"VAC_{s}" for s in VACATED_STATS], *[f"DVAC_{s}" for s in VACATED_STATS],
+]
 _IDX = {name: i for i, name in enumerate(FEATURES)}
 _EWM = 0.5 ** (np.arange(WINDOW - 1, -1, -1) / 3.0)   # halflife of 3 games, newest last
 
@@ -73,6 +94,29 @@ class _Player:
     team_n: int = 0
     position: str = ""
     games: int = 0          # appearances replayed: the model is trained on MIN_GAMES or more
+    stats: deque = field(default_factory=lambda: deque(maxlen=WINDOW))   # his VACATED_STATS lines, newest last
+    # Coming back from an absence: minutes rise over several games, not at once.
+    last_team_game: int = 0     # the team's game number (this season) of his latest game
+    ret_no: int = 0             # his games since the return, 0 when not coming back
+    ret_abs: float = 0.0        # team games he missed before it
+    pre_base: float = 0.0       # his 60/40 default when he went out
+    ret_sum: float = 0.0        # minutes played since the return
+
+    def returning(self, same_team: bool, season: str, team_games: int) -> tuple[int, float, float, float]:
+        """His next game, the team's ``team_games`` + 1 of ``season``: (games since
+        the return counting it, team games missed, default before the absence,
+        minutes since the return). The first is 0 when he is not coming back."""
+        if not same_team or not self.games:
+            return 0, 0.0, 0.0, 0.0
+        if self.season != season:            # he missed the season's start, or did not
+            missed, no = team_games, 0
+        else:
+            missed, no = team_games - self.last_team_game, self.ret_no
+        if missed >= RETURN_GAMES:
+            return 1, float(missed), self.default(), 0.0
+        if no:
+            no = no + 1 if no < RETURN_MEMORY else 0
+        return no, self.ret_abs, self.pre_base, self.ret_sum
 
     def default(self) -> float:
         """The 60/40 default after his latest game."""
@@ -96,6 +140,7 @@ class Night:
     the significant teammates behind the report features."""
     player_ids: list[int]
     features: np.ndarray            # (players, len(FEATURES))
+    absence: np.ndarray             # (players, len(ABSENCE_FEATURES)), for the stat models
     out: dict[int, float]           # significant teammate counted out -> his default minutes
     significant: dict[int, float]   # significant teammate expected to play -> his default minutes
 
@@ -105,18 +150,23 @@ class MinutesState:
         self.players: dict[int, _Player] = {}
         self.teams: dict[int, _Team] = {}
 
-    def add_game(self, team_id: int, season: str, game_date: date, lines: list[tuple[int, float, str]]) -> None:
-        """One team's box score: (player_id, minutes, position) of whoever played."""
-        played = [(pid, float(m), pos) for pid, m, pos in lines if m is not None and m > 0]
+    def add_game(self, team_id: int, season: str, game_date: date, lines: list[tuple]) -> None:
+        """One team's box score: (player_id, minutes, position) of whoever played,
+        and optionally his VACATED_STATS line as a fourth item."""
+        played = [(pid, float(m), pos, *rest) for pid, m, pos, *rest in lines if m is not None and m > 0]
         if not played:
             return
         team = self.teams.setdefault(team_id, _Team())
         if team.season != season:
             team.season, team.games = season, 0
         team.games += 1
-        team.recent.append(frozenset(pid for pid, _, _ in played))
-        for pid, m, pos in played:
+        team.recent.append(frozenset(line[0] for line in played))
+        for pid, m, pos, *rest in played:
             p = self.players.setdefault(pid, _Player())
+            p.ret_no, p.ret_abs, p.pre_base, p.ret_sum = p.returning(p.team_id == team_id, season, team.games - 1)
+            if p.ret_no:
+                p.ret_sum += m
+            p.last_team_game = team.games
             if p.season != season:
                 p.season, p.season_sum, p.season_n = season, 0.0, 0
                 p.team_sum, p.team_n = 0.0, 0
@@ -132,6 +182,8 @@ class MinutesState:
             p.team_n += 1
             p.last_date = game_date
             p.games += 1
+            if rest:
+                p.stats.append(np.nan_to_num(np.asarray(rest[0], dtype=np.float64)))
             if pos:
                 p.position = position_group(pos)
 
@@ -207,6 +259,26 @@ class MinutesState:
         for name in ("OUT_SUM", "OUT_POS", "AVAIL_OTH", "AVAIL_POS_OTH"):
             X[:, _IDX[f"D_{name}"]] = X[:, _IDX[name]] - X[:, _IDX[f"{name}_L5"]]
 
+        # For the stat models: what the significant teammates out produce a game,
+        # and how that differs from his last games.
+        k = len(VACATED_STATS)
+        produce = np.zeros((n, k))
+        for m, pid in enumerate(members):
+            if weight[m] and self.players[pid].stats:
+                produce[m] = np.mean(self.players[pid].stats, axis=0)
+        A = np.full((n_play, len(ABSENCE_FEATURES)), np.nan)
+        A[:, 0] = X[:, _IDX["OUT_SUM"]]
+        A[:, 1] = X[:, _IDX["OUT_POS"]]
+        A[:, 2] = np.count_nonzero(weight[gone])
+        A[:, 3] = X[:, _IDX["D_OUT_SUM"]]
+        A[:, 4:4 + k] = produce[gone].sum(axis=0)
+        if recent:
+            vacated_j = produce.T @ ~was                            # [stat, j]
+            for i in range(n_play):
+                mine = np.nonzero(was[i])[0][:RECENT]
+                if mine.size:
+                    A[i, 4 + k:] = A[i, 4:4 + k] - vacated_j[:, mine].mean(axis=1)
+
         for i, pid in enumerate(ids):
             p = self.players[pid]
             played_here = np.nonzero(was[i])[0]
@@ -214,26 +286,32 @@ class MinutesState:
                 missed = float(played_here[0])
             else:
                 missed = float(WINDOW) if p.team_id == team_id and recent else float("nan")
-            self._own(X[i], p, team_id, game_date, is_home, missed, team_games)
+            self._own(X[i], p, team_id, game_date, is_home, missed, team_games, season)
 
         sig = default >= SIGNIFICANT
         return Night(
             player_ids=ids,
             features=X,
+            absence=A,
             out={members[k]: float(default[k]) for k in range(n_play, n) if sig[k]},
             significant={members[k]: float(default[k]) for k in range(n_play) if sig[k]},
         )
 
     @staticmethod
-    def _own(row: np.ndarray, p: _Player, team_id: int, game_date: date, is_home: bool, missed: float, team_games: int) -> None:
+    def _own(
+        row: np.ndarray, p: _Player, team_id: int, game_date: date, is_home: bool, missed: float, team_games: int, season: str,
+    ) -> None:
         m = np.array(p.minutes, dtype=np.float64)
         mean = lambda k: float(m[-k:].mean())  # noqa: E731
         l1, l3, l5, l10 = float(m[-1]), mean(3), mean(5), mean(10)
         season_avg = p.season_sum / p.season_n
         here = p.team_id == team_id
+        base = (1 - SEASON_WEIGHT) * l5 + SEASON_WEIGHT * season_avg
+        ret_no, ret_abs, pre_base, ret_sum = p.returning(here, season, team_games)
+        nan = float("nan")
         team_avg = p.team_sum / p.team_n if here and p.team_n else float("nan")
         values = {
-            "BASE": (1 - SEASON_WEIGHT) * l5 + SEASON_WEIGHT * season_avg,
+            "BASE": base,
             "L1": l1, "L3": l3, "L5": l5, "L10": l10,
             "SD10": float(m.std(ddof=1)) if m.size > 1 else float("nan"),
             "MAX5": float(m[-RECENT:].max()), "MIN5": float(m[-RECENT:].min()),
@@ -241,6 +319,11 @@ class MinutesState:
             "TEAM_AVG": team_avg, "TEAM_G": float(p.team_n if here else 0),
             "REST": min(max(float((game_date - p.last_date).days), 0.0), REST_CAP),
             "HOME": float(is_home), "MISSED": missed, "TG_NO": float(team_games),
+            # Coming back: which game since, how long he was out, how far his default has
+            # dropped from before, and how far below that level he has played since.
+            "RET_NO": float(ret_no) if ret_no else nan, "RET_ABS": ret_abs if ret_no else nan,
+            "PRE_GAP": pre_base - base if ret_no else nan,
+            "RET_GAP": ret_sum / (ret_no - 1) - pre_base if ret_no > 1 else nan,
             "TR_L1_L5": l1 - l5, "TR_L3_L10": l3 - l10, "TR_L5_SEASON": l5 - season_avg, "TR_L3_TEAM": l3 - team_avg,
             "SLOPE10": float(np.polyfit(np.arange(m.size), m, 1)[0]) if m.size >= 4 else float("nan"),
             "EWM3": float((m * _EWM[-m.size:]).sum() / _EWM[-m.size:].sum()),
