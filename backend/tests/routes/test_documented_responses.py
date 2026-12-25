@@ -8,20 +8,20 @@ from datetime import date
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from fastapi.routing import APIRoute
 from pydantic import TypeAdapter
 
 from app.main import app
 from app.services import box_score_service, box_score_value_service, nba_player_catalog, schedule_service
 from app.services import with_without_service
+from tests.api_routes import api_routes
 from tests.services import test_box_score_service as box_fixtures
 from tests.services import test_schedule_service as schedule_fixtures
 from tests.services import test_with_without_service as with_without_fixtures
 
 DOCUMENTED = {
     route.path: route.responses[200]["model"]
-    for route in app.routes
-    if isinstance(route, APIRoute) and "model" in route.responses.get(200, {})
+    for route in api_routes(app)
+    if "model" in route.responses.get(200, {})
 }
 NIGHT = date(2026, 10, 25)
 

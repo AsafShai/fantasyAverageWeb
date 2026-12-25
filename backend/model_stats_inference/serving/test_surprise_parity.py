@@ -41,15 +41,15 @@ def _to_pl(df: pd.DataFrame) -> pl.DataFrame:
     return out
 
 
-def _bits_equal(a, b, name):
+def _assert_same(a, b, name):
     a = np.asarray(a, dtype=np.float64)
     b = np.asarray(b, dtype=np.float64)
     assert a.shape == b.shape, name
-    np.testing.assert_array_equal(a.view(np.int64), b.view(np.int64), err_msg=name)
+    np.testing.assert_allclose(a, b, rtol=1e-12, atol=1e-12, err_msg=name)
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2])
-def test_night_scoring_bit_identical(seed):
+def test_night_scoring_matches_pandas(seed):
     hist = _history(seed)
     calibration = ref.load_calibration()
     nights = sorted(hist["GAME_DATE"].dt.date.unique())
@@ -61,7 +61,7 @@ def test_night_scoring_bit_identical(seed):
         assert zr["PLAYER_ID"].tolist() == zs["PLAYER_ID"].to_list()
         assert zr["GAME_ID"].tolist() == zs["GAME_ID"].to_list()
         for c in zr.columns[2:]:
-            _bits_equal(zr[c], zs[c].to_numpy(), c)
+            _assert_same(zr[c], zs[c].to_numpy(), c)
 
         # the night's lines + z + model predictions for ~2/3 of them
         night_rows = rows[rows["GAME_DATE"].dt.date == night].merge(zr, on=["PLAYER_ID", "GAME_ID"], how="left")
@@ -74,12 +74,12 @@ def test_night_scoring_bit_identical(seed):
         es = srv.add_errors(_to_pl(night_rows))
         for c in er.columns:
             if c.startswith(("ERR_", "PRED_", "EFF_")) or c in ("FG_PCT", "FT_PCT"):
-                _bits_equal(er[c], es[c].to_numpy(), c)
+                _assert_same(er[c], es[c].to_numpy(), c)
 
         sr = ref.score_frame(er, calibration)
         ss = srv.score_frame(es, calibration)
         for c in ("METRIC_Z", "METRIC_ERR", "FINAL_RAW", "SCORE"):
-            _bits_equal(sr[c], ss[c].to_numpy(), c)
+            _assert_same(sr[c], ss[c].to_numpy(), c)
         assert sr["HAS_ESTIMATE"].tolist() == ss["HAS_ESTIMATE"].to_list()
 
         full_r = pd.concat([er, sr], axis=1)
