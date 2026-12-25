@@ -99,6 +99,9 @@ test('desktop: the gear in the header opens Settings, which is only the category
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('slider', { name: /weight$/ })).toHaveCount(8)
+  // Long enough to set a tenth with the mouse.
+  const lengths = await page.getByRole('slider', { name: /weight$/ }).evaluateAll(all => all.map(slider => slider.getBoundingClientRect().width))
+  expect(Math.min(...lengths)).toBeGreaterThan(120)
   await expect(page.getByRole('main').getByRole('combobox')).toHaveCount(0)
   await expectNoHorizontalScroll(page)
 })

@@ -17,8 +17,9 @@ export default function Settings() {
 
   if (mobileRedesign) return <SettingsPage weightsPanel={panel} />
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6">
-      <Heading as="h1" size="page" className="mb-4">Settings</Heading>
+    // As wide as Player Rankings, so its sliders are the same length there and here.
+    <div className="mx-auto max-w-screen-2xl p-4">
+      <Heading as="h1" size="page" className="mb-4 sm:mb-6">Settings</Heading>
       {panel}
     </div>
   )
