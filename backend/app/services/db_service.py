@@ -4,7 +4,7 @@ import logging
 import struct
 import time
 from bisect import bisect_left, bisect_right
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping, Optional, Sequence
 from urllib.parse import urlsplit
 import asyncpg
@@ -307,6 +307,16 @@ def seconds_since_db_use() -> Optional[float]:
     if _last_db_use is None:
         return None
     return time.monotonic() - _last_db_use
+
+
+def _injury_timestamp(last_update: str) -> datetime:
+    """InjuryRecord.last_update (UTC ISO string) as the aware datetime a
+    TIMESTAMPTZ parameter needs; the current time when it is missing."""
+    try:
+        ts = datetime.fromisoformat(last_update)
+    except ValueError:
+        return datetime.now(timezone.utc)
+    return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
 
 
 def _bumps(*families: str):
@@ -1232,9 +1242,14 @@ class DBService:
             return False
 
     @_bumps(data_generation.INJURIES)
-    async def upsert_injury_status(self, record: InjuryRecord) -> bool:
+    async def upsert_injury_status(self, record: InjuryRecord, *, restamp: bool = False) -> bool:
         """True once written (or with the database off); False when the
-        write failed, so a queued change can be kept for the next attempt."""
+        write failed, so a queued change can be kept for the next attempt.
+
+        last_updated is the record's own last_update, not the time of this
+        (deferred) write. A row that already has this status and reason is left
+        alone unless restamp: the status changed and changed back since the row
+        was written, so only its time is new."""
         if not settings.active_database_url:
             return True
         pool = await self._get_pool()
@@ -1245,15 +1260,17 @@ class DBService:
                 await conn.execute(
                     """
                     INSERT INTO player_injury_status (team, player, status, injury_reason, last_updated)
-                    VALUES ($1, $2, $3, $4, NOW())
+                    VALUES ($1, $2, $3, $4, $5)
                     ON CONFLICT (team, player) DO UPDATE SET
                         status        = EXCLUDED.status,
                         injury_reason = EXCLUDED.injury_reason,
-                        last_updated  = NOW()
+                        last_updated  = EXCLUDED.last_updated
                     WHERE player_injury_status.status IS DISTINCT FROM EXCLUDED.status
                        OR player_injury_status.injury_reason IS DISTINCT FROM EXCLUDED.injury_reason
+                       OR ($6 AND player_injury_status.last_updated IS DISTINCT FROM EXCLUDED.last_updated)
                     """,
                     record.team, record.player, record.status, record.injury,
+                    _injury_timestamp(record.last_update), restamp,
                 )
             return True
         except Exception as e:

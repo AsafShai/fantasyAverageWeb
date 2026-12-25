@@ -91,6 +91,7 @@ def start_background_jobs() -> None:
     own flag, and JOBS_ENABLED=false skips this whole function."""
     if settings.injury_scheduler_enabled:
         background_tasks.spawn(injury_service.start_scheduler(), name="injury-scheduler")
+        background_tasks.spawn(injury_service.recheck_startup_stamps(), name="injury-stamp-recheck")
     else:
         logger.info("Injury scheduler disabled via INJURY_SCHEDULER_ENABLED=false")
     background_tasks.spawn(estimator_scheduler.start_scheduler(), name="estimator-scheduler")

@@ -1,7 +1,7 @@
 import copy
 import asyncio
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -1105,6 +1105,21 @@ async def test_surprise_write_without_night_only_upserts(db_service, monkeypatch
     monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=FakePool(conn)))
     assert await db_service.insert_model_surprise_rows([("g", 1, date(2026, 1, 15)) + (None,) * 24])
     conn.execute.assert_not_awaited()
+
+
+class TestInjuryTimestamp:
+    """TIMESTAMPTZ parameters must be aware: asyncpg reads a naive datetime as local time."""
+
+    def test_keeps_the_instant(self):
+        from app.services.db_service import _injury_timestamp
+        want = datetime(2026, 12, 20, 18, 30, tzinfo=timezone.utc)
+        for text in ("2026-12-20T18:30:00+00:00", "2026-12-20T13:30:00-05:00", "2026-12-20T18:30:00"):
+            ts = _injury_timestamp(text)
+            assert ts == want and ts.tzinfo is not None
+
+    def test_missing_time_falls_back_to_now(self):
+        from app.services.db_service import _injury_timestamp
+        assert abs(_injury_timestamp("") - datetime.now(timezone.utc)) < timedelta(minutes=1)
 
 
 class TestDbWakeLog:

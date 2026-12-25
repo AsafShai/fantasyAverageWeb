@@ -328,14 +328,16 @@ def reset_injury_db_queue():
     """Injury report changes queued for the deferred DB flush are module state."""
     from app.services import db_service, injury_service
     injury_service._pending_db_writes.clear()
-    injury_service._last_db_flush = None
+    injury_service._oldest_change_at = None
+    injury_service._startup_stamped.clear()
     injury_service._table_rows = None
     injury_service._reports_by_date.clear()
     db_service._last_db_use = None   # what the flush asks: is the database awake?
     yield
     db_service._last_db_use = None
     injury_service._pending_db_writes.clear()
-    injury_service._last_db_flush = None
+    injury_service._oldest_change_at = None
+    injury_service._startup_stamped.clear()
     injury_service._table_rows = None
     injury_service._reports_by_date.clear()
 
@@ -380,6 +382,7 @@ def test_client():
          patch.object(main.injury_service, "initialize", AsyncMock()), \
          patch.object(main.nba_player_catalog, "warm_cache", AsyncMock(return_value=1)), \
          patch.object(main.injury_service, "start_scheduler", _idle), \
+         patch.object(main.injury_service, "recheck_startup_stamps", _idle), \
          patch.object(main.estimator_scheduler, "start_scheduler", _idle), \
          patch.object(main.model_nightly_scheduler, "start_scheduler", _idle), \
          patch.object(main.nba_players_scheduler, "start_scheduler", _idle), \
