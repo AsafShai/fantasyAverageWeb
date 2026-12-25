@@ -1818,7 +1818,7 @@
           "Matchups"
         ],
         "summary": "Team Minutes",
-        "description": "What-if for one team of the upcoming slate: its players' default minutes\nand projections when exactly ``out`` do not play. The visitor's own view of\nwho plays; nothing is stored.",
+        "description": "What-if for one team of the upcoming slate, or of a coming game day: its players' default minutes\nand projections when exactly ``out`` do not play. The visitor's own view of\nwho plays; nothing is stored.",
         "operationId": "team_minutes_api_matchups_team_minutes_post",
         "requestBody": {
           "content": {

@@ -507,8 +507,19 @@ class TestTeamMinutes:
         assert resp.status_code == 200
         assert projections.project_today.await_args.args[2] == frozenset({'anthonydavis'})
 
+    def test_answers_for_a_coming_game_day_with_that_days_games(self, mock_services, monkeypatch):
+        client, projections = self._client(monkeypatch)
+        from app.routes import matchups
+        matchups._matchup_service.get_upcoming_game_dates = AsyncMock(return_value=['2026-01-15', '2026-01-18'])
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-18'})
+        assert resp.status_code == 200
+        assert matchups._matchup_service.get_games_today.await_args.kwargs == {'date': '20260118'}
+        projections.project_today.assert_awaited_once()
+
     def test_refuses_a_what_if_for_a_slate_that_moved_on(self, mock_services, monkeypatch):
         client, projections = self._client(monkeypatch)
+        from app.routes import matchups
+        matchups._matchup_service.get_upcoming_game_dates = AsyncMock(return_value=['2026-01-15', '2026-01-18'])
         resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-14'})
         assert resp.status_code == 409
         projections.project_today.assert_not_awaited()

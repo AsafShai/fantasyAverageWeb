@@ -120,15 +120,39 @@ describe('useLineups', () => {
     expect(result.current.dialog('GSW', 'Podziemski')?.failed).toBe(false)
   })
 
-  it('a new injury report drops a change made on the old one', async () => {
+  it('a change stays through a new injury report and another game day, asked again for each', async () => {
     teamMinutes.mockImplementation(({ out }: { out: string[] }) => Promise.resolve(answer(out, 40)))
     const { result, rerender } = renderHook(({ slate }) => useLineups(slate, true), { initialProps: { slate: SLATE } })
     act(() => result.current.setPlays('GSW', 'Podziemski', 'Curry', false))
     await waitFor(() => expect(result.current.changes).toHaveLength(1))
 
+    // A new report: Butler plays after all. Curry is still out for the visitor.
     rerender({ slate: SLATE.map((m) => (m.player_name === 'Butler' ? row('Butler', 29) : m)) })
+    await waitFor(() => expect(teamMinutes).toHaveBeenLastCalledWith({ team: 'GSW', out: ['Curry'], game_date: '2026-12-25' }))
+    await waitFor(() => expect(result.current.changes).toEqual([{ key: 'GSW', team: 'GSW', player: null, out: ['Curry'], plays: [] }]))
+
+    // Another game day: the same change, for that game.
+    rerender({ slate: SLATE.map((m) => ({ ...m, game_date: '2026-12-28', opponent: 'PHO' })) })
+    await waitFor(() => expect(teamMinutes).toHaveBeenLastCalledWith({ team: 'GSW', out: ['Butler', 'Curry'], game_date: '2026-12-28' }))
+    await waitFor(() => expect(minutesOf(result.current.rows, 'Podziemski')).toBe(40))
+    expect(result.current.changes).toEqual([{ key: 'GSW', team: 'GSW', player: null, out: ['Curry'], plays: [] }])
+
+    act(() => result.current.drop('GSW'))
     expect(result.current.changes).toEqual([])
-    expect(minutesOf(result.current.rows, 'Podziemski')).toBe(33)
+  })
+
+  it('a change that fails on another game day is dropped, not asked forever', async () => {
+    teamMinutes.mockImplementation(({ out }: { out: string[] }) => Promise.resolve(answer(out, 40)))
+    const { result, rerender } = renderHook(({ slate }) => useLineups(slate, true), { initialProps: { slate: SLATE } })
+    act(() => result.current.setPlays('GSW', 'Podziemski', 'Curry', false))
+    await waitFor(() => expect(result.current.changes).toHaveLength(1))
+
+    teamMinutes.mockReset()
+    teamMinutes.mockRejectedValue({ status: 500 })
+    rerender({ slate: SLATE.map((m) => ({ ...m, game_date: '2026-12-28', opponent: 'PHO' })) })
+    await waitFor(() => expect(result.current.dialog('GSW', 'Podziemski')?.failed).toBe(true))
+    expect(teamMinutes).toHaveBeenCalledTimes(1)
+    expect(result.current.changes).toEqual([])
   })
 
   it('two quick changes that both fail leave no change listed', async () => {
