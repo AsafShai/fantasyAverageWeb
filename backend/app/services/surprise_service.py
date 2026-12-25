@@ -107,6 +107,11 @@ def _roster_http() -> httpx.AsyncClient:
     return _roster_client
 
 
+async def season_first_day() -> date:
+    """The day of scoring period 1."""
+    return await schedule_service.get_season_start_date() or settings.season_start
+
+
 async def fantasy_roster_for(game_date: date) -> dict[int, dict]:
     """{espn_player_id: {team_id, slot}} for the league's rosters on that night,
     from one ESPN request for that scoring period (period 1 = the season's first
@@ -118,8 +123,7 @@ async def fantasy_roster_for(game_date: date) -> dict[int, dict]:
     period with the same player ids and lineup slots, but mRoster attaches each
     player's full card (season stats, outlook, ranks): ~2 MB per night against
     ~250 kB."""
-    season_start = await schedule_service.get_season_start_date() or settings.season_start
-    period = (game_date - season_start).days + 1
+    period = (game_date - await season_first_day()).days + 1
     if period < 1:
         return {}
     url = (

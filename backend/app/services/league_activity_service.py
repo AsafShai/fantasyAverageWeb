@@ -1147,7 +1147,7 @@ class LeagueActivityService:
         from app.services.roster_day_service import get_roster_day_service
         roster = get_roster_day_service()
         sem = asyncio.Semaphore(FETCH_CONCURRENCY)
-        found: dict[tuple[int, int], Optional[str]] = {}
+        found = await self._cached_lineup_slots(player_id, [p for p in pairs if p[1] < live_from])
 
         async def one(team: int, period: int) -> None:
             async with sem:
@@ -1160,7 +1160,24 @@ class LeagueActivityService:
                     return
                 found[(team, period)] = next((row[4] for row in rows if row[0] == player_id), None)
 
-        await asyncio.gather(*(one(team, period) for team, period in pairs))
+        await asyncio.gather(*(one(team, period) for team, period in pairs if (team, period) not in found))
+        return found
+
+    async def _cached_lineup_slots(
+        self, player_id: int, pairs: list[tuple[int, int]],
+    ) -> dict[tuple[int, int], Optional[str]]:
+        """The slots of past days that the box score's rosters in memory already
+        answer: only where he is on that team that night."""
+        if not pairs:
+            return {}
+        from app.services.box_score_value_service import cached_roster
+        from app.services.surprise_service import season_first_day
+        first_day = await season_first_day()
+        found: dict[tuple[int, int], Optional[str]] = {}
+        for team, period in pairs:
+            owner = (cached_roster(first_day + timedelta(days=period - 1)) or {}).get(player_id)
+            if owner is not None and owner["team_id"] == team:
+                found[(team, period)] = owner["slot"]
         return found
 
     async def get_player_history(self, player_id: int) -> PlayerLeagueHistory:
