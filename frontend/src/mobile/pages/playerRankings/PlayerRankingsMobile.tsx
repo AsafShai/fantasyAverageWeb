@@ -4,8 +4,7 @@ import { HideColumns } from '../../../components/playerRankings/HideColumns'
 import type { RankingColumnGroup } from '../../../components/playerRankings/rankingColumns'
 import { METRIC_GLOSSARY } from '../../../constants/metricGlossary'
 import { formatShort } from '../../../utils/dateRange'
-import { useWeightDraft } from '../../../hooks/useWeightDraft'
-import { CATEGORY_LABELS, type RankedPlayer, type RankingCategory } from '../../../utils/playerRankings'
+import type { RankedPlayer, RankingCategory } from '../../../utils/playerRankings'
 import type { CustomDateRange, Team, TimePeriod } from '../../../types/api'
 import { ActiveFilterChips, PhoneButton, DataTable, FilterSearchInput, FiltersButton, PeriodChips, Segmented, useSheetHistory } from '../../../ui'
 import { PlayerRankingsFilters } from './PlayerRankingsFilters'
@@ -18,7 +17,6 @@ import './playerRankings.css'
 export type { RankedRow }
 
 type Mode = 'totals' | 'per_game'
-type Weights = Record<RankingCategory, number>
 
 /**
  * Everything the phone view needs from the page. PlayerRankings keeps all the
@@ -57,9 +55,7 @@ export interface PlayerRankingsMobileProps {
   myTeamId: number | null
   isMyTeam: (teamId: number) => boolean
   categories: RankingCategory[]
-  weights: Weights
-  onWeights: (w: Weights) => void
-  sliderResetKey: number
+  weightsPanel: ReactNode
   playersLoaded: number
   onReset: () => void
   isPunted: (cat: RankingCategory) => boolean
@@ -77,8 +73,6 @@ const MODES = [
   { value: 'totals', label: 'Totals' },
   { value: 'per_game', label: 'Per Game' },
 ] as const
-
-const label = (cat: RankingCategory) => CATEGORY_LABELS[cat] ?? cat
 
 export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
   const filtersSheet = useSheetHistory('filters')
@@ -135,17 +129,14 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
         </span>
       )}
 
-      <details className="mr-card mr-pr-weights" open>
-        <summary className="mr-h2">Category weights</summary>
-        <WeightRows key={p.sliderResetKey} categories={p.categories} initialWeights={p.weights} onCommit={p.onWeights} />
-        <div className="mr-pr-foot">
-          <span className="mr-meta">
-            {p.playersLoaded} players loaded · <span className="mr-pr-blue">Blue</span> = calc mode ·{' '}
-            <span className="mr-pr-purple">Purple</span> = display mode · everything updates live
-          </span>
-          <PhoneButton size="sm" onClick={p.onReset}>Reset</PhoneButton>
-        </div>
-      </details>
+      {p.weightsPanel}
+      <div className="mr-pr-foot">
+        <span className="mr-meta">
+          {p.playersLoaded} players loaded · <span className="mr-pr-blue">Blue</span> = calc mode ·{' '}
+          <span className="mr-pr-purple">Purple</span> = display mode · everything updates live
+        </span>
+        <PhoneButton size="sm" onClick={p.onReset}>Reset</PhoneButton>
+      </div>
 
       {p.period === 'last_night' && (
         <p className="mr-meta" data-testid="last-night-note">
@@ -236,40 +227,6 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
         myTeamId={p.myTeamId}
         isMyTeam={p.isMyTeam}
       />
-    </div>
-  )
-}
-
-function WeightRows({ categories, initialWeights, onCommit }: {
-  categories: RankingCategory[]
-  initialWeights: Weights
-  onCommit: (w: Weights) => void
-}) {
-  const { weights, isPunted, slide, togglePunt } = useWeightDraft(initialWeights, onCommit)
-  return (
-    <div className="mr-pr-wlist">
-      {categories.map((cat) => {
-        const punted = isPunted(cat)
-        return (
-          <div key={cat} className={`mr-pr-wrow ${punted ? 'mr-pr-wpunt' : ''}`.trim()}>
-            <b>{label(cat)}</b>
-            <input
-              type="range"
-              min={0}
-              max={2}
-              step={0.1}
-              aria-label={`${label(cat)} weight`}
-              value={punted ? 0 : weights[cat]}
-              disabled={punted}
-              onChange={(e) => slide(cat, Number(e.target.value))}
-            />
-            <span className="mr-pr-wv">{punted ? '—' : weights[cat].toFixed(1)}</span>
-            <button type="button" className="mr-pr-punt" aria-pressed={punted} onClick={() => togglePunt(cat)}>
-              {punted ? 'PUNT' : 'punt'}
-            </button>
-          </div>
-        )
-      })}
     </div>
   )
 }

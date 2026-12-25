@@ -1,3 +1,6 @@
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
+import { useShareWeights } from '../../hooks/useShareWeights'
+import type { CategoryWeights } from '../../utils/categoryWeights'
 import { useEffect, useMemo } from 'react'
 import {
   useGetAllPlayersQuery,
@@ -12,8 +15,9 @@ import { PlayerDossierLoadingCard, PlayerDossierShareCard } from './PlayerDossie
 import { buildPlayerDossier, playerDossierContentKey, DOSSIER_PERIODS, type DossierPeriodKey } from './playerDossierPayload'
 import { playerShareMessage, playerShareUrl } from './playerShareMessage'
 
-function PlayerDossierLoader({ playerId, dark, onReady }: ShareCardOptions & {
+function PlayerDossierLoader({ playerId, dark, weights, onReady }: ShareCardOptions & {
   playerId: string
+  weights: CategoryWeights | undefined
   onReady: OnShareReady
 }) {
   const bio = useGetNbaPlayerQuery(playerId, { skip: !playerId })
@@ -76,8 +80,9 @@ function PlayerDossierLoader({ playerId, dark, onReady }: ShareCardOptions & {
         reverseCategories: key === 'season' ? seasonPlayersData?.reverse_categories ?? null : null,
       })),
       games: gamesData?.games ?? null,
+      weights,
     })
-  }, [pending, playerId, bioData, seasonStatsData, last7StatsData, last15StatsData, last30StatsData, seasonPlayersData, last7PlayersData, last15PlayersData, last30PlayersData, gamesData])
+  }, [pending, playerId, weights, bioData, seasonStatsData, last7StatsData, last15StatsData, last30StatsData, seasonPlayersData, last7PlayersData, last15PlayersData, last30PlayersData, gamesData])
 
   const key = dossier ? playerDossierContentKey(dossier) : LOADING_KEY
   const text = dossier ? playerShareMessage(dossier, playerShareUrl(playerId)) : undefined
@@ -94,15 +99,17 @@ export function PlayerShareButton({ playerId, playerName, sheet = false }: {
   sheet?: boolean
 }) {
   const { onReady, share } = useShareContent()
+  const weights = useShareWeights(useFollowedWeights())
 
   return (
     <ShareCardButton
       title={`${playerName} Report`}
       {...share}
+      weights={weights}
       sheet={sheet}
       variant="neutral"
       renderCard={(options: ShareCardOptions) => (
-        <PlayerDossierLoader {...options} playerId={playerId} onReady={onReady} />
+        <PlayerDossierLoader {...options} playerId={playerId} weights={weights.weights} onReady={onReady} />
       )}
     />
   )

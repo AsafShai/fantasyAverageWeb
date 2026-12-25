@@ -1,3 +1,5 @@
+import { useShareWeights } from '../../hooks/useShareWeights'
+import { reweighLines } from './slateValues'
 import { useId, useState } from 'react'
 import PlayerNameLink from '../PlayerNameLink'
 import { PlayerHeadshot } from '../PlayerHeadshot'
@@ -46,15 +48,17 @@ export default function LinesOfTheNight({
   inProgress?: boolean
   dateLabel: string
   games: number
+  /** Its weights are the ones behind `players`' Z. */
   zSource?: ZScoreSource
 }) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<NightTab>('lines')
   const id = useId()
   const contentId = `${id}-leaders`
-  const lines = players.slice(0, TOP)
-  const freeAgents = players.filter(player => player.fantasy_team == null).slice(0, TOP)
-  const shown = tab === 'lines' ? lines : freeAgents
+  const topOf = (list: SlatePlayerValue[]) => (tab === 'lines' ? list : list.filter(player => player.fantasy_team == null)).slice(0, TOP)
+  const shown = topOf(players)
+  const shareWeights = useShareWeights(zSource?.weights)
+  const shared = shareWeights.weights === zSource?.weights ? shown : topOf(reweighLines(players, shareWeights.weights))
   const hint = tabHint(tab, inProgress)
   const label = tab === 'fa' ? 'FA of the night' : 'Lines of the night'
 
@@ -72,13 +76,15 @@ export default function LinesOfTheNight({
           <ShareCardButton
             title={label}
             contentKey={tab}
+            weights={shareWeights}
             renderCard={({ dark }) => (
               <LinesOfTheNightShareCard
                 dark={dark}
                 dateLabel={dateLabel}
                 games={games}
-                players={shown}
+                players={shared}
                 title={label}
+                weights={shareWeights.weights}
               />
             )}
           />

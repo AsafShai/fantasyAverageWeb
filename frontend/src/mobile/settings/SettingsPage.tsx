@@ -1,13 +1,13 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { PhoneCard, Chip, ChipRow, Checkbox, PhoneNotice } from '../../ui'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { useTabPrefs } from '../shell/tabPrefs'
 import { CATALOG, GROUP_ORDER, MAX_TABS, MIN_TABS, PRESETS, getTab, type TabDef } from '../shell/tabs'
 
 /*
- * Phone settings (the ⚙ in the header). Today: my team and the tab bar. The bar
- * under this page is the live preview, so there is no Save: every change is
- * already in it and in this browser's storage.
+ * Phone settings (the ⚙ in the header): my team, the category weights and the
+ * tab bar. The bar under this page is the live preview, so there is no Save:
+ * every change is already in it and in this browser's storage.
  */
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--mr-primary-2)'
@@ -35,7 +35,7 @@ function Arrow({ up }: { up: boolean }) {
   )
 }
 
-export default function SettingsPage() {
+export default function SettingsPage({ weightsPanel }: { weightsPanel?: ReactNode }) {
   const { teams, myTeam, myTeamId, setMyTeamId } = useMyTeam()
   const { tabs: ids, labels, setTabs, setLabels, reset } = useTabPrefs()
 
@@ -78,6 +78,8 @@ export default function SettingsPage() {
           </select>
         </label>
       </PhoneCard>
+
+      {weightsPanel}
 
       <PhoneCard
         title="Tab bar"

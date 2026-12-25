@@ -136,7 +136,7 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
             <tr>
               <SortHead label="Date" column="date" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} left-0 top-0 text-left min-w-[4.75rem]`} />
               <SortHead label="Opp" column="opp" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} ${pinnedEdge} left-[4.75rem] top-0 text-left min-w-[7.25rem]`} />
-              <SortHead label="Z" column="z" sort={sort} onSort={onSort} title="This game versus the league average, equal weights. Open it for each category." className={`${head} sticky top-0 z-20 bg-sunken`} />
+              <SortHead label="Z" column="z" sort={sort} onSort={onSort} title="This game versus the league average, by the category weights in Settings. Open it for each category." className={`${head} sticky top-0 z-20 bg-sunken`} />
               {statHeads.map((col) => (
                 <SortHead key={col.label} label={col.label} column={col.key} sort={sort} onSort={onSort} title={col.title} className={`${head} sticky top-0 z-20 bg-sunken`} />
               ))}

@@ -40,7 +40,6 @@
 .tm-wtitle { font-size: 14px; font-weight: 600; color: var(--tm-t9); }
 .tm-wnote { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: var(--tm-t5); }
 .tm-wpf { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
-.tm-wreset { border: none; background: none; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; color: var(--tm-blue6); }
 .tm-wdone { border: none; border-radius: 8px; padding: 7px 16px; background: var(--ui-accent); color: #fff; font-size: 13px; font-weight: 600; }
 
 /* Three columns */

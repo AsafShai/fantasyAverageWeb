@@ -99,6 +99,19 @@ describe('player dossier payload', () => {
     expect(card.rosterLabel).toBe('Rostered by Brick City')
   })
 
+  it('counts ranks, totals and game z by the weights it is given, and keeps each stat z', () => {
+    const even = dossier()
+    const pointsOnly = { 'FG%': 0, 'FT%': 0, '3PM': 0, REB: 0, AST: 0, STL: 0, BLK: 0, TO: 0, PTS: 2 }
+    const weighted = buildPlayerDossier({ ...input(), weights: pointsOnly })
+    expect(even.weights).toBeUndefined()
+    expect(weighted.weights).toEqual(pointsOnly)
+    // Points are all that tells these players apart, so doubling them doubles the total.
+    expect(weighted.heroZValue).toBeCloseTo((even.heroZValue ?? 0) * 2)
+    expect(weighted.games[0].z).not.toBeCloseTo(even.games[0].z)
+    expect(weighted.windows).toEqual(even.windows)
+    expect(playerDossierContentKey(weighted)).not.toBe(playerDossierContentKey(even))
+  })
+
   it('scores the last games as z and lists every category on a stint', () => {
     const card = dossier()
     expect(card.games).toHaveLength(1)

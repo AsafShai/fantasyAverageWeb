@@ -1,3 +1,6 @@
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
+import { useShareWeights } from '../../hooks/useShareWeights'
+import type { CategoryWeights } from '../../utils/categoryWeights'
 import { useEffect, useMemo } from 'react'
 import {
   useGetAllPlayersQuery,
@@ -12,7 +15,8 @@ import { isWaiting, LOADING_KEY, useShareContent, type OnShareReady } from './us
 import { TeamDossierLoadingCard, TeamDossierShareCard } from './TeamDossierShareCard'
 import { buildTeamDossier, teamDossierContentKey, teamShareMessage, teamShareUrl } from './teamDossierPayload'
 
-function TeamDossierLoader({ teamId, teamCount, dark, onReady }: ShareCardOptions & {
+function TeamDossierLoader({ teamId, teamCount, dark, weights, onReady }: ShareCardOptions & {
+  weights: CategoryWeights | undefined
   teamId: number
   teamCount: number
   onReady: OnShareReady
@@ -53,8 +57,9 @@ function TeamDossierLoader({ teamId, teamCount, dark, onReady }: ShareCardOption
       totals: totalsData?.data ?? null,
       moves: activityData?.moves ?? null,
       draftPicks: draftData?.picks ?? null,
+      weights,
     })
-  }, [pending, teamId, teamCount, seasonData, playersData, seriesData, totalsData, activityData, draftData])
+  }, [pending, teamId, teamCount, weights, seasonData, playersData, seriesData, totalsData, activityData, draftData])
 
   const key = dossier ? teamDossierContentKey(dossier) : LOADING_KEY
   const text = dossier ? teamShareMessage(dossier, teamShareUrl(teamId)) : undefined
@@ -72,15 +77,17 @@ export function TeamShareButton({ teamId, teamName, teamCount, sheet = false }: 
   sheet?: boolean
 }) {
   const { onReady, share } = useShareContent()
+  const weights = useShareWeights(useFollowedWeights())
 
   return (
     <ShareCardButton
       title={`${teamName} Report`}
       {...share}
+      weights={weights}
       sheet={sheet}
       variant="neutral"
       renderCard={(options: ShareCardOptions) => (
-        <TeamDossierLoader {...options} teamId={teamId} teamCount={teamCount} onReady={onReady} />
+        <TeamDossierLoader {...options} teamId={teamId} teamCount={teamCount} weights={weights.weights} onReady={onReady} />
       )}
     />
   )

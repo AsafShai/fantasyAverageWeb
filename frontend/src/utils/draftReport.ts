@@ -1,3 +1,4 @@
+import type { CategoryWeights } from './categoryWeights'
 import type { Player, DraftPick } from '../types/api'
 import { normalizePlayerName } from './playerName'
 import {
@@ -46,7 +47,6 @@ export interface TeamDiff {
   unranked: UnrankedPick[]
 }
 
-const WEIGHTS = Object.fromEntries(DEFAULT_CATEGORIES.map(c => [c, 1])) as Record<RankingCategory, number>
 
 /** Min games played to enter the season value pool on Draft Report and FA Report. */
 export const REPORT_MIN_GP = 10
@@ -89,28 +89,30 @@ export interface PlayerRankingsRankOptions {
   minMin?: number
 }
 
-function computeSeasonValueMaps(allPlayers: Player[], calcMode: 'totals' | 'per_game', minGpForRank: number = 0) {
+function computeSeasonValueMaps(allPlayers: Player[], calcMode: 'totals' | 'per_game', minGpForRank: number, savedWeights: CategoryWeights) {
+  const weights = effectiveRankingWeights(DEFAULT_CATEGORIES, savedWeights)
   const { available } = partitionByDataAvailability(allPlayers)
   const poolMinGp = Math.max(minGpForRank, 1)
-  const ranked = computePlayerRankings(available, { calcMode, minGp: poolMinGp, minMin: 0, position: null, weights: WEIGHTS })
+  const ranked = computePlayerRankings(available, { calcMode, minGp: poolMinGp, minMin: 0, position: null, weights })
   const referencePool = ranked.map(r => r.player)
   const zByName = new Map(ranked.map(r => [r.player.player_name, r.totalZ]))
   const qualified = available.filter(p => p.stats.gp >= poolMinGp)
   const fullyRanked = qualified
-    .map(p => ({ player: p, totalZ: zByName.get(p.player_name) ?? scoreAgainstPool(p, referencePool, calcMode, WEIGHTS) }))
+    .map(p => ({ player: p, totalZ: zByName.get(p.player_name) ?? scoreAgainstPool(p, referencePool, calcMode, weights) }))
     .sort((a, b) => b.totalZ - a.totalZ)
   const rankByName = new Map(fullyRanked.map((r, i) => [r.player.player_name, { rank: i + 1, totalZ: r.totalZ }]))
   const playerByName = new Map(available.map(p => [p.player_name, p]))
   return { rankByName, playerByName, referencePool, calcMode, available }
 }
 
-/** FA Report season rank. Fixed 8 categories, equal weights — not the Player Rankings pool. */
+/** FA Report season rank. Fixed 8 categories, not the Player Rankings pool. */
 export function buildSeasonValueRankByName(
   allPlayers: Player[],
   calcMode: 'totals' | 'per_game',
   minGpForRank: number = REPORT_MIN_GP,
+  weights: CategoryWeights = {},
 ): Map<string, SeasonValueEntry> {
-  const { rankByName, playerByName } = computeSeasonValueMaps(allPlayers, calcMode, minGpForRank)
+  const { rankByName, playerByName } = computeSeasonValueMaps(allPlayers, calcMode, minGpForRank, weights)
   const out = new Map<string, SeasonValueEntry>()
   for (const [name, entry] of rankByName) {
     const player = playerByName.get(name)

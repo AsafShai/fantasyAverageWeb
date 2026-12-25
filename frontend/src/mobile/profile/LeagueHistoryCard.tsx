@@ -1,4 +1,6 @@
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
 import { useGetPlayerLeagueHistoryQuery } from '../../store/api/fantasyApi'
+import { weightsParam } from '../../utils/categoryWeights'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import LeagueHistoryView from '../../components/leagueHistory/LeagueHistoryView'
@@ -7,7 +9,7 @@ import { PhoneCard } from '../../ui'
 /** Phone version of "League history"; folding it skips loading the moves. */
 export default function LeagueHistoryCard({ playerId }: { playerId: string }) {
   const [open, toggle] = useSectionOpen('league-history')
-  const { data, isLoading, isError } = useGetPlayerLeagueHistoryQuery(playerId, { skip: !playerId || !open })
+  const { data, isLoading, isError } = useGetPlayerLeagueHistoryQuery({ playerId, weights: weightsParam(useFollowedWeights()) }, { skip: !playerId || !open })
   return (
     <PhoneCard title="League history · this season" aria-label="League history" fold={{ open, onToggle: toggle }}>
       {isLoading ? (

@@ -3814,7 +3814,10 @@ export interface operations {
     };
     get_league_activity_api_league_activity_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Category weights for the z-scores and ranks, 0 to 2, such as `AST:1.3,FT%:0`. A category left out counts once. */
+                weights?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3828,6 +3831,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeagueActivity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3865,7 +3877,10 @@ export interface operations {
     };
     get_player_league_history_api_league_players__player_id__history_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Category weights for the z-scores and ranks, 0 to 2, such as `AST:1.3,FT%:0`. A category left out counts once. */
+                weights?: string | null;
+            };
             header?: never;
             path: {
                 player_id: number;

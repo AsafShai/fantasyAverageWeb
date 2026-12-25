@@ -1,3 +1,4 @@
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
 import { useEffect, useMemo, useRef, useState, type ReactNode, useId } from 'react'
 import { DndContext, DragOverlay, MouseSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { useGetAllPlayersQuery, useGetTeamsListQuery } from '../../store/api/fantasyApi'
@@ -297,7 +298,8 @@ export function TradeImpact({ timePeriod, customRange, preset = null }: {
     [data],
   )
   const reverseCategories = useMemo(() => new Set(data?.reverse_categories ?? []), [data])
-  const scored = useMemo(() => scorePlayers(data?.players ?? [], categories, reverseCategories), [data, categories, reverseCategories])
+  const weights = useFollowedWeights()
+  const scored = useMemo(() => scorePlayers(data?.players ?? [], categories, reverseCategories, weights), [data, categories, reverseCategories, weights])
 
   const mine = useMemo(() => resolveSide(roster, scored), [roster, scored])
   const deal = useMemo(() => resolveTrade(mine.counted, trade, scored, mine.listed), [mine, trade, scored])

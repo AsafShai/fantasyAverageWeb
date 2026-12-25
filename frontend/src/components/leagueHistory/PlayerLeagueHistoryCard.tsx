@@ -1,4 +1,6 @@
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
 import { useGetPlayerLeagueHistoryQuery } from '../../store/api/fantasyApi'
+import { weightsParam } from '../../utils/categoryWeights'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { FoldTitle } from '../FoldTitle'
 import LoadingSpinner from '../LoadingSpinner'
@@ -8,7 +10,7 @@ import { Card, Heading } from '../../ui'
 /** Desktop player page: who drafted, added, dropped and traded him this season. */
 const PlayerLeagueHistoryCard = ({ playerId }: { playerId: string }) => {
   const [open, toggle] = useSectionOpen('league-history')
-  const { data, isLoading, isError } = useGetPlayerLeagueHistoryQuery(playerId, { skip: !playerId || !open })
+  const { data, isLoading, isError } = useGetPlayerLeagueHistoryQuery({ playerId, weights: weightsParam(useFollowedWeights()) }, { skip: !playerId || !open })
   return (
     <Card as="section" aria-label="League history" className="mt-6 p-6">
       <Heading size="page" className={open ? 'mb-4' : ''}>

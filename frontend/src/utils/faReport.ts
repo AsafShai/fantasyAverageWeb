@@ -1,3 +1,4 @@
+import type { CategoryWeights } from './categoryWeights'
 import type { ActivityMove, ActivityTeam, LeagueActivity, PlayerStint } from '../types/activity'
 import type { DraftPick, Player } from '../types/api'
 import { buildSeasonValueRankByName, REPORT_MIN_GP } from './draftReport'
@@ -111,10 +112,11 @@ export function buildFaReportRows(
   allPlayers: Player[],
   activity: LeagueActivity | undefined,
   calcMode: 'totals' | 'per_game',
+  weights?: CategoryWeights,
 ): FaReportRow[] {
   const drafted = buildDraftedNameKeys(draftPicks)
   // Season rank vs full league pool (min 1 GP for z-score pool); row visibility still requires REPORT_MIN_GP.
-  const valueByName = buildSeasonValueRankByName(allPlayers, calcMode, 0)
+  const valueByName = buildSeasonValueRankByName(allPlayers, calcMode, 0, weights)
   const lastFa = activity
     ? buildLastFaPickupByPlayerId(activity.moves, activity.teams)
     : new Map<number, LastFaPickup>()

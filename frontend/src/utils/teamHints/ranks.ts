@@ -4,6 +4,7 @@ import {
   DEFAULT_CATEGORIES,
   type RankingCategory,
 } from '../playerRankings'
+import type { CategoryWeights } from '../categoryWeights'
 import type { PlayerRankRef, RankLookups, RankWindowKey, RosterPlayer } from './types'
 
 function categoriesFromPool(meta?: Pick<PaginatedPlayers, 'categories' | 'reverse_categories'>): {
@@ -20,8 +21,9 @@ function buildRankMap(
   window: RankWindowKey,
   categories: RankingCategory[],
   reverseCategories: Set<RankingCategory>,
+  weights?: CategoryWeights,
 ): { map: Map<number, PlayerRankRef>; poolSize: number } {
-  const byId = buildPerGameValueRanksByPlayerId(allPlayers, categories, reverseCategories)
+  const byId = buildPerGameValueRanksByPlayerId(allPlayers, categories, reverseCategories, weights)
   const map = new Map<number, PlayerRankRef>()
   for (const [id, entry] of byId) {
     map.set(id, { rank: entry.rank, window })
@@ -33,10 +35,11 @@ export function buildRankLookups(
   seasonPool: Player[],
   last15Pool: Player[],
   meta?: Pick<PaginatedPlayers, 'categories' | 'reverse_categories'>,
+  weights?: CategoryWeights,
 ): RankLookups {
   const { categories, reverse } = categoriesFromPool(meta)
-  const season = buildRankMap(seasonPool, 'season', categories, reverse)
-  const last15 = buildRankMap(last15Pool, 'last_15', categories, reverse)
+  const season = buildRankMap(seasonPool, 'season', categories, reverse, weights)
+  const last15 = buildRankMap(last15Pool, 'last_15', categories, reverse, weights)
 
   return {
     season: season.map,

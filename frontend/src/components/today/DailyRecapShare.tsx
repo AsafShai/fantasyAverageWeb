@@ -1,3 +1,6 @@
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
+import { useShareWeights } from '../../hooks/useShareWeights'
+import { weightsParam, type CategoryWeights } from '../../utils/categoryWeights'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   useGetAllPlayersQuery,
@@ -49,8 +52,10 @@ function dayAfter(iso: string): string {
   return toLocalIso(date)
 }
 
-function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
+function DailyRecapLoader({ dark, seasonStart, weights, onReady }: ShareCardOptions & {
   seasonStart?: string | null
+  /** Undefined: every category counts the same. */
+  weights: CategoryWeights | undefined
   onReady: (key: string, text: string | undefined, notice: RecapNotice) => void
 }) {
   // Opening Share asks the backend again which night is finished: every game
@@ -94,8 +99,8 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
   const seasonPlayers = season.data?.players
 
   const players = useMemo(
-    () => (slate.data?.categories != null && seasonPlayers ? slatePlayerValues(slate.data, seasonPlayers) : []),
-    [slate.data, seasonPlayers],
+    () => (slate.data?.categories != null && seasonPlayers ? slatePlayerValues(slate.data, seasonPlayers, weights) : []),
+    [slate.data, seasonPlayers, weights],
   )
   const recap = useMemo(() => buildDailyRecap(offNight ? {
     rankings: [],
@@ -150,6 +155,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
     recap.worst?.teamId, recap.worst?.averageZ,
     recap.rise.map(move => move.teamId).join(','), recap.rise[0]?.totalDelta,
     recap.fall.map(move => move.teamId).join(','), recap.fall[0]?.totalDelta,
+    weightsParam(weights) ?? '',
     recap.lines.map(player => player.id).join(','),
     recap.freeAgents.map(player => player.id).join(','),
     recap.started?.id ?? '',
@@ -177,6 +183,7 @@ function DailyRecapLoader({ dark, seasonStart, onReady }: ShareCardOptions & {
       teamsLeftOut={nightNote.teamsLeftOut}
       offNight={offNight}
       recap={recap}
+      weights={weights}
       fontCss={fontCss}
     />
   )
@@ -189,6 +196,7 @@ export function DailyRecapShare({ sheet = false, seasonStart }: { sheet?: boolea
   const [contentKey, setContentKey] = useState('loading')
   const [shareText, setShareText] = useState<string | undefined>()
   const [notice, setNotice] = useState<RecapNotice | null>(null)
+  const weights = useShareWeights(useFollowedWeights())
   const onReady = useCallback((key: string, text: string | undefined, next: RecapNotice) => {
     setContentKey(prev => (prev === key ? prev : key))
     setShareText(prev => (prev === text ? prev : text))
@@ -201,6 +209,7 @@ export function DailyRecapShare({ sheet = false, seasonStart }: { sheet?: boolea
       contentKey={contentKey}
       pending={contentKey === 'loading'}
       shareText={shareText}
+      weights={weights}
       sheet={sheet}
       variant="neutral"
       notice={notice && (
@@ -210,7 +219,7 @@ export function DailyRecapShare({ sheet = false, seasonStart }: { sheet?: boolea
         </>
       )}
       renderCard={options => (
-        <DailyRecapLoader {...options} seasonStart={seasonStart} onReady={onReady} />
+        <DailyRecapLoader {...options} seasonStart={seasonStart} weights={weights.weights} onReady={onReady} />
       )}
     />
   )

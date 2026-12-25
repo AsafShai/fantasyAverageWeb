@@ -276,7 +276,7 @@ test('player view switches between stats and category Z-scores while keeping the
   await score.click()
   const breakdown = page.getByRole('dialog', { name: 'Ace Starter' })
   await expect(breakdown.getByText(await score.innerText(), { exact: true })).toBeVisible()
-  await expect(breakdown).toContainText('Night Z averages the weighted scores')
+  await expect(breakdown).toContainText('your category weights')
   await expect(breakdown.getByRole('listitem')).toHaveCount(CATEGORIES.length)
   const ptsBreakdown = breakdown.getByRole('listitem').filter({ hasText: /^PTS/ })
   await expect(ptsBreakdown.getByText('+3.00', { exact: true })).toBeVisible()
@@ -690,42 +690,46 @@ test('shares the night as a poster', async ({ page }) => {
   expect(bytes.readUInt32BE(16)).toBe((1400 + 24) * 3)
 })
 
-test('category weights re-score the page, are saved with Player Rankings, and leave the poster even', async ({ page }) => {
+test('the page follows the weights from Settings, and the poster stays even until asked', async ({ page }) => {
   await page.goto(url(page))
   await expect(teamCards(page)).toHaveCount(2)
   const topAvg = page.getByTestId('night-team-avg').first()
   const evenAvg = (await topAvg.textContent())!
-  const weights = page.getByRole('button', { name: /^Category weights/ })
-  await expect(weights).toContainText('Even')
-  await expect(weights).toHaveAttribute('aria-expanded', 'false')
+  const tag = page.getByTestId('your-weights')
+  // The sliders are on Settings; with every category at 1 there is nothing to say here.
+  await expect(page.getByRole('button', { name: /^Category weights/ })).toHaveCount(0)
+  await expect(tag).toHaveCount(0)
 
-  await weights.click()
-  const pointsRow = page.locator('div').filter({ has: page.getByRole('slider', { name: 'PTS weight' }) }).last()
-  await pointsRow.getByRole('button', { name: 'punt' }).click()
-  await expect(weights).toContainText('Adjusted')
-  await expect(weights).toContainText('PTS punt')
+  await page.evaluate(() => localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0 })))
+  await page.reload()
+  await expect(tag).toHaveText(/Your weights: PTS punt/)
   await expect(topAvg).not.toHaveText(evenAvg)
+  const myAvg = (await topAvg.textContent())!
   // Each player's PTS cell keeps its Z, greyed out.
   await openAll(page)
   await expect(page.locator('[data-testid="night-stat"][data-punted]')).toHaveCount(4)
   await expect(page.getByText(/each times your category weight/)).toBeVisible()
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('fw:playerRankings.weights') ?? '{}').PTS)).toBe(0)
+  await expectNoHorizontalScroll(page)
 
-  // The poster and its message stay on equal weights.
-  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  // The poster starts with equal weights every time; my weights are a tick away.
+  const share = page.getByRole('button', { name: 'Share', exact: true })
+  await share.click()
   const dialog = page.getByRole('dialog', { name: 'Share as image' })
-  await expect(dialog.getByTestId('share-notice')).toHaveText('The image ranks with equal weights, not your category weights.')
-  await expect(page.locator('.fnp-avg').first()).toHaveText(evenAvg)
+  const mine = dialog.getByRole('checkbox', { name: /Use my weights/ })
+  const posterAvg = page.locator('.fnp-avg').first()
+  await expect(mine).not.toBeChecked()
+  await expect(posterAvg).toHaveText(evenAvg)
+  await mine.check()
+  await expect(posterAvg).toHaveText(myAvg)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await share.click()
+  await expect(mine).not.toBeChecked()
+  await expect(posterAvg).toHaveText(evenAvg)
   await dialog.getByRole('button', { name: 'Close' }).click()
 
-  // A saved build opens the panel on the next visit.
-  await page.reload()
-  await expect(weights).toHaveAttribute('aria-expanded', 'true')
-  await expect(topAvg).not.toHaveText(evenAvg)
-  await page.getByRole('button', { name: 'Reset to even' }).click()
-  await expect(topAvg).toHaveText(evenAvg)
-  await expect(page.locator('[data-punted]')).toHaveCount(0)
-  await expectNoHorizontalScroll(page)
+  await tag.click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await expect(page.getByRole('button', { name: /^Category weights/ })).toContainText('PTS punt')
 })
 
 test('while a game is live, only finished games count until the switch says otherwise', async ({ page }) => {

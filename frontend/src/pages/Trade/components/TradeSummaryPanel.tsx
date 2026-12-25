@@ -7,6 +7,7 @@ import {
   extraCountingCategories,
 } from '../utils/tradeCalculations';
 import { useMyTeam } from '../../../context/MyTeamContext';
+import { useShareWeights } from '../../../hooks/useShareWeights';
 import { ShareCardButton } from '../../../components/share/ShareCardButton';
 import { TradeShareCard, type TradeShareSide } from '../../../components/share/TradeShareCard';
 import { MultiTeamShareCard } from '../../../components/share/MultiTeamShareCard';
@@ -110,6 +111,8 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
   // The comparison is the scoring categories (FG%/FT% with made-attempted).
   // Minutes and games aren't scored; they're one tap away for context.
   const [contextShown, setContextShown] = useState(false);
+  // The image starts with every category counting the same, whatever the page uses.
+  const shareWeights = useShareWeights(weights);
 
   // League categories beyond the fixed fields (e.g. TO) get their own rows.
   // None for a league on the standard 8 categories.
@@ -217,34 +220,32 @@ export const TradeSummaryPanel: React.FC<TradeSummaryPanelProps> = React.memo(({
               <ShareCardButton
                 title={isTeamTrade ? 'Trade Analysis' : 'Pickup Check'}
                 highlightOption={multi ? ledgers.some(ledger => ledger.team.team_id === myTeamId) : mySide !== null}
-                adjustedWeightsOption={weightsAdjusted}
+                weights={shareWeights}
                 contentKey={`${periodLabel}|${viewMode}|${playersA.map(p => p.player_id).join(',')}|${playersB.map(p => p.player_id).join(',')}|${extraSides.map(side => side.team.team_id).join(',')}|${weightKey}`}
-                renderCard={({ dark, highlightMyTeam, adjustedWeights }) => (
+                renderCard={({ dark, highlightMyTeam }) => (
                   multi ? (
                     <MultiTeamShareCard
                       dark={dark}
                       title={shareTitle}
-                      subtitle={`${periodLabel} · ${viewModeLabel} · as of ${formatAsOf()}${adjustedWeights ? ' · your weights' : ''}`}
+                      subtitle={`${periodLabel} · ${viewModeLabel} · as of ${formatAsOf()}${shareWeights.on ? ' · your weights' : ''}`}
                       ledgers={ledgers}
                       teams={ledgerSides.map(side => side.team)}
                       viewMode={viewMode}
                       tradeRanking={tradeRanking}
-                      playerValue={adjustedWeights ? playerValue : (equalPlayerValue ?? playerValue)}
+                      playerValue={shareWeights.on ? playerValue : (equalPlayerValue ?? playerValue)}
                       myTeamId={highlightMyTeam ? myTeamId : null}
-                      adjustedWeights={adjustedWeights}
-                      weights={weights}
+                      weights={shareWeights.weights}
                     />
                   ) : (
                   <TradeShareCard
                     dark={dark}
                     title={shareTitle}
-                    subtitle={`${periodLabel} · ${viewModeLabel} · as of ${formatAsOf()}${adjustedWeights ? ' · your weights' : ''}`}
-                    sides={shareSides(adjustedWeights ? playerValue : (equalPlayerValue ?? playerValue))}
+                    subtitle={`${periodLabel} · ${viewModeLabel} · as of ${formatAsOf()}${shareWeights.on ? ' · your weights' : ''}`}
+                    sides={shareSides(shareWeights.on ? playerValue : (equalPlayerValue ?? playerValue))}
                     rows={shareRows}
                     mode={viewMode}
                     highlightSide={highlightMyTeam ? mySide : null}
-                    adjustedWeights={adjustedWeights}
-                    weights={weights}
+                    weights={shareWeights.weights}
                   />
                   )
                 )}

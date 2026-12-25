@@ -1,6 +1,7 @@
+import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag'
 import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useGetLeagueActivityQuery } from '../store/api/fantasyApi'
+import { useLeagueActivity } from '../hooks/useLeagueActivity'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
@@ -56,8 +57,11 @@ const URL_SCHEMA = {
   team: intParam(0),
 }
 
+/** The tabs that show what a player was worth: a rank or a Z. */
+const VALUED_TABS: ReadonlySet<Tab> = new Set(['trades', 'tree', 'pickups'])
+
 export default function LeagueActivity() {
-  const { data, isLoading, error } = useGetLeagueActivityQuery()
+  const { data, isLoading, error } = useLeagueActivity()
   const [url, setUrl] = useUrlState(URL_SCHEMA)
   const { search } = useLocation()
   const [mode, setMode] = usePersistedState<StatMode>('activity.statMode', 'totals')
@@ -92,6 +96,7 @@ export default function LeagueActivity() {
       aria-labelledby={mobileRedesign ? undefined : `activity-tab-${url.tab}`}
       aria-label={mobileRedesign && !ownRegion ? TAB_LABEL[url.tab] : undefined}
     >
+      {VALUED_TABS.has(url.tab) && <YourWeightsTag categories={categories} />}
       {url.tab === 'activity' && (mobileRedesign ? <MobileActivityFeed activity={data} /> : <ActivityFeed activity={data} />)}
       {url.tab === 'trades' && (
         <>

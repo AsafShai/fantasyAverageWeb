@@ -1,5 +1,6 @@
 import type { TimePeriod } from '../../types/api'
 import { CATEGORY_LABELS, effectiveRankingWeights, weightsDifferFromEven, type RankingCategory } from '../../utils/playerRankings'
+import { weightSummary } from '../../utils/categoryWeights'
 import type { ScoredPlayer } from '../../components/rosterLab/rosterMath'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { FA, type LaneId } from './dealModel'
@@ -12,7 +13,7 @@ export const PERIODS: { value: TimePeriod; label: string; short: string; long: s
   { value: 'last_7', label: 'Last 7', short: 'L7', long: 'Last 7 days' },
 ]
 
-export const WEIGHTS_NOTE = 'These sliders apply to this Trade Analyzer only. Player Rankings keeps its own weights. Rank, Z and the categories won and lost on this page follow them. Set a category to 0, or tap punt, to punt it.'
+export const WEIGHTS_NOTE = 'Rank, Z and the categories won and lost on this page follow these sliders. Set a category to 0, or tap punt, to leave it out.'
 
 /** The Weights chip's word: Even, Punt BLK, or Adjusted. */
 export function useWeightsState() {
@@ -26,9 +27,7 @@ export function useWeightsState() {
   const label = (cat: RankingCategory) => CATEGORY_LABELS[cat] ?? cat
   const text = !changed.length ? 'Even' : !others.length && punts.length <= 2 ? `Punt ${punts.map(label).join(', ')}` : 'Adjusted'
   const short = !changed.length ? 'Weights' : !others.length ? (punts.length === 1 ? `Punt ${label(punts[0])}` : `${punts.length} punts`) : 'Adjusted'
-  const summary = !changed.length
-    ? 'even'
-    : changed.slice(0, 3).map(c => (effective[c] === 0 ? `${label(c)} punt` : `${label(c)} ${effective[c].toFixed(1)}`)).join(' · ') + (changed.length > 3 ? ` · +${changed.length - 3}` : '')
+  const summary = weightSummary(categories, effective, { even: 'even' })
   return { categories, effective, adjusted, text, short, summary }
 }
 

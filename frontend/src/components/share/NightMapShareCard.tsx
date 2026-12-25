@@ -26,6 +26,8 @@ interface NightMapShareCardProps {
   who: string
   /** What the number is. */
   note: string
+  /** The category weights behind it, when it is Night Z. */
+  weightsNote?: string
   /** The poster's typefaces, embedded (see recapFonts.ts). */
   fontCss?: string
 }
@@ -45,7 +47,7 @@ function roomFor(rows: readonly NightScatterRow[]): { lo: number; hi: number } {
  * which night, which stat and how the highlighted team did. One look and one
  * size whatever the theme or the device.
  */
-export const NightMapShareCard = ({ dateLabel, scatter, title, teamKey, metric, colored, stat, who, note, fontCss }: NightMapShareCardProps) => {
+export const NightMapShareCard = ({ dateLabel, scatter, title, teamKey, metric, colored, stat, who, note, weightsNote, fontCss }: NightMapShareCardProps) => {
   const { rows, axis, average, format } = scatter
   const team = posterTeam(rows, average, teamKey, axis.flip)
   const svg = useRef<SVGSVGElement>(null)
@@ -116,6 +118,7 @@ export const NightMapShareCard = ({ dateLabel, scatter, title, teamKey, metric, 
       </div>
       <footer className="drc-foot">
         <span>{note}</span>
+        {weightsNote && <span>{weightsNote}</span>}
         <span>{who}</span>
       </footer>
     </div>

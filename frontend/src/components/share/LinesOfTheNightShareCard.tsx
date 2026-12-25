@@ -1,3 +1,4 @@
+import { weightsNote, type CategoryWeights } from '../../utils/categoryWeights'
 import type { SlatePlayerValue } from '../../types/boxScore'
 import { toListHeadshotUrl } from '../../utils/adp'
 import { lineSummary, signedZ } from '../boxScores/linesOfTheNightFormat'
@@ -12,6 +13,8 @@ interface LinesOfTheNightShareCardProps extends ShareCardTheme {
   players: SlatePlayerValue[]
   /** Card heading. The free-agent tab shares the same layout under its own name. */
   title?: string
+  /** The category weights behind the order and the Z. Undefined: even. */
+  weights?: CategoryWeights
 }
 
 export const CARD_WIDTH = 560
@@ -26,6 +29,7 @@ export const LinesOfTheNightShareCard = ({
   games,
   players,
   title = 'Lines of the night',
+  weights,
 }: LinesOfTheNightShareCardProps) => (
   <div
     className="overflow-hidden rounded-2xl bg-sunken font-sans text-ink"
@@ -99,7 +103,7 @@ export const LinesOfTheNightShareCard = ({
       ))}
     </ol>
     <p className="px-5 pb-4 text-2xs text-muted">
-      Z = the line against every player who played that night, over the league's categories, scored like Player Rankings.
+      Z = the line against every player who played that night, over the league's categories, scored like Player Rankings. {weightsNote(weights)}.
     </p>
   </div>
 )

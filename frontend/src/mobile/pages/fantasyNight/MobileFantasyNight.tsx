@@ -26,7 +26,7 @@ interface MobileFantasyNightProps {
   summary: ReactNode
   /** Count live games: only while a game is on. */
   liveBar: ReactNode
-  /** The category weights panel, or null on a night with nothing played. */
+  /** The tag that names the weights, or null on a night with nothing played. */
   weights: ReactNode
   /** Added to the lede when the weights are not even. */
   ledeWeights: string

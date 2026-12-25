@@ -1,3 +1,4 @@
+import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { CustomDateRange, TimePeriod } from '../types/api'
@@ -30,6 +31,7 @@ export default function TradeEffect() {
         <p className="text-sm text-ink-4 max-w-2xl mx-auto">
           Mark your roster, put players into the trade, and see what it does to your roster in every category
         </p>
+        <YourWeightsTag />
       </div>
       <section className="mb-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2" aria-label="Stats period">
         <Heading size="small" className="font-semibold text-ink-2">Stats period</Heading>

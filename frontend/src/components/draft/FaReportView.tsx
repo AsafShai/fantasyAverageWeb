@@ -1,3 +1,5 @@
+import { YourWeightsTag } from '../playerRankings/YourWeightsTag'
+import { DEFAULT_CATEGORIES } from '../../utils/playerRankings'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { Segmented, Table } from '../../ui'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
@@ -67,6 +69,7 @@ export default function FaReportView(props: Props) {
         <div>
           <h1>Undrafted Report</h1>
           <p>Find the season’s best undrafted players and see who’s still available.</p>
+          <YourWeightsTag categories={DEFAULT_CATEGORIES} />
         </div>
         <div className="far-mode">
           <span>Z-score</span>
@@ -76,7 +79,7 @@ export default function FaReportView(props: Props) {
           <summary>How rankings work</summary>
           <p>
             This report shows undrafted players with at least {REPORT_MIN_GP} games played and a top-{FA_REPORT_MAX_SEASON_RANK} season rank.
-            Ranks compare each player with the full pool of players with at least 1 GP, using eight equally weighted categories.
+            Ranks compare each player with the full pool of players with at least 1 GP, using eight categories and your category weights from Settings.
           </p>
           <p>
             For rostered players, “Since pickup” covers the games since their current team picked them up:

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { usePersistedState } from '../hooks/usePersistedState'
+import { useFollowedWeights } from '../hooks/useCategoryWeights'
+import { useLeagueActivity } from '../hooks/useLeagueActivity'
 import {
   useGetAllPlayersQuery,
   useGetDraftReportQuery,
-  useGetLeagueActivityQuery,
 } from '../store/api/fantasyApi'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
@@ -25,12 +26,13 @@ export default function FaReport() {
     limit: 1200,
     time_period: 'season',
   })
-  const { data: activity, isLoading: activityLoading } = useGetLeagueActivityQuery()
+  const { data: activity, isLoading: activityLoading } = useLeagueActivity()
 
+  const weights = useFollowedWeights()
   const rows = useMemo(() => {
     if (!draftReport || !playersData) return []
-    return buildFaReportRows(draftReport.picks, playersData.players, activity, calcMode)
-  }, [draftReport, playersData, activity, calcMode])
+    return buildFaReportRows(draftReport.picks, playersData.players, activity, calcMode, weights)
+  }, [draftReport, playersData, activity, calcMode, weights])
 
   const pickupTeams = useMemo(() => {
     if (!activity) return []

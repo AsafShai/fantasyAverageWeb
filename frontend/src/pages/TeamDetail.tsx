@@ -1,3 +1,4 @@
+import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag'
 import { TeamSkeleton } from '../components/PageSkeleton'
 import { PhoneTeamSkeleton } from '../mobile/PhoneSkeletons'
 import { usePageTitle } from '../hooks/usePageTitle'
@@ -325,7 +326,10 @@ const TeamDetail = () => {
             Roster data is currently unavailable. Team stats above are from the last known snapshot.
           </div>
         ) : (
-          <TeamRosterTable t={t} />
+          <>
+            {t.showStats && <YourWeightsTag className="mx-4" />}
+            <TeamRosterTable t={t} />
+          </>
         )}
       </div>
       </section>

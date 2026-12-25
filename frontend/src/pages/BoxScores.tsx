@@ -1,3 +1,4 @@
+import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import BoxScorePanel from '../components/boxScores/BoxScorePanel'
@@ -16,6 +17,7 @@ import ErrorMessage from '../components/ErrorMessage'
 import { BoxPanelSkeleton, GameCardsSkeleton, LinesSkeleton } from '../components/PageSkeleton'
 import { PhoneGameCardsSkeleton } from '../mobile/PhoneSkeletons'
 import { useMyTeam } from '../context/MyTeamContext'
+import { useFollowedWeights } from '../hooks/useCategoryWeights'
 import { usePersistedState } from '../hooks/usePersistedState'
 import { useGetAllPlayersQuery, useGetBoxScoreboardQuery, useGetBoxSlateValuesQuery, useGetGameBoxScoreQuery, useGetInjuryBadgesQuery, useGetNbaSeasonWindowQuery, useGetNbaTeamDepthChartQuery, useGetTeamRosterDayQuery, useGetTeamsListQuery } from '../store/api/fantasyApi'
 import type { BoxScoreGame, SlatePlayerValue } from '../types/boxScore'
@@ -116,16 +118,17 @@ export default function BoxScores() {
   // measured against the night's own players would not match the game log.
   const seasonList = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' })
   const seasonPlayers = seasonList.data?.players
+  const weights = useFollowedWeights()
   const ranked = useMemo(
-    () => (values?.categories != null && seasonPlayers ? slatePlayerValues(values, seasonPlayers) : []),
-    [values, seasonPlayers],
+    () => (values?.categories != null && seasonPlayers ? slatePlayerValues(values, seasonPlayers, weights) : []),
+    [values, seasonPlayers, weights],
   )
   const zSource = useMemo<ZScoreSource | undefined>(() => {
     if (!values?.categories?.length || !seasonPlayers) return undefined
     const pool = slateReferencePool(values, seasonPlayers)
     if (pool.length === 0) return undefined
-    return { pool, categories: values.categories, reverseCategories: values.reverse_categories }
-  }, [values, seasonPlayers])
+    return { pool, categories: values.categories, reverseCategories: values.reverse_categories, weights }
+  }, [values, seasonPlayers, weights])
   const valueMap = useMemo(() => {
     const map = new Map<string, SlatePlayerValue>()
     for (const player of ranked) map.set(player.player_id, player)
@@ -291,6 +294,7 @@ export default function BoxScores() {
             {games && games.length > 0 && (
               <>
                 <FantasyLineupLegend className="mb-2 px-1" />
+                <YourWeightsTag categories={values?.categories} />
               </>
             )}
           </>
@@ -345,6 +349,7 @@ export default function BoxScores() {
             {noSpoilers ? 'Names only. Scores and stats stay hidden.' : 'Every NBA game on the slate, with the full box.'}
           </p>
           {games && games.length > 0 && <FantasyLineupLegend className="mt-2 max-w-2xl" />}
+          {games && games.length > 0 && <YourWeightsTag categories={values?.categories} className="mt-1" />}
         </div>
         <NoSpoilersSwitch on={noSpoilers} onChange={setNoSpoilers} />
       </div>

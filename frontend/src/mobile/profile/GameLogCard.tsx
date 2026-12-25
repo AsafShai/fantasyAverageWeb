@@ -131,7 +131,7 @@ export default function GameLogCard({ playerId, playerName }: { playerId: string
         header: 'Z',
         align: 'center',
         sortable: true,
-        headerLabel: 'This game versus the league average, equal weights. Open it for each category.',
+        headerLabel: 'This game versus the league average, by the category weights in Settings. Open it for each category.',
         cell: (r) => {
           if (r.kind === 'avg') return avgZ == null ? '—' : <b><ZValue z={avgZ} /></b>
           return (

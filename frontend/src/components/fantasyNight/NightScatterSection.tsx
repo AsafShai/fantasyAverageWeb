@@ -1,3 +1,5 @@
+import { useShareWeights } from '../../hooks/useShareWeights'
+import { weightsNote } from '../../utils/categoryWeights'
 import { useCallback, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import '../shootingMap/shootingMap.css'
 import { Segmented } from '../../ui/Segmented'
@@ -14,7 +16,7 @@ import { ShareCardButton } from '../share/ShareCardButton'
 import { describeMapStat, nightMapMessage, posterTeam } from './nightMapPoster'
 import './nightMap.css'
 import { buildNightScatter, isCategoryMetric, mapMetricLabel, metricLabel, nightCells, nightLineupOf, nightOwnerLabel, NIGHT_Z, type NightMapSettings, type NightScatterRow, type NightScatterScope } from './nightScatter'
-import { DEFAULT_MIN_MINUTES, type NightPlayerRow, type NightTeamRef, type NightWeights } from './fantasyNight'
+import { DEFAULT_MIN_MINUTES, reweighNightRows, type NightPlayerRow, type NightTeamRef, type NightWeights } from './fantasyNight'
 import { Heading } from '../../ui'
 
 const VALUE_VIEWS = [{ value: 'z', label: 'Z-scores' }, { value: 'stats', label: 'Stats' }] as const
@@ -129,7 +131,13 @@ export function NightScatterSection({ players, categories, reverseCategories, my
   const valuesSwitch = category && (
     <Segmented label="Map values" options={VALUE_VIEWS} value={values} onChange={next => change({ values: next })} size={phone ? 'md' : 'sm'} className="mr-fit nm-values" />
   )
-  const measured = `Best on top · left or right only makes room${isZScore ? ` · 0 = an average fantasy player${weights && metric === NIGHT_Z ? ', by my category weights' : ''}` : ''}`
+  // Only the Night Z depends on the weights; every other stat is itself.
+  const shareWeights = useShareWeights(metric === NIGHT_Z ? weights : undefined)
+  const sharePlayers = useMemo(
+    () => (metric === NIGHT_Z && weights && !shareWeights.weights ? reweighNightRows(players) : players),
+    [metric, weights, shareWeights.weights, players],
+  )
+  const measured = `Best on top · left or right only makes room${isZScore ? ` · 0 = an average fantasy player` : ''}`
   const stat = describeMapStat(metric, values)
   const crowd = { all: 'players', rostered: 'rostered players', started: 'starters', fa: 'free agents' }[scope]
   const posterTitle = team ? teams.find(t => t.key === team)?.name ?? '' : { all: 'Every player', rostered: 'Rostered players', started: 'Fantasy starters', fa: 'Free agents' }[scope]
@@ -137,21 +145,21 @@ export function NightScatterSection({ players, categories, reverseCategories, my
   // The image goes out for the whole league unless asked otherwise; the team stays marked on the page either way.
   const [shareMarked, setShareMarked] = useState(false)
   const shownKey = shareMarked ? markedKey : null
-  const plain = useMemo(
-    () => buildNightScatter(players, metric, values, { scope, team, minMinutes }, null, reverseCategories),
-    [players, metric, values, scope, team, minMinutes, reverseCategories],
+  const shared = useMemo(
+    () => buildNightScatter(sharePlayers, metric, values, { scope, team, minMinutes }, shownKey, reverseCategories),
+    [sharePlayers, metric, values, scope, team, minMinutes, shownKey, reverseCategories],
   )
-  const shared = shownKey ? scatter : plain
   const share = !empty && (
     <ShareCardButton
       title={`Player map ${mapMetricLabel(metric, values)}`}
       sheet={phone}
       pending={!posterFonts}
-      contentKey={[posterFonts, date, metric, values, scope, minMinutes, shownKey, rows.map(d => `${d.key}:${d.value}`).join(',')].join('|')}
+      weights={shareWeights}
+      contentKey={[posterFonts, date, metric, values, scope, minMinutes, shownKey, shared.rows.map(d => `${d.key}:${d.value}`).join(',')].join('|')}
       shareText={nightMapMessage({ dateLabel, stat, team: posterTeam(shared.rows, shared.average, shownKey, shared.axis.flip), scatter: shared, who, url: `${window.location.origin}/fantasy-night?date=${date}` })}
       versions={marked ? { label: 'Who the image is about', options: [{ value: 'league', label: 'Whole league' }, { value: 'team', label: marked.name }], value: shareMarked ? 'team' : 'league', onChange: value => setShareMarked(value === 'team') } : undefined}
       renderCard={() => (
-        <NightMapPoster onFonts={onPosterFonts} dateLabel={dateLabel} scatter={shared} title={posterTitle} teamKey={shownKey} metric={metric} colored={colored} stat={stat} note={measured} who={who} />
+        <NightMapPoster onFonts={onPosterFonts} dateLabel={dateLabel} scatter={shared} title={posterTitle} teamKey={shownKey} metric={metric} colored={colored} stat={stat} note={measured} weightsNote={metric === NIGHT_Z ? weightsNote(shareWeights.weights) : undefined} who={who} />
       )}
     />
   )

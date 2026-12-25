@@ -1,3 +1,4 @@
+import { weightsParam, type CategoryWeights } from '../../utils/categoryWeights'
 import type { NbaPlayerBio, NbaPlayerStatsResponse, Player, PlayerGameLogGame, PlayerStats } from '../../types/api'
 import {
   categoryZAgainstPool,
@@ -128,6 +129,8 @@ export interface PlayerDossier {
   gamesRange: string
   /** Day of his latest charted game: "Dec 1". Empty with no games. */
   asOf: string
+  /** The category weights behind every rank and total z. Undefined: even. */
+  weights?: CategoryWeights
 }
 
 export interface PeriodBundle {
@@ -144,6 +147,8 @@ export interface BuildPlayerDossierInput {
   fantasy: Player | null
   periods: PeriodBundle[]
   games: PlayerGameLogGame[] | null
+  /** The category weights behind every rank and total z. Undefined: even. */
+  weights?: CategoryWeights
 }
 
 /** League scoring cats with turnovers left out — the windows columns. */
@@ -258,9 +263,9 @@ function gameAsPlayer(game: PlayerGameLogGame): Player {
   return gamesAsPlayer([game])
 }
 
-function compositeZ(game: PlayerGameLogGame, pool: Player[], categories: string[], reverse: Set<string>): number {
+function compositeZ(game: PlayerGameLogGame, pool: Player[], categories: string[], reverse: Set<string>, weights: CategoryWeights): number {
   const scores = categoryZAgainstPool(gameAsPlayer(game), pool, 'per_game', categories, reverse)
-  const values = categories.map((cat) => scores[cat]).filter((value) => Number.isFinite(value))
+  const values = categories.map((cat) => scores[cat] * (weights[cat] ?? 1)).filter((value) => Number.isFinite(value))
   if (values.length === 0) return 0
   return values.reduce((sum, value) => sum + value, 0) / values.length
 }
@@ -509,14 +514,14 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
   const windowCats = windowCategories(categories)
   const seasonPlayers = season?.players ?? []
   const seasonSummary = seasonPlayers.length
-    ? getPlayerRankSummary(seasonPlayers, Number(input.playerId), categories, reverse)
+    ? getPlayerRankSummary(seasonPlayers, Number(input.playerId), categories, reverse, input.weights)
     : null
   const averages = season?.stats?.averages
 
   const summaries = new Map(DOSSIER_PERIODS.map((key) => {
     const bundle = input.periods.find((period) => period.key === key)
     const summary = bundle?.players?.length
-      ? getPlayerRankSummary(bundle.players, Number(input.playerId), categories, reverse)
+      ? getPlayerRankSummary(bundle.players, Number(input.playerId), categories, reverse, input.weights)
       : null
     return [key, summary] as const
   }))
@@ -556,7 +561,7 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
   const games = pool.length >= 2
     ? played.map((game) => ({
       date: game.game_date,
-      z: compositeZ(game, pool, windowCats, reverse),
+      z: compositeZ(game, pool, windowCats, reverse, input.weights ?? {}),
       label: shortGameDay(game.game_date),
       matchup: gameMatchup(game),
       owner: game.fantasy?.fantasy_team ?? null,
@@ -596,12 +601,14 @@ export function buildPlayerDossier(input: BuildPlayerDossierInput): PlayerDossie
     ownerTeams,
     gamesRange: dayRange(games.map((game) => game.label)),
     asOf: games.length ? games[games.length - 1].label : '',
+    weights: input.weights,
   }
 }
 
 export function playerDossierContentKey(dossier: PlayerDossier): string {
   return [
     dossier.name,
+    weightsParam(dossier.weights) ?? '',
     dossier.heroRank,
     dossier.heroZ,
     dossier.periods.map((period) => `${period.rank ?? ''}:${period.totalZ ?? ''}:${period.gp ?? ''}`).join(','),

@@ -1,3 +1,4 @@
+import { weightsNote } from '../../utils/categoryWeights'
 import { useState, type CSSProperties } from 'react'
 import type { DossierGamePoint, DossierPeriodHeader, DossierTrend, PlayerDossier } from './playerDossierPayload'
 import { signedDossierZ, TREND_GAMES, trendLegs } from './playerDossierPayload'
@@ -389,7 +390,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
           <small>Z-score</small>
           <div className="pds-figure">
             <strong className={toneClass(dossier.heroZValue)}>{dossier.heroZ}</strong>
-            <div className="pds-units"><span>Per game</span><span>Equal weights</span></div>
+            <div className="pds-units"><span>Per game</span><span>{dossier.weights ? 'My weights' : 'Equal weights'}</span></div>
           </div>
         </div>
         <div className="pds-hero-gp">
@@ -471,6 +472,7 @@ export function PlayerDossierShareCard({ dossier, fontCss }: PlayerDossierShareC
 
       <footer className="drc-foot pds-foot">
         <span>{`/player/${dossier.playerId}`}</span>
+        <span>{weightsNote(dossier.weights)}</span>
       </footer>
     </div>
   )

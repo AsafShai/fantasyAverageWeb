@@ -1,3 +1,4 @@
+import { YourWeightsTag } from '../../components/playerRankings/YourWeightsTag'
 import { useState } from 'react'
 import type { TimePeriod } from '../../types/api'
 import type { MobileTeamDetailProps } from './types'
@@ -104,6 +105,7 @@ export function StatsRoster(p: MobileTeamDetailProps) {
           <CoverageNotice requestedStart={p.customRange.start} requestedEnd={p.customRange.end} actualStart={p.team.actual_start} actualEnd={p.team.actual_end} />
         </div>
       )}
+      <YourWeightsTag />
       {!p.team.players ? (
         <PhoneCard>
           <span className="mr-meta">Roster data is currently unavailable. Team stats are from the last known snapshot.</span>

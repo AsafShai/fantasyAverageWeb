@@ -44,9 +44,7 @@ interface TradeShareCardProps extends ShareCardTheme {
   mode: 'averages' | 'totals'
   /** Side to outline as the user's own team, if any. */
   highlightSide: 0 | 1 | null
-  /** Player ranks and Z on the card follow the category-weight sliders. */
-  adjustedWeights?: boolean
-  /** Category weights behind those ranks. Only values other than 1 are printed. */
+  /** Category weights behind the ranks and Z. Only values other than 1 are printed; undefined: even. */
   weights?: Record<string, number>
 }
 
@@ -60,11 +58,11 @@ function changedWeights(weights: Record<string, number> | undefined): { category
 
 const weightText = (weight: number) => weight.toFixed(1)
 
-export const TradeShareCard = ({ kicker = 'Trade Analyzer', title, subtitle, sides, rows, mode, highlightSide, dark, adjustedWeights = false, weights }: TradeShareCardProps) => {
+export const TradeShareCard = ({ kicker = 'Trade Analyzer', title, subtitle, sides, rows, mode, highlightSide, dark, weights }: TradeShareCardProps) => {
   const hasValues = sides.some(side => side.players.some(p => p.value))
   const hasCategoryZ = rows.some(row => row.zValues)
   const zGapScale = maxZGap(rows.map(row => [row.zValues?.[0], row.zValues?.[1]]))
-  const adjusted = adjustedWeights ? changedWeights(weights) : []
+  const adjusted = changedWeights(weights)
 
   return (
     <ShareCard
@@ -78,9 +76,9 @@ export const TradeShareCard = ({ kicker = 'Trade Analyzer', title, subtitle, sid
         {hasCategoryZ && <span>Bar = Z gap, toward the better side · within {EVEN_Z_GAP.toFixed(2)} = even</span>}
         {hasValues && (
           <span>
-            {adjustedWeights
+            {adjusted.length > 0
               ? '#rank · Z with your category weights, per game'
-              : '#rank · Z among all players, per game'}
+              : '#rank · Z among all players, per game, equal category weights'}
           </span>
         )}
       </>}

@@ -1,9 +1,11 @@
+import type { CategoryWeights } from './categoryWeights'
 import type { CSSProperties } from 'react'
 import type { Player } from '../types/api'
 import { getTextColor, zScoreHeatColor } from './colorUtils'
 import {
   categoryZAgainstPool,
   computePlayerRankings,
+  effectiveRankingWeights,
   partitionByDataAvailability,
   type RankingCategory,
 } from './playerRankings'
@@ -83,18 +85,22 @@ const CATEGORY_BY_STAT: Partial<Record<RosterStatColumnKey, RankingCategory>> = 
 
 const SIMPLE_Z_STATS: RosterStatColumnKey[] = ['minutes', 'gp', 'usg_pct']
 
-/** League-wide rank (#) and per-column z-scores for the roster stats table. */
+/**
+ * League-wide rank (#) and per-column z-scores for the roster stats table. The
+ * rank follows the site's category `weights`; a column's z is that stat alone.
+ */
 export function buildTeamRosterStatMeta(
   allPlayers: Player[],
   categories: RankingCategory[],
   reverseCategories: Set<RankingCategory>,
   calcMode: 'totals' | 'per_game',
+  savedWeights: CategoryWeights = {},
 ): TeamRosterStatMeta {
   const rankByPlayerId = new Map<number, number | null>()
   const zByPlayerId = new Map<number, Partial<Record<RosterStatColumnKey, number>>>()
 
   const { available } = partitionByDataAvailability(allPlayers)
-  const weights = Object.fromEntries(categories.map(c => [c, 1])) as Record<RankingCategory, number>
+  const weights = effectiveRankingWeights(categories, savedWeights)
   const ranked = computePlayerRankings(
     available,
     { calcMode, minGp: 0, minMin: 0, position: null, weights },

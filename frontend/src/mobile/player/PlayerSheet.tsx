@@ -1,3 +1,5 @@
+import { YourWeightsTag } from '../../components/playerRankings/YourWeightsTag'
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
 import { waiverClear } from '../../utils/waiverClear'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
@@ -177,13 +179,14 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
       ? player
       : periodList?.players.find((p) => p.player_id != null && String(p.player_id) === playerId && p.has_data !== false) ?? null
   // Rank for the selected period, computed exactly like the full profile's
-  // Fantasy Value card (per game, equal weights, league categories).
+  // Fantasy Value card (per game, the site's category weights, league categories).
   const rankList = period === 'season' ? all : periodList
   const categories = rankList?.categories?.length ? rankList.categories : all?.categories?.length ? all.categories : DEFAULT_CATEGORIES
+  const weights = useFollowedWeights()
   const rankSummary = useMemo(() => {
     if (!rankList) return null
-    return getPlayerRankSummary(rankList.players, Number(playerId), orderCategories(categories), new Set(rankList.reverse_categories ?? all?.reverse_categories ?? []))
-  }, [rankList, categories, all?.reverse_categories, playerId])
+    return getPlayerRankSummary(rankList.players, Number(playerId), orderCategories(categories), new Set(rankList.reverse_categories ?? all?.reverse_categories ?? []), weights)
+  }, [rankList, categories, all?.reverse_categories, playerId, weights])
   const heading = isCustom
     ? timePeriodLabel('custom', customRange).toUpperCase()
     : HEADINGS[period] ?? 'SEASON'
@@ -228,6 +231,7 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
           {periodPlayer ? (
             <>
               <PlayerSummary player={periodPlayer} rank={rankSummary} busy={periodFetching} />
+              <YourWeightsTag categories={categories} onGo={path => sheet.leaveTo(path)} />
               <div className="mr-ps-grid" role="list" aria-label="Per game" aria-busy={periodFetching || undefined}>
                 {statTiles(periodPlayer, rankSummary?.zScores).map(tile => <StatTile key={tile.label} {...tile} />)}
               </div>

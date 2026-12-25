@@ -4,6 +4,7 @@ import { BottomSheet } from '../../ui/BottomSheet'
 import { useMobileRedesign } from '../../mobile/flag'
 import { CATEGORY_LABELS, type CategoryZBreakdown, type ScoreExplanation } from '../../utils/playerRankings'
 import { orderCategories } from '../../utils/statOrder'
+import type { CategoryWeights } from '../../utils/categoryWeights'
 import { explainGameLine } from './slateValues'
 import { signedZ } from './linesOfTheNightFormat'
 import { PlayerHeadshot } from '../PlayerHeadshot'
@@ -18,6 +19,8 @@ export interface ZScoreSource {
   pool: Player[]
   categories: string[]
   reverseCategories: string[]
+  /** The site's category weights, when they are not even. */
+  weights?: CategoryWeights
 }
 
 function zTone(z: number): string {
@@ -67,7 +70,7 @@ export function ZBreakdownBody({ explanation, live, columns, weights, about }: {
   return (
     <div>
       <p className="text-2xs leading-snug text-muted">
-        {about ?? `${live ? 'So far tonight' : 'This game'} vs the league average · ${weighted ? 'Night Z averages the weighted scores' : 'equal weights'}`}
+        {about ?? `${live ? 'So far tonight' : 'This game'} vs the league average · ${weighted ? 'your category weights' : 'equal weights'}`}
       </p>
       <ul className={`mt-2 grid gap-1.5 ${columns === 4 ? 'grid-cols-4' : 'grid-cols-2'}`}>
         {rows.map(line => {
@@ -280,6 +283,7 @@ export function ZScoreButton({ z, name, playerId, live = false, stats, source }:
   source: ZScoreSource
 }) {
   return <PlayerZBreakdownButton z={z} name={name} playerId={playerId} live={live}
+    weights={source.weights}
     explanation={explainGameLine(stats, source.pool, source.categories, source.reverseCategories)} />
 }
 
