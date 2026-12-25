@@ -37,14 +37,26 @@ last_report_time: str | None = None
 # report: a write to a sleeping database wakes the scale-to-zero compute for at
 # least five minutes. They ride along instead: a poll flushes the queue when
 # this process used the database in the last DB_AWAKE_WINDOW_S (still awake, so
-# the write costs no wake of its own), and otherwise only once DB_FLUSH_INTERVAL_S
-# has passed since the last flush; always on shutdown. A crash loses at most six
-# hours of last_update stamps; the statuses come back with the next report.
-DB_FLUSH_INTERVAL_S = 6 * 3600.0
+# the write costs no wake of its own), and otherwise only once the oldest queued
+# change has waited DB_FLUSH_INTERVAL_S; always on shutdown. The wait does not
+# shift the stamps: each write carries its record's own last_update. A crash
+# loses at most a day of last_update stamps; the statuses come back with the
+# next report.
+DB_FLUSH_INTERVAL_S = 24 * 3600.0
 # Below Neon's five-minute suspend timeout, with a margin for the flush itself.
 DB_AWAKE_WINDOW_S = 240.0
 _pending_db_writes: dict[str, InjuryRecord | tuple[str, str]] = {}
-_last_db_flush: float | None = None
+# When the oldest queued change was first seen by a poll (monotonic); None while
+# nothing is queued.
+_oldest_change_at: float | None = None
+
+
+class _StatusChange(InjuryRecord):
+    """A queued record whose status this process saw change, so its last_update
+    is exact and replaces the table's. Any other queued record (its team was not
+    in memory: a restart, or the team's first report in a while) may only be new
+    to this process, and must not restamp a row that already has its status."""
+
 
 # What player_injury_status holds (pending writes included), keyed
 # "team|player", for the pages that tag players by status. Not injury_store:
@@ -53,9 +65,9 @@ _last_db_flush: float | None = None
 _table_rows: dict[str, dict] | None = None
 
 
-def _queue_upsert(record: InjuryRecord) -> None:
+def _queue_upsert(record: InjuryRecord, *, seen_changing: bool = False) -> None:
     key = f"{record.team}|{record.player}"
-    _pending_db_writes[key] = record
+    _pending_db_writes[key] = _StatusChange(**record.model_dump()) if seen_changing else record
     if _table_rows is not None:
         _table_rows[key] = {"team": record.team, "player": record.player, "status": record.status}
 
@@ -850,6 +862,7 @@ async def _try_update_injury_data(attempt_note: str = "") -> bool:
         refresh_roster_health()
 
     db_service = get_db_service()
+    teams_in_memory = {rec.team for rec in old_store.values()}
     for notif in notifications:
         key = f"{notif.team}|{notif.player}"
         if notif.type in ("added", "status_change"):
@@ -858,12 +871,11 @@ async def _try_update_injury_data(attempt_note: str = "") -> bool:
                 if record.status == "Available":
                     _queue_delete(record.team, record.player)
                 else:
-                    _queue_upsert(record)
+                    _queue_upsert(record, seen_changing=record.team in teams_in_memory)
         elif notif.type == "removed":
             _queue_delete(notif.team, notif.player)
 
     teams_in_new = {r.team for r in new_records} | report.reported_teams
-    teams_in_memory = {rec.team for rec in old_store.values()}
     teams_only_in_pdf = teams_in_new - teams_in_memory
 
     if teams_only_in_pdf:
@@ -917,17 +929,19 @@ async def update_injury_data() -> None:
 async def flush_pending_db_writes() -> int:
     """Write the queued report changes to player_injury_status. A write that
     fails is queued again unless a newer change for that player arrived in the
-    meantime. Returns the number of writes attempted.
+    meantime, and keeps its age, except after an overdue flush: then it waits a
+    full interval again, so a write that keeps failing does not wake the
+    database on every poll. Returns the number of writes attempted.
 
     With DB_READ_ONLY the changes stay in memory only (injury_store and the
     _table_rows mirror already hold them) and the queue is dropped."""
-    global _last_db_flush
-    _last_db_flush = time.monotonic()
+    global _oldest_change_at
     if not _pending_db_writes:
         return 0
     if settings.db_read_only:
         logger.info(f"Injury DB flush skipped (DB_READ_ONLY): {len(_pending_db_writes)} change(s) kept in memory only")
         _pending_db_writes.clear()
+        _oldest_change_at = None
         return 0
     batch = dict(_pending_db_writes)
     _pending_db_writes.clear()
@@ -936,7 +950,7 @@ async def flush_pending_db_writes() -> int:
     for key, change in batch.items():
         try:
             if isinstance(change, InjuryRecord):
-                ok = await db_service.upsert_injury_status(change)
+                ok = await db_service.upsert_injury_status(change, restamp=isinstance(change, _StatusChange))
             else:
                 ok = await db_service.delete_injury_status(*change)
         except Exception as e:
@@ -945,6 +959,11 @@ async def flush_pending_db_writes() -> int:
         if ok is False:
             failed += 1
             _pending_db_writes.setdefault(key, change)
+    now = time.monotonic()
+    if not _pending_db_writes:
+        _oldest_change_at = None
+    elif _oldest_change_at is not None and now - _oldest_change_at >= DB_FLUSH_INTERVAL_S:
+        _oldest_change_at = now
     logger.info(f"Injury DB flush: {len(batch) - failed} write(s), {failed} failed")
     return len(batch)
 
@@ -956,15 +975,15 @@ def _db_awake() -> bool:
 
 async def flush_pending_db_writes_if_due() -> None:
     """Flush now if the database is awake anyway (see DB_FLUSH_INTERVAL_S);
-    otherwise only once the interval has passed since the last flush (or
-    since the first poll). Nothing queued: nothing to do, no database use."""
-    global _last_db_flush
-    now = time.monotonic()
-    if _last_db_flush is None:
-        _last_db_flush = now
+    otherwise only once the oldest queued change has waited the interval.
+    Nothing queued: nothing to do, no database use."""
+    global _oldest_change_at
     if not _pending_db_writes:
         return
-    if _db_awake() or now - _last_db_flush >= DB_FLUSH_INTERVAL_S:
+    now = time.monotonic()
+    if _oldest_change_at is None:
+        _oldest_change_at = now
+    if _db_awake() or now - _oldest_change_at >= DB_FLUSH_INTERVAL_S:
         await flush_pending_db_writes()
 
 
@@ -1017,8 +1036,9 @@ def _reconcile_table_with_report(
 async def initialize() -> None:
     """Fetch and store the latest injury report on startup (no notifications).
 
-    last_update is taken from the DB when available so each player shows the
-    timestamp of when they were actually last changed, not the current time.
+    last_update is taken from the DB when it holds the player's current status,
+    so each player shows the timestamp of when they were actually last changed,
+    not the current time.
     """
     logger.info("Initializing injury service")
     db_service = get_db_service()
@@ -1036,24 +1056,24 @@ async def initialize() -> None:
     db_rows = await db_service.load_all_injury_statuses()
     if db_rows:
         _load_table_rows(db_rows)
-    db_timestamps: dict[str, str] = {}
+    db_timestamps: dict[tuple[str, str | None], str] = {}
     for row in db_rows:
         key = f"{row['team']}|{row['player']}"
         ts = row.get("last_updated")
         if ts is not None:
             if isinstance(ts, datetime):
                 ts = ts.astimezone(timezone.utc).isoformat(timespec="seconds")
-            db_timestamps[key] = str(ts)
+            db_timestamps[key, row.get("status")] = str(ts)
 
     now_il = get_utc_now_str()
     report = await asyncio.to_thread(_parse_and_trim, pdf_bytes)
     records = report.records
     for record in records:
         key = f"{record.team}|{record.player}"
-        last_update = db_timestamps.get(key, now_il)
+        last_update = db_timestamps.get((key, record.status), now_il)
         injury_store[key] = record.model_copy(update={"last_update": last_update})
 
-    queued = _reconcile_table_with_report(db_rows, records, report.reported_teams)
+    queued = _reconcile_table_with_report(db_rows, list(injury_store.values()), report.reported_teams)
     logger.info(
         f"Injury store initialized with {len(injury_store)} player(s)"
         + (f"; {queued} table row(s) queued to match the report" if queued else "")

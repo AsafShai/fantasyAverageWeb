@@ -299,7 +299,7 @@ class TestLegacyTeamRename:
     async def test_renamed_rows_keep_their_last_update(self, monkeypatch):
         from unittest.mock import AsyncMock, MagicMock
 
-        rows = [{"team": "Philadelphia76ers", "player": "Joel Embiid", "last_updated": "2026-10-20T10:00:00+00:00"}]
+        rows = [{"team": "Philadelphia76ers", "player": "Joel Embiid", "status": "Out", "last_updated": "2026-10-20T10:00:00+00:00"}]
 
         async def rename(old, new):
             for row in rows:
@@ -322,13 +322,13 @@ class TestLegacyTeamRename:
 
 class TestBatchedDbWrites:
     """Report changes go to the table when the database is awake anyway, else
-    at most every six hours (and on shutdown), so a 15-minute poll with
+    once the oldest has waited a day (and on shutdown), so a 15-minute poll with
     changes does not wake the database."""
 
     @pytest.fixture(autouse=True)
     def _fresh_queue(self, monkeypatch):
         monkeypatch.setattr(inj, "_pending_db_writes", {})
-        monkeypatch.setattr(inj, "_last_db_flush", None)
+        monkeypatch.setattr(inj, "_oldest_change_at", None)
 
     def _db(self):
         from unittest.mock import AsyncMock, MagicMock
@@ -408,8 +408,8 @@ class TestBatchedDbWrites:
         clock = [1000.0]
         monkeypatch.setattr(inj.time, "monotonic", lambda: clock[0])
 
-        await inj.flush_pending_db_writes_if_due()  # first poll: nothing queued
         inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        await inj.flush_pending_db_writes_if_due()  # the poll that queued it
         clock[0] += inj.DB_FLUSH_INTERVAL_S - 1
         await inj.flush_pending_db_writes_if_due()
         db.upsert_injury_status.assert_not_awaited()
@@ -423,8 +423,8 @@ class TestBatchedDbWrites:
         return clock
 
     @pytest.mark.asyncio
-    async def test_the_interval_is_six_hours(self):
-        assert inj.DB_FLUSH_INTERVAL_S == 6 * 3600
+    async def test_the_interval_is_a_day(self):
+        assert inj.DB_FLUSH_INTERVAL_S == 24 * 3600
         assert inj.DB_AWAKE_WINDOW_S < 300   # inside Neon's five-minute suspend timeout
 
     @pytest.mark.asyncio
@@ -434,7 +434,7 @@ class TestBatchedDbWrites:
         db = self._db()
         monkeypatch.setattr(inj, "get_db_service", lambda: db)
         clock = self._clock(monkeypatch)
-        await inj.flush_pending_db_writes_if_due()        # first poll starts the interval
+        await inj.flush_pending_db_writes_if_due()
         inj._pending_db_writes["LAL|A"] = _rec(player="A")
         clock[0] += 900
         monkeypatch.setattr(db_service, "_last_db_use", clock[0] - (inj.DB_AWAKE_WINDOW_S - 1))
@@ -449,15 +449,15 @@ class TestBatchedDbWrites:
         db = self._db()
         monkeypatch.setattr(inj, "get_db_service", lambda: db)
         clock = self._clock(monkeypatch)
-        await inj.flush_pending_db_writes_if_due()
         inj._pending_db_writes["LAL|A"] = _rec(player="A")
-        for _ in range(23):                                # 15-minute polls for ~6h
+        await inj.flush_pending_db_writes_if_due()
+        for _ in range(95):                                # 15-minute polls for ~24h
             clock[0] += 900
             # Last used just past the window: the compute may be suspending.
             monkeypatch.setattr(db_service, "_last_db_use", clock[0] - inj.DB_AWAKE_WINDOW_S)
             await inj.flush_pending_db_writes_if_due()
         db.upsert_injury_status.assert_not_awaited()
-        clock[0] += 900                                     # 6h since the first poll
+        clock[0] += 900                                     # 24h since the change
         await inj.flush_pending_db_writes_if_due()
         db.upsert_injury_status.assert_awaited_once()
 
@@ -503,6 +503,93 @@ class TestBatchedDbWrites:
         clock[0] += 900                                     # asleep now: wait
         await inj.flush_pending_db_writes_if_due()
         assert db.upsert_injury_status.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_first_change_after_a_quiet_spell_waits(self, monkeypatch):
+        """The interval runs from the change, not from the last flush."""
+        db = self._db()
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        clock = self._clock(monkeypatch)
+        await inj.flush_pending_db_writes_if_due()
+        clock[0] += 3 * inj.DB_FLUSH_INTERVAL_S             # days without a change
+        inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        await inj.flush_pending_db_writes_if_due()
+        clock[0] += inj.DB_FLUSH_INTERVAL_S - 1
+        inj._pending_db_writes["LAL|B"] = _rec(player="B")  # a newer one does not reset it
+        await inj.flush_pending_db_writes_if_due()
+        db.upsert_injury_status.assert_not_awaited()
+        clock[0] += 1
+        await inj.flush_pending_db_writes_if_due()
+        assert db.upsert_injury_status.await_count == 2
+
+        inj._pending_db_writes["LAL|C"] = _rec(player="C")  # after a flush: its own interval
+        clock[0] += 900
+        await inj.flush_pending_db_writes_if_due()
+        clock[0] += inj.DB_FLUSH_INTERVAL_S - 1
+        await inj.flush_pending_db_writes_if_due()
+        assert db.upsert_injury_status.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_a_change_requeued_by_a_ride_along_keeps_its_age(self, monkeypatch):
+        from unittest.mock import AsyncMock
+        from app.services import db_service
+
+        db = self._db()
+        db.upsert_injury_status = AsyncMock(return_value=False)
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        clock = self._clock(monkeypatch)
+        inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        await inj.flush_pending_db_writes_if_due()
+        clock[0] += inj.DB_FLUSH_INTERVAL_S - 900
+        monkeypatch.setattr(db_service, "_last_db_use", clock[0])
+        await inj.flush_pending_db_writes_if_due()          # ride-along, fails
+        assert db.upsert_injury_status.await_count == 1
+        clock[0] += 900                                     # asleep, a day after the change
+        await inj.flush_pending_db_writes_if_due()
+        assert db.upsert_injury_status.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_a_failed_overdue_flush_does_not_retry_on_every_poll(self, monkeypatch):
+        from unittest.mock import AsyncMock
+
+        db = self._db()
+        db.upsert_injury_status = AsyncMock(return_value=False)
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        clock = self._clock(monkeypatch)
+        inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        await inj.flush_pending_db_writes_if_due()
+        clock[0] += inj.DB_FLUSH_INTERVAL_S
+        for _ in range(96):                                 # the next day's polls
+            await inj.flush_pending_db_writes_if_due()
+            clock[0] += 900
+        assert db.upsert_injury_status.await_count == 1
+        await inj.flush_pending_db_writes_if_due()
+        assert db.upsert_injury_status.await_count == 2
+
+    @pytest.mark.asyncio
+    async def test_shutdown_flush_does_not_wait(self, monkeypatch):
+        """main.py's shutdown calls flush_pending_db_writes directly."""
+        db = self._db()
+        monkeypatch.setattr(inj, "get_db_service", lambda: db)
+        inj._pending_db_writes["LAL|A"] = _rec(player="A")
+        await inj.flush_pending_db_writes_if_due()
+        db.upsert_injury_status.assert_not_awaited()
+        assert await inj.flush_pending_db_writes() == 1
+        db.upsert_injury_status.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_only_changes_seen_happening_restamp(self, monkeypatch):
+        """A team new to memory is "added" with the current time, which is not
+        when its players' statuses changed."""
+        db = self._db()
+        await self._apply_report(
+            monkeypatch, db, {"LAL|A": _rec(player="A")},
+            [_rec(player="A", status="Doubtful"), _rec(player="B"), _rec(team="BOS", player="C")],
+        )
+        await inj.flush_pending_db_writes()
+        calls = db.upsert_injury_status.await_args_list
+        assert {c.args[0].player: c.kwargs["restamp"] for c in calls} == {"A": True, "B": True, "C": False}
+        assert all(c.args[0].last_update for c in calls)
 
     @pytest.mark.asyncio
     async def test_queue_is_flushed_before_reading_new_teams(self, monkeypatch):
@@ -591,6 +678,19 @@ class TestStartupReconcile:
         assert set(inj._pending_db_writes) == {"LAL|Recovered", "LAL|Changed", "LAL|Hurt While Down"}
         tags = {r["player"]: r["status"] for r in inj.injury_status_rows()}
         assert tags == {"Same": "Out", "Changed": "Questionable", "Hurt While Down": "Out", "Other Team": "Out"}
+
+    @pytest.mark.asyncio
+    async def test_queued_writes_carry_the_stamp_the_page_shows(self, monkeypatch):
+        """A stored time belongs to the stored status: a status that changed
+        while the process was down is stamped now, in memory and in the table."""
+        old = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+        rows = [{**self._row(p), "last_updated": old} for p in ("Same", "Changed")]
+        await self._init(monkeypatch, rows, inj.InjuryReport(
+            [_rec(player="Same"), _rec(player="Changed", status="Questionable")]))
+        assert inj.injury_store["LAL|Same"].last_update == "2026-01-01T12:00:00+00:00"
+        changed = inj.injury_store["LAL|Changed"].last_update
+        assert changed > "2026-01-01T12:00:00+00:00"
+        assert inj._pending_db_writes["LAL|Changed"].last_update == changed
 
     @pytest.mark.asyncio
     async def test_available_in_report_deletes_the_row(self, monkeypatch):
