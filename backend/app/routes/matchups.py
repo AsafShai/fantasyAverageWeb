@@ -155,9 +155,10 @@ async def get_matchups_today(
     else:
         saved = None
     # Visitors arriving while a slate is being built share that build. The
-    # generation is part of the key so nobody joins one the nightly overtook.
+    # generations are part of the key so nobody joins one the nightly, or an
+    # injury report, overtook (it may have read the statuses from before).
     return await serve_saved(
-        _building, (cache_key, _cache_generation), saved, lambda: _build_matchups(date, cache_key),
+        _building, (cache_key, _cache_generation, _injury_generation), saved, lambda: _build_matchups(date, cache_key),
         name=f'matchups-rebuild-{cache_key}',
     )
 

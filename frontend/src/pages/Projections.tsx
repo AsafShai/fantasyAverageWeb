@@ -6,7 +6,7 @@ import { FF_PAST_SLATES } from '../config/featureFlags';
 import type { PlayerMatchup, ProjectionStats } from '../types/api';
 import { useAdjustableProjection, fmtProjStat, projPctParts } from '../hooks/useAdjustableProjection';
 import { useLineups, outTeammates, type TeamLineup } from '../hooks/useLineups';
-import { LineupButton, LineupDialog } from '../components/projections/Lineup';
+import { LineupButton, LineupChanges, LineupDialog } from '../components/projections/Lineup';
 import { useMobileRedesign } from '../mobile/flag';
 import MobileProjections from '../mobile/projections/MobileProjections';
 import { coherentInts } from '../utils/coherentRound';
@@ -33,10 +33,12 @@ function VFrac({ m, a }: { m: string; a: string }) {
   );
 }
 
-function ProjectionRow({ matchup, integerMode, lineup, onOpenLineup }: {
+function ProjectionRow({ matchup, integerMode, lineup, edited, onOpenLineup }: {
   matchup: PlayerMatchup; integerMode: boolean
   /** His team's significant players, when who plays can be changed (the live slate). */
   lineup: TeamLineup | undefined
+  /** His numbers follow the visitor's what-if, not the injury report. */
+  edited: boolean
   onOpenLineup: (team: string, player: string) => void
 }) {
   const { proj, minutes, stats, setMinutes: onSlider, resetToDefault, isAdjusted } = useAdjustableProjection(matchup);
@@ -90,7 +92,7 @@ function ProjectionRow({ matchup, integerMode, lineup, onOpenLineup }: {
             ↺
           </Button>
           {lineup && (
-            <LineupButton team={matchup.pro_team} out={outTeammates(matchup)} edited={lineup.edited} onOpen={() => onOpenLineup(matchup.pro_team, matchup.player_name)} />
+            <LineupButton team={matchup.pro_team} out={outTeammates(matchup)} edited={edited} onOpen={() => onOpenLineup(matchup.pro_team, matchup.player_name)} />
           )}
         </div>
       </td>
@@ -125,7 +127,7 @@ export default function Projections() {
   // Who plays tonight, per team: the injury report unless the visitor says otherwise.
   const lineups = useLineups(matchups, isLiveSlate, refetch);
   const [lineupFor, setLineupFor] = useState<{ team: string; player: string } | null>(null);
-  const openLineup = lineupFor ? lineups.lineups.get(lineupFor.team) : undefined;
+  const openLineup = lineupFor ? lineups.dialog(lineupFor.team, lineupFor.player) : undefined;
   const openedFrom = lineupFor && lineups.rows.find((m) => m.player_name === lineupFor.player)?.projection;
   const [integerMode, setIntegerMode] = usePersistedState('projections.integerMode', true);
   const [search, setSearch] = useState('');
@@ -268,6 +270,7 @@ export default function Projections() {
         <span className="text-sm text-muted">{filtered.length} players</span>
       </div>
 
+      <LineupChanges changes={lineups.changes} onDrop={lineups.drop} onResetAll={lineups.resetAll} />
       <Table aria-label="Projections" head="plain" pinned tall boxClassName="bg-surface shadow-lg rounded-lg border border-line">
         <thead>
           <tr>
@@ -282,7 +285,7 @@ export default function Projections() {
         <tbody>
           {filtered.map((matchup) => (
             <ProjectionRow key={matchup.player_name} matchup={matchup} integerMode={integerMode}
-              lineup={lineups.lineups.get(matchup.pro_team)} onOpenLineup={(team, player) => setLineupFor({ team, player })} />
+              lineup={lineups.lineups.get(matchup.pro_team)} edited={lineups.edited(matchup.pro_team, matchup.player_name)} onOpenLineup={(team, player) => setLineupFor({ team, player })} />
           ))}
           {filtered.length === 0 && (
             <tr><td colSpan={9} className="py-8 text-center text-faint">
@@ -297,8 +300,10 @@ export default function Projections() {
         <LineupDialog
           lineup={openLineup}
           player={lineupFor && openedFrom ? { name: lineupFor.player, minutes: openedFrom.default_minutes } : undefined}
-          onSetPlays={(name, plays) => lineups.setPlays(openLineup.team, name, plays)}
-          onReset={() => lineups.reset(openLineup.team)}
+          scope={lineups.scope}
+          onScope={lineups.setScope}
+          onSetPlays={(name, plays) => lineupFor && lineups.setPlays(openLineup.team, lineupFor.player, name, plays)}
+          onReset={() => lineupFor && lineups.reset(openLineup.team, lineupFor.player)}
           onClose={() => setLineupFor(null)}
         />
       )}
