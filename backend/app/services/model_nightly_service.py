@@ -76,6 +76,10 @@ _FS_TEAM_COLS = [
     "TEAM_ID", "GAME_ID", "SEASON", "GAME_DATE", "TEAM_NAME", "MATCHUP",
     "PTS", "REB", "AST", "STL", "BLK", "FG3M", "FG_PCT", "FGA", "FTA", "TOV",
 ]
+# What the sweep reads back of the stored history
+# (DBService.get_fs_rows_before_for_players): no display-only columns.
+_HISTORY_PLAYER_COLS = [c for c in _FS_PLAYER_COLS if c not in ("SEASON", "MATCHUP")]
+_HISTORY_TEAM_COLS = [c for c in _FS_TEAM_COLS if c not in ("TEAM_NAME", "MATCHUP")]
 
 
 def _is_missing(v) -> bool:
@@ -389,11 +393,11 @@ class ModelNightlyService:
                 or _INVALIDATING_STATUSES.intersection(statuses.values())):
             await self._prewarm_inference_store()
             release_memory("nightly catch-up: inference store prewarmed", logger)
+        # Before the rebuild and the refill: a night another process recorded
+        # must not be read from (or kept in) the caches of the night before.
+        await self._check_ledger_written_elsewhere(statuses)
         if final or _NEWLY_RECORDED_STATUSES.intersection(statuses.values()):
             await RosterStintsService().rebuild()
-        # Before the refill: a night another process recorded must not be
-        # refilled from (or kept in) the caches of the night before.
-        await self._check_ledger_written_elsewhere(statuses)
         # Last: everything this run writes is written, and the database is
         # still awake from it. Never fails the run.
         try:
@@ -491,7 +495,7 @@ class ModelNightlyService:
         db = self._db
         oldest = newest - timedelta(days=CATCHUP_DAYS - 1)
         notes: list[str] = []
-        committed: list[date] = []
+        committed: dict[date, list[int]] = {}       # night -> the players corrected
         vanished = 0
         sweep_shots: list[dict] = []
         shots_through: Optional[date] = None
@@ -528,7 +532,7 @@ class ModelNightlyService:
                 continue
             notes.append(note)
             if ok:
-                committed.append(d)
+                committed[d] = c.player_ids()
         if shots_through is not None:
             await self._store_shots(f"correction sweep through {shots_through}", sweep_shots, shots_through)
         if vanished:
@@ -617,8 +621,8 @@ class ModelNightlyService:
         else:
             vectors, dropped = await asyncio.to_thread(
                 self._recompute_sync, pv, tav, tov,
-                _corrected(history, lines, _FS_PLAYER_COLS, pk, gate=True),
-                _corrected(team_games, teams, _FS_TEAM_COLS, tk),
+                _corrected(history, lines, _HISTORY_PLAYER_COLS, pk, gate=True),
+                _corrected(team_games, teams, _HISTORY_TEAM_COLS, tk),
                 ids, team_ids,
             )
             vec_note = "refreshed"
@@ -653,22 +657,49 @@ class ModelNightlyService:
             pass
         return f"{summary}; vectors: {vec_note}", True
 
-    async def _rescore_stale_surprises(self, oldest: date, committed: list[date]) -> list[str]:
-        """Rescore Boom or Bust where it no longer agrees with the box scores:
-        the nights corrected now, and any night whose rows still disagree
-        (a rescore that failed on an earlier morning, ESPN's rosters
-        unavailable then). Owners are kept: a rescore needs the rosters."""
+    async def _rescore_surprises(self, d: date, players: Optional[list[int]]) -> str:
+        """One night's rescore; a failure is a status, never the next night's."""
         from app.services.surprise_service import SurpriseService
 
+        try:
+            return await SurpriseService(db=self._db).compute_and_store(d, require_roster=True, players=players)
+        except Exception as e:
+            logger.error(f"Correction sweep {d}: Boom or Bust rescore failed: {e}", exc_info=True)
+            return f"failed ({type(e).__name__})"
+
+    async def _rescore_stale_surprises(self, oldest: date, committed: dict[date, list[int]]) -> list[str]:
+        """Rescore Boom or Bust where it no longer agrees with the box scores:
+        the players corrected now, and any whose rows still disagree (a
+        rescore that failed on an earlier morning, ESPN's rosters unavailable
+        then). Owners are kept: a rescore needs the rosters.
+
+        Only those players are read and rewritten, plus the ones corrected on
+        an earlier night of this sweep: that game is in their history. The
+        whole night is scored when the check could not be read, or when the
+        night has no rows yet (a few rows would make it look scored). A
+        corrected night whose targeted rescore fails is retried whole."""
         stale = await self._db.get_nights_with_stale_surprises(oldest, settings.surprise_min_minutes)
-        todo = sorted(set(committed) | set(stale or []))
+        todo: dict[date, Optional[set[int]]] = {d: set(ids) for d, ids in committed.items()}
+        if stale is None:
+            todo = dict.fromkeys(committed)         # None: the whole night
+        else:
+            for d, player_id in stale:
+                todo.setdefault(d, set()).add(player_id)
+            if unseen := set(committed) - {d for d, _ in stale}:
+                # An error reads as no dates: whole nights, the safe side.
+                todo.update(dict.fromkeys(unseen - set(await self._db.get_surprise_dates())))
         notes = []
-        for d in todo:
-            try:
-                status = await SurpriseService(db=self._db).compute_and_store(d, require_roster=True)
-            except Exception as e:
-                status = f"failed ({type(e).__name__})"
-                logger.error(f"Correction sweep {d}: Boom or Bust rescore failed: {e}", exc_info=True)
+        earlier: set[int] = set()
+        for d in sorted(todo):
+            players = None if todo[d] is None else sorted(todo[d] | earlier)
+            earlier.update(todo[d] or (), committed.get(d, ()))
+            if players == []:
+                continue        # only team rows changed: no player's score reads them
+            status = await self._rescore_surprises(d, players)
+            # Without the rosters the whole night would be refused too.
+            if players is not None and d in committed and status not in ("processed", "roster_unavailable"):
+                logger.warning(f"Correction sweep {d}: targeted rescore did not finish ({status}); scoring the night")
+                status = await self._rescore_surprises(d, None)
             notes.append(f"{d} boom or bust: {status}")
         if todo:
             release_memory("correction sweep: surprises rescored", logger)
@@ -686,14 +717,14 @@ class ModelNightlyService:
         for them. Returns (vectors, players to drop): a player the
         corrections left with no game above the minutes gate has no vector in
         a full rebuild, so his stored one goes."""
-        players = _conform(players, _FS_PLAYER_COLS)
+        players = _conform(players, _HISTORY_PLAYER_COLS)
         store = FeatureStore.from_vectors(
             _player_vectors_df(pv) if pv else pl.DataFrame(schema=_EMPTY_PLAYER_VECTORS),
             _team_vectors_df(tav), _team_vectors_df(tov),
         )
         store.players = players.sort(["PLAYER_ID", "GAME_DATE"], maintain_order=True)
-        store.team_allowed = featurize.build_team_allowed(_conform(team_games, _FS_TEAM_COLS))
-        store.team_own = featurize.build_team_own(_conform(team_games, _FS_TEAM_COLS))
+        store.team_allowed = featurize.build_team_allowed(_conform(team_games, _HISTORY_TEAM_COLS))
+        store.team_own = featurize.build_team_own(_conform(team_games, _HISTORY_TEAM_COLS))
         present = set(int(p) for p in store.players["PLAYER_ID"])
         with_rows = [p for p in player_ids if p in present]
         store._recompute(with_rows, team_ids)
@@ -776,7 +807,7 @@ class ModelNightlyService:
         if incremental:
             night_ids = [int(p) for p in night.player_games["PLAYER_ID"].unique(maintain_order=True)]
             log_memory(f"nightly {game_date}: loading history of tonight's players", logger)
-            players, team_games = await db.get_fs_rows_before_for_players(game_date, night_ids)
+            players, team_games = await db.get_fs_rows_before_for_players(game_date, night_ids, with_names=False)
             # Only tonight's players' vectors: predictions read theirs, the fold-in
             # rewrites theirs; nobody else's row is touched.
             pv, tav, tov = await db.load_feature_vectors(player_ids=night_ids)

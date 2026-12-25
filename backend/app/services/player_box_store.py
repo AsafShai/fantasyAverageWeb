@@ -43,11 +43,14 @@ from app.utils.memory import log_memory
 logger = logging.getLogger(__name__)
 
 _FLOAT_PLAYER_COLS = [c for c in SEASON_BOX_PLAYER_COLS if c not in (
-    "player_id", "game_id", "game_date", "player_name", "team_id", "matchup",
+    "player_id", "game_id", "game_date", "player_name", "team_id", "matchup", "position",
 )]
 PLAYER_SCHEMA: dict[str, pl.DataType] = {
     "player_id": pl.Int64, "game_id": pl.String, "game_date": pl.Date, "player_name": pl.String,
-    "team_id": pl.Int64, "matchup": pl.String, **{c: pl.Float64 for c in _FLOAT_PLAYER_COLS},
+    "team_id": pl.Int64, "matchup": pl.String,
+    # A handful of values over the whole season: the text once, a number per row.
+    "position": pl.Categorical,
+    **{c: pl.Float64 for c in _FLOAT_PLAYER_COLS},
 }
 TEAM_SCHEMA: dict[str, pl.DataType] = {
     "team_id": pl.Int64, "game_id": pl.String, "game_date": pl.Date,
@@ -286,6 +289,36 @@ class SeasonBoxStore:
              "min": None if r["min"] is None else float(r["min"])}
             for r in rows.select("player_id", "game_date", "player_name", "min").iter_rows(named=True)
         ]
+
+    def appearances(self) -> list[dict]:
+        """Every row of the season, DNPs included, oldest first: what the roster
+        stints rebuild reads (RosterStintsService._appearances)."""
+        return (self.players
+                .select("player_id", "player_name", "team_id", "game_date", pl.col("position").cast(pl.String))
+                .sort("game_date", maintain_order=True)
+                .to_dicts())
+
+    def team_season(self, team_id: int, stat_cols: list[str]) -> tuple[list[dict], list[dict]]:
+        """The With / Without page's two reads (with_without_service._query)
+        from memory: the team's games with both scores, and every line its
+        players have, both oldest first. A game missing either fs_team_games row
+        is not listed, as the SQL's inner join does; a line whose own team row
+        is missing has None for it. The matchup comes from the team's player
+        lines: the store keeps no team matchup."""
+        rows = self.players.filter(pl.col("team_id") == int(team_id))
+        matchups = dict(rows.select("game_id", "matchup").iter_rows())
+        opponents = self.teams.select("game_id", pl.col("team_id").alias("opp_id"), pl.col("pts").alias("opp_pts"))
+        games = (self.teams.filter(pl.col("team_id") == int(team_id))
+                 .join(opponents, on="game_id", how="inner")
+                 .filter(pl.col("opp_id") != pl.col("team_id"))
+                 .sort(["game_date", "game_id"])
+                 .select("game_id", "game_date", "pts", "opp_pts", "opp_id"))
+        lines = (_as_floats(rows)
+                 .join(self._context, on=["team_id", "game_id"], how="left")
+                 .sort(["game_date", "game_id", "player_id"])
+                 .select("player_id", "player_name", "position", "game_id", *stat_cols, "t_fga", "t_fta", "t_tov"))
+        return ([{**g, "matchup": matchups.get(g["game_id"])} for g in games.iter_rows(named=True)],
+                lines.rows(named=True))
 
 
 # -- the process-wide store --------------------------------------------------
