@@ -21,6 +21,15 @@ os.environ.update({
 # Import after setting environment variables
 from app.main import app
 from app.services.data_provider import DataProvider
+from app.services.db_service import DBService
+
+@pytest.fixture(autouse=True)
+def _unpatched_db_pool():
+    """monkeypatch undoes a patch on the DBService singleton by writing the bound
+    method back onto the instance, where it hides any later patch of the class."""
+    yield
+    if DBService._instance is not None:
+        DBService._instance.__dict__.pop("_get_pool", None)
 
 @pytest.fixture(scope="session")
 def event_loop():

@@ -11,6 +11,7 @@ from polars.testing import assert_frame_equal as assert_pl_frame_equal
 
 import app.services.data_provider as data_provider_module
 from app.services import freshness
+from app.services.cache_manager import CacheManager
 from app.services.data_provider import DataProvider
 
 pytestmark = pytest.mark.real_dataprovider
@@ -50,10 +51,11 @@ def _api_teams_payload():
 def provider():
     DataProvider._instance = None
     DataProvider._initialized = False
+    # CacheManager is a process-wide singleton too: without a fresh one, what an
+    # earlier test cached decides what this one asks ESPN for.
+    CacheManager._instance = None
+    CacheManager._initialized = False
     p = DataProvider()
-    # CacheManager is a process-wide singleton: without this, a totals TTL
-    # stamp left by an earlier test would serve this one from cache.
-    p.cache_manager.totals_cache.pop('espn_checked_at', None)
     p._client = AsyncMock()
     p.db_service = AsyncMock()
     p.data_transformer = MagicMock()
@@ -66,6 +68,8 @@ def provider():
     yield p
     DataProvider._instance = None
     DataProvider._initialized = False
+    CacheManager._instance = None
+    CacheManager._initialized = False
 
 
 @pytest.mark.asyncio
@@ -273,7 +277,8 @@ async def test_get_players_df_asks_espn_for_only_the_split_and_actual_lines_it_r
 
     await provider.get_players_df(split)
 
-    sent = json.loads(provider._client.get.await_args.kwargs["headers"]["X-Fantasy-Filter"])["players"]
+    players_call = next(c for c in provider._client.get.await_args_list if c.args[0] == provider.espn_players_url)
+    sent = json.loads(players_call.kwargs["headers"]["X-Fantasy-Filter"])["players"]
     assert sent["filterStatsForSplitTypeIds"] == {"value": [split]}
     assert sent["filterStatsForSourceIds"] == {"value": [0]}
     assert sent["limit"] == 1200
@@ -300,7 +305,8 @@ async def test_get_players_df_concurrent_calls_coalesce(provider):
         provider.get_players_df(0),
     )
 
-    assert provider._client.get.await_count == 1
+    urls = [call.args[0] for call in provider._client.get.await_args_list]
+    assert urls.count(provider.espn_players_url) == 1
     assert_pl_frame_equal(results[0], results[1])
 
 
@@ -328,7 +334,8 @@ async def test_get_players_df_different_splits_do_not_block(provider):
         provider.get_players_df(1),
     )
 
-    assert provider._client.get.await_count == 2
+    urls = [call.args[0] for call in provider._client.get.await_args_list]
+    assert urls.count(provider.espn_players_url) == 2
 
 
 @pytest.mark.asyncio
@@ -760,7 +767,8 @@ async def test_get_totals_concurrent_callers_share_one_request(ttl_provider):
 
     frames = await asyncio.gather(*(ttl_provider.get_totals_df() for _ in range(10)))
 
-    assert ttl_provider._client.get.await_count == 1
+    urls = [call.args[0] for call in ttl_provider._client.get.await_args_list]
+    assert urls.count(ttl_provider.espn_standings_url) == 1
     assert all(f is frames[0] for f in frames)
 
 
