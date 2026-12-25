@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FF_PAST_SLATES } from '../config/featureFlags'
 import { useGetPlayerNextGameProjectionQuery, usePredictProjectionMutation } from '../store/api/fantasyApi'
 import type { PlayerNextGameProjection, ProjectionStats } from '../types/api'
+import { whoIsOut, whoIsOutKey } from './useAdjustableProjection'
 
 export interface NextGameProjection {
   data: PlayerNextGameProjection
@@ -41,7 +42,7 @@ export function useNextGameProjection(
   // refetch must not wipe adjusted minutes.
   const given = data?.default_minutes ?? 0
   const defaultMinutes = wholeMinutes ? Math.round(given) : given
-  const slateKey = `${playerId}|${data?.opponent ?? null}|${defaultMinutes}`
+  const slateKey = `${playerId}|${data?.opponent ?? null}|${defaultMinutes}|${whoIsOutKey(data)}`
   const [syncedKey, setSyncedKey] = useState<string | null>(null)
   if (slateKey !== syncedKey) {
     setSyncedKey(slateKey)
@@ -71,6 +72,7 @@ export function useNextGameProjection(
           opponent: data.opponent as string,
           is_home: data.is_home,
           minutes: v,
+          ...whoIsOut(data.team, data),
         }).unwrap()
         setStats(res.stats)
       } catch {

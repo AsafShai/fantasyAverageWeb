@@ -87,6 +87,8 @@ class PlayerNextGameService:
             base_minutes=proj['base_minutes'],
             counted_out=proj['counted_out'],
             out_teammates=proj['out_teammates'],
+            out_unseen=proj['out_unseen'],
+            out_known=proj['out_known'],
             status=proj['status'],
             reason=proj['reason'],
             stats=ProjectionStats(**proj['stats']) if proj['stats'] else None,

@@ -51,6 +51,21 @@ def test_assembled_row_has_new_blk_features(store, models_dir):
     assert row["T_x_BLK_ewm5_rate"] == pytest.approx(30 * row["BLK_ewm5_rate"])
 
 
+def test_the_row_says_which_teammates_are_out(store, models_dir):
+    from dataclasses import replace
+    from model_stats_inference.serving.minutes import ABSENCE_FEATURES
+
+    inf = LiveInference(store, models_dir=models_dir)
+    req = _request(FULL_PID, 30, store)
+    state = store.get_player_state(req.player_id)
+    own, opp = store.get_team_state(state.team_id), store.get_team_state(req.opponent_team_id)
+    # Not told: nobody is out and nothing changed.
+    assert {inf._assemble_row(state, own, opp, req)[f] for f in ABSENCE_FEATURES} == {0.0}
+    told = replace(req, absence={**dict.fromkeys(ABSENCE_FEATURES, 0.0), "OUT_MIN": 34.0, "VAC_PTS": 27.0})
+    row = inf._assemble_row(state, own, opp, told)
+    assert (row["OUT_MIN"], row["VAC_PTS"], row["DVAC_PTS"]) == (34.0, 27.0, 0.0)
+
+
 def test_model_with_missing_store_feature_degrades_gracefully(store, models_dir, tmp_path):
     # A model can ship with features older stored vectors don't carry yet (e.g.
     # right after a deploy, before the nightly re-materialization). Prediction

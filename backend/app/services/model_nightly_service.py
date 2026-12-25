@@ -47,9 +47,14 @@ from model_stats_inference.serving.inference import (
     REQUEST_TIME_PREFIX,
     LiveInference,
 )
+from model_stats_inference.serving.minutes import MinutesState, absence_of_played_night
 from model_stats_inference.training import config as tconfig
 
 logger = logging.getLogger(__name__)
+
+# Box scores replayed to know who sat on the night scored: as the live
+# projections replay them (live_projection_service._MINUTES_HISTORY_DAYS).
+_ABSENCE_HISTORY_DAYS = 400
 
 ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
 CATCHUP_DAYS = 7
@@ -791,6 +796,8 @@ class ModelNightlyService:
             await self._record_run(db, game_date, "no_games", 0, 0)
             return "no_games"
 
+        night.absence = await self._night_absence(db, night)
+
         # Two ways to get the pre-night store. The stored vectors ARE the state
         # through the last ingested night (each night folds itself in), so when
         # they are current they can be loaded as-is (~1 MB) instead of rebuilt
@@ -1021,6 +1028,33 @@ class ModelNightlyService:
             return "vectors_refresh_incomplete"
         logger.info(f"Feature vectors rebuilt with {len(missing)} new feature(s)")
         return "vectors_refreshed"
+
+    @staticmethod
+    async def _night_absence(db, night: nightly.NightFetch) -> dict[int, dict[str, float]]:
+        """Who really sat in the night's games, as the stat models read it
+        (minutes.ABSENCE_FEATURES), from the box scores before the night. Empty,
+        so the night is scored as not told, when they cannot be read."""
+        try:
+            games = await db.get_minutes_games(night.game_date - timedelta(days=_ABSENCE_HISTORY_DAYS))
+            before = [g for g in games if g[0] < night.game_date]
+            if not before or night.player_games.is_empty():
+                return {}
+
+            def _replay() -> dict[int, dict[str, float]]:
+                state = MinutesState()
+                for game_date, team_id, season, players, mins, positions, *stats in before:
+                    lines = zip(players, mins, positions, zip(*stats, strict=True)) if stats else zip(players, mins, positions)
+                    state.add_game(int(team_id), season, game_date, list(lines))
+                frame = night.player_games
+                return absence_of_played_night(
+                    state, list(zip(frame["TEAM_ID"].to_list(), frame["PLAYER_ID"].to_list())),
+                    night.game_date, str(frame["SEASON"][0]),
+                )
+
+            return await asyncio.to_thread(_replay)
+        except Exception as e:
+            logger.warning(f"Nightly {night.game_date}: who sat is not known, scoring as not told: {type(e).__name__}: {e}")
+            return {}
 
     @staticmethod
     def _process_sync(

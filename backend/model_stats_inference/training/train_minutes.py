@@ -1,4 +1,4 @@
-"""Train the default-minutes model (serving/minutes.py) from the ESPN box-score cache.
+"""Train the default-minutes model (serving/minutes.py) from ESPN's box scores.
 
     uv run python -m model_stats_inference.training.train_minutes            # measure
     uv run python -m model_stats_inference.training.train_minutes --save     # and write the model
@@ -22,34 +22,36 @@ research/minutes_model.py.
 
 from __future__ import annotations
 
-import glob
 import sys
-from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 
+from ..research import config as rconfig
+from ..research import data
 from ..serving.compiled_model import compile_models
-from ..serving.minutes import FEATURES, MAX_MINUTES, MIN_GAMES, MODEL_PATH, MinutesState
+from ..serving.minutes import ABSENCE_FEATURES, FEATURES, MAX_MINUTES, MIN_GAMES, MODEL_PATH, VACATED_STATS, MinutesState
 
-CACHE = Path(__file__).resolve().parents[1] / "research" / "data" / "espn_cache"
 PARAMS = dict(learning_rate=0.15, max_iter=100, max_leaf_nodes=15, min_samples_leaf=100, l2_regularization=1.0, random_state=0)
 
 
 def load() -> pd.DataFrame:
-    p = pd.concat([pd.read_parquet(f) for f in sorted(glob.glob(str(CACHE / "espn_*_players.parquet")))])
+    """Every box score line: the research cache's finished months, and the
+    running month from ESPN (research.data, which fills the cache as it goes)."""
+    p = data.fetch_game_logs(rconfig.SEASONS)[0]
     p = p.drop_duplicates(["PLAYER_ID", "GAME_ID"])
     p = p[p["MIN"].notna() & (p["MIN"] > 0)]
     p["GAME_DATE"] = pd.to_datetime(p["GAME_DATE"]).dt.date
     return p.sort_values(["GAME_DATE", "GAME_ID", "TEAM_ID"], kind="stable").reset_index(drop=True)
 
 
-def dataset(p: pd.DataFrame, report: bool = True) -> pd.DataFrame:
+def dataset(p: pd.DataFrame, report: bool = True, absence: bool = False) -> pd.DataFrame:
     """A row per player per game he played, with the features known before it.
     ``report=False`` tells the features that nobody is out: the teammates who
-    sat are taken as playing, as the server does without a report."""
+    sat are taken as playing, as the server does without a report.
+    ``absence=True`` returns the stat models' ABSENCE_FEATURES instead."""
     # His appearances in order, to read where he plays next.
     career = {pid: list(zip(g["TEAM_ID"], g["SEASON"])) for pid, g in p.groupby("PLAYER_ID", sort=False)}
     state = MinutesState()
@@ -64,15 +66,16 @@ def dataset(p: pd.DataFrame, report: bool = True) -> pd.DataFrame:
             home = "vs" in g["MATCHUP"].iloc[0]
             night = state.night(team_id, playing if report else playing + sat, sat if report else [], day, home, season)
             minutes = dict(zip(g["PLAYER_ID"], g["MIN"]))
-            for pid, x in zip(night.player_ids, night.features):
+            for pid, x in zip(night.player_ids, night.absence if absence else night.features):
                 if pid not in minutes:
                     continue        # he sat: counted as playing for the others, not scored himself
                 meta.append((pid, game_id, season, day, team_id, minutes[pid], state.players[pid].games))
                 rows.append(x)
         for team_id, g in teams:
-            state.add_game(team_id, g["SEASON"].iloc[0], day, list(zip(g["PLAYER_ID"], g["MIN"], g["POSITION"])))
+            state.add_game(team_id, g["SEASON"].iloc[0], day,
+                           list(zip(g["PLAYER_ID"], g["MIN"], g["POSITION"], g[VACATED_STATS].to_numpy(float))))
     d = pd.DataFrame(meta, columns=["PLAYER_ID", "GAME_ID", "SEASON", "GAME_DATE", "TEAM_ID", "MIN", "GAMES"])
-    return pd.concat([d, pd.DataFrame(np.array(rows), columns=FEATURES)], axis=1)
+    return pd.concat([d, pd.DataFrame(np.array(rows), columns=ABSENCE_FEATURES if absence else FEATURES)], axis=1)
 
 
 def _still_here(appearances: list[tuple[int, str]], played: int, team_id: int, season: str) -> bool:

@@ -68,6 +68,22 @@
     "T_x_USAGE_LOAD_ewm10_rate",
     "FGA_LOAD_ewm10_rate",
     "TS_EFF_ewm10",
-    "USG_w10_mean"
+    "USG_w10_mean",
+    "OUT_MIN",
+    "OUT_MIN_POS",
+    "OUT_N",
+    "D_OUT_MIN",
+    "VAC_PTS",
+    "VAC_FGA",
+    "VAC_AST",
+    "VAC_REB",
+    "VAC_FG3A",
+    "VAC_FTA",
+    "DVAC_PTS",
+    "DVAC_FGA",
+    "DVAC_AST",
+    "DVAC_REB",
+    "DVAC_FG3A",
+    "DVAC_FTA"
   ]
 }

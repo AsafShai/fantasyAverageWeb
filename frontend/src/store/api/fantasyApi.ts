@@ -234,7 +234,7 @@ export const fantasyApi = createApi({
     getPlayerNextGameProjection: builder.query<PlayerNextGameProjection, string>({
       query: (playerId) => `/projections/player/${playerId}`,
     }),
-    predictProjection: builder.mutation<{ stats: ProjectionStats }, { player_name: string; opponent: string; is_home: boolean; minutes: number }>({
+    predictProjection: builder.mutation<{ stats: ProjectionStats }, { player_name: string; opponent: string; is_home: boolean; minutes: number; team?: string; out_teammates?: string[] }>({
       query: (body) => ({ url: '/projections/predict', method: 'POST', body }),
     }),
     /** One team's default minutes and projections when exactly `out` do not play. */

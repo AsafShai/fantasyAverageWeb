@@ -32,6 +32,12 @@ class Projection(BaseModel):
     counted_out: bool = False
     # Significant teammates taken as out, biggest first: why the default moved.
     out_teammates: list[str] = []
+    # Teammates taken as out who have no game for this team yet: they move
+    # nobody, but a re-prediction must not take them as playing.
+    out_unseen: list[str] = []
+    # False: who is out was not known (no minutes model, or a coming day without
+    # ESPN's return dates), so the line was not told and a re-prediction is not either.
+    out_known: bool = True
     status: ProjectionStatus
     reason: str = ''
     stats: Optional[ProjectionStats] = None
@@ -50,6 +56,12 @@ class PlayerNextGameProjection(BaseModel):
     base_minutes: Optional[float] = None
     counted_out: bool = False
     out_teammates: list[str] = []
+    # Teammates taken as out who have no game for this team yet: they move
+    # nobody, but a re-prediction must not take them as playing.
+    out_unseen: list[str] = []
+    # False: who is out was not known (no minutes model, or a coming day without
+    # ESPN's return dates), so the line was not told and a re-prediction is not either.
+    out_known: bool = True
     status: ProjectionStatus
     reason: str = ''
     stats: Optional[ProjectionStats] = None
@@ -60,6 +72,11 @@ class PredictProjectionRequest(BaseModel):
     opponent: str  # ESPN abbreviation
     is_home: bool
     minutes: float
+    # His team (ESPN abbreviation) and the significant teammates taken as out,
+    # as his slate line has them (Projection.out_teammates): the re-predicted
+    # line is told who is out as that line was. Without a team: not told.
+    team: str | None = Field(default=None, max_length=5)
+    out_teammates: list[Annotated[str, Field(max_length=80)]] = Field(default=[], max_length=30)
 
 
 class PredictProjectionResponse(BaseModel):

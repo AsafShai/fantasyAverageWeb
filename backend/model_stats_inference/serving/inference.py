@@ -18,6 +18,7 @@ from . import config
 from .errors import InsufficientHistoryError, ModelsNotTrainedError, UnknownPlayerError
 from .compiled_model import COMPILED_SUFFIX, load_compiled_payload, stale_compiled_models
 from .feature_store import FeatureStore
+from .minutes import ABSENCE_FEATURES
 from .reconcile import Reconciler
 
 
@@ -29,8 +30,10 @@ from .reconcile import Reconciler
 # permanently "missing" and trigger a rebuild every night.
 REQUEST_TIME_FEATURES = frozenset({
     "IS_HOME", "REST_DAYS", "IS_BACK_TO_BACK", "HISTORY_GAMES",
-    "IS_GUARD", "IS_FORWARD", "IS_CENTER", "T_MIN",
+    "IS_GUARD", "IS_FORWARD", "IS_CENTER", "T_MIN", *ABSENCE_FEATURES,
 })
+# Not told who is out: nobody significant is, and nothing changed from his last games.
+_NO_ABSENCE = dict.fromkeys(ABSENCE_FEATURES, 0.0)
 REQUEST_TIME_PREFIX = "T_x_"
 
 
@@ -41,6 +44,9 @@ class PredictionRequest:
     is_home: bool
     game_date: str | date | datetime
     minutes: float  # t — expected minutes the player will play
+    # ABSENCE_FEATURES for his team tonight (minutes.Night.absence): which
+    # significant teammates are out and what they produce. None: not known.
+    absence: dict[str, float] | None = None
 
 
 @dataclass
@@ -195,6 +201,7 @@ class LiveInference:
         row["IS_GUARD"] = float("G" in pos)
         row["IS_FORWARD"] = float("F" in pos)
         row["IS_CENTER"] = float("C" in pos)
+        row.update(req.absence or _NO_ABSENCE)
 
         # Minutes-dependent features: t and every t*rate.
         t = float(req.minutes)
