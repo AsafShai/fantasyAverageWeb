@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "api:types": "uv run --directory ../backend python -m scripts.export_openapi && node scripts/api-types.mjs",
     "artifact:template": "node scripts/artifact-template.mjs",
     "preview": "vite preview",
