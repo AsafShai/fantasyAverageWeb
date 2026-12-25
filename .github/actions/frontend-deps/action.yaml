@@ -2,10 +2,6 @@ name: Frontend dependencies
 description: Node and frontend/node_modules, from the cache that warm-cache.yaml keeps on dev and master.
 
 inputs:
-  # The Playwright container packs its cache differently, so it has its own.
-  environment:
-    description: runner, or playwright inside the Playwright container
-    default: runner
   save:
     description: Save the cache after a fresh install (only warm-cache.yaml does)
     default: 'false'
@@ -24,7 +20,7 @@ runs:
       id: cache
       with:
         path: frontend/node_modules
-        key: frontend-modules-${{ inputs.environment }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('frontend/package-lock.json') }}
+        key: frontend-modules-runner-node${{ steps.node.outputs.node-version }}-${{ hashFiles('frontend/package-lock.json') }}
     - if: steps.cache.outputs.cache-hit != 'true'
       run: npm ci
       shell: bash
