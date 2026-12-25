@@ -6,6 +6,7 @@ import PageFrame from './PageFrame'
 import { CommandPalette, loadPalette, useOpenedOnce } from './lazyOverlays'
 import { getNavGroups, prefetchRoute, type NavGroupDef } from './navConfig'
 import { useMobileRedesign } from '../mobile/flag'
+import { KeptStateProvider, useKeptValues } from '../hooks/useKeptState'
 import MobileShell from '../mobile/shell/MobileShell'
 import { NavIcon } from './NavIcon'
 import { SkipLink, MAIN_ID } from './SkipLink'
@@ -75,6 +76,7 @@ const Layout = () => {
   })
 
   useGlobalSearchShortcut(setSearchOpen)
+  const kept = useKeptValues(useLocation().pathname)
 
   useEffect(() => {
     if (darkMode) {
@@ -87,17 +89,23 @@ const Layout = () => {
   }, [darkMode])
 
   // Phones with the redesign on get the new shell; everyone else today's nav.
-  if (mobileRedesign) return <MobileShell darkMode={darkMode} setDarkMode={setDarkMode} />
+  if (mobileRedesign) {
+    return (
+      <KeptStateProvider value={kept}>
+        <MobileShell darkMode={darkMode} setDarkMode={setDarkMode} />
+      </KeptStateProvider>
+    )
+  }
 
   return (
-    <>
+    <KeptStateProvider value={kept}>
       {searchUsed && (
         <Suspense fallback={null}>
           <CommandPalette isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
         </Suspense>
       )}
       <NavShell darkMode={darkMode} setDarkMode={setDarkMode} setSearchOpen={setSearchOpen} />
-    </>
+    </KeptStateProvider>
   )
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInjuryData } from '../hooks/useInjuryData';
 import { useDebounce } from '../hooks/useDebounce';
+import { useKeptState } from '../hooks/useKeptState';
 import InjuryFilters from '../components/injuries/InjuryFilters';
 import InjuryTable from '../components/injuries/InjuryTable';
 import NotificationsPanel from '../components/injuries/NotificationsPanel';
@@ -88,11 +89,11 @@ function InjuryScopeControl({
 
 export default function Injuries() {
   const { records, recentlyUpdated, loading, error, notifications, lastReportTime } = useInjuryData();
-  const [filters, setFilters] = useState<Filters>({ search: '', teams: [], statuses: [] });
+  const [filters, setFilters] = useKeptState<Filters>('injuries.filters', { search: '', teams: [], statuses: [] });
   const [notifOpen, setNotifOpen] = useState(false);
   const { myTeam, myTeamId } = useMyTeam();
   // One choice: everyone, the NBA teams your players are on, or only your players.
-  const [scope, setScope] = useState<InjuryScope>('all');
+  const [scope, setScope] = useKeptState<InjuryScope>('injuries.scope', 'all');
   const rosterNeeded = scope !== 'all';
   const rosterQuery = useGetTeamDetailQuery(
     { teamId: myTeamId ?? 0 },
@@ -174,14 +175,14 @@ export default function Injuries() {
   const playerIdFor = useInjuryPlayerId(records.length === 0 && espnInScope.length === 0);
 
   useEffect(() => {
+    if (loading) return; // no teams to compare with yet
     const allowed = new Set(teamOptions);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing; syncs state to a changed input, refactor separately
     setFilters(prev => {
       const teams = prev.teams.filter(t => allowed.has(t));
       if (teams.length === prev.teams.length) return prev;
       return { ...prev, teams };
     });
-  }, [teamOptions]);
+  }, [teamOptions, loading, setFilters]);
 
   const filteredRecords = useMemo(() => {
     return records
