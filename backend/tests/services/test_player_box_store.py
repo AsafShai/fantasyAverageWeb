@@ -21,7 +21,7 @@ import pytest
 
 from app.config import settings
 from app.models.player import StatTimePeriod
-from app.services import player_box_store
+from app.services import player_box_store, with_without_service
 from app.services.db_service import SEASON_BOX_PLAYER_COLS, SEASON_BOX_TEAM_COLS
 from app.services.player_box_store import SeasonBoxStore, _compact, _naive_sum
 from app.utils import data_generation
@@ -120,6 +120,22 @@ def test_every_box_log_matches_the_recorded_sql():
     # A missing fs_team_games row is a NULL team side, as the LEFT JOIN gives it.
     assert any(line["team_pts"] is None for logs in GOLDEN["box_logs"].values() for line in
                (dict(zip(keys, r)) for r in logs))
+
+
+def test_every_team_season_matches_the_recorded_sql():
+    """The With / Without page's rows: games with a missing team row are not
+    listed, that team's lines have no team side, positions vary by game."""
+    store = _store()
+    lines = []
+    for team, (games, rows) in GOLDEN["team_seasons"].items():
+        got_games, got_rows = store.team_season(int(team), with_without_service._COLUMNS)
+        got_games = [{k: v for k, v in g.items() if k != "date_obj"} for g in with_without_service._games(got_games)]
+        assert got_games == games, team
+        assert got_rows == rows, team
+        assert [[type(v) for v in r.values()] for r in got_rows] == [[type(v) for v in r.values()] for r in rows]
+        lines += rows
+    assert any(r["t_fga"] is None for r in lines)
+    assert len({r["position"] for r in lines}) > 2
 
 
 def _recorded_game_log(schema: dict, rows: list) -> pl.DataFrame:

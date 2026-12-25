@@ -206,7 +206,7 @@ def _row_dates(*row_lists: Iterable[tuple]) -> set:
 # Columns of one season of fs_player_games the in-memory box-score store keeps
 # (player_box_store): what the player profile's stats and game log read.
 SEASON_BOX_PLAYER_COLS = (
-    "player_id", "game_id", "game_date", "player_name", "team_id", "matchup",
+    "player_id", "game_id", "game_date", "player_name", "team_id", "matchup", "position",
     "min", "pts", "reb", "ast", "stl", "blk", "tov", "fg3m", "fg3a",
     "fgm", "fga", "ftm", "fta", "plus_minus", "oreb", "dreb", "pf",
 )
