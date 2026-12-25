@@ -10,14 +10,16 @@ runs:
   using: composite
   steps:
     - id: version
-      run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      run: |
+        echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
       shell: bash
       working-directory: frontend
     - uses: actions/cache/restore@v5
       id: cache
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-chromium-${{ runner.os }}-${{ steps.version.outputs.version }}
+        key: playwright-chromium-${{ steps.version.outputs.os }}-${{ steps.version.outputs.version }}
     # GitHub's Ubuntu image already has the system libraries Chromium needs.
     - if: steps.cache.outputs.cache-hit != 'true'
       run: npx playwright install chromium
