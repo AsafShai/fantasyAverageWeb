@@ -314,7 +314,7 @@ async def test_a_failed_card_list_does_not_lose_the_league_settings_that_arrived
 async def test_players_frame_stale_then_waits(provider, monkeypatch):
     old = pl.DataFrame({"Name": ["A"], "PTS": [1.0]})
     provider.cache_manager.players_0 = {"data": old, "etag": None, "timestamp": datetime.now() - timedelta(minutes=6)}
-    monkeypatch.setattr(freshness, "games_on_since", lambda age_s: True)
+    monkeypatch.setattr(freshness, "games_on_since", lambda age_s: False)
     new = old.with_columns(PTS=pl.lit(2.0))
     provider._client.get = AsyncMock(return_value=MagicMock(status_code=200, headers={}, content=b'{"players": []}'))
     provider.data_transformer.raw_all_players_to_df.return_value = new
@@ -327,7 +327,7 @@ async def test_players_frame_stale_then_waits(provider, monkeypatch):
     assert await provider.get_players_df(0) is new
     assert provider._client.get.await_count == 1
 
-    provider.cache_manager.players_0["timestamp"] -= timedelta(seconds=freshness.PLAYERS.games_s)
+    provider.cache_manager.players_0["timestamp"] -= timedelta(seconds=freshness.PLAYERS.quiet_s)
     provider._client.get = AsyncMock(side_effect=RuntimeError("down"))
     with pytest.raises(Exception):
         await provider.get_players_df(0)     # too old to serve, so the visitor sees the failure

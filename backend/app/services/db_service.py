@@ -1,9 +1,11 @@
 import functools
 import json
 import logging
+import struct
 import time
+from bisect import bisect_left, bisect_right
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Mapping, Optional, Sequence
 from urllib.parse import urlsplit
 import asyncpg
 import polars as pl
@@ -46,7 +48,7 @@ _SNAPSHOT_COL_MAP = {
 }
 
 
-def _snapshot_row_to_categories(row: dict) -> dict:
+def _snapshot_row_to_categories(row: Mapping[str, Any]) -> dict:
     """A snapshot row as `team_id`/`team_name` plus one key per category code.
 
     The same wide shape the live-ESPN path builds from ESPN's own payload, so
@@ -65,6 +67,52 @@ def _snapshot_row_to_categories(row: dict) -> dict:
     }
 
 
+def known_snapshot_period() -> int:
+    """DataProvider.known_snapshot_period(), or 0 when unknown."""
+    from app.services.data_provider import DataProvider
+    known = getattr(DataProvider(), 'known_snapshot_period', None)
+    try:
+        return int(known()) if callable(known) else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+class SeasonSnapshots:
+    """One season of team_daily_snapshot in memory: a few hundred small rows, so
+    any date range is answered from here instead of by queries of its own.
+    ``rows`` come ordered by date, then team."""
+
+    def __init__(self, rows: Sequence[Mapping[str, Any]], generation: tuple[int, ...], known_period: int):
+        self.by_date: dict[date, list[Mapping[str, Any]]] = {}
+        for row in rows:
+            self.by_date.setdefault(row['date'], []).append(row)
+        self.dates = list(self.by_date)
+        self.newest_period: int = max((row['scoring_period_id'] for row in rows), default=0)
+        self.generation = generation
+        self.known_period = known_period
+        self.loaded_at = time.monotonic()
+
+    def is_current(self, known_period: int) -> bool:
+        """Until a standings write by this process (or the generations' safety
+        cap), or until the process learns of a period these rows lack: during a
+        deploy the old process may write a night after this one loaded. That
+        reloads once per period, because a read-only server's known period
+        moves on although nothing is written."""
+        if known_period > self.newest_period and known_period > self.known_period:
+            return False
+        return data_generation.is_fresh(self.generation, (data_generation.STANDINGS,), self.loaded_at)
+
+    def latest_date(self, day: date) -> Optional[date]:
+        """The newest snapshot date on or before ``day``."""
+        i = bisect_right(self.dates, day)
+        return self.dates[i - 1] if i else None
+
+    def date_before(self, day: date) -> Optional[date]:
+        """The newest snapshot date strictly before ``day``."""
+        i = bisect_left(self.dates, day)
+        return self.dates[i - 1] if i else None
+
+
 def fs_records_to_frame(records) -> pl.DataFrame:
     """asyncpg rows -> pipeline frame (uppercase columns, pl.Date GAME_DATE).
 
@@ -77,6 +125,20 @@ def fs_records_to_frame(records) -> pl.DataFrame:
         return pl.DataFrame()
     df = records_frame(records)
     return df.rename({c: c.upper() for c in df.columns})
+
+
+def _real_columns(stats: Iterable[str]) -> str:
+    """Stat columns for a history read, sent as 4-byte reals instead of 8-byte
+    doubles. Box-score stats are whole numbers far below 2^24, which a real
+    holds exactly; asyncpg hands both back as a Python float. FG_PCT is a true
+    fraction and keeps its full precision."""
+    return ", ".join(s.lower() if s == "FG_PCT" else f"{s.lower()}::real AS {s.lower()}" for s in stats)
+
+
+# What the feature engine reads of a stored game (USG is derived, not stored).
+_HISTORY_PLAYER_STATS = [s for s in rconfig.BASE_STATS if s != "USG"]
+_HISTORY_TEAM_STATS = list(dict.fromkeys([*rconfig.OPP_ALLOWED_STATS, *rconfig.TEAM_OWN_STATS]))
+_SURPRISE_STATS = ["MIN", "PTS", "REB", "AST", "FG3M", "STL", "BLK", "FGM", "FGA", "FTM", "FTA"]
 
 
 # Rows per cursor fetch when streaming a big table into a frame. Small enough
@@ -144,6 +206,55 @@ async def _upsert_vectors(conn, player_rows: list[tuple], team_allowed_rows: lis
                 """,
                 rows,
             )
+
+
+# A player's vector is ~240 numbers whose JSON key names are the same on every
+# row and more than half of its JSON. So the values travel as packed
+# float8 bytes, and each distinct key list once, on its first player's row (in
+# one statement, so keys and values are always from the same snapshot).
+_PLAYER_VECTORS_SQL = """
+    WITH v AS MATERIALIZED (
+        SELECT p.player_id, p.player_name, p.team_id, p.position,
+               p.last_game_date, p.games_count, f.ks, f.vals
+        FROM fs_player_vectors p
+        CROSS JOIN LATERAL (
+            SELECT array_agg(e.key ORDER BY e.ord) AS ks,
+                   string_agg(float8send(COALESCE((e.value #>> '{}')::float8, 'NaN'::float8)),
+                              ''::bytea ORDER BY e.ord) AS vals
+            FROM jsonb_each(p.features) WITH ORDINALITY AS e(key, value, ord)
+        ) f
+        WHERE $1::bigint[] IS NULL OR p.player_id = ANY($1::bigint[])
+    )
+    SELECT player_id, player_name, team_id, position, last_game_date, games_count, vals,
+           dense_rank() OVER (ORDER BY ks) AS keyset,
+           CASE WHEN row_number() OVER (PARTITION BY ks ORDER BY player_id) = 1 THEN ks END AS keys
+    FROM v
+    ORDER BY player_id
+"""
+
+
+def _decode_player_vectors(rows: Iterable[Any]) -> list[dict]:
+    """_PLAYER_VECTORS_SQL rows -> one dict per player with ``features`` as
+    {name: float or None}. Raises if a row's values don't fit its key list."""
+    rows = list(rows)
+    keysets = {r["keyset"]: r["keys"] for r in rows if r["keys"] is not None}
+    out = []
+    for r in rows:
+        # features = {} aggregates to NULL keys and NULL values.
+        keys, vals = keysets.get(r["keyset"]) or [], r["vals"] or b""
+        if len(vals) != 8 * len(keys):
+            raise ValueError(
+                f"player {r['player_id']}: {len(vals)} bytes of feature values for {len(keys)} names"
+            )
+        out.append({
+            "player_id": r["player_id"], "player_name": r["player_name"],
+            "team_id": r["team_id"], "position": r["position"],
+            "last_game_date": r["last_game_date"], "games_count": r["games_count"],
+            # NaN is how the query sends JSON null.
+            "features": {k: None if v != v else v
+                         for k, v in zip(keys, struct.unpack(f">{len(keys)}d", vals))},
+        })
+    return out
 
 
 async def _init_connection(conn: asyncpg.Connection) -> None:
@@ -796,59 +907,74 @@ class DBService:
         Rows are keyed by category code, not column name, and carry whatever
         categories the league scores -- see _snapshot_row_to_categories.
         """
+        season = await self.get_season_snapshots(league_id, season_id)
+        actual_end_date = season.latest_date(end_date) if season is not None else None
+        if actual_end_date is None:
+            return None, None, [], []
+        baseline_date = season.date_before(start_date)
+        actual_start_date = (
+            baseline_date + timedelta(days=1) if baseline_date is not None
+            else min(settings.season_start, start_date)
+        )
+        return (
+            actual_end_date,
+            actual_start_date,
+            [_snapshot_row_to_categories(r) for r in season.by_date[actual_end_date]],
+            [_snapshot_row_to_categories(r) for r in season.by_date.get(baseline_date, [])],
+        )
+
+    # (league_id, season_id) -> the season's snapshot rows, and the loads running now.
+    _season_snapshots: dict[tuple[int, int], SeasonSnapshots] = {}
+    _season_snapshot_loads: dict = {}
+
+    async def get_season_snapshots(self, league_id: int, season_id: int) -> Optional[SeasonSnapshots]:
+        """Every team_daily_snapshot row of the season, read once per standings
+        write (see SeasonSnapshots.is_current). None when the read failed or
+        there is no database, which is not kept; a season with no rows is."""
+        known_period = known_snapshot_period()
+        held = DBService._season_snapshots.get((league_id, season_id))
+        if held is not None and held.is_current(known_period):
+            return held
+        # Taken before the query, and part of the key: a caller that comes after
+        # a write never joins a load that began before it.
+        generation = data_generation.current(data_generation.STANDINGS)
+        return await coalesced(
+            DBService._season_snapshot_loads, (league_id, season_id, generation, known_period),
+            lambda: self._load_season_snapshots(league_id, season_id, generation, known_period),
+        )
+
+    async def _load_season_snapshots(
+        self, league_id: int, season_id: int, generation: tuple[int, ...], known_period: int
+    ) -> Optional[SeasonSnapshots]:
         pool = await self._get_pool()
         if pool is None:
-            return None, None, [], []
+            return None
         try:
             async with pool.acquire() as conn:
-                end_row = await conn.fetchrow(
-                    "SELECT MAX(date) AS d FROM team_daily_snapshot "
-                    "WHERE league_id = $1 AND season_id = $2 AND date <= $3",
-                    league_id, season_id, end_date,
-                )
-                actual_end_date = end_row['d'] if end_row else None
-                if actual_end_date is None:
-                    return None, None, [], []
-
-                baseline_row = await conn.fetchrow(
-                    "SELECT MAX(date) AS d FROM team_daily_snapshot "
-                    "WHERE league_id = $1 AND season_id = $2 AND date < $3",
-                    league_id, season_id, start_date,
-                )
-                baseline_date = baseline_row['d'] if baseline_row else None
-                actual_start_date = (
-                    baseline_date + timedelta(days=1) if baseline_date is not None
-                    else min(settings.season_start, start_date)
-                )
-
                 dynamic = await self._supports_dynamic_categories(conn)
-                query = f"""
-                    SELECT team_id, team_name, gp, fgm, fga, fg_pct, ftm, fta, ft_pct,
-                           three_pm, reb, ast, stl, blk, pts
-                           {', stats' if dynamic else ''}
+                # None: the probe failed, so this read may lack the extra categories.
+                probed = DBService._dynamic_columns is not None
+                rows = await conn.fetch(
+                    f"""
+                    SELECT scoring_period_id, date, team_id, team_name,
+                           {', '.join(_SNAPSHOT_COL_MAP.values())}{', stats' if dynamic else ''}
                     FROM team_daily_snapshot
-                    WHERE league_id = $1 AND season_id = $2 AND date = $3
-                """
-                rows_end = await conn.fetch(query, league_id, season_id, actual_end_date)
-
-                rows_start = []
-                if baseline_date is not None:
-                    rows_start = await conn.fetch(query, league_id, season_id, baseline_date)
-
-                logger.info(
-                    f"Date range {start_date}..{end_date} resolved to snapshots "
-                    f"{actual_start_date}..{actual_end_date} ({len(rows_start)} start / {len(rows_end)} end rows)"
-                )
-
-                return (
-                    actual_end_date,
-                    actual_start_date,
-                    [_snapshot_row_to_categories(dict(r)) for r in rows_end],
-                    [_snapshot_row_to_categories(dict(r)) for r in rows_start],
+                    WHERE league_id = $1 AND season_id = $2
+                    ORDER BY date, team_id
+                    """,
+                    league_id, season_id,
                 )
         except Exception as e:
-            logger.error(f"Failed to fetch snapshots for date range: {type(e).__name__}: {e}")
-            return None, None, [], []
+            logger.error(f"Failed to load the season's snapshots: {type(e).__name__}: {e}")
+            return None
+        season = SeasonSnapshots(rows, generation, known_period)
+        logger.info(f"Season snapshots loaded: {len(rows)} rows, {len(season.by_date)} dates, "
+                    f"newest period {season.newest_period}")
+        held = DBService._season_snapshots.get((league_id, season_id))
+        # A slower load that began earlier must not replace a newer one.
+        if probed and (held is None or (held.generation, held.known_period) <= (generation, known_period)):
+            DBService._season_snapshots[(league_id, season_id)] = season
+        return season
 
     @_bumps(data_generation.ESTIMATOR)
     async def upsert_estimator_prediction(self, df: pl.DataFrame, league_id: int, season_id: int) -> bool:
@@ -1353,13 +1479,17 @@ class DBService:
             return pl.DataFrame(), pl.DataFrame()
 
     async def get_fs_rows_before_for_players(
-        self, game_date: date, player_ids: list[int]
+        self, game_date: date, player_ids: list[int], with_names: bool = True
     ) -> tuple[pl.DataFrame, pl.DataFrame]:
         """Same read boundary and MIN_MINUTES gate as ``get_fs_rows_before``, but
         only the given players' history. The nightly recompute needs exactly the
         players who played tonight; everyone else's vector is already stored.
         Team rows come whole: every team's vector is rebuilt each night and they
-        are small (~10k rows for four seasons)."""
+        are small (~10k rows for four seasons).
+
+        Only the columns the recompute reads come back. ``with_names=False``
+        also leaves out PLAYER_NAME, for the nightly: its own rows carry every
+        recomputed player's name. The correction sweep has no other source."""
         pool = await self._get_pool()
         if pool is None:
             return pl.DataFrame(), pl.DataFrame()
@@ -1367,12 +1497,15 @@ class DBService:
             async with pool.acquire() as conn:
                 players = await _fetch_frame_chunked(
                     conn,
-                    "SELECT * FROM fs_player_games "
+                    f"SELECT player_id, game_id, game_date, {'player_name, ' if with_names else ''}team_id, "
+                    f"position, {_real_columns(_HISTORY_PLAYER_STATS)} FROM fs_player_games "
                     "WHERE game_date < $1 AND min >= $2 AND player_id = ANY($3::bigint[])",
                     game_date, rconfig.MIN_MINUTES, [int(p) for p in player_ids],
                 )
                 teams = await conn.fetch(
-                    "SELECT * FROM fs_team_games WHERE game_date < $1", game_date
+                    f"SELECT team_id, game_id, season, game_date, {_real_columns(_HISTORY_TEAM_STATS)} "
+                    "FROM fs_team_games WHERE game_date < $1",
+                    game_date,
                 )
                 return players, fs_records_to_frame(teams)
         except Exception as e:
@@ -2148,16 +2281,13 @@ class DBService:
             return [], [], []
         try:
             async with pool.acquire() as conn:
-                if player_ids is None:
-                    pv = await conn.fetch("SELECT * FROM fs_player_vectors")
-                else:
-                    pv = await conn.fetch(
-                        "SELECT * FROM fs_player_vectors WHERE player_id = ANY($1::bigint[])",
-                        [int(p) for p in player_ids],
-                    )
+                pv = await conn.fetch(
+                    _PLAYER_VECTORS_SQL,
+                    None if player_ids is None else [int(p) for p in player_ids],
+                )
                 tav = await conn.fetch("SELECT * FROM fs_team_allowed_vectors")
                 tov = await conn.fetch("SELECT * FROM fs_team_own_vectors")
-                return [dict(r) for r in pv], [dict(r) for r in tav], [dict(r) for r in tov]
+                return _decode_player_vectors(pv), [dict(r) for r in tav], [dict(r) for r in tov]
         except Exception as e:
             logger.error(f"Failed to load feature vectors: {type(e).__name__}: {e}")
             return [], [], []
@@ -2310,9 +2440,8 @@ class DBService:
             async with pool.acquire() as conn:
                 return await _fetch_frame_chunked(
                     conn,
-                    """
-                    SELECT player_id, game_id, season, game_date,
-                           min, pts, reb, ast, fg3m, stl, blk, fgm, fga, ftm, fta
+                    f"""
+                    SELECT player_id, game_id, season, game_date, {_real_columns(_SURPRISE_STATS)}
                     FROM fs_player_games
                     WHERE game_date <= $1 AND min > 0
                       AND player_id IN (
