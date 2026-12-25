@@ -4,12 +4,17 @@ The rebuild runs after the night's box scores are ingested (end of
 ModelNightlyService.run_catchup) and once at startup when the season has no
 stints yet. It replaces the whole season in one transaction; on any failure the
 previous stints stay and the error shows on /health?verbose=1.
+
+The page reads the season's stints (a few hundred rows) from memory: a rebuild
+publishes what it wrote, and startup reads the stored ones, so opening a team
+does not query (and wake) the scale-to-zero database.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -18,10 +23,12 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.config import settings
+from app.services import player_box_store
 from app.services.db_service import DBService
 from app.services.roster_stints.feed import FeedRow, FeedUnavailable, fetch_feed
 from app.services.roster_stints.matching import EspnPlayer, FeedPlayer, match_players
 from app.services.roster_stints.replay import Stint, build_stints, clip_to_season, feed_intervals, offseason_start
+from app.utils import data_generation
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn import client as espn_client
 from model_stats_inference.espn.games import season_for
@@ -50,6 +57,39 @@ _lock = asyncio.Lock()
 # Filled by _fetch_espn_rosters: ESPN position per player, for players who
 # haven't played yet.
 roster_positions: dict[int, str] = {}
+
+_STINT_COLS = ("season", "player_id", "player_name", "position", "team_id",
+               "start_date", "end_date", "two_way", "source")
+
+
+@dataclass(frozen=True)
+class SeasonStints:
+    season: str
+    by_team: dict[int, list[dict]]
+    loaded_at: float   # time.monotonic()
+
+
+# The season's stints as stored. Never an empty or failed read; past
+# data_generation.MAX_AGE_S it is read again (a rebuild in another process).
+_season_stints: SeasonStints | None = None
+
+
+def _publish(season: str, records: list[tuple]) -> None:
+    """Keep nba_roster_stints rows (in _STINT_COLS order) for team_stints."""
+    global _season_stints
+    if not records:
+        return
+    by_team: dict[int, list[dict]] = defaultdict(list)
+    for record in records:
+        row = dict(zip(_STINT_COLS, record))
+        del row["season"]
+        by_team[int(row.pop("team_id"))].append(row)
+    _season_stints = SeasonStints(season, dict(by_team), time.monotonic())
+
+
+def clear_cache() -> None:
+    global _season_stints
+    _season_stints = None
 
 
 def eastern_today() -> date:
@@ -148,21 +188,28 @@ class RosterStintsService:
         return settings.season_start
 
     async def _appearances(self, season: str) -> list[tuple[int, str, int, date]]:
-        pool = await self.db._get_pool()
-        if pool is None:
-            return []
-        async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT player_id, player_name, team_id, game_date, position FROM fs_player_games "
-                "WHERE season = $1 ORDER BY game_date",
-                season,
-            )
+        # The in-memory season (player_box_store), which the nightly reads anyway;
+        # the SQL when it can't serve (never a store that is behind).
+        store = await player_box_store.get_store(season, self.db)
+        if store is not None:
+            rows = store.appearances()
+        else:
+            pool = await self.db._get_pool()
+            if pool is None:
+                return []
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    "SELECT player_id, player_name, team_id, game_date, position FROM fs_player_games "
+                    "WHERE season = $1 ORDER BY game_date",
+                    season,
+                )
         self._positions = {int(r["player_id"]): r["position"] for r in rows if r["position"]}
         return [(int(r["player_id"]), r["player_name"], int(r["team_id"]), r["game_date"]) for r in rows]
 
     async def _write(
         self, season: str, stints: dict[int, list[Stint]], names: dict[int, str], positions: dict[int, str],
-    ) -> int:
+    ) -> list[tuple]:
+        """Replace the season's rows; returns the ones written, in _STINT_COLS order."""
         pool = await self.db._get_pool()
         if pool is None:
             raise RuntimeError("database unavailable")
@@ -176,19 +223,23 @@ class RosterStintsService:
                 await conn.copy_records_to_table(
                     "nba_roster_stints",
                     records=records,
-                    columns=["season", "player_id", "player_name", "position", "team_id",
-                             "start_date", "end_date", "two_way", "source"],
+                    columns=list(_STINT_COLS),
                 )
-        return len(records)
+        return records
 
-    async def has_season(self, season: str) -> bool:
+    async def load_season(self, season: str) -> bool:
+        """Read the season's stored stints into memory; False when there are none."""
         pool = await self.db._get_pool()
         if pool is None:
             return False
+        before = _season_stints
         async with pool.acquire() as conn:
-            return bool(await conn.fetchval(
-                "SELECT EXISTS (SELECT 1 FROM nba_roster_stints WHERE season = $1)", season,
-            ))
+            rows = await conn.fetch(
+                f"SELECT {', '.join(_STINT_COLS)} FROM nba_roster_stints WHERE season = $1", season,
+            )
+        if _season_stints is before:   # else a rebuild published newer ones meanwhile
+            _publish(season, [tuple(r) for r in rows])
+        return bool(rows)
 
     async def rebuild(self) -> RebuildStatus:
         """Rebuild this season's stints. Never raises; the outcome is in `status`."""
@@ -210,16 +261,18 @@ class RosterStintsService:
                 logger.error(f"Roster stints rebuild failed, keeping the previous stints: {status.error}")
                 return status
             approx = sum(1 for ss in stints.values() if any(s.source in ("box", "box_only") for s in ss))
+            # Together, with no await between: With / Without keys its cache by last_success.
+            _publish(season, written)
             status.last_success = status.last_attempt
             status.season = season
             status.feed_rows = len(feed)
             status.players = len(stints)
-            status.stints = written
+            status.stints = len(written)
             status.approx_players = approx
             status.unmatched_feed_players = sorted(p.slug for p in unmatched)
             status.error = None
             logger.info(
-                f"Roster stints {season}: {written} stints for {len(stints)} players "
+                f"Roster stints {season}: {len(written)} stints for {len(stints)} players "
                 f"({approx} approximate, {len(unmatched)} feed players unmatched)"
             )
             if unmatched:
@@ -227,24 +280,26 @@ class RosterStintsService:
             return status
 
     async def rebuild_if_empty(self) -> None:
+        """At startup: the stored stints into memory, or a rebuild when there are none."""
         try:
-            if not await self.has_season(current_season()):
+            if not await self.load_season(current_season()):
                 await self.rebuild()
         except Exception as e:
             logger.warning(f"Roster stints startup check failed: {type(e).__name__}: {e}")
 
     async def team_stints(self, season: str, team_id: int) -> list[dict]:
-        pool = await self.db._get_pool()
-        if pool is None:
+        held = _season_stints
+        if held is None or held.season != season or time.monotonic() - held.loaded_at >= data_generation.MAX_AGE_S:
+            try:
+                await self.load_season(season)
+            except Exception as e:
+                if held is None or held.season != season:
+                    raise
+                logger.warning(f"Roster stints: re-reading {season} failed, keeping the ones held: {type(e).__name__}: {e}")
+            held = _season_stints
+        if held is None or held.season != season:
             return []
-        async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT player_id, player_name, position, start_date, end_date, two_way, source "
-                "FROM nba_roster_stints "
-                "WHERE season = $1 AND team_id = $2",
-                season, team_id,
-            )
-        return [dict(r) for r in rows]
+        return held.by_team.get(team_id, [])
 
 
 def health() -> dict:

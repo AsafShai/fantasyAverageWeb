@@ -393,11 +393,11 @@ class ModelNightlyService:
                 or _INVALIDATING_STATUSES.intersection(statuses.values())):
             await self._prewarm_inference_store()
             release_memory("nightly catch-up: inference store prewarmed", logger)
+        # Before the rebuild and the refill: a night another process recorded
+        # must not be read from (or kept in) the caches of the night before.
+        await self._check_ledger_written_elsewhere(statuses)
         if final or _NEWLY_RECORDED_STATUSES.intersection(statuses.values()):
             await RosterStintsService().rebuild()
-        # Before the refill: a night another process recorded must not be
-        # refilled from (or kept in) the caches of the night before.
-        await self._check_ledger_written_elsewhere(statuses)
         # Last: everything this run writes is written, and the database is
         # still awake from it. Never fails the run.
         try:
