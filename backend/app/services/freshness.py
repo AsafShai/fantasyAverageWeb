@@ -115,6 +115,11 @@ def games_on_since(age_s: float) -> bool:
     return last >= 0 and tips[last] + GAME_ON_S * 1000 > now - age_s * 1000
 
 
+def games_on_now() -> bool:
+    """Whether the loaded schedule has a game on; False until it is loaded."""
+    return _tip_times() is not None and games_on_since(0)
+
+
 def standings_limits(standings_updated_ms: Optional[int]) -> Limits:
     """STANDINGS once ESPN's overnight run has counted every game played so
     far: the official totals then stay put until the next tip-off. Between a

@@ -45,6 +45,26 @@ async def test_nothing_runs_before_the_standings_are_in_memory(provider):  # noq
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("tip_hours_ago, runs", [
+    (-0.1, True),    # tips off in six minutes
+    (0.1, False),
+    (3.9, False),
+    (4.1, True),
+    (None, True),    # no schedule in memory yet: the round is what loads it
+])
+async def test_it_pauses_while_games_are_on(monkeypatch, tip_hours_ago, runs):
+    now = 1_800_000_000_000
+    tips = None if tip_hours_ago is None else [now - int(tip_hours_ago * 3_600_000)]
+    monkeypatch.setattr(keep_warm.freshness, "_now_ms", lambda: now)
+    monkeypatch.setattr(keep_warm.freshness, "_tip_times", lambda: tips)
+    monkeypatch.setattr(keep_warm.DataProvider, "has_espn_standings", lambda self: True)
+    step = AsyncMock()
+    monkeypatch.setattr(keep_warm, "_steps", lambda: [("a", step)])
+    await keep_warm.run_round(keep_warm.new_keeper())
+    assert step.await_count == int(runs)
+
+
+@pytest.mark.asyncio
 async def test_a_new_period_seen_by_the_job_is_written_with_the_next_page(provider):  # noqa: F811
     with keeping(keep_warm.new_keeper()):
         await provider.get_totals_df()

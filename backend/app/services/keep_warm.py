@@ -4,9 +4,11 @@ The site gets a few visitors an hour, so most visits arrived after the saved
 data had passed its maximum age (freshness.py) and waited for ESPN. This job
 makes the pages' own calls, one after another, and each cache fetches only what
 would be past its maximum age before the next round (single_flight.Keeper): a
-copy a visitor just refreshed is left alone, and with games on, when the maximum
-ages are short, rounds find more to do. Copies that live only seconds (live
-standings, lineups during games) are left to visitors.
+copy a visitor just refreshed is left alone.
+
+It pauses while games are on. Saved copies then last only minutes, so keeping
+them ready takes many ESPN requests and saves a visitor little; the first round
+after the games catches up.
 
 It never reads the database, which is billed by the time it is awake: a step
 whose stored rows are not in memory is skipped until a page or a job has read
@@ -82,6 +84,8 @@ async def run_round(keeper: Keeper) -> None:
     # Until a page or the startup has fetched the standings there is nothing to
     # keep, and a failed first fetch would read the database instead.
     if not DataProvider().has_espn_standings():
+        return
+    if freshness.games_on_now():
         return
     keeper.fetched.clear()
     started = time.perf_counter()

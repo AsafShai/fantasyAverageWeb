@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     league_activity_warm: bool = Field(default=True, alias="LEAGUE_ACTIVITY_WARM")
     # Refresh the saved ESPN data the pages share shortly before it gets too old
     # to serve, so a visitor after a quiet hour does not wait for ESPN
-    # (app/services/keep_warm.py). It never reads the database.
+    # (app/services/keep_warm.py), except while games are on. It never reads the database.
     keep_warm_enabled: bool = Field(default=True, alias="KEEP_WARM_ENABLED")
     # Surprises of the night ("Boom or Bust" tab). Scores are on an N(0,1) scale
     # against the reference season; a player is worth mentioning past these
