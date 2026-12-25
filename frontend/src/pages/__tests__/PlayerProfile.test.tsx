@@ -56,9 +56,14 @@ const renderProfile = () =>
   )
 
 describe('PlayerProfile next game', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   it('links to the box score of his next game', async () => {
+    // On the game's own day the link says Tonight instead of the date.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T18:00:00Z') })
     vi.stubGlobal('fetch', vi.fn(async (input: Request) => input.url.includes('/nba/next-games')
       ? Response.json({ teams: { BOS: { game_id: '401', date: '2026-12-25', start_time: null, opponent_abbreviation: 'LAL', is_home: false } } })
       : new Response('not found', { status: 404 })))
