@@ -12,7 +12,9 @@ interface NameEntryModalProps {
 }
 
 export default function NameEntryModal({ open, ...form }: NameEntryModalProps & { open: boolean }) {
-  return open ? <NameEntryForm {...form} /> : null
+  // Kept here, so a name typed once is still there when the form opens again.
+  const [name, setName] = useState('')
+  return open ? <NameEntryForm {...form} name={name} setName={setName} /> : null
 }
 
 function NameEntryForm({
@@ -21,8 +23,9 @@ function NameEntryForm({
   error,
   onSubmit,
   onDismiss,
-}: NameEntryModalProps) {
-  const [name, setName] = useState('')
+  name,
+  setName,
+}: NameEntryModalProps & { name: string; setName: (name: string) => void }) {
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
   useDismiss(onDismiss, panel, { lockScroll: false })
