@@ -181,7 +181,7 @@ export function DataTable<R>({
           </tr>
         ) : (
           view.parts.map((part) => {
-            if (!('index' in part)) return <RowGap key={part.id} height={part.space} colSpan={columns.length} />
+            if (!('index' in part)) return <RowGap key={part.id} height={part.space} row={part.row} colSpan={columns.length} />
             const i = part.index
             const r = rows[i]
             return (

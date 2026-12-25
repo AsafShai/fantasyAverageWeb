@@ -166,7 +166,7 @@ export function PlayersTable({
       </thead>
       <tbody {...view.bodyProps}>
         {view.parts.map((part) => {
-          if (!('index' in part)) return <RowGap key={part.id} height={part.space} colSpan={columnCount} />
+          if (!('index' in part)) return <RowGap key={part.id} height={part.space} row={part.row} colSpan={columnCount} />
           const player = rows[part.index]
           const matchup = matchupMap.get(player.player_name)
           return (

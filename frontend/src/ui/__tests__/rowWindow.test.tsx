@@ -54,7 +54,9 @@ describe('a long table', () => {
   })
   const scrollTo = (root: HTMLElement, y: number) => {
     scrolled = y
-    fireEvent.scroll(root.querySelector('.mr-tw')!)
+    const box = root.querySelector('.mr-tw')!
+    box.scrollTop = y
+    fireEvent.scroll(box)
   }
 
   it('draws the rows near the screen and leaves the room of the rest', () => {
@@ -81,6 +83,109 @@ describe('a long table', () => {
     expect(drawn(container)).toContain(498)
     scrollTo(container, 0)
     expect(drawn(container)).toContain(5)
+  })
+
+  it('draws furthest ahead of the way it is scrolled', () => {
+    const { container } = render(table())
+    // Rows drawn below and above the row at the top of the screen, the lone first and last ones aside.
+    const around = (y: number) => {
+      scrollTo(container, y)
+      let at = 0
+      for (let top = heightOf(0); top <= y; top += heightOf(at)) at++
+      const rows = drawn(container).filter(i => i > 0 && i < 499)
+      return { below: rows.filter(i => i > at).length, above: rows.filter(i => i < at).length }
+    }
+    around(6000)
+    const down = around(9000)
+    expect(down.below).toBeGreaterThan(down.above * 2)
+    const up = around(7000)
+    expect(up.above).toBeGreaterThan(up.below * 1.5)
+  })
+
+  it('rules the space left like rows', () => {
+    const { container } = render(table())
+    const space = container.querySelector<HTMLElement>('tr[data-gap] > td[style*="height"]')!
+    expect(space.getAttribute('style')).toMatch(/repeating-linear-gradient\(.*var\(--mr-divider\)/)
+  })
+
+  it.each([
+    ['Ctrl+F', { key: 'f', code: 'KeyF', ctrlKey: true }],
+    ['Cmd+F', { key: 'f', code: 'KeyF', metaKey: true }],
+    ['Ctrl+F on a Hebrew layout', { key: 'כ', code: 'KeyF', ctrlKey: true }],
+    ['F3', { key: 'F3', code: 'F3' }],
+  ])('draws every row at once for the browser find: %s', (_, keys) => {
+    const { container } = render(table())
+    // Not stopped: the browser still opens its find.
+    expect(fireEvent.keyDown(document.body, keys)).toBe(true)
+    expect(screen.getAllByRole('rowheader')).toHaveLength(500)
+    expect(container.querySelector('[data-gap]')).toBeNull()
+  })
+
+  it('leaves the rows out for other keys', () => {
+    const { container } = render(table())
+    fireEvent.keyDown(document.body, { key: 'f', code: 'KeyF' })
+    fireEvent.keyDown(document.body, { key: 'g', code: 'KeyG', ctrlKey: true })
+    fireEvent.keyDown(document.body, { key: 'f', code: 'KeyF', ctrlKey: true, altKey: true })
+    expect(drawn(container).length).toBeLessThan(100)
+  })
+
+  it('keeps every row after find until the list changes', () => {
+    const { container, rerender } = render(table())
+    fireEvent.keyDown(document.body, { key: 'f', code: 'KeyF', ctrlKey: true })
+    scrollTo(container, 12000)
+    // New data for the same list.
+    rerender(table(ROWS.map(r => ({ ...r }))))
+    expect(screen.getAllByRole('rowheader')).toHaveLength(500)
+    // Sorted, then back.
+    rerender(table([...ROWS].reverse()))
+    expect(drawn(container).length).toBeLessThan(100)
+    rerender(table())
+    expect(drawn(container).length).toBeLessThan(100)
+  })
+
+  describe('in a browser without scroll anchoring', () => {
+    /** Where the rows really are, under the rows and gaps before them. */
+    const lay = () => {
+      vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+        const height = (tr: Element) => {
+          const row = (tr as HTMLElement).dataset.row
+          if (row !== undefined) return heightOf(Number(row))
+          const th = tr.querySelector('th')
+          return th ? heightOf(Number(th.textContent!.slice(1))) : parseFloat(tr.querySelector('td')!.style.height)
+        }
+        const at = document.querySelector('.mr-tw')!.scrollTop
+        let top = this.tagName === 'TBODY' ? -at : 0
+        if (this.tagName === 'TR') {
+          top = -at
+          for (let tr = this.previousElementSibling; tr; tr = tr.previousElementSibling) top += height(tr)
+        }
+        return { top, height: this.tagName === 'TR' ? height(this) : 50 } as DOMRect
+      })
+    }
+    /** Jumps, scrolls up a screen and more, and returns how far a row on screen moved besides the scroll. */
+    const drift = (anchoring: boolean) => {
+      vi.stubGlobal('CSS', { supports: () => anchoring })
+      lay()
+      const { container } = render(table())
+      const box = container.querySelector<HTMLElement>('.mr-tw')!
+      let worst = 0
+      scrollTo(container, 12000)
+      for (let i = 0; i < 20; i++) {
+        const tr = [...box.querySelectorAll<HTMLElement>('tbody tr[data-row]')].find(tr => tr.getBoundingClientRect().top >= 0)!
+        const was = tr.getBoundingClientRect().top
+        scrollTo(container, box.scrollTop - 200)
+        worst = Math.max(worst, Math.abs(tr.getBoundingClientRect().top - was - 200))
+      }
+      return worst
+    }
+
+    it('scrolls by what the rows above grew, so the ones on screen stay put', () => {
+      expect(drift(false)).toBeLessThan(1)
+    })
+
+    it('leaves it to a browser that does this itself', () => {
+      expect(drift(true)).toBeGreaterThan(1)
+    })
   })
 
   it('keeps the widest row in the table, unseen and unread', () => {
