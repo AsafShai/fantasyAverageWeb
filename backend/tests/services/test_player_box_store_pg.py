@@ -27,12 +27,14 @@ from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
+from polars.testing import assert_frame_equal
 
 from app.config import settings
 from app.services import player_box_store, with_without_service
-from app.services.db_service import DBService
+from app.services.db_service import DBService, SEASON_BOX_PLAYER_COLS, SEASON_BOX_TEAM_COLS
 from app.services.roster_stints.service import RosterStintsService
 from app.utils import data_generation
+from app.utils.frames import records_frame
 
 DSN = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DSN, reason="TEST_DATABASE_URL not set (needs a scratch Postgres)")
@@ -295,6 +297,34 @@ async def test_store_matches_sql_then_stays_matched_through_writes(pg_db):
     assert loads == [night]
     store = await player_box_store.get_store(season, db)
     assert store.players.height == full_load_rows + len(more_players) + 1
+
+
+@pytest.mark.asyncio
+async def test_reals_on_the_wire_build_the_same_store(pg_db):
+    """The loader casts the stats to real; the store must hold exactly what the
+    uncast doubles give, with the same columns, dtypes and order."""
+    db = pg_db
+    season = player_box_store.current_season()
+    players, teams = _season(random.Random(11), season, 12)
+    assert await db.insert_fs_rows(players, teams)
+    pool = await db._get_pool()
+    for since in (None, SEASON_START + timedelta(days=5)):
+        where = "season = $1" + (" AND game_date >= $2" if since else "")
+        args = (season, since) if since else (season,)
+        async with pool.acquire() as conn:
+            plain = [
+                records_frame(await conn.fetch(f"SELECT {', '.join(cols)} FROM {table} WHERE {where}", *args))
+                for cols, table in ((SEASON_BOX_PLAYER_COLS, "fs_player_games"),
+                                    (SEASON_BOX_TEAM_COLS, "fs_team_games"))
+            ]
+        cast = await db.load_season_box_rows(season, since)
+        assert [f.columns for f in cast] == [f.columns for f in plain]
+        want = player_box_store.SeasonBoxStore(season, *plain, generation=0)
+        got = player_box_store.SeasonBoxStore(season, *cast, generation=0)
+        assert got.players.height > 0 and got.teams.height > 0
+        assert_frame_equal(got.players, want.players, check_exact=True)
+        assert_frame_equal(got.teams.sort(["team_id", "game_id"]), want.teams.sort(["team_id", "game_id"]),
+                           check_exact=True)
 
 
 @pytest.mark.asyncio
