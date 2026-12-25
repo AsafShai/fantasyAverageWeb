@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
+import pytest_asyncio
 
 from app.config import settings
 from app.services import surprise_service
@@ -326,6 +327,86 @@ async def test_rescore_without_rosters_keeps_the_stored_rows(monkeypatch, histor
 
     monkeypatch.setattr(svc._db, "insert_model_surprise_rows", _no_write)
     assert await svc.compute_and_store(NIGHT, require_roster=True) == "roster_unavailable"
+
+
+class _NightDB:
+    """The night's tables: reads narrowed to ``players`` and a write that
+    replaces the night, or only ``players``' rows of it, as the SQL does."""
+
+    def __init__(self, history, evals):
+        self.history, self.evals = _pl(history), evals.to_dict("records")
+        self.stored: dict[int, tuple] = {}
+
+    async def get_fs_player_rows_through(self, game_date, players=None):
+        played = self.history.filter(pl.col("MIN") > 0)
+        ids = played.filter(pl.col("GAME_DATE") == game_date)["PLAYER_ID"].to_list()
+        ids = [p for p in ids if players is None or p in players]
+        rows = played.filter(pl.col("PLAYER_ID").is_in(ids))
+        return pl.DataFrame() if rows.is_empty() else rows
+
+    async def get_fs_night_rows(self, game_date):
+        return self.history.filter((pl.col("GAME_DATE") == game_date) & (pl.col("MIN") > 0))
+
+    async def get_model_eval_for_date(self, game_date):
+        return self.evals
+
+    async def insert_model_surprise_rows(self, rows, night=None, players=None):
+        self.stored = {p: r for p, r in self.stored.items() if players is not None and p not in players}
+        self.stored.update({r[1]: r for r in rows})
+        return True
+
+    def set_night(self, pid, **stats):
+        hit = (pl.col("PLAYER_ID") == pid) & (pl.col("GAME_DATE") == NIGHT)
+        self.history = self.history.with_columns([
+            pl.when(hit).then(pl.lit(float(v))).otherwise(pl.col(c)).alias(c) for c, v in stats.items()])
+
+
+@pytest_asyncio.fixture
+async def scored_night(monkeypatch, history):
+    monkeypatch.setattr(surprise_service, "fantasy_roster_for", _async_return({2: {"team_id": 7, "slot": "BE"}}))
+    db = _NightDB(history, _evals({1: 14.0, 2: 15.0}))
+    svc = SurpriseService(db=db)
+    assert await svc.compute_and_store(NIGHT) == "processed"
+    assert sorted(db.stored) == [1, 2, 3, 4]
+    return svc, db
+
+
+@pytest.mark.asyncio
+async def test_rescoring_some_players_equals_rescoring_the_night(scored_night):
+    svc, db = scored_night
+    before = dict(db.stored)
+    db.set_night(1, REB=2)
+    db.set_night(3, STL=4)
+    assert await svc.compute_and_store(NIGHT, require_roster=True, players=[1, 3]) == "processed"
+    subset = dict(db.stored)
+    assert subset[1] != before[1] and subset[3] != before[3]
+    assert subset[2] is before[2] and subset[4] is before[4]        # not even rewritten
+    assert await svc.compute_and_store(NIGHT, require_roster=True) == "processed"
+    assert subset == db.stored
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("minutes", [0, 1])
+@pytest.mark.parametrize("players", [[2], [1, 2]])
+async def test_a_line_that_drops_out_loses_only_its_own_row(scored_night, monkeypatch, minutes, players):
+    """0 minutes (not read at all) or below the floor: a row left behind would
+    be flagged stale again every morning."""
+    svc, db = scored_night
+    monkeypatch.setattr(settings, "surprise_min_minutes", 5.0)
+    db.set_night(2, MIN=minutes)
+    assert await svc.compute_and_store(NIGHT, require_roster=True, players=players) == "processed"
+    assert sorted(db.stored) == [1, 3, 4]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reader, failed", [
+    ("get_fs_player_rows_through", None), ("get_fs_night_rows", pl.DataFrame())])
+async def test_a_read_error_writes_and_deletes_nothing(scored_night, monkeypatch, reader, failed):
+    svc, db = scored_night
+    before = dict(db.stored)
+    monkeypatch.setattr(db, reader, _async_return(failed))
+    assert await svc.compute_and_store(NIGHT, require_roster=True, players=[1, 2]) == "read_failed"
+    assert db.stored == before
 
 
 def _counting(value):

@@ -1071,6 +1071,34 @@ async def test_surprise_write_replaces_the_night(db_service, monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("rows", [[("0021409900", 7, date(2026, 1, 15)) + (None,) * 24], []])
+async def test_surprise_write_for_some_players_deletes_only_theirs(db_service, monkeypatch, rows):
+    """A subset is not the whole night: without the player limit every other
+    player's stored row of that night would be deleted."""
+    conn = FakeConn()
+    conn.execute = AsyncMock(return_value="DELETE 1")
+    monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=FakePool(conn)))
+    night = date(2026, 1, 15)
+
+    assert await db_service.insert_model_surprise_rows(rows, night=night, players=[7, 8])
+    sql, *args = conn.execute.await_args.args
+    assert "s.game_date = $1 AND s.player_id = ANY($4::bigint[])" in " ".join(sql.split())
+    assert args == [night, [r[0] for r in rows], [r[1] for r in rows], [7, 8]]
+
+
+@pytest.mark.asyncio
+async def test_surprise_history_read_error_is_not_an_empty_night(db_service, monkeypatch):
+    monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=None))
+    assert await db_service.get_fs_player_rows_through(date(2026, 1, 15)) is None
+
+    class _Broken:
+        def acquire(self):
+            raise OSError("connection lost")
+    monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=_Broken()))
+    assert await db_service.get_fs_player_rows_through(date(2026, 1, 15), [7]) is None
+
+
+@pytest.mark.asyncio
 async def test_surprise_write_without_night_only_upserts(db_service, monkeypatch):
     conn = FakeConn()
     conn.execute = AsyncMock()
