@@ -43,17 +43,58 @@ def _rows(df: Optional[pl.DataFrame]):
     return [] if df is None else df.iter_rows(named=True)
 
 
-def _groups(df: pl.DataFrame, key: str):
-    """``df.groupby(key)`` iteration: (key, sub-frame) by ascending key, each
-    sub-frame in the frame's row order."""
-    parts = df.partition_by(key, maintain_order=True, as_dict=True)
-    for k in sorted(parts):
-        yield (k[0] if isinstance(k, tuple) else k), parts[k]
-
-
 def _usg_values(df: pl.DataFrame) -> np.ndarray:
-    """df.apply(_usg_per_game, axis=1)."""
-    return np.array([_usg_per_game(r) for r in df.iter_rows(named=True)], dtype=np.float64)
+    """USG% of every row (one player-game), 0 where he had no minutes or his
+    team no possessions. Whole columns at once: a season is thousands of rows,
+    and this runs on the event loop."""
+    if df.is_empty():
+        return np.empty(0, dtype=np.float64)
+    p_min, p_fga, p_fta, p_tov, t_fga, t_fta, t_tov, t_min = (
+        pdcompat.as_float(df[col])
+        for col in ('p_min', 'p_fga', 'p_fta', 'p_tov', 't_fga', 't_fta', 't_tov', 't_min')
+    )
+    denom = p_min * (t_fga + 0.44 * t_fta + t_tov)
+    numerator = 100 * (p_fga + 0.44 * p_fta + p_tov) * (t_min / 5)
+    return np.divide(numerator, denom, out=np.zeros_like(denom), where=denom != 0)
+
+
+def _player_windows(games_df: pl.DataFrame, read_columns, window_start, min_season_gp: int):
+    """Per player with enough games, by ascending player_id: (player_id,
+    player_name, season_gp, window_gp, season means, window means), the means
+    being of each column ``read_columns()`` returns (one value per row of
+    ``games_df``; only read when some player has the games).
+
+    One sort and array slices rather than a sub-frame per player. Each player's
+    values are still added as one run in the frame's row order, so the means
+    are bit-identical to pdcompat.nanmean over his rows alone."""
+    ids = games_df['player_id'].to_numpy()
+    order = np.argsort(ids, kind='stable')
+    ids = ids[order]
+    in_window = (games_df['game_date'] >= window_start).to_numpy()[order]
+    players, starts, season_gps = np.unique(ids, return_index=True, return_counts=True)
+    window_ids = ids[in_window]
+    window_starts = np.searchsorted(window_ids, players, side='left')
+    window_gps = np.searchsorted(window_ids, players, side='right') - window_starts
+    eligible = np.flatnonzero((season_gps >= min_season_gp) & (window_gps >= MIN_WINDOW_GP))
+    if not eligible.size:
+        return
+
+    names = games_df['player_name'].to_list()
+    # Contiguous along each column, which is what keeps NumPy's order of addition.
+    season = np.ascontiguousarray(np.stack(read_columns())[:, order])
+    window = np.ascontiguousarray(season[:, in_window])
+    for player_id, start, season_gp, window_start_row, window_gp in zip(*(
+        a[eligible].tolist() for a in (players, starts, season_gps, window_starts, window_gps)
+    )):
+        yield (
+            player_id,
+            str(names[order[start]]),
+            season_gp,
+            window_gp,
+            pdcompat.nanmean_rows(season[:, start:start + season_gp]),
+            pdcompat.nanmean_rows(window[:, window_start_row:window_start_row + window_gp]),
+        )
+
 
 DRIFT_THRESHOLD = 0.35  # makes/g-equivalent, provisional — see trends_page_plan.md
 DEFAULT_RECENCY_WINDOW_DAYS = 15
@@ -398,14 +439,6 @@ def classify_role_badge(delta_mpg: float, delta_usg: float) -> Optional[str]:
     return None
 
 
-def _usg_per_game(row) -> float:
-    denom = row['p_min'] * (row['t_fga'] + 0.44 * row['t_fta'] + row['t_tov'])
-    if denom == 0:
-        return 0.0
-    numerator = 100 * (row['p_fga'] + 0.44 * row['p_fta'] + row['p_tov']) * (row['t_min'] / 5)
-    return numerator / denom
-
-
 def compute_usage_role(
     games_df: pl.DataFrame,
     games_last_15d: dict[int, int],
@@ -426,31 +459,20 @@ def compute_usage_role(
     }
 
     items: list[UsageRoleItem] = []
-    for player_id, group in _groups(games_df, 'player_id'):
-        season_gp = len(group)
-        if season_gp < min_season_gp:
-            continue
 
-        window_group = group.filter(pl.col('game_date') >= window_start)
-        window_gp = len(window_group)
-        if window_gp < MIN_WINDOW_GP:
-            continue
+    def columns():
+        return [_usg_values(games_df), pdcompat.as_float(games_df['p_min'])]
 
-        player_name = str(group['player_name'][0])
+    for player_id, player_name, season_gp, window_gp, season, window in _player_windows(
+        games_df, columns, window_start, min_season_gp
+    ):
         espn_row = espn_by_name.get(resolve_join_key(player_name))
         if espn_row is None:
             logger.warning(f"No ESPN roster match for '{player_name}' - skipped from Usage & Role")
             continue
 
-        usg_series = _usg_values(group)
-        min_series = group['p_min']
-        window_usg_series = _usg_values(window_group)
-        window_min_series = window_group['p_min']
-
-        season_usg = float(pdcompat.nanmean(usg_series))
-        l5_usg = float(pdcompat.nanmean(window_usg_series))
-        season_mpg = float(pdcompat.nanmean(min_series))
-        l5_mpg = float(pdcompat.nanmean(window_min_series))
+        season_usg, season_mpg = season
+        l5_usg, l5_mpg = window
         delta_usg = l5_usg - season_usg
         delta_mpg = l5_mpg - season_mpg
 
@@ -502,22 +524,17 @@ CATEGORY_MIN_DELTA = {
 }
 
 
-def _category_stat(cat: str, values: np.ndarray, window_mask: np.ndarray) -> CategoryStatItem:
+def _category_stat(cat: str, season_avg: float, window_avg: float) -> CategoryStatItem:
     """Window per-game mean vs season per-game mean (window included), like
     Minutes Movers. Flagged when the change, up or down, reaches the
     category's minimum."""
-    n_window = int(window_mask.sum())
-    window_values = values[window_mask]
-    season_avg = float(pdcompat.nanmean(values))
-    window_avg = float(pdcompat.nanmean(window_values)) if n_window else 0.0
     delta = window_avg - season_avg
-    flagged = n_window > 0 and abs(delta) >= CATEGORY_MIN_DELTA[cat]
     return CategoryStatItem(
         cat=cat,
         season_avg=season_avg,
         window_avg=window_avg,
         delta=delta,
-        flagged=flagged,
+        flagged=abs(delta) >= CATEGORY_MIN_DELTA[cat],
     )
 
 
@@ -541,24 +558,22 @@ def compute_category_movers(
     }
 
     items: list[CategoryMoverItem] = []
-    for player_id, group in _groups(games_df, 'player_id'):
-        season_gp = len(group)
-        if season_gp < min_season_gp:
-            continue
-        window_mask = (group['game_date'] >= window_start).to_numpy()
-        window_gp = int(window_mask.sum())
-        if window_gp < MIN_WINDOW_GP:
-            continue
 
-        minutes = pdcompat.as_float(group['p_min'])
+    def columns():
+        return [pdcompat.as_float(games_df[col]) for col in (*_CATEGORY_COLUMNS.values(), 'p_min')]
+
+    for player_id, player_name, season_gp, window_gp, season, window in _player_windows(
+        games_df, columns, window_start, min_season_gp
+    ):
+        *season_avgs, season_mpg = season
+        *window_avgs, window_mpg = window
         stats = [
-            _category_stat(cat, pdcompat.as_float(group[col]), window_mask)
-            for cat, col in _CATEGORY_COLUMNS.items()
+            _category_stat(cat, season_avg, window_avg)
+            for cat, season_avg, window_avg in zip(_CATEGORY_COLUMNS, season_avgs, window_avgs)
         ]
         if not any(s.flagged for s in stats):
             continue
 
-        player_name = str(group['player_name'][0])
         espn_row = espn_by_name.get(resolve_join_key(player_name))
         if espn_row is None:
             logger.warning(f"No ESPN roster match for '{player_name}' - skipped from Category Movers")
@@ -575,8 +590,8 @@ def compute_category_movers(
             games_last_15d=games_last_15d.get(int(player_id), 0),
             season_gp=season_gp,
             window_gp=window_gp,
-            season_mpg=float(pdcompat.nanmean(minutes)),
-            window_mpg=float(pdcompat.nanmean(minutes[window_mask])),
+            season_mpg=season_mpg,
+            window_mpg=window_mpg,
             low_sample=window_gp < LOW_SAMPLE_GP,
             stats=stats,
         ))
@@ -677,7 +692,7 @@ def build_game_log(
     league_usg: Optional[float] = None,
 ) -> GameLogResponse:
     """Pure calc: per-game rows -> chart-ready game log. USG% per game uses the
-    same _usg_per_game as Usage & Role, so the chart's window mean equals the
+    same _usg_values as Usage & Role, so the chart's window mean equals the
     table's l5_usg by construction. No DB/network access."""
     usg_series = _usg_values(games_df)
     entries = [

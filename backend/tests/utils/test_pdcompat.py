@@ -28,6 +28,19 @@ def test_reductions_match_pandas_bitwise(seed):
 
 
 @pytest.mark.parametrize("seed", range(5))
+def test_nanmean_rows_is_nanmean_of_each_row_bitwise(seed):
+    rng = np.random.default_rng(seed)
+    for n in (1, 7, 8, 9, 82, 129, 1000):
+        table = rng.normal(0, 100, (4, n + 6)) * rng.random((4, n + 6))
+        table[rng.random(table.shape) < 0.2] = np.nan
+        table[3] = np.nan
+        block = table[:, 3:3 + n]  # a slice, as the callers pass
+        for got, row in zip(pdcompat.nanmean_rows(block), block):
+            want = pdcompat.nanmean(row.copy())
+            assert (np.isnan(want) and np.isnan(got)) or _bits(got) == _bits(want), n
+
+
+@pytest.mark.parametrize("seed", range(5))
 def test_argsort_matches_sort_values(seed):
     rng = np.random.default_rng(seed)
     for n in (5, 12, 16, 17, 40, 300, 2000):

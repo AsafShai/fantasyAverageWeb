@@ -222,7 +222,7 @@ async def _window_usg_lookup(
     if start is None or end is None:
         return {}, {}
     from app.services import player_box_store
-    from app.services.trend_service import _usg_per_game
+    from app.services.trend_service import _usg_values
 
     season = espn_season_string(settings.season_id)
     # From the in-memory box scores: a players-list rebuild (every ESPN refresh)
@@ -232,11 +232,11 @@ async def _window_usg_lookup(
         return {}, {}
     by_name: dict[str, list[float]] = {}
     by_id: dict[int, list[float]] = {}
-    for row in usage_df.iter_rows(named=True):
-        usg = _usg_per_game(row)
-        key = resolve_join_key(str(row['player_name']))
-        by_name.setdefault(key, []).append(usg)
-        pid = row.get('player_id')
+    names = usage_df['player_name'].to_list()
+    # A season repeats each name dozens of times; normalise it once.
+    keys = {name: resolve_join_key(str(name)) for name in set(names)}
+    for name, pid, usg in zip(names, usage_df['player_id'].to_list(), _usg_values(usage_df).tolist()):
+        by_name.setdefault(keys[name], []).append(usg)
         if pid is not None:
             by_id.setdefault(int(pid), []).append(usg)
 
