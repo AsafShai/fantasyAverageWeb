@@ -1,6 +1,7 @@
 import functools
 import json
 import logging
+import struct
 import time
 from datetime import date, timedelta
 from typing import Any, Iterable, Optional
@@ -144,6 +145,55 @@ async def _upsert_vectors(conn, player_rows: list[tuple], team_allowed_rows: lis
                 """,
                 rows,
             )
+
+
+# A player's vector is ~240 numbers whose JSON key names are the same on every
+# row and more than half of its JSON. So the values travel as packed
+# float8 bytes, and each distinct key list once, on its first player's row (in
+# one statement, so keys and values are always from the same snapshot).
+_PLAYER_VECTORS_SQL = """
+    WITH v AS MATERIALIZED (
+        SELECT p.player_id, p.player_name, p.team_id, p.position,
+               p.last_game_date, p.games_count, f.ks, f.vals
+        FROM fs_player_vectors p
+        CROSS JOIN LATERAL (
+            SELECT array_agg(e.key ORDER BY e.ord) AS ks,
+                   string_agg(float8send(COALESCE((e.value #>> '{}')::float8, 'NaN'::float8)),
+                              ''::bytea ORDER BY e.ord) AS vals
+            FROM jsonb_each(p.features) WITH ORDINALITY AS e(key, value, ord)
+        ) f
+        WHERE $1::bigint[] IS NULL OR p.player_id = ANY($1::bigint[])
+    )
+    SELECT player_id, player_name, team_id, position, last_game_date, games_count, vals,
+           dense_rank() OVER (ORDER BY ks) AS keyset,
+           CASE WHEN row_number() OVER (PARTITION BY ks ORDER BY player_id) = 1 THEN ks END AS keys
+    FROM v
+    ORDER BY player_id
+"""
+
+
+def _decode_player_vectors(rows: Iterable[Any]) -> list[dict]:
+    """_PLAYER_VECTORS_SQL rows -> one dict per player with ``features`` as
+    {name: float or None}. Raises if a row's values don't fit its key list."""
+    rows = list(rows)
+    keysets = {r["keyset"]: r["keys"] for r in rows if r["keys"] is not None}
+    out = []
+    for r in rows:
+        # features = {} aggregates to NULL keys and NULL values.
+        keys, vals = keysets.get(r["keyset"]) or [], r["vals"] or b""
+        if len(vals) != 8 * len(keys):
+            raise ValueError(
+                f"player {r['player_id']}: {len(vals)} bytes of feature values for {len(keys)} names"
+            )
+        out.append({
+            "player_id": r["player_id"], "player_name": r["player_name"],
+            "team_id": r["team_id"], "position": r["position"],
+            "last_game_date": r["last_game_date"], "games_count": r["games_count"],
+            # NaN is how the query sends JSON null.
+            "features": {k: None if v != v else v
+                         for k, v in zip(keys, struct.unpack(f">{len(keys)}d", vals))},
+        })
+    return out
 
 
 async def _init_connection(conn: asyncpg.Connection) -> None:
@@ -2131,16 +2181,13 @@ class DBService:
             return [], [], []
         try:
             async with pool.acquire() as conn:
-                if player_ids is None:
-                    pv = await conn.fetch("SELECT * FROM fs_player_vectors")
-                else:
-                    pv = await conn.fetch(
-                        "SELECT * FROM fs_player_vectors WHERE player_id = ANY($1::bigint[])",
-                        [int(p) for p in player_ids],
-                    )
+                pv = await conn.fetch(
+                    _PLAYER_VECTORS_SQL,
+                    None if player_ids is None else [int(p) for p in player_ids],
+                )
                 tav = await conn.fetch("SELECT * FROM fs_team_allowed_vectors")
                 tov = await conn.fetch("SELECT * FROM fs_team_own_vectors")
-                return [dict(r) for r in pv], [dict(r) for r in tav], [dict(r) for r in tov]
+                return _decode_player_vectors(pv), [dict(r) for r in tav], [dict(r) for r in tov]
         except Exception as e:
             logger.error(f"Failed to load feature vectors: {type(e).__name__}: {e}")
             return [], [], []
