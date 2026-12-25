@@ -66,6 +66,48 @@ const INJURIES = [
   { game: '', team: 'Boston Celtics', player: 'Jayson Tatum', status: 'Questionable', injury: 'Ankle', last_update: '2026-11-04T22:00:00Z' },
 ]
 
+test('Injuries: filters stay when the page switches between table and cards', async ({ page }) => {
+  await mockApi(page, {
+    '/nba-teams/': NBA_TEAMS,
+    '/injuries/notifications': [],
+    '/injuries/status': null,
+    '/injuries': INJURIES,
+    '/injuries/badges': { date: '2026-11-05', badges: [] },
+  })
+  const wide = { width: 1280, height: 800 }
+  const narrow = { width: 390, height: 800 }
+  const search = page.getByPlaceholder(/search player/i)
+  const cards = page.locator('.mr-nba-inj')
+  const tatumRow = page.getByRole('row').filter({ hasText: 'Jayson Tatum' })
+  const ajayi = page.getByText('Michael Ajayi').filter({ visible: true })
+
+  await page.setViewportSize(wide)
+  await page.goto('/injuries?ff=mobile')
+  await expect(ajayi).toBeVisible()
+  await search.fill('a')
+  await page.getByRole('button', { name: 'All Teams' }).click()
+  await page.getByRole('checkbox', { name: 'Boston Celtics' }).check()
+  await page.keyboard.press('Escape')
+  await expect(ajayi).toHaveCount(0)
+
+  await page.setViewportSize(narrow)
+  await expect(cards).toHaveCount(1)
+  await expect(cards).toContainText('Jayson Tatum')
+  await expect(search).toHaveValue('a')
+
+  await page.setViewportSize(wide)
+  await expect(tatumRow).toBeVisible()
+  await expect(ajayi).toHaveCount(0)
+  await expect(search).toHaveValue('a')
+
+  // Leaving the page still starts it over.
+  await page.getByRole('link', { name: 'Fantasy League' }).first().click()
+  await expect(search).toHaveCount(0)
+  await page.goBack()
+  await expect(ajayi).toBeVisible()
+  await expect(search).toHaveValue('')
+})
+
 test('Injuries: report and ESPN player photos, with initials when a player cannot be matched', async ({ page }) => {
   const phone = isMobile(page)
   await mockApi(page, {
