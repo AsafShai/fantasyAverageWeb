@@ -63,6 +63,7 @@ def _standings_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
 
 
 def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
+    from app.minigames import leaderboard
     from app.models import StatTimePeriod
     from app.services import box_score_value_service, player_box_store
     from app.services.db_service import get_db_service
@@ -104,6 +105,8 @@ def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
         ("trends game logs", get_shared_trend_service().prewarm_game_log_inputs),
         ("today nightly run", TodayService()._latest_nightly_run),
         ("recap night", TodayService()._recap_night_run),
+        # Read again even when cached: a score deleted by hand is not seen otherwise.
+        ("minigame leaderboards", leaderboard.refresh_cache),
         *_standings_steps(),
     ]
 
@@ -111,8 +114,8 @@ def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
 async def after_nightly() -> list[str]:
     """After the nightly's run (and its correction sweep): box scores, Boom or
     Bust and the ledger may have been written, and the nightly cleared the
-    Today reads. Reads only what is not cached already, so a run that wrote
-    nothing reads (almost) nothing."""
+    Today reads. Apart from the minigame leaderboards it reads only what is
+    not cached already, so a run that wrote nothing reads (almost) nothing."""
     return await _run("the nightly", _nightly_steps())
 
 

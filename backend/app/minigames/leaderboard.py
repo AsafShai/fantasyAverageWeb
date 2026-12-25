@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import re
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -12,6 +13,7 @@ from typing import Any, Optional
 from app.exceptions import DataSourceError
 from app.minigames import GAME_SLUGS, HINTS_GAMES
 from app.services.db_service import DBService
+from app.utils import data_generation
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,21 @@ class LeaderboardEntry:
 _mem_lock = threading.Lock()
 _mem_rows: list[LeaderboardEntry] = []
 _mem_next_id = 1
+
+# Each game's top as last read from the database, kept until a submit to that
+# game: game -> (generation, time.monotonic() stored, rows). Without it a page
+# view after five idle minutes wakes the scale-to-zero database for five rows.
+# At most one entry per game. A row deleted by hand is not seen by the
+# generation: refresh_cache (every nightly) and data_generation.MAX_AGE_S cover it.
+_top_cache: dict[str, tuple[tuple[int, ...], float, list[LeaderboardEntry]]] = {}
+
+
+def clear_cache() -> None:
+    _top_cache.clear()
+
+
+def _family(game_slug: str) -> str:
+    return f"leaderboard:{game_slug}"
 
 
 def normalize_display_name(raw: str) -> str:
@@ -125,15 +142,32 @@ async def _select_top(conn, game_slug: str) -> list[LeaderboardEntry]:
 
 
 async def _fetch_top(game_slug: str) -> list[LeaderboardEntry]:
+    family = _family(game_slug)
+    hit = _top_cache.get(game_slug)
+    if hit is not None and data_generation.is_fresh(hit[0], (family,), hit[1]):
+        return hit[2]
+    # Taken before the read: a submit that overlaps it makes it stale.
+    generation = data_generation.current(family)
     pool = await _db_pool()
     if pool is None:
         return _fetch_from_mem(game_slug)[:TOP_N]
     try:
         async with pool.acquire() as conn:
-            return await _select_top(conn, game_slug)
+            rows = await _select_top(conn, game_slug)
     except Exception as e:
         logger.error("Failed to fetch leaderboard for %s: %s: %s", game_slug, type(e).__name__, e)
         raise DataSourceError(UNAVAILABLE) from e
+    if generation == data_generation.current(family):
+        _top_cache[game_slug] = (generation, time.monotonic(), rows)
+    return rows
+
+
+async def refresh_cache() -> None:
+    """Read every game's top again whatever is cached, so a row deleted by hand
+    is gone from the site by the morning after."""
+    data_generation.bump(*map(_family, GAME_SLUGS))
+    for game_slug in GAME_SLUGS:
+        await _fetch_top(game_slug)
 
 
 def _fetch_from_mem(game_slug: str) -> list[LeaderboardEntry]:
@@ -202,7 +236,11 @@ async def _submit_to_db(
 ) -> Optional[list[LeaderboardEntry]]:
     """Save the score and return the new top, or None when it doesn't qualify.
     Rows that drop out of the top are kept, so deleting a made-up score brings
-    the real one below it back."""
+    the real one below it back: after the next nightly at the latest (see
+    _top_cache), or at once with a restart.
+
+    The check reads the database, never the cache, and the rows returned are not
+    cached: an overlapping submit may have saved a score they don't have."""
     try:
         async with pool.acquire() as conn, conn.transaction():
             if not qualifies(game_slug, best_streak, hints_used, await _select_top(conn, game_slug)):
@@ -221,6 +259,10 @@ async def _submit_to_db(
     except Exception as e:
         logger.error("Failed to save a %s score: %s: %s", game_slug, type(e).__name__, e)
         raise DataSourceError(UNAVAILABLE) from e
+    finally:
+        # Also when refused, failed or cancelled: the score may have been saved
+        # all the same, and a refusal can mean the cached top is out of date.
+        data_generation.bump(_family(game_slug))
 
 
 def _insert_and_trim_mem(
