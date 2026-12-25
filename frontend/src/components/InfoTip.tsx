@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { announce, useClickAway } from '../ui'
 
@@ -7,6 +7,9 @@ interface InfoTipProps {
   body: string
   formula?: string
   className?: string
+  /** What the button shows in place of the ⓘ, and says in place of "Explain: title". */
+  children?: ReactNode
+  label?: string
 }
 
 const POPOVER_WIDTH = 200
@@ -17,7 +20,7 @@ function isNarrow() {
   return window.innerWidth < NARROW_BREAKPOINT
 }
 
-export default function InfoTip({ title, body, formula, className = '' }: InfoTipProps) {
+export default function InfoTip({ title, body, formula, className = '', children, label = `Explain: ${title}` }: InfoTipProps) {
   const [open, setOpen] = useState(false)
   const [pinned, setPinned] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0 })
@@ -61,10 +64,12 @@ export default function InfoTip({ title, body, formula, className = '' }: InfoTi
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation()
-    setOpen(!open)
-    setPinned(!open)
+    // The mouse opened it on its way here (a tap on a tablet does too): the click keeps it.
+    const show = !open || !pinned
+    setOpen(show)
+    setPinned(show)
     // The note is drawn at the end of the page, far from the button that explains it.
-    if (!open) announce([title, body, formula].filter(Boolean).join('. '))
+    if (show) announce([title, body, formula].filter(Boolean).join('. '))
   }
 
   const handleMouseEnter = () => {
@@ -89,7 +94,7 @@ export default function InfoTip({ title, body, formula, className = '' }: InfoTi
       <span
         role="button"
         tabIndex={0}
-        aria-label={`Explain: ${title}`}
+        aria-label={label}
         aria-expanded={open}
         aria-describedby={open ? tipId : undefined}
         onClick={handleClick}
@@ -98,13 +103,15 @@ export default function InfoTip({ title, body, formula, className = '' }: InfoTi
           e.preventDefault()
           handleClick(e as unknown as React.MouseEvent)
         }}
-        className="relative inline-flex items-center justify-center cursor-pointer select-none text-faint hover:text-link before:content-[''] before:absolute before:-inset-3"
+        className={`relative inline-flex items-center justify-center cursor-pointer select-none before:content-[''] before:absolute before:-inset-3 ${children ? '' : 'text-faint hover:text-link'}`}
       >
-        <svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.3" />
-          <circle cx="8" cy="4.8" r="0.9" fill="currentColor" />
-          <path d="M8 7.2V11.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-        </svg>
+        {children ?? (
+          <svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.3" />
+            <circle cx="8" cy="4.8" r="0.9" fill="currentColor" />
+            <path d="M8 7.2V11.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+        )}
       </span>
       {open && createPortal(
         <>

@@ -1,3 +1,4 @@
+import type { PageWeights } from '../../hooks/useCategoryWeights'
 import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
 import type { CustomDateRange, Player, TimePeriod } from '../../types/api'
 import type { RankingCategory } from '../../utils/playerRankings'
@@ -19,7 +20,8 @@ export interface TradeMergeContext {
   customRange: CustomDateRange | null
   periodLabel: string
   weights: Record<RankingCategory, number>
-  setWeights: (weights: Record<RankingCategory, number>) => void
+  /** This page's own weights and its way back to the site's. */
+  pageWeights: PageWeights
   counts: Record<string, TeamCounts>
   setCounts: Dispatch<SetStateAction<Record<string, TeamCounts>>>
   lens: Lens

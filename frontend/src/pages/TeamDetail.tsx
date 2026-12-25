@@ -31,6 +31,7 @@ import '../mobile/team/team.css'
 
 import { CATEGORY_DISPLAY_NAMES, useTeamDetailPage } from '../hooks/useTeamDetailPage'
 import { TeamRosterTable } from '../components/team/TeamRosterTable'
+import { WeightedMark } from '../components/WeightedMark'
 
 const TeamDetail = () => {
   const mobileRedesign = useMobileRedesign()
@@ -203,7 +204,10 @@ const TeamDetail = () => {
       <div>
         <div className="mr-tm-roster-bar">
           <div>
-            <h2>Roster</h2>
+            <div className="flex items-center gap-2">
+              <h2>Roster</h2>
+              {t.showStats && <WeightedMark />}
+            </div>
             <p className="mr-meta">{t.rosterSubtitle}</p>
           </div>
           {!team.players && (

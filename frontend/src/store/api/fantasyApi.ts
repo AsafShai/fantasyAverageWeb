@@ -257,12 +257,13 @@ export const fantasyApi = createApi({
       query: () => '/league/draft-report',
       keepUnusedDataFor: 3600,
     }),
-    getLeagueActivity: builder.query<LeagueActivity, void>({
-      query: () => '/league/activity',
+    /** `weights` as weightsParam gives them; without them every category counts the same. */
+    getLeagueActivity: builder.query<LeagueActivity, string | void>({
+      query: (weights) => ({ url: '/league/activity', params: weights ? { weights } : undefined }),
       keepUnusedDataFor: 300,
     }),
-    getPlayerLeagueHistory: builder.query<PlayerLeagueHistory, string>({
-      query: (playerId) => `/league/players/${playerId}/history`,
+    getPlayerLeagueHistory: builder.query<PlayerLeagueHistory, { playerId: string; weights?: string }>({
+      query: ({ playerId, weights }) => ({ url: `/league/players/${playerId}/history`, params: weights ? { weights } : undefined }),
       keepUnusedDataFor: 300,
     }),
     getLatestMoves: builder.query<LatestMoves, number | void>({

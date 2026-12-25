@@ -21,7 +21,7 @@ interface MultiTeamShareCardProps extends ShareCardTheme {
   /** Rank and z on each player. The share checkbox picks weighted or even weights. */
   playerValue?: PlayerValueLookup
   myTeamId?: number | null
-  adjustedWeights?: boolean
+  /** Category weights behind the ranks and Z. Undefined: even. */
   weights?: Record<string, number>
 }
 
@@ -61,9 +61,9 @@ function PlayerChip({
 
 /** One stacked card per team: leaving versus receiving, same rows as a two-team share. */
 export function MultiTeamShareCard({
-  dark, title, subtitle, ledgers, teams, viewMode, tradeRanking, playerValue, myTeamId, adjustedWeights = false, weights,
+  dark, title, subtitle, ledgers, teams, viewMode, tradeRanking, playerValue, myTeamId, weights,
 }: MultiTeamShareCardProps) {
-  const adjusted = adjustedWeights ? changedWeights(weights) : []
+  const adjusted = changedWeights(weights)
   const hasValues = Boolean(playerValue)
   const rowsOfTeams = packTeamRows(ledgers)
   const across = Math.max(1, ...rowsOfTeams.map(row => row.length))
@@ -80,9 +80,9 @@ export function MultiTeamShareCard({
         <span>Bar = Z gap, toward the better side · within {EVEN_Z_GAP.toFixed(2)} = even</span>
         {hasValues && (
           <span>
-            {adjustedWeights
+            {adjusted.length > 0
               ? '#rank · Z with your category weights, per game'
-              : '#rank · Z among all players, per game'}
+              : '#rank · Z among all players, per game, equal category weights'}
           </span>
         )}
       </>}

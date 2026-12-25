@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import InfoTip from './InfoTip'
 import { CATEGORY_LABELS, type PlayerRankSummary, type RankingCategory } from '../utils/playerRankings'
 import { Card, Heading } from '../ui'
+import { WeightedMark } from './WeightedMark'
 
 // Bars saturate at ±Z_CAP so one outlier category doesn't flatten the rest.
 const Z_CAP = 2.5
@@ -69,11 +70,14 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
   return (
     <Card as="section" aria-labelledby="fantasy-value-heading" className="mb-6 p-4 sm:p-6">
       <div className={`flex flex-wrap items-center justify-between gap-2 ${open ? 'mb-4' : ''}`}>
-        <Heading id="fantasy-value-heading" className="sm:text-2xl">
-          <FoldTitle open={open} onToggle={toggle}>
-            Fantasy Value <span className="text-base font-normal text-muted">· {periodLabel}</span>
-          </FoldTitle>
-        </Heading>
+        <div className="flex items-center gap-2.5">
+          <Heading id="fantasy-value-heading" className="sm:text-2xl">
+            <FoldTitle open={open} onToggle={toggle}>
+              Fantasy Value <span className="text-base font-normal text-muted">· {periodLabel}</span>
+            </FoldTitle>
+          </Heading>
+          <WeightedMark />
+        </div>
         {open && <Link
           to="/player-rankings"
           className="text-sm text-link hover:underline"

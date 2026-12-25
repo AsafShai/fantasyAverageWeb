@@ -194,13 +194,13 @@ describe('TradeShareCard', () => {
     expect(screen.getByText('#12 · Z +1.23')).toBeInTheDocument();
     expect(screen.getByText('#140 · Z -0.50')).toBeInTheDocument();
     expect(screen.getByText('No Data Guy').closest('.tc-player-chip')).toHaveTextContent('No Data Guy');
-    expect(screen.getByText('#rank · Z among all players, per game')).toBeInTheDocument();
+    expect(screen.getByText('#rank · Z among all players, per game, equal category weights')).toBeInTheDocument();
     // Each side's average, as the page shows it: only the players with a value count.
     expect(screen.getByText('Avg Z +1.23')).toBeInTheDocument();
     expect(screen.getByText('Avg Z -0.50')).toBeInTheDocument();
   });
 
-  it('says the ranks follow the sliders when adjusted weights are on', () => {
+  it('says the ranks follow the weights it was made with', () => {
     render(
       <TradeShareCard
         dark={false}
@@ -213,7 +213,6 @@ describe('TradeShareCard', () => {
         rows={[{ category: 'PTS', values: [20, 25] }]}
         mode="averages"
         highlightSide={null}
-        adjustedWeights
         weights={{ 'FT%': 0, PTS: 1.5, REB: 1, AST: 1 }}
       />,
     );
@@ -242,7 +241,7 @@ describe('TradeShareCard', () => {
         highlightSide={null}
       />,
     );
-    expect(screen.queryByText('#rank · Z among all players, per game')).toBeNull();
+    expect(screen.queryByText('#rank · Z among all players, per game, equal category weights')).toBeNull();
   });
 });
 

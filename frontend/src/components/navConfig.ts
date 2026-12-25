@@ -33,6 +33,7 @@ const prefetchMap: Record<string, () => Promise<unknown>> = {
   '/analytics': () => import('../pages/Analytics'),
   '/scatter-map': () => import('../pages/ShootingMap'),
   '/players': () => import('../pages/Players'),
+  '/settings': () => import('../pages/Settings'),
   '/estimator': () => import('../pages/Estimator'),
   '/draft/rankings-adp': () => import('../pages/draft/AdpPage'),
   '/draft/board': () => import('../pages/draft/DraftBoardPage'),

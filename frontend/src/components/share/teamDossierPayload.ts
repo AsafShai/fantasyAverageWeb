@@ -1,3 +1,4 @@
+import { weightsParam, type CategoryWeights } from '../../utils/categoryWeights'
 import type { ActivityMove } from '../../types/activity'
 import type { DraftPick, Player, SlotUsage, TeamDetail, TeamTimeSeriesPoint } from '../../types/api'
 import { normalizePlayerName } from '../../utils/playerName'
@@ -118,6 +119,8 @@ export interface TeamDossier {
   heroOf: string
   heroPoints: string
   heroPointsOf: string
+  /** The category weights behind the roster's ranks and z. Undefined: even. */
+  weights?: CategoryWeights
   heroGp: string
   /** Trades this team was in. */
   trades: number
@@ -147,6 +150,8 @@ export interface BuildTeamDossierInput {
   totals?: TeamTimeSeriesPoint[] | null
   moves?: ActivityMove[] | null
   draftPicks?: DraftPick[] | null
+  /** The category weights behind the roster's ranks and z. Undefined: even. */
+  weights?: CategoryWeights
 }
 
 /** League place as a heatmap color. First is bold green, last is dark red. */
@@ -250,9 +255,10 @@ function rosterRows(
   players: Player[] | null,
   moves: ActivityMove[],
   picks: DraftPick[],
+  weights?: CategoryWeights,
 ): TeamRosterRow[] {
   const onTeam = (detail?.players ?? []).filter((player) => player.team_id === teamId && player.status === 'ONTEAM')
-  const ranks = players?.length ? buildPerGameValueRanksByPlayerId(players) : new Map<number, { rank: number; totalZ: number }>()
+  const ranks = players?.length ? buildPerGameValueRanksByPlayerId(players, undefined, undefined, weights) : new Map<number, { rank: number; totalZ: number }>()
   return onTeam
     .map((player) => {
       const summary = player.player_id != null ? ranks.get(player.player_id) : undefined
@@ -499,7 +505,8 @@ export function buildTeamDossier(input: BuildTeamDossierInput): TeamDossier {
     trades: activity.trades,
     adds: activity.adds,
     drops: activity.drops,
-    roster: rosterRows(input.teamId, season, input.players, input.moves ?? [], input.draftPicks ?? []),
+    roster: rosterRows(input.teamId, season, input.players, input.moves ?? [], input.draftPicks ?? [], input.weights),
+    weights: input.weights,
     slots: slotRows(season?.slot_usage),
     categories,
     current: categories.map((cat) => {
@@ -524,6 +531,7 @@ export function buildTeamDossier(input: BuildTeamDossierInput): TeamDossier {
 export function teamDossierContentKey(dossier: TeamDossier): string {
   return [
     dossier.name,
+    weightsParam(dossier.weights) ?? '',
     dossier.heroRank,
     dossier.heroPoints,
     dossier.roster.map((row) => `${row.playerId ?? ''}:${row.rank ?? ''}`).join(','),

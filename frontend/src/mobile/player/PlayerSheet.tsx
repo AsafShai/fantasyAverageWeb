@@ -1,3 +1,4 @@
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
 import { waiverClear } from '../../utils/waiverClear'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
@@ -15,6 +16,7 @@ import { NextGameLink } from '../../components/NextGameLink'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { usePlayerInjuryBadge } from '../../hooks/useInjuryBadges'
 import { injuryBadgeTitle } from '../../utils/injuryBadges'
+import { WeightedMark } from '../../components/WeightedMark'
 
 /*
  * Player sheet (step 3): a quick look at a player from any player name on a
@@ -177,13 +179,14 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
       ? player
       : periodList?.players.find((p) => p.player_id != null && String(p.player_id) === playerId && p.has_data !== false) ?? null
   // Rank for the selected period, computed exactly like the full profile's
-  // Fantasy Value card (per game, equal weights, league categories).
+  // Fantasy Value card (per game, the site's category weights, league categories).
   const rankList = period === 'season' ? all : periodList
   const categories = rankList?.categories?.length ? rankList.categories : all?.categories?.length ? all.categories : DEFAULT_CATEGORIES
+  const weights = useFollowedWeights()
   const rankSummary = useMemo(() => {
     if (!rankList) return null
-    return getPlayerRankSummary(rankList.players, Number(playerId), orderCategories(categories), new Set(rankList.reverse_categories ?? all?.reverse_categories ?? []))
-  }, [rankList, categories, all?.reverse_categories, playerId])
+    return getPlayerRankSummary(rankList.players, Number(playerId), orderCategories(categories), new Set(rankList.reverse_categories ?? all?.reverse_categories ?? []), weights)
+  }, [rankList, categories, all?.reverse_categories, playerId, weights])
   const heading = isCustom
     ? timePeriodLabel('custom', customRange).toUpperCase()
     : HEADINGS[period] ?? 'SEASON'
@@ -221,10 +224,13 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
           <div className="mr-ps-periods">
             <PeriodChips value={period} onChange={setPeriod} customRange={customRange} onCustomRangeChange={setCustomRange} />
           </div>
-          <span className="mr-meta mr-ps-label">
-            {heading} · PER GAME
-            {periodPlayer && period !== 'season' ? ` · ${periodPlayer.stats.gp} GP` : ''}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="mr-meta mr-ps-label">
+              {heading} · PER GAME
+              {periodPlayer && period !== 'season' ? ` · ${periodPlayer.stats.gp} GP` : ''}
+            </span>
+            <WeightedMark />
+          </div>
           {periodPlayer ? (
             <>
               <PlayerSummary player={periodPlayer} rank={rankSummary} busy={periodFetching} />

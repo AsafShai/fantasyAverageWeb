@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import InfoTip from '../../components/InfoTip'
 import { CATEGORY_LABELS, type PlayerRankSummary, type RankingCategory } from '../../utils/playerRankings'
 import { PhoneCard } from '../../ui'
+import { WeightedMark } from '../../components/WeightedMark'
 
 // Bars saturate at ±Z_CAP so one outlier category doesn't flatten the rest (same as desktop).
 const Z_CAP = 2.5
@@ -88,6 +89,8 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
           ) : (
             <span className="mr-tile-v mr-pp-faint">—</span>
           )}
+          {/* Not after the card's title: that row has no room left on a phone. */}
+          <span className="flex"><WeightedMark /></span>
         </div>
       </div>
 

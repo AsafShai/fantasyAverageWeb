@@ -1,7 +1,9 @@
+import type { CategoryWeights } from '../../utils/categoryWeights'
 import type { Player } from '../../types/api'
 import {
   categoryZAgainstPool,
   computePlayerRankings,
+  effectiveRankingWeights,
   getRawValue,
   DEFAULT_CATEGORIES,
   PERCENTAGE_CATEGORIES,
@@ -11,7 +13,7 @@ import {
 export const playerKey = (player: Pick<Player, 'player_id' | 'player_name'>) =>
   player.player_id != null ? `id:${player.player_id}` : `name:${player.player_name}`
 
-/** A player scored the way Player Rankings scores by default (per game, equal weights). */
+/** A player scored the way Player Rankings scores by default (per game, the site's category weights). */
 export interface ScoredPlayer {
   key: string
   player: Player
@@ -26,9 +28,10 @@ export function scorePlayers(
   players: Player[],
   categories: RankingCategory[] = DEFAULT_CATEGORIES,
   reverseCategories: Set<RankingCategory> = new Set(),
+  savedWeights: CategoryWeights = {},
 ): ScoredPlayer[] {
   const pool = players.filter(p => p.has_data !== false && p.stats.gp > 0)
-  const weights = Object.fromEntries(categories.map(c => [c, 1]))
+  const weights = effectiveRankingWeights(categories, savedWeights)
   const ranked = computePlayerRankings(
     pool, { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights }, categories, reverseCategories,
   )
@@ -37,7 +40,7 @@ export function scorePlayers(
   // Past the top-300 cut: scored against the same pool, so the numbers compare.
   const rest = pool.filter(p => !inPool.has(playerKey(p))).map(player => {
     const zScores = categoryZAgainstPool(player, referencePool, 'per_game', categories, reverseCategories)
-    const totalZ = categories.reduce((sum, cat) => sum + zScores[cat], 0) / categories.length
+    const totalZ = categories.reduce((sum, cat) => sum + zScores[cat] * weights[cat], 0) / categories.length
     return { player, zScores, totalZ }
   })
   return [...ranked, ...rest]

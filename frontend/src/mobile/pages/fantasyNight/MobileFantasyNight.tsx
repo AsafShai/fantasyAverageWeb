@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import SlateDatePicker from '../../../components/boxScores/SlateDatePicker'
 import { teamFilterLabel, toggleHiddenTeam, type NightTeamRef } from '../../../components/fantasyNight/fantasyNight'
 import { BottomSheet, useSheetHistory, Checkbox } from '../../../ui'
+import { WeightedMark } from '../../../components/WeightedMark'
 import '../../nba/nba.css'
 
 interface MobileFantasyNightProps {
@@ -26,8 +27,6 @@ interface MobileFantasyNightProps {
   summary: ReactNode
   /** Count live games: only while a game is on. */
   liveBar: ReactNode
-  /** The category weights panel, or null on a night with nothing played. */
-  weights: ReactNode
   /** Added to the lede when the weights are not even. */
   ledeWeights: string
   body: ReactNode
@@ -87,13 +86,16 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
   const {
     date, dateLabel, min, max, prevDate, nextDate, showHome, homeLabel, onGoTo, onHome,
     byPlayers, viewSwitch, playersShownSwitch,
-    teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, weights, ledeWeights, body,
+    teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, ledeWeights, body,
   } = props
   return (
     <div className="mr-root mr-page" data-testid="mobile-fantasy-night">
       <div className="mr-nba-head">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="mr-page-title mr-gradient-text">Fantasy Night</h1>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h1 className="mr-page-title mr-gradient-text">Fantasy Night</h1>
+            <WeightedMark />
+          </div>
           {share}
         </div>
         <p className="mr-nba-lede">
@@ -114,7 +116,6 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
       </div>
 
       {!byPlayers && <TeamSheet options={teamOptions} hidden={hiddenTeams} onChange={onHiddenTeams} myTeamId={myTeamId} />}
-      {weights}
 
       {summary}
       {liveBar}

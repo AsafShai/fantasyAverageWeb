@@ -211,3 +211,44 @@ async def test_full_pool_gives_the_activity_feeds_z(fresh_cache):
     assert traded
     for stint in traded:
         assert got[stint.team_id] == stint.value.z
+
+
+@pytest.mark.asyncio
+async def test_weights_give_the_feed_and_the_player_page_the_same_z(fresh_cache):
+    weights = {'PTS': 0.0, 'REB': 2.0, 'NOT_IN_THE_LEAGUE': 2.0}
+    service, _, stats_calls = _fixture_service()
+    even_feed = await service.get_activity()
+    calls = len(stats_calls)
+    feed = await service.get_activity(weights)
+    history = await service.get_player_history(MOBLEY, weights)
+    even_history = await service.get_player_history(MOBLEY)
+    assert len(stats_calls) == calls  # valued from what was already loaded
+
+    def stints(activity):
+        return [p for t in activity.trades for side in t.sides for p in side.received if p.value is not None]
+
+    assert [p.value.cat_z for p in stints(feed)] == [p.value.cat_z for p in stints(even_feed)]
+    assert [p.value.z for p in stints(feed)] != [p.value.z for p in stints(even_feed)]
+    assert [m.id for m in feed.moves] == [m.id for m in even_feed.moves]
+    got = {s.team_id: s.z for s in history.stint_stats}
+    even = {s.team_id: s.z for s in even_history.stint_stats}
+    assert got != even
+    mobley = [p for p in stints(feed) if p.player_id == MOBLEY]
+    assert mobley and all(got[p.team_id] == p.value.z for p in mobley)
+
+
+@pytest.mark.asyncio
+async def test_a_weighted_feed_is_kept_until_the_feed_changes(fresh_cache):
+    service, _, _ = _fixture_service()
+    even = await service.get_activity()
+    first = await service.get_activity({'REB': 2.0})
+    with patch.object(las, 'build_league_activity', side_effect=AssertionError('built again')):
+        again = await service.get_activity({'REB': 2.0, 'AST': 1.0})
+        assert again == first and again.moves is first.moves
+        assert await service.get_activity({'REB': 1.0}) is even  # every category at 1: the feed itself
+        assert await service.get_activity({'NOT_IN_THE_LEAGUE': 2.0}) is even
+    las._cache.result_key = ('changed',)
+    assert (await service.get_activity({'REB': 2.0})).moves is not first.moves
+    for i in range(las.WEIGHTED_FEEDS + 3):
+        await service.get_activity({'REB': round(0.1 * i, 1)})
+    assert len(las._cache.weighted) == las.WEIGHTED_FEEDS

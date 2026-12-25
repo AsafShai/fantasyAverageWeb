@@ -116,6 +116,12 @@ describe('percentages and Z', () => {
     expect(row.withoutCategoryZ?.TO).toBeGreaterThan(0)
     expect(row.zWithout).toBeCloseTo(expected)
     expect(row.zDelta).toBeCloseTo((row.zWithout ?? 0) - (row.zWith ?? 0))
+
+    // Category weights scale each category in the total, as on Player Rankings.
+    const weighted = buildZContext(pool, categories, ['TO'], { PTS: 2, TO: 0 })
+    const [mine] = teammateRows(s, [1], splitGames(s, [s.players[0]], 'all'), ['PTS'], weighted)
+    expect(mine.withoutCategoryZ).toEqual(row.withoutCategoryZ)
+    expect(mine.zWithout).toBeCloseTo(expected + (row.withoutCategoryZ!.PTS - row.withoutCategoryZ!.TO) / categories.length)
   })
 })
 

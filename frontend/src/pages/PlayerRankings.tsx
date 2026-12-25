@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { WeightSliders } from '../components/playerRankings/WeightSliders'
+import { PageWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
 import { RankingsTable } from '../components/playerRankings/RankingsTable'
 import {
 fantasyTeamAbbrev,
@@ -27,10 +27,10 @@ export default function PlayerRankings() {
     period, setPeriod, customRange, setCustomRange, playersData, isLoading, error, teams, myTeamId, isMyTeam,
     abbrevById, players, categories, calcMode, setCalcMode, displayMode, setDisplayMode, minGp, setMinGp, minMin,
     setMinMin, positionsPicked, setPositionsPicked, setNbaTeams, nbaTeams, setFantasyTeam, fantasyTeam,
-    effectiveWeights, displayLimit, setDisplayLimit, lockedPlayers, setLockedPlayers, locksEnabled, setLocksEnabled,
+    pageWeights, displayLimit, setDisplayLimit, lockedPlayers, setLockedPlayers, locksEnabled, setLocksEnabled,
     alwaysShowLocks, setAlwaysShowLocks, lockedOnly, setLockedOnly, toggleLock, setHiddenColumns, hiddenColumnSet,
-    columnShown, toggleColumn, setColumnGroupHidden, search, setSearch, resultsRef, searchQuery, sliderResetKey,
-    sortCol, setSortCol, sortAsc, setSortAsc, hasEnabledLocks, hasCalculated, pendingPeriod, mobile, commitWeights,
+    columnShown, toggleColumn, setColumnGroupHidden, search, setSearch, resultsRef, searchQuery,
+    sortCol, setSortCol, sortAsc, setSortAsc, hasEnabledLocks, hasCalculated, pendingPeriod, mobile,
     handleReset, isPunted, showGain, extraCount, sortedPlayers, searchSummary, handleSort, fmt, columnGroups,
     rawDisplay,
   } = usePlayerRankingsPage()
@@ -64,6 +64,16 @@ export default function PlayerRankings() {
         setLockedPlayers([])
         setLockedOnly(false)
       }}
+    />
+  )
+
+  const weightsPanel = (
+    <PageWeightsPanel
+      id="rankings"
+      categories={categories}
+      page={pageWeights}
+      defaultOpen
+      note="Rank and total Z in this table follow these sliders. Set a category to 0, or tap punt, to leave it out."
     />
   )
 
@@ -101,9 +111,7 @@ export default function PlayerRankings() {
         myTeamId={myTeamId}
         isMyTeam={isMyTeam}
         categories={categories}
-        weights={effectiveWeights}
-        onWeights={commitWeights}
-        sliderResetKey={sliderResetKey}
+        weightsPanel={weightsPanel}
         playersLoaded={players.length}
         onReset={handleReset}
         isPunted={isPunted}
@@ -204,9 +212,7 @@ export default function PlayerRankings() {
             </div>
           </div>
 
-          <div className="pr-weights">
-            <WeightSliders key={sliderResetKey} categories={categories} initialWeights={effectiveWeights} onCommit={commitWeights} />
-          </div>
+          {weightsPanel}
           <div className="pr-top-search">
             <SearchInput value={search} onChange={setSearch} label="Search players" placeholder="Search players…" className="w-full sm:max-w-md pr-search" inputClassName="py-2.5 text-base sm:py-2 sm:text-sm" />
             {searchQuery && playersData && !lockedOnly && (

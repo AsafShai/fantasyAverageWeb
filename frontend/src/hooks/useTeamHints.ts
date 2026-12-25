@@ -1,3 +1,4 @@
+import { useFollowedWeights } from './useCategoryWeights'
 import { useCallback, useMemo } from 'react'
 import {
   useGetAllPlayersQuery,
@@ -90,10 +91,11 @@ export function useTeamHints(teamId: number | null, options?: UseTeamHintsOption
   )
   const dismissedSet = useMemo(() => new Set(dismissedIds), [dismissedIds])
 
+  const weights = useFollowedWeights()
   const ranks = useMemo(() => {
     if (!seasonPool?.players?.length || !last15Pool?.players?.length) return null
-    return buildRankLookups(seasonPool.players, last15Pool.players, seasonPool)
-  }, [seasonPool, last15Pool])
+    return buildRankLookups(seasonPool.players, last15Pool.players, seasonPool, weights)
+  }, [seasonPool, last15Pool, weights])
 
   const last15GpByPlayerId = useMemo(() => {
     const map = new Map<number, number>()

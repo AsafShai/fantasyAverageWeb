@@ -29,6 +29,7 @@ import LoadingSpinner from './LoadingSpinner'
 import ErrorMessage from './ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import { Card, Heading, SortHeader, Table } from '../ui'
+import { WeightedMark } from './WeightedMark'
 
 const signedTone = (value: number) => (value > 0 ? 'text-success-strong' : value < 0 ? 'text-danger' : '')
 
@@ -110,9 +111,12 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
   return (
     <Card as="section" className="mt-6 p-4 sm:p-6">
       <div className={open ? 'mb-4' : ''}>
-        <Heading size="page">
-          <FoldTitle open={open} onToggle={toggle}>Game log</FoldTitle>
-        </Heading>
+        <div className="flex items-center gap-2.5">
+          <Heading size="page">
+            <FoldTitle open={open} onToggle={toggle}>Game log</FoldTitle>
+          </Heading>
+          <WeightedMark />
+        </div>
         {data && (
           <p className="text-sm text-muted mt-0.5">
             {data.current_season}
@@ -136,7 +140,7 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
             <tr>
               <SortHead label="Date" column="date" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} left-0 top-0 text-left min-w-[4.75rem]`} />
               <SortHead label="Opp" column="opp" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} ${pinnedEdge} left-[4.75rem] top-0 text-left min-w-[7.25rem]`} />
-              <SortHead label="Z" column="z" sort={sort} onSort={onSort} title="This game versus the league average, equal weights. Open it for each category." className={`${head} sticky top-0 z-20 bg-sunken`} />
+              <SortHead label="Z" column="z" sort={sort} onSort={onSort} title="This game versus the league average, by the category weights in Settings. Open it for each category." className={`${head} sticky top-0 z-20 bg-sunken`} />
               {statHeads.map((col) => (
                 <SortHead key={col.label} label={col.label} column={col.key} sort={sort} onSort={onSort} title={col.title} className={`${head} sticky top-0 z-20 bg-sunken`} />
               ))}

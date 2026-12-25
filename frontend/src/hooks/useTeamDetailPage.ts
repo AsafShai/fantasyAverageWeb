@@ -1,3 +1,4 @@
+import { useFollowedWeights } from './useCategoryWeights'
 import { useParams } from 'react-router'
 import { rosterColumns, rosterStatColumns, rosterTotals, rosterUsage, sortRoster } from '../utils/teamRoster'
 import { useState, useMemo, useEffect } from 'react'
@@ -131,14 +132,16 @@ export function useTeamDetailPage(mobileRedesign: boolean) {
     () => new Set(leaguePlayersData?.reverse_categories ?? []),
     [leaguePlayersData?.reverse_categories],
   )
+  const weights = useFollowedWeights()
   const rosterStatMeta = useMemo(
     () => buildTeamRosterStatMeta(
       leaguePlayersData?.players ?? [],
       rosterCategories,
       rosterReverseCategories,
       showAverages ? 'per_game' : 'totals',
+      weights,
     ),
-    [leaguePlayersData?.players, rosterCategories, rosterReverseCategories, showAverages],
+    [leaguePlayersData?.players, rosterCategories, rosterReverseCategories, showAverages, weights],
   )
   const usgFromLeague = useMemo(() => {
     const map = new Map<number, number>()

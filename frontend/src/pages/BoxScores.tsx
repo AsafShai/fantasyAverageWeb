@@ -16,6 +16,7 @@ import ErrorMessage from '../components/ErrorMessage'
 import { BoxPanelSkeleton, GameCardsSkeleton, LinesSkeleton } from '../components/PageSkeleton'
 import { PhoneGameCardsSkeleton } from '../mobile/PhoneSkeletons'
 import { useMyTeam } from '../context/MyTeamContext'
+import { useFollowedWeights } from '../hooks/useCategoryWeights'
 import { usePersistedState } from '../hooks/usePersistedState'
 import { useGetAllPlayersQuery, useGetBoxScoreboardQuery, useGetBoxSlateValuesQuery, useGetGameBoxScoreQuery, useGetInjuryBadgesQuery, useGetNbaSeasonWindowQuery, useGetNbaTeamDepthChartQuery, useGetTeamRosterDayQuery, useGetTeamsListQuery } from '../store/api/fantasyApi'
 import type { BoxScoreGame, SlatePlayerValue } from '../types/boxScore'
@@ -25,6 +26,7 @@ import MobileBoxScores from '../mobile/nba/MobileBoxScores'
 import { buildInjuryBadgeMap, injuryBadgeFor } from '../utils/injuryBadges'
 import { easternToday, nbaSlateToday } from '../utils/slateWindow'
 import { Heading, Button } from '../ui'
+import { WeightedMark } from '../components/WeightedMark'
 
 function shiftDate(iso: string, days: number): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -116,16 +118,17 @@ export default function BoxScores() {
   // measured against the night's own players would not match the game log.
   const seasonList = useGetAllPlayersQuery({ limit: 1200, time_period: 'season' })
   const seasonPlayers = seasonList.data?.players
+  const weights = useFollowedWeights()
   const ranked = useMemo(
-    () => (values?.categories != null && seasonPlayers ? slatePlayerValues(values, seasonPlayers) : []),
-    [values, seasonPlayers],
+    () => (values?.categories != null && seasonPlayers ? slatePlayerValues(values, seasonPlayers, weights) : []),
+    [values, seasonPlayers, weights],
   )
   const zSource = useMemo<ZScoreSource | undefined>(() => {
     if (!values?.categories?.length || !seasonPlayers) return undefined
     const pool = slateReferencePool(values, seasonPlayers)
     if (pool.length === 0) return undefined
-    return { pool, categories: values.categories, reverseCategories: values.reverse_categories }
-  }, [values, seasonPlayers])
+    return { pool, categories: values.categories, reverseCategories: values.reverse_categories, weights }
+  }, [values, seasonPlayers, weights])
   const valueMap = useMemo(() => {
     const map = new Map<string, SlatePlayerValue>()
     for (const player of ranked) map.set(player.player_id, player)
@@ -338,9 +341,12 @@ export default function BoxScores() {
     <div className="mx-auto max-w-screen-2xl px-4 pb-12 sm:px-6 lg:px-8">
       <div className="mb-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <Heading as="h1" size="hero" brand>
-            Box Scores
-          </Heading>
+          <div className="flex items-center gap-3">
+            <Heading as="h1" size="hero" brand>
+              Box Scores
+            </Heading>
+            {!noSpoilers && <WeightedMark />}
+          </div>
           <p className="mt-1 text-sm text-muted">
             {noSpoilers ? 'Names only. Scores and stats stay hidden.' : 'Every NBA game on the slate, with the full box.'}
           </p>

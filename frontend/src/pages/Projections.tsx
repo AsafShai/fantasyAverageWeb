@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SlateCalendarPicker } from '../components/projections/SlateCalendarPicker';
 import { usePersistedState } from '../hooks/usePersistedState';
+import { useFollowedWeights } from '../hooks/useCategoryWeights';
+import type { CategoryWeights } from '../utils/categoryWeights';
 import { useGetMatchupsTodayQuery, useGetMatchupDatesQuery, useGetUpcomingDatesQuery, useGetCurrentSlateDateQuery, useGetAllPlayersQuery, useGetTeamsListQuery } from '../store/api/fantasyApi';
 import { FF_PAST_SLATES } from '../config/featureFlags';
 import type { Player, PlayerMatchup } from '../types/api';
@@ -27,6 +29,7 @@ import { useFollowMyTeamValue } from '../hooks/useFollowMyTeam';
 import { Button, Card, Heading, Loading, SearchInput, SkeletonRows, SortHeader, Table, useAnnounce } from '../ui'
 import { PlayerHeadshot } from '../components/PlayerHeadshot'
 import { NbaTeamLogo } from '../components/NbaTeamSelect'
+import { WeightedMark } from '../components/WeightedMark';
 
 const CELL = 'px-3 py-2'
 const HEAD = 'px-3 py-2.5'
@@ -55,13 +58,14 @@ function HeatCell({ z, label, children, strong = false }: {
   )
 }
 
-function ProjectionRow({ matchup, integerMode, playerId, lineup, edited, onOpenLineup, zPool, resetKey, onAdjusted }: {
+function ProjectionRow({ matchup, integerMode, playerId, lineup, edited, onOpenLineup, zPool, weights, resetKey, onAdjusted }: {
   matchup: PlayerMatchup; integerMode: boolean
   playerId: number | undefined
   lineup: TeamLineup | undefined
   edited: boolean
   onOpenLineup: (team: string, player: string) => void
   zPool: Player[]
+  weights?: CategoryWeights
   resetKey: number
   onAdjusted: (name: string, on: boolean) => void
 }) {
@@ -73,7 +77,7 @@ function ProjectionRow({ matchup, integerMode, playerId, lineup, edited, onOpenL
   const shown = stats ? displayedProjectionStats(stats, integerMode) : null
   const z = shown ? projectionCategoryZ(matchup, shown, zPool) : {}
   const zOf = (key: string) => z[PROJECTION_Z_CATEGORIES[key] as RankingCategory]
-  const lineZ = shown ? projectionLineZ(matchup, shown, zPool) : undefined
+  const lineZ = shown ? projectionLineZ(matchup, shown, zPool, weights) : undefined
   const lineExplanation = shown ? projectionScoreExplanation(matchup, shown, zPool) : null
   const injury = badgeFromStatus(matchup.player_name, slateStatus(matchup), matchup.injury_source, matchup)
   const initials = matchup.player_name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('')
@@ -140,7 +144,7 @@ function ProjectionRow({ matchup, integerMode, playerId, lineup, edited, onOpenL
         {isAdjusted && <p className="mt-1 text-2xs font-semibold text-warning-strong">Edited · default {defaultMinutes}</p>}
       </td>
       <td className={`${CELL} text-center`} title={PROJECTION_Z_TITLE}>
-        <ProjectionZ z={lineZ} name={matchup.player_name} playerId={playerId} explanation={lineExplanation} />
+        <ProjectionZ z={lineZ} name={matchup.player_name} playerId={playerId} explanation={lineExplanation} weights={weights} />
       </td>
       <HeatCell z={zOf('fg_pct')} label="FG%"><PctCell pct={fg.pct} made={fg.m} attempts={fg.a} ok={fg.ok} /></HeatCell>
       <HeatCell z={zOf('ft_pct')} label="FT%"><PctCell pct={ft.pct} made={ft.m} attempts={ft.a} ok={ft.ok} /></HeatCell>
@@ -229,14 +233,15 @@ export default function Projections() {
     });
   }, [withGames, search, nbaTeams, fantasyTeamIds, playerTeamMap]);
 
+  const weights = useFollowedWeights()
   const zPool = useMemo(
     () => projectionZPool(allPlayers?.players, withGames, integerMode),
     [allPlayers?.players, withGames, integerMode],
   )
 
   const rows = useMemo(
-    () => sortProjectionRows(filtered, sort.key, sort.dir, zPool, integerMode),
-    [filtered, sort, zPool, integerMode],
+    () => sortProjectionRows(filtered, sort.key, sort.dir, zPool, integerMode, weights),
+    [filtered, sort, zPool, integerMode, weights],
   )
   const filtersOn = search !== '' || nbaTeams.length > 0 || fantasyTeamIds.length > 0
   useAnnounce(isLoading || mobile ? null : `${rows.length} players`, 900);
@@ -278,6 +283,7 @@ export default function Projections() {
         totalWithGames={withGames.length}
         playerIdMap={playerIdMap}
         zPool={zPool}
+        weights={weights}
       />
     );
   }
@@ -293,6 +299,7 @@ export default function Projections() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <Heading as="h1" size="page" brand>Projections</Heading>
+            <WeightedMark />
             <span className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${whatIf ? 'bg-chip-amber text-on-chip-amber' : 'bg-chip-green text-on-chip-green'}`}>
               {whatIf ? 'What-if' : 'Live'}
             </span>
@@ -383,7 +390,7 @@ export default function Projections() {
           {rows.map((matchup) => (
             <ProjectionRow key={matchup.player_name} matchup={matchup} integerMode={integerMode} playerId={playerIdMap.get(matchup.player_name)}
               lineup={lineups.lineups.get(matchup.pro_team)} edited={lineups.edited(matchup.pro_team, matchup.player_name)} onOpenLineup={(team, player) => setLineupFor({ team, player })}
-              zPool={zPool} resetKey={resetKey} onAdjusted={markAdjusted} />
+              zPool={zPool} weights={weights} resetKey={resetKey} onAdjusted={markAdjusted} />
           ))}
           {rows.length === 0 && (
             <tr><td colSpan={12} className="px-4 py-12 text-center text-sm text-muted">

@@ -284,6 +284,11 @@ export function buildNightPlayerRows(values: SlateValues, seasonPlayers: Player[
   })
 }
 
+/** The same players with their Night Z under other weights. A stat's own Z does not change. */
+export function reweighNightRows(rows: NightPlayerRow[], weights?: NightWeights): NightPlayerRow[] {
+  return rows.map(row => (row.explanation ? { ...row, z: weightedNightZ(row.explanation, weights) } : row))
+}
+
 /** A category's box score number; null for a percentage without attempts. */
 export function playerStatNumber(row: NightPlayerRow, category: string): number | null {
   const source = PERCENT_SOURCE[category]
@@ -364,7 +369,7 @@ function teamStats(starters: NightPlayer[], categories: string[], reverseCategor
  * the Night Z the Box Scores page gives the line and its category Z's, and the
  * teams ranked by the mean Night Z of the players they started.
  *
- * `weights` are the Player Rankings category weights: the Night Z, the team
+ * `weights` are the site's category weights: the Night Z, the team
  * averages and the ranks follow them, and each stat keeps its own Z. Left
  * out, every category counts at 1.
  */

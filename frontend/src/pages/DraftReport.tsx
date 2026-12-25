@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { usePersistedState } from '../hooks/usePersistedState'
+import { useGlobalWeights } from '../hooks/useCategoryWeights'
 import { useFollowMyTeamId } from '../hooks/useFollowMyTeam'
 import { useGetDraftReportQuery, useGetAllPlayersQuery, useGetLeagueSummaryQuery } from '../store/api/fantasyApi'
 import LoadingSpinner from '../components/LoadingSpinner'
@@ -9,20 +10,18 @@ import type { DraftSortCol } from '../components/draft/DraftReportPicks'
 import { getErrorMessage } from '../utils/errorMessage'
 import { FF_DRAFT_STEALS_BUSTS } from '../config/featureFlags'
 import { orderCategories } from '../utils/statOrder'
-import { DEFAULT_CATEGORIES, effectiveRankingWeights, type RankingCategory } from '../utils/playerRankings'
+import { DEFAULT_CATEGORIES, effectiveRankingWeights } from '../utils/playerRankings'
 import { buildDraftBoard, buildScoredPicks, buildTeamDiffRanking, isHeatReady, topBusts, topSteals, type ScoredPick } from '../utils/draftReport'
-
-const RANKING_WEIGHT_DEFAULT = Object.fromEntries(DEFAULT_CATEGORIES.map(c => [c, 1])) as Record<RankingCategory, number>
 
 const sortValue = (p: ScoredPick, col: DraftSortCol) =>
   col === 'pick' ? p.pick : col === 'diff' ? p.diff ?? -9999 : p.valueRank ?? 9999
 
 export default function DraftReport() {
-  // Keep the draft report in sync with the Player Rankings season pool.
+  // Keep the draft report in sync with the Player Rankings season pool. Weights tried on that page stay there: this one follows Settings.
   const [calcMode, setCalcMode] = usePersistedState<'totals' | 'per_game'>('playerRankings.calcMode', 'per_game')
   const [minGp] = usePersistedState('playerRankings.minGp', 0)
   const [minMin] = usePersistedState('playerRankings.minMin', 0)
-  const [weights] = usePersistedState('playerRankings.weights', RANKING_WEIGHT_DEFAULT)
+  const [weights] = useGlobalWeights()
   const [teamDiffTopN, setTeamDiffTopN] = usePersistedState<number | null>('draftReport.teamDiffTopN', null)
   const [sort, setSort] = useState<{ col: DraftSortCol; asc: boolean }>({ col: 'pick', asc: true })
   const [teamFilter, setTeamFilter] = useState<number | null>(null)

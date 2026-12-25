@@ -1,3 +1,4 @@
+import { weightsNote } from '../../utils/categoryWeights'
 import type { RosterOrigin, TeamDossier, TeamSpark, TeamValueTrend } from './teamDossierPayload'
 import { placeHeatColor, VALUE_NIGHTS } from './teamDossierPayload'
 import { signedDossierZ, trendLegs } from './playerDossierPayload'
@@ -447,6 +448,7 @@ export function TeamDossierShareCard({ dossier, fontCss }: { dark: boolean; doss
 
       <footer className="drc-foot pds-foot">
         <span>{`/team/${dossier.teamId}`}</span>
+        <span>{weightsNote(dossier.weights)}</span>
       </footer>
     </div>
   )

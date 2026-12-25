@@ -1,3 +1,5 @@
+import { useShareWeights } from '../../hooks/useShareWeights'
+import { weightsNote, type CategoryWeights } from '../../utils/categoryWeights'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { ShareCardButton } from './ShareCardButton'
 import { buildWithWithoutMessage, withWithoutShareUrl } from './withWithoutMessage'
@@ -23,6 +25,8 @@ interface WithWithoutShareCardProps {
   teamAbbr: string
   season: string
   position?: string
+  /** The category weights behind the row's Z. Undefined: even. */
+  weights?: CategoryWeights
 }
 
 const SHOT_FIELDS: Record<string, [string, string]> = {
@@ -167,7 +171,7 @@ function ChangeCell({ text, z }: { text: string; z?: number }) {
 /** A portrait poster in the Daily Recap's look, large enough to read in a
  * chat on a phone. One look whatever the theme, like the recap. */
 export function WithWithoutShareCard({
-  row, columns, compared, modeLabel, teamAbbr, season, position, fontCss,
+  row, columns, compared, modeLabel, teamAbbr, season, position, weights, fontCss,
 }: WithWithoutShareCardProps & { fontCss?: string }) {
   const { player, withGroup, withoutGroup } = row
   const family = familyName(player.name)
@@ -271,6 +275,7 @@ export function WithWithoutShareCard({
       {/* Not a <footer>: the dark site repaints every one of those. */}
       <div className="wwsp-foot">
         <span>Fantasy Z vs. the season rankings pool · Splits don’t show causation</span>
+        <span>{weightsNote(weights)}</span>
         <span>Color: category Z vs. the season pool · Change color: shift in Z</span>
         <span>Percentage changes are point differences · Changes use unrounded values</span>
       </div>
@@ -295,9 +300,15 @@ function PosterLoader({ fontCss, onFonts, ...props }: WithWithoutShareCardProps 
   return <WithWithoutShareCard {...props} fontCss={fontCss ?? undefined} />
 }
 
-/** One report, shared from either the results cards or the results table. */
-export function WithWithoutShareButton({ sheet = false, ...props }: WithWithoutShareCardProps & { sheet?: boolean }) {
+/**
+ * One report, shared from either the results cards or the results table.
+ * `evenRow` is the row with every category counting the same, which the image
+ * starts with; `row` follows the reader's `weights`.
+ */
+export function WithWithoutShareButton({ sheet = false, evenRow, weights, ...shown }: WithWithoutShareCardProps & { sheet?: boolean; evenRow: TeammateRow }) {
   const [fontCss, setFontCss] = useState<string | null>()
+  const shareWeights = useShareWeights(weights)
+  const props = { ...shown, row: shareWeights.on ? shown.row : evenRow, weights: shareWeights.weights }
   const { row, compared, modeLabel, columns, season, teamAbbr, position } = props
   const names = compared.map(player => player.name).join(' & ')
   const shareText = buildWithWithoutMessage(
@@ -313,6 +324,7 @@ export function WithWithoutShareButton({ sheet = false, ...props }: WithWithoutS
       title={`${row.player.name} without ${names}`}
       shareText={shareText}
       contentKey={contentKey}
+      weights={shareWeights}
       pending={fontCss === undefined}
       sheet={sheet}
       renderCard={() => <PosterLoader {...props} fontCss={fontCss} onFonts={setFontCss} />}

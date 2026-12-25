@@ -37,11 +37,11 @@
       #boot[inert] { user-select: none; }
       .b-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 57px; padding: 0 12px; background: var(--ui-surface); border-bottom: 1px solid var(--ui-line); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
       .b-logo { font-weight: 700; white-space: nowrap; color: transparent; background: linear-gradient(to right in oklab, var(--ui-brand-from), var(--ui-brand-to)); background-clip: text; -webkit-background-clip: text; }
-      .b-nav { display: flex; align-items: center; gap: 2px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; }
+      .b-nav { display: flex; align-items: center; margin-left: auto; gap: 2px; min-width: 0; font-size: 12px; line-height: 16px; font-weight: 500; }
       .b-group { display: inline-flex; align-items: center; gap: 2px; padding: 6px; white-space: nowrap; }
       .b-group span { font-size: 14px; line-height: 20px; }
       .b-group i { display: none; font-style: normal; font-size: 10px; line-height: 15px; }
-      .b-line { flex: none; width: 2px; height: 24px; margin: 0 12px; border-radius: 99px; background: var(--ui-track-3); }
+      .b-line { flex: none; width: 2px; height: 24px; margin: 0 6px; border-radius: 99px; background: var(--ui-track-3); }
       .dark .b-line { background: var(--ui-mark); }
       .b-myteam { display: none; margin-right: 4px; white-space: nowrap; font-weight: 600; color: var(--ui-link-strong); }
       .boot-team .b-myteam { display: inline; }
@@ -55,6 +55,7 @@
       .b-moon { padding: 8px 6px; font-size: 14px; line-height: 20px; }
       .b-moon::before { content: "🌙"; }
       .dark .b-moon::before { content: "☀️"; }
+      .b-gear { display: grid; flex: none; place-items: center; width: 32px; height: 32px; margin-left: -6px; }
       .b-icons { display: none; align-items: center; gap: 4px; }
       .b-icons > * { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; font-size: 16px; }
       .b-phone, .b-tabs { display: none; }
@@ -67,9 +68,9 @@
         .b-group i, .b-search span { display: inline; }
         .b-search { max-width: 224px; }
       }
-      @media (min-width: 1280px) { .b-search kbd { display: inline; } }
+      @media (min-width: 1280px) { .b-line { margin: 0 12px; } .b-search kbd { display: inline; } }
       @media (max-width: 767px) {
-        .b-nav { display: none; }
+        .b-nav, .b-gear { display: none; }
         .b-icons { display: flex; }
         .boot-phone #boot { background: var(--mr-page); color: var(--mr-text); font-family: var(--mr-font); }
         .boot-phone .b-bar { display: none; }
@@ -107,9 +108,11 @@
               </span>
               <span class="b-moon"></span>
             </div>
+            <span class="b-gear"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#b-gear" /></svg></span>
             <div class="b-icons">
               <span><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="9" r="6.5" /><path d="M14 14L18 18" stroke-linecap="round" /></svg></span>
               <span class="b-moon"></span>
+              <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#b-gear" /></svg></span>
               <span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg></span>
             </div>
           </div>
@@ -117,7 +120,7 @@
             <span class="b-brand"><span>Fantasy League</span></span>
             <span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="9" r="6" /><path d="M14 14l4 4" /></svg></span>
             <span class="b-moon"></span>
-            <span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg></span>
+            <span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><g id="b-gear"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></g></svg></span>
             <span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg></span>
           </div>
           <div class="b-tabs"></div>

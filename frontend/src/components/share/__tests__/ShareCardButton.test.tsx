@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toBlob } from 'html-to-image';
+import { useShareWeights } from '../../../hooks/useShareWeights';
 import { ShareCardButton, ShareCardMenu, type ShareCardOptions } from '../ShareCardButton';
 
 vi.mock('html-to-image', () => ({ toBlob: vi.fn() }));
@@ -72,21 +73,65 @@ describe('ShareCardMenu', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('offers an adjusted-weights toggle that starts on and re-renders the card', async () => {
-    localStorage.removeItem('fw:share.tradeAdjustedWeightsOn');
-    const card = vi.fn((options: ShareCardOptions) => (
-      <div data-testid="weights-card">{options.adjustedWeights ? 'weighted' : 'even'}</div>
-    ));
-    render(<ShareCardMenu title="Trade Analysis" renderCard={card} adjustedWeightsOption />);
-    await userEvent.click(screen.getByRole('button', { name: 'Share' }));
-    const toggle = screen.getByRole('checkbox', { name: /Adjusted weights/ });
-    expect(toggle).toBeChecked();
-    expect(screen.getByTestId('weights-card')).toHaveTextContent('weighted');
+  describe('with category weights', () => {
+    function Weighted({ mine }: { mine?: Record<string, number> }) {
+      const weights = useShareWeights(mine);
+      return (
+        <ShareCardMenu
+          title="Trade Analysis"
+          weights={weights}
+          renderCard={() => <div data-testid="weights-card">{weights.weights ? 'mine' : 'even'}</div>}
+        />
+      );
+    }
+    const mine = { 'FT%': 0, AST: 1.3, PTS: 1 };
+    const openShare = () => userEvent.click(screen.getByRole('button', { name: 'Share' }));
 
-    await userEvent.click(toggle);
-    expect(screen.getByTestId('weights-card')).toHaveTextContent('even');
-    await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(2));
-    expect(localStorage.getItem('fw:share.tradeAdjustedWeightsOn')).toBe('false');
+    it('makes an even image until "Use my weights" is ticked', async () => {
+      render(<Weighted mine={mine} />);
+      await openShare();
+      const choice = screen.getByRole('checkbox', { name: /Use my weights/ });
+      expect(choice).not.toBeChecked();
+      expect(choice).toHaveAccessibleName(/every category counts the same/);
+      expect(screen.getByTestId('weights-card')).toHaveTextContent('even');
+      await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(1));
+
+      await userEvent.click(choice);
+      expect(screen.getByTestId('weights-card')).toHaveTextContent('mine');
+      expect(choice).toHaveAccessibleName(/Weights: FT% punt · AST 1\.3/);
+      await waitFor(() => expect(toBlob).toHaveBeenCalledTimes(2));
+    });
+
+    it('is even again the next time the menu opens', async () => {
+      render(<Weighted mine={mine} />);
+      await openShare();
+      await userEvent.click(screen.getByRole('checkbox', { name: /Use my weights/ }));
+      await openShare();
+      await openShare();
+      expect(screen.getByRole('checkbox', { name: /Use my weights/ })).not.toBeChecked();
+      expect(screen.getByTestId('weights-card')).toHaveTextContent('even');
+    });
+
+    it('offers nothing while every category is at 1', async () => {
+      render(<Weighted mine={{ 'FT%': 1, AST: 1 }} />);
+      await openShare();
+      expect(screen.queryByRole('checkbox')).toBeNull();
+    });
+  });
+
+  it('opens to the right of a button near the left edge, so no option is off the screen', async () => {
+    const at = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    render(<ShareCardMenu title="Roto Rankings" renderCard={renderCard} />);
+    const button = screen.getByRole('button', { name: 'Share' });
+    const side = () => screen.getByRole('dialog', { name: 'Share as image' }).className.match(/sm:(left|right)-0/)?.[1];
+    at.mockReturnValue({ right: 200 } as DOMRect);
+    await userEvent.click(button);
+    expect(side()).toBe('left');
+    await userEvent.click(button);
+    at.mockReturnValue({ right: 1200 } as DOMRect);
+    await userEvent.click(button);
+    expect(side()).toBe('right');
+    at.mockRestore();
   });
 
   it('copies the image and says where to paste it', async () => {

@@ -9,6 +9,7 @@ import DateRangePicker, { CoverageNotice } from '../../components/DateRangePicke
 import { Th, NameCell, StatusCell } from './rosterCells'
 import { slotOf } from './slotOf'
 import { injuryBadgeFor } from '../../utils/injuryBadges'
+import { WeightedMark } from '../../components/WeightedMark'
 
 // ── Stats ──────────────────────────────────────────────────────────────────
 
@@ -61,16 +62,19 @@ export function StatsRoster(p: MobileTeamDetailProps) {
           </PhoneButton>
         )}
       </div>
-      <ChipRow label="Period">
-        {PERIODS.map((o) => (
-          <Chip key={o.value} selected={p.timePeriod === o.value} onClick={() => p.onTimePeriod(o.value)}>
-            {o.label}
+      <div className="mr-row">
+        <ChipRow label="Period">
+          {PERIODS.map((o) => (
+            <Chip key={o.value} selected={p.timePeriod === o.value} onClick={() => p.onTimePeriod(o.value)}>
+              {o.label}
+            </Chip>
+          ))}
+          <Chip selected={p.timePeriod === 'custom'} aria-expanded={customOpen} onClick={() => setCustomOpen((v) => !v)}>
+            📆 Custom
           </Chip>
-        ))}
-        <Chip selected={p.timePeriod === 'custom'} aria-expanded={customOpen} onClick={() => setCustomOpen((v) => !v)}>
-          📆 Custom
-        </Chip>
-      </ChipRow>
+        </ChipRow>
+        <WeightedMark />
+      </div>
       {p.timePeriod === 'custom' && p.customRange && !customOpen && (
         <div className="mr-row">
           <Chip

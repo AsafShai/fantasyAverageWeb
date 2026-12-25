@@ -15,14 +15,13 @@ import TimePeriodSelector from '../../components/TimePeriodSelector';
 import { formatShort } from '../../utils/dateRange';
 import { useMobileRedesign } from '../../mobile/flag';
 import { TradeMobile } from './mobile/TradeMobile';
-import { CategoryWeightsPanel } from '../../components/playerRankings/CategoryWeightsPanel';
+import { PageWeightsPanel } from '../../components/playerRankings/CategoryWeightsPanel';
 import { TradeSelectedBoard } from './components/TradeSelectedBoard';
 import { AddTeamControl } from './components/AddTeamControl';
 import { ExtraTeamColumn } from './components/ExtraTeamColumn';
 import { SendToDialog } from './components/SendToDialog';
 import { collectMoves, dealTeams, destinationTeamId, otherDealTeams, teamsAvailableToAdd, type DealSide } from './utils/multiTeam';
-import { usePersistedState } from '../../hooks/usePersistedState';
-import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRankings';
+import { usePageWeights } from '../../hooks/useCategoryWeights';
 import { FF_ROSTER_LAB } from '../../config/featureFlags';
 import { playerKey } from '../../components/rosterLab/rosterMath';
 import type { TradeEffectPreset } from '../../components/rosterLab/TradeImpact';
@@ -36,14 +35,13 @@ const PERIOD_LABELS: Record<Exclude<TimePeriod, 'custom'>, string> = {
   last_30: 'Last 30 days',
 };
 
-const EVEN_WEIGHTS = Object.fromEntries(DEFAULT_CATEGORIES.map(cat => [cat, 1])) as Record<RankingCategory, number>;
-
 export const Trade: React.FC = () => {
   // Set by "Preview in Trade Analyzer" on a pending trade.
   const preset = (useLocation().state as { tradePreset?: TradePreset } | null)?.tradePreset ?? null;
   const [timePeriod, setTimePeriod] = useState<TimePeriod>('season');
   const [customRange, setCustomRange] = useState<CustomDateRange | null>(null);
-  const [savedWeights, setSavedWeights] = usePersistedState<Record<RankingCategory, number>>('playerRankings.weights', EVEN_WEIGHTS);
+  const pageWeights = usePageWeights('trade');
+  const savedWeights = pageWeights.weights;
 
   const {
     teamA,
@@ -163,11 +161,11 @@ export const Trade: React.FC = () => {
     : PERIOD_LABELS[timePeriod];
 
   const weightsPanel = (
-    <CategoryWeightsPanel
+    <PageWeightsPanel
+      id="trade"
       categories={tradeRanking.categories}
-      weights={savedWeights}
-      onChange={setSavedWeights}
-      note="Same sliders as Player Rankings, saved together. Rank and total Z on this page follow them. Set a category to 0 to punt it. Each category row keeps its own Z."
+      page={pageWeights}
+      note="Rank and total Z on this page follow these sliders. Set a category to 0, or tap punt, to leave it out. Each category row keeps its own Z."
     />
   );
   const weightKey = weightsAdjusted ? JSON.stringify(savedWeights) : '';

@@ -47,6 +47,29 @@ describe('LinesOfTheNight', () => {
     expect(screen.queryByRole('button', { name: 'Copy message' })).not.toBeInTheDocument()
   })
 
+  it('makes the image with even weights until the reader asks for their own', async () => {
+    const user = userEvent.setup()
+    // By my weights (no points) the big man leads; with every category the same the scorer does.
+    const weights = { PTS: 0, REB: 2 }
+    const scorer = { ...luka, player_id: '1', name: 'Pure Scorer', z: 0, categoryZ: { PTS: 6, REB: 0 } }
+    const big = { ...luka, player_id: '2', name: 'Big Man', z: 3, categoryZ: { PTS: 0, REB: 3 } }
+    renderWithProviders(
+      <LinesOfTheNight players={[big, scorer]} spoilerGuard={false} dateLabel="Sunday, Oct 25" games={7}
+        zSource={{ pool: [], categories: ['PTS', 'REB'], reverseCategories: [], weights }} />,
+    )
+    await user.click(screen.getByRole('button', { name: /Lines of the night/ }))
+    await user.click(screen.getByRole('button', { name: 'Share' }))
+    const image = () => document.querySelector('.share-card-canvas') as HTMLElement
+    const order = () => [...image().querySelectorAll('li')].map(row => row.textContent?.match(/Pure Scorer|Big Man/)?.[0])
+    expect(order()).toEqual(['Pure Scorer', 'Big Man'])
+    expect(image()).toHaveTextContent('+3.00')
+    expect(image()).toHaveTextContent('All categories weighted equally')
+
+    await user.click(screen.getByRole('checkbox', { name: /Use my weights/ }))
+    expect(order()).toEqual(['Big Man', 'Pure Scorer'])
+    expect(image()).toHaveTextContent('Weights: REB 2.0 · PTS punt')
+  })
+
   it('keeps a free agent who is outside the overall top 5', async () => {
     const user = userEvent.setup()
     const freeAgent: SlatePlayerValue = {

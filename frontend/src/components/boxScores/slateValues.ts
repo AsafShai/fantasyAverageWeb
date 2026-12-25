@@ -1,6 +1,7 @@
 import type { Player } from '../../types/api'
 import type { SlateLine, SlatePlayerValue, SlateValues } from '../../types/boxScore'
-import { categoryZAgainstPool, computePlayerRankings, explainScoreAgainstPool, scoreAgainstPool, seasonReferencePool, type RankingsConfig, type ScoreExplanation } from '../../utils/playerRankings'
+import { categoryZAgainstPool, computePlayerRankings, effectiveRankingWeights, explainScoreAgainstPool, scoreAgainstPool, seasonReferencePool, type RankingsConfig, type ScoreExplanation } from '../../utils/playerRankings'
+import type { CategoryWeights } from '../../utils/categoryWeights'
 
 /** Use confirmed seconds when a final box rounds minutes down to zero. */
 export function slatePlayedSeconds(line: SlateLine): number {
@@ -48,7 +49,7 @@ export function slateReferencePool(values: Pick<SlateValues, 'categories' | 'rev
   return computePlayerRankings(values.players.map(asPlayer).filter(p => p.stats.minutes > 0), config, categories, reverse).map(r => r.player)
 }
 
-/** Category lines for one box-score z. Null before there is a pool to measure against. */
+/** Category lines for one box-score z, each before its weight. Null before there is a pool to measure against. */
 export function explainGameLine(stats: Record<string, number>, pool: Player[], categories: string[], reverseCategories: string[]): ScoreExplanation | null {
   if (pool.length === 0 || categories.length === 0) return null
   const weights = Object.fromEntries(categories.map(c => [c, 1]))
@@ -57,7 +58,8 @@ export function explainGameLine(stats: Record<string, number>, pool: Player[], c
 
 /**
  * Every line's Z, by the Player Rankings page's own code and default settings
- * (per game, no minimums, equal weights). Highest Z first.
+ * (per game, no minimums), under the site's category `weights`: left out, every
+ * category counts at 1. Highest Z first.
  *
  * A line is measured against the season's pool, the way a season line is: the
  * number then means the same on a three-game night and a full one, and is the
@@ -65,7 +67,7 @@ export function explainGameLine(stats: Record<string, number>, pool: Player[], c
  * players have played this season the pool is the players who logged minutes
  * that night.
  */
-export function slatePlayerValues(values: SlateValues, seasonPlayers: Player[]): SlatePlayerValue[] {
+export function slatePlayerValues(values: SlateValues, seasonPlayers: Player[], weights: CategoryWeights = {}): SlatePlayerValue[] {
   const { categories } = values
   if (categories.length === 0) return values.players.map(line => ({ ...line, z: 0 }))
   const reverse = new Set(values.reverse_categories)
@@ -75,8 +77,19 @@ export function slatePlayerValues(values: SlateValues, seasonPlayers: Player[]):
   return values.players
     .map((line): SlatePlayerValue => {
       const categoryZ = categoryZAgainstPool(asPlayer(line), pool, 'per_game', categories, reverse)
-      const z = categories.reduce((sum, cat) => sum + categoryZ[cat], 0) / categories.length
+      const z = categories.reduce((sum, cat) => sum + categoryZ[cat] * (weights[cat] ?? 1), 0) / categories.length
       return { ...line, z, categoryZ }
+    })
+    .sort((a, b) => b.z - a.z)
+}
+
+/** The same lines under other weights, highest Z first. A category's own Z stays as it was. */
+export function reweighLines(players: SlatePlayerValue[], weights: CategoryWeights = {}): SlatePlayerValue[] {
+  return players
+    .map(player => {
+      const scores = Object.entries(player.categoryZ ?? {})
+      if (scores.length === 0) return player
+      return { ...player, z: scores.reduce((sum, [cat, z]) => sum + z * (weights[cat] ?? 1), 0) / scores.length }
     })
     .sort((a, b) => b.z - a.z)
 }
@@ -85,11 +98,10 @@ export function slatePlayerValues(values: SlateValues, seasonPlayers: Player[]):
  * One game's Z against the season's pool: the number slatePlayerValues gives
  * that line. Null before two players have played this season.
  */
-export function gameZ(stats: Record<string, number>, seasonPlayers: Player[], categories: string[], reverseCategories: string[]): number | null {
+export function gameZ(stats: Record<string, number>, seasonPlayers: Player[], categories: string[], reverseCategories: string[], weights: CategoryWeights = {}): number | null {
   if (categories.length === 0) return null
   const reverse = new Set(reverseCategories)
   const pool = seasonReferencePool(seasonPlayers, categories, reverse)
   if (pool.length === 0) return null
-  const weights = Object.fromEntries(categories.map(c => [c, 1]))
-  return scoreAgainstPool(gameAsPlayer(stats), pool, 'per_game', weights, categories, reverse)
+  return scoreAgainstPool(gameAsPlayer(stats), pool, 'per_game', effectiveRankingWeights(categories, weights), categories, reverse)
 }

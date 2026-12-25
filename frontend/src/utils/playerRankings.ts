@@ -292,14 +292,15 @@ export function explainScoreAgainstPool(player: Player, referencePool: Player[],
   return { totalZ, categories: lines }
 }
 
-/** Per-game value ranks for everyone with GP > 0 — same baseline as Player Rankings (minGp 0). */
+/** Per-game value ranks for everyone with GP > 0, as Player Rankings ranks them (minGp 0). Every category at 1 unless given `savedWeights`. */
 export function buildPerGameValueRanksByPlayerId(
   players: Player[],
   categories: RankingCategory[] = DEFAULT_CATEGORIES,
   reverseCategories: Set<RankingCategory> = EMPTY_REVERSE,
+  savedWeights: Record<RankingCategory, number> = {},
 ): Map<number, { rank: number; totalZ: number }> {
   const { available } = partitionByDataAvailability(players)
-  const weights = Object.fromEntries(categories.map((c) => [c, 1])) as Record<RankingCategory, number>
+  const weights = effectiveRankingWeights(categories, savedWeights)
   const ranked = computePlayerRankings(
     available,
     { calcMode: 'per_game', minGp: 0, minMin: 0, position: null, weights },

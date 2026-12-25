@@ -7,17 +7,16 @@ import { Button } from '../../ui'
  * Drag state stays here so a tick does not re-render the parent; the settled
  * value goes up through onCommit (debounced for drags, immediate for punt).
  */
-export function WeightSliders({ categories, initialWeights, onCommit, maxColumns = 4 }: {
+export function WeightSliders({ categories, initialWeights, onCommit }: {
   categories: RankingCategory[]
   initialWeights: Record<RankingCategory, number>
   onCommit: (weights: Record<RankingCategory, number>) => void
-  maxColumns?: 2 | 4
 }) {
   const { weights, isPunted, slide: handleSlide, togglePunt } = useWeightDraft(initialWeights, onCommit)
 
   return (
     <div className="@container">
-      <div className={`grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 ${maxColumns === 4 ? 'lg:@min-[48rem]:grid-cols-4' : ''}`}>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:@min-[48rem]:grid-cols-4">
         {categories.map(cat => {
           const label = CATEGORY_LABELS[cat] ?? cat
           const punted = isPunted(cat)
@@ -39,7 +38,7 @@ export function WeightSliders({ categories, initialWeights, onCommit, maxColumns
               <Button variant="ghost" size="bare"
                 aria-pressed={punted}
                 onClick={() => togglePunt(cat)}
-                className={`w-10 shrink-0 rounded px-1 py-0.5 text-center text-xs font-medium ${punted ? 'bg-danger-solid text-white hover:bg-danger-solid' : 'bg-track-2 text-ink-3 hover:bg-track-3'}`}
+                className={`w-10 shrink-0 rounded px-1 py-0.5 text-center text-xs font-medium ${punted ? 'bg-danger-solid text-white! hover:bg-danger-solid' : 'bg-track-2 text-ink-3 hover:bg-track-3'}`}
               >
                 {punted ? 'PUNT' : 'punt'}
               </Button>

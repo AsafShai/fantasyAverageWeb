@@ -1,6 +1,7 @@
+import type { CategoryWeights } from './categoryWeights'
 import type { Player } from '../types/api'
 import type { WithWithoutEntry, WithWithoutPlayer, WithWithoutTeamSeason } from '../types/withWithout'
-import { categoryZAgainstPool, computePlayerRankings, partitionByDataAvailability, type RankingCategory } from './playerRankings'
+import { categoryZAgainstPool, computePlayerRankings, effectiveRankingWeights, partitionByDataAvailability, type RankingCategory } from './playerRankings'
 
 /** How a team game is used: picked players all played, (all/any) sat, or neither. */
 export type GameKind = 'with' | 'without' | 'unused'
@@ -106,7 +107,7 @@ export function groupAsPlayer(name: string, group: GroupLine, categories: string
 }
 
 /** What Z is scored against: the Player Rankings page at its defaults (per
- * game, no minimums, equal weights, its top-300 pool). */
+ * game, no minimums, its top-300 pool), under the given category weights. */
 export interface ZContext {
   pool: Player[]
   categories: RankingCategory[]
@@ -114,8 +115,8 @@ export interface ZContext {
   weights: Record<RankingCategory, number>
 }
 
-export function buildZContext(players: Player[], categories: string[], reverseCategories: string[]): ZContext {
-  const weights = Object.fromEntries(categories.map(c => [c, 1])) as Record<RankingCategory, number>
+export function buildZContext(players: Player[], categories: string[], reverseCategories: string[], savedWeights: CategoryWeights = {}): ZContext {
+  const weights = effectiveRankingWeights(categories, savedWeights)
   const reverse = new Set(reverseCategories)
   const { available } = partitionByDataAvailability(players)
   const ranked = computePlayerRankings(

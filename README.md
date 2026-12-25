@@ -14,6 +14,7 @@ Live: https://fantasyleagueinfo.onrender.com (Render free tier — cold starts a
 - **Team Detail** — full roster, per-player stats, minutes tracking
 - **Players** — all rostered players, free agents, and waivers with filters (position, status, stats thresholds)
 - **Player Rankings** — custom z-score ranker: set category weights, filter by position/GP/MPG, sort by any column
+- **Settings** — category weights that every z-score and rank on the site follows; Player Rankings and the Trade Analyzer can try their own and save them there
 - **Injuries** — live injury report from the official NBA injury-report PDF (polled every 15 minutes)
 - **NBA Teams** — depth charts with client-side filters (hide injured, deduplicate positions)
 - **Estimator** — Monte Carlo standings projection (runs on startup, background sync)

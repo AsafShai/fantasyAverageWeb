@@ -87,7 +87,7 @@ function RowActions({ s, row, panelId, table = false }: { s: WithWithoutState; r
         {open ? 'Hide details' : 'Details'} <Icon name="chevron" />
       </button>
       {s.split && s.season && (
-        <WithWithoutShareButton sheet={table} row={row} columns={s.columns}
+        <WithWithoutShareButton sheet={table} row={row} evenRow={s.evenRow(row)} weights={s.weights} columns={s.columns}
           compared={s.picked.map(({ player_id, name }) => ({ player_id, name }))}
           modeLabel={withoutModeLabel(s.picked.length, s.mode)} teamAbbr={s.season.abbr}
           season={s.season.season} position={s.positionLabel(id)} />
@@ -245,7 +245,7 @@ export default function WithWithoutResults({ s }: { s: WithWithoutState }) {
       )}
       <details className="ww-method">
         <summary>How to read these numbers <Icon name="chevron" /></summary>
-        <p>Each row only counts games that teammate played. Z is the Player Rankings score for each split, using per-game stats and equal category weights. FG% and FT% use combined makes over attempts. These splits show a difference, not what caused it.</p>
+        <p>Each row only counts games that teammate played. Z is the Player Rankings score for each split, using per-game stats and your category weights from Settings. FG% and FT% use combined makes over attempts. These splits show a difference, not what caused it.</p>
       </details>
     </section>
   )

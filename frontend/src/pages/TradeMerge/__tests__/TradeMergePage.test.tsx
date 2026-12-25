@@ -242,14 +242,19 @@ describe('Trade Analyzer (merged)', () => {
     expect(within(lane('Trust the process')).getAllByRole('checkbox')).toHaveLength(4)
   })
 
-  it('does not write Trade Analyzer weights into Player Rankings', async () => {
+  it('keeps Trade Analyzer weights to this page until they are saved to Settings', async () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByRole('button', { name: /Category weights: even/ })
     await user.click(screen.getByRole('button', { name: /Category weights: even/ }))
     await user.click(screen.getAllByRole('button', { name: 'punt' })[0])
-    await waitFor(() => expect(localStorage.getItem('fw:tradeMerge.weights')).toBeTruthy())
-    expect(localStorage.getItem('fw:playerRankings.weights')).toBeNull()
+    const saved = (key: string) => JSON.parse(localStorage.getItem(key) ?? 'null')
+    await waitFor(() => expect(saved('fw:trade.pageWeights')).toMatchObject({ 'FG%': 0 }))
+    expect(saved('fw:playerRankings.weights')['FG%']).toBe(1)
+
+    await user.click(screen.getByRole('button', { name: 'Save to global' }))
+    expect(saved('fw:playerRankings.weights')['FG%']).toBe(0)
+    expect(saved('fw:trade.pageWeights')).toBeNull()
   })
 
   it('shows team, position, rank, minutes and GP in the lists and the league search', async () => {
@@ -272,7 +277,7 @@ describe('Trade Analyzer (merged)', () => {
   })
 
   it('shows each player\'s categories as tiles coloured by Z, a punted one grey and struck through', async () => {
-    localStorage.setItem('fw:tradeMerge.weights', JSON.stringify({ 'FG%': 1, 'FT%': 1, '3PM': 1, REB: 1, AST: 1, STL: 1, BLK: 0, PTS: 1 }))
+    localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ 'FG%': 1, 'FT%': 1, '3PM': 1, REB: 1, AST: 1, STL: 1, BLK: 0, PTS: 1 }))
     const user = userEvent.setup()
     renderPage()
     await user.selectOptions(await screen.findByLabelText('Choose a team'), '1')

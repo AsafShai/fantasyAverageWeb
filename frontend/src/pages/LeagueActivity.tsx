@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useGetLeagueActivityQuery } from '../store/api/fantasyApi'
+import { useLeagueActivity } from '../hooks/useLeagueActivity'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
@@ -18,6 +18,7 @@ import { useMobileRedesign } from '../mobile/flag'
 import MobileActivity from '../mobile/activity/MobileActivity'
 import MobileActivityFeed from '../mobile/activity/MobileActivityFeed'
 import { Heading, tabKeys, tabProps, tabPanelProps } from '../ui'
+import { WeightedMark } from '../components/WeightedMark'
 
 const TABS = ['activity', 'trades', 'pending', 'tree', 'pickups'] as const
 type Tab = (typeof TABS)[number]
@@ -56,8 +57,11 @@ const URL_SCHEMA = {
   team: intParam(0),
 }
 
+/** The tabs that show what a player was worth: a rank or a Z. */
+const VALUED_TABS: ReadonlySet<Tab> = new Set(['trades', 'tree', 'pickups'])
+
 export default function LeagueActivity() {
-  const { data, isLoading, error } = useGetLeagueActivityQuery()
+  const { data, isLoading, error } = useLeagueActivity()
   const [url, setUrl] = useUrlState(URL_SCHEMA)
   const { search } = useLocation()
   const [mode, setMode] = usePersistedState<StatMode>('activity.statMode', 'totals')
@@ -139,6 +143,8 @@ export default function LeagueActivity() {
     </div>
   )
 
+  const mark = VALUED_TABS.has(url.tab) && <WeightedMark />
+
   if (mobileRedesign) {
     return (
       <MobileActivity
@@ -148,6 +154,7 @@ export default function LeagueActivity() {
         onTabChange={(t) => setUrl({ tab: t })}
         pendingTab="pending"
         pendingCount={pendingCount}
+        mark={mark}
       >
         {panel}
       </MobileActivity>
@@ -157,7 +164,10 @@ export default function LeagueActivity() {
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 sm:px-6 lg:px-8">
       <div>
-        <Heading as="h1" className="sm:text-2xl">League Activity</Heading>
+        <div className="flex items-center gap-2.5">
+          <Heading as="h1" className="sm:text-2xl">League Activity</Heading>
+          {mark}
+        </div>
         <p className="mt-1 max-w-prose text-sm text-ink-4">
           Follow roster moves, pending trades, and how completed deals worked out.
         </p>
