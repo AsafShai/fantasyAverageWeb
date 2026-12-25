@@ -1,13 +1,14 @@
+import asyncio
 import json
-from datetime import date
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
-
 
 import polars as pl
 import pytest
 
 from app.services.db_service import DBService
+from app.utils import data_generation
 
 
 class FakeConn:
@@ -1123,3 +1124,16 @@ async def test_first_queries_at_the_same_time_open_one_pool(db_service, monkeypa
     monkeypatch.setattr(module.asyncpg, "create_pool", create_pool)
     pools = await asyncio.gather(*(db_service._get_pool() for _ in range(3)))
     assert len(opened) == 1 and set(pools) == {opened[0]}
+
+
+@pytest.mark.asyncio
+async def test_a_caller_changing_its_rows_does_not_change_the_kept_ones(db_service, monkeypatch, known_period):
+    conn = _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[3]), _season_row(2, JAN[4])]))
+    first = await _range_of(db_service, JAN[4], JAN[9])
+    expected = [[dict(r) for r in part] for part in first[2:]]
+    for part in first[2:]:
+        part[0].clear()
+        part.clear()
+    again = await _range_of(db_service, JAN[4], JAN[9])
+    assert list(again[2:]) == expected
+    assert conn.loads == 1
