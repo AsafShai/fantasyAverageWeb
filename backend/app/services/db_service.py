@@ -79,6 +79,20 @@ def fs_records_to_frame(records) -> pl.DataFrame:
     return df.rename({c: c.upper() for c in df.columns})
 
 
+def _real_columns(stats: Iterable[str]) -> str:
+    """Stat columns for a history read, sent as 4-byte reals instead of 8-byte
+    doubles. Box-score stats are whole numbers far below 2^24, which a real
+    holds exactly; asyncpg hands both back as a Python float. FG_PCT is a true
+    fraction and keeps its full precision."""
+    return ", ".join(s.lower() if s == "FG_PCT" else f"{s.lower()}::real AS {s.lower()}" for s in stats)
+
+
+# What the feature engine reads of a stored game (USG is derived, not stored).
+_HISTORY_PLAYER_STATS = [s for s in rconfig.BASE_STATS if s != "USG"]
+_HISTORY_TEAM_STATS = list(dict.fromkeys([*rconfig.OPP_ALLOWED_STATS, *rconfig.TEAM_OWN_STATS]))
+_SURPRISE_STATS = ["MIN", "PTS", "REB", "AST", "FG3M", "STL", "BLK", "FGM", "FGA", "FTM", "FTA"]
+
+
 # Rows per cursor fetch when streaming a big table into a frame. Small enough
 # that only one chunk of boxed asyncpg records is alive at a time, large enough
 # that the per-chunk frame overhead stays negligible.
@@ -1336,13 +1350,17 @@ class DBService:
             return pl.DataFrame(), pl.DataFrame()
 
     async def get_fs_rows_before_for_players(
-        self, game_date: date, player_ids: list[int]
+        self, game_date: date, player_ids: list[int], with_names: bool = True
     ) -> tuple[pl.DataFrame, pl.DataFrame]:
         """Same read boundary and MIN_MINUTES gate as ``get_fs_rows_before``, but
         only the given players' history. The nightly recompute needs exactly the
         players who played tonight; everyone else's vector is already stored.
         Team rows come whole: every team's vector is rebuilt each night and they
-        are small (~10k rows for four seasons)."""
+        are small (~10k rows for four seasons).
+
+        Only the columns the recompute reads come back. ``with_names=False``
+        also leaves out PLAYER_NAME, for the nightly: its own rows carry every
+        recomputed player's name. The correction sweep has no other source."""
         pool = await self._get_pool()
         if pool is None:
             return pl.DataFrame(), pl.DataFrame()
@@ -1350,12 +1368,15 @@ class DBService:
             async with pool.acquire() as conn:
                 players = await _fetch_frame_chunked(
                     conn,
-                    "SELECT * FROM fs_player_games "
+                    f"SELECT player_id, game_id, game_date, {'player_name, ' if with_names else ''}team_id, "
+                    f"position, {_real_columns(_HISTORY_PLAYER_STATS)} FROM fs_player_games "
                     "WHERE game_date < $1 AND min >= $2 AND player_id = ANY($3::bigint[])",
                     game_date, rconfig.MIN_MINUTES, [int(p) for p in player_ids],
                 )
                 teams = await conn.fetch(
-                    "SELECT * FROM fs_team_games WHERE game_date < $1", game_date
+                    f"SELECT team_id, game_id, season, game_date, {_real_columns(_HISTORY_TEAM_STATS)} "
+                    "FROM fs_team_games WHERE game_date < $1",
+                    game_date,
                 )
                 return players, fs_records_to_frame(teams)
         except Exception as e:
@@ -2293,9 +2314,8 @@ class DBService:
             async with pool.acquire() as conn:
                 return await _fetch_frame_chunked(
                     conn,
-                    """
-                    SELECT player_id, game_id, season, game_date,
-                           min, pts, reb, ast, fg3m, stl, blk, fgm, fga, ftm, fta
+                    f"""
+                    SELECT player_id, game_id, season, game_date, {_real_columns(_SURPRISE_STATS)}
                     FROM fs_player_games
                     WHERE game_date <= $1 AND min > 0
                       AND player_id IN (

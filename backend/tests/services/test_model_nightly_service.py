@@ -54,8 +54,9 @@ class FakeDB:
     async def get_latest_fs_date_before(self, d):
         return self.latest_fs_date
 
-    async def get_fs_rows_before_for_players(self, d, player_ids):
+    async def get_fs_rows_before_for_players(self, d, player_ids, with_names=True):
         self.players_asked = list(player_ids)
+        self.names_asked = with_names
         return self.player_recs, self.team_recs
 
     async def load_feature_vectors(self, player_ids=None):
