@@ -2,8 +2,9 @@ import functools
 import json
 import logging
 import time
+from bisect import bisect_left, bisect_right
 from datetime import date, timedelta
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Mapping, Optional, Sequence
 from urllib.parse import urlsplit
 import asyncpg
 import polars as pl
@@ -46,7 +47,7 @@ _SNAPSHOT_COL_MAP = {
 }
 
 
-def _snapshot_row_to_categories(row: dict) -> dict:
+def _snapshot_row_to_categories(row: Mapping[str, Any]) -> dict:
     """A snapshot row as `team_id`/`team_name` plus one key per category code.
 
     The same wide shape the live-ESPN path builds from ESPN's own payload, so
@@ -63,6 +64,52 @@ def _snapshot_row_to_categories(row: dict) -> dict:
         'team_name': row['team_name'],
         **{cat: float(value) for cat, value in merged.items()},
     }
+
+
+def known_snapshot_period() -> int:
+    """DataProvider.known_snapshot_period(), or 0 when unknown."""
+    from app.services.data_provider import DataProvider
+    known = getattr(DataProvider(), 'known_snapshot_period', None)
+    try:
+        return int(known()) if callable(known) else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+class SeasonSnapshots:
+    """One season of team_daily_snapshot in memory: a few hundred small rows, so
+    any date range is answered from here instead of by queries of its own.
+    ``rows`` come ordered by date, then team."""
+
+    def __init__(self, rows: Sequence[Mapping[str, Any]], generation: tuple[int, ...], known_period: int):
+        self.by_date: dict[date, list[Mapping[str, Any]]] = {}
+        for row in rows:
+            self.by_date.setdefault(row['date'], []).append(row)
+        self.dates = list(self.by_date)
+        self.newest_period: int = max((row['scoring_period_id'] for row in rows), default=0)
+        self.generation = generation
+        self.known_period = known_period
+        self.loaded_at = time.monotonic()
+
+    def is_current(self, known_period: int) -> bool:
+        """Until a standings write by this process (or the generations' safety
+        cap), or until the process learns of a period these rows lack: during a
+        deploy the old process may write a night after this one loaded. That
+        reloads once per period, because a read-only server's known period
+        moves on although nothing is written."""
+        if known_period > self.newest_period and known_period > self.known_period:
+            return False
+        return data_generation.is_fresh(self.generation, (data_generation.STANDINGS,), self.loaded_at)
+
+    def latest_date(self, day: date) -> Optional[date]:
+        """The newest snapshot date on or before ``day``."""
+        i = bisect_right(self.dates, day)
+        return self.dates[i - 1] if i else None
+
+    def date_before(self, day: date) -> Optional[date]:
+        """The newest snapshot date strictly before ``day``."""
+        i = bisect_left(self.dates, day)
+        return self.dates[i - 1] if i else None
 
 
 def fs_records_to_frame(records) -> pl.DataFrame:
@@ -786,59 +833,74 @@ class DBService:
         Rows are keyed by category code, not column name, and carry whatever
         categories the league scores -- see _snapshot_row_to_categories.
         """
+        season = await self.get_season_snapshots(league_id, season_id)
+        actual_end_date = season.latest_date(end_date) if season is not None else None
+        if actual_end_date is None:
+            return None, None, [], []
+        baseline_date = season.date_before(start_date)
+        actual_start_date = (
+            baseline_date + timedelta(days=1) if baseline_date is not None
+            else min(settings.season_start, start_date)
+        )
+        return (
+            actual_end_date,
+            actual_start_date,
+            [_snapshot_row_to_categories(r) for r in season.by_date[actual_end_date]],
+            [_snapshot_row_to_categories(r) for r in season.by_date.get(baseline_date, [])],
+        )
+
+    # (league_id, season_id) -> the season's snapshot rows, and the loads running now.
+    _season_snapshots: dict[tuple[int, int], SeasonSnapshots] = {}
+    _season_snapshot_loads: dict = {}
+
+    async def get_season_snapshots(self, league_id: int, season_id: int) -> Optional[SeasonSnapshots]:
+        """Every team_daily_snapshot row of the season, read once per standings
+        write (see SeasonSnapshots.is_current). None when the read failed or
+        there is no database, which is not kept; a season with no rows is."""
+        known_period = known_snapshot_period()
+        held = DBService._season_snapshots.get((league_id, season_id))
+        if held is not None and held.is_current(known_period):
+            return held
+        # Taken before the query, and part of the key: a caller that comes after
+        # a write never joins a load that began before it.
+        generation = data_generation.current(data_generation.STANDINGS)
+        return await coalesced(
+            DBService._season_snapshot_loads, (league_id, season_id, generation, known_period),
+            lambda: self._load_season_snapshots(league_id, season_id, generation, known_period),
+        )
+
+    async def _load_season_snapshots(
+        self, league_id: int, season_id: int, generation: tuple[int, ...], known_period: int
+    ) -> Optional[SeasonSnapshots]:
         pool = await self._get_pool()
         if pool is None:
-            return None, None, [], []
+            return None
         try:
             async with pool.acquire() as conn:
-                end_row = await conn.fetchrow(
-                    "SELECT MAX(date) AS d FROM team_daily_snapshot "
-                    "WHERE league_id = $1 AND season_id = $2 AND date <= $3",
-                    league_id, season_id, end_date,
-                )
-                actual_end_date = end_row['d'] if end_row else None
-                if actual_end_date is None:
-                    return None, None, [], []
-
-                baseline_row = await conn.fetchrow(
-                    "SELECT MAX(date) AS d FROM team_daily_snapshot "
-                    "WHERE league_id = $1 AND season_id = $2 AND date < $3",
-                    league_id, season_id, start_date,
-                )
-                baseline_date = baseline_row['d'] if baseline_row else None
-                actual_start_date = (
-                    baseline_date + timedelta(days=1) if baseline_date is not None
-                    else min(settings.season_start, start_date)
-                )
-
                 dynamic = await self._supports_dynamic_categories(conn)
-                query = f"""
-                    SELECT team_id, team_name, gp, fgm, fga, fg_pct, ftm, fta, ft_pct,
-                           three_pm, reb, ast, stl, blk, pts
-                           {', stats' if dynamic else ''}
+                # None: the probe failed, so this read may lack the extra categories.
+                probed = DBService._dynamic_columns is not None
+                rows = await conn.fetch(
+                    f"""
+                    SELECT scoring_period_id, date, team_id, team_name,
+                           {', '.join(_SNAPSHOT_COL_MAP.values())}{', stats' if dynamic else ''}
                     FROM team_daily_snapshot
-                    WHERE league_id = $1 AND season_id = $2 AND date = $3
-                """
-                rows_end = await conn.fetch(query, league_id, season_id, actual_end_date)
-
-                rows_start = []
-                if baseline_date is not None:
-                    rows_start = await conn.fetch(query, league_id, season_id, baseline_date)
-
-                logger.info(
-                    f"Date range {start_date}..{end_date} resolved to snapshots "
-                    f"{actual_start_date}..{actual_end_date} ({len(rows_start)} start / {len(rows_end)} end rows)"
-                )
-
-                return (
-                    actual_end_date,
-                    actual_start_date,
-                    [_snapshot_row_to_categories(dict(r)) for r in rows_end],
-                    [_snapshot_row_to_categories(dict(r)) for r in rows_start],
+                    WHERE league_id = $1 AND season_id = $2
+                    ORDER BY date, team_id
+                    """,
+                    league_id, season_id,
                 )
         except Exception as e:
-            logger.error(f"Failed to fetch snapshots for date range: {type(e).__name__}: {e}")
-            return None, None, [], []
+            logger.error(f"Failed to load the season's snapshots: {type(e).__name__}: {e}")
+            return None
+        season = SeasonSnapshots(rows, generation, known_period)
+        logger.info(f"Season snapshots loaded: {len(rows)} rows, {len(season.by_date)} dates, "
+                    f"newest period {season.newest_period}")
+        held = DBService._season_snapshots.get((league_id, season_id))
+        # A slower load that began earlier must not replace a newer one.
+        if probed and (held is None or (held.generation, held.known_period) <= (generation, known_period)):
+            DBService._season_snapshots[(league_id, season_id)] = season
+        return season
 
     @_bumps(data_generation.ESTIMATOR)
     async def upsert_estimator_prediction(self, df: pl.DataFrame, league_id: int, season_id: int) -> bool:

@@ -642,44 +642,221 @@ def _snapshot_row(team_id: int, pts: int) -> dict:
     }
 
 
+def _season_row(period: int, day: date, team_id: int = 1, **extra) -> dict:
+    return {"scoring_period_id": period, "date": day, **_snapshot_row(team_id, period * 100), **extra}
+
+
+class SeasonConn(FakeConn):
+    """A connection whose season load returns ``rows`` as they are when it runs,
+    waiting for ``gate`` (when given) before it answers."""
+
+    def __init__(self, rows, dynamic_columns=True):
+        super().__init__(dynamic_columns=dynamic_columns)
+        self.rows = rows
+        self.gate = None
+        self.error = None
+        self.fetch = AsyncMock(side_effect=self._load)
+
+    async def _load(self, query, *args):
+        assert "FROM team_daily_snapshot" in query and "ORDER BY date, team_id" in query
+        rows, gate = list(self.rows), self.gate
+        if self.error is not None:
+            raise self.error
+        if gate is not None:
+            await gate.wait()
+        return rows
+
+    @property
+    def loads(self):
+        return self.fetch.await_count
+
+
+@pytest.fixture
+def known_period(monkeypatch):
+    """What DataProvider.known_snapshot_period() answers; a test changes [0]."""
+    known = [0]
+    monkeypatch.setattr("app.services.db_service.known_snapshot_period", lambda: known[0])
+    return known
+
+
+def _use(db_service, monkeypatch, conn):
+    monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=FakePool(conn)))
+    return conn
+
+
+def _range_of(db_service, start, end):
+    return db_service.get_snapshots_for_date_range(start, end, 1, 2026)
+
+
+JAN = [date(2026, 1, d) for d in range(1, 32)]
+
+
 @pytest.mark.asyncio
-async def test_date_range_baseline_is_the_snapshot_before_start(db_service, monkeypatch):
+async def test_date_range_baseline_is_the_snapshot_before_start(db_service, monkeypatch, known_period):
     """A snapshot dated D holds totals through D, so subtracting the one dated
     start_date would drop the start day's games: the baseline is the latest
     snapshot strictly before start_date, and the range reports start as covered."""
-    conn = FakeConn()
-    conn.fetchrow = AsyncMock(side_effect=[{"d": date(2026, 1, 10)}, {"d": date(2026, 1, 4)}])
-    conn.fetch = AsyncMock(side_effect=[[_snapshot_row(1, 300)], [_snapshot_row(1, 100)]])
-    monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=FakePool(conn)))
-
-    end, start, rows_end, rows_start = await db_service.get_snapshots_for_date_range(
-        date(2026, 1, 5), date(2026, 1, 10), 1, 2026
-    )
-
-    baseline_query = conn.fetchrow.call_args_list[1][0]
-    assert "date < $3" in baseline_query[0]
-    assert baseline_query[3] == date(2026, 1, 5)
-    assert conn.fetch.call_args_list[1][0][3] == date(2026, 1, 4)
-    assert (start, end) == (date(2026, 1, 5), date(2026, 1, 10))
+    conn = _use(db_service, monkeypatch, SeasonConn([
+        _season_row(1, JAN[3]), _season_row(2, JAN[4]), _season_row(3, JAN[9]),
+    ]))
+    end, start, rows_end, rows_start = await _range_of(db_service, JAN[4], JAN[9])
+    assert (start, end) == (JAN[4], JAN[9])
     assert rows_end[0]["PTS"] == 300 and rows_start[0]["PTS"] == 100
+    assert conn.fetch.call_args[0][1:] == (1, 2026)
 
 
 @pytest.mark.asyncio
-async def test_date_range_from_season_start_has_no_baseline(db_service, monkeypatch):
+async def test_date_range_from_season_start_has_no_baseline(db_service, monkeypatch, known_period):
+    """The season start is taken per request: startup may correct it after the rows were read."""
     from app.config import settings
-    monkeypatch.setattr(settings, "season_start", date(2026, 1, 1))
-    conn = FakeConn()
-    conn.fetchrow = AsyncMock(side_effect=[{"d": date(2026, 1, 10)}, {"d": None}])
-    conn.fetch = AsyncMock(return_value=[_snapshot_row(1, 300)])
-    monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=FakePool(conn)))
+    conn = _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[9])]))
+    monkeypatch.setattr(settings, "season_start", JAN[0])
+    end, start, rows_end, rows_start = await _range_of(db_service, JAN[4], JAN[9])
+    assert (start, rows_start) == (JAN[0], [])
+    monkeypatch.setattr(settings, "season_start", JAN[2])
+    assert (await _range_of(db_service, JAN[4], JAN[9]))[1] == JAN[2]
+    assert (await _range_of(db_service, JAN[1], JAN[9]))[1] == JAN[1]
+    assert conn.loads == 1
 
-    end, start, rows_end, rows_start = await db_service.get_snapshots_for_date_range(
-        date(2026, 1, 1), date(2026, 1, 10), 1, 2026
-    )
 
-    assert start == date(2026, 1, 1)
-    assert rows_start == []
-    assert conn.fetch.await_count == 1
+def _sql_date_range(rows, start_date, end_date):
+    """What the queries this replaced answered, over the same rows:
+    MAX(date) <= end, MAX(date) < start, then every row of each date."""
+    from app.config import settings
+    from app.services.db_service import _snapshot_row_to_categories
+    end = max((r["date"] for r in rows if r["date"] <= end_date), default=None)
+    if end is None:
+        return None, None, [], []
+    baseline = max((r["date"] for r in rows if r["date"] < start_date), default=None)
+    first = baseline + timedelta(days=1) if baseline is not None else min(settings.season_start, start_date)
+    return (end, first,
+            [_snapshot_row_to_categories(r) for r in rows if r["date"] == end],
+            [_snapshot_row_to_categories(r) for r in rows if r["date"] == baseline])
+
+
+@pytest.mark.asyncio
+async def test_every_range_answers_as_the_queries_did(db_service, monkeypatch, known_period):
+    """Gaps between snapshot dates, a team missing on a date, two periods on one
+    date, extras, and ranges before, after, across and the wrong way round."""
+    rows = [_season_row(p, JAN[d], team, stats={"TO": 3.0 * p} if p % 2 else None)
+            for p, d in ((1, 2), (2, 3), (3, 7), (4, 8), (5, 8), (6, 15), (9, 20))
+            for team in (1, 2, 3) if (p, team) != (3, 2)]
+    rows.sort(key=lambda r: (r["date"], r["team_id"]))
+    conn = _use(db_service, monkeypatch, SeasonConn(rows))
+    for start in JAN[:25]:
+        for end in JAN[:25]:
+            assert await _range_of(db_service, start, end) == _sql_date_range(rows, start, end), (start, end)
+    assert conn.loads == 1
+
+
+@pytest.mark.asyncio
+async def test_a_season_with_no_rows_is_an_answer_and_a_failed_read_is_not(db_service, monkeypatch, known_period):
+    conn = _use(db_service, monkeypatch, SeasonConn([]))
+    nothing = (None, None, [], [])
+    conn.error = ConnectionResetError("gone")
+    for loads in (1, 2):   # a failure is tried again on the next read
+        assert await _range_of(db_service, JAN[0], JAN[9]) == nothing
+        assert conn.loads == loads
+    conn.error = None
+    for _ in range(2):
+        assert await _range_of(db_service, JAN[0], JAN[9]) == nothing
+    assert conn.loads == 3
+
+
+@pytest.mark.asyncio
+async def test_a_missing_pool_is_not_kept(db_service, monkeypatch, known_period):
+    monkeypatch.setattr(db_service, "_get_pool", AsyncMock(return_value=None))
+    assert await _range_of(db_service, JAN[0], JAN[9]) == (None, None, [], [])
+    _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[3])]))
+    assert (await _range_of(db_service, JAN[0], JAN[9]))[0] == JAN[3]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_read_after_a_write_does_not_serve_the_old_rows(db_service, monkeypatch, known_period):
+    conn = _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[3])]))
+    await _range_of(db_service, JAN[0], JAN[9])
+    data_generation.bump(data_generation.STANDINGS)
+    conn.error = ConnectionResetError("gone")
+    assert await _range_of(db_service, JAN[0], JAN[9]) == (None, None, [], [])
+
+
+@pytest.mark.asyncio
+async def test_rows_read_after_a_failed_category_probe_are_used_but_not_kept(db_service, monkeypatch, known_period):
+    """They lack the extra categories the league may score."""
+    conn = _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[3], stats={"TO": 9})]))
+    conn.fetchval.side_effect = [ConnectionResetError("gone"), True]
+    assert (await _range_of(db_service, JAN[0], JAN[9]))[0] == JAN[3]
+    assert "stats" not in conn.fetch.call_args[0][0]
+    for _ in range(2):
+        assert (await _range_of(db_service, JAN[0], JAN[9]))[2][0]["TO"] == 9
+    assert "stats" in conn.fetch.call_args[0][0]
+    assert conn.loads == 2
+
+
+@pytest.mark.asyncio
+async def test_a_night_written_by_another_process_is_read_once_known(db_service, monkeypatch, known_period):
+    """A deploy: the old process writes a night after this one loaded. This one
+    learns of the period when it finds it in the database, and reads again."""
+    conn = _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[3])]))
+    known_period[0] = 1
+    assert (await _range_of(db_service, JAN[0], JAN[9]))[0] == JAN[3]
+    conn.rows.append(_season_row(2, JAN[4]))
+    assert (await _range_of(db_service, JAN[0], JAN[9]))[0] == JAN[3]
+    known_period[0] = 2
+    for _ in range(2):
+        assert (await _range_of(db_service, JAN[0], JAN[9]))[0] == JAN[4]
+    assert conn.loads == 2
+
+
+@pytest.mark.asyncio
+async def test_a_known_period_with_no_rows_is_looked_for_once(db_service, monkeypatch, known_period):
+    """Read-only mode: the known period moves on although nothing is written."""
+    conn = _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[3])]))
+    await _range_of(db_service, JAN[0], JAN[9])
+    for period in (2, 3):
+        known_period[0] = period
+        for _ in range(3):
+            assert (await _range_of(db_service, JAN[0], JAN[9]))[0] == JAN[3]
+        assert conn.loads == period
+
+
+@pytest.mark.asyncio
+async def test_the_safety_cap_reads_the_season_again(db_service, monkeypatch, known_period):
+    conn = _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[3])]))
+    await _range_of(db_service, JAN[0], JAN[9])
+    DBService._season_snapshots[(1, 2026)].loaded_at -= data_generation.MAX_AGE_S + 1
+    await _range_of(db_service, JAN[0], JAN[9])
+    assert conn.loads == 2
+
+
+@pytest.mark.asyncio
+async def test_first_reads_at_the_same_moment_share_one_load(db_service, monkeypatch, known_period):
+    conn = _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[3])]))
+    conn.gate = asyncio.Event()
+    reads = [asyncio.create_task(_range_of(db_service, JAN[0], day)) for day in JAN[5:10]]
+    await asyncio.sleep(0)
+    conn.gate.set()
+    assert [r[0] for r in await asyncio.gather(*reads)] == [JAN[3]] * 5
+    assert conn.loads == 1
+
+
+@pytest.mark.asyncio
+async def test_a_read_after_a_write_does_not_join_the_load_before_it(db_service, monkeypatch, known_period):
+    """Nor may that older load, when it ends last, replace the newer rows."""
+    conn = _use(db_service, monkeypatch, SeasonConn([_season_row(1, JAN[3])]))
+    gate = conn.gate = asyncio.Event()
+    before = asyncio.create_task(_range_of(db_service, JAN[0], JAN[9]))
+    await asyncio.sleep(0)
+    assert conn.loads == 1
+
+    conn.rows.append(_season_row(2, JAN[4]))
+    conn.gate = None
+    data_generation.bump(data_generation.STANDINGS)
+    assert (await _range_of(db_service, JAN[0], JAN[9]))[0] == JAN[4]
+    gate.set()
+    assert (await before)[0] == JAN[3]
+    assert (await _range_of(db_service, JAN[0], JAN[9]))[0] == JAN[4]
+    assert conn.loads == 2
 
 
 @pytest.mark.asyncio
