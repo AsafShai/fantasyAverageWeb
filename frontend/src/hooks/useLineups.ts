@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTeamMinutesMutation } from '../store/api/fantasyApi'
 import type { PlayerMatchup, Projection } from '../types/api'
 import { usePersistedState } from './usePersistedState'
@@ -43,10 +43,13 @@ interface Override {
   team: string
   /** The one player this what-if is for; null: the whole team. */
   player: string | null
-  /** The injury report and game the change was made on: a later report, or the
-   *  next slate, is not what the visitor edited, so the change is dropped. */
+  /** The injury report and game `out` and `projections` are for. On another
+   *  game day, or after a new report, the change is asked again for that one. */
   basis: string
+  /** Everyone taken as out, replacing the report. */
   out: string[]
+  /** What the visitor asked for, against the report: it holds from day to day. */
+  wants: { out: string[]; plays: string[] }
   projections: Record<string, Projection> | null
   pending: boolean
 }
@@ -59,7 +62,9 @@ const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every
  * Out and Doubtful on the injury report as not playing and moves the
  * teammates' default minutes; here the visitor can say otherwise for any
  * significant player (he will play after all, or what if he does not) and go
- * back to the report. Nothing is saved: it is this visit's what-if.
+ * back to the report. Nothing is saved: it is this visit's what-if, and it
+ * stays through the visit: on another game day, or after a new injury report,
+ * the same change is asked again for that game, until the visitor removes it.
  *
  * A change is for the whole team (every row of the team follows it) or for one
  * player only (`scope`): a player's own what-if starts from the team's and
@@ -195,9 +200,10 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
       put(key, confirmed.current[key] = { ...asked, projections, pending: false })
     } catch (error) {
       if (!current()) return
-      // Back to the last what-if the server answered (or none), so the page never
-      // lists a change the minutes do not follow, and pressing again asks again.
-      put(key, confirmed.current[key])
+      // Back to the last what-if the server answered for this game (or none), so the page
+      // never lists a change the minutes do not follow, and pressing again asks again.
+      const back = confirmed.current[key]
+      put(key, back?.basis === asked.basis ? back : undefined)
       if ((error as { status?: number }).status === 409) onStale?.()   // the slate moved on to another game
       else setFailed(key, true)
     }
@@ -232,9 +238,25 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
       drop(key)   // nothing of his own left: the slate's numbers, or the team's what-if
       return
     }
-    const asked = { team, player: only, basis: basis[team], out: list, projections: before?.projections ?? null, pending: true }
+    const wants = { out: list.filter((n) => !reported.includes(n)), plays: reported.filter((n) => !list.includes(n)) }
+    const asked = { team, player: only, basis: basis[team], out: list, wants, projections: before?.projections ?? null, pending: true }
     void send(key, asked, matchups.find((m) => m.pro_team === team)?.game_date ?? null)
   }, [matchups, overrides, reportedOut, basis, scope, drop, send])
+
+  // A change made for another game day, or before the latest injury report,
+  // is asked again for the game the page shows now.
+  useEffect(() => {
+    if (!enabled) return
+    for (const [key, o] of Object.entries(saved)) {
+      const now = basis[o.team]
+      if (now === undefined || now === o.basis) continue
+      const reported = reportedOut[o.team] ?? []
+      const out = [...reported.filter((n) => !o.wants.plays.includes(n)), ...o.wants.out.filter((n) => !reported.includes(n))]
+      const gameDate = matchups.find((m) => m.pro_team === o.team)?.game_date ?? null
+      // After this render, not within it: the request starts by marking the change as pending.
+      queueMicrotask(() => { void send(key, { ...o, basis: now, out, projections: null, pending: true }, gameDate) })
+    }
+  }, [saved, basis, reportedOut, matchups, enabled, send])
 
   /** Every what-if in force, against the injury report: what the page lists above the table. */
   const changes = useMemo((): LineupChange[] => (enabled ? Object.entries(overrides) : []).map(([key, o]) => {

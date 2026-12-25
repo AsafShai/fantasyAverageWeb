@@ -813,7 +813,7 @@ export interface paths {
         put?: never;
         /**
          * Team Minutes
-         * @description What-if for one team of the upcoming slate: its players' default minutes
+         * @description What-if for one team of the upcoming slate, or of a coming game day: its players' default minutes
          *     and projections when exactly ``out`` do not play. The visitor's own view of
          *     who plays; nothing is stored.
          */

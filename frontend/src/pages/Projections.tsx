@@ -137,7 +137,9 @@ export default function Projections() {
   // what-if/debug view where Out is tag-only (InjuryBadge), never filtered.
   const isLiveSlate = slateDate === '' && !!currentSlateDate;
   // Who plays tonight, per team: the injury report unless the visitor says otherwise.
-  const lineups = useLineups(matchups, isLiveSlate, refetch);
+  // Who plays can be changed on the live slate and on any coming game day, not on a past one.
+  const canEdit = isLiveSlate || upcomingDates.includes(slateDate);
+  const lineups = useLineups(matchups, canEdit, refetch);
   const [lineupFor, setLineupFor] = useState<{ team: string; player: string } | null>(null);
   const openLineup = lineupFor ? lineups.dialog(lineupFor.team, lineupFor.player) : undefined;
   const openedFrom = lineupFor && lineups.rows.find((m) => m.player_name === lineupFor.player)?.projection;
@@ -165,10 +167,10 @@ export default function Projections() {
     if (!m.on_depth_chart) return false;
     // An Out player is hidden only while the minutes count him out: not one
     // the visitor switched to playing, nor one ESPN expects back by a later game.
-    if (isLiveSlate && (m.injury_status === 'Out' || m.injury_status === 'Suspended')
+    if (canEdit && (m.injury_status === 'Out' || m.injury_status === 'Suspended')
       && m.projection?.counted_out !== false && !lineups.switchedOn.has(m.player_name)) return false;
     return true;
-  }), [lineups.rows, lineups.switchedOn, isLiveSlate]);
+  }), [lineups.rows, lineups.switchedOn, canEdit]);
 
   const nbaTeamOptions = useMemo(
     () => Array.from(new Set(withGames.map((m) => m.pro_team))).sort(),

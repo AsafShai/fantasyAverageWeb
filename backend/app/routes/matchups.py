@@ -171,21 +171,24 @@ def _projection_model(proj: dict) -> Projection:
 @limiter.limit('60/minute')
 @limiter.limit('600/minute', key_func=everyone)
 async def team_minutes(request: Request, body: TeamMinutesRequest) -> list[TeamMinutesPlayer]:
-    """What-if for one team of the upcoming slate: its players' default minutes
+    """What-if for one team of the upcoming slate, or of a coming game day: its players' default minutes
     and projections when exactly ``out`` do not play. The visitor's own view of
     who plays; nothing is stored."""
     games_today, players_df, charts = await asyncio.gather(
         _matchup_service.get_games_today(), _data_provider.get_players_df(stat_split_type_id=0),
         _depth_chart_service.get_on_depth_chart_names({body.team}),
     )
-    game = games_today.get(body.team)
-    if game is None:
-        raise HTTPException(status_code=404, detail=f'{body.team} is not on the upcoming slate')
-    # A page left open overnight still shows last night's game: its what-if
-    # must not be answered with the next one.
     slate_date = _matchup_service.get_schedule_date()
     if body.game_date is not None and slate_date is not None and body.game_date != slate_date:
-        raise HTTPException(status_code=409, detail=f'The slate moved on to {slate_date}')
+        # Another day's slate: one of the coming game days the picker offers.
+        # Anything else is a page left open overnight, still showing last
+        # night's game: its what-if must not be answered with the next one.
+        if body.game_date not in await _matchup_service.get_upcoming_game_dates():
+            raise HTTPException(status_code=409, detail=f'The slate moved on to {slate_date}')
+        games_today = await _matchup_service.get_games_today(date=body.game_date.replace('-', ''))
+    game = games_today.get(body.team)
+    if game is None:
+        raise HTTPException(status_code=404, detail=f'{body.team} does not play on that slate')
     if not await _projection_service.has_minutes_model():
         # Without it nobody is significant and the answer would be plain
         # defaults that look like a result.
