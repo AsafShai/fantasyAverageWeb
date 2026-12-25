@@ -279,13 +279,17 @@ def reset_box_store_and_data_generations():
     data_generation.reset()
     DBService._recent_dates.clear()
     DBService._season_snapshots.clear()
+    DBService._rankings_seasons.clear()
     DBService._season_snapshot_loads.clear()
+    DBService._rankings_season_loads.clear()
     yield
     player_box_store.clear()
     data_generation.reset()
     DBService._recent_dates.clear()
     DBService._season_snapshots.clear()
+    DBService._rankings_seasons.clear()
     DBService._season_snapshot_loads.clear()
+    DBService._rankings_season_loads.clear()
 
 @pytest.fixture(autouse=True)
 def no_read_prewarm(monkeypatch):
