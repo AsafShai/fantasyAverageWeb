@@ -31,17 +31,35 @@ describe('InjuryTable', () => {
     expect(screen.getAllByText('DAL').length).toBeGreaterThan(0);
   });
 
-  it('highlights updated report entries in both the table and legacy mobile cards', () => {
-    const newEntry = rec({ player: 'New Player' });
-    const { container } = renderWithProviders(<InjuryTable
-      records={[rec(), newEntry]}
-      totalCount={2}
-      recentlyUpdated={new Map([[injuryRecordKey(newEntry), 30_000]])}
-    />);
-    const highlighted = container.querySelectorAll('[data-recently-updated]');
-    expect(highlighted).toHaveLength(2);
-    expect(Array.from(highlighted, row => row.tagName)).toEqual(['TR', 'DIV']);
-    highlighted.forEach(row => expect(row).toHaveTextContent('New Player'));
+  it.each([['table', false, 'TR'], ['phone cards', true, 'DIV']])(
+    'draws only the %s at that width, with updated report entries highlighted',
+    (_, belowSm, tag) => {
+      const { matchMedia } = window;
+      vi.stubGlobal('matchMedia', (query: string) => ({ ...matchMedia(query), matches: belowSm }));
+      const newEntry = rec({ player: 'New Player' });
+      const { container } = renderWithProviders(<InjuryTable
+        records={[rec(), newEntry]}
+        totalCount={2}
+        recentlyUpdated={new Map([[injuryRecordKey(newEntry), 30_000]])}
+      />);
+      expect(screen.getAllByText('New Player')).toHaveLength(1);
+      expect(screen.queryAllByRole('table')).toHaveLength(belowSm ? 0 : 1);
+      const highlighted = container.querySelectorAll('[data-recently-updated]');
+      expect(Array.from(highlighted, row => row.tagName)).toEqual([tag]);
+      expect(highlighted[0]).toHaveTextContent('New Player');
+      vi.unstubAllGlobals();
+    },
+  );
+
+  it('keeps the rows as they are when the page redraws with the same data', () => {
+    const records = [rec()];
+    const playerIdFor = vi.fn(() => undefined);
+    const table = () => <InjuryTable records={records} totalCount={1} playerIdFor={playerIdFor} />;
+    const { rerender } = renderWithProviders(table());
+    const calls = playerIdFor.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    rerender(table());
+    expect(playerIdFor).toHaveBeenCalledTimes(calls);
   });
 
   it('uses initials if a matched player photo fails to load', () => {

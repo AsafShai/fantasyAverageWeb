@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Link } from 'react-router';
 import type { InjuryRecord } from '../../types/injury';
+import { useIsBelowSm } from '../../hooks/useIsBelowSm';
 import { injuryRecordKey } from '../../utils/injuryBadges';
 import { fmtTimestamp, parseGameParts, sortInjuries, useDepthChartTeamId, type InjurySortDir, type InjurySortKey } from './injuryFormat';
 import { useInjuryTeamAbbr, type InjuryPlayerIdLookup } from './injuryVisualHooks';
@@ -45,11 +46,13 @@ interface Props {
   recentlyUpdated?: ReadonlyMap<string, number>;
 }
 
-export default function InjuryTable({ records, totalCount, playerIdFor, recentlyUpdated }: Props) {
+function InjuryTable({ records, totalCount, playerIdFor, recentlyUpdated }: Props) {
   const [sortKey, setSortKey] = useState<SortKey>('last_update');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const depthChartTeamId = useDepthChartTeamId();
   const teamAbbr = useInjuryTeamAbbr();
+  // Only the layout that shows is built: building both took twice as long.
+  const cards = useIsBelowSm();
 
   function handleSort(key: SortKey) {
     if (sortKey === key) {
@@ -74,7 +77,7 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
   return (
     <>
       {/* Desktop table */}
-      <Table aria-label="Injuries" size="lg" lines tall boxClassName="hidden sm:block rounded-lg border border-line">
+      {!cards && <Table aria-label="Injuries" size="lg" lines tall boxClassName="hidden sm:block rounded-lg border border-line">
         <thead>
           <tr>
             <SortHeader active={sortKey === 'team'} dir={sortDir} onSort={() => handleSort('team')} mark={SORT_MARK} className={thSortClass}>Team</SortHeader>
@@ -123,8 +126,9 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
             );
           })}
         </tbody>
-      </Table>
+      </Table>}
 
+      {cards && <>
       {/* Mobile sort controls */}
       <div className="sm:hidden flex items-center gap-2 mb-2">
         <span className="text-xs text-muted shrink-0">Sort by:</span>
@@ -194,6 +198,10 @@ export default function InjuryTable({ records, totalCount, playerIdFor, recently
           );
         })}
       </div>
+      </>}
     </>
   );
 }
+
+// Typing in the search box redraws the page on every key; the rows only change after the pause.
+export default memo(InjuryTable);
