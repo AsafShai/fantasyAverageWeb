@@ -44,7 +44,7 @@ export function NightMapStatPicker({ metrics, values, value, onChange }: { metri
         // For fingers and mice only: the keyboard reaches every stat already.
         <button type="button" aria-hidden="true" tabIndex={-1} className="nm-stats-next"
           onClick={() => strip.current?.scrollBy?.({ left: strip.current.clientWidth * 0.7, behavior: scrollStyle() })}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3l5 5-5 5" /></svg>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3l5 5-5 5" /></svg>
         </button>
       )}
     </div>

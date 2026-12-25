@@ -121,6 +121,24 @@ async def test_project_today_does_not_reuse_predictions_across_stores():
     assert new.predict_many.call_count == 1
 
 
+@pytest.mark.parametrize('meta, features, expected', [
+    # 60% last 5, 40% season.
+    ({'MIN_LAST5_ALL': 20.0, 'MIN_SEASON_ALL': 30.0}, {}, 24.0),
+    # A store without one of the two, or with a missing value, falls back.
+    ({'MIN_LAST5_ALL': 20.0}, {}, 20.0),
+    ({'MIN_LAST5_ALL': 20.0, 'MIN_SEASON_ALL': float('nan')}, {}, 20.0),
+    ({'MIN_LAST5_ALL': float('nan'), 'MIN_SEASON_ALL': float('nan')}, {'MIN_w10_mean': 18.0}, 18.0),
+    (None, {}, 0.0),
+])
+def test_default_minutes(meta, features, expected):
+    from app.services.live_projection_service import _default_minutes
+
+    store = MagicMock()
+    store.player_meta.return_value = meta
+    store.player_features.return_value = features
+    assert _default_minutes(store, 1) == expected
+
+
 def test_today_is_the_us_date_during_the_evening_games():
     """8:30 pm Eastern is already the next day in UTC, the server's clock. A
     player on the second night of a back-to-back must still read as one day of

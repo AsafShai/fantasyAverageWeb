@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import EspnUpdatedNote from '../EspnUpdatedNote'
 import NoSpoilersSwitch from '../boxScores/NoSpoilersSwitch'
@@ -7,7 +7,7 @@ import { useTonightGames } from '../../hooks/useTonightGames'
 import { formatEspnUpdated } from '../../utils/espnUpdated'
 import { liveBadgeText, liveMoment } from '../../utils/live'
 import type { LiveBlock } from '../../types/api'
-import { Button } from '../../ui'
+import { Button, useEscape } from '../../ui'
 
 interface LiveBadgeProps {
   live?: LiveBlock | null
@@ -31,6 +31,8 @@ const LiveBadge = ({ live, espnUpdatedAt, align = 'right', liveDetail, className
   // Shared with Box Scores and the Daily roster, so the choice is remembered.
   const [noSpoilers, setNoSpoilers] = usePersistedState('boxScores.noSpoilers', false)
   const panelId = useId()
+  const button = useRef<HTMLButtonElement>(null)
+  useEscape(open, () => { setOpen(false); button.current?.focus() })
   const { games, isLoading } = useTonightGames(open && moment !== null, noSpoilers, live?.slate_date)
 
   if (!live || !moment) return <EspnUpdatedNote updatedAt={espnUpdatedAt} className={className} />
@@ -41,10 +43,10 @@ const LiveBadge = ({ live, espnUpdatedAt, align = 'right', liveDetail, className
 
   return (
     <span className={`relative inline-flex ${className}`}>
-      <Button variant="plain" size="bare"
+      <Button ref={button} variant="plain" size="bare"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        aria-controls={panelId}
+        aria-controls={open ? panelId : undefined}
         className={`inline-flex min-h-7 items-center gap-2 rounded-full border px-2.5 py-0.5 text-xs ${
           isLive
             ? 'border-line-emerald-strong bg-tint-emerald text-on-chip-emerald'
@@ -62,9 +64,11 @@ const LiveBadge = ({ live, espnUpdatedAt, align = 'right', liveDetail, className
       {open && (
         <div
           id={panelId}
+          role="group"
+          aria-label="Tonight's games"
           className={`absolute top-8 z-50 flex w-72 flex-col gap-2 rounded-lg border border-line bg-surface p-3.5 text-left text-ink shadow-xl ${align === 'right' ? 'right-0' : 'left-0'}`}
         >
-          <div className="text-2xs font-semibold uppercase tracking-wide text-muted">Tonight's games</div>
+          <div aria-hidden="true" className="text-2xs font-semibold uppercase tracking-wide text-muted">Tonight's games</div>
           <NoSpoilersSwitch on={noSpoilers} onChange={setNoSpoilers} />
           {isLoading && <div className="text-xs text-muted">Loading…</div>}
           {games.map(g => (

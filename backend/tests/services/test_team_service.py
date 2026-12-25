@@ -2,11 +2,10 @@ from datetime import date
 
 import pytest
 import pytest_asyncio
-import pandas as pd
 import polars as pl
 from unittest.mock import Mock, patch, AsyncMock, MagicMock
 from app.services.team_service import TeamService
-from app.models import Team, TeamDetail, TeamPlayers, Player, ShotChartStats, AverageStats, RankingStats, PlayerStats, StatTimePeriod
+from app.models import Team, TeamDetail, TeamPlayers, ShotChartStats, AverageStats, RankingStats, StatTimePeriod
 from app.exceptions import InvalidParameterError, ResourceNotFoundError, DataSourceError
 import app.services.player_service as player_service_module
 
@@ -23,7 +22,7 @@ def fixed_anchor_date(monkeypatch):
 @pytest.fixture
 def team_service():
     """Create TeamService instance with mocked dependencies"""
-    with patch('app.services.team_service.DataProvider') as mock_data_provider, \
+    with patch('app.services.team_service.DataProvider'), \
             patch('app.services.team_service.ResponseBuilder') as mock_response_builder:
         service = TeamService()
         service.data_provider = AsyncMock()
@@ -261,7 +260,7 @@ class TestTeamServiceResponseBuilding:
     @pytest.fixture
     def response_building_team_service(self, sample_totals_df, sample_averages_df, sample_rankings_df, team_service_players_df):
         """Create TeamService with mocked DataProvider but real ResponseBuilder"""
-        with patch('app.services.team_service.DataProvider') as mock_data_provider:
+        with patch('app.services.team_service.DataProvider'):
             service = TeamService()
             # Mock only the data provider to avoid API calls
             service.data_provider = AsyncMock()

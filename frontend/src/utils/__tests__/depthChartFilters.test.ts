@@ -13,14 +13,14 @@ function pos(
 describe('applyDepthChartFilters', () => {
   const base: DepthChartPosition[] = [
     pos('PG', [
-      { id: '1', display_name: 'A', short_name: 'A', injury: { status: 'Out' } },
+      { id: '1', display_name: 'A', short_name: 'A', injury: { source: 'report', status: 'Out' } },
       { id: '2', display_name: 'B', short_name: 'B', injury: null },
-      { id: '3', display_name: 'C', short_name: 'C' },
-      { id: '4', display_name: 'D', short_name: 'D' },
-      { id: '5', display_name: 'E', short_name: 'E' },
-      { id: '6', display_name: 'F', short_name: 'F' },
+      { injury: null, id: '3', display_name: 'C', short_name: 'C' },
+      { injury: null, id: '4', display_name: 'D', short_name: 'D' },
+      { injury: null, id: '5', display_name: 'E', short_name: 'E' },
+      { injury: null, id: '6', display_name: 'F', short_name: 'F' },
     ]),
-    pos('SG', [{ id: '7', display_name: 'G', short_name: 'G' }]),
+    pos('SG', [{ injury: null, id: '7', display_name: 'G', short_name: 'G' }]),
   ];
 
   it('caps at five players per position with no filters', () => {
@@ -38,10 +38,10 @@ describe('applyDepthChartFilters', () => {
   it('excludedStatuses can exclude multiple statuses', () => {
     const withStatuses: DepthChartPosition[] = [
       pos('PG', [
-        { id: '1', display_name: 'OutPlayer', short_name: 'O', injury: { status: 'Out' } },
-        { id: '2', display_name: 'DoubtfulPlayer', short_name: 'D', injury: { status: 'Doubtful' } },
-        { id: '3', display_name: 'QuestionablePlayer', short_name: 'Q', injury: { status: 'Questionable' } },
-        { id: '4', display_name: 'Healthy', short_name: 'H' },
+        { id: '1', display_name: 'OutPlayer', short_name: 'O', injury: { source: 'report', status: 'Out' } },
+        { id: '2', display_name: 'DoubtfulPlayer', short_name: 'D', injury: { source: 'report', status: 'Doubtful' } },
+        { id: '3', display_name: 'QuestionablePlayer', short_name: 'Q', injury: { source: 'report', status: 'Questionable' } },
+        { injury: null, id: '4', display_name: 'Healthy', short_name: 'H' },
       ]),
     ];
     const r = applyDepthChartFilters(withStatuses, new Set(['Out', 'Doubtful']), false);
@@ -51,12 +51,12 @@ describe('applyDepthChartFilters', () => {
   it('removeDuplicates keeps player only in best slot', () => {
     const dup: DepthChartPosition[] = [
       pos('PG', [
-        { id: 'x', display_name: 'Dup', short_name: 'D' },
-        { id: '2', display_name: 'Other', short_name: 'O' },
+        { injury: null, id: 'x', display_name: 'Dup', short_name: 'D' },
+        { injury: null, id: '2', display_name: 'Other', short_name: 'O' },
       ]),
       pos('SG', [
-        { id: 'x', display_name: 'Dup', short_name: 'D' },
-        { id: '3', display_name: 'Y', short_name: 'Y' },
+        { injury: null, id: 'x', display_name: 'Dup', short_name: 'D' },
+        { injury: null, id: '3', display_name: 'Y', short_name: 'Y' },
       ]),
     ];
     const r = applyDepthChartFilters(dup, new Set(), true);
@@ -69,12 +69,12 @@ describe('applyDepthChartFilters', () => {
   it('applies both filters', () => {
     const mixed: DepthChartPosition[] = [
       pos('PG', [
-        { id: '1', display_name: 'OutDup', short_name: 'O', injury: { status: 'Out' } },
-        { id: 'x', display_name: 'Dup', short_name: 'D' },
+        { id: '1', display_name: 'OutDup', short_name: 'O', injury: { source: 'report', status: 'Out' } },
+        { injury: null, id: 'x', display_name: 'Dup', short_name: 'D' },
       ]),
       pos('SG', [
-        { id: 'x', display_name: 'Dup', short_name: 'D' },
-        { id: '4', display_name: 'Two', short_name: 'T' },
+        { injury: null, id: 'x', display_name: 'Dup', short_name: 'D' },
+        { injury: null, id: '4', display_name: 'Two', short_name: 'T' },
       ]),
     ];
     const r = applyDepthChartFilters(mixed, new Set(['Out']), true);
@@ -90,7 +90,7 @@ describe('applyDepthChartFilters', () => {
 
   it('does not filter player without injury when statuses are excluded', () => {
     const onlyOk: DepthChartPosition[] = [
-      pos('C', [{ id: '1', display_name: 'Z', short_name: 'Z' }]),
+      pos('C', [{ injury: null, id: '1', display_name: 'Z', short_name: 'Z' }]),
     ];
     const r = applyDepthChartFilters(onlyOk, new Set(['Out']), false);
     expect(r[0].players).toHaveLength(1);
@@ -101,8 +101,8 @@ describe('countInjuryHiddenPlayers', () => {
   it('counts only players with excluded injury statuses', () => {
     const positions: DepthChartPosition[] = [
       pos('PG', [
-        { id: '1', display_name: 'Out', short_name: 'O', injury: { status: 'Out' } },
-        { id: '2', display_name: 'Fine', short_name: 'F' },
+        { id: '1', display_name: 'Out', short_name: 'O', injury: { source: 'report', status: 'Out' } },
+        { injury: null, id: '2', display_name: 'Fine', short_name: 'F' },
       ]),
     ];
     expect(countInjuryHiddenPlayers(positions, new Set())).toBe(0);

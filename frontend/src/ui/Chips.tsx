@@ -7,10 +7,10 @@ interface ChipProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'
   children: ReactNode
 }
 
-/** Pill-shaped toggle button; dark when selected. */
+/** Pill-shaped toggle button; dark when selected. One that removes something is not on or off for a screen reader. */
 export function Chip({ selected = false, removable = false, className = '', children, ...rest }: ChipProps) {
   return (
-    <button type="button" aria-pressed={selected} className={`mr-chip ${className}`.trim()} {...rest}>
+    <button type="button" data-on={selected || undefined} aria-pressed={removable ? undefined : selected} className={`mr-chip ${className}`.trim()} {...rest}>
       {children}
       {removable && <span className="mr-chip-x" aria-hidden="true">×</span>}
     </button>

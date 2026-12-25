@@ -13,6 +13,7 @@ vi.mock('html-to-image', () => ({ toBlob: vi.fn(async () => new Blob(['png'], { 
 
 function line(stats: Record<string, number>): SlateLine {
   return {
+    on_court: false, usg: '', oreb: '', dreb: '', pf: '', plus_minus: '',
     player_id: '7', name: 'Cam Spencer', position: 'G', team_abbr: 'MEM', team_logo: '', opponent_abbr: 'UTA',
     is_home: true, game_id: '1', game_status: 'live', min: '32', pts: '28', reb: '4', ast: '5',
     stl: '1', blk: '0', tov: '1', fg: '11-20', fg3: '3-8', ft: '3-3', stats,
@@ -37,6 +38,7 @@ describe('z-score breakdown', () => {
     const user = userEvent.setup()
     const stats = { MIN: 32, PTS: 28, TO: 1, 'FG%': 0.55, FGM: 11, FGA: 20 }
     const night: SlateValues = {
+      fantasy_players: {},
       date: '2026-12-08', complete: false, games_counted: 1,
       categories: ['PTS', 'TO', 'FG%'], reverse_categories: ['TO'], players: [line(stats)],
     }

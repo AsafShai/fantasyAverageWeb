@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import InjuryFilters from '../injuries/InjuryFilters';
@@ -55,8 +55,7 @@ describe('InjuryFilters', () => {
         teams={['DAL', 'BOS']}
       />,
     );
-    const teamBtn = screen.getByRole('button', { name: /DAL/ });
-    await user.click(within(teamBtn).getByText('✕'));
+    await user.click(screen.getByRole('button', { name: 'Clear teams' }));
     expect(onChange).toHaveBeenCalledWith({ search: '', teams: [], statuses: [] });
   });
 });

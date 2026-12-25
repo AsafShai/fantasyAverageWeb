@@ -1,9 +1,8 @@
 import { useMemo } from 'react'
-import { PhoneCard, Chip, ChipRow, Checkbox } from '../../ui'
+import { PhoneCard, Chip, ChipRow, Checkbox, PhoneNotice } from '../../ui'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { useTabPrefs } from '../shell/tabPrefs'
 import { CATALOG, GROUP_ORDER, MAX_TABS, MIN_TABS, PRESETS, getTab, type TabDef } from '../shell/tabs'
-import './settings.css'
 
 /*
  * Phone settings (the ⚙ in the header). Today: my team and the tab bar. The bar
@@ -11,9 +10,16 @@ import './settings.css'
  * already in it and in this browser's storage.
  */
 
+const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--mr-primary-2)'
+const LIST = 'overflow-hidden rounded-xl bg-mr-sunken'
+const ROW = 'flex min-h-14 items-center gap-2 pr-1 pl-2 [&+li]:border-t [&+li]:border-mr-divider'
+const NAME = 'flex min-w-0 flex-1 flex-col text-left text-[15px] font-semibold'
+const SUB = 'text-xs/[1.35] font-normal text-mr-muted'
+const ICON_BUTTON = `inline-flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-mr-text-2! disabled:cursor-default disabled:text-(--mr-grabber)! ${FOCUS}`
+
 function TabIcon({ tab }: { tab: TabDef }) {
   return (
-    <span className="mr-set-ico" aria-hidden="true">
+    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-(--mr-primary-soft) text-mr-primary" aria-hidden="true">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d={tab.icon} />
       </svg>
@@ -50,11 +56,11 @@ export default function SettingsPage() {
   })).filter((g) => g.items.length > 0)
 
   return (
-    <div className="mr-set">
-      <h1 className="mr-h1 mr-set-title">Settings</h1>
+    <div className="mr-page">
+      <h1 className="mr-h1 px-0.5">Settings</h1>
 
       <PhoneCard title="My team" id="my-team">
-        <p className="mr-meta mr-set-lede">Used by the My Team shortcut and highlighted across the site.</p>
+        <p className="mr-meta leading-[1.45]">Used by the My Team shortcut and highlighted across the site.</p>
         <label className="mr-select mr-native-select mr-wide">
           <span className="mr-select-label">{myTeam ? myTeam.team_name : 'Select my team'}</span>
           <span className="mr-caret" aria-hidden="true">▾</span>
@@ -81,7 +87,7 @@ export default function SettingsPage() {
           </button>
         }
       >
-        <p className="mr-meta mr-set-lede">
+        <p className="mr-meta leading-[1.45]">
           Pick {MIN_TABS} to {MAX_TABS} tabs. Changes show in the bar below right away, and every page stays in the ☰ menu.
         </p>
 
@@ -93,32 +99,32 @@ export default function SettingsPage() {
           ))}
         </ChipRow>
 
-        <div className="mr-set-count">
-          <h3 className="mr-set-h3">In your tab bar</h3>
+        <div className="mt-1 flex items-baseline justify-between">
+          <h3 className="font-bold" style={{ fontSize: 14 }}>In your tab bar</h3>
           <span className="mr-num mr-meta">{inBar.length} of {MAX_TABS}</span>
         </div>
-        <ol className="mr-set-list" aria-label="Tabs in your bar">
+        <ol className={LIST} aria-label="Tabs in your bar">
           {inBar.map((tab, i) => (
-            <li key={tab.id} className="mr-set-row">
-              <span className="mr-num mr-set-pos">{i + 1}</span>
+            <li key={tab.id} className={ROW}>
+              <span className="mr-num w-[18px] text-center text-compact font-semibold text-mr-muted">{i + 1}</span>
               <TabIcon tab={tab} />
-              <span className="mr-set-name">
+              <span className={NAME}>
                 {tab.label}
                 {tab.group === 'Shortcuts' && (
-                  <span className="mr-set-sub">
+                  <span className={SUB}>
                     {tab.needsTeam && !myTeam ? 'Choose my team above first' : tab.description}
                   </span>
                 )}
               </span>
-              <button type="button" className="mr-set-btn" aria-label={`Move ${tab.label} earlier`} disabled={i === 0} onClick={() => move(i, -1)}>
+              <button type="button" className={ICON_BUTTON} aria-label={`Move ${tab.label} earlier`} disabled={i === 0} onClick={() => move(i, -1)}>
                 <Arrow up />
               </button>
-              <button type="button" className="mr-set-btn" aria-label={`Move ${tab.label} later`} disabled={i === inBar.length - 1} onClick={() => move(i, 1)}>
+              <button type="button" className={ICON_BUTTON} aria-label={`Move ${tab.label} later`} disabled={i === inBar.length - 1} onClick={() => move(i, 1)}>
                 <Arrow up={false} />
               </button>
               <button
                 type="button"
-                className="mr-set-btn mr-set-remove"
+                className={`${ICON_BUTTON} enabled:text-mr-down!`}
                 aria-label={`Remove ${tab.label}`}
                 disabled={atMin}
                 onClick={() => setTabs(ids.filter((id) => id !== tab.id))}
@@ -132,30 +138,30 @@ export default function SettingsPage() {
         </ol>
         {atMin && <p className="mr-meta">Keep at least {MIN_TABS} tabs.</p>}
 
-        <h3 className="mr-set-h3">Add to the bar</h3>
-        {full && <p className="mr-set-full" role="status">The bar is full. Remove a tab to add another.</p>}
+        <h3 className="font-bold" style={{ fontSize: 14 }}>Add to the bar</h3>
+        {full && <PhoneNotice className="py-2.5 text-compact font-medium" role="status">The bar is full. Remove a tab to add another.</PhoneNotice>}
         {groups.map(({ group, items }) => (
-          <section key={group} className="mr-set-group" aria-label={group}>
-            <h4 className="mr-set-h4">
+          <section key={group} className="flex flex-col gap-1" aria-label={group}>
+            <h4 className="px-0.5 text-xs/normal font-semibold text-mr-muted">
               {group}
-              {group === 'Shortcuts' && <span className="mr-set-h4-note"> · jump to your team, recent pages or search</span>}
+              {group === 'Shortcuts' && <span className="font-normal"> · jump to your team, recent pages or search</span>}
             </h4>
-            <ul className="mr-set-list">
+            <ul className={LIST}>
               {items.map((tab) => (
-                <li key={tab.id} className="mr-set-row">
+                <li key={tab.id} className={ROW}>
                   <button
                     type="button"
-                    className="mr-set-add"
+                    className={`group flex min-h-14 w-full cursor-pointer items-center gap-2 py-1.5 pr-2 pl-0 disabled:cursor-default disabled:opacity-50 ${FOCUS}`}
                     disabled={full}
                     aria-label={`Add ${tab.label}`}
                     onClick={() => setTabs([...ids, tab.id])}
                   >
                     <TabIcon tab={tab} />
-                    <span className="mr-set-name">
+                    <span className={NAME}>
                       {tab.label}
-                      {tab.description && <span className="mr-set-sub">{tab.description}</span>}
+                      {tab.description && <span className={SUB}>{tab.description}</span>}
                     </span>
-                    <span className="mr-set-addtag" aria-hidden="true">+ Add</span>
+                    <span className="shrink-0 px-2 py-1.5 text-compact font-semibold text-mr-primary group-disabled:text-mr-faint" aria-hidden="true">+ Add</span>
                   </button>
                 </li>
               ))}
@@ -165,18 +171,18 @@ export default function SettingsPage() {
       </PhoneCard>
 
       <PhoneCard title="Display">
-        <label className="mr-set-switchrow">
+        <label className="flex min-h-11 items-center justify-between gap-3 text-[15px] font-medium">
           <span>Show tab labels</span>
           <Checkbox
             role="switch"
-            className="mr-set-switch"
+            className="mr-switch"
             checked={labels}
             onChange={(e) => setLabels(e.target.checked)}
           />
         </label>
       </PhoneCard>
 
-      <p className="mr-meta mr-set-foot">Saved on this device only.</p>
+      <p className="mr-meta mb-1 text-center">Saved on this device only.</p>
     </div>
   )
 }

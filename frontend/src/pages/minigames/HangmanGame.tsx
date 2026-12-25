@@ -15,7 +15,7 @@ import { useAutoNext } from '../../minigames/useAutoNext'
 import { useRunEnd } from '../../minigames/useRunEnd'
 import { HANGMAN_MAX_WRONG, type MinigamePlayer } from '../../minigames/types'
 import { useMobileRedesign } from '../../mobile/flag'
-import { Button } from '../../ui'
+import { Button, announce } from '../../ui'
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 const HINTS = [
@@ -35,7 +35,7 @@ function lettersInName(name: string): Set<string> {
 
 function HangmanFigure({ wrong }: { wrong: number }) {
   return (
-    <svg viewBox="0 0 100 120" className="w-28 h-36 mx-auto text-ink-2">
+    <svg role="img" aria-label={`Hangman, ${wrong} of ${HANGMAN_MAX_WRONG} misses`} viewBox="0 0 100 120" className="w-28 h-36 mx-auto text-ink-2">
       <line x1="10" y1="110" x2="90" y2="110" stroke="currentColor" strokeWidth="3" />
       <line x1="30" y1="110" x2="30" y2="10" stroke="currentColor" strokeWidth="3" />
       <line x1="30" y1="10" x2="70" y2="10" stroke="currentColor" strokeWidth="3" />
@@ -121,6 +121,10 @@ export default function HangmanGame() {
     const nextGuessed = new Set(guessed)
     nextGuessed.add(letter)
     setGuessed(nextGuessed)
+    const left = [...needed].filter((l) => !nextGuessed.has(l)).length
+    announce(needed.has(letter)
+      ? `${letter} is in the name. ${left} ${left === 1 ? 'letter' : 'letters'} to find`
+      : `${letter} is not in the name. ${wrong + 1} of ${HANGMAN_MAX_WRONG} misses`)
 
     if (!needed.has(letter)) {
       const w = wrong + 1
@@ -166,6 +170,11 @@ export default function HangmanGame() {
         <HangmanFigure wrong={wrong} />
       </div>
       <div
+        role="img"
+        aria-label={`Name so far: ${player.displayName.split('').map((ch) => {
+          const up = ch.toUpperCase()
+          return up < 'A' || up > 'Z' ? (ch === ' ' ? ', next word' : ch) : guessed.has(up) || phase === 'won' ? up : 'blank'
+        }).join(' ')}`}
         className={`flex flex-wrap justify-center gap-1.5 text-2xl font-mono tracking-widest ${
           mobile ? 'mg-hangman-name' : 'my-4'
         }`}

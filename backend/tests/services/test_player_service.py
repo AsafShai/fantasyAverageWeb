@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pandas as pd
 
@@ -98,6 +98,10 @@ def fixed_anchor_date(monkeypatch):
     monkeypatch.setattr(
         player_service_module, "get_season_anchor_date", AsyncMock(return_value=date(2026, 7, 10))
     )
+
+
+# Past this no saved list is served, games on or not.
+STALE_WINDOW = timedelta(hours=2)
 
 
 class TestGetAllPlayers:
@@ -670,6 +674,13 @@ class TestWindowedPlayersCache:
     fully built, unpaginated list[Player]; pagination slices that list instead
     of rebuilding Pydantic objects per request."""
 
+    @pytest.fixture(autouse=True)
+    def no_game_on(self, monkeypatch):
+        # The stale window these tests use is the quiet-hours one: while a game
+        # is on, a list past its fresh time is rebuilt before answering.
+        from app.services import freshness
+        monkeypatch.setattr(freshness, "games_on_since", lambda age_s: False)
+
     @pytest.fixture
     def many_players_df(self, sample_window_players_df):
         df = pl.concat([sample_window_players_df] * 4)
@@ -744,7 +755,7 @@ class TestWindowedPlayersCache:
 
         first = await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
         player_service.data_provider.get_players_df = AsyncMock(return_value=many_players_df.clone())
 
         second = await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
@@ -759,7 +770,7 @@ class TestWindowedPlayersCache:
 
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
         player_service_module._preset_agg_cache[StatTimePeriod.SEASON]['ts'] -= \
             player_service_module._WINDOWED_AGG_TTL                                     # aggregate due again
         player_service.data_provider.db_service.aggregate_player_games = AsyncMock(return_value=(
@@ -782,7 +793,7 @@ class TestWindowedPlayersCache:
 
         first = await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
 
         second = await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
 
@@ -923,7 +934,9 @@ class TestPlayersEtag:
         assert player_service_module.players_etag(StatTimePeriod.SEASON, 1, 500) != etag
 
     @pytest.mark.asyncio
-    async def test_kept_while_a_stale_list_is_served(self, player_service, sample_window_players_df):
+    async def test_kept_while_a_stale_list_is_served(self, player_service, sample_window_players_df, monkeypatch):
+        from app.services import freshness
+        monkeypatch.setattr(freshness, "games_on_since", lambda age_s: False)  # quiet-hours stale window
         player_service.data_provider.get_players_df = AsyncMock(return_value=sample_window_players_df)
         player_service.response_builder.build_all_players_response.return_value = []
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
@@ -942,7 +955,7 @@ class TestPlayersEtag:
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
 
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
 
         assert player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200) is None
 
@@ -954,7 +967,7 @@ class TestPlayersEtag:
         before = player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200)
 
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
         player_service.data_provider.get_players_df = AsyncMock(return_value=sample_window_players_df.clone())
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
 
@@ -968,7 +981,7 @@ class TestPlayersEtag:
         before = player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200)
 
         entry = player_service_module._windowed_players_cache[StatTimePeriod.SEASON]
-        entry['ts'] = entry['ts'] - player_service_module._WINDOWED_PLAYERS_STALE
+        entry['ts'] = entry['ts'] - STALE_WINDOW
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
 
         assert player_service_module.players_etag(StatTimePeriod.SEASON, 1, 1200) == before

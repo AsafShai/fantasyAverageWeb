@@ -82,6 +82,7 @@ export const TeamTradeSection: React.FC<TeamTradeSectionProps> = ({
           <ErrorMessage message={getErrorMessage(teamsError, 'Failed to load teams')} />
         ) : (
           <Select
+            aria-label={`${title}: select team`}
             value={selectedTeam?.team_id ?? ''}
             onChange={(e) => onTeamChange(teams.find(team => team.team_id === parseInt(e.target.value)) || null)}
             className="rounded-lg py-2 w-full"

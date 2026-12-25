@@ -4,7 +4,6 @@ from app.main import app
 from app.models import Team, TeamDetail, TeamPlayers
 from app.config import settings
 from unittest.mock import patch
-from fastapi import HTTPException
 import pytest
 from app.routes import teams as teams_route
 

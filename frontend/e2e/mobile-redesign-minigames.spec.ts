@@ -131,7 +131,7 @@ test.describe('phone Minigames', () => {
     await page.getByPlaceholder('Filter by city or abbreviation…').click()
     await expectNoHorizontalScroll(page)
     await shot(page, 'live-who-he-play-for-playing')
-    await page.getByRole('button', { name: /Boston Celtics/ }).click()
+    await page.getByRole('option', { name: /Boston Celtics/ }).click()
     await expect(page.getByText('Answer:')).toContainText('Jalen Brunson')
     await expect(page.getByText('Team:')).toContainText('New York Knicks')
     await shot(page, 'live-who-he-play-for')
@@ -144,10 +144,10 @@ test.describe('phone Minigames', () => {
     await page.getByRole('button', { name: 'Start New Game' }).click()
     for (const name of ['Stephen Curry', 'Donovan Mitchell']) {
       await page.getByPlaceholder('Search player…').fill(name.split(' ')[0])
-      await page.getByRole('button', { name: new RegExp(name) }).click()
+      await page.getByRole('option', { name: new RegExp(name) }).click()
       await page.getByRole('button', { name: 'Guess' }).click()
     }
-    await expect(page.getByLabel('2 of 8 guesses used')).toBeVisible()
+    await expect(page.getByText('2 of 8 guesses used')).toBeVisible()
     await expectNoHorizontalScroll(page)
     await shot(page, 'live-who-am-i-playing')
 
@@ -159,7 +159,7 @@ test.describe('phone Minigames', () => {
     await page.goBack()
     await expect(sheet).toHaveCount(0)
     await expect(page).toHaveURL(/\/minigames\/who-am-i$/)
-    await expect(page.getByLabel('2 of 8 guesses used')).toBeVisible()
+    await expect(page.getByText('2 of 8 guesses used')).toBeVisible()
   })
 
   test('Now You See Me: photo, picker, empty leaderboard', async ({ page }) => {

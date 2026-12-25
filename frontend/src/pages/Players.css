@@ -1,72 +1,5 @@
-.players-page {
-  padding: 16px;
-  max-width: 1536px;
-  margin: 0 auto;
-  overflow-x: hidden;
-  background: var(--mr-page);
-  color: var(--mr-text);
-  min-height: 100%;
-}
-
-.players-page h1 {
-  margin: 0 0 20px;
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--mr-text);
-}
-
-.pr-stat {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 16px;
-}
-.pl-select {
-  height: 34px;
-  min-width: 148px;
-  max-width: 240px;
-  padding: 0 8px;
-  border: 1px solid var(--mr-border);
-  border-radius: 10px;
-  background: var(--mr-card);
-  color: var(--mr-text);
-  font-size: 13px;
-  font-weight: 600;
-}
-.pr-filters .pl-value { width: 88px; }
-.pl-add {
-  align-self: flex-end;
-  min-height: 34px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 10px;
-  background: var(--mr-primary-2);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.pl-add:disabled { opacity: 0.45; cursor: not-allowed; }
-.pl-add:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
-.pl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-
-
-@media (max-width: 639px) {
-  .players-page {
-    padding: 12px;
-  }
-}
-
-.table-container {
-  max-height: 70vh;
-  overflow: auto;
-  -webkit-overflow-scrolling: touch;
-  border: 1px solid var(--mr-border);
-  border-radius: 12px;
-  background: var(--mr-card);
-  box-shadow: none;
-}
-
+/* Desktop Players table. The header, the pinned name and the row hover also have to reach the
+   opened matchup row, which MatchupDisplay draws, so they are set from the table. */
 .player-table {
   width: 100%;
   border-collapse: collapse;
@@ -75,7 +8,7 @@
   font-size: 14px;
 }
 
-.player-table th {
+.player-table thead th {
   background: var(--mr-table-head);
   color: var(--mr-muted);
   padding: 10px 8px;
@@ -90,30 +23,30 @@
   z-index: 10;
 }
 
-.player-table th.week-day {
+.player-table thead th.week-day {
   cursor: default;
   text-align: center;
 }
 
-.player-table th.week-day:hover {
+.player-table thead th.week-day:hover {
   background: var(--mr-table-head);
 }
 
-.player-table th.week-day.week-games {
+.player-table thead th.week-day.week-games {
   cursor: pointer;
 }
 
-.player-table th.week-day.week-games:hover {
+.player-table thead th.week-day.week-games:hover {
   background: var(--mr-sunken);
 }
 
-.player-table th.week-day.week-day-selected,
-.player-table th.week-day.week-day-selected:hover,
-.player-table td.week-day-selected {
+.player-table thead th.week-day.week-day-selected,
+.player-table thead th.week-day.week-day-selected:hover,
+.player-table :is(td, tbody th).week-day-selected {
   background: var(--mr-primary-soft);
 }
 
-.player-table td {
+.player-table :is(td, tbody th) {
   padding: 10px 8px;
   border-bottom: 1px solid var(--mr-divider);
   color: var(--mr-text);
@@ -122,8 +55,8 @@
 /* Pin the Name column so it stays visible while scrolling horizontally
    through the wide stat columns — otherwise there's no way to tell which
    player a scrolled-out-of-view row belongs to. */
-.player-table th:first-child,
-.player-table td:first-child {
+.player-table thead th:first-child,
+.player-table :is(td, tbody th):first-child {
   position: sticky;
   left: 0;
   z-index: 11;
@@ -131,13 +64,13 @@
   border-right: 1px solid var(--mr-border);
 }
 
-.player-table th:first-child {
+.player-table thead th:first-child {
   z-index: 12;
   background: var(--mr-table-head);
 }
 
-.player-table tbody tr:hover td,
-.player-table tbody tr:hover td:first-child {
+.player-table tbody tr:hover :is(td, th),
+.player-table tbody tr:hover :is(td, th):first-child {
   background: var(--mr-sunken);
 }
 

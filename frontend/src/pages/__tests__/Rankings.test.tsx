@@ -5,11 +5,14 @@ import type { RankingStats } from '../../types/api';
 import { renderWithProviders } from '../../test/helpers';
 import Rankings from '../Rankings';
 
+/** Every cell of a row in order, the row's header (the name) included. */
+const cellsOf = (row: Element) => [...row.querySelectorAll<HTMLElement>('th, td')]
+
 const ALL_CATEGORIES = ['FG%', 'FT%', '3PM', 'AST', 'REB', 'STL', 'BLK', 'PTS'];
 
 function team(overrides: Partial<RankingStats> = {}): RankingStats {
   const base = {
-    team: { team_id: 1, team_name: 'Alpha Squad' },
+    team: { team_id: 1, team_name: 'Alpha Squad', abbrev: null },
     fg_percentage: 0.467,
     ft_percentage: 0.8,
     three_pm: 100,
@@ -62,7 +65,7 @@ describe('Rankings page', () => {
           return jsonResponse({
             averages_rankings: [
               team({
-                team: { team_id: 1, team_name: 'Alpha Squad' },
+                team: { abbrev: null, team_id: 1, team_name: 'Alpha Squad' },
                 rank: 1,
                 total_points: 8,
                 pts: 115.3,
@@ -70,7 +73,7 @@ describe('Rankings page', () => {
                 category_ranks: { 'FG%': 3, 'FT%': 1, '3PM': 2, AST: 2, REB: 2, STL: 2, BLK: 2, PTS: 2 },
               }),
               team({
-                team: { team_id: 2, team_name: 'Beta Ballers' },
+                team: { abbrev: null, team_id: 2, team_name: 'Beta Ballers' },
                 rank: 2,
                 total_points: 4,
                 pts: 121.0,
@@ -80,14 +83,14 @@ describe('Rankings page', () => {
             ],
             totals_rankings: [
               team({
-                team: { team_id: 1, team_name: 'Alpha Squad' },
+                team: { abbrev: null, team_id: 1, team_name: 'Alpha Squad' },
                 rank: 2,
                 total_points: 4,
                 pts: 4000,
                 category_ranks: { 'FG%': 2, 'FT%': 2, '3PM': 2, AST: 2, REB: 2, STL: 2, BLK: 2, PTS: 1 },
               }),
               team({
-                team: { team_id: 2, team_name: 'Beta Ballers' },
+                team: { abbrev: null, team_id: 2, team_name: 'Beta Ballers' },
                 rank: 1,
                 total_points: 8,
                 pts: 9000,
@@ -199,9 +202,9 @@ describe('Rankings page', () => {
 
     await waitFor(() => {
       const alpha = within(screen.getByRole('table')).getByText('Alpha Squad').closest('tr')!
-      expect(within(alpha).getAllByRole('cell')[9].textContent).toBe('4000+118▼1') // PTS: added 118, down a place
+      expect(cellsOf(alpha)[9].textContent).toBe('4000+118▼1') // PTS: added 118, down a place
     })
-    const cells = within(within(screen.getByRole('table')).getByText('Alpha Squad').closest('tr')!).getAllByRole('cell')
+    const cells = cellsOf(within(screen.getByRole('table')).getByText('Alpha Squad').closest('tr')!)
     expect(cells[0].textContent).toBe('#2▼1')
     expect(cells[4].textContent).toBe('100') // 3PM added 0: nothing
     expect(cells.at(-2)!.textContent).toBe('4▼4')
@@ -215,7 +218,7 @@ describe('Rankings page', () => {
     const table = await screen.findByRole('table');
     await waitFor(() => expect(within(table).getByText('Alpha Squad').closest('tr')!.textContent).toContain('▲'));
     await user.click(screen.getByRole('button', { name: /^standings$/i }));
-    const cells = within(within(screen.getByRole('table')).getByText('Alpha Squad').closest('tr')!).getAllByRole('cell')
+    const cells = cellsOf(within(screen.getByRole('table')).getByText('Alpha Squad').closest('tr')!)
     expect(cells[2].textContent).toBe('46.7000%▲2') // FG%: up two places
     expect(cells.at(-2)!.textContent).toBe('8▲2')
     expect(screen.getByText(/places moved since last night/)).toBeInTheDocument()
@@ -241,13 +244,13 @@ describe('Rankings page', () => {
     const table = await screen.findByRole('table');
     await waitFor(() => expect(within(table).getByText('Alpha Squad').closest('tr')!.textContent).toContain('▲'));
     const alpha = within(table).getByText('Alpha Squad').closest('tr')!;
-    const cells = within(alpha).getAllByRole('cell');
+    const cells = cellsOf(alpha);
     expect(cells[0].textContent).toBe('#1▲1');
     expect(cells[2].textContent).toBe('3▲2'); // FG% points, up 2
     expect(cells.at(-2)!.textContent).toBe('8▲2'); // total
     expect(cells.at(-1)!.textContent).toBe('50+3'); // games last night
     const beta = within(table).getByText('Beta Ballers').closest('tr')!;
-    expect(within(beta).getAllByRole('cell')[0].textContent).toBe('#2▼1');
+    expect(cellsOf(beta)[0].textContent).toBe('#2▼1');
   });
 
   it('"Hide movers" hides the moves and the button then reads "Show movers"', async () => {
@@ -257,7 +260,7 @@ describe('Rankings page', () => {
     const table = screen.getByRole('table');
     expect(within(table).queryByText(/▲|▼/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show movers' }));
-    expect(within(within(table).getByText('Alpha Squad').closest('tr')!).getAllByRole('cell')[0].textContent).toBe('#1▲1');
+    expect(cellsOf(within(table).getByText('Alpha Squad').closest('tr')!)[0].textContent).toBe('#1▲1');
   });
 
   it('Totals shows the movers of the totals table, not the averages one', async () => {
@@ -268,11 +271,11 @@ describe('Rankings page', () => {
     await user.click(screen.getByRole('button', { name: /^totals$/i }));
     await waitFor(() => {
       const alpha = within(screen.getByRole('table')).getByText('Alpha Squad').closest('tr')!;
-      expect(within(alpha).getAllByRole('cell').at(-2)!.textContent).toBe('4▼4');
+      expect(cellsOf(alpha).at(-2)!.textContent).toBe('4▼4');
     });
     expect(vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input)).some(u => u.includes('rank-changes?mode=totals'))).toBe(true);
     const beta = within(screen.getByRole('table')).getByText('Beta Ballers').closest('tr')!;
-    expect(within(beta).getAllByRole('cell')[0].textContent).toBe('#1▲1');
+    expect(cellsOf(beta)[0].textContent).toBe('#1▲1');
   });
 
   it('Last night ranks that one scored day', async () => {
@@ -306,7 +309,7 @@ describe('Rankings page — dynamic categories', () => {
           return jsonResponse({
             averages_rankings: [
               team({
-                team: { team_id: 1, team_name: 'Turnover Titans' },
+                team: { abbrev: null, team_id: 1, team_name: 'Turnover Titans' },
                 rank: 1,
                 total_points: 9,
                 category_ranks: { ...team().category_ranks, TO: 1 },
@@ -340,7 +343,7 @@ describe('Rankings page — dynamic categories', () => {
     const row = within(table).getByText('Turnover Titans').closest('tr')!;
     // Rankings view shows the category *rank* (1), not the raw stat value
     const toIndex = within(table).getAllByRole('columnheader').findIndex(h => h.textContent?.includes('TO'));
-    const cells = within(row).getAllByRole('cell');
+    const cells = cellsOf(row);
     expect(cells[toIndex].textContent).toBe('1');
   });
 });
@@ -357,8 +360,8 @@ describe('Rankings page team names', () => {
         const url = requestUrl(input);
         if (url.includes('/rankings')) {
           const rows = [
-            team({ team: { team_id: 1, team_name: 'Alpha Squad' }, rank: 1 }),
-            team({ team: { team_id: 2, team_name: 'Shai-Gilgeous Alexander Fans' }, rank: 2 }),
+            team({ team: { abbrev: null, team_id: 1, team_name: 'Alpha Squad' }, rank: 1 }),
+            team({ team: { abbrev: null, team_id: 2, team_name: 'Shai-Gilgeous Alexander Fans' }, rank: 2 }),
           ];
           return jsonResponse({
             averages_rankings: rows,
@@ -375,14 +378,14 @@ describe('Rankings page team names', () => {
     );
     renderWithProviders(<Rankings />);
     const longName = await screen.findByText('Shai‑Gilgeous Alexander Fans');
-    const longCell = longName.closest('td')!;
+    const longCell = longName.closest('th')!;
     expect(longCell.className).toContain('whitespace-normal');
     expect(longCell.className).toContain('sm:whitespace-nowrap');
     expect(longName.closest('div')!.className).toContain('w-[34vw]');
     expect(longName.closest('div')!.className).toContain('line-clamp-2');
     expect(longName.closest('a')).toHaveAttribute('href', '/team/2');
 
-    const shortCell = screen.getByText('Alpha Squad').closest('td')!;
+    const shortCell = screen.getByText('Alpha Squad').closest('th')!;
     expect(shortCell.className).toContain('sm:whitespace-nowrap');
     expect(screen.getByText('Alpha Squad').closest('div')!.className).toContain('w-[34vw]');
   });
@@ -411,7 +414,7 @@ describe('Rankings page — mobile layout', () => {
           return jsonResponse({
             averages_rankings: [
               team({
-                team: { team_id: 1, team_name: 'Alpha Squad' },
+                team: { abbrev: null, team_id: 1, team_name: 'Alpha Squad' },
                 rank: 1,
                 total_points: 8,
                 pts: 115.3,
@@ -419,7 +422,7 @@ describe('Rankings page — mobile layout', () => {
                 category_ranks: { 'FG%': 3, 'FT%': 1, '3PM': 2, AST: 2, REB: 2, STL: 2, BLK: 2, PTS: 2 },
               }),
               team({
-                team: { team_id: 2, team_name: 'Beta Ballers' },
+                team: { abbrev: null, team_id: 2, team_name: 'Beta Ballers' },
                 rank: 2,
                 total_points: 4,
                 pts: 121.0,
@@ -429,14 +432,14 @@ describe('Rankings page — mobile layout', () => {
             ],
             totals_rankings: [
               team({
-                team: { team_id: 1, team_name: 'Alpha Squad' },
+                team: { abbrev: null, team_id: 1, team_name: 'Alpha Squad' },
                 rank: 2,
                 total_points: 4,
                 pts: 4000,
                 category_ranks: { 'FG%': 2, 'FT%': 2, '3PM': 2, AST: 2, REB: 2, STL: 2, BLK: 2, PTS: 1 },
               }),
               team({
-                team: { team_id: 2, team_name: 'Beta Ballers' },
+                team: { abbrev: null, team_id: 2, team_name: 'Beta Ballers' },
                 rank: 1,
                 total_points: 8,
                 pts: 9000,

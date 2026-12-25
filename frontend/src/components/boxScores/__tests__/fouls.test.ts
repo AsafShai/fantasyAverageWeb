@@ -174,6 +174,7 @@ const row = (clock: string, text: string, ids: string[], teamId = 'A', period = 
 
 function synthetic(plays: BoxPlay[]): GameBoxScore {
   return {
+    attendance: null,
     game_id: 'g', status: 'final', status_detail: '', start_time: '', broadcast: '', venue: '', periods: ['1', '2', '3', '4'],
     away: team('A', ['a1', 'a2']), home: team('H', ['h1', 'h2']), plays,
   }
@@ -218,7 +219,7 @@ describe('buildFouls edge cases', () => {
   })
 
   it('is null without player ids', () => {
-    expect(buildFouls(synthetic([{ ...row('1:00', 'Player a1 personal foul', []), athlete_ids: undefined }]))).toBeNull()
+    expect(buildFouls(synthetic([{ ...row('1:00', 'Player a1 personal foul', []), athlete_ids: undefined } as unknown as ReturnType<typeof row>]))).toBeNull()
   })
 })
 

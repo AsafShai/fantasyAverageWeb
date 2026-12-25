@@ -15,6 +15,9 @@ fantasy_api.log
 *.jpg
 *.jpeg
 *.gif
+# The site's own icons and link preview picture
+!frontend/public/*.png
+!frontend/public/*.jpg
 
 # Research/exploration output
 *_results.json

@@ -30,7 +30,7 @@ function PlayerIdentityCell({
   const src = photoSize === 'full' ? photoUrl || null : toListHeadshotUrl(photoUrl)
   return (
     <div className="flex items-center gap-2 min-w-0 w-full">
-      <div className="shrink-0 w-8 h-8 rounded-full overflow-hidden bg-track border border-line">
+      <div aria-hidden="true" className="shrink-0 w-8 h-8 rounded-full overflow-hidden bg-track border border-line">
         {src ? (
           <>
             <img

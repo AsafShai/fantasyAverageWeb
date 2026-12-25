@@ -23,6 +23,7 @@ import { PhoneBoard } from './PhoneBoard'
 import { AnalysisTabs } from './AnalysisTabs'
 import { decodeDealUrl, dealShareUrl } from './dealUrl'
 import { buildMergeLedgers, pickupDropSummary, shareDealTitle } from './shareDeal'
+import { radioKeys, radioProps } from '../../ui'
 import '../../mobile/mobile.css'
 import './tradeMerge.css'
 
@@ -167,9 +168,9 @@ export function TradeMergePage() {
           </header>
           <div className="tm-tools">
             <div className="tm-tl">
-              <div className="tm-seg" role="radiogroup" aria-label="Period">
+              <div className="tm-seg" role="radiogroup" aria-label="Period" onKeyDown={radioKeys}>
                 {PERIODS.map(p => (
-                  <button key={p.value} type="button" role="radio" className="tm-segb" aria-checked={timePeriod === p.value} onClick={() => setTimePeriod(p.value)}>{p.label}</button>
+                  <button key={p.value} type="button" {...radioProps(timePeriod === p.value)} className="tm-segb" onClick={() => setTimePeriod(p.value)}>{p.label}</button>
                 ))}
               </div>
               <DesktopWeights />

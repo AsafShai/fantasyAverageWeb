@@ -19,7 +19,7 @@ import {
   type StatsFrom,
 } from '../../utils/mockProjectedStandings'
 import { getHeatmapColor, getTextColor } from '../../utils/colorUtils'
-import { Toggle, SortHeader, Button, STEADY_ARROWS, Checkbox } from '../../ui'
+import { Toggle, SortHeader, Button, STEADY_ARROWS, Checkbox, Table } from '../../ui'
 
 const TEAM_COL = '4.75rem'
 const TOTAL_COL = '3.25rem'
@@ -93,7 +93,7 @@ export function MockProjectedStandings({
   onStatsFrom,
 }: {
   session: MockSession
-  detailsById: Map<string, AdpPlayer>
+  detailsById: ReadonlyMap<string, AdpPlayer>
   statsFrom: StatsFrom
   onStatsFrom: (value: StatsFrom) => void
 }) {
@@ -250,188 +250,186 @@ export function MockProjectedStandings({
         </p>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-auto overscroll-x-contain">
-        <table className="text-sm border-separate border-spacing-0">
-          <thead className="bg-sunken text-3xs uppercase text-muted sticky top-0 z-40">
-            <tr>
+      <Table aria-label="Projected standings" size="own" head="own" className="min-w-0 text-sm border-separate border-spacing-0" boxClassName="min-h-0 flex-1 overflow-auto overscroll-x-contain">
+        <thead className="bg-sunken text-3xs uppercase text-muted sticky top-0 z-40">
+          <tr>
+            <SortHeader
+              active={sortBy === 'team'}
+              dir={sortDir}
+              onSort={() => handleSort('team')}
+              mark={STEADY_ARROWS}
+              className={`p-0 font-semibold whitespace-nowrap ${PIN.team.className}`}
+              style={PIN.team.style}
+              buttonClassName="w-full min-h-11 lg:min-h-9 px-2 py-2 hover:text-ink-2"
+            >
+              Team
+            </SortHeader>
+            {isMobile ? (
               <SortHeader
-                active={sortBy === 'team'}
+                active={sortBy === 'total'}
                 dir={sortDir}
-                onSort={() => handleSort('team')}
+                onSort={() => handleSort('total')}
+                align="center"
                 mark={STEADY_ARROWS}
-                className={`p-0 font-semibold whitespace-nowrap ${PIN.team.className}`}
-                style={PIN.team.style}
-                buttonClassName="w-full min-h-11 lg:min-h-9 px-2 py-2 hover:text-ink-2"
+                className={`p-0 font-semibold whitespace-nowrap ${PIN.total.className}`}
+                style={PIN.total.style}
+                buttonClassName="w-full min-h-11 lg:min-h-9 px-1.5 lg:px-2 py-2 hover:text-ink-2"
               >
-                Team
+                Tot
               </SortHeader>
-              {isMobile ? (
-                <SortHeader
-                  active={sortBy === 'total'}
-                  dir={sortDir}
-                  onSort={() => handleSort('total')}
-                  align="center"
-                  mark={STEADY_ARROWS}
-                  className={`p-0 font-semibold whitespace-nowrap ${PIN.total.className}`}
-                  style={PIN.total.style}
-                  buttonClassName="w-full min-h-11 lg:min-h-9 px-1.5 lg:px-2 py-2 hover:text-ink-2"
+            ) : null}
+            {gpVisible ? (
+              <SortHeader
+                active={sortBy === 'gp'}
+                dir={sortDir}
+                onSort={() => handleSort('gp')}
+                align="center"
+                mark={STEADY_ARROWS}
+                className="p-0 font-semibold whitespace-nowrap"
+                buttonClassName="w-full min-h-11 lg:min-h-9 px-1.5 lg:px-2 py-2 hover:text-ink-2"
+              >
+                GP
+              </SortHeader>
+            ) : null}
+            {STANDING_CATS.map((cat) => (
+              <SortHeader
+                key={cat.key}
+                active={sortBy === cat.key}
+                dir={sortDir}
+                onSort={() => handleSort(cat.key)}
+                align="center"
+                mark={STEADY_ARROWS}
+                className="p-0 font-semibold whitespace-nowrap"
+                buttonClassName="w-full min-h-11 lg:min-h-9 px-1.5 lg:px-2 py-2 hover:text-ink-2"
+              >
+                {cat.label}
+              </SortHeader>
+            ))}
+            {!isMobile ? (
+              <SortHeader
+                active={sortBy === 'total'}
+                dir={sortDir}
+                onSort={() => handleSort('total')}
+                align="center"
+                mark={STEADY_ARROWS}
+                className={`p-0 font-semibold whitespace-nowrap ${PIN.total.className}`}
+                style={PIN.total.style}
+                buttonClassName="w-full min-h-11 lg:min-h-9 px-1.5 lg:px-2 py-2 hover:text-ink-2"
+              >
+                Total
+              </SortHeader>
+            ) : null}
+          </tr>
+        </thead>
+        <tbody>
+          {sortedRows.map((row, rowIndex) => {
+            const isYou = row.team === session.userTeam
+            const name = isMobile
+              ? isYou
+                ? 'You'
+                : `T${row.team}`
+              : teamLabel(row.team, session.userTeam)
+            const youEdge = 'var(--ui-link)'
+            const youBar = isYou ? `inset 0 2px 0 0 ${youEdge}, inset 0 -2px 0 0 ${youEdge}` : undefined
+            const totalFrame = ['2px', '-2px'].map(x => `inset ${x} 0 0 0 color-mix(in srgb, ${youEdge} 45%, transparent)`).join(', ')
+            return (
+              <tr key={row.team} data-user-row={isYou ? 'true' : undefined}>
+                <td
+                  className={`px-2 py-2.5 whitespace-nowrap sticky left-0 z-30 text-xs ${
+                    isYou
+                      ? 'font-extrabold text-on-chip-blue bg-chip-blue'
+                      : 'font-medium text-ink-2 bg-surface'
+                  }`}
+                  style={{
+                    minWidth: TEAM_COL,
+                    width: TEAM_COL,
+                    boxShadow: isYou
+                      ? `${youBar}, inset 3px 0 0 0 ${youEdge}`
+                      : undefined,
+                  }}
                 >
-                  Tot
-                </SortHeader>
-              ) : null}
-              {gpVisible ? (
-                <SortHeader
-                  active={sortBy === 'gp'}
-                  dir={sortDir}
-                  onSort={() => handleSort('gp')}
-                  align="center"
-                  mark={STEADY_ARROWS}
-                  className="p-0 font-semibold whitespace-nowrap"
-                  buttonClassName="w-full min-h-11 lg:min-h-9 px-1.5 lg:px-2 py-2 hover:text-ink-2"
-                >
-                  GP
-                </SortHeader>
-              ) : null}
-              {STANDING_CATS.map((cat) => (
-                <SortHeader
-                  key={cat.key}
-                  active={sortBy === cat.key}
-                  dir={sortDir}
-                  onSort={() => handleSort(cat.key)}
-                  align="center"
-                  mark={STEADY_ARROWS}
-                  className="p-0 font-semibold whitespace-nowrap"
-                  buttonClassName="w-full min-h-11 lg:min-h-9 px-1.5 lg:px-2 py-2 hover:text-ink-2"
-                >
-                  {cat.label}
-                </SortHeader>
-              ))}
-              {!isMobile ? (
-                <SortHeader
-                  active={sortBy === 'total'}
-                  dir={sortDir}
-                  onSort={() => handleSort('total')}
-                  align="center"
-                  mark={STEADY_ARROWS}
-                  className={`p-0 font-semibold whitespace-nowrap ${PIN.total.className}`}
-                  style={PIN.total.style}
-                  buttonClassName="w-full min-h-11 lg:min-h-9 px-1.5 lg:px-2 py-2 hover:text-ink-2"
-                >
-                  Total
-                </SortHeader>
-              ) : null}
-            </tr>
-          </thead>
-          <tbody>
-            {sortedRows.map((row, rowIndex) => {
-              const isYou = row.team === session.userTeam
-              const name = isMobile
-                ? isYou
-                  ? 'You'
-                  : `T${row.team}`
-                : teamLabel(row.team, session.userTeam)
-              const youEdge = 'var(--ui-link)'
-              const youBar = isYou ? `inset 0 2px 0 0 ${youEdge}, inset 0 -2px 0 0 ${youEdge}` : undefined
-              const totalFrame = ['2px', '-2px'].map(x => `inset ${x} 0 0 0 color-mix(in srgb, ${youEdge} 45%, transparent)`).join(', ')
-              return (
-                <tr key={row.team} data-user-row={isYou ? 'true' : undefined}>
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: draftTeamColor(row.team - 1) }}
+                    />
+                    <span className="truncate">
+                      {row.rank}. {name}
+                    </span>
+                  </span>
+                </td>
+                {isMobile ? (
                   <td
-                    className={`px-2 py-2.5 whitespace-nowrap sticky left-0 z-30 text-xs ${
-                      isYou
-                        ? 'font-extrabold text-on-chip-blue bg-chip-blue'
-                        : 'font-medium text-ink-2 bg-surface'
-                    }`}
+                    className="px-1.5 py-2.5 text-center tabular-nums text-xs font-extrabold whitespace-nowrap sticky z-20"
                     style={{
-                      minWidth: TEAM_COL,
-                      width: TEAM_COL,
-                      boxShadow: isYou
-                        ? `${youBar}, inset 3px 0 0 0 ${youEdge}`
-                        : undefined,
+                      minWidth: TOTAL_COL,
+                      width: TOTAL_COL,
+                      left: TEAM_COL,
+                      backgroundColor: getHeatmapColor(heat.total[rowIndex] ?? 0.5, isDark),
+                      color: getTextColor(heat.total[rowIndex] ?? 0.5, isDark),
+                      boxShadow: [totalFrame, youBar, 'var(--shadow-pinned)']
+                        .filter(Boolean)
+                        .join(', '),
                     }}
                   >
-                    <span className="inline-flex items-center gap-1.5 min-w-0">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: draftTeamColor(row.team - 1) }}
-                      />
-                      <span className="truncate">
-                        {row.rank}. {name}
-                      </span>
-                    </span>
+                    {formatRotoPoints(row.totalPoints)}
                   </td>
-                  {isMobile ? (
+                ) : null}
+                {gpVisible ? (
+                  <td
+                    className="px-2 py-2.5 text-center tabular-nums text-xs font-semibold whitespace-nowrap"
+                    style={{
+                      backgroundColor: getHeatmapColor(heat.gp[rowIndex] ?? 0.5, isDark),
+                      color: getTextColor(heat.gp[rowIndex] ?? 0.5, isDark),
+                      minWidth: '3.25rem',
+                      boxShadow: isYou ? youBar : undefined,
+                    }}
+                  >
+                    {row.gp == null ? '—' : Math.round(row.gp)}
+                  </td>
+                ) : null}
+                {STANDING_CATS.map((cat) => {
+                  const heatVal = heat.cats[cat.key][rowIndex] ?? 0
+                  const raw = row.values[cat.key]
+                  const points = row.points[cat.key]
+                  return (
                     <td
-                      className="px-1.5 py-2.5 text-center tabular-nums text-xs font-extrabold whitespace-nowrap sticky z-20"
-                      style={{
-                        minWidth: TOTAL_COL,
-                        width: TOTAL_COL,
-                        left: TEAM_COL,
-                        backgroundColor: getHeatmapColor(heat.total[rowIndex] ?? 0.5, isDark),
-                        color: getTextColor(heat.total[rowIndex] ?? 0.5, isDark),
-                        boxShadow: [totalFrame, youBar, 'var(--shadow-pinned)']
-                          .filter(Boolean)
-                          .join(', '),
-                      }}
-                    >
-                      {formatRotoPoints(row.totalPoints)}
-                    </td>
-                  ) : null}
-                  {gpVisible ? (
-                    <td
+                      key={cat.key}
                       className="px-2 py-2.5 text-center tabular-nums text-xs font-semibold whitespace-nowrap"
                       style={{
-                        backgroundColor: getHeatmapColor(heat.gp[rowIndex] ?? 0.5, isDark),
-                        color: getTextColor(heat.gp[rowIndex] ?? 0.5, isDark),
+                        backgroundColor: getHeatmapColor(heatVal, isDark),
+                        color: getTextColor(heatVal, isDark),
                         minWidth: '3.25rem',
                         boxShadow: isYou ? youBar : undefined,
                       }}
                     >
-                      {row.gp == null ? '—' : Math.round(row.gp)}
+                      {show === 'rankings'
+                        ? formatRotoPoints(points)
+                        : formatStandingValue(cat.key, raw, 'pct' in cat)}
                     </td>
-                  ) : null}
-                  {STANDING_CATS.map((cat) => {
-                    const heatVal = heat.cats[cat.key][rowIndex] ?? 0
-                    const raw = row.values[cat.key]
-                    const points = row.points[cat.key]
-                    return (
-                      <td
-                        key={cat.key}
-                        className="px-2 py-2.5 text-center tabular-nums text-xs font-semibold whitespace-nowrap"
-                        style={{
-                          backgroundColor: getHeatmapColor(heatVal, isDark),
-                          color: getTextColor(heatVal, isDark),
-                          minWidth: '3.25rem',
-                          boxShadow: isYou ? youBar : undefined,
-                        }}
-                      >
-                        {show === 'rankings'
-                          ? formatRotoPoints(points)
-                          : formatStandingValue(cat.key, raw, 'pct' in cat)}
-                      </td>
-                    )
-                  })}
-                  {!isMobile ? (
-                    <td
-                      className="px-1.5 py-2.5 text-center tabular-nums text-xs font-extrabold whitespace-nowrap"
-                      style={{
-                        minWidth: TOTAL_COL,
-                        width: TOTAL_COL,
-                        backgroundColor: getHeatmapColor(heat.total[rowIndex] ?? 0.5, isDark),
-                        color: getTextColor(heat.total[rowIndex] ?? 0.5, isDark),
-                        boxShadow: [totalFrame, youBar, isYou ? `inset -3px 0 0 0 ${youEdge}` : null]
-                          .filter(Boolean)
-                          .join(', '),
-                      }}
-                    >
-                      {formatRotoPoints(row.totalPoints)}
-                    </td>
-                  ) : null}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+                  )
+                })}
+                {!isMobile ? (
+                  <td
+                    className="px-1.5 py-2.5 text-center tabular-nums text-xs font-extrabold whitespace-nowrap"
+                    style={{
+                      minWidth: TOTAL_COL,
+                      width: TOTAL_COL,
+                      backgroundColor: getHeatmapColor(heat.total[rowIndex] ?? 0.5, isDark),
+                      color: getTextColor(heat.total[rowIndex] ?? 0.5, isDark),
+                      boxShadow: [totalFrame, youBar, isYou ? `inset -3px 0 0 0 ${youEdge}` : null]
+                        .filter(Boolean)
+                        .join(', '),
+                    }}
+                  >
+                    {formatRotoPoints(row.totalPoints)}
+                  </td>
+                ) : null}
+              </tr>
+            )
+          })}
+        </tbody>
+      </Table>
     </div>
   )
 }

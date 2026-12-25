@@ -62,7 +62,7 @@ export interface MobileTeamDetailProps {
   onTimePeriod: (period: TimePeriod) => void
   customRange: CustomDateRange | null
   onCustomRange: (range: CustomDateRange | null) => void
-  seasonStart?: string
+  seasonStart?: string | null
   periodLabel: string
   showAverages: boolean
   onShowAverages: (value: boolean) => void

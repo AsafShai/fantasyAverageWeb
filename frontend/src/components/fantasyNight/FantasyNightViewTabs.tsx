@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { tabKeys } from '../../ui'
 
 export type FantasyNightView = 'team' | 'players'
 
@@ -12,38 +12,20 @@ export function FantasyNightViewTabs({ id, view, onChange }: {
   view: FantasyNightView
   onChange: (view: FantasyNightView) => void
 }) {
-  const tabs = useRef<(HTMLButtonElement | null)[]>([])
-
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    let next: number
-    switch (event.key) {
-      case 'ArrowLeft': next = (index - 1 + TABS.length) % TABS.length; break
-      case 'ArrowRight': next = (index + 1) % TABS.length; break
-      case 'Home': next = 0; break
-      case 'End': next = TABS.length - 1; break
-      default: return
-    }
-    event.preventDefault()
-    onChange(TABS[next].view)
-    tabs.current[next]?.focus()
-  }
-
   return (
-    <div role="tablist" aria-label="Fantasy Night view" className="flex w-full shrink-0 gap-1 border-b border-line sm:w-fit">
-      {TABS.map(({ view: option, label }, index) => {
+    <div role="tablist" onKeyDown={tabKeys} aria-label="Fantasy Night view" className="flex w-full shrink-0 gap-1 border-b border-line sm:w-fit">
+      {TABS.map(({ view: option, label }) => {
         const selected = view === option
         return (
           <button
             key={option}
             id={`${id}-tab-${option}`}
-            ref={el => { tabs.current[index] = el }}
             type="button"
             role="tab"
             aria-selected={selected}
             aria-controls={`${id}-panel-${option}`}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option)}
-            onKeyDown={event => onKeyDown(event, index)}
             className={`-mb-px flex min-h-11 flex-1 items-center justify-center gap-2 rounded-t-lg border-b-2 px-2.5 text-xs font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:flex-none sm:px-4 sm:text-sm ${
               selected
                 ? 'border-link bg-selected text-link-strong'

@@ -1,0 +1,30 @@
+# One PR a week per part, minor and patch versions together. Major versions are
+# left out: they need a decision. extension/ is left out on purpose.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: dev
+    schedule: { interval: weekly, day: sunday }
+    groups:
+      frontend: { patterns: ['*'] }
+    ignore:
+      - { dependency-name: '*', update-types: ['version-update:semver-major'] }
+      # Has to match the Playwright image in pr-check.yaml and warm-cache.yaml.
+      - { dependency-name: '@playwright/test' }
+
+  - package-ecosystem: uv
+    directory: /backend
+    target-branch: dev
+    schedule: { interval: weekly, day: sunday }
+    groups:
+      backend: { patterns: ['*'] }
+    ignore:
+      - { dependency-name: '*', update-types: ['version-update:semver-major'] }
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ['*'] }

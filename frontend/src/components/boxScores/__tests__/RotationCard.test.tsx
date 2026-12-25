@@ -77,7 +77,7 @@ describe('RotationCard', () => {
   })
 
   it('is not rendered for a box without player ids on its plays', () => {
-    const old = { ...game, plays: game.plays!.map(play => ({ ...play, athlete_ids: undefined })) }
+    const old = { ...game, plays: game.plays!.map(play => ({ ...play, athlete_ids: undefined })) } as unknown as typeof game
     renderWithProviders(<RotationCard game={old} side="home" />)
     expect(screen.queryByTestId('rotation-card')).not.toBeInTheDocument()
   })

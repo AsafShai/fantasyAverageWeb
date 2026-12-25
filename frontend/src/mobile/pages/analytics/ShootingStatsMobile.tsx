@@ -10,7 +10,7 @@ type Tone = 'good' | 'mid' | 'bad'
 interface ShootingStatsMobileProps {
   /** Already sorted by the page. */
   shots: TeamShotStats[]
-  dataDate?: string
+  dataDate?: string | null
   sort: SortState
   onSort: (sort: SortState) => void
   isMyTeam: (teamId: number) => boolean

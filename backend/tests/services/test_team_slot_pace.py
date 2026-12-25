@@ -1,6 +1,5 @@
 from unittest.mock import AsyncMock, MagicMock
 
-import pandas as pd
 
 import polars as pl
 import pytest

@@ -1,6 +1,6 @@
 import type { Player, RosterDay, TeamDetail } from '../../../types/api'
 
-const MINE = { team_id: 1, team_name: 'Mine' }
+const MINE = { team_id: 1, team_name: 'Mine', abbrev: null }
 
 export function minimalTeamDetail(players: Player[] = []): TeamDetail {
   return {
@@ -19,6 +19,7 @@ export function minimalTeamDetail(players: Player[] = []): TeamDetail {
       blk: 0,
       pts: 0,
       gp: 1,
+      stats: null,
     },
     ranking_stats: {
       team: MINE,
@@ -34,9 +35,13 @@ export function minimalTeamDetail(players: Player[] = []): TeamDetail {
       total_points: 100,
       rank: 1,
       stats: {},
+      category_ranks: null,
     },
     category_ranks: {},
     slot_usage: {},
+    data_date: null,
+    actual_start: null,
+    actual_end: null,
   }
 }
 

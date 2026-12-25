@@ -23,7 +23,7 @@ export function StatusPill({ status, source, title, children }: { status: Injury
   // ESPN's status (the NBA report doesn't cover him that day): hollow, tagged "ESPN".
   const espn = source === 'espn'
   return (
-    <span className={`mr-pill ${s.cls}${espn ? ' mr-pill-espn' : ''}`} title={title} aria-label={espn ? `${s.label} (ESPN status)` : undefined}>
+    <span className={`mr-pill ${s.cls}${espn ? ' mr-pill-espn' : ''}`} title={title} role={espn ? 'img' : undefined} aria-label={espn ? `${s.label} (ESPN status)` : undefined}>
       {children ?? s.label}
     </span>
   )

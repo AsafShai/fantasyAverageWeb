@@ -35,7 +35,7 @@ interface MobileBoxScoresProps {
 export default function MobileBoxScores(props: MobileBoxScoresProps) {
   const { noSpoilers, onNoSpoilers, date, dateLabel, min, max, prevDate, nextDate, showToday, onGoTo, onGoToday, status, cards, onToggleGame, panel, extras } = props
   return (
-    <div className="mr-root mr-nba" data-testid="mobile-box-scores">
+    <div className="mr-root mr-page" data-testid="mobile-box-scores">
       <div className="mr-nba-head">
         <h1 className="mr-page-title mr-gradient-text">Box Scores</h1>
         <p className="mr-nba-lede">

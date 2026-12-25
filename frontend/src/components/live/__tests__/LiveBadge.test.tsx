@@ -6,6 +6,7 @@ import { renderWithProviders } from '../../../test/helpers'
 import type { LiveBlock } from '../../../types/api'
 
 const live: LiveBlock = {
+  slate_date: null,
   active: true, period: 24, as_of: '2026-11-13T01:42:00Z',
   games_total: 4, games_live: 2, games_final: 1, official_updated_at: '2026-11-12T08:15:00Z',
 }

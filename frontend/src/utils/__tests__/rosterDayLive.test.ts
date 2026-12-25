@@ -9,7 +9,7 @@ const player = (over: Partial<RosterDayPlayer>): RosterDayPlayer => ({
   player_id: 1, player_name: 'P', positions: ['SF'], pro_team: 'DET', lineup_slot: 'SF',
   opponent: 'WAS', status: 'live', stats: stats(7), added: false, dropped: false, ...over,
 })
-const LIVE: LiveBlock = { active: true, period: 24, as_of: '2026-11-13T01:42:00Z', games_total: 4, games_live: 2, games_final: 1, official_updated_at: null }
+const LIVE: LiveBlock = { slate_date: null, active: true, period: 24, as_of: '2026-11-13T01:42:00Z', games_total: 4, games_live: 2, games_final: 1, official_updated_at: null }
 const FINAL: LiveBlock = { ...LIVE, games_live: 0, games_final: 4 }
 const day = (over: Partial<RosterDay>): RosterDay => ({
   team_id: 1, date: '2026-11-12', scoring_period_id: 24, is_today: true, has_games: true,

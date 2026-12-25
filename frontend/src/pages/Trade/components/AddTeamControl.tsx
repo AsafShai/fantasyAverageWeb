@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react'
 import type { Team } from '../../../types/api'
-import { SelectSheet, Button, MenuItem, useClickAway } from '../../../ui'
+import { arrowKeys, SelectSheet, Button, MenuItem, useClickAway, useOpenFocus } from '../../../ui'
 import { useMobileRedesign } from '../../../mobile/flag'
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../../myTeam/display'
 import { useMyTeam } from '../../../context/MyTeamContext'
+
+const LIST_KEYS = arrowKeys({ items: '[role="option"]' })
 
 /** Compact “+ Add team” control. Picking a team adds another side to the deal. */
 export function AddTeamControl({ teams, onAdd }: { teams: Team[]; onAdd: (team: Team) => void }) {
@@ -11,9 +13,11 @@ export function AddTeamControl({ teams, onAdd }: { teams: Team[]; onAdd: (team: 
   const { myTeamId, isMyTeam } = useMyTeam()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLUListElement>(null)
   const ordered = leadWithMyTeam(teams, myTeamId)
 
   useClickAway(root, () => setOpen(false), { open })
+  useOpenFocus(list, open)
 
   if (teams.length === 0) return null
 
@@ -45,14 +49,17 @@ export function AddTeamControl({ teams, onAdd }: { teams: Team[]; onAdd: (team: 
       </Button>
       {open && (
         <ul
+          ref={list}
+          onKeyDown={LIST_KEYS}
           role="listbox"
           aria-label="Add a team"
           className="absolute right-0 z-40 mt-1 max-h-64 w-64 overflow-auto rounded-lg border border-line bg-surface py-1 shadow-lg"
         >
           {ordered.map(team => (
-            <li key={team.team_id}>
+            <li key={team.team_id} role="presentation">
               <MenuItem
                 role="option"
+                aria-selected={false}
                 className="hover:bg-sunken-2 block"
                 onClick={() => {
                   onAdd(team)

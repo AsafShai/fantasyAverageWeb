@@ -5,8 +5,9 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
 
 from model_stats_inference.espn.client import EspnUnavailableError
-from app.models.schedule_models import NextGames
+from app.models.schedule_models import NextGames, ScheduleResponse
 from app.services.schedule_service import get_next_games, get_schedule
+from app.utils.openapi_docs import documented
 
 router = APIRouter()
 
@@ -24,7 +25,7 @@ def _render(payload: Any) -> bytes:
     return _rendered[1]
 
 
-@router.get("/schedule")
+@router.get("/schedule", responses=documented(ScheduleResponse))
 async def season_schedule():
     try:
         payload = await get_schedule()

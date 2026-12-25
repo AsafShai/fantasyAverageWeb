@@ -3,7 +3,7 @@ import logging
 import time
 import httpx
 import json
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Dict, Optional, Tuple
 import polars as pl
 import pydantic_core
@@ -19,22 +19,17 @@ from app.utils.category_storage import RANKINGS_FIXED_CATEGORIES, TOTAL_KEY
 from app.utils.ssl_context import shared_ssl_context
 from app.utils import background_tasks
 from app.utils.frames import dicts_frame
-from app.services import box_score_service
+from app.utils.single_flight import Saved, serve_saved
+from app.services import box_score_service, freshness
 from app.services import live_overlay as lo
 from app.services import live_overlay_service
 from app.services.live_overlay_service import LiveOverlayService, LiveState
 
-PRO_TEAM_SCHEDULES_TTL_SECONDS = 24 * 60 * 60
 # One page load fans out to several endpoints that all need standings; within
-# this window they share one ESPN round trip instead of queueing behind
-# _fetch_lock for one request apiece. Only a successful ESPN answer (200/304)
-# starts the window, so failures and the DB fallback keep retrying ESPN.
-TOTALS_TTL_SECONDS = 30
-# Kept short so a lineup move on ESPN shows up quickly: past the TTL the
-# request is an ETag revalidation, and ESPN answers an unchanged roster with
-# an empty 304, so a short window costs almost nothing.
-LINEUP_SLOTS_TTL_SECONDS = 30
-
+# this window they share one ESPN answer. Only a successful one (200/304)
+# starts the window, so failures and the DB fallback keep retrying ESPN. Past
+# it the saved standings are served while a refresh runs (freshness.STANDINGS).
+TOTALS_TTL_SECONDS = freshness.STANDINGS.fresh_s
 
 class DataProvider:
     """Centralized data provider with caching for all ESPN data operations"""
@@ -60,8 +55,8 @@ class DataProvider:
             # table only grows, so once seen it saves sync_db_now a query on
             # every call for the rest of that day.
             self._snapshot_known_period = 0
-            self._players_inflight: dict[int, asyncio.Future] = {}
-            self._lineup_slots_lock = asyncio.Lock()
+            # Running fetches by kind, shared by requests and background refreshes.
+            self._inflight: dict = {}
             # Averages/rankings are pure functions of the cached totals frame;
             # see _averages_for / _rankings_for. One slot per mode (official,
             # live), so alternating live and official requests never evict
@@ -98,10 +93,15 @@ class DataProvider:
         Cached for 24h with ETag revalidation; serves the last good payload if
         ESPN fails so the schedule view survives a transient outage."""
         cache = self.cache_manager.pro_team_schedules_cache
-        now = time.monotonic()
-        if cache['data'] is not None and now - cache['fetched_at'] < PRO_TEAM_SCHEDULES_TTL_SECONDS:
-            return cache['data']
+        saved = None
+        if cache['data'] is not None:
+            saved = freshness.SCHEDULE.saved(cache['data'], time.monotonic() - cache['fetched_at'])
+        return await serve_saved(self._inflight, 'schedule', saved, self._fetch_pro_team_schedules,
+                                 name='pro-team-schedules-refresh')
 
+    async def _fetch_pro_team_schedules(self) -> Dict:
+        cache = self.cache_manager.pro_team_schedules_cache
+        now = time.monotonic()
         try:
             headers = {}
             if cache['etag']:
@@ -145,7 +145,22 @@ class DataProvider:
         return await self._official_totals_df()
 
     async def _official_totals_df(self) -> pl.DataFrame:
+        return await serve_saved(self._inflight, 'totals', self._saved_totals(), self._fetch_totals,
+                                 name='standings-refresh')
+
+    def _saved_totals(self) -> Optional[Saved]:
+        """The standings in memory, when they came from ESPN (the DB fallback
+        never counts as saved: ESPN is asked again on every request)."""
+        cache = self.cache_manager.totals_cache
+        checked_at = cache.get('espn_checked_at')
+        if cache.get('data') is None or checked_at is None:
+            return None
+        limits = freshness.standings_limits(self._standings_updated_ms(cache.get('raw')))
+        return limits.saved(cache['data'], time.monotonic() - checked_at)
+
+    async def _fetch_totals(self) -> pl.DataFrame:
         async with self._fetch_lock:
+            # sync_db_now may have asked ESPN while this waited for the lock.
             cache = self.cache_manager.totals_cache
             checked_at = cache.get('espn_checked_at')
             if (
@@ -343,7 +358,7 @@ class DataProvider:
             overlay, games = ctx
             if settled:
                 finals = await self.live.final_game_ids(
-                    overlay.period, games, box_score_service.scoreboard_for, live_overlay_service._now_ms()
+                    overlay.period, games, box_score_service.scoreboard_for_finals, live_overlay_service._now_ms()
                 )
                 key = ('settled', overlay.version, finals)
                 per_team = overlay.per_team(finals)
@@ -369,7 +384,11 @@ class DataProvider:
         tip); without it, only finals already known are counted."""
         if not settings.live_standings_enabled:
             return None
-        await self._official_totals_df()
+        if include_finals:
+            # Two different ESPN requests: ask for both at once when both are due.
+            await asyncio.gather(self._official_totals_df(), self._prefetch_finals())
+        else:
+            await self._official_totals_df()
         raw = self.cache_manager.totals_cache.get('raw')
         fallback = self.get_data_date() is not None
         updated = None if fallback or not raw else self.data_transformer.resolve_standings_updated_at(raw)
@@ -393,7 +412,7 @@ class DataProvider:
             if not started:
                 return inactive('no game started yet', overlay.period, len(games))
             if include_finals:
-                finals = await self.live.final_game_ids(overlay.period, games, box_score_service.scoreboard_for, now)
+                finals = await self.live.final_game_ids(overlay.period, games, box_score_service.scoreboard_for_finals, now)
             else:
                 finals = self.live.known_final(overlay.period)
             final_count = len(set(finals) & started)
@@ -406,6 +425,22 @@ class DataProvider:
         except Exception as e:
             self.logger.error(f"Live state failed, reporting inactive: {type(e).__name__}: {e}", exc_info=True)
             return inactive('error')
+
+    async def _prefetch_finals(self) -> None:
+        """Bring the scoreboard final_game_ids is about to read up to date, going
+        by the period of the standings in memory. It only fills the scoreboard's
+        own cache; without standings or schedule in memory it does nothing."""
+        raw = self.cache_manager.totals_cache.get('raw')
+        payload = self.cache_manager.pro_team_schedules_cache.get('data')
+        if not raw or not payload or self.get_data_date() is not None:
+            return
+        try:
+            period = int(raw.get('scoringPeriodId') or 0)
+            games = self._games_by_period(payload).get(period) or {}
+            for day in self.live.days_to_check(period, games):
+                await box_score_service.scoreboard_for_finals(day)
+        except Exception as e:
+            self.logger.debug(f"Scoreboard prefetch failed: {type(e).__name__}: {e}")
 
     async def get_starters_live(self, team_id: int) -> int:
         """Starters of ``team_id`` checked in to a game that is not final yet
@@ -481,10 +516,10 @@ class DataProvider:
 
             cache = getattr(self.cache_manager, cache_key)
 
+            saved = None
             if cache.get('data') is not None and cache.get('timestamp'):
-                if datetime.now() - cache['timestamp'] < timedelta(minutes=5):
-                    self.logger.debug(f"ESPN players (split={stat_split_type_id}) served from cache")
-                    return cache['data']
+                age_s = (datetime.now() - cache['timestamp']).total_seconds()
+                saved = freshness.PLAYERS.saved(cache['data'], age_s)
 
             async def _fetch_and_transform():
                 headers = {}
@@ -564,7 +599,8 @@ class DataProvider:
 
                 return players_df
 
-            return await self._coalesced(self._players_inflight, stat_split_type_id, _fetch_and_transform)
+            return await serve_saved(self._inflight, ('players', stat_split_type_id), saved, _fetch_and_transform,
+                                     name=f'espn-players-refresh-{stat_split_type_id}')
 
         except httpx.RequestError as e:
             self.logger.error(f"Error fetching players data from ESPN API (split={stat_split_type_id}): {type(e).__name__}: {e}")
@@ -575,32 +611,6 @@ class DataProvider:
         except Exception as e:
             self.logger.error(f"Unexpected error fetching ESPN players data (split={stat_split_type_id}): {type(e).__name__}: {e}", exc_info=True)
             raise DataSourceError("Unexpected error fetching ESPN players data")
-
-    @staticmethod
-    async def _coalesced(inflight: dict, key, compute):
-        """First caller on `key` runs `compute` and registers its Future so
-        concurrent callers on the same key await it instead of issuing a
-        duplicate ESPN request. The finally block must run even when compute()
-        raises — otherwise a failed computation leaves its Future registered
-        forever and every later caller on that key awaits a permanently-failed
-        Future until process restart."""
-        existing = inflight.get(key)
-        if existing is not None:
-            return await existing
-
-        future: asyncio.Future = asyncio.get_running_loop().create_future()
-        inflight[key] = future
-        try:
-            result = await compute()
-        except BaseException as exc:
-            future.set_exception(exc)
-            future.exception()
-            raise
-        else:
-            future.set_result(result)
-            return result
-        finally:
-            inflight.pop(key, None)
 
     def get_data_date(self):
         """Returns the data_date from cache if serving DB fallback, else None."""
@@ -688,31 +698,36 @@ class DataProvider:
         own small cache: only the parsed map is kept, never the raw payload.
         Serves the last good map if ESPN fails, and {} if there has never been
         one -- the slot is display-only."""
-        async with self._lineup_slots_lock:
-            cache = self.cache_manager.lineup_slots_cache
-            now = time.monotonic()
-            if cache['data'] is not None and now - cache['fetched_at'] < LINEUP_SLOTS_TTL_SECONDS:
-                return cache['data']
-            try:
-                headers = {}
-                if cache['etag'] and cache['data'] is not None:
-                    headers['If-None-Match'] = cache['etag']
+        cache = self.cache_manager.lineup_slots_cache
+        saved = None
+        if cache['data'] is not None:
+            saved = freshness.LINEUPS.saved(cache['data'], time.monotonic() - cache['fetched_at'])
+        return await serve_saved(self._inflight, 'lineup-slots', saved, self._fetch_lineup_slots,
+                                 name='lineup-slots-refresh')
 
-                response = await self._client.get(self.espn_roster_url, headers=headers)
+    async def _fetch_lineup_slots(self) -> Dict[int, str]:
+        cache = self.cache_manager.lineup_slots_cache
+        now = time.monotonic()
+        try:
+            headers = {}
+            if cache['etag'] and cache['data'] is not None:
+                headers['If-None-Match'] = cache['etag']
 
-                if response.status_code == 304 and cache['data'] is not None:
-                    cache['fetched_at'] = now
-                    return cache['data']
+            response = await self._client.get(self.espn_roster_url, headers=headers)
 
-                response.raise_for_status()
-                slots = self.data_transformer.parse_lineup_slots(response.json())
-                cache['etag'] = response.headers.get('ETag')
-                cache['data'] = slots
+            if response.status_code == 304 and cache['data'] is not None:
                 cache['fetched_at'] = now
-                return slots
-            except Exception as e:
-                self.logger.warning(f"Lineup slots unavailable: {type(e).__name__}: {e}")
-                return cache['data'] if cache['data'] is not None else {}
+                return cache['data']
+
+            response.raise_for_status()
+            slots = self.data_transformer.parse_lineup_slots(response.json())
+            cache['etag'] = response.headers.get('ETag')
+            cache['data'] = slots
+            cache['fetched_at'] = now
+            return slots
+        except Exception as e:
+            self.logger.warning(f"Lineup slots unavailable: {type(e).__name__}: {e}")
+            return cache['data'] if cache['data'] is not None else {}
 
     async def _settings_payload(self) -> Optional[Dict]:
         """The raw standings payload, which carries the league's scoring settings.
@@ -803,7 +818,7 @@ class DataProvider:
     async def memo_response(self, name: str, params: tuple, build, live: bool = False):
         """``await build()``, reused until the standings frame or the league's
         categories change: rankings and heatmap are built from nothing else.
-        A reused response gets a fresh ``last_updated``, as a rebuild would.
+        A reused response gets the ``last_updated`` a rebuild would.
 
         ``live=True`` keys the memo on the live frames instead; with nothing
         live to add they are the official objects, so the response is the
@@ -821,7 +836,7 @@ class DataProvider:
                 # Same frames, same bytes: keep the stored ``last_updated`` so a
                 # polling client's If-None-Match can match (HttpCacheMiddleware).
                 return hit[2]
-            return hit[2].model_copy(update={'last_updated': datetime.now()})
+            return hit[2].model_copy(update={'last_updated': freshness.standings_as_of()})
         result = await build()
         self._response_memo[slot] = (frames, key, result)
         return result

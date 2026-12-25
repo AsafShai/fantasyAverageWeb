@@ -56,7 +56,7 @@ export default function TrendsCard({ playerId, categories, reverseCategories, ti
               : '. Trends compares a stretch that ends on the latest game day, so for this range it shows the last 15 days.')}
         </span>
         <span className="mr-meta">Tap a stat for its game-by-game chart</span>
-        <div className="mr-pp-tiles mr-c3">
+        <div className="mr-tiles mr-c3">
           {modes.map((key) => {
             const s = summarize(log, key)
             const open = mode === key
@@ -68,16 +68,16 @@ export default function TrendsCard({ playerId, categories, reverseCategories, ti
               <button
                 key={key}
                 type="button"
-                className="mr-pp-tile mr-pp-tb"
+                className="mr-tile mr-pp-tb"
                 aria-expanded={open}
                 onClick={() => setMode(open ? null : key)}
                 aria-label={`${label}: last ${windowDays} days ${fmtValue(s.windowValue, key)}, change ${fmtDelta(s.delta, key)}. ${open ? 'Close the chart' : 'Show the game-by-game chart'}`}
               >
-                <span className="mr-pp-tl mr-pp-tl-row">
+                <span className="mr-tile-k mr-pp-tl-row">
                   {label}
                   <span className="mr-pp-arrow" aria-hidden="true">▶</span>
                 </span>
-                <span className="mr-pp-tv">{fmtValue(s.windowValue, key)}</span>
+                <span className="mr-tile-v">{fmtValue(s.windowValue, key)}</span>
                 {madeAtt && <span className="mr-pp-ma">{madeAtt}</span>}
                 <span className={`mr-pp-d ${deltaCls}`}>{fmtDelta(s.delta, key)}</span>
               </button>

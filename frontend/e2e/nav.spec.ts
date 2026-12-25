@@ -77,22 +77,23 @@ test.describe('desktop nav', () => {
     const button = page.getByRole('navigation').getByRole('button', { name: /Insights/ })
     await button.focus()
 
-    await page.keyboard.press('Enter')
-    await expect(button).toHaveAttribute('aria-expanded', 'true')
-    await page.keyboard.press('Enter')
-    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    // Each opens the menu and goes to its first page; Escape goes back to the button.
+    for (const key of ['Enter', 'Space', 'ArrowDown']) {
+      await page.keyboard.press(key)
+      await expect(button).toHaveAttribute('aria-expanded', 'true')
+      await expect(page.getByRole('menuitem').first()).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(button).toHaveAttribute('aria-expanded', 'false')
+      await expect(button).toBeFocused()
+    }
 
-    await page.keyboard.press('Space')
-    await expect(button).toHaveAttribute('aria-expanded', 'true')
-    await page.keyboard.press('Space')
-    await expect(button).toHaveAttribute('aria-expanded', 'false')
-
-    await page.keyboard.press('ArrowDown')
-    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await page.keyboard.press('Enter')
     await expect(page.getByRole('menuitem').first()).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(button).toHaveAttribute('aria-expanded', 'false')
-    await expect(button).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('menuitem').nth(1)).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(page).toHaveURL(/\/trends$/)
+    await expect(page.getByRole('main')).toBeFocused()
   })
 
   test('the logo links home', async ({ page }) => {

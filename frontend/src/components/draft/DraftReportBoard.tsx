@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { draftBoardTone, HEAT_MIN_SEASON_MONTHS, valueTag, type buildDraftBoard } from '../../utils/draftReport'
 import { ReportPlayer, ReportSection } from './DraftReportUi'
+import { Table } from '../../ui'
 
 const LEGEND = [
   ['above', 'Above slot'],
@@ -49,55 +50,52 @@ export default function DraftReportBoard({ board, showHeat, myTeamId }: {
         ) : <p>Value heat appears after the first {HEAT_MIN_SEASON_MONTHS} months of the season.</p>}
         <p className="dr-scroll-hint">Scroll for more teams <span aria-hidden="true">→</span></p>
       </div>
-      <div className="dr-scroll dr-board-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label="Scrollable draft board">
-        <table className="dr-table dr-board">
-          <caption className="sr-only">Draft board</caption>
-          <thead>
-            <tr>
-              <th ref={roundRef} scope="col" className="dr-pin dr-round">Round</th>
-              {board.teams.map(t => (
-                <th
-                  key={t.team_id}
-                  scope="col"
-                  className="dr-board-team"
-                  ref={t.team_id === myTeamId ? myTeamRef : undefined}
-                  data-mine={t.team_id === myTeamId || undefined}
-                >
-                  {t.team_name}
-                  {t.team_id === myTeamId && <span className="dr-my-team">My team</span>}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {board.rounds.map(({ number, picksByTeam }) => (
-              <tr key={number}>
-                <th scope="row" className="dr-pin dr-round">{number}</th>
-                {board.teams.map(t => {
-                  const picks = picksByTeam.get(t.team_id)
-                  return (
-                    <td key={t.team_id}>
-                      {picks ? (
-                        <div className="dr-board-cell">
-                          {picks.map(p => (
-                            <div className="dr-board-pick" key={p.pick} data-value={showHeat ? draftBoardTone(p) : undefined}>
-                              <ReportPlayer player={p} size={28} />
-                              <div className="dr-pick-line">
-                                <span>#{p.pick} <span aria-hidden="true">→</span> {p.valueRank === null ? p.badge : valueTag(p)}</span>
-                                {p.gp !== null && <span>{p.gp} GP</span>}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : <span className="dr-missing"><span aria-hidden="true">—</span><span className="sr-only">No pick</span></span>}
-                    </td>
-                  )
-                })}
-              </tr>
+      <Table size="own" head="own" className="dr-table dr-board" caption="Draft board" boxClassName="dr-scroll dr-board-scroll" box={{ ref: scrollRef, tabIndex: 0, role: 'region', 'aria-label': 'Scrollable draft board' }}>
+        <thead>
+          <tr>
+            <th ref={roundRef} scope="col" className="dr-pin dr-round">Round</th>
+            {board.teams.map(t => (
+              <th
+                key={t.team_id}
+                scope="col"
+                className="dr-board-team"
+                ref={t.team_id === myTeamId ? myTeamRef : undefined}
+                data-mine={t.team_id === myTeamId || undefined}
+              >
+                {t.team_name}
+                {t.team_id === myTeamId && <span className="dr-my-team">My team</span>}
+              </th>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </tr>
+        </thead>
+        <tbody>
+          {board.rounds.map(({ number, picksByTeam }) => (
+            <tr key={number}>
+              <th scope="row" className="dr-pin dr-round">{number}</th>
+              {board.teams.map(t => {
+                const picks = picksByTeam.get(t.team_id)
+                return (
+                  <td key={t.team_id}>
+                    {picks ? (
+                      <div className="dr-board-cell">
+                        {picks.map(p => (
+                          <div className="dr-board-pick" key={p.pick} data-value={showHeat ? draftBoardTone(p) : undefined}>
+                            <ReportPlayer player={p} size={28} />
+                            <div className="dr-pick-line">
+                              <span>#{p.pick} <span aria-hidden="true">→</span> {p.valueRank === null ? p.badge : valueTag(p)}</span>
+                              {p.gp !== null && <span>{p.gp} GP</span>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <span className="dr-missing"><span aria-hidden="true">—</span><span className="sr-only">No pick</span></span>}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </Table>
     </ReportSection>
   )
 }

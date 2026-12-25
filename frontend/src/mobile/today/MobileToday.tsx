@@ -7,7 +7,6 @@ import {
   useGetTodayHubQuery,
 } from '../../store/api/fantasyApi'
 import type { AverageStats, LeagueSummary, RankingStats } from '../../types/api'
-import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { useLiveQuery } from '../../hooks/useLiveQuery'
 import { averagesNote } from '../../utils/live'
@@ -18,6 +17,7 @@ import { useMyTeam } from '../../context/MyTeamContext'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { FF_LEAGUE_ACTIVITY } from '../../config/featureFlags'
 import { PhoneCard } from '../../ui/PhoneCard'
+import { PhoneHomeSkeleton, PhoneTodayCardsSkeleton } from '../PhoneSkeletons'
 import { RankMoversCard } from './RankMoversCard'
 import { RosterHealthCard } from './RosterHealthCard'
 import { LatestMovesCard } from './LatestMovesCard'
@@ -163,11 +163,11 @@ function LeagueAveragesCard({ summary }: { summary: LeagueSummary }) {
       }
     >
       <span className="mr-meta mr-today-sub">{leagueAveragesSubtitle(summary.live)}</span>
-      <dl className="mr-today-tiles mr-today-c3">
+      <dl className="mr-tiles mr-c3">
         {tiles.map((t) => (
-          <div key={t.label} className={`mr-today-tile ${'moved' in t && t.moved ? 'mr-today-moved' : ''}`.trim()} data-moved={('moved' in t && t.moved) || undefined}>
-            <dt className="mr-today-tl">{t.label}</dt>
-            <dd className="mr-today-tv mr-num">{t.value}</dd>
+          <div key={t.label} className={`mr-tile ${'moved' in t && t.moved ? 'mr-today-moved' : ''}`.trim()} data-moved={('moved' in t && t.moved) || undefined}>
+            <dt className="mr-tile-k">{t.label}</dt>
+            <dd className="mr-tile-v">{t.value}</dd>
           </div>
         ))}
       </dl>
@@ -189,7 +189,7 @@ export default function MobileToday() {
     refetchOnReconnect: true,
   })
 
-  if (summaryLoading || rankingsLoading) return <LoadingSpinner />
+  if (summaryLoading || rankingsLoading) return <PhoneHomeSkeleton />
   if (summaryError || rankingsError) {
     return <ErrorMessage message={getErrorMessage(summaryError ?? rankingsError, 'Failed to load dashboard data')} />
   }
@@ -227,9 +227,7 @@ export default function MobileToday() {
       <TopTeamsCard teams={topTeams} />
 
       {hubLoading ? (
-        <PhoneCard>
-          <p className="mr-meta">Loading movers and roster health…</p>
-        </PhoneCard>
+        <PhoneTodayCardsSkeleton />
       ) : (
         <>
           <RankMoversCard movers={hub?.movers ?? []} tonightMovers={hub?.tonight_movers} live={hub?.live} />

@@ -22,7 +22,7 @@ function ZBar({ label, z, ariaLabel, punted = false }: { label: string; z: numbe
   const width = (Math.min(Math.abs(z), Z_CAP) / Z_CAP) * 50
   const positive = z >= 0
   return (
-    <div className={`flex items-center gap-2 sm:gap-3 ${punted ? 'opacity-40' : ''}`} aria-label={ariaLabel}>
+    <div className={`flex items-center gap-2 sm:gap-3 ${punted ? 'opacity-40' : ''}`} role="img" aria-label={ariaLabel}>
       <span className="w-10 shrink-0 text-xs font-semibold text-ink-4">{label}</span>
       <div className="relative flex-1 h-2.5 rounded-full bg-sunken-2" aria-hidden="true">
         <div className="absolute inset-y-0 left-1/2 w-px bg-track-3" />
@@ -88,7 +88,7 @@ export default function PlayerFantasyValueCard({ positions, summary, categories,
         <div className="col-span-2 sm:col-span-1 rounded-lg border border-line bg-sunken px-3 py-2.5">
           <div className="text-xs font-medium text-muted mb-1.5">ESPN eligibility</div>
           {realPositions.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5" aria-label="ESPN position eligibility">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="ESPN position eligibility">
               {realPositions.map(pos => (
                 <span
                   key={pos}

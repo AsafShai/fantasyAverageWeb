@@ -1,186 +1,46 @@
-import { useEffect, useState } from 'react'
-import { useDateRangeFilter } from '../hooks/useDateRangeFilter'
-import { useUrlState, enumParam, isoDateParam, stringParam } from '../hooks/useUrlState'
-import { useLiveQuery } from '../hooks/useLiveQuery'
-import { averagesNote } from '../utils/live'
-import { liveRangeNote, moversLegend, standingsMoversLegend } from '../utils/liveTonight'
-import LiveRangeNote from '../components/live/LiveRangeNote'
-import { useGetRankingsQuery, useGetLeagueSummaryQuery, useGetRankChangesQuery } from '../store/api/fantasyApi'
-import { usePersistedState } from '../hooks/usePersistedState'
 import { Link } from 'react-router'
-import LoadingSpinner from '../components/LoadingSpinner'
+import { useRankingsPage, PERIOD_DAYS } from '../hooks/useRankingsPage'
+import { RankingsSkeleton } from '../components/PageSkeleton'
+import { PhoneRankingsSkeleton } from '../mobile/PhoneSkeletons'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
-import DataDateBadge from '../components/DataDateBadge'
-import LiveBadge from '../components/live/LiveBadge'
-import type { CustomDateRange, RankingStats, TeamRankChange, TimePeriod } from '../types/api'
-import { todayIso, getDateNDaysAgo, presetRangeStart } from '../utils/dateRange'
-import TimePeriodSelector from '../components/TimePeriodSelector'
-import '../mobile/pages/playerRankings/playerRankings.css'
-import { MyTeamMark } from '../components/MyTeamMark'
-import { useMyTeam } from '../context/MyTeamContext'
-import { TEAM_NAME_BOX_CLASS, TEAM_NAME_CELL_CLASS, wrapFriendlyName } from '../utils/wrapName'
+import { orderCategories } from '../utils/statOrder'
+import type { RankingStats, TeamRankChange, TimePeriod, CustomDateRange } from '../types/api'
+import { getRankingCellDisplay, type RankingsCellContext, sortRankings } from '../utils/rankingsTable'
+import { averagesNote } from '../utils/live'
+import { liveRangeNote, standingsMoversLegend, moversLegend } from '../utils/liveTonight'
+import { presetRangeStart } from '../utils/dateRange'
+import { COUNTER, ON_BAR } from './rankings.tones'
 import { ShareCardButton } from '../components/share/ShareCardButton'
 import { RankingsShareCard } from '../components/share/RankingsShareCard'
 import { formatAsOf } from '../components/share/shareCardFormat'
-import { orderCategories } from '../utils/statOrder'
-import { useMobileRedesign } from '../mobile/flag'
 import { RankingsMobile } from '../mobile/pages/rankings/RankingsMobile'
-import { Card, Heading, Select, Button, Table, ARROWS, SortHeader } from '../ui'
-import { COUNTER, ON_BAR } from './rankings.tones'
+import { Card, Heading, Button, Select, Table, SortHeader, ARROWS } from '../ui'
+import DataDateBadge from '../components/DataDateBadge'
+import LiveBadge from '../components/live/LiveBadge'
+import TimePeriodSelector from '../components/TimePeriodSelector'
+import LiveRangeNote from '../components/live/LiveRangeNote'
+import { InlineDelta, StatAdded, Delta, DELTA_CLASS } from '../components/rankings/Deltas'
+import { TEAM_NAME_CELL_CLASS, TEAM_NAME_BOX_CLASS, wrapFriendlyName } from '../utils/wrapName'
+import { MyTeamMark } from '../components/MyTeamMark'
+import '../mobile/pages/playerRankings/playerRankings.css'
 
 const formatDate = (d: string) =>
   new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-
-const PERCENTAGE_CATEGORIES = new Set(['FG%', 'FT%'])
-
-// Matches the heatmap's category-cell formatting (Analytics.tsx) so the same
-// stat reads identically in both places: 4 decimal places, percentages scaled to 0-100.
-const formatAverageValue = (categoryKey: string, val: number) =>
-  PERCENTAGE_CATEGORIES.has(categoryKey) ? (val * 100).toFixed(4) + '%' : val.toFixed(4)
-
-const formatDelta = (n: number) => (n % 1 === 0 ? Math.abs(n).toString() : Math.abs(n).toFixed(1))
-
-// Hangs off the right edge of its value, so values keep a straight column.
-const DELTA_CLASS = 'absolute left-full top-1/2 -translate-y-1/2 ml-1 text-3xs leading-none'
-
-/** ▲/▼ change since the previous night, small beside a number; `showSame`
- * prints a dash for no change (rank and total), otherwise nothing is shown. */
-const Delta = ({ value, showSame = false }: { value: number | null | undefined; showSame?: boolean }) => {
-  if (value == null) return null
-  if (value > 0) return <span className={`${DELTA_CLASS} font-bold text-good`}>▲{formatDelta(value)}</span>
-  if (value < 0) return <span className={`${DELTA_CLASS} font-bold text-danger`}>▼{formatDelta(value)}</span>
-  return showSame ? <span className={`${DELTA_CLASS} text-faint`}>–</span> : null
-}
-
-/** Raw stat added (Totals standings), grey like GP's "+n" so it never reads as a ▲/▼ move. Zero shows nothing. */
-const formatStatAdded = (n: number) => `${n > 0 ? '+' : '−'}${formatDelta(n)}`
-
-const StatAdded = ({ value }: { value: number | undefined }) => {
-  if (value == null || value === 0) return null
-  return <span className="ml-0.5 text-3xs text-muted">{formatStatAdded(value)}</span>
-}
-
-/** Inline mover deltas for card layout (avoids overflow from absolute positioning). */
-const InlineDelta = ({ value, showSame = false }: { value: number | null | undefined; showSame?: boolean }) => {
-  if (value == null) return null
-  if (value > 0) return <span className="ml-0.5 text-3xs font-bold text-good">▲{formatDelta(value)}</span>
-  if (value < 0) return <span className="ml-0.5 text-3xs font-bold text-danger">▼{formatDelta(value)}</span>
-  return showSame ? <span className="ml-0.5 text-3xs text-faint">–</span> : null
-}
-
-type RankingsCellContext = {
-  categoryKeys: string[]
-  isStandings: boolean
-  mode: 'averages' | 'totals'
-}
-
-function getRankingCellDisplay(
-  team: RankingStats,
-  columnKey: string,
-  ctx: RankingsCellContext,
-): string | number | undefined {
-  const { categoryKeys, isStandings, mode } = ctx
-  const isCategoryColumn = categoryKeys.includes(columnKey)
-  const value = isCategoryColumn
-    ? (isStandings ? team.stats?.[columnKey] : team.category_ranks?.[columnKey])
-    : (team[columnKey as keyof RankingStats] as number)
-
-  if (typeof value !== 'number') return value
-
-  if (isCategoryColumn && !isStandings) return value
-  // A percentage is the same rate in totals mode, so it keeps the averages
-  // formatting instead of collapsing to "0.5".
-  if (isCategoryColumn && isStandings && (mode === 'averages' || PERCENTAGE_CATEGORIES.has(columnKey))) {
-    return formatAverageValue(columnKey, value)
-  }
-  if (columnKey === 'gp') return value
-  return value % 1 === 0 ? value.toString() : value.toFixed(1)
-}
-
-const RANKINGS_URL_SCHEMA = {
-  from: isoDateParam(),
-  to: isoDateParam(),
-  mode: enumParam(['averages', 'totals'] as const, 'averages'),
-  view: enumParam(['standings', 'rankings'] as const, 'rankings'),
-  sort: stringParam('total_points'),
-  order: enumParam(['asc', 'desc'] as const, 'desc'),
-}
 
 /** Compact header toggles so the table can sit near the top of the page. */
 const RANKINGS_HEADER_TOGGLE_BTN =
   'flex h-8 items-center justify-center rounded-md px-2.5 text-xs font-semibold leading-none transition-colors whitespace-nowrap'
 
-const PERIOD_DAYS: Partial<Record<TimePeriod, number>> = { last_7: 7, last_15: 15, last_30: 30 }
-
 const Rankings = () => {
-  const { isMyTeam, myTeamId } = useMyTeam()
-  const mobile = useMobileRedesign()
-  const [urlState, setUrlState] = useUrlState(RANKINGS_URL_SCHEMA)
-  const hasUrlRange = urlState.from !== '' && urlState.to !== '' && urlState.from <= urlState.to
-  const [sortBy, setSortBy] = useState<string>(urlState.sort)
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>(urlState.order)
-  const [mode, setMode] = useState<'averages' | 'totals'>(urlState.mode)
-  const [viewMode, setViewMode] = useState<'standings' | 'rankings'>(urlState.view)
-  const today = todayIso()
-  const { data: summary, isLoading: summaryLoading } = useGetLeagueSummaryQuery()
-  const { startDate, endDate, dateError, appliedDates, isDateRangeActive, setStartDate, setEndDate, fillDates, applyDates, clearDates, applyRange } = useDateRangeFilter({ seasonStart: summary?.season_start, today,
-    initial: hasUrlRange ? { startDate: urlState.from, endDate: urlState.to } : undefined })
+  const {
+    isMyTeam, myTeamId, mobile, sortBy, sortOrder, setSortOrder, mode, setMode, viewMode, setViewMode, today, summary,
+    summaryLoading, startDate, endDate, dateError, appliedDates, isDateRangeActive, setStartDate, setEndDate,
+    fillDates, applyDates, clearDates, data, error, isLoading, showMoves, setShowMoves, layout, setLayout, showCards,
+    showTable, rankChanges, lastNightDate, handlePeriod, handleCustomRange, handleSort,
+  } = useRankingsPage()
 
-  useEffect(() => {
-    setUrlState({
-      from: appliedDates.startDate ?? '',
-      to: appliedDates.endDate ?? '',
-      mode,
-      view: viewMode,
-      sort: sortBy,
-      order: sortOrder,
-    })
-  }, [setUrlState, appliedDates, mode, viewMode, sortBy, sortOrder])
-
-  const { data, error, isLoading } = useLiveQuery(useGetRankingsQuery, appliedDates)
-  // Last night's moves belong to the default (season-to-date) view only.
-  const [showMoves, setShowMoves] = usePersistedState('rankings.showMoves', true)
-  const [layout, setLayout] = usePersistedState<'cards' | 'table'>('rankings.layout', 'table')
-  const showCards = layout === 'cards'
-  const showTable = layout === 'table'
-  // While tonight is live these are tonight's moves (decision 7), so they poll with it.
-  const { data: rankChanges } = useLiveQuery(useGetRankChangesQuery, mode, { skip: isDateRangeActive })
-
-  const lastNightDate = summary?.data_date || getDateNDaysAgo(1)
-
-  const handlePeriod = (period: TimePeriod) => {
-    if (period === 'season') {
-      clearDates()
-      return
-    }
-    if (period === 'last_night') {
-      applyRange(lastNightDate, lastNightDate, true)
-      return
-    }
-    const days = PERIOD_DAYS[period]
-    if (!days) return
-    applyRange(presetRangeStart(days, summary?.season_start), today)
-  }
-
-  const handleCustomRange = (range: CustomDateRange | null) => {
-    if (!range) {
-      clearDates()
-      return
-    }
-    applyRange(range.start, range.end)
-  }
-
-  const handleSort = (column: string) => {
-    if (sortBy === column) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
-    } else {
-      setSortBy(column)
-      setSortOrder('desc')
-    }
-  }
-
-  if (isLoading || summaryLoading) return <LoadingSpinner />
+  if (isLoading || summaryLoading) return mobile ? <PhoneRankingsSkeleton /> : <RankingsSkeleton />
   // A custom-range failure (e.g. no data for that window) shouldn't blow away
   // the whole page — the date controls and default-season data stay usable;
   // only a failure on the default (no range) query is page-fatal.
@@ -196,25 +56,7 @@ const Rankings = () => {
   // is handled separately as the fixed "Total" column.
   const categoryKeys = orderCategories((data?.categories || []).filter(c => c !== 'TOTAL_POINTS'))
 
-  const getSortValue = (team: RankingStats) => {
-    if (categoryKeys.includes(sortBy)) {
-      return viewMode === 'rankings' ? team.category_ranks?.[sortBy] : team.stats?.[sortBy]
-    }
-    return team[sortBy as keyof RankingStats]
-  }
-
-  const rankings = [...rawRankings].sort((a, b) => {
-    const aValue = getSortValue(a)
-    const bValue = getSortValue(b)
-    if (typeof aValue === 'number' && typeof bValue === 'number') {
-      return sortOrder === 'asc' ? aValue - bValue : bValue - aValue
-    }
-    const aTeamName = a.team.team_name.toLowerCase()
-    const bTeamName = b.team.team_name.toLowerCase()
-    if (aTeamName < bTeamName) return sortOrder === 'asc' ? -1 : 1
-    if (aTeamName > bTeamName) return sortOrder === 'asc' ? 1 : -1
-    return 0
-  })
+  const rankings = sortRankings(rawRankings, sortBy, sortOrder, categoryKeys, viewMode)
 
   const isStandings = viewMode === 'standings'
 
@@ -380,7 +222,7 @@ const Rankings = () => {
         <div className="rounded-t-lg border-b border-accent-deep bg-gradient-to-r from-brand-from to-accent-hover">
         <div className="flex min-w-0 flex-col gap-2 px-3 py-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Heading size="base" className="text-white shrink-0">
+            <Heading as="h1" size="base" className="text-white shrink-0">
               Team {titleWord} ({modeLabel})
             </Heading>
             <div className="inline-flex shrink-0 gap-1 rounded-lg bg-accent-deep/40 p-0.5" role="group" aria-label="Layout">
@@ -462,7 +304,7 @@ const Rankings = () => {
         )}
 
         {error && isDateRangeActive && (
-          <div className="px-6 py-2 bg-tint-red border-b border-line-red text-sm text-danger-strong">
+          <div role="alert" className="px-6 py-2 bg-tint-red border-b border-line-red text-sm text-danger-strong">
             {getErrorMessage(error, 'Could not load rankings for this date range.')}
           </div>
         )}
@@ -579,7 +421,7 @@ const Rankings = () => {
             </ul>
           </div>
         ) : (
-        <Table size="xl" lines tall boxClassName="max-w-full">
+        <Table aria-label="League standings" size="xl" lines tall boxClassName="max-w-full">
           <thead className="z-30">
             <tr>
               {columns.map((column) => (
@@ -609,7 +451,7 @@ const Rankings = () => {
                     <Delta value={movesByTeam.get(team.team.team_id)?.rank_delta} showSame />
                   </span>
                 </td>
-                <td className={`${TEAM_NAME_CELL_CLASS} sticky left-0 z-10 bg-surface group-hover:bg-tint-blue ${isMyTeam(team.team.team_id) ? 'shadow-mine-pinned' : 'shadow-pinned'}`}>
+                <th scope="row" className={`ui-row-name ${TEAM_NAME_CELL_CLASS} sticky left-0 z-10 bg-surface group-hover:bg-tint-blue ${isMyTeam(team.team.team_id) ? 'shadow-mine-pinned' : 'shadow-pinned'}`}>
                   <div className={TEAM_NAME_BOX_CLASS}>
                     <Link
                       to={`/team/${team.team.team_id}`}
@@ -619,7 +461,7 @@ const Rankings = () => {
                     </Link>
                     <MyTeamMark teamId={team.team.team_id} />
                   </div>
-                </td>
+                </th>
                 {columns.slice(2).map((column) => {
                   const move = movesByTeam.get(team.team.team_id)
                   const isCategoryColumn = categoryKeys.includes(column.key)

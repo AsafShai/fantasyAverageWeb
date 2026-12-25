@@ -6,16 +6,17 @@ import { useUrlState } from '../../hooks/useUrlState'
 import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, WEIGHTS_NOTE, timeFrameScope } from '../../pages/playerProfileTabs'
 import type { CustomDateRange, PlayerStatKey, TimePeriod } from '../../types/api'
 import { CoverageNotice } from '../../components/DateRangePicker'
-import LoadingSpinner from '../../components/LoadingSpinner'
+import { PhonePlayerSkeleton } from '../PhoneSkeletons'
 import ErrorMessage from '../../components/ErrorMessage'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { backLabel, usePlayerProfileData } from '../../hooks/usePlayerProfileData'
 import { usePlayerInjuryBadge } from '../../hooks/useInjuryBadges'
 import { injuryBadgeTitle } from '../../utils/injuryBadges'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { tradeLinkForPlayer } from '../player/tradePreset'
-import { PhoneCard, DataTable, Segmented, StatusPill, type Column } from '../../ui'
+import { PhoneCard, DataTable, Loading, Skeleton, Segmented, StatusPill, type Column } from '../../ui'
 import TimeFrameChips from './TimeFrameChips'
 import FantasyValueCard from './FantasyValueCard'
 import TrendsCard from './TrendsCard'
@@ -48,6 +49,7 @@ export default function PlayerProfileMobile() {
 
   const { teams, myTeamId } = useMyTeam()
   const d = usePlayerProfileData(playerId, timePeriod, customRange)
+  usePageTitle(d.bio?.display_name ?? 'Player')
   const injury = usePlayerInjuryBadge(d.bio?.display_name)
 
   const handleBack = () => {
@@ -57,7 +59,7 @@ export default function PlayerProfileMobile() {
   }
 
   if (!playerId) return <ErrorMessage message="Missing player id" />
-  if (d.bioLoading) return <LoadingSpinner />
+  if (d.bioLoading) return <PhonePlayerSkeleton />
   if (d.bioError || !d.bio) return <ErrorMessage message={getErrorMessage(d.bioError, 'Failed to load player')} />
 
   const { bio, fantasyEntry, nbaTeamId, statsResponse } = d
@@ -147,11 +149,11 @@ export default function PlayerProfileMobile() {
 
       <details className="mr-card mr-pp-bio">
         <summary className="mr-h2">Bio</summary>
-        <dl className="mr-pp-tiles mr-c3">
+        <dl className="mr-tiles mr-c3">
           {bioTiles.map((t) => (
-            <div key={t.k} className="mr-pp-tile">
-              <dt className="mr-pp-tl">{t.k}</dt>
-              <dd className="mr-pp-tv mr-pp-sm">{t.v}</dd>
+            <div key={t.k} className="mr-tile">
+              <dt className="mr-tile-k">{t.k}</dt>
+              <dd className="mr-tile-v mr-pp-sm">{t.v}</dd>
             </div>
           ))}
         </dl>
@@ -212,9 +214,7 @@ export default function PlayerProfileMobile() {
           />
         )}
         {d.statsLoading || d.statsFetching ? (
-          <div className="mr-pp-loading">
-            <LoadingSpinner />
-          </div>
+          <Loading><Skeleton className="h-[78px] w-full" /></Loading>
         ) : d.statsError ? (
           <ErrorMessage message={getErrorMessage(d.statsError, 'Failed to load player stats')} />
         ) : !hasData || !stats ? (

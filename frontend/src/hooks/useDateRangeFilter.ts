@@ -11,7 +11,7 @@ interface AppliedDates {
  * the dates; nothing loads until they are applied.
  */
 export function useDateRangeFilter({ seasonStart, today, initial = {} }: {
-  seasonStart: string | undefined
+  seasonStart: string | null | undefined
   today: string
   initial?: AppliedDates
 }) {

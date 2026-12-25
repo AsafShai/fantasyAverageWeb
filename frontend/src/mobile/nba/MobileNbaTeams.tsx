@@ -16,7 +16,7 @@ import InfoTip from '../../components/InfoTip'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import TeamB2bRestSection from '../../components/TeamB2bRestSection'
-import { PhoneCard, FaMark, Segmented, SelectSheet, StatusPill, type SegmentedOption } from '../../ui'
+import { PhoneCard, FaMark, Segmented, SelectSheet, StatusPill, type SegmentedOption, PhoneTable } from '../../ui'
 import './nba.css'
 
 interface MobileNbaTeamsProps {
@@ -41,7 +41,7 @@ export default function MobileNbaTeams({ teams, isLoading, error, selectedTeamId
   )
 
   return (
-    <div className="mr-root mr-nba" data-testid="mobile-nba-teams">
+    <div className="mr-root mr-page" data-testid="mobile-nba-teams">
       <div className="mr-nba-head">
         <h1 className="mr-page-title mr-gradient-text">NBA Teams</h1>
         <p className="mr-nba-lede">Select a team to explore its depth chart and schedule</p>
@@ -126,41 +126,39 @@ function DepthChartCard({ teamId }: { teamId: string }) {
             setRemoveDuplicates={setRemoveDuplicates}
             onClear={clearFilters}
           />
-          <div className="mr-tw">
-            <table className="mr-t mr-nba-depth" aria-label="Depth chart">
-              <thead>
-                <tr>
-                  <th scope="col" className="mr-pin mr-l"><span className="mr-th-label">POSITION</span></th>
-                  {DEPTH_LABELS.map((label) => (
-                    <th key={label} scope="col" className="mr-l"><span className="mr-th-label">{label.toUpperCase()}</span></th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {positions.map((pos) => (
-                  <tr key={pos.abbreviation}>
-                    <th scope="row" className="mr-pin mr-l mr-nba-pos">{pos.abbreviation}</th>
-                    {Array.from({ length: DEPTH_MAX }, (_, i) => {
-                      const player = pos.players[i]
-                      return (
-                        <td key={i} className="mr-l">
-                          {player ? (
-                            <span className="mr-nba-depth-cell">
-                              {freeAgentIds.has(player.id) && <FaMark />}
-                              <PlayerNameLink name={player.display_name} playerId={player.id} />
-                              {player.injury && <StatusPill status={player.injury.status} source={player.injury.source}>{player.injury.status}</StatusPill>}
-                            </span>
-                          ) : (
-                            <span className="mr-nba-faint">—</span>
-                          )}
-                        </td>
-                      )
-                    })}
-                  </tr>
+          <PhoneTable className="mr-nba-depth" aria-label="Depth chart">
+            <thead>
+              <tr>
+                <th scope="col" className="mr-pin mr-l"><span className="mr-th-label">POSITION</span></th>
+                {DEPTH_LABELS.map((label) => (
+                  <th key={label} scope="col" className="mr-l"><span className="mr-th-label">{label.toUpperCase()}</span></th>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </tr>
+            </thead>
+            <tbody>
+              {positions.map((pos) => (
+                <tr key={pos.abbreviation}>
+                  <th scope="row" className="mr-pin mr-l mr-nba-pos">{pos.abbreviation}</th>
+                  {Array.from({ length: DEPTH_MAX }, (_, i) => {
+                    const player = pos.players[i]
+                    return (
+                      <td key={i} className="mr-l">
+                        {player ? (
+                          <span className="mr-nba-depth-cell">
+                            {freeAgentIds.has(player.id) && <FaMark />}
+                            <PlayerNameLink name={player.display_name} playerId={player.id} />
+                            {player.injury && <StatusPill status={player.injury.status} source={player.injury.source}>{player.injury.status}</StatusPill>}
+                          </span>
+                        ) : (
+                          <span className="mr-nba-faint">—</span>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </PhoneTable>
           {anyFa && (
             <span className="mr-meta"><FaMark /> = not on any fantasy roster</span>
           )}
@@ -173,9 +171,9 @@ function DepthChartCard({ teamId }: { teamId: string }) {
 function Kpi({ label, value, metric }: { label: string; value: number | string; metric?: keyof typeof METRIC_GLOSSARY }) {
   const info = metric ? METRIC_GLOSSARY[metric] : null
   return (
-    <div className="mr-nba-tile">
-      <span className="mr-nba-tile-label">{label}{info && <InfoTip title={info.title} body={info.body} />}</span>
-      <span className="mr-nba-tile-value">{value}</span>
+    <div className="mr-tile">
+      <span className="mr-tile-k inline-flex items-start gap-0.5 leading-tight">{label}{info && <InfoTip title={info.title} body={info.body} />}</span>
+      <span className="mr-tile-v text-xl/normal! normal-nums!">{value}</span>
     </div>
   )
 }
@@ -232,86 +230,84 @@ function TeamScheduleBody({ team }: { team: ScheduleTeam }) {
           <b>{team.total_games} games are published.</b> Two Cup knockout slots are held for mid-December and will be added when scheduled.
         </div>
       )}
-      <div className="mr-nba-tiles">
+      <div className="mr-tiles mr-c3">
         {s.kpis.filter(kpi => !kpi.desktopOnly).map(({ label, value, metric }) => <Kpi key={label} label={label} value={value} metric={metric} />)}
       </div>
       {s.resultsFailed && view !== 'upcoming' && <p className="mr-meta">Scores could not be loaded; box score links still work.</p>}
-      <div ref={scrollRef} className="mr-tw mr-nba-scroll" data-testid="team-schedule-scroll">
-        <table className="mr-t" aria-label="Team schedule">
-          <thead>
-            <tr>
-              <th scope="col" className="mr-l"><span className="mr-th-label">DATE</span></th>
-              <th scope="col" className="mr-l"><span className="mr-th-label">OPPONENT</span></th>
-              <th scope="col"><span className="mr-th-label">{heads[0]}</span></th>
-              <th scope="col">{heads[1] ? <span className="mr-th-label">{heads[1]}</span> : <span className="sr-only">Box score</span>}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.length === 0 && (
-              <tr><td colSpan={4} className="mr-empty">{empty}</td></tr>
-            )}
-            {shown.map((row, index) => {
-              const { game, result } = row
-              const previous = shown[index - 1]
-              const showMonth = !previous || monthKey(previous.game.date) !== monthKey(game.date)
-              const level = slateLevel(game)
-              const date = formatScheduleDate(game.date, { weekday: 'short', month: 'short', day: 'numeric' })
-              // Today's line sits on the top edge of the first game still to play (or its month heading).
-              const marksToday = showToday && index === todayIndex
-              return (
-                <Fragment key={game.game_id}>
-                  {showMonth && (
-                    <tr className={marksToday ? 'mr-nba-month mr-nba-today-line' : 'mr-nba-month'}>
-                      <th colSpan={4} scope="colgroup" className="mr-l">
-                        {marksToday && <TodayPill />}
-                        {monthLabel(game.date)}
-                      </th>
-                    </tr>
-                  )}
-                  <tr data-row-index={index} className={marksToday && !showMonth ? 'mr-nba-today-line' : undefined}>
-                    <td className="mr-l">{marksToday && !showMonth && <TodayPill />}{date}</td>
-                    <td className="mr-l">
-                      <span className="mr-nba-opp">
-                        <span className="mr-nba-vs">{game.is_home ? 'vs' : '@'}</span>
-                        <img src={nbaTeamLogoUrl(game.opponent_abbreviation, 64)} alt="" width={20} height={20} loading="lazy" className="mr-nba-opp-logo" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
-                        {game.opponent_abbreviation}
-                      </span>
-                    </td>
-                    {row.played ? (
-                      <>
-                        <td>
-                          {result ? (
-                            <span className="mr-nba-result">
-                              <span className={result.won ? 'mr-nba-wl mr-nba-w' : 'mr-nba-wl mr-nba-l'}>{result.won ? 'W' : 'L'}</span>
-                              {result.team_score}-{result.opponent_score}
-                            </span>
-                          ) : '—'}
-                        </td>
-                        <td>
-                          <Link
-                            to={boxScoreHref(game)}
-                            className="mr-nba-boxlink"
-                            aria-label={`Box score: ${result ? `${result.won ? 'Win' : 'Loss'} ${result.team_score}-${result.opponent_score} ` : ''}${game.is_home ? 'vs' : 'at'} ${game.opponent}, ${formatScheduleDate(game.date, { month: 'short', day: 'numeric' })}`}
-                          >
-                            Box<span aria-hidden="true"> ›</span>
-                          </Link>
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td className={game.rest_days === 0 ? 'mr-nba-b2b' : undefined}>
-                          {game.rest_days === null ? '—' : game.rest_days === 0 ? '0 · B2B' : `${game.rest_days}d`}
-                        </td>
-                        <td className={level ? `mr-nba-slate-${level}` : undefined}>{game.slate_size}</td>
-                      </>
-                    )}
+      <PhoneTable aria-label="Team schedule" boxClassName="mr-nba-scroll" box={{ ref: scrollRef, 'data-testid': 'team-schedule-scroll' }}>
+        <thead>
+          <tr>
+            <th scope="col" className="mr-l"><span className="mr-th-label">DATE</span></th>
+            <th scope="col" className="mr-l"><span className="mr-th-label">OPPONENT</span></th>
+            <th scope="col"><span className="mr-th-label">{heads[0]}</span></th>
+            <th scope="col">{heads[1] ? <span className="mr-th-label">{heads[1]}</span> : <span className="sr-only">Box score</span>}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.length === 0 && (
+            <tr><td colSpan={4} className="mr-empty">{empty}</td></tr>
+          )}
+          {shown.map((row, index) => {
+            const { game, result } = row
+            const previous = shown[index - 1]
+            const showMonth = !previous || monthKey(previous.game.date) !== monthKey(game.date)
+            const level = slateLevel(game)
+            const date = formatScheduleDate(game.date, { weekday: 'short', month: 'short', day: 'numeric' })
+            // Today's line sits on the top edge of the first game still to play (or its month heading).
+            const marksToday = showToday && index === todayIndex
+            return (
+              <Fragment key={game.game_id}>
+                {showMonth && (
+                  <tr className={marksToday ? 'mr-nba-month mr-nba-today-line' : 'mr-nba-month'}>
+                    <th colSpan={4} scope="colgroup" className="mr-l">
+                      {marksToday && <TodayPill />}
+                      {monthLabel(game.date)}
+                    </th>
                   </tr>
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+                )}
+                <tr data-row-index={index} className={marksToday && !showMonth ? 'mr-nba-today-line' : undefined}>
+                  <td className="mr-l">{marksToday && !showMonth && <TodayPill />}{date}</td>
+                  <td className="mr-l">
+                    <span className="mr-nba-opp">
+                      <span className="mr-nba-vs">{game.is_home ? 'vs' : '@'}</span>
+                      <img src={nbaTeamLogoUrl(game.opponent_abbreviation, 64)} alt="" width={20} height={20} loading="lazy" className="mr-nba-opp-logo" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
+                      {game.opponent_abbreviation}
+                    </span>
+                  </td>
+                  {row.played ? (
+                    <>
+                      <td>
+                        {result ? (
+                          <span className="mr-nba-result">
+                            <span className={result.won ? 'mr-nba-wl mr-nba-w' : 'mr-nba-wl mr-nba-l'}>{result.won ? 'W' : 'L'}</span>
+                            {result.team_score}-{result.opponent_score}
+                          </span>
+                        ) : '—'}
+                      </td>
+                      <td>
+                        <Link
+                          to={boxScoreHref(game)}
+                          className="mr-nba-boxlink"
+                          aria-label={`Box score: ${result ? `${result.won ? 'Win' : 'Loss'} ${result.team_score}-${result.opponent_score} ` : ''}${game.is_home ? 'vs' : 'at'} ${game.opponent}, ${formatScheduleDate(game.date, { month: 'short', day: 'numeric' })}`}
+                        >
+                          Box<span aria-hidden="true"> ›</span>
+                        </Link>
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className={game.rest_days === 0 ? 'mr-nba-b2b' : undefined}>
+                        {game.rest_days === null ? '—' : game.rest_days === 0 ? '0 · B2B' : `${game.rest_days}d`}
+                      </td>
+                      <td className={level ? `mr-nba-slate-${level}` : undefined}>{game.slate_size}</td>
+                    </>
+                  )}
+                </tr>
+              </Fragment>
+            )
+          })}
+        </tbody>
+      </PhoneTable>
     </>
   )
 }

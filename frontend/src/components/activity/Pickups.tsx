@@ -3,7 +3,7 @@ import type { LeagueActivity, Pickup } from '../../types/activity'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import { usePlayerRanks } from '../../hooks/usePlayerRanks'
-import { Segmented } from '../../ui'
+import { Segmented, Table } from '../../ui'
 import { fantasyTeamOptionLabel, myTeamRowClass } from '../../myTeam/display'
 import { categoryValue, formatCategory, formatDay, type StatMode } from '../../utils/leagueActivity'
 import {
@@ -170,28 +170,26 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
           </div>
         ) : (
           <>
-            <div className="far-desktop" role="region" aria-label="Pickups table" tabIndex={0}>
-              <table className="far-table">
-                <thead>
-                  <tr>
-                    {columns.map(c => (
-                      <th key={c.key} scope="col" className={c.className} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
-                        <button type="button" onClick={() => sortBy(c.key)}>
-                          {c.label}{sort.key === c.key && <span aria-hidden="true">{sort.dir === 'asc' ? ' ↑' : ' ↓'}</span>}
-                        </button>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map(row => (
-                    <tr key={row.key} className={myTeamRowClass(isMyTeam(row.pickup.team_id))}>
-                      {columns.map(c => <td key={c.key} className={c.className}>{c.cell(row)}</td>)}
-                    </tr>
+            <Table aria-label="Pickups" size="own" head="own" className="far-table" box={{ role: 'region', 'aria-label': 'Pickups table', tabIndex: 0 }} boxClassName="far-desktop">
+              <thead>
+                <tr>
+                  {columns.map(c => (
+                    <th key={c.key} scope="col" className={c.className} aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                      <button type="button" onClick={() => sortBy(c.key)}>
+                        {c.label}{sort.key === c.key && <span aria-hidden="true">{sort.dir === 'asc' ? ' ↑' : ' ↓'}</span>}
+                      </button>
+                    </th>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map(row => (
+                  <tr key={row.key} className={myTeamRowClass(isMyTeam(row.pickup.team_id))}>
+                    {columns.map(c => <td key={c.key} className={c.className}>{c.cell(row)}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
 
             <ul className="far-mobile-list" aria-label="Pickups">
               {visible.map(row => {

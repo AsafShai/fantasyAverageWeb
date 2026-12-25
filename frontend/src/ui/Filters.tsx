@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BottomSheet } from './BottomSheet'
 import { PhoneButton } from './PhoneButton'
 import { Chip, ChipRow } from './Chips'
+import { clearOnEscape } from './clearOnEscape'
 import './filters.css'
 
 /**
@@ -36,7 +37,7 @@ export function FilterSearchInput({ search, onSearchChange, placeholder = 'Searc
         placeholder={placeholder}
         aria-label={placeholder.replace(/[.…]+$/, '')}
         onChange={(e) => onSearchChange(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Escape') onSearchChange('') }}
+        onKeyDown={(e) => clearOnEscape(e, search, onSearchChange)}
       />
       {search && (
         <button type="button" className="mr-search-clear" aria-label="Clear search" onClick={() => onSearchChange('')}>
@@ -100,13 +101,13 @@ export function ActiveFilterChips({ active, idle = [], onOpen }: { active: Activ
                 {f.label}
               </Chip>
             ) : (
-              <Chip key={f.key} selected onClick={onOpen}>
+              <Chip key={f.key} selected aria-pressed={undefined} aria-haspopup="dialog" onClick={onOpen}>
                 {f.label}
               </Chip>
             ),
           )
         : idle.map((label) => (
-            <Chip key={label} selected onClick={onOpen}>
+            <Chip key={label} selected aria-pressed={undefined} aria-haspopup="dialog" onClick={onOpen}>
               {label}
             </Chip>
           ))}

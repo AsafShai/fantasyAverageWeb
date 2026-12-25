@@ -12,9 +12,8 @@ from __future__ import annotations
 
 import threading
 
-import math
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 import polars as pl
@@ -28,11 +27,12 @@ from .errors import (
 )
 
 # Columns on the player vector that are metadata, not model features.
-# MIN_LAST5_ALL is the ungated last-5-appearances minutes average, attached at
-# store-load time for the slider default — never a model input.
+# MIN_LAST5_ALL and MIN_SEASON_ALL are the ungated minutes averages over his last
+# 5 appearances and his season, attached at store-load time for the slider
+# default — never model inputs.
 _PLAYER_META = [
     "PLAYER_ID", "PLAYER_NAME", "TEAM_ID", "POSITION", "last_game_date",
-    "games_count", "MIN_LAST5_ALL",
+    "games_count", "MIN_LAST5_ALL", "MIN_SEASON_ALL",
 ]
 
 

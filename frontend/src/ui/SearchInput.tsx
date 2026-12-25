@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { Button } from './Button'
+import { clearOnEscape } from './clearOnEscape'
 import { cx } from './cx'
 import { TextInput } from './Fields'
 
@@ -32,7 +33,7 @@ export function SearchInput({ value, onChange, placeholder, label, inputClassNam
         placeholder={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Escape') onChange('') }}
+        onKeyDown={e => clearOnEscape(e, value, onChange)}
         className={cx('w-full rounded-lg py-2 pl-9 pr-9 shadow-sm placeholder:text-faint focus:ring-2 [&::-webkit-search-cancel-button]:hidden', inputClassName)}
       />
       {value && (

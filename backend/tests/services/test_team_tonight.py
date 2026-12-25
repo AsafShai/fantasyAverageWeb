@@ -1,6 +1,5 @@
 """``tonight`` on the team detail: GP and points added tonight, games per
 slot and starters playing now (plan section 7 step 3; Team page artboard)."""
-import pandas as pd
 import polars as pl
 
 from app.services.team_service import team_tonight

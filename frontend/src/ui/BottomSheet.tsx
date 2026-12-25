@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { useDismiss } from './useDismiss'
 
 interface BottomSheetProps {
   open: boolean
@@ -13,39 +14,26 @@ interface BottomSheetProps {
   sunken?: boolean
   /** Extra class on the panel (e.g. a sheet with a sticky footer). */
   className?: string
+  /** What takes the focus on opening; default the sheet itself. */
+  initialFocus?: RefObject<HTMLElement | null>
   children: ReactNode
 }
 
 /**
  * Bottom sheet: scrim + rounded panel from the bottom with a grabber.
- * Closes on scrim tap and Escape, traps nothing but moves focus in and back
- * out, and locks page scroll while open. Browser back closing is handled by
+ * Closes on scrim tap and Escape, holds the focus while open and gives it back,
+ * and locks page scroll. Browser back closing is handled by
  * useSheetHistory (so the URL/back wiring stays outside the visual piece).
  */
-export function BottomSheet({ open, onClose, title, hideTitle = false, action, sunken = false, className, children }: BottomSheetProps) {
+export function BottomSheet({ open, ...sheet }: BottomSheetProps) {
+  return open ? <OpenSheet {...sheet} /> : null
+}
+
+function OpenSheet({ onClose, title, hideTitle = false, action, sunken = false, className, initialFocus, children }: Omit<BottomSheetProps, 'open'>) {
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  const closeRef = useRef(onClose)
-  useEffect(() => { closeRef.current = onClose }, [onClose])
+  useDismiss(onClose, panel, { initialFocus })
 
-  useEffect(() => {
-    if (!open) return
-    const previouslyFocused = document.activeElement as HTMLElement | null
-    panel.current?.focus()
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeRef.current()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
-      previouslyFocused?.focus?.()
-    }
-  }, [open])
-
-  if (!open) return null
   return createPortal(
     <div className="mr-root mr-sheet-layer" style={{ background: 'var(--mr-scrim)' }}>
       <button type="button" className="mr-sheet-scrim" aria-label={`Close ${title}`} tabIndex={-1} onClick={onClose} />

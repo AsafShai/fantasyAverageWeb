@@ -6,7 +6,7 @@ import { TradeShareCard } from '../TradeShareCard';
 import { formatAsOf, formatCardValue, formatTradeShareCell, rotoPlace, rotoTone, rowWinner } from '../shareCardFormat';
 
 const row = (id: number, name: string, rank: number, ranks: Record<string, number>, stats: Record<string, number>): RankingStats => ({
-  team: { team_id: id, team_name: name },
+  team: { abbrev: null, team_id: id, team_name: name },
   fg_percentage: 0, ft_percentage: 0, three_pm: 0, ast: 0, reb: 0, stl: 0, blk: 0, pts: 0,
   gp: 100, total_points: 20 - rank, rank, category_ranks: ranks, stats,
 });
@@ -102,7 +102,7 @@ describe('RankingsShareCard', () => {
         mode="averages"
         asOf="Oct 19, 2026"
         highlightTeamId={null}
-        moves={new Map([[2, { team_id: 2, team_name: 'Brick City', rank_delta: -1, total_delta: 1.5, gp_delta: 4, categories: { 'FG%': -2, PTS: 0 } }]])}
+        moves={new Map([[2, { team_id: 2, team_name: 'Brick City', rank_delta: -1, total_delta: 1.5, gp_delta: 4, categories: { 'FG%': -2, PTS: 0 }, stat_deltas: {} }]])}
       />,
     );
     expect(container.querySelector('.share-card--xwide')).not.toBeNull();
@@ -247,7 +247,7 @@ describe('TradeShareCard', () => {
 });
 
 describe('live stamp on share cards', () => {
-  const live = { active: true, period: 24, as_of: '2026-11-13T01:42:00Z', games_total: 4, games_live: 2, games_final: 1, official_updated_at: null };
+  const live = { active: true, period: 24, slate_date: null, as_of: '2026-11-13T01:42:00Z', games_total: 4, games_live: 2, games_final: 1, official_updated_at: null };
 
   it('stamps the rankings card LIVE and says what is still in progress', () => {
     render(<RankingsShareCard dark={false} rows={rows} categories={['FG%', 'PTS']} view="rankings" mode="averages" asOf="Nov 12, 2026" highlightTeamId={null} live={live} />);

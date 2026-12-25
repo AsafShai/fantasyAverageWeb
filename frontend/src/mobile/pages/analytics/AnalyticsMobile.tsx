@@ -5,7 +5,7 @@ import type { LiveBlock, Team } from '../../../types/api'
 import { averagesNote } from '../../../utils/live'
 import { LiveBadgeMobile } from '../../../ui/LiveBadgeMobile'
 import { getHeatmapColor, getTextColor } from '../../../utils/colorUtils'
-import { PhoneButton, PhoneCard, Chip, ChipRow, DataTable, Segmented, type Column, type SortState } from '../../../ui'
+import { PhoneButton, PhoneCard, Chip, ChipRow, DataTable, Segmented, type Column, type SortState, PhoneNotice } from '../../../ui'
 import './analytics.css'
 
 export type AnalyticsUrlTab = 'heat' | 'race' | 'shots'
@@ -34,7 +34,7 @@ interface HeatRow {
 export interface AnalyticsMobileProps {
   tab: AnalyticsUrlTab
   onTab: (tab: AnalyticsUrlTab) => void
-  dataDate?: string
+  dataDate?: string | null
   espnUpdatedAt?: string | null
   live?: LiveBlock | null
 
@@ -48,7 +48,7 @@ export interface AnalyticsMobileProps {
 
   startDate: string
   endDate: string
-  minDate?: string
+  minDate?: string | null
   today: string
   dateError: string
   onStartDate: (v: string) => void
@@ -157,7 +157,7 @@ export function AnalyticsMobile(p: AnalyticsMobileProps) {
                 type="date"
                 className="mr-an-inp"
                 value={p.startDate}
-                min={p.minDate}
+                min={p.minDate ?? undefined}
                 max={p.endDate || p.today}
                 onChange={(e) => p.onStartDate(e.target.value)}
               />
@@ -174,7 +174,7 @@ export function AnalyticsMobile(p: AnalyticsMobileProps) {
                 type="date"
                 className="mr-an-inp"
                 value={p.endDate}
-                min={p.startDate || p.minDate}
+                min={p.startDate || (p.minDate ?? undefined)}
                 max={p.today}
                 onChange={(e) => p.onEndDate(e.target.value)}
               />
@@ -197,9 +197,9 @@ export function AnalyticsMobile(p: AnalyticsMobileProps) {
               ))}
             </ChipRow>
           </div>
-          {p.dateError && <p className="mr-an-note mr-an-note-err" role="alert">{p.dateError}</p>}
-          {p.mismatchNote && <p className="mr-an-note">{p.mismatchNote}</p>}
-          {p.rangeError && <p className="mr-an-note mr-an-note-err">{p.rangeError}</p>}
+          {p.dateError && <PhoneNotice tone="error" role="alert">{p.dateError}</PhoneNotice>}
+          {p.mismatchNote && <PhoneNotice>{p.mismatchNote}</PhoneNotice>}
+          {p.rangeError && <PhoneNotice tone="error">{p.rangeError}</PhoneNotice>}
           <p className="mr-meta mr-an-explain">
             Red = below league average, white = average, green = above average; the number in brackets is the team’s
             rank in that category. Tap a column header to sort, tap a team to spotlight it.

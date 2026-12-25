@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useRankMovers } from '../../hooks/useRankMovers'
+import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { LiveBlock, RankMover } from '../../types/api'
-import { liveMoment } from '../../utils/live'
-import { moversSubtitle, type MoversView } from '../../utils/liveTonight'
+import { type MoversView } from '../../utils/liveTonight'
 import { Segmented } from '../../ui'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { MyTeamMark } from '../../components/MyTeamMark'
@@ -19,36 +19,11 @@ const VIEWS: { value: MoversView; label: string }[] = [
  * Rank movers vs yesterday, one line per team ("▼6 Khachapuri's · STL −3 · 3PM −2").
  * While tonight is live a Tonight / vs yesterday switch picks `tonightMovers`.
  */
-export function RankMoversCard({ movers: lastNight, tonightMovers, live }: { movers: RankMover[]; tonightMovers?: RankMover[]; live?: LiveBlock }) {
-  const [view, setView] = useState<MoversView>('tonight')
-  const switchable = !!liveMoment(live) && tonightMovers !== undefined
-  const movers = switchable && view === 'tonight' ? tonightMovers : lastNight
-  const subtitle = switchable ? moversSubtitle(live, view) : null
+export function RankMoversCard(props: { movers: RankMover[]; tonightMovers?: RankMover[]; live?: LiveBlock }) {
+  const { view, setView, switchable, movers, filtered, subtitle, teams, setTeams, teamOptions, categories, setCategories, categoryOptions } = useRankMovers(props)
   const navigate = useNavigate()
   const { myTeamId, isMyTeam } = useMyTeam()
-  const [teams, setTeams] = useState<string[]>([])
-  const [categories, setCategories] = useState<string[]>([])
-
-  const teamOptions = useMemo(
-    () => Array.from(new Set(movers.map((m) => m.team_name))).sort((a, b) => a.localeCompare(b)),
-    [movers],
-  )
-  const categoryOptions = useMemo(
-    () => Array.from(new Set(movers.map((m) => m.category))).sort((a, b) => a.localeCompare(b)),
-    [movers],
-  )
-  const groups = useMemo(
-    () =>
-      groupMovers(
-        movers.filter(
-          (m) =>
-            (teams.length === 0 || teams.includes(m.team_name)) &&
-            (categories.length === 0 || categories.includes(m.category)),
-        ),
-        myTeamId,
-      ),
-    [movers, teams, categories, myTeamId],
-  )
+  const groups = useMemo(() => groupMovers(filtered, myTeamId), [filtered, myTeamId])
 
   return (
     <PhoneCard
@@ -94,7 +69,7 @@ export function RankMoversCard({ movers: lastNight, tonightMovers, live }: { mov
                   className={`mr-today-mvr ${isMyTeam(g.team_id) ? 'mr-me' : ''}`.trim()}
                   onClick={() => navigate(`/team/${g.team_id}`)}
                 >
-                  <span className={`mr-today-md mr-num mr-today-${dir}`} aria-label={g.total ? `Total ${g.total > 0 ? 'up' : 'down'} ${Math.abs(g.total)}` : 'Total unchanged'}>
+                  <span className={`mr-today-md mr-num mr-today-${dir}`} role="img" aria-label={g.total ? `Total ${g.total > 0 ? 'up' : 'down'} ${Math.abs(g.total)}` : 'Total unchanged'}>
                     {arrowDelta(g.total)}
                   </span>
                   <span className="mr-today-mt">

@@ -29,7 +29,7 @@ export const formatShort = (d: string) =>
 export function validateDateRange(
   start: string,
   end: string,
-  seasonStart?: string,
+  seasonStart?: string | null,
   today: string = todayIso()
 ): string | null {
   if (!start || !end) return null
@@ -47,7 +47,7 @@ export function validateDateRange(
 
 /** Start of a "Last N days" preset, never earlier than the season start: early in
  * the season a plain N-days-ago start is before opening night, which the API rejects. */
-export function presetRangeStart(days: number, seasonStart?: string): string {
+export function presetRangeStart(days: number, seasonStart?: string | null): string {
   const start = getDateNDaysAgo(days)
   return seasonStart && start < seasonStart ? seasonStart : start
 }

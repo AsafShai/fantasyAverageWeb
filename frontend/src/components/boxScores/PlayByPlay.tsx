@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import type { BoxPlay, GameBoxScore } from '../../types/boxScore'
-import { Toggle } from '../../ui'
+import { Toggle, tabKeys, tabProps, tabPanelProps } from '../../ui'
 
 type PlayFilter = 'all' | 'scoring' | 'mine'
 
@@ -85,6 +85,7 @@ export function PlayByPlay({ game, mineIds }: { game: GameBoxScore; mineIds?: Re
   const [chosenPeriod, setChosenPeriod] = useState<number | null>(null)
   const [filter, setFilter] = useState<PlayFilter>('all')
   const [open, setOpen] = useState(true)
+  const tabsId = useId()
   const fullGame = chosenPeriod === FULL_GAME
   const period = fullGame ? FULL_GAME : chosenPeriod != null && periods.includes(chosenPeriod) ? chosenPeriod : latest
   const inPeriod = fullGame ? plays : plays.filter(play => play.period === period)
@@ -110,7 +111,7 @@ export function PlayByPlay({ game, mineIds }: { game: GameBoxScore; mineIds?: Re
         aria-expanded={open}
         className="flex w-full items-center gap-2 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
       >
-        <span className="text-sm font-semibold text-ink">Play-by-play</span>
+        <span role="heading" aria-level={2} className="text-sm font-semibold text-ink">Play-by-play</span>
         <span className="text-2xs text-faint">{fullGame ? 'Full game' : periodName(period)} · newest first</span>
         <svg
           viewBox="0 0 20 20"
@@ -125,14 +126,13 @@ export function PlayByPlay({ game, mineIds }: { game: GameBoxScore; mineIds?: Re
       {open && (
         <div className="mt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div role="tablist" aria-label="Quarter" className="flex gap-1 overflow-x-auto">
+            <div role="tablist" onKeyDown={tabKeys} aria-label="Quarter" className="flex gap-1 overflow-x-auto">
               {[...periods, FULL_GAME].map(item => {
                 const selected = item === period
                 return (
                   <Toggle look="pill" on={selected}
                     key={item}
-                    role="tab"
-                    aria-selected={selected}
+                    {...tabProps(tabsId, String(item), selected)}
                     onClick={() => setChosenPeriod(item)}
                     className={selected ? 'bg-inverse text-on-inverse shadow-none' : 'bg-sunken-2'}
                   >
@@ -158,12 +158,12 @@ export function PlayByPlay({ game, mineIds }: { game: GameBoxScore; mineIds?: Re
           </div>
 
           {shown.length === 0 ? (
-            <p className="px-1 py-6 text-center text-xs text-faint">
+            <p {...tabPanelProps(tabsId, String(period))} className="px-1 py-6 text-center text-xs text-faint">
               {activeFilter === 'mine' ? `None of your players in a play ${fullGame ? 'this game' : 'this quarter'}.` : `No baskets ${fullGame ? 'this game' : 'this quarter'}.`}
             </p>
           ) : (
-            <div key={`${period}-${activeFilter}`} className="mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-line-soft">
-              <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-line-soft bg-overlay px-2 py-1 text-3xs font-semibold uppercase tracking-wide text-faint backdrop-blur">
+            <div key={`${period}-${activeFilter}`} {...tabPanelProps(tabsId, String(period))} tabIndex={0} className="mt-2 max-h-80 overflow-y-auto overscroll-contain rounded-lg border border-line-soft">
+              <div aria-hidden="true" className="sticky top-0 z-10 flex items-center gap-2 border-b border-line-soft bg-overlay px-2 py-1 text-3xs font-semibold uppercase tracking-wide text-faint backdrop-blur">
                 <span className="w-11 shrink-0 text-right">Time</span>
                 <span className="min-w-0 flex-1">Play</span>
                 <span className="w-8 shrink-0 text-center">{game.away.abbreviation}</span>

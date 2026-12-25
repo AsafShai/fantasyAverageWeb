@@ -73,7 +73,7 @@ function depthChart(team: BoxTeamBox, players: TeamDepthChart['positions'][numbe
 function athlete(player: BoxPlayerLine, status?: 'Questionable' | 'Out') {
   return {
     id: player.player_id, display_name: player.name, short_name: player.name,
-    ...(status ? { injury: { status, source: 'report' as const } } : {}),
+    injury: status ? { status, source: 'report' as const } : null,
   }
 }
 

@@ -24,6 +24,7 @@ function trade(id: string, date: string, sides: { team_id: number; names: string
         exit: 'on_roster' as const,
         exit_trade_id: null,
         picked_up_after: null,
+        value: null,
       })),
     })),
   }

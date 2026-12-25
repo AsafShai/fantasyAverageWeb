@@ -104,8 +104,8 @@
   background: var(--mr-card); color: var(--mr-text); font-size: 13px; font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.pr-filters button[aria-haspopup="listbox"] {
-  width: auto; min-width: 148px; min-height: 34px; border-radius: 10px; border-color: var(--mr-border);
+.pr-filters .ui-select-btn {
+  width: fit-content; min-width: 148px; min-height: 34px; border-radius: 10px; border-color: var(--mr-border);
   background: var(--mr-card); color: var(--mr-text);
 }
 .pr-weights { padding-top: 4px; border-top: 1px solid var(--mr-divider); }
@@ -254,7 +254,7 @@
 }
 
 /* Desktop table: the same my-team row as the phone table, including the sticky name cell. */
-.pr-rankings tr.mr-me > td {
+.pr-rankings tr.mr-me > :is(td, th) {
   background-color: var(--mr-row-me) !important;
 }
 
@@ -299,3 +299,23 @@
   font-family: var(--mr-font-num); font-size: 15px; font-weight: 700; -moz-appearance: textfield; appearance: textfield;
 }
 .mr-pr-mins .mr-step input::-webkit-inner-spin-button, .mr-pr-mins .mr-step input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* A dropdown or date in a desktop filter panel (Players, Boom or Bust); size comes from the page. */
+.pr-select {
+  border: 1px solid var(--mr-border); border-radius: 10px; background: var(--mr-card); color: var(--mr-text);
+  font-size: 13px; font-weight: 600;
+}
+.pr-select:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }
+.pr-add {
+  min-height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--mr-primary-2);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pr-add:disabled { opacity: 0.45; cursor: not-allowed; }
+.pr-add:focus-visible { outline: 2px solid var(--mr-primary-2); outline-offset: 1px; }

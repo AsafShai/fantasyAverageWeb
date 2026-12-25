@@ -136,11 +136,11 @@ export function RankStrip({ teamId }: { teamId: number }) {
     <div className="tm-rk" title={`Where ${data.teamName(teamId)} stands in the league today, per category: ${n} is best, 1 is worst.`}>
       <p className="tm-lab">Category rankings · {periodLabel}</p>
       <div className="tm-rkr tm-rkhd" aria-hidden="true">
-        {cats.map(c => <span key={c} className="tm-rkc">{CATEGORY_LABELS[c] ?? c}</span>)}
+        {cats.map(c => <span key={c} role="img" className="tm-rkc">{CATEGORY_LABELS[c] ?? c}</span>)}
       </div>
       <div className="tm-rkr">
         {cats.map(c => (
-          <span key={c} className="tm-rkc" aria-label={`${c} rank ${ranks[c]}`} style={{ background: getHeatmapColor(norm(ranks[c]), dark), color: getTextColor(norm(ranks[c]), dark) }}>
+          <span key={c} role="img" className="tm-rkc" aria-label={`${c} rank ${ranks[c]}`} style={{ background: getHeatmapColor(norm(ranks[c]), dark), color: getTextColor(norm(ranks[c]), dark) }}>
             {ranks[c]}
           </span>
         ))}
@@ -253,7 +253,7 @@ export function StatTiles({ s, compact = false, className = '' }: { s: ScoredPla
   )
   const z = data.totalZ(s)
   return (
-    <span className={`tm-tiles${compact ? ' compact' : ''} ${className}`.trim()} aria-label={`${s.player.player_name}, per game`}>
+    <span role="group" className={`tm-tiles${compact ? ' compact' : ''} ${className}`.trim()} aria-label={`${s.player.player_name}, per game`}>
       {data.categories.map(c => {
         const punted = (weights[c] ?? 1) === 0
         return tile(c, CATEGORY_LABELS[c] ?? c, played ? perGameText(s.player, c) : '–', played ? zHeat(s.zScores[c] ?? 0) : null, punted)

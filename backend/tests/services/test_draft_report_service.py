@@ -1,5 +1,4 @@
 import pytest
-import pandas as pd
 import polars as pl
 from unittest.mock import patch, AsyncMock
 from app.services.draft_report_service import DraftReportService

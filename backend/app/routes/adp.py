@@ -2,7 +2,7 @@ import logging
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.models.adp import (
     AdpIndexResponse,
@@ -16,6 +16,7 @@ from app.services.adp_service import (
     get_adp_response_enriched,
     refresh_adp_sources,
 )
+from app.utils.rate_limit import everyone, limiter
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -94,8 +95,11 @@ async def get_adp_movers(
 
 
 @router.post("/refresh", response_model=list[ProviderMeta])
-async def refresh_adp(provider: Optional[str] = Query(None)):
-    """Re-fetch one provider (or all of them) now, ignoring the 24h TTL."""
+@limiter.limit("6/hour", key_func=everyone)
+async def refresh_adp(request: Request, provider: Optional[str] = Query(None)):
+    """Re-fetch one provider (or all of them) now, ignoring the 24h TTL.
+
+    Public, and each call scrapes the ADP sites, so all callers share one limit."""
     try:
         return await refresh_adp_sources(provider)
     except ValueError as e:

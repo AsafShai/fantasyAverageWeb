@@ -73,7 +73,6 @@ export default function NbaTeamSelect({ teams, value, onChange, placeholder = 'S
     else if (event.key === 'Home') setActive(0)
     else if (event.key === 'End') setActive(last)
     else if (event.key === 'Enter' || event.key === ' ') pick(active)
-    else if (event.key === 'Escape') close()
     else if (event.key === 'Tab') { setOpen(false); return }
     else if (/^[a-z]$/i.test(event.key)) {
       const letter = event.key.toLowerCase()

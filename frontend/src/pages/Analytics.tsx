@@ -1,3 +1,4 @@
+import { orderHeatmap } from '../utils/heatmapOrder'
 import { useState, type JSX } from 'react'
 import { useDateRangeFilter } from '../hooks/useDateRangeFilter'
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme'
@@ -18,11 +19,10 @@ import { todayIso, presetRangeStart } from '../utils/dateRange'
 import { MyTeamMark } from '../components/MyTeamMark'
 import { myTeamRowClass } from '../myTeam/display'
 import { useMyTeam } from '../context/MyTeamContext'
-import { orderCategories } from '../utils/statOrder'
 import { useMobileRedesign } from '../mobile/flag'
 import { useUrlState, enumParam } from '../hooks/useUrlState'
 import { AnalyticsMobile, type AnalyticsUrlTab } from '../mobile/pages/analytics/AnalyticsMobile'
-import { TextInput, Button, Heading, Toggle, Card, Notice } from '../ui'
+import { TextInput, Button, Heading, Toggle, Card, Notice, Table, ariaSort, RowButton, SortButton } from '../ui'
 
 type AnalyticsTab = 'heatmap' | 'rankingsOverTime' | 'shootingStats'
 
@@ -31,21 +31,6 @@ const ANALYTICS_TABS: { key: AnalyticsTab; label: string }[] = [
   { key: 'rankingsOverTime', label: 'Rankings Over Time' },
   { key: 'shootingStats', label: 'Shooting Stats' },
 ]
-
-interface SortedHeatmapData {
-  teams: Team[]
-  categories: string[]
-  data: number[][]
-  normalized_data: number[][]
-  ranks_data: number[][]
-}
-interface TeamDataItem {
-  team: Team
-  index: number
-  data: number[]
-  normalized_data: number[]
-  ranks_data: number[]
-}
 
 // Phone layout only: the tab is in the URL (?tab=heat|race|shots) so a view has
 // its own link; desktop keeps today's in-page tab state.
@@ -74,6 +59,8 @@ const Analytics = () => {
     setHighlightedTeamId(prev => prev === teamId ? null : teamId)
   }
 
+  const dirOf = (column: string) => (sortBy === column ? sortOrder : null)
+
   const handleSort = (column: string) => {
     if (sortBy === column) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
@@ -100,65 +87,8 @@ const Analytics = () => {
     if (plus) gpTonight.set(t.team_id, plus)
   })
 
-  const getSortedHeatmapData = (heatmapData: HeatmapData): SortedHeatmapData | null => {
-    if (!heatmapData) return null
-
-    // Reorder the category columns (and every row's cells with them) into the
-    // app-wide stat order; the backend sends them in ESPN's settings order.
-    const columnOrder = orderCategories(heatmapData.categories).map(c => heatmapData.categories.indexOf(c))
-    const pick = (row: number[] | undefined) => row && columnOrder.map(i => row[i])
-    const { teams } = heatmapData
-    const categories = columnOrder.map(i => heatmapData.categories[i])
-    const data = heatmapData.data.map(row => pick(row) ?? [])
-    const normalized_data = heatmapData.normalized_data.map(row => pick(row) ?? [])
-    const ranks_data = heatmapData.ranks_data?.map(row => pick(row) ?? [])
-
-    const teamData: TeamDataItem[] = teams.map((team: Team, index: number) => ({
-      team,
-      index,
-      data: data[index] ?? [],
-      normalized_data: normalized_data[index] ?? [],
-      ranks_data: ranks_data?.[index] ?? []
-    }))
-
-    if (sortBy === null) {
-      return {
-        teams,
-        categories,
-        data,
-        normalized_data,
-        ranks_data: ranks_data ?? []
-      }
-    }
-
-    const sortedTeamData: TeamDataItem[] = teamData.sort((a: TeamDataItem, b: TeamDataItem) => {
-      if (sortBy === 'team') {
-        const aValue = a.team.team_name.toLowerCase()
-        const bValue = b.team.team_name.toLowerCase()
-        if (aValue < bValue) return sortOrder === 'asc' ? -1 : 1
-        if (aValue > bValue) return sortOrder === 'asc' ? 1 : -1
-        return 0
-      } else {
-        const categoryIndex = categories.indexOf(sortBy)
-        if (categoryIndex === -1) return 0
-
-        const aValue: number = a.data[categoryIndex] ?? 0
-        const bValue: number = b.data[categoryIndex] ?? 0
-        return sortOrder === 'asc' ? aValue - bValue : bValue - aValue
-      }
-    })
-
-    return {
-      teams: sortedTeamData.map((item: TeamDataItem) => item.team),
-      categories,
-      data: sortedTeamData.map((item: TeamDataItem) => item.data),
-      normalized_data: sortedTeamData.map((item: TeamDataItem) => item.normalized_data),
-      ranks_data: sortedTeamData.map((item: TeamDataItem) => item.ranks_data)
-    }
-  }
-
   if (mobile) {
-    const sorted = heatmapData ? getSortedHeatmapData(heatmapData) : null
+    const sorted = heatmapData ? orderHeatmap(heatmapData, sortBy, sortOrder) : null
     return (
       <AnalyticsMobile
         tab={urlState.tab}
@@ -198,7 +128,7 @@ const Analytics = () => {
   const renderHeatmapTable = (data: HeatmapData | undefined, title: string, description: string): JSX.Element | null => {
     if (!data) return null
 
-    const sortedData: SortedHeatmapData | null = getSortedHeatmapData(data)
+    const sortedData = data ? orderHeatmap(data, sortBy, sortOrder) : null
     if (!sortedData) return null
 
     const titleWithRange = isDateRangeActive
@@ -211,11 +141,14 @@ const Analytics = () => {
 
         <div className="mb-2 flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-ink-4 font-medium">From</label>
+            <label htmlFor="heatmap-from" className="text-xs text-ink-4 font-medium">From</label>
             <TextInput
+              id="heatmap-from"
+              aria-invalid={dateError ? true : undefined}
+              aria-describedby={dateError ? 'heatmap-date-error' : undefined}
               type="date"
               value={startDate}
-              min={summary?.season_start}
+              min={summary?.season_start ?? undefined}
               max={endDate || today}
               onChange={(e) => setStartDate(e.target.value)}
               className="px-3"
@@ -223,8 +156,9 @@ const Analytics = () => {
           </div>
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
-              <label className="text-xs text-ink-4 font-medium">To</label>
+              <label htmlFor="heatmap-to" className="text-xs text-ink-4 font-medium">To</label>
               <button
+                type="button"
                 onClick={() => setEndDate(today)}
                 className="text-xs text-focus hover:text-accent-hover underline"
               >
@@ -232,9 +166,12 @@ const Analytics = () => {
               </button>
             </div>
             <TextInput
+              id="heatmap-to"
+              aria-invalid={dateError ? true : undefined}
+              aria-describedby={dateError ? 'heatmap-date-error' : undefined}
               type="date"
               value={endDate}
-              min={startDate || summary?.season_start}
+              min={startDate || (summary?.season_start ?? undefined)}
               max={today}
               onChange={(e) => setEndDate(e.target.value)}
               className="px-3"
@@ -267,7 +204,7 @@ const Analytics = () => {
         </div>
 
         {dateError && (
-          <p className="mb-3 text-sm text-danger">{dateError}</p>
+          <p id="heatmap-date-error" role="alert" className="mb-3 text-sm text-danger">{dateError}</p>
         )}
 
         {rangeNote && <LiveRangeNote live={heatmapData?.live} text={rangeNote} className="mb-3 px-4 py-2 border rounded-md" />}
@@ -278,106 +215,108 @@ const Analytics = () => {
         )}
 
         {error && isDateRangeActive && (
-          <div className="mb-3 px-4 py-2 bg-tint-red border border-line-red rounded-md text-sm text-danger-strong">
+          <div role="alert" className="mb-3 px-4 py-2 bg-tint-red border border-line-red rounded-md text-sm text-danger-strong">
             {getErrorMessage(error, 'Could not load analytics data for this date range.')}
           </div>
         )}
 
         <p className="text-ink-4 mb-4">{description}</p>
 
-        <div className="overflow-auto max-h-[70vh]">
-          <table className="min-w-full">
-            <thead className="sticky top-0 z-20 bg-surface">
-              <tr>
+        <Table aria-label={title} size="own" head="own" boxClassName="overflow-auto max-h-[70vh]">
+          <thead className="sticky top-0 z-20 bg-surface">
+            <tr>
+              <th
+                scope="col"
+                aria-sort={ariaSort(dirOf('team'))}
+                className="px-4 py-2 text-left cursor-pointer hover:bg-sunken-2 transition-colors duration-150"
+                onClick={() => handleSort('team')}
+              >
+                <SortButton dir={dirOf('team')} className="flex items-center">
+                  Team
+                  {sortBy === 'team' && (
+                    <span aria-hidden="true" className="ml-1">
+                      {sortOrder === 'asc' ? '↑' : '↓'}
+                    </span>
+                  )}
+                </SortButton>
+              </th>
+              {sortedData.categories.map((category: string) => (
                 <th
-                  className="px-4 py-2 text-left cursor-pointer hover:bg-sunken-2 transition-colors duration-150"
-                  onClick={() => handleSort('team')}
+                  scope="col"
+                  key={category}
+                  aria-sort={ariaSort(dirOf(category))}
+                  className="px-2 py-2 text-center text-xs cursor-pointer hover:bg-sunken-2 transition-colors duration-150 border-l border-line"
+                  onClick={() => handleSort(category)}
                 >
-                  <div className="flex items-center">
-                    Team
-                    {sortBy === 'team' && (
-                      <span className="ml-1">
+                  <SortButton dir={dirOf(category)} className="flex w-full items-center justify-center">
+                    {category}
+                    {sortBy === category && (
+                      <span aria-hidden="true" className="ml-1">
                         {sortOrder === 'asc' ? '↑' : '↓'}
                       </span>
                     )}
-                  </div>
+                  </SortButton>
                 </th>
-                {sortedData.categories.map((category: string) => (
-                  <th
-                    key={category}
-                    className="px-2 py-2 text-center text-xs cursor-pointer hover:bg-sunken-2 transition-colors duration-150 border-l border-line"
-                    onClick={() => handleSort(category)}
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sortedData.teams.map((team: Team, teamIndex: number) => {
+              const isHighlighted = highlightedTeamId === team.team_id
+              return (
+                <tr
+                  key={team.team_id}
+                  className={`transition-all duration-150 ${
+                    isHighlighted ? 'border-[3px] border-black dark:border-white' : ''
+                  }`}
+                >
+                  <th scope="row"
+                    className={`ui-row-name px-4 py-2 cursor-pointer transition-colors duration-150 ${
+                      isHighlighted ? 'font-bold' : 'font-medium hover:bg-sunken-2'
+                    } ${myTeamRowClass(isMyTeam(team.team_id))}`}
+                    onClick={() => handleTeamClick(team.team_id)}
                   >
-                    <div className="flex items-center justify-center">
-                      {category}
-                      {sortBy === category && (
-                        <span className="ml-1">
-                          {sortOrder === 'asc' ? '↑' : '↓'}
-                        </span>
-                      )}
-                    </div>
+                    <RowButton aria-pressed={isHighlighted} onClick={() => handleTeamClick(team.team_id)}>{team.team_name}</RowButton>
+                    <MyTeamMark teamId={team.team_id} />
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sortedData.teams.map((team: Team, teamIndex: number) => {
-                const isHighlighted = highlightedTeamId === team.team_id
-                return (
-                  <tr
-                    key={team.team_id}
-                    className={`transition-all duration-150 ${
-                      isHighlighted ? 'border-[3px] border-black dark:border-white' : ''
-                    }`}
-                  >
-                    <td
-                      className={`px-4 py-2 cursor-pointer transition-colors duration-150 ${
-                        isHighlighted ? 'font-bold' : 'font-medium hover:bg-sunken-2'
-                      } ${myTeamRowClass(isMyTeam(team.team_id))}`}
-                      onClick={() => handleTeamClick(team.team_id)}
-                    >
-                      {team.team_name}
-                      <MyTeamMark teamId={team.team_id} />
-                    </td>
-                    {sortedData.normalized_data[teamIndex]?.map((value: number, catIndex: number) => {
-                      const cellValue: number | undefined = sortedData.data[teamIndex]?.[catIndex]
-                      const rank: number | undefined = sortedData.ranks_data[teamIndex]?.[catIndex]
-                      const category = sortedData.categories[catIndex]
-                      const isPercentage = category === 'FG%' || category === 'FT%'
-                      const displayValue = category === 'GP'
-                        ? Math.round(cellValue ?? 0)
-                        : isPercentage
-                        ? ((cellValue ?? 0) * 100).toFixed(4) + '%'
-                        : (cellValue?.toFixed(4) ?? '0.0000')
-                      return (
-                        <td
-                          key={catIndex}
-                          className={`px-2 py-2 text-center text-xs relative ${
-                            category === 'GP' ? 'border-l-4 border-ink-3 dark:border-line-strong' : 'border-l border-line-strong'
-                          }`}
-                          style={{
-                            backgroundColor: getHeatmapColor(value, isDark),
-                            color: getTextColor(value, isDark)
-                          }}
-                        >
-                          <span>{displayValue}</span>
-                          {category === 'GP' && gpTonight.has(team.team_id) && (
-                            <span className="ml-1 text-3xs font-semibold opacity-80">{gpTonight.get(team.team_id)}</span>
-                          )}
-                          {rank !== undefined && rank > 0 && (
-                            <span className="absolute bottom-0.5 right-0.5 text-2xs opacity-85 font-semibold">
-                              ({rank})
-                            </span>
-                          )}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+                  {sortedData.normalized_data[teamIndex]?.map((value: number, catIndex: number) => {
+                    const cellValue: number | undefined = sortedData.data[teamIndex]?.[catIndex]
+                    const rank: number | undefined = sortedData.ranks_data[teamIndex]?.[catIndex]
+                    const category = sortedData.categories[catIndex]
+                    const isPercentage = category === 'FG%' || category === 'FT%'
+                    const displayValue = category === 'GP'
+                      ? Math.round(cellValue ?? 0)
+                      : isPercentage
+                      ? ((cellValue ?? 0) * 100).toFixed(4) + '%'
+                      : (cellValue?.toFixed(4) ?? '0.0000')
+                    return (
+                      <td
+                        key={catIndex}
+                        className={`px-2 py-2 text-center text-xs relative ${
+                          category === 'GP' ? 'border-l-4 border-ink-3 dark:border-line-strong' : 'border-l border-line-strong'
+                        }`}
+                        style={{
+                          backgroundColor: getHeatmapColor(value, isDark),
+                          color: getTextColor(value, isDark)
+                        }}
+                      >
+                        <span>{displayValue}</span>
+                        {category === 'GP' && gpTonight.has(team.team_id) && (
+                          <span className="ml-1 text-3xs font-semibold opacity-80">{gpTonight.get(team.team_id)}</span>
+                        )}
+                        {rank !== undefined && rank > 0 && (
+                          <span className="absolute bottom-0.5 right-0.5 text-2xs opacity-85 font-semibold">
+                            ({rank})
+                          </span>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </Table>
       </div>
     )
   }

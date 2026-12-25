@@ -1,4 +1,9 @@
-import { Fragment, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useRef, type ReactNode, type CSSProperties, type TableHTMLAttributes } from 'react'
+import { cx } from './cx'
+import type { TableBoxProps } from './Table'
+import { spokenSign } from './spokenSign'
+import { useScrollStop } from './useScrollStop'
+import { useSortSpoken } from './useSortSpoken'
 
 export type SortDir = 'asc' | 'desc'
 export interface SortState {
@@ -50,6 +55,42 @@ interface DataTableProps<R> {
   rowClassName?: (row: R) => string | undefined
 }
 
+interface PhoneTableProps extends TableHTMLAttributes<HTMLTableElement> {
+  /** Table name for screen readers. */
+  caption?: ReactNode
+  boxClassName?: string
+  /** Anything else the scrolling box needs: a ref, role, label. */
+  box?: TableBoxProps
+}
+
+/**
+ * The frame `DataTable` draws in, for a phone table that is not one row per item:
+ * merged cells, group headings, a totals row between the rows. Write thead / tbody
+ * inside, with `mr-pin` for the pinned column and `mr-l` / `mr-c` to align.
+ */
+export function PhoneTable({ caption, boxClassName, box, className, children, ...rest }: PhoneTableProps) {
+  const { ref, stop } = useScrollStop(rest['aria-label'] ?? (typeof caption === 'string' ? caption : undefined), true)
+  return (
+    <div {...stop} {...box} className={cx('mr-tw', boxClassName)}>
+      <table ref={ref} className={cx('mr-t', className)} {...rest}>
+        {caption && <caption className="sr-only">{caption}</caption>}
+        {children}
+      </table>
+    </div>
+  )
+}
+
+function SortButton({ dir, label, onClick, children }: { dir: SortDir | null; label?: string; onClick: () => void; children: ReactNode }) {
+  const button = useRef<HTMLButtonElement>(null)
+  useSortSpoken(button, dir)
+  return (
+    <button ref={button} type="button" className="mr-th-btn" onClick={onClick} aria-label={label}>
+      {children}
+      {dir && <span aria-hidden="true">{dir === 'asc' ? ' ▲' : ' ▼'}</span>}
+    </button>
+  )
+}
+
 /**
  * Phone data table: sticky header, pinned first column, sortable headers,
  * my-team row highlight. Sorting is controlled; pages keep the sort in the
@@ -81,60 +122,56 @@ export function DataTable<R>({
   }
 
   return (
-    <div className={`mr-tw ${className}`.trim()} style={boxStyle} tabIndex={0} role="region" aria-label={caption}>
-      <table className="mr-t">
-        <caption className="sr-only">{caption}</caption>
-        <thead>
+    <PhoneTable caption={caption} boxClassName={className} box={{ style: boxStyle, tabIndex: 0, role: 'region', 'aria-label': caption }}>
+      <thead>
+        <tr>
+          {columns.map((c) => {
+            const active = sort?.key === c.key
+            const ariaSort = active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : c.sortable ? 'none' : undefined
+            const cls = `${c.pinned ? 'mr-pin' : ''} ${alignCls(c)} ${c.className ?? ''}`.trim()
+            return (
+              <th key={c.key} scope="col" aria-label={c.sortable ? undefined : c.headerLabel} aria-sort={ariaSort} className={cls || undefined} style={c.width ? { minWidth: c.width } : undefined}>
+                {c.sortable && onSortChange ? (
+                  <SortButton dir={active ? sort!.dir : null} label={c.headerLabel ?? spokenSign(c.header)} onClick={() => toggle(c)}>
+                    {c.header}
+                  </SortButton>
+                ) : (
+                  <span className="mr-th-label">{c.header}</span>
+                )}
+              </th>
+            )
+          })}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length === 0 ? (
           <tr>
-            {columns.map((c) => {
-              const active = sort?.key === c.key
-              const ariaSort = active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : c.sortable ? 'none' : undefined
-              const cls = `${c.pinned ? 'mr-pin' : ''} ${alignCls(c)} ${c.className ?? ''}`.trim()
-              return (
-                <th key={c.key} scope="col" aria-sort={ariaSort} className={cls || undefined} style={c.width ? { minWidth: c.width } : undefined}>
-                  {c.sortable && onSortChange ? (
-                    <button type="button" className="mr-th-btn" onClick={() => toggle(c)} aria-label={c.headerLabel}>
-                      {c.header}
-                      {active && <span aria-hidden="true">{sort!.dir === 'asc' ? ' ▲' : ' ▼'}</span>}
-                    </button>
-                  ) : (
-                    <span className="mr-th-label" aria-label={c.headerLabel}>{c.header}</span>
-                  )}
-                </th>
-              )
-            })}
+            <td className="mr-empty" colSpan={columns.length}>{empty}</td>
           </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td className="mr-empty" colSpan={columns.length}>{empty}</td>
-            </tr>
-          ) : (
-            rows.map((r, i) => {
-              const cls = `${isHighlighted?.(r) ? 'mr-me' : ''} ${onRowClick ? 'mr-click' : ''} ${rowClassName?.(r) ?? ''}`.trim()
-              return (
-                <Fragment key={rowKey(r, i)}>
-                  <tr className={cls || undefined} onClick={onRowClick ? () => onRowClick(r) : undefined}>
-                    {columns.map((c) => {
-                      const ccls = `${c.pinned ? 'mr-pin' : ''} ${alignCls(c)} ${c.className ?? ''}`.trim()
-                      const style = c.cellStyle?.(r)
-                      return c.pinned ? (
-                        <th key={c.key} scope="row" className={ccls} style={style}>
-                          {c.cell(r, i)}
-                        </th>
-                      ) : (
-                        <td key={c.key} className={ccls || undefined} style={style}>{c.cell(r, i)}</td>
-                      )
-                    })}
-                  </tr>
-                  {renderAfterRow?.(r, i)}
-                </Fragment>
-              )
-            })
-          )}
-        </tbody>
-      </table>
-    </div>
+        ) : (
+          rows.map((r, i) => {
+            const cls = `${isHighlighted?.(r) ? 'mr-me' : ''} ${onRowClick ? 'mr-click' : ''} ${rowClassName?.(r) ?? ''}`.trim()
+            return (
+              <Fragment key={rowKey(r, i)}>
+                <tr className={cls || undefined} onClick={onRowClick ? () => onRowClick(r) : undefined}>
+                  {columns.map((c) => {
+                    const ccls = `${c.pinned ? 'mr-pin' : ''} ${alignCls(c)} ${c.className ?? ''}`.trim()
+                    const style = c.cellStyle?.(r)
+                    return c.pinned ? (
+                      <th key={c.key} scope="row" className={ccls} style={style}>
+                        {c.cell(r, i)}
+                      </th>
+                    ) : (
+                      <td key={c.key} className={ccls || undefined} style={style}>{c.cell(r, i)}</td>
+                    )
+                  })}
+                </tr>
+                {renderAfterRow?.(r, i)}
+              </Fragment>
+            )
+          })
+        )}
+      </tbody>
+    </PhoneTable>
   )
 }

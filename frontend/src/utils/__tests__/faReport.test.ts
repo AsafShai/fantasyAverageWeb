@@ -41,7 +41,7 @@ function makePlayer(overrides: Partial<{ name: string; gp: number; pts: number; 
 }
 
 function makePick(name: string): DraftPick {
-  return { pick: 1, round: 1, team_id: 1, team_name: 'Team A', player_name: name }
+  return { player_id: null, pick: 1, round: 1, team_id: 1, team_name: 'Team A', player_name: name }
 }
 
 describe('buildDraftedNameKeys', () => {
@@ -105,6 +105,7 @@ describe('buildFaReportRows', () => {
     const drafted = makePlayer({ name: 'Drafted Star', player_id: 1, gp: 60 })
     const free = makePlayer({ name: 'Still Free', player_id: 2, gp: 40, pts: 25 })
     const activity: LeagueActivity = {
+      pending_trades: [], current_pickups: [], pickups: [],
       season_id: 2027,
       season_over: false,
       latest_date: '2025-10-05',
@@ -149,6 +150,7 @@ describe('buildFaReportRows', () => {
       value: { rank: 87, of: 300, z: 0.42, cat_z: {}, cat_rank: {} },
     })
     const activity: LeagueActivity = {
+      pending_trades: [], pickups: [],
       season_id: 2027, season_over: false, latest_date: null, categories: ['PTS'], teams: [], moves: [], trades: [],
       released: [], last_updated: '', current_pickups: [stint(2, 3), stint(4, 3)],
     }
@@ -167,6 +169,7 @@ describe('buildFaReportRows', () => {
       added: [{ player_id, name: '' }], dropped: [],
     })
     const activity: LeagueActivity = {
+      pending_trades: [], current_pickups: [], pickups: [],
       season_id: 2027, season_over: false, latest_date: null, categories: ['PTS'],
       teams: [{ team_id: 3, name: 'C Team', abbrev: 'CT' }], trades: [], released: [], last_updated: '',
       moves: [

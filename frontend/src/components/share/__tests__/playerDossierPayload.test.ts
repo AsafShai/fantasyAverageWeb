@@ -29,9 +29,9 @@ function line(pts: number): NbaPlayerStatsResponse {
     pts, reb: 5, ast: 5, stl: 1, blk: 1, three_pm: 1,
     fg_percentage: 0.5, ft_percentage: 0.8,
     fgm: 8, fga: 16, ftm: 4, fta: 5,
-    minutes: 34, gp: 10,
+    minutes: 34, gp: 10, usg_pct: null, stats: null,
   }
-  return { player_id: 3, has_data: true, totals: { ...averages, pts: pts * 10 }, averages }
+  return { player_id: 3, has_data: true, actual_start: null, actual_end: null, totals: { ...averages, pts: pts * 10 }, averages }
 }
 
 const bio: NbaPlayerBio = {
@@ -50,6 +50,7 @@ const bio: NbaPlayerBio = {
 }
 
 const game: PlayerGameLogGame = {
+  usg: null, fantasy: null, stats: {},
   game_id: 'g1', season: '2026', game_date: '2026-11-20', opponent: 'DEN', is_home: true,
   team_pts: 120, opp_pts: 110, minutes: 36, pts: 40, reb: 6, ast: 8, stl: 2, blk: 1, tov: 2,
   fg3m: 2, fg3a: 5, fgm: 14, fga: 24, ftm: 10, fta: 11, plus_minus: 12,

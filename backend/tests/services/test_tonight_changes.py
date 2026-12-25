@@ -3,10 +3,8 @@ Rankings / Today movers, Top 5 deltas, heatmap GP "+N", league averages that
 changed, date ranges that end today and the live point on Rankings Over Time."""
 from datetime import date, timedelta
 
-import pandas as pd
 
 import polars as pl
-import pytest
 
 from app.config import settings
 from app.services import tonight_changes as tc

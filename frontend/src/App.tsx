@@ -1,8 +1,7 @@
-import { lazy, Suspense } from 'react'
+import { lazy } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router'
 import Layout from './components/Layout'
 import GlobalLoadingBar from './components/GlobalLoadingBar'
-import LoadingSpinner from './components/LoadingSpinner'
 import ErrorBoundary from './components/ErrorBoundary'
 import { FF_FEATURE_STORE, FF_DRAFT_REPORT, FF_DRAFT_PAGES, FF_BOOM_OR_BUST, FF_ROSTER_LAB } from './config/featureFlags'
 import { FF_LEAGUE_ACTIVITY, FF_WITH_WITHOUT, FF_TRADE_MERGE } from './config/featureFlags'
@@ -58,8 +57,7 @@ function App() {
     <div className="min-h-screen bg-sunken">
       <GlobalLoadingBar />
       <ErrorBoundary>
-        <Suspense fallback={<LoadingSpinner />}>
-          <MyTeamProvider>
+        <MyTeamProvider>
           <Routes>
             <Route path="/" element={<Layout />}>
               <Route index element={<Today />} />
@@ -108,8 +106,7 @@ function App() {
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
-          </MyTeamProvider>
-        </Suspense>
+        </MyTeamProvider>
       </ErrorBoundary>
     </div>
   )

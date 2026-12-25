@@ -1,15 +1,16 @@
 /* eslint-disable react-refresh/only-export-components -- exports helpers next to components; only affects dev hot reload */
-import { useEffect, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router'
-import CommandPalette from '../../components/CommandPalette'
+import { Suspense, useEffect, useRef, useState, type CSSProperties, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import PageFrame from '../../components/PageFrame'
+import { CommandPalette, PlayerSheet, loadPalette, loadSheet, useOpenedOnce } from '../../components/lazyOverlays'
 import { SocialLinks } from '../../components/Footer'
 import { getNavGroups, prefetchRoute, type NavGroupDef } from '../../components/navConfig'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { ensureMobileFonts } from '../fonts'
-import PlayerSheet from '../player/PlayerSheet'
 import { playerIdFromPath } from '../player/playerParam'
 import { usePlayerSheet } from '../player/usePlayerSheet'
-import { useSheetHistory } from '../../ui'
+import { useDismiss, useSheetHistory } from '../../ui'
+import { MAIN_ID, SkipLink } from '../../components/SkipLink'
 import { useTabPrefs } from './tabPrefs'
 import { useBarTabs } from './useTabContext'
 import { NavIcon } from '../../components/NavIcon'
@@ -35,14 +36,18 @@ const MobileShell = ({ darkMode, setDarkMode }: MobileShellProps) => {
   const menu = useSheetHistory(MENU_SHEET_ID)
   const search = useSheetHistory(SEARCH_SHEET_ID)
   const playerSheet = usePlayerSheet()
+  const searchUsed = useOpenedOnce(search.open, loadPalette)
+  const sheetUsed = useOpenedOnce(playerSheet.playerId != null, loadSheet)
   const { labels } = useTabPrefs()
+  const headerArea = useRef<HTMLDivElement>(null)
 
   useEffect(() => ensureMobileFonts(), [])
 
   return (
     // Without labels the bar is shorter; the page's bottom padding follows it.
     <div className="mr-shell" style={labels ? undefined : ({ '--mr-tabbar-h': '60px' } as CSSProperties)}>
-      <div className="mr-hdr-wrap">
+      <SkipLink />
+      <div className="mr-hdr-wrap" ref={headerArea}>
         <MobileHeader
           darkMode={darkMode}
           onToggleDark={() => setDarkMode((d) => !d)}
@@ -50,17 +55,17 @@ const MobileShell = ({ darkMode, setDarkMode }: MobileShellProps) => {
           onMenu={menu.open ? menu.hide : menu.show}
           menuOpen={menu.open}
         />
-        <MenuDropdown open={menu.open} onClose={menu.hide} />
+        <MenuDropdown open={menu.open} onClose={menu.hide} headerArea={headerArea} />
       </div>
 
-      <main className="mr-shell-main">
-        <Outlet />
+      <main id={MAIN_ID} tabIndex={-1} className="mr-shell-main outline-none">
+        <PageFrame />
       </main>
 
       <MobileFooter />
       <MobileTabBar onSearch={search.show} onMenu={menu.show} />
 
-      <CommandPalette
+      {searchUsed && <Suspense fallback={null}><CommandPalette
         isOpen={search.open}
         onClose={search.hide}
         // Replace the search entry, so back from the result returns to the page
@@ -71,8 +76,8 @@ const MobileShell = ({ darkMode, setDarkMode }: MobileShellProps) => {
           if (playerId) playerSheet.open(playerId, { replace: true })
           else navigate(path, { replace: true })
         }}
-      />
-      <PlayerSheet />
+      /></Suspense>}
+      {sheetUsed && <Suspense fallback={null}><PlayerSheet /></Suspense>}
     </div>
   )
 }
@@ -106,6 +111,7 @@ function MobileHeader({ darkMode, onToggleDark, onSearch, onMenu, menuOpen }: Mo
         className="mr-hdr-btn"
         onClick={onToggleDark}
         aria-label="Toggle dark mode"
+        aria-pressed={darkMode}
         title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
       >
         <span className="mr-hdr-emoji" aria-hidden="true">{darkMode ? '☀️' : '🌙'}</span>
@@ -215,29 +221,31 @@ export function menuGroups(groups: NavGroupDef[]): NavGroupDef[] {
  * page): the team row, then one collapsed accordion row per group; the group of
  * the current page is highlighted. One group is open at a time.
  */
-function MenuDropdown({ open, onClose }: { open: boolean; onClose: () => void }) {
-  // Mounted only while open, so every group starts collapsed.
-  return open ? <MenuDropdownBody onClose={onClose} /> : null
+interface MenuDropdownProps {
+  onClose: () => void
+  /** Header and menu together: Tab goes round these, so the ✕ in the header stays in reach. */
+  headerArea: RefObject<HTMLDivElement | null>
 }
 
-function MenuDropdownBody({ onClose }: { onClose: () => void }) {
+function MenuDropdown({ open, ...menu }: MenuDropdownProps & { open: boolean }) {
+  // Mounted only while open, so every group starts collapsed.
+  return open ? <MenuDropdownBody {...menu} /> : null
+}
+
+function MenuDropdownBody({ onClose, headerArea }: MenuDropdownProps) {
   const { pathname } = useLocation()
   const groups = menuGroups(getNavGroups())
   const [openKey, setOpenKey] = useState<string | null>(null)
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  const panel = useRef<HTMLDivElement>(null)
+  // The page behind can still be scrolled, as before.
+  useDismiss(onClose, panel, { tabArea: headerArea, lockScroll: false })
 
   return (
     <>
-    <button type="button" className="mr-root mr-menu-scrim" aria-label="Close menu" onClick={onClose} />
+    <button type="button" className="mr-root mr-menu-scrim" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
     {/* eslint-disable-next-line no-restricted-syntax -- the app menu is part of the shell, not a page dialog */}
-    <div className="mr-root mr-menu-drop" role="dialog" aria-label="Menu">
+    <div ref={panel} tabIndex={-1} className="mr-root mr-menu-drop outline-none" role="dialog" aria-label="Menu">
       <MyTeamPicker />
       {groups.map((group) => {
         const isOpen = openKey === group.key

@@ -8,6 +8,9 @@ import fixture from '../../test/fixtures/leagueActivity2026.json'
 import { Route, Routes, useLocation } from 'react-router'
 import LeagueActivity from '../LeagueActivity'
 
+/** Every cell of a row in order, the row's header (the name) included. */
+const cellsOf = (row: Element) => [...row.querySelectorAll<HTMLElement>('th, td')]
+
 // The fixture is the backend's own output for the trimmed real 2025-26 data:
 // the 2026-03-17 trade between teams 1 and 8 (ASAF and DOR).
 
@@ -79,8 +82,8 @@ describe('League Activity page', () => {
     renderPage('/activity?tab=trades')
     await waitFor(() => expect(screen.getByText("Asaf's Astounding Team received")).toBeInTheDocument())
 
-    const gpRow = () => screen.getByRole('cell', { name: 'GP' }).closest('tr') as HTMLElement
-    const [asafGp, dorGp] = within(gpRow()).getAllByRole('cell').filter((_, i) => i === 1 || i === 3)
+    const gpRow = () => screen.getByRole('rowheader', { name: 'GP' }).closest('tr') as HTMLElement
+    const [asafGp, dorGp] = cellsOf(gpRow()).filter((_, i) => i === 1 || i === 3)
     const collins = fixture.trades[0].sides[0].received.find(p => p.name === 'John Collins')!
     const adebayo = fixture.trades[0].sides[0].received.find(p => p.name === 'Bam Adebayo')!
     expect(asafGp).toHaveTextContent(String(collins.games_played + adebayo.games_played))
@@ -88,7 +91,7 @@ describe('League Activity page', () => {
 
     await user.click(screen.getByLabelText('Count', { selector: `#count-${fixture.trades[0].id}-${collins.player_id}` }))
     expect(screen.getByText(/Your view: 1 change from the default/)).toBeInTheDocument()
-    expect(within(gpRow()).getAllByRole('cell')[1]).toHaveTextContent(String(adebayo.games_played))
+    expect(cellsOf(gpRow())[1]).toHaveTextContent(String(adebayo.games_played))
     expect(JSON.parse(localStorage.getItem('fw:activity.tradeOverrides') ?? '{}')).toEqual({
       [`${fixture.trades[0].id}:${collins.player_id}`]: false,
     })
@@ -158,7 +161,7 @@ describe('League Activity page', () => {
     const spot = fixture.trades[0].open_roster_spot!
     const box = screen.getByLabelText('Count', { selector: `#count-${fixture.trades[0].id}-open_spot` })
     expect(box).not.toBeChecked()
-    const dorGp = () => within(screen.getByRole('cell', { name: 'GP' }).closest('tr') as HTMLElement).getAllByRole('cell')[3]
+    const dorGp = () => cellsOf(screen.getByRole('rowheader', { name: 'GP' }).closest('tr') as HTMLElement)[3]
     const before = Number(dorGp().textContent)
     await user.click(box)
     expect(Number(dorGp().textContent)).toBe(before + spot.stint.games_played)
@@ -169,7 +172,7 @@ describe('League Activity page', () => {
     renderPage('/activity?tab=trades')
     await waitFor(() => expect(screen.getByText('What each side got')).toBeInTheDocument())
 
-    const ptsCell = () => within(screen.getByRole('cell', { name: 'PTS' }).closest('tr') as HTMLElement).getAllByRole('cell')[3]
+    const ptsCell = () => cellsOf(screen.getByRole('rowheader', { name: 'PTS' }).closest('tr') as HTMLElement)[3]
     const mobley = fixture.trades[0].sides[1].received[0]
     expect(ptsCell()).toHaveTextContent(String(Math.round(mobley.totals.PTS)))
 

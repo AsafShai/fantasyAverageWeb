@@ -2,7 +2,10 @@ import React, { useState, useRef } from 'react';
 import type { Player } from '../types/api';
 import { useDebounce } from '../hooks/useDebounce';
 import { PlayerHeadshot } from './PlayerHeadshot';
-import { Button, TextInput, useClickAway } from '../ui'
+import { arrowKeys, Button, TextInput, useAnnounce, useClickAway } from '../ui'
+
+// The Add buttons are the rows' controls; the rest of a row is for the mouse.
+const LIST_KEYS = arrowKeys({ items: '[data-pick]' })
 
 interface PlayerSearchInputProps {
   players: Player[];
@@ -43,6 +46,10 @@ export const PlayerSearchInput: React.FC<PlayerSearchInputProps> = ({
       .slice(0, 20);
   }, [debouncedSearch, availablePlayers]);
 
+  useAnnounce(isOpen && debouncedSearch.length >= 2 && filteredPlayers.length > 0
+    ? `${filteredPlayers.length} ${filteredPlayers.length === 1 ? 'player' : 'players'} found`
+    : null)
+
   const formatStat = (value: number, gp: number) => {
     if (viewMode === 'averages') {
       return gp > 0 ? (value / gp).toFixed(1) : '0.0';
@@ -68,17 +75,18 @@ export const PlayerSearchInput: React.FC<PlayerSearchInputProps> = ({
   };
 
   return (
-    <div ref={wrapperRef} className={`relative w-full ${isOpen ? 'z-40' : ''}`}>
+    <div ref={wrapperRef} onKeyDown={LIST_KEYS} className={`relative w-full ${isOpen ? 'z-40' : ''}`}>
       <div className="relative">
         <TextInput
           type="text"
           value={searchTerm}
           onChange={handleInputChange}
           onFocus={handleInputFocus}
+          aria-label={placeholder.replace(/[.…]+$/, '')}
           placeholder={placeholder}
           className="rounded-lg py-2 w-full pl-9"
         />
-        <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-faint">
+        <div aria-hidden="true" className="absolute left-3 top-1/2 transform -translate-y-1/2 text-faint">
           🔍
         </div>
       </div>
@@ -107,6 +115,8 @@ export const PlayerSearchInput: React.FC<PlayerSearchInputProps> = ({
                 <Button
                   variant="primary"
                   size="xs"
+                  data-pick
+                  aria-label={`Add ${player.player_name}`}
                   className="font-normal ml-2"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -122,7 +132,7 @@ export const PlayerSearchInput: React.FC<PlayerSearchInputProps> = ({
       )}
 
       {isOpen && debouncedSearch.length >= 2 && filteredPlayers.length === 0 && (
-        <div className="absolute z-40 w-full mt-1 bg-surface border border-line-strong rounded-lg shadow-lg p-4 text-center text-muted text-sm">
+        <div role="status" className="absolute z-40 w-full mt-1 bg-surface border border-line-strong rounded-lg shadow-lg p-4 text-center text-muted text-sm">
           No players found matching "{debouncedSearch}"
         </div>
       )}

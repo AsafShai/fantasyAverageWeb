@@ -8,6 +8,7 @@ import InjuryTable from '../injuries/InjuryTable';
 
 function rec(partial: Partial<InjuryRecord> = {}): InjuryRecord {
   return {
+    game_date: null,
     game: 'DAL@BOS',
     team: 'DAL',
     player: 'Star Player',
@@ -49,7 +50,7 @@ describe('InjuryTable', () => {
       totalCount={1}
       playerIdFor={() => 6442}
     />);
-    const playerCell = screen.getByRole('cell', { name: 'Kyrie Irving' });
+    const playerCell = screen.getByRole('rowheader', { name: 'Kyrie Irving' });
     const photo = playerCell.querySelector('img')!;
     expect(photo).toHaveAttribute('src', expect.stringContaining('/6442.png'));
     fireEvent.error(photo);

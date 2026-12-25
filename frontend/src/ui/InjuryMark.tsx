@@ -34,6 +34,7 @@ export function InjuryMark({ status, source, title }: { status?: string | null; 
       <span
         className={`mr-pill mr-square mr-pill-espn ${STATUS_CLASS[key] ?? 'mr-pill-bench'}`}
         title={title ?? `${status} (ESPN status)`}
+        role="img"
         aria-label={`${status} (ESPN status)`}
       >
         {SHORT_STATUS[key] ?? status}
@@ -41,7 +42,7 @@ export function InjuryMark({ status, source, title }: { status?: string | null; 
     )
   }
   return (
-    <span className={`mr-pill mr-square ${STATUS_CLASS[key] ?? 'mr-pill-bench'}`} title={title ?? status} aria-label={status}>
+    <span className={`mr-pill mr-square ${STATUS_CLASS[key] ?? 'mr-pill-bench'}`} title={title ?? status} role="img" aria-label={status}>
       {SHORT_STATUS[key] ?? status}
     </span>
   )

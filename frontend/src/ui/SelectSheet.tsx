@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+import { arrowKeys } from './arrowKeys'
 import { BottomSheet } from './BottomSheet'
 import { useSheetHistory } from './useSheetHistory'
 
@@ -13,6 +15,8 @@ export interface SelectOption<T extends string> {
 function OptionImage({ src, round }: { src: string; round?: boolean }) {
   return <img className={`mr-opt-img${round ? ' mr-opt-img-round' : ''}`} src={src} alt="" width={24} height={24} loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
 }
+
+const LIST_KEYS = arrowKeys({ items: '[role="option"]' })
 
 interface SelectSheetProps<T extends string> {
   /** Sheet heading and accessible name, e.g. "Team". */
@@ -33,6 +37,7 @@ interface SelectSheetProps<T extends string> {
  */
 export function SelectSheet<T extends string>({ label, options, value, onChange, display, wide = false, id }: SelectSheetProps<T>) {
   const sheet = useSheetHistory(`select:${id ?? label}`)
+  const chosen = useRef<HTMLButtonElement>(null)
   const current = options.find((o) => o.value === value)
   return (
     <>
@@ -52,12 +57,14 @@ export function SelectSheet<T extends string>({ label, options, value, onChange,
         open={sheet.open}
         onClose={sheet.hide}
         title={label}
+        initialFocus={chosen}
         action={<button type="button" className="mr-link" onClick={sheet.hide}>Done</button>}
       >
-        <div role="listbox" aria-label={label}>
+        <div role="listbox" aria-label={label} onKeyDown={LIST_KEYS}>
           {options.map((o) => (
             <button
               key={o.value}
+              ref={o.value === value ? chosen : undefined}
               type="button"
               role="option"
               aria-selected={o.value === value}

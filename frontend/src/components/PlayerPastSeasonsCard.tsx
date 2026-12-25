@@ -2,8 +2,7 @@ import { FoldTitle } from './FoldTitle'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { useGetNbaPlayerSeasonsQuery } from '../store/api/fantasyApi'
 import { PAST_SEASON_COLS } from '../utils/pastSeasons'
-import LoadingSpinner from './LoadingSpinner'
-import { Card, Heading, Table } from '../ui'
+import { Card, Heading, Loading, SkeletonRows, Table } from '../ui'
 
 /** Per-game averages for the player's last few completed seasons (ESPN). */
 const PlayerPastSeasonsCard = ({ playerId }: { playerId: string }) => {
@@ -19,19 +18,19 @@ const PlayerPastSeasonsCard = ({ playerId }: { playerId: string }) => {
         </FoldTitle>
       </Heading>
       {!open ? null : isLoading ? (
-        <div className="py-8"><LoadingSpinner /></div>
+        <Loading><SkeletonRows count={4} /></Loading>
       ) : isError ? (
         <p className="py-6 text-center text-faint text-sm">Couldn't load previous seasons from ESPN.</p>
       ) : seasons.length === 0 ? (
         <p className="py-6 text-center text-faint text-sm">No previous NBA seasons.</p>
       ) : (
-        <Table lines>
+        <Table aria-label="Previous seasons" lines>
           <thead>
             <tr>
-              <th>Season</th>
-              <th>Team</th>
+              <th scope="col">Season</th>
+              <th scope="col">Team</th>
               {PAST_SEASON_COLS.map((c) => (
-                <th key={c.key} className="text-center">
+                <th scope="col" key={c.key} className="text-center">
                   {c.label}
                 </th>
               ))}
@@ -40,7 +39,7 @@ const PlayerPastSeasonsCard = ({ playerId }: { playerId: string }) => {
           <tbody className="bg-surface divide-y divide-line-soft">
             {seasons.map((s) => (
               <tr key={s.season}>
-                <td className="py-2.5 font-semibold text-ink whitespace-nowrap">{s.season_label}</td>
+                <th scope="row" className="ui-row-name py-2.5 font-semibold text-ink whitespace-nowrap">{s.season_label}</th>
                 <td className="py-2.5 text-ink-4 whitespace-nowrap">{s.teams.join(' / ') || '—'}</td>
                 {PAST_SEASON_COLS.map((c) => (
                   <td key={c.key} className="py-2.5 text-center text-ink whitespace-nowrap">

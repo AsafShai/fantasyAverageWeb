@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useGetAllPlayersQuery, useGetScheduleQuery } from '../store/api/fantasyApi'
 import type { Player, ScheduleCalendarDay } from '../types/api'
-import LoadingSpinner from './LoadingSpinner'
 import ErrorMessage from './ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
 import { RosterCoverageBar } from './RosterCoverageBar'
 import { rosterDayCoverage, teamsPlayingOnDate } from '../utils/rosterCoverage'
 import { firstScheduleDay, formatSlateDate, opponentsByTeamDate } from '../utils/slateWindow'
 import { SCHEDULE_HORIZONS, type ScheduleHorizon } from './PlayerWeekColumns'
-import { Card, Heading, Toggle, Button } from '../ui'
+import { Card, Heading, Toggle, Button, Loading, Skeleton } from '../ui'
 import { B2B_FILL } from '../ui/tones'
 
 interface RosterCoverageProps {
@@ -17,7 +16,6 @@ interface RosterCoverageProps {
   horizon: ScheduleHorizon
   onHorizonChange: (horizon: ScheduleHorizon) => void
   onSelectDate?: (date: string) => void
-  onActiveDate?: (date: string) => void
   /** When set to a date in the visible window, highlights that column (e.g. roster Schedule day picker). */
   externalSelectedDate?: string | null
   /** Skip card shell when nested in a collapsible. */
@@ -41,7 +39,6 @@ export default function RosterCoverage({
   horizon,
   onHorizonChange,
   onSelectDate,
-  onActiveDate,
   externalSelectedDate,
   embedded = false,
 }: RosterCoverageProps) {
@@ -83,14 +80,10 @@ export default function RosterCoverage({
     setSelectedDate(externalSelectedDate)
   }, [externalSelectedDate, visibleDays])
 
-  useEffect(() => {
-    if (activeDate) onActiveDate?.(activeDate)
-  }, [activeDate, onActiveDate])
-
   if (isLoading) {
     return embedded
-      ? <div className="p-6"><LoadingSpinner /></div>
-      : <Card look="soft" className="p-6"><LoadingSpinner /></Card>
+      ? <Loading className="h-[350px]"><h2>Roster coverage</h2><Skeleton className="mt-20 h-56 w-full" /></Loading>
+      : <Card look="soft" className="p-6"><Loading><Skeleton className="h-80 w-full" /></Loading></Card>
   }
   if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load schedule coverage')} />
   if (!schedule || !visibleDays.length) return null

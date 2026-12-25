@@ -23,7 +23,7 @@ interface Filters {
 }
 
 import { injuryTeamKey } from '../components/injuries/injuryFormat';
-import { Heading, Button } from '../ui'
+import { Heading, Button, useAnnounce } from '../ui'
 
 /** Widest first. The two narrower choices nest, so only one can be on. */
 type InjuryScope = 'all' | 'teams' | 'players'
@@ -196,6 +196,7 @@ export default function Injuries() {
         return matchesSearch && matchesTeam && matchesStatus && matchesRoster && matchesNbaTeam;
       })
   }, [records, debouncedSearch, filters.teams, filters.statuses, rosterFilterOn, rosterNames, nbaTeamsFilterOn, myNbaTeamKeys]);
+  useAnnounce(loading ? null : `${filteredRecords.length} players`, 900)
 
 
   if (mobileRedesign) {
@@ -257,6 +258,7 @@ export default function Injuries() {
                 variant="raised"
                 size="md"
                 onClick={() => setNotifOpen(o => !o)}
+                aria-expanded={notifOpen}
                 className="rounded-lg py-2.5 w-full flex items-center justify-between"
               >
                 <span className="flex items-center gap-2">
@@ -267,7 +269,7 @@ export default function Injuries() {
                     </span>
                   )}
                 </span>
-                <svg className={`w-4 h-4 text-faint transition-transform ${notifOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg aria-hidden="true" className={`w-4 h-4 text-faint transition-transform ${notifOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
               </Button>

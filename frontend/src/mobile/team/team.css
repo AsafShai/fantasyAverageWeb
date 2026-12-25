@@ -3,8 +3,6 @@
  * Kept out of mobile.css so the step 4 page PRs don't collide.
  */
 
-.mr-page { display: flex; flex-direction: column; gap: 12px; padding: 0 12px; min-width: 0; }
-.mr-page-head { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
 
 /* ── Teams list ── */
 .mr-tm-list { display: flex; flex-direction: column; gap: 8px; }
@@ -109,7 +107,7 @@
 .mr-tm-desk .mr-tm-table-wrap { overflow: auto; max-height: 70vh; }
 .mr-tm-desk table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .mr-tm-desk th, .mr-tm-desk td { border-bottom: 1px solid var(--mr-divider); }
-.mr-tm-avg td { background: var(--mr-primary-soft); border-top: 2px solid var(--mr-primary-2); font-weight: 700; }
+.mr-tm-avg :is(td, th) { background: var(--mr-primary-soft); border-top: 2px solid var(--mr-primary-2); font-weight: 700; }
 .mr-tm-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 
 /* Roster: the working surface. Header and tools stay padded; the table runs to the card edge. */
@@ -143,16 +141,16 @@
   top: 0;
   z-index: 2;
 }
-.mr-tm-roster .mr-tm-table-wrap tbody td.sticky,
-.mr-tm-roster .mr-tm-daily tbody td.sticky { background: var(--mr-card); }
-.mr-tm-roster .mr-tm-table-wrap tbody tr:hover td.sticky,
-.mr-tm-roster .mr-tm-daily tbody tr:hover td.sticky { background: var(--mr-sunken); }
-.mr-tm-roster .mr-tm-daily tr[data-lit] td.sticky { background: color-mix(in srgb, var(--mr-primary) 16%, var(--mr-card)); }
-.mr-tm-roster .mr-tm-daily tr[data-on-court="true"] td,
-.mr-tm-roster .mr-tm-daily tr[data-on-court="true"] td.sticky { background: color-mix(in srgb, var(--mr-up) 14%, var(--mr-card)); }
-.mr-tm-roster .mr-tm-avg td,
-.mr-tm-roster .mr-tm-table-wrap .mr-tm-avg td.sticky,
-.mr-tm-roster .mr-tm-daily .mr-tm-avg td.sticky {
+.mr-tm-roster .mr-tm-table-wrap tbody :is(td, th).sticky,
+.mr-tm-roster .mr-tm-daily tbody :is(td, th).sticky { background: var(--mr-card); }
+.mr-tm-roster .mr-tm-table-wrap tbody tr:hover :is(td, th).sticky,
+.mr-tm-roster .mr-tm-daily tbody tr:hover :is(td, th).sticky { background: var(--mr-sunken); }
+.mr-tm-roster .mr-tm-daily tr[data-lit] :is(td, th).sticky { background: color-mix(in srgb, var(--mr-primary) 16%, var(--mr-card)); }
+.mr-tm-roster .mr-tm-daily tr[data-on-court="true"] :is(td, th),
+.mr-tm-roster .mr-tm-daily tr[data-on-court="true"] :is(td, th).sticky { background: color-mix(in srgb, var(--mr-up) 14%, var(--mr-card)); }
+.mr-tm-roster .mr-tm-avg :is(td, th),
+.mr-tm-roster .mr-tm-table-wrap .mr-tm-avg :is(td, th).sticky,
+.mr-tm-roster .mr-tm-daily .mr-tm-avg :is(td, th).sticky {
   background: var(--mr-primary-soft);
   color: var(--mr-text);
   border-top: 2px solid var(--mr-primary-2);
@@ -182,12 +180,6 @@
 /* ── key/value rows + tiles ── */
 .mr-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 3px 0; }
 .mr-kv b { font-family: var(--mr-font-num); font-variant-numeric: tabular-nums; text-align: right; }
-.mr-tiles { display: grid; gap: 6px; }
-.mr-tiles.mr-c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.mr-tiles.mr-c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.mr-tile { background: var(--mr-sunken); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.mr-tile-k { font-size: 10px; font-weight: 700; color: var(--mr-muted); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-tile-v { font-family: var(--mr-font-num); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ── controls row ── */
 .mr-row { display: flex; align-items: center; gap: 8px; min-width: 0; }

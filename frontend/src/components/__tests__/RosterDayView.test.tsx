@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router'
 import type { RosterDay } from '../../types/api'
 import type { InjuryBadgeInfo } from '../../types/injury'
 import { buildInjuryBadgeMap } from '../../utils/injuryBadges'
-import { RosterDayContent, RosterDayStepper } from '../RosterDayView'
+import { RosterDayContent } from '../RosterDayView'
+import { RosterDayStepper } from '../rosterDay/RosterDayControls'
 
 // Badges come from /injuries/badges; the hook already drops past days.
 const badges = vi.hoisted(() => ({ list: [] as InjuryBadgeInfo[] }))
@@ -79,11 +80,11 @@ describe('RosterDayContent', () => {
     expect(screen.getAllByTestId('roster-day-row')[0]).not.toHaveClass('bg-tint-blue')
   })
 
-  it('says when there were no moves, and shows the spinner while loading', () => {
+  it('says when there were no moves, and shows placeholders while loading', () => {
     renderDay({ ...DAY, moves: [] })
     expect(screen.getByText('No adds or drops this day')).toBeInTheDocument()
     renderDay(undefined, true)
-    expect(screen.getByText('Loading...')).toBeInTheDocument()
+    expect(screen.getByText('Loading…')).toBeInTheDocument()
   })
 
   it('hides per-game stat columns for today on desktop (stats stay on past days)', () => {
@@ -99,7 +100,7 @@ describe('RosterDayContent', () => {
     expect(screen.queryByTestId('roster-day-mobile-totals')).toBeNull()
   })
 
-  const LIVE = { active: true, period: 16, as_of: '2026-11-06T01:42:00Z', games_total: 4, games_live: 2, games_final: 1, official_updated_at: null }
+  const LIVE = { active: true, period: 16, slate_date: null, as_of: '2026-11-06T01:42:00Z', games_total: 4, games_live: 2, games_final: 1, official_updated_at: null }
   const liveToday = (live = LIVE): RosterDay => ({
     ...DAY, is_today: true, date: '2026-11-05', last_date: '2026-11-05', live,
     players: [

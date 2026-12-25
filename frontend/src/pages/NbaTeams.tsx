@@ -31,12 +31,12 @@ function FaMark() {
 
 function DepthChartTable({ positions, freeAgentIds }: { positions: DepthChartPosition[]; freeAgentIds: ReadonlySet<string> }) {
   return (
-    <Table size="lg" lines boxClassName="rounded-lg border border-line">
+    <Table aria-label="Depth chart" size="lg" lines boxClassName="rounded-lg border border-line">
       <thead className="border-b border-line">
         <tr>
-          <th className="font-semibold whitespace-nowrap w-36">Position</th>
+          <th scope="col" className="font-semibold whitespace-nowrap w-36">Position</th>
           {DEPTH_LABELS.map((label) => (
-            <th key={label} className="font-semibold whitespace-nowrap">
+            <th scope="col" key={label} className="font-semibold whitespace-nowrap">
               {label}
             </th>
           ))}
@@ -48,9 +48,9 @@ function DepthChartTable({ positions, freeAgentIds }: { positions: DepthChartPos
             key={pos.abbreviation}
             className="border-b border-line-soft hover:bg-sunken transition-colors"
           >
-            <td className="py-2.5 text-xs font-semibold text-muted uppercase tracking-wider whitespace-nowrap w-36">
+            <th scope="row" className="ui-row-name py-2.5 text-xs font-semibold text-muted uppercase tracking-wider whitespace-nowrap w-36">
               {pos.display_name}
-            </td>
+            </th>
             {Array.from({ length: MAX_DEPTH }, (_, i) => {
               const player = pos.players[i];
               return (

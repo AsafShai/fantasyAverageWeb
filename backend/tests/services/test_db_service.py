@@ -3,7 +3,6 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import pandas as pd
 
 import polars as pl
 import pytest
@@ -69,6 +68,16 @@ def db_service():
     svc = object.__new__(DBService)
     svc._pool = None
     return svc
+
+
+@pytest.mark.asyncio
+async def test_failed_category_probe_is_tried_again(db_service):
+    conn = FakeConn(dynamic_columns=True)
+    conn.fetchval.side_effect = [ConnectionResetError("gone"), True]
+    assert await db_service._supports_dynamic_categories(conn) is False
+    assert await db_service._supports_dynamic_categories(conn) is True
+    assert await db_service._supports_dynamic_categories(conn) is True
+    assert conn.fetchval.await_count == 2  # a real answer is remembered
 
 
 @pytest.mark.asyncio

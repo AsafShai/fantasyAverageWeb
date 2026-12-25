@@ -7,6 +7,7 @@ import PlayerGameLog from '../PlayerGameLog'
 
 function game(overrides: Partial<PlayerGameLogGame>): PlayerGameLogGame {
   return {
+    fantasy: null, stats: {},
     game_id: '401',
     season: '2026-27',
     game_date: '2026-10-28',

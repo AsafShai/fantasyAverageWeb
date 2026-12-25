@@ -1,716 +1,49 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
 import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  type DragOverEvent,
-  type DragStartEvent,
-  type Modifier,
-  useSensor,
-  useSensors,
+DndContext,
+closestCenter,
+DragOverlay,
+type Modifier
 } from '@dnd-kit/core'
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { Link } from 'react-router'
+import type { AdpMetric } from '../../types/api'
 import {
-  SortableContext,
-  arrayMove,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
-import { useGetAdpIndexQuery, useGetAdpQuery } from '../../store/api/fantasyApi'
-import { usePersistedState } from '../../hooks/usePersistedState'
-import { useBlendSites } from '../../hooks/useBlendSites'
-import BlendWeightsPanel from '../../components/draft/BlendWeightsPanel'
-import { useDebounce } from '../../hooks/useDebounce'
-import { useIsBelowLg } from '../../hooks/useIsBelowLg'
-import { getErrorMessage } from '../../utils/errorMessage'
+BLEND_LABEL,
+SITE_LABEL,
+LAST_YEAR_COLS
+} from '../../utils/adp'
+import { SortableRankRow, RankRowBody, RankRowFooter } from './preDraft/RankRow'
+import { Heading, Card, TextInput, Select, Toggle, Checkbox, Button, MenuItem, Dialog, arrowKeys } from '../../ui'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
-import PlayerIdentityCell from '../../components/draft/PlayerIdentityCell'
+import { getErrorMessage } from '../../utils/errorMessage'
+import BlendWeightsPanel from '../../components/draft/BlendWeightsPanel'
 import PaginationBar from '../../components/draft/PaginationBar'
-import { resolvePageSize, type PageSize } from '../../utils/pagination'
 import PlayerDetailSheet from '../../components/draft/PlayerDetailSheet'
 import MoveToModal from '../../components/draft/MoveToModal'
-import {
-  BLEND_LABEL,
-  DEFAULT_DRAFT_METRIC,
-  LAST_YEAR_COLS,
-  SITE_LABEL,
-  blendRankValue,
-  blendValue,
-  formatAdp,
-  formatLastYearStat,
-  hydrateAdpPlayer,
-  nextShortSeasonLabel,
-  shortSeasonLabel,
-  withIndexBlends,
-} from '../../utils/adp'
-import { downloadCsv, parseRankingsCsvImport, rankingsCsvFileError, rankingsExportRows, toCsv, type RankingsCsvImportResult } from '../../utils/draftCsv'
-import { pingEspnHelper, sendEspnRankings, toEspnRankingsPayload } from '../../utils/espnRankingsBridge'
 import EspnHelperInstallDialog from '../../components/draft/EspnHelperInstallDialog'
-import {
-  EMPTY_RANKINGS,
-  mergeIdsIntoRankings,
-  moveId,
-  orderedPlayers,
-  rankingsEqual,
-  stablePlayerIds,
-  type DraftRankingsState,
-} from '../../utils/draftRankings'
-import type { AdpMetric, AdpPlayer, LastYearStats, ProviderMeta } from '../../types/api'
-import { Button, Heading, Card, TextInput, Select, Toggle, Dialog, MenuItem, useClickAway, Checkbox } from '../../ui'
-import FooterStat from '../../components/draft/FooterStat'
+import { usePreDraftRankings } from './preDraft/usePreDraftRankings'
 
 const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const
-type StatsFrom = 'actual' | 'projection'
-
 const restrictToVerticalAxis: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 
-function DeltaBadge({ rank, compareRank }: { rank: number; compareRank: number | null }) {
-  if (compareRank == null) return <span className="text-faint">—</span>
-  const delta = rank - compareRank
-  const cls =
-    delta < 0
-      ? 'text-good'
-      : delta > 0
-        ? 'text-bad'
-        : 'text-faint'
-  return <span className={`tabular-nums font-medium ${cls}`}>{delta > 0 ? `+${delta}` : delta}</span>
-}
-
-function LastYearCells({ stats }: { stats?: LastYearStats | null }) {
-  return (
-    <div className="hidden lg:flex items-center shrink-0">
-      {LAST_YEAR_COLS.map((col) => (
-        <div key={col.key} className="w-11 text-right tabular-nums text-xs text-ink-4">
-          {stats ? formatLastYearStat(stats[col.key], col.pct, col.whole) : '—'}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-const RankRowFooter = memo(function RankRowFooter({
-  player,
-  rank,
-  lastRank,
-  stats,
-  metric,
-}: {
-  player: AdpPlayer
-  rank: number
-  lastRank: number | null
-  stats?: LastYearStats | null
-  metric: AdpMetric
-}) {
-  const other: AdpMetric = metric === 'adp' ? 'rank' : 'adp'
-  return (
-    <div className="lg:hidden mt-2 w-full space-y-1.5">
-      <div className="grid grid-cols-4 gap-x-1 gap-y-1.5 rounded-md bg-tint-blue ring-1 ring-inset ring-line-blue py-1.5 px-0.5">
-        <FooterStat label="Blend #">{blendRankValue(player, metric) ?? '—'}</FooterStat>
-        <FooterStat label={BLEND_LABEL[metric]}>{formatAdp(blendValue(player, metric))}</FooterStat>
-        <FooterStat label="Δ Blend">
-          <DeltaBadge rank={rank} compareRank={blendRankValue(player, metric)} />
-        </FooterStat>
-        <FooterStat label={`Δ ${BLEND_LABEL[other]}`}>
-          <DeltaBadge rank={rank} compareRank={blendRankValue(player, other)} />
-          {blendRankValue(player, other) != null ? (
-            <span className="ml-1 text-3xs text-faint">#{blendRankValue(player, other)}</span>
-          ) : null}
-        </FooterStat>
-        <FooterStat label="Δ Last">
-          <DeltaBadge rank={rank} compareRank={lastRank} />
-        </FooterStat>
-      </div>
-      <div className="grid grid-cols-4 gap-x-1 gap-y-1.5">
-        {LAST_YEAR_COLS.map((col) => (
-          <FooterStat key={col.key} label={col.label}>
-            {stats ? formatLastYearStat(stats[col.key], col.pct, col.whole) : '—'}
-          </FooterStat>
-        ))}
-      </div>
-    </div>
-  )
-})
-
-const RankRowBody = memo(function RankRowBody({
-  player,
-  rank,
-  lastRank,
-  stats,
-  metric,
-}: {
-  player: AdpPlayer
-  rank: number
-  lastRank: number | null
-  stats?: LastYearStats | null
-  metric: AdpMetric
-}) {
-  const other: AdpMetric = metric === 'adp' ? 'rank' : 'adp'
-  return (
-    <div className="min-w-0 flex-1">
-      <div className="flex items-center gap-2 sm:gap-3">
-        <div className="w-6 lg:w-10 shrink-0 text-right tabular-nums text-sm font-semibold text-ink-3">
-          {rank}
-        </div>
-        <div className="min-w-0 flex-1">
-          <PlayerIdentityCell
-            name={player.name}
-            playerId={player.espn_id}
-            photoUrl={player.photo_url}
-            teamAbbr={player.team_abbr}
-            positions={player.positions}
-            rowSelectOnMobile
-            splitMetaOnMobile
-          />
-        </div>
-        <LastYearCells stats={stats} />
-        <div
-          className="hidden lg:block w-24 shrink-0 text-right text-sm tabular-nums text-muted"
-          title={`Pick order if the board were sorted by ${BLEND_LABEL[metric]}`}
-        >
-          {blendRankValue(player, metric) ?? '—'}
-        </div>
-        <div className="hidden lg:block w-16 shrink-0 text-right text-sm tabular-nums text-muted">
-          {formatAdp(blendValue(player, metric))}
-        </div>
-        <div className="hidden lg:block w-14 shrink-0 text-right text-sm">
-          <DeltaBadge rank={rank} compareRank={blendRankValue(player, metric)} />
-        </div>
-        <div className="hidden lg:block w-16 shrink-0 text-right text-sm">
-          <DeltaBadge rank={rank} compareRank={blendRankValue(player, other)} />
-          {/* The baseline this delta is measured against belongs on screen: it is the other
-              metric's ordinal, and no other column on this view shows it. */}
-          {blendRankValue(player, other) != null ? (
-            <div className="text-3xs text-faint font-normal leading-none">
-              #{blendRankValue(player, other)}
-            </div>
-          ) : null}
-        </div>
-        <div className="hidden lg:block w-24 shrink-0 text-right text-sm">
-          <DeltaBadge rank={rank} compareRank={lastRank} />
-        </div>
-      </div>
-    </div>
-  )
-})
-
-const SortableRankRow = memo(function SortableRankRow({
-  player,
-  rank,
-  lastRank,
-  stats,
-  metric,
-  selected,
-  onSelect,
-  onMoveTo,
-}: {
-  player: AdpPlayer
-  rank: number
-  lastRank: number | null
-  stats?: LastYearStats | null
-  metric: AdpMetric
-  selected: boolean
-  onSelect: (id: string) => void
-  onMoveTo: (id: string) => void
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: player.id,
-  })
-  const style = {
-    transform: CSS.Translate.toString(transform),
-    transition: isDragging ? undefined : transition,
-  }
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      onClick={() => onSelect(player.id)}
-      className={`flex flex-col gap-0 px-3 py-2.5 sm:py-2 border-b border-line-soft select-none ${
-        isDragging ? 'opacity-30' : ''
-      } ${
-        selected ? 'bg-tint-blue' : 'bg-surface hover:bg-sunken'
-      }`}
-    >
-      <div className="flex items-center gap-1.5 sm:gap-3">
-        <Button
-          variant="ghost"
-          size="bare"
-          className="text-faint shrink-0 w-7 h-10 lg:w-8 lg:h-10 flex items-center justify-center hover:text-ink-3 cursor-grab touch-none touch-manipulation"
-          aria-label={`Drag ${player.name} to reorder`}
-          title="Drag to reorder"
-          onClick={(e) => e.stopPropagation()}
-          {...attributes}
-          {...listeners}
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <circle cx="5" cy="3" r="1.4" />
-            <circle cx="11" cy="3" r="1.4" />
-            <circle cx="5" cy="8" r="1.4" />
-            <circle cx="11" cy="8" r="1.4" />
-            <circle cx="5" cy="13" r="1.4" />
-            <circle cx="11" cy="13" r="1.4" />
-          </svg>
-        </Button>
-        <RankRowBody player={player} rank={rank} lastRank={lastRank} stats={stats} metric={metric} />
-        <Button
-          size="xs"
-          onClick={(e) => {
-            e.stopPropagation()
-            onMoveTo(player.id)
-          }}
-          onPointerDown={(e) => e.stopPropagation()}
-          className="text-ink-4 rounded-md hidden sm:inline-flex shrink-0 w-[4.5rem]"
-        >
-          Move to
-        </Button>
-      </div>
-      <RankRowFooter player={player} rank={rank} lastRank={lastRank} stats={stats} metric={metric} />
-    </div>
-  )
-})
+const MENU_KEYS = arrowKeys({ items: '[role="menuitem"]' })
 
 export default function PreDraftRankingsPage() {
-  const [source, setSource] = usePersistedState<AdpMetric>('draft.rankings.source', DEFAULT_DRAFT_METRIC)
-  const [providers, setProviders] = useState<ProviderMeta[] | undefined>(undefined)
-  const { sites, available, toggle: toggleSite, sitesParam, rankSitesParam, weights } = useBlendSites(
-    source,
-    providers,
-  )
   const {
-    data: index,
-    isLoading,
-    error,
-  } = useGetAdpIndexQuery({ sites: sitesParam, rank_sites: rankSitesParam, metric: source })
-  const [saved, setSaved] = usePersistedState<DraftRankingsState>('draft.rankings', EMPTY_RANKINGS())
-  const [working, setWorking] = useState<DraftRankingsState>(saved)
-  const undoRef = useRef<DraftRankingsState[]>([])
-  const redoRef = useRef<DraftRankingsState[]>([])
-  const dragOriginRef = useRef<DraftRankingsState | null>(null)
-  const didReorderRef = useRef(false)
-  const [activeId, setActiveId] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
-  const [posFilter, setPosFilter] = useState<string[]>([])
-  const [teamFilter, setTeamFilter] = useState('')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [movePlayerId, setMovePlayerId] = useState<string | null>(null)
-  const [movePreviewIds, setMovePreviewIds] = useState<string[]>([])
-  const [detailsById, setDetailsById] = useState<Map<string, AdpPlayer>>(() => new Map())
-  const [detailsSeason, setDetailsSeason] = useState<{ last?: string; proj?: string }>({})
-  const [importMsg, setImportMsg] = useState<string | null>(null)
-  const [espnMsg, setEspnMsg] = useState<string | null>(null)
-  const [espnHelper, setEspnHelper] = useState(false)
-  const [espnHelpOpen, setEspnHelpOpen] = useState(false)
-  const [pendingImport, setPendingImport] = useState<Extract<RankingsCsvImportResult, { ok: true }> | null>(null)
-  const [resetOpen, setResetOpen] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
-  const [statsFrom, setStatsFrom] = usePersistedState<StatsFrom>('draft.rankings.statsFrom', 'actual')
-  const [pageSize, setPageSize] = usePersistedState<PageSize>('draft.rankings.pageSize', 50)
-  const [page, setPage] = useState(1)
-  const resetMenuRef = useRef<HTMLDivElement>(null)
-  const moreMenuRef = useRef<HTMLDivElement>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const isBelowLg = useIsBelowLg()
-  const debouncedSearch = useDebounce(search, 200)
-  const posKey = posFilter.join(',')
-
-  const players = useMemo(() => index?.players ?? [], [index])
-  const season = index?.season_label || '2025-26'
-  const playerIds = useMemo(() => players.map((p) => p.id), [players])
-  const board = useMemo(() => mergeIdsIntoRankings(working, playerIds, season), [working, playerIds, season])
-  const savedBoard = useMemo(() => mergeIdsIntoRankings(saved, playerIds, season), [saved, playerIds, season])
-  const dirty = !rankingsEqual(board, savedBoard)
-  const savedRankById = useMemo(() => {
-    if (!saved.order.length) return null
-    return new Map(saved.order.map((id, i) => [id, i + 1]))
-  }, [saved.order])
-
-  useEffect(() => {
-    if (!dirty) return
-    const onLeave = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', onLeave)
-    return () => window.removeEventListener('beforeunload', onLeave)
-  }, [dirty])
-
-  useEffect(() => {
-    let cancelled = false
-    const tick = () => {
-      void pingEspnHelper().then((ok) => {
-        if (!cancelled) setEspnHelper(ok)
-      })
-    }
-    tick()
-    const id = window.setInterval(tick, 5000)
-    return () => {
-      cancelled = true
-      window.clearInterval(id)
-    }
-  }, [])
-
-  useClickAway(resetMenuRef, () => setResetOpen(false), { open: resetOpen })
-  useClickAway(moreMenuRef, () => setMoreOpen(false), { open: moreOpen })
-
-  const commit = useCallback(
-    (next: DraftRankingsState) => {
-      undoRef.current = [...undoRef.current, board].slice(-50)
-      redoRef.current = []
-      setWorking(next)
-    },
-    [board],
-  )
-
-  const saveRankings = useCallback(() => {
-    setSaved(board)
-    undoRef.current = []
-    redoRef.current = []
-  }, [board, setSaved])
-
-  const restoreSaved = () => {
-    if (!dirty) return
-    commit(savedBoard)
-    setResetOpen(false)
-  }
-
-  const resetToBlend = () => {
-    commit({ ...board, order: playerIds })
-    setResetOpen(false)
-  }
-
-  // Switching source reorders the board, so it is an edit like any other: it goes through
-  // commit (undoable, marks the board dirty) and never silently rewrites a saved board.
-  const appliedSourceRef = useRef<AdpMetric | null>(null)
-  useEffect(() => {
-    if (!playerIds.length) return
-    if (appliedSourceRef.current === null) {
-      appliedSourceRef.current = source
-      return
-    }
-    if (appliedSourceRef.current === source) return
-    appliedSourceRef.current = source
-    commit({ ...board, order: playerIds })
-  }, [source, playerIds, board, commit])
-
-  const ordered = useMemo(() => orderedPlayers(players, board.order), [players, board.order])
-  const teams = index?.teams ?? []
-
-  const visible = useMemo(() => {
-    const q = debouncedSearch.trim().toLowerCase()
-    return ordered.filter((p) => {
-      if (q && !p.name.toLowerCase().includes(q) && !(p.team_abbr || '').toLowerCase().includes(q)) return false
-      if (teamFilter && p.team_abbr !== teamFilter) return false
-      if (posFilter.length && !posFilter.some((pos) => p.positions.includes(pos))) return false
-      return true
-    })
-  }, [ordered, debouncedSearch, teamFilter, posFilter])
-
-  const resolvedPageSize: PageSize = resolvePageSize(pageSize)
-  const totalPages = Math.max(1, Math.ceil(visible.length / resolvedPageSize))
-  const safePage = Math.min(page, totalPages)
-  const paged = useMemo(() => {
-    const start = (safePage - 1) * resolvedPageSize
-    return visible.slice(start, start + resolvedPageSize)
-  }, [visible, safePage, resolvedPageSize])
-  const from = visible.length === 0 ? 0 : (safePage - 1) * resolvedPageSize + 1
-  const to = Math.min(safePage * resolvedPageSize, visible.length)
-
-  // Any change to what is listed starts back on page 1.
-  const listingKey = JSON.stringify([debouncedSearch, teamFilter, posKey, resolvedPageSize])
-  const [pagedListingKey, setPagedListingKey] = useState(listingKey)
-  if (listingKey !== pagedListingKey) {
-    setPagedListingKey(listingKey)
-    setPage(1)
-  }
-
-  const neededDetailIds = useMemo(() => {
-    const ids = paged.map((p) => p.id)
-    ids.push(...movePreviewIds)
-    if (movePlayerId) ids.push(movePlayerId)
-    if (activeId) ids.push(activeId)
-    if (selectedId) ids.push(selectedId)
-    return stablePlayerIds(ids)
-  }, [paged, movePreviewIds, movePlayerId, activeId, selectedId])
-  const missingDetailIds = useMemo(
-    () => neededDetailIds.filter((id) => !detailsById.has(id)),
-    [neededDetailIds, detailsById],
-  )
-  const { data: details } = useGetAdpQuery(
-    { ids: missingDetailIds.join(','), include_stats: true },
-    { skip: missingDetailIds.length === 0 },
-  )
-  if (details?.providers?.length && details.providers !== providers) setProviders(details.providers)
-  // Fold each new detail batch into the accumulated map as it arrives.
-  const [mergedDetails, setMergedDetails] = useState<typeof details>(undefined)
-  if (details !== mergedDetails) {
-    setMergedDetails(details)
-    if (details) {
-      if (details.last_year_season || details.projection_season) {
-        setDetailsSeason({ last: details.last_year_season ?? undefined, proj: details.projection_season ?? undefined })
-      }
-      if (details.players.length) {
-        setDetailsById((prev) => {
-          let changed = false
-          const next = new Map(prev)
-          for (const p of details.players) {
-            if (next.get(p.id) !== p) {
-              next.set(p.id, p)
-              changed = true
-            }
-          }
-          return changed ? next : prev
-        })
-      }
-    }
-  }
-  const onMoveNeedIds = useCallback((ids: string[]) => {
-    setMovePreviewIds((prev) => {
-      const next = stablePlayerIds(ids)
-      if (prev.length === next.length && prev.every((id, i) => id === next[i])) return prev
-      return next
-    })
-  }, [])
-  const closeMoveTo = useCallback(() => {
-    setMovePlayerId(null)
-    setMovePreviewIds([])
-  }, [])
-  const playersById = useMemo(() => {
-    const next = new Map<string, AdpPlayer>()
-    for (const p of players) next.set(p.id, withIndexBlends(hydrateAdpPlayer(p, detailsById.get(p.id)), p))
-    return next
-  }, [players, detailsById])
-  const pagedFull = useMemo(
-    () => paged.map((p) => playersById.get(p.id)).filter((p): p is AdpPlayer => p != null),
-    [paged, playersById],
-  )
-  const rankById = useMemo(() => {
-    const next = new Map<string, number>()
-    board.order.forEach((id, i) => next.set(id, i + 1))
-    return next
-  }, [board.order])
-  const selectPlayer = useCallback((id: string) => {
-    setSelectedId((cur) => (cur === id ? null : id))
-  }, [])
-  const startMoveTo = useCallback((id: string) => {
-    setSelectedId(id)
-    setMovePlayerId(id)
-  }, [])
-  const resolvedStatsFrom: StatsFrom = statsFrom === 'projection' ? 'projection' : 'actual'
-  const actualSeasonShort = shortSeasonLabel(details?.last_year_season || detailsSeason.last) || '25/26'
-  const projectionSeason = details?.projection_season || detailsSeason.proj
-  const projectionSeasonShort =
-    shortSeasonLabel(projectionSeason) || nextShortSeasonLabel(details?.last_year_season || detailsSeason.last)
-  const statsTitle =
-    resolvedStatsFrom === 'projection'
-      ? `ESPN per-game projections for ${projectionSeason || projectionSeasonShort}`
-      : `Per-game averages from ${details?.last_year_season || detailsSeason.last || 'last season'}. Blank if they did not play.`
-  const playerStats = (p: AdpPlayer) => (resolvedStatsFrom === 'projection' ? p.projection : p.last_year)
-
-  const selectedPlayer = selectedId ? playersById.get(selectedId) ?? null : null
-  const selectedRank = selectedId ? rankById.get(selectedId) ?? 0 : 0
-  const movePlayer = movePlayerId ? playersById.get(movePlayerId) ?? null : null
-  const moveRank = movePlayerId ? rankById.get(movePlayerId) ?? 0 : 0
-  const activePlayer = activeId ? playersById.get(activeId) ?? null : null
-  const activeRank = activeId ? rankById.get(activeId) ?? 0 : 0
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  )
-
-  const onDragStart = (event: DragStartEvent) => {
-    dragOriginRef.current = board
-    didReorderRef.current = false
-    setActiveId(String(event.active.id))
-    setSelectedId(String(event.active.id))
-  }
-
-  const onDragOver = (event: DragOverEvent) => {
-    const { active, over } = event
-    if (!over || active.id === over.id) return
-    setWorking((prev) => {
-      const merged = mergeIdsIntoRankings(prev, playerIds, season)
-      const oldIndex = merged.order.indexOf(String(active.id))
-      const newIndex = merged.order.indexOf(String(over.id))
-      if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return prev
-      didReorderRef.current = true
-      return { ...merged, order: arrayMove(merged.order, oldIndex, newIndex) }
-    })
-  }
-
-  const finishDrag = (cancelled: boolean) => {
-    const origin = dragOriginRef.current
-    dragOriginRef.current = null
-    setActiveId(null)
-    if (cancelled) {
-      if (origin) setWorking(origin)
-      didReorderRef.current = false
-      return
-    }
-    if (didReorderRef.current && origin) {
-      undoRef.current = [...undoRef.current, origin].slice(-50)
-      redoRef.current = []
-    }
-    didReorderRef.current = false
-  }
-
-  const onDragEnd = () => finishDrag(false)
-  const onDragCancel = () => finishDrag(true)
-
-  const revealRank = useCallback(
-    (index: number) => {
-      const nextPage = Math.floor(Math.max(0, index) / resolvedPageSize) + 1
-      setPage(nextPage)
-    },
-    [resolvedPageSize],
-  )
-
-  const moveSelected = useCallback(
-    (delta: number) => {
-      if (!selectedId) return
-      const fromIdx = board.order.indexOf(selectedId)
-      if (fromIdx < 0) return
-      const nextIndex = Math.max(0, Math.min(board.order.length - 1, fromIdx + delta))
-      if (nextIndex === fromIdx) return
-      commit({ ...board, order: moveId(board.order, selectedId, nextIndex) })
-      revealRank(nextIndex)
-    },
-    [board, commit, revealRank, selectedId],
-  )
-
-  const confirmMoveTo = (id: string, rank: number) => {
-    const nextOrder = moveId(board.order, id, rank - 1)
-    const same = nextOrder.length === board.order.length && nextOrder.every((x, i) => x === board.order[i])
-    if (!same) commit({ ...board, order: nextOrder })
-    closeMoveTo()
-    setSelectedId(id)
-    revealRank(rank - 1)
-  }
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null
-      const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        if (dirty) saveRankings()
-        return
-      }
-      if (typing) return
-      if (movePlayerId || pendingImport || espnHelpOpen) return
-      if (e.key === 'Escape') {
-        setSelectedId(null)
-        return
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        if (e.shiftKey) {
-          const next = redoRef.current.pop()
-          if (!next) return
-          undoRef.current.push(board)
-          setWorking(next)
-        } else {
-          const prev = undoRef.current.pop()
-          if (!prev) return
-          redoRef.current.push(board)
-          setWorking(prev)
-        }
-        return
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        moveSelected(-1)
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault()
-        moveSelected(1)
-      }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [board, dirty, movePlayerId, pendingImport, espnHelpOpen, moveSelected, saveRankings])
-
-  const exportCsv = () => {
-    downloadCsv('pre-draft-rankings.csv', toCsv(rankingsExportRows(ordered)))
-  }
-
-  const applyOnEspn = async () => {
-    setMoreOpen(false)
-    const helper = await pingEspnHelper()
-    setEspnHelper(helper)
-    if (!helper) {
-      setEspnHelpOpen(true)
-      return
-    }
-    setEspnHelpOpen(false)
-    const stored = await sendEspnRankings(toEspnRankingsPayload(ordered))
-    if (!stored) {
-      setEspnMsg('The helper is on, but this tab could not talk to it. Reload this page and click Apply on ESPN again.')
-      return
-    }
-    setEspnMsg(
-      `Sent ${ordered.length} players. Open ESPN Edit Draft Strategy, click Apply order in the helper, then click Save Rankings yourself.`,
-    )
-  }
-
-  const importCsv = (file: File) => {
-    const fileError = rankingsCsvFileError(file)
-    if (fileError) {
-      setImportMsg(fileError)
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = parseRankingsCsvImport(
-        String(reader.result || ''),
-        players.map((p) => ({ id: p.id, name: p.name })),
-      )
-      if (!result.ok) {
-        setImportMsg(result.error)
-        return
-      }
-      setPendingImport(result)
-    }
-    reader.readAsText(file)
-  }
-
-  const confirmPendingImport = () => {
-    if (!pendingImport) return
-    commit({ ...board, order: pendingImport.order })
-    setImportMsg(
-      pendingImport.unknown.length
-        ? `Imported ${pendingImport.matched} players. Unmatched: ${pendingImport.unknown.slice(0, 8).join(', ')}${pendingImport.unknown.length > 8 ? '…' : ''}`
-        : `Imported ${pendingImport.matched} players.`,
-    )
-    setPendingImport(null)
-  }
-
-  const goToPage = (next: number) => {
-    setPage(Math.min(Math.max(1, next), totalPages))
-    listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
+    source, setSource, sites, available, toggleSite, weights, isLoading, error, activeId, search, setSearch, posFilter,
+    setPosFilter, teamFilter, setTeamFilter, selectedId, setSelectedId, setMovePlayerId, importMsg, espnMsg,
+    espnHelper, espnHelpOpen, setEspnHelpOpen, pendingImport, setPendingImport, resetOpen, setResetOpen, moreOpen,
+    setMoreOpen, setStatsFrom, setPageSize, resetMenuRef, moreMenuRef, fileRef, listRef, isBelowLg, board, dirty,
+    savedRankById, saveRankings, restoreSaved, resetToBlend, teams, visible, resolvedPageSize, totalPages, safePage,
+    from, to, onMoveNeedIds, closeMoveTo, playersById, pagedFull, rankById, selectPlayer, startMoveTo,
+    resolvedStatsFrom, actualSeasonShort, projectionSeasonShort, statsTitle, playerStats, selectedPlayer, selectedRank,
+    movePlayer, moveRank, activePlayer, activeRank, sensors, onDragStart, onDragOver, onDragEnd, onDragCancel,
+    moveSelected, confirmMoveTo, exportCsv, applyOnEspn, importCsv, confirmPendingImport, goToPage, undo, redo,
+  } = usePreDraftRankings()
 
   if (isLoading) return <LoadingSpinner />
   if (error) return <ErrorMessage message={getErrorMessage(error, 'Failed to load ADP')} />
-
-  const undo = () => {
-    const prev = undoRef.current.pop()
-    if (!prev) return
-    redoRef.current.push(board)
-    setWorking(prev)
-  }
-  const redo = () => {
-    const next = redoRef.current.pop()
-    if (!next) return
-    undoRef.current.push(board)
-    setWorking(next)
-  }
-
 
   return (
     <div className={`max-w-screen-2xl mx-auto px-4 sm:px-6 ${dirty ? 'pb-24 lg:pb-0' : ''}`}>
@@ -741,6 +74,7 @@ export default function PreDraftRankingsPage() {
       <Card look="raised" className="p-3 sm:p-4 mb-4 space-y-3">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
           <TextInput
+aria-label="Search player"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search player…"
@@ -748,6 +82,7 @@ export default function PreDraftRankingsPage() {
           />
           <div className="flex flex-wrap items-center gap-2">
             <Select
+              aria-label="NBA team"
               value={teamFilter}
               onChange={(e) => setTeamFilter(e.target.value)}
               className="py-2 text-base sm:py-1.5 sm:text-sm"
@@ -842,11 +177,12 @@ export default function PreDraftRankingsPage() {
                 aria-expanded={resetOpen}
                 aria-haspopup="menu"
               >
-                Reset ▾
+                Reset <span aria-hidden="true">▾</span>
               </Button>
               {resetOpen && (
                 <div
                   role="menu"
+                  onKeyDown={MENU_KEYS}
                   className="absolute left-0 mt-1 z-20 min-w-[13rem] rounded-md border border-line bg-surface shadow-lg py-1"
                 >
                   <MenuItem role="menuitem" disabled={!dirty} onClick={restoreSaved} className="py-2.5 text-ink-3 sm:py-2 sm:text-xs">
@@ -893,6 +229,7 @@ export default function PreDraftRankingsPage() {
             {moreOpen && (
               <div
                 role="menu"
+                  onKeyDown={MENU_KEYS}
                 className="absolute right-0 mt-1 z-20 min-w-[13rem] rounded-md border border-line bg-surface shadow-lg py-1"
               >
                 <MenuItem
@@ -961,6 +298,7 @@ export default function PreDraftRankingsPage() {
           </div>
           <input
             ref={fileRef}
+            aria-label="Import CSV"
             type="file"
             accept=".csv,text/csv"
             className="hidden"

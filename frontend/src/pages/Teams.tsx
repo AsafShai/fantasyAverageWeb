@@ -38,13 +38,13 @@ const Teams = () => {
           >
             <div className="flex items-center justify-between">
               <div>
-                <Heading as="h3" size="card" className="font-semibold mb-1">
+                <Heading size="card" className="font-semibold mb-1">
                   {team.team_name}
                   <MyTeamMark teamId={team.team_id} />
                 </Heading>
                 <p className="text-sm text-muted">Team #{team.team_id}</p>
               </div>
-              <svg
+              <svg aria-hidden="true"
                 className="w-6 h-6 text-faint"
                 fill="none"
                 stroke="currentColor"
