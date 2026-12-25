@@ -1,5 +1,6 @@
 import type { ComponentPropsWithRef, ReactNode, TableHTMLAttributes } from 'react'
 import { cx } from './cx'
+import { useScrollStop } from './useScrollStop'
 
 /** What the scrolling box around a table can take, `data-*` included. */
 export type TableBoxProps = ComponentPropsWithRef<'div'> & { [data: `data-${string}`]: string | undefined }
@@ -34,8 +35,11 @@ interface TableProps extends TableHTMLAttributes<HTMLTableElement> {
 export function Table({
   size = 'md', head = 'caps', tall = false, pinned = false, lines = false, caption, boxClassName, box, className, children, ...rest
 }: TableProps) {
+  const name = rest['aria-label'] ?? (typeof caption === 'string' ? caption : undefined)
+  const { ref, stop } = useScrollStop(name, box !== false)
   const table = (
     <table
+      ref={ref}
       className={cx(
         'ui-table',
         size !== 'own' && `ui-table-${size}`,
@@ -52,7 +56,7 @@ export function Table({
   )
   if (box === false) return table
   return (
-    <div {...box} className={cx('ui-table-box', tall && 'ui-table-tall', boxClassName)}>
+    <div {...stop} {...box} className={cx('ui-table-box', tall && 'ui-table-tall', boxClassName)}>
       {table}
     </div>
   )

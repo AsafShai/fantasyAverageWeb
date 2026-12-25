@@ -2,6 +2,7 @@ import { Fragment, useRef, type ReactNode, type CSSProperties, type TableHTMLAtt
 import { cx } from './cx'
 import type { TableBoxProps } from './Table'
 import { spokenSign } from './spokenSign'
+import { useScrollStop } from './useScrollStop'
 import { useSortSpoken } from './useSortSpoken'
 
 export type SortDir = 'asc' | 'desc'
@@ -68,9 +69,10 @@ interface PhoneTableProps extends TableHTMLAttributes<HTMLTableElement> {
  * inside, with `mr-pin` for the pinned column and `mr-l` / `mr-c` to align.
  */
 export function PhoneTable({ caption, boxClassName, box, className, children, ...rest }: PhoneTableProps) {
+  const { ref, stop } = useScrollStop(rest['aria-label'] ?? (typeof caption === 'string' ? caption : undefined), true)
   return (
-    <div {...box} className={cx('mr-tw', boxClassName)}>
-      <table className={cx('mr-t', className)} {...rest}>
+    <div {...stop} {...box} className={cx('mr-tw', boxClassName)}>
+      <table ref={ref} className={cx('mr-t', className)} {...rest}>
         {caption && <caption className="sr-only">{caption}</caption>}
         {children}
       </table>
