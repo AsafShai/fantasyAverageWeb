@@ -17,7 +17,7 @@ runs:
       id: cache
       with:
         path: ~/.cache/ms-playwright
-        key: playwright-chromium-${{ runner.os }}-${{ steps.version.outputs.version }}
+        key: playwright-chromium-${{ env.ImageOS }}-${{ steps.version.outputs.version }}
     # GitHub's Ubuntu image already has the system libraries Chromium needs.
     - if: steps.cache.outputs.cache-hit != 'true'
       run: npx playwright install chromium

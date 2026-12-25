@@ -107,8 +107,7 @@ jobs:
   e2e-frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    # Pinned: ubuntu-latest is now 26.04, which this Playwright can't install on.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
