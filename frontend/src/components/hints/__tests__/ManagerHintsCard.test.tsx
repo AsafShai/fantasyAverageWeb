@@ -50,6 +50,17 @@ describe('ManagerHintsCard', () => {
     }
   })
 
+  it('is marked when its ranks follow the weights in Settings', () => {
+    localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0 }))
+    render(
+      <MemoryRouter>
+        <ManagerHintsCard teamId={1} teamName="Alpha" />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('button', { name: 'Uses your category weights' })).toBeInTheDocument()
+    localStorage.clear()
+  })
+
   it('renders hints for a team', () => {
     render(
       <MemoryRouter>

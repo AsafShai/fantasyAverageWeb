@@ -15,6 +15,7 @@ import type { RankingCategory } from '../../utils/playerRankings'
 import { PROJECTION_SORTS, PROJECTION_STATUS, PROJECTION_Z_CATEGORIES, displayedProjectionStats, projectionCategoryZ, projectionLineZ, projectionScoreExplanation, sortProjectionRows, toggleTeam, type ProjectionSortKey } from '../../utils/projectionDisplay'
 import { BottomSheet, ActiveFilterChips, PhoneButton, PhoneCard, Chip, ChipRow, FilterGroup, FilterSearchRow, FiltersSheet, MinutesStepper, Segmented, StatusPill, useSheetHistory, type ActiveFilter } from '../../ui'
 import { SlateCalendarPicker } from '../../components/projections/SlateCalendarPicker'
+import { WeightedMark } from '../../components/WeightedMark'
 
 export interface MobileProjectionsProps {
   isLoading: boolean
@@ -82,7 +83,10 @@ export default function MobileProjections(p: MobileProjectionsProps) {
   return (
     <div className="mr-root mr-page">
       <div>
-        <h1 className="mr-h1">Projections</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="mr-h1">Projections</h1>
+          <WeightedMark />
+        </div>
         <p className="mr-meta">
           {p.slateDate
             ? `Slate of ${p.slateDate} — predictions use current player state (what-if view).`

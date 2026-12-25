@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { SlidersIcon } from '../SlidersIcon'
 import { WeightSliders } from './WeightSliders'
 import { WeightRows } from '../../mobile/WeightRows'
 import { useMobileRedesign } from '../../mobile/flag'
@@ -67,12 +68,7 @@ function CategoryWeightsPanel({ id, categories, weights, onChange, pill, marked,
           className={`flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[inherit] py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${pad}`}
         >
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${marked ? 'bg-chip-amber text-warning-strong' : phone ? 'bg-mr-sunken text-mr-text-2' : 'bg-sunken-2 text-ink-4'}`} aria-hidden="true">
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-              <path d="M3 5.75A.75.75 0 0 1 3.75 5h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 5.75ZM3 10a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 10Zm0 4.25a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H3.75a.75.75 0 0 1-.75-.75Z" />
-              <circle cx="7" cy="5.75" r="1.6" />
-              <circle cx="13" cy="10" r="1.6" />
-              <circle cx="9" cy="14.25" r="1.6" />
-            </svg>
+            <SlidersIcon />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">

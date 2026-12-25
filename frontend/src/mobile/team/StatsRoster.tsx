@@ -9,6 +9,7 @@ import DateRangePicker, { CoverageNotice } from '../../components/DateRangePicke
 import { Th, NameCell, StatusCell } from './rosterCells'
 import { slotOf } from './slotOf'
 import { injuryBadgeFor } from '../../utils/injuryBadges'
+import { WeightedMark } from '../../components/WeightedMark'
 
 // ── Stats ──────────────────────────────────────────────────────────────────
 
@@ -55,6 +56,7 @@ export function StatsRoster(p: MobileTeamDetailProps) {
           value={p.showAverages ? 'avg' : 'tot'}
           onChange={(v) => p.onShowAverages(v === 'avg')}
         />
+        <WeightedMark />
         {p.showSortReset && (
           <PhoneButton size="sm" onClick={p.onResetSort}>
             Reset sort

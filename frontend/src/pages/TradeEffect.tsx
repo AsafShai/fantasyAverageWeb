@@ -4,6 +4,7 @@ import type { CustomDateRange, TimePeriod } from '../types/api'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import { TradeImpact, type TradeEffectPreset } from '../components/rosterLab/TradeImpact'
 import { Heading } from '../ui'
+import { WeightedMark } from '../components/WeightedMark'
 
 /** What a trade does to my roster. Opens empty, or with a trade handed over from the Trade Analyzer. */
 export default function TradeEffect() {
@@ -24,9 +25,12 @@ export default function TradeEffect() {
   return (
     <div className="max-w-none mx-auto px-2 sm:px-4 py-3">
       <div className="text-center mb-3">
-        <Heading as="h1" size="page" brand className="mb-1">
-          ⚖️ Trade Roster Effect
-        </Heading>
+        <div className="mb-1 flex items-center justify-center gap-2.5">
+          <Heading as="h1" size="page" brand>
+            ⚖️ Trade Roster Effect
+          </Heading>
+          <WeightedMark />
+        </div>
         <p className="text-sm text-ink-4 max-w-2xl mx-auto">
           Mark your roster, put players into the trade, and see what it does to your roster in every category
         </p>

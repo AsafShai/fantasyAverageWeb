@@ -26,6 +26,7 @@ import MobileBoxScores from '../mobile/nba/MobileBoxScores'
 import { buildInjuryBadgeMap, injuryBadgeFor } from '../utils/injuryBadges'
 import { easternToday, nbaSlateToday } from '../utils/slateWindow'
 import { Heading, Button } from '../ui'
+import { WeightedMark } from '../components/WeightedMark'
 
 function shiftDate(iso: string, days: number): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -340,9 +341,12 @@ export default function BoxScores() {
     <div className="mx-auto max-w-screen-2xl px-4 pb-12 sm:px-6 lg:px-8">
       <div className="mb-5 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <Heading as="h1" size="hero" brand>
-            Box Scores
-          </Heading>
+          <div className="flex items-center gap-3">
+            <Heading as="h1" size="hero" brand>
+              Box Scores
+            </Heading>
+            {!noSpoilers && <WeightedMark />}
+          </div>
           <p className="mt-1 text-sm text-muted">
             {noSpoilers ? 'Names only. Scores and stats stay hidden.' : 'Every NBA game on the slate, with the full box.'}
           </p>

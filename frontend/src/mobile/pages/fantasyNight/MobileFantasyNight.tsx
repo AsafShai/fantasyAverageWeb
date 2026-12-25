@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import SlateDatePicker from '../../../components/boxScores/SlateDatePicker'
 import { teamFilterLabel, toggleHiddenTeam, type NightTeamRef } from '../../../components/fantasyNight/fantasyNight'
 import { BottomSheet, useSheetHistory, Checkbox } from '../../../ui'
+import { WeightedMark } from '../../../components/WeightedMark'
 import '../../nba/nba.css'
 
 interface MobileFantasyNightProps {
@@ -91,7 +92,10 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
     <div className="mr-root mr-page" data-testid="mobile-fantasy-night">
       <div className="mr-nba-head">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="mr-page-title mr-gradient-text">Fantasy Night</h1>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="mr-page-title mr-gradient-text">Fantasy Night</h1>
+            <WeightedMark />
+          </div>
           {share}
         </div>
         <p className="mr-nba-lede">

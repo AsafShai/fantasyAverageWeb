@@ -59,8 +59,7 @@ const RESULT_MESSAGES: Partial<Record<ShareImageResult, string>> = {
   copied: 'Copied. Paste it into WhatsApp.',
 }
 
-const PRIMARY_ACTION = 'bg-accent text-white hover:bg-accent-hover'
-const SECONDARY_ACTION = 'bg-sunken-2 hover:bg-track-2'
+const SECONDARY_ACTION = 'bg-sunken-2 text-inherit hover:bg-track-2'
 
 const isDarkTheme = () => document.documentElement.classList.contains('dark')
 
@@ -201,7 +200,6 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, weig
   const showCopyText = !!shareText && typeof navigator.clipboard?.writeText === 'function'
   const showShare = typeof navigator.canShare === 'function' && (file ? canShareFile(file) : true)
   const showCopy = canCopyImage()
-  const actionClass = 'w-full min-h-11 sm:min-h-0 px-3 py-2 rounded-md text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
 
   return (
     <div ref={containerRef} className="relative inline-block">
@@ -313,24 +311,24 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, weig
             )}
             <div className="flex gap-2">
               {showCopy && (
-                <button type="button" disabled={!ready} onClick={() => runAction(copy, "Copy isn't available here. Use Download instead")} className={`${actionClass} ${showShare ? SECONDARY_ACTION : PRIMARY_ACTION}`}>
+                <Button variant={showShare ? 'ghost' : 'primary'} size="touch" disabled={!ready} onClick={() => runAction(copy, "Copy isn't available here. Use Download instead")} className={`w-full sm:min-h-0 py-2 ${showShare ? SECONDARY_ACTION : ''}`}>
                   Copy image
-                </button>
+                </Button>
               )}
-              <button type="button" disabled={!ready} onClick={() => runAction(download, "Couldn't save the image")} className={`${actionClass} ${showShare || showCopy ? SECONDARY_ACTION : PRIMARY_ACTION}`}>
+              <Button variant={showShare || showCopy ? 'ghost' : 'primary'} size="touch" disabled={!ready} onClick={() => runAction(download, "Couldn't save the image")} className={`w-full sm:min-h-0 py-2 ${showShare || showCopy ? SECONDARY_ACTION : ''}`}>
                 Download PNG
-              </button>
+              </Button>
             </div>
           </div>
 
           {showCopyText && (
-            <Button variant="ghost" size="touch" onClick={copyText} className="bg-sunken-2 text-inherit hover:bg-track-2 w-full sm:min-h-0 py-2 mt-2">
+            <Button variant="ghost" size="touch" onClick={copyText} className={`w-full sm:min-h-0 py-2 mt-2 ${SECONDARY_ACTION}`}>
               Copy message
             </Button>
           )}
 
           {copyLinkUrl && (
-            <Button variant="ghost" size="touch" onClick={copyLink} className="bg-sunken-2 text-inherit hover:bg-track-2 w-full sm:min-h-0 py-2 mt-2">
+            <Button variant="ghost" size="touch" onClick={copyLink} className={`w-full sm:min-h-0 py-2 mt-2 ${SECONDARY_ACTION}`}>
               Copy link
             </Button>
           )}

@@ -695,12 +695,18 @@ test('the page follows the weights from Settings, and the poster stays even unti
   await expect(teamCards(page)).toHaveCount(2)
   const topAvg = page.getByTestId('night-team-avg').first()
   const evenAvg = (await topAvg.textContent())!
-  // The sliders are on Settings.
+  // The sliders are on Settings; with every category at 1 there is nothing to say here.
+  const mark = page.getByRole('button', { name: 'Uses your category weights' })
+  await expect(mark).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Category weights/ })).toHaveCount(0)
 
   await page.evaluate(() => localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0 })))
   await page.reload()
   await expect(topAvg).not.toHaveText(evenAvg)
+  await mark.click()
+  await expect(page.getByRole('tooltip')).toContainText('PTS punt')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
   const myAvg = (await topAvg.textContent())!
   // Each player's PTS cell keeps its Z, greyed out.
   await openAll(page)
@@ -718,6 +724,8 @@ test('the page follows the weights from Settings, and the poster stays even unti
   await expect(posterAvg).toHaveText(evenAvg)
   await mine.check()
   await expect(posterAvg).toHaveText(myAvg)
+  // White on blue: the phone shell gives plain buttons the page's text colour.
+  await expect(dialog.getByRole('button', { name: 'Copy image' })).toHaveCSS('color', 'rgb(255, 255, 255)')
   await dialog.getByRole('button', { name: 'Close' }).click()
   await share.click()
   await expect(mine).not.toBeChecked()

@@ -14,6 +14,7 @@ import {
 } from '../../utils/faReport'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
+import { WeightedMark } from '../WeightedMark'
 import './faReport.css'
 
 const MODES = [
@@ -65,7 +66,10 @@ export default function FaReportView(props: Props) {
     <div className="far-report">
       <header className="far-hero">
         <div>
-          <h1>Undrafted Report</h1>
+          <div className="flex items-center gap-2.5">
+            <h1>Undrafted Report</h1>
+            <WeightedMark />
+          </div>
           <p>Find the season’s best undrafted players and see who’s still available.</p>
         </div>
         <div className="far-mode">

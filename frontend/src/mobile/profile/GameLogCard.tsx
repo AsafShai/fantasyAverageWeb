@@ -26,6 +26,7 @@ import {
   type GameLogSortKey,
 } from '../../utils/playerGameLog'
 import { PhoneCard, DataTable, type Column, type SortState } from '../../ui'
+import { WeightedMark } from '../../components/WeightedMark'
 
 type Row = { kind: 'avg' } | { kind: 'game'; game: PlayerGameLogGame }
 
@@ -170,7 +171,7 @@ export default function GameLogCard({ playerId, playerName }: { playerId: string
   }, [shown, playerId, name, zs, avgZ, zSource])
 
   return (
-    <PhoneCard title="Game log" aria-label="Game log" fold={{ open, onToggle: toggle }}>
+    <PhoneCard title="Game log" mark={<WeightedMark />} aria-label="Game log" fold={{ open, onToggle: toggle }}>
       {data && (
         <span className="mr-meta">
           {data.current_season} · {shown.length} {shown.length === 1 ? 'game' : 'games'}

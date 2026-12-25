@@ -12,6 +12,7 @@ import type { SlotBalancePresentation, SlotUsageGuidancePlan } from '../../utils
 import { SLOT_BALANCE_PANEL_CLASS, slotBalanceBadgeClass } from '../slotBalanceStyles'
 import './hints.css'
 import { Button } from '../../ui'
+import { WeightedMark } from '../WeightedMark'
 
 function slotHintPayload(hint: TeamHint): {
   plan: SlotUsageGuidancePlan
@@ -141,12 +142,18 @@ export default function ManagerHintsCard({
   const head = (
     <div className={`mgr-hints-head ${layout === 'desktop' && !embedded ? 'mgr-hints-head--desktop' : ''}`}>
       {embedded ? (
-        <p className="mgr-hints-sub">
-          for {displayName} · roster, ranks & tonight&apos;s slate
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="mgr-hints-sub">
+            for {displayName} · roster, ranks & tonight&apos;s slate
+          </p>
+          <WeightedMark />
+        </div>
       ) : (
         <>
-          <h2 className="mgr-hints-title">Manager hints</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="mgr-hints-title">Manager hints</h2>
+            <WeightedMark />
+          </div>
           <p className="mgr-hints-sub">
             for {displayName} · roster, ranks & tonight&apos;s slate
           </p>
