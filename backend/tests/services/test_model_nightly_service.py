@@ -1160,12 +1160,18 @@ def _fs_team(tid, night=GAME_DATE):
 
 
 class SweepDB(FakeDB):
-    def __init__(self, stored_players, stored_teams, processed=(GAME_DATE,), stale=()):
+    """``stale``: (night, player id) pairs that disagree before the sweep, or
+    None when the check cannot be read. ``scored``: the nights with surprise
+    rows (default: every processed one); as in the database, a committed
+    correction makes its players stale there, and only there."""
+
+    def __init__(self, stored_players, stored_teams, processed=(GAME_DATE,), stale=(), scored=None):
         super().__init__()
         self.stored = (pl.DataFrame(stored_players), pl.DataFrame(stored_teams))
         # The history read covers the stored night: full rows, as the DB has them.
         self.player_recs, self.team_recs = self.stored
-        self.processed, self.stale = set(processed), list(stale)
+        self.processed, self.stale = set(processed), stale
+        self.scored = self.processed if scored is None else set(scored)
         self.committed, self.apply_ok = [], True
         self.stale_since = []
         self.vectors_as_of = self.latest_fs_date = GAME_DATE
@@ -1182,7 +1188,14 @@ class SweepDB(FakeDB):
 
     async def get_nights_with_stale_surprises(self, since, min_minutes):
         self.stale_since.append(since)
-        return self.stale
+        if self.stale is None:
+            return None
+        day, pid = _FS_PLAYER_COLS.index("GAME_DATE"), _FS_PLAYER_COLS.index("PLAYER_ID")
+        corrected = {(r[day], r[pid]) for c in self.committed if self.apply_ok for r in c[0]}
+        return sorted({p for p in corrected | set(self.stale) if p[0] in self.scored and p[0] >= since})
+
+    async def get_surprise_dates(self):
+        return sorted(self.scored, reverse=True)
 
 
 def _espn(players, teams, complete=True, night=GAME_DATE):
@@ -1196,8 +1209,8 @@ def sweep(service, monkeypatch):
                         staticmethod(lambda *a: (([("p",)], [("ta",)], [("to",)]), [])))
     from app.services.surprise_service import SurpriseService
 
-    async def rescore(self, d, require_roster=False):
-        calls["rescore"].append((d, require_roster))
+    async def rescore(self, d, require_roster=False, players=None):
+        calls["rescore"].append((d, require_roster, players))
         return "processed"
     monkeypatch.setattr(SurpriseService, "compute_and_store", rescore)
     monkeypatch.setattr(mns.settings, "surprise_nightly_enabled", True)
@@ -1216,7 +1229,7 @@ async def test_sweep_commits_a_correction_and_rescores_its_night(sweep, monkeypa
     assert [r[0] for r in prow] == [1] and prow[0][_FS_PLAYER_COLS.index("REB")] == 5.0 and trow == []
     assert actuals[0][:2] == ("0021409900", 1) and actuals[0][2 + mns._EVAL_STATS.index("REB")] == 5.0
     assert vectors == ([("p",)], [("ta",)], [("to",)]) and dropped == []
-    assert calls["rescore"] == [(GAME_DATE, True)] and calls["cleared"] and calls["invalidated"]
+    assert calls["rescore"] == [(GAME_DATE, True, [1])] and calls["cleared"] and calls["invalidated"]
     assert "1 changed" in result and "vectors: refreshed" in result
 
 
@@ -1226,10 +1239,10 @@ async def test_sweep_commits_each_night_in_its_own_transaction(sweep, monkeypatc
     service, calls = sweep
     nights = [GAME_DATE - timedelta(days=1), GAME_DATE]
     service._db = SweepDB([_fs_player(1, reb=6)], [_fs_team(10)], processed=nights)
-    monkeypatch.setattr(mns.nightly, "fetch_night", lambda d: _espn([_fs_player(1, reb=5)], [_fs_team(10)], night=d))
+    monkeypatch.setattr(mns.nightly, "fetch_night", lambda d: _espn([_fs_player(1, reb=5, night=d)], [_fs_team(10)], night=d))
     await service.sweep_corrections(GAME_DATE)
     assert len(service._db.committed) == 2
-    assert sorted(d for d, _ in calls["rescore"]) == nights
+    assert [d for d, *_ in calls["rescore"]] == nights
 
 
 @pytest.mark.asyncio
@@ -1248,7 +1261,7 @@ async def test_a_logging_failure_after_the_commit_skips_nothing(sweep, monkeypat
     monkeypatch.setattr(mns.logger, "info", flaky)
     result = await service.sweep_corrections(GAME_DATE)
     assert result != "failed" and "vectors: refreshed" in result
-    assert calls["invalidated"] and calls["cleared"] and calls["rescore"] == [(GAME_DATE, True)]
+    assert calls["invalidated"] and calls["cleared"] and calls["rescore"] == [(GAME_DATE, True, [1])]
 
 
 @pytest.mark.asyncio
@@ -1283,12 +1296,83 @@ async def test_sweep_rescores_a_night_whose_boom_or_bust_still_disagrees(sweep, 
     service, calls = sweep
     rows, teams = [_fs_player(1)], [_fs_team(10)]
     earlier = GAME_DATE - timedelta(days=2)
-    service._db = SweepDB(rows, teams, stale=[earlier])
+    service._db = SweepDB(rows, teams, stale=[(earlier, 1)])
     _allow_fetch(monkeypatch, _espn(rows, teams))
     result = await service.sweep_corrections(GAME_DATE)
     assert service._db.committed == []
-    assert calls["rescore"] == [(earlier, True)] and "boom or bust" in result
+    assert calls["rescore"] == [(earlier, True, [1])] and "boom or bust" in result
     assert service._db.stale_since == [GAME_DATE - timedelta(days=mns.CATCHUP_DAYS - 1)]
+
+
+def _correct_player_per_night(monkeypatch, corrections):
+    """ESPN has player ``corrections[night]`` one rebound lower on that night
+    (None: only the team row moved); returns the nights."""
+    def fetch(d):
+        players = [_fs_player(p, reb=4 if corrections[d] == p else 5, night=d) for p in (1, 2, 3)]
+        team = _fs_team(10, night=d)
+        if corrections[d] is None:
+            team["TOV"] += 1
+        return _espn(players, [team], night=d)
+    monkeypatch.setattr(mns.nightly, "fetch_night", fetch)
+    return sorted(corrections)
+
+
+@pytest.mark.asyncio
+async def test_sweep_rescore_carries_players_corrected_on_earlier_nights(sweep, monkeypatch):
+    """Night D is in the history night D+1 is scored on, so D's players are
+    refreshed there too; never the other way round."""
+    service, calls = sweep
+    nights = _correct_player_per_night(monkeypatch, {GAME_DATE - timedelta(days=1): 1, GAME_DATE: 2})
+    service._db = SweepDB([_fs_player(p) for p in (1, 2, 3)], [_fs_team(10)], processed=nights,
+                          stale=[(nights[0], 3)])
+    await service.sweep_corrections(GAME_DATE)
+    assert calls["rescore"] == [(nights[0], True, [1, 3]), (nights[1], True, [1, 2, 3])]
+
+
+@pytest.mark.asyncio
+async def test_sweep_rescores_whole_committed_nights_when_the_check_fails(sweep, monkeypatch):
+    service, calls = sweep
+    nights = _correct_player_per_night(monkeypatch, {GAME_DATE - timedelta(days=1): 1, GAME_DATE: 2})
+    service._db = SweepDB([_fs_player(p) for p in (1, 2, 3)], [_fs_team(10)], processed=nights, stale=None)
+    await service.sweep_corrections(GAME_DATE)
+    assert calls["rescore"] == [(nights[0], True, None), (nights[1], True, None)]
+
+
+@pytest.mark.asyncio
+async def test_sweep_scores_a_committed_night_without_rows_whole(sweep, monkeypatch):
+    """A few rows on an unscored night would make it look scored for good."""
+    service, calls = sweep
+    nights = _correct_player_per_night(monkeypatch, {GAME_DATE - timedelta(days=1): 1, GAME_DATE: 2})
+    service._db = SweepDB([_fs_player(p) for p in (1, 2, 3)], [_fs_team(10)], processed=nights, scored=nights[1:])
+    await service.sweep_corrections(GAME_DATE)
+    assert calls["rescore"] == [(nights[0], True, None), (nights[1], True, [1, 2])]
+
+
+@pytest.mark.asyncio
+async def test_sweep_rescores_nobody_for_a_team_row(sweep, monkeypatch):
+    service, calls = sweep
+    _correct_player_per_night(monkeypatch, {GAME_DATE: None})
+    service._db = SweepDB([_fs_player(p) for p in (1, 2, 3)], [_fs_team(10)])
+    result = await service.sweep_corrections(GAME_DATE)
+    assert len(service._db.committed) == 1 and "1 team row(s)" in result
+    assert calls["rescore"] == []
+
+
+@pytest.mark.asyncio
+async def test_sweep_one_failed_rescore_does_not_stop_the_next_night(sweep, monkeypatch):
+    from app.services.surprise_service import SurpriseService
+    service, _ = sweep
+    nights = _correct_player_per_night(monkeypatch, {GAME_DATE - timedelta(days=1): 1, GAME_DATE: 2})
+    service._db = SweepDB([_fs_player(p) for p in (1, 2, 3)], [_fs_team(10)], processed=nights)
+
+    async def rescore(self, d, require_roster=False, players=None):
+        if d == nights[0]:
+            raise RuntimeError("scoring")
+        return "processed"
+    monkeypatch.setattr(SurpriseService, "compute_and_store", rescore)
+    result = await service.sweep_corrections(GAME_DATE)
+    assert f"{nights[0]} boom or bust: failed (RuntimeError)" in result
+    assert f"{nights[1]} boom or bust: processed" in result
 
 
 @pytest.mark.asyncio
@@ -1360,7 +1444,7 @@ async def test_a_failing_night_costs_that_night_only(sweep, monkeypatch):
     monkeypatch.setattr(mns.nightly, "fetch_night", fetch)
     result = await service.sweep_corrections(GAME_DATE)
     assert f"{older}: failed (RuntimeError)" in result and "vectors: refreshed" in result
-    assert len(service._db.committed) == 1 and calls["rescore"] == [(GAME_DATE, True)]
+    assert len(service._db.committed) == 1 and calls["rescore"] == [(GAME_DATE, True, [1])]
 
 
 @pytest.mark.asyncio
@@ -1408,7 +1492,7 @@ async def test_a_cache_failure_after_the_commit_still_counts_the_night(sweep, mo
     _allow_fetch(monkeypatch, _espn([_fs_player(1, reb=5)], [_fs_team(10)]))
     result = await service.sweep_corrections(GAME_DATE)
     assert "failed" not in result and "vectors: refreshed" in result
-    assert calls["rescore"] == [(GAME_DATE, True)] and calls["cleared"] == [1]
+    assert calls["rescore"] == [(GAME_DATE, True, [1])] and calls["cleared"] == [1]
 
 
 @pytest.mark.asyncio

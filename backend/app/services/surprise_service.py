@@ -275,7 +275,9 @@ class SurpriseService:
             self._calibration = surprise.load_calibration()
         return self._calibration
 
-    async def compute_and_store(self, game_date: date, require_roster: bool = False) -> str:
+    async def compute_and_store(
+        self, game_date: date, require_roster: bool = False, players: list[int] | None = None
+    ) -> str:
         """Score an ingested night and upsert model_surprise_results.
 
         Logs one line per stage (inputs read, scored, rosters, written, done)
@@ -285,17 +287,26 @@ class SurpriseService:
 
         ``require_roster`` (the rescore) stores nothing when ESPN's rosters are
         unavailable, so a night that already has rows keeps its fantasy owners
-        rather than being rewritten without them."""
+        rather than being rewritten without them.
+
+        ``players`` (the correction sweep) scores only those players and leaves
+        every other stored row of the night alone. A score depends on the
+        player's own games and the fixed calibration, never on the rest of the
+        night, so it is the one the whole night would give him. One of them
+        with no line to score any more loses his stored row."""
         db = self._db
         started = time.monotonic()
         log_memory(f"surprises {game_date}: start", logger)
         logger.info(f"Surprises {game_date}: start (thresholds good {settings.surprise_good_threshold}, "
                     f"bad {settings.surprise_bad_threshold}, min minutes {settings.surprise_min_minutes})")
         history, night_info, evals = await asyncio.gather(
-            db.get_fs_player_rows_through(game_date),
+            db.get_fs_player_rows_through(game_date, players),
             db.get_fs_night_rows(game_date),
             db.get_model_eval_for_date(game_date),
         )
+        if history is None:
+            logger.error(f"Surprises {game_date}: the box scores could not be read; the stored rows are kept")
+            return "read_failed"
         night_rows = (
             history.filter(history["GAME_DATE"].cast(pl.Date) == game_date) if not history.is_empty() else history
         )
@@ -306,6 +317,12 @@ class SurpriseService:
             f"{len(night_rows)} played rows of {night_rows['PLAYER_ID'].n_unique() if len(night_rows) else 0} players, "
             f"{len(history)} history rows, {len(evals)} model estimates ({n_eligible} eligible)"
         )
+        if players is not None and night_rows.is_empty():
+            # Read fine, and none of them played (a line corrected to 0 minutes).
+            return await self._store(game_date, [], players, started)
+        if players is not None and night_info.is_empty():
+            logger.error(f"Surprises {game_date}: the night's names could not be read; the stored rows are kept")
+            return "read_failed"
         if history.is_empty() or night_rows.is_empty():
             # The readers return an empty frame on a DB error too (and log it
             # there): an empty night right after the nightly wrote it is an error.
@@ -336,23 +353,25 @@ class SurpriseService:
             logger.error(f"Surprises {game_date}: fantasy rosters unavailable; the stored rows are kept, run it again")
             return "roster_unavailable"
         rows = [_to_tuple(r, game_date, roster) for r in night.iter_rows(named=True)]
-        if not rows:
+        if not rows and players is None:
             # Nothing to store, so the night stays without rows: not a success.
             logger.error(f"Surprises {game_date}: no player passed the minutes floor; nothing stored")
             return "no_players"
         n_rostered = sum(1 for pid in night["PLAYER_ID"].to_list() if int(pid) in roster)
         logger.info(f"Surprises {game_date}: writing {len(rows)} rows ({n_rostered} on a fantasy roster)")
-        written = await db.insert_model_surprise_rows(rows, night=game_date)
+        return await self._store(game_date, rows, players, started, f", {n_good} booms, {n_bad} busts")
+
+    async def _store(
+        self, game_date: date, rows: list[tuple], players: list[int] | None, started: float, summary: str = ""
+    ) -> str:
+        written = await self._db.insert_model_surprise_rows(rows, night=game_date, players=players)
         clear_surprise_read_cache()
         elapsed = time.monotonic() - started
         if not written:
             logger.error(f"Surprises {game_date}: writing {len(rows)} rows failed after {elapsed:.1f}s; nothing stored")
             return "db_write_failed"
         log_memory(f"surprises {game_date}: done", logger)
-        logger.info(
-            f"Surprises {game_date}: done in {elapsed:.1f}s: {len(rows)} players stored, "
-            f"{n_good} booms, {n_bad} busts"
-        )
+        logger.info(f"Surprises {game_date}: done in {elapsed:.1f}s: {len(rows)} players stored{summary}")
         return "processed"
 
     async def backfill_missing(self, since: date | None = None) -> dict[date, str]:

@@ -491,7 +491,7 @@ class ModelNightlyService:
         db = self._db
         oldest = newest - timedelta(days=CATCHUP_DAYS - 1)
         notes: list[str] = []
-        committed: list[date] = []
+        committed: dict[date, list[int]] = {}       # night -> the players corrected
         vanished = 0
         sweep_shots: list[dict] = []
         shots_through: Optional[date] = None
@@ -528,7 +528,7 @@ class ModelNightlyService:
                 continue
             notes.append(note)
             if ok:
-                committed.append(d)
+                committed[d] = c.player_ids()
         if shots_through is not None:
             await self._store_shots(f"correction sweep through {shots_through}", sweep_shots, shots_through)
         if vanished:
@@ -653,19 +653,38 @@ class ModelNightlyService:
             pass
         return f"{summary}; vectors: {vec_note}", True
 
-    async def _rescore_stale_surprises(self, oldest: date, committed: list[date]) -> list[str]:
+    async def _rescore_stale_surprises(self, oldest: date, committed: dict[date, list[int]]) -> list[str]:
         """Rescore Boom or Bust where it no longer agrees with the box scores:
-        the nights corrected now, and any night whose rows still disagree
-        (a rescore that failed on an earlier morning, ESPN's rosters
-        unavailable then). Owners are kept: a rescore needs the rosters."""
+        the players corrected now, and any whose rows still disagree (a
+        rescore that failed on an earlier morning, ESPN's rosters unavailable
+        then). Owners are kept: a rescore needs the rosters.
+
+        Only those players are read and rewritten, plus the ones corrected on
+        an earlier night of this sweep: that game is in their history. The
+        whole night is scored when the check could not be read, or when the
+        night has no rows yet (a few rows would make it look scored)."""
         from app.services.surprise_service import SurpriseService
 
         stale = await self._db.get_nights_with_stale_surprises(oldest, settings.surprise_min_minutes)
-        todo = sorted(set(committed) | set(stale or []))
+        todo: dict[date, Optional[set[int]]] = {d: set(ids) for d, ids in committed.items()}
+        if stale is None:
+            todo = dict.fromkeys(committed)         # None: the whole night
+        else:
+            for d, player_id in stale:
+                todo.setdefault(d, set()).add(player_id)
+            if unseen := set(committed) - {d for d, _ in stale}:
+                # An error reads as no dates: whole nights, the safe side.
+                todo.update(dict.fromkeys(unseen - set(await self._db.get_surprise_dates())))
         notes = []
-        for d in todo:
+        earlier: set[int] = set()
+        for d in sorted(todo):
+            players = None if todo[d] is None else sorted(todo[d] | earlier)
+            earlier.update(todo[d] or (), committed.get(d, ()))
+            if players == []:
+                continue        # only team rows changed: no player's score reads them
             try:
-                status = await SurpriseService(db=self._db).compute_and_store(d, require_roster=True)
+                status = await SurpriseService(db=self._db).compute_and_store(
+                    d, require_roster=True, players=players)
             except Exception as e:
                 status = f"failed ({type(e).__name__})"
                 logger.error(f"Correction sweep {d}: Boom or Bust rescore failed: {e}", exc_info=True)
