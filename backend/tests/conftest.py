@@ -273,25 +273,34 @@ def reset_box_store_and_data_generations():
     from app.services import player_box_store
     from app.services.db_service import DBService
     from app.utils import data_generation
-    from app.services import ranking_service, with_without_service
+    from app.services import with_without_service
+    from app.services.roster_stints import service as stints_service
     with_without_service.clear_cache()
+    stints_service.clear_cache()
     player_box_store.clear()
     data_generation.reset()
     DBService._recent_dates.clear()
-    ranking_service.clear_range_reads()
+    DBService._season_snapshots.clear()
+    DBService._rankings_seasons.clear()
+    DBService._season_snapshot_loads.clear()
+    DBService._rankings_season_loads.clear()
     yield
     player_box_store.clear()
     data_generation.reset()
     DBService._recent_dates.clear()
-    ranking_service.clear_range_reads()
+    DBService._season_snapshots.clear()
+    DBService._rankings_seasons.clear()
+    DBService._season_snapshot_loads.clear()
+    DBService._rankings_season_loads.clear()
 
 @pytest.fixture(autouse=True)
 def no_read_prewarm(monkeypatch):
-    """The jobs' cache refill (read_prewarm) reads through the real services:
+    """The startup's and the jobs' cache refill (read_prewarm) reads through the real services:
     off in unit tests, which fake the job's own database. test_read_prewarm
     runs the real steps (imported before this patch)."""
     from app.services import read_prewarm
     read_prewarm.reset()
+    monkeypatch.setattr(read_prewarm, "_startup_steps", list)
     monkeypatch.setattr(read_prewarm, "_nightly_steps", list)
     monkeypatch.setattr(read_prewarm, "_standings_steps", list)
     yield

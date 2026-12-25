@@ -12,11 +12,14 @@ import { PROFILE_ID, mockProfileApis } from './support/profileMock'
 
 const phone = (page: Page, path: string) => (isMobile(page) ? `${path}?ff=mobile` : path)
 
+/** The app's first script: the source file on the dev server, a bundle in a build. */
+const APP_SCRIPT = /\/(src\/main\.tsx|assets\/index-[^/]*\.js)(\?|$)/
+
 /** Holds the app back until `release`, so the frame can be looked at. */
 async function holdApp(page: Page) {
   let release = () => {}
   const held = new Promise<void>(done => { release = done })
-  await page.route('**/src/main.tsx*', async route => { await held; await route.continue() })
+  await page.route(APP_SCRIPT, async route => { await held; await route.continue() })
   return release
 }
 
@@ -72,12 +75,12 @@ for (const path of PAGES) {
 test('a script that fails to load leaves a way to reload, and is reported', async ({ page }) => {
   const reports: string[] = []
   await page.route(`${API_BASE_URL}/client-errors`, route => { reports.push(route.request().postData() ?? ''); return route.fulfill({ status: 204 }) })
-  await page.route('**/src/main.tsx*', route => route.abort())
+  await page.route(APP_SCRIPT, route => route.abort())
   await page.goto('/players?q=someone')
   await expect(page.getByRole('alert')).toContainText('Something went wrong')
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
   await expect.poll(() => reports.length).toBe(1)
-  expect(JSON.parse(reports[0])).toMatchObject({ message: 'Script failed to load: /src/main.tsx', path: '/players' })
+  expect(JSON.parse(reports[0])).toMatchObject({ message: expect.stringMatching(/^Script failed to load: \/(src\/main\.tsx|assets\/index-.*\.js)$/), path: '/players' })
 })
 
 test('a page that crashes keeps the header, is reported once, and other pages still open', async ({ page }) => {
