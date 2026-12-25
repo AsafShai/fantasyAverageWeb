@@ -111,8 +111,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/frontend-deps
+        with:
+          save: ${{ matrix.shard == 1 }}
       # A cached browser is ready in seconds; the Playwright container took ~25s.
       - uses: ./.github/actions/playwright-browser
+        with:
+          save: ${{ matrix.shard == 1 }}
       - name: Run live UI tests (API mocked)
         run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
         working-directory: frontend
