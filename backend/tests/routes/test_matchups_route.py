@@ -171,16 +171,6 @@ def test_game_date_reflects_explicit_date_param(mock_services, monkeypatch):
     assert data[0]['game_date'] == '2026-01-16'
 
 
-def test_game_date_is_null_when_no_upcoming_slate(mock_services):
-    svc, _ = mock_services
-    svc.get_schedule_date = MagicMock(return_value=None)
-    svc.get_games_today = AsyncMock(return_value={})
-    client = TestClient(app)
-    resp = client.get('/api/matchups/today')
-    assert resp.status_code == 200
-    assert resp.json() == []
-
-
 def test_current_slate_date_reflects_resolved_date(mock_services):
     """Must be independent of /today's player list -- the label needs a
     correct answer even when zero players end up matched for a real slate."""

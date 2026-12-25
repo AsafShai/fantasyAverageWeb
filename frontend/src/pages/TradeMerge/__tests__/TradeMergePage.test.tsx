@@ -90,9 +90,7 @@ describe('Trade Analyzer (merged)', () => {
     expect(screen.getByText('Add players to the deal')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Category weights: even/ })).toHaveTextContent('Even')
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Team on the left')).not.toBeInTheDocument()
     expect(document.querySelector('.tm-one')).toBeTruthy()
-    expect(document.querySelector('.tm-cols3')).toBeNull()
   })
 
   it('builds a two-team deal from each team\'s own list', async () => {

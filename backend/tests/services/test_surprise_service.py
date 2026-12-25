@@ -264,6 +264,7 @@ def _async_return(value):
 @pytest.mark.asyncio
 async def test_backfill_scores_each_unscored_night_and_keeps_going(monkeypatch):
     """Oldest first, one status per night, a failing night does not stop the rest."""
+    monkeypatch.setattr(surprise_service, "release_memory", lambda *args: None)
     svc = SurpriseService()
     nights = [NIGHT, NIGHT + timedelta(days=1), NIGHT + timedelta(days=2)]
     monkeypatch.setattr(surprise_service.schedule_service, "get_season_start_date", _async_return(NIGHT))
@@ -293,6 +294,7 @@ async def test_backfill_with_nothing_missing_scores_nothing(monkeypatch):
 @pytest.mark.asyncio
 async def test_rescore_scores_every_stored_night_since_oldest_first(monkeypatch):
     """Only stored nights from ``since``, oldest first, owners required, a failure does not stop the rest."""
+    monkeypatch.setattr(surprise_service, "release_memory", lambda *args: None)
     svc = SurpriseService()
     nights = [NIGHT, NIGHT + timedelta(days=1), NIGHT + timedelta(days=2)]
     stored = [nights[2], nights[1], nights[0], NIGHT - timedelta(days=200)]     # the DB's order, last season too

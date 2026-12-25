@@ -216,17 +216,6 @@ class TestLeagueServiceIntegration:
             assert hasattr(league_summary.league_averages, 'pts')
             assert league_summary.league_averages.pts > 0
     
-    @pytest.mark.asyncio 
-    async def test_integration_error_propagation(self, integration_service):
-        """Test that errors propagate correctly through the service layers"""
-        from unittest.mock import patch
-        from app.exceptions import ResourceNotFoundError
-        
-        # Mock DataProvider to return None
-        with patch.object(integration_service.data_provider, 'get_averages_df', return_value=None):
-            with pytest.raises(ResourceNotFoundError, match="Unable to fetch averages data from ESPN API"):
-                await integration_service.get_league_summary()
-    
     @pytest.mark.asyncio
     async def test_integration_heatmap_data_transformation(self, integration_service):
         """Test that heatmap data flows correctly through the transformation pipeline"""

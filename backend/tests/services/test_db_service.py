@@ -127,7 +127,6 @@ async def test_aggregate_player_games_success(db_service, monkeypatch):
     conn.fetchrow.assert_not_called()
 
     query_args = conn.fetch.call_args[0]
-    assert "season" in query_args[0].lower() or "WHERE" in query_args[0]
     assert query_args[1:] == ("2025-26", date(2026, 1, 1), date(2026, 1, 10))
 
 

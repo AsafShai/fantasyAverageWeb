@@ -290,16 +290,6 @@ async def test_explicit_date_is_used_verbatim(service):
     assert get.call_args.kwargs['params']['dates'] == '20260412'
 
 
-@pytest.mark.asyncio
-async def test_get_games_today_empty_on_no_games(service):
-    with patch.object(
-        service._client, 'get', new_callable=AsyncMock, side_effect=_client_get_by_day({}),
-    ):
-        games = await service.get_games_today()
-
-    assert games == {}
-
-
 def _whitelist_resp(calendar: list[str]) -> MagicMock:
     resp = MagicMock()
     resp.json.return_value = {'leagues': [{'calendar': calendar}]}

@@ -4,9 +4,11 @@ import { afterEach, vi } from 'vitest';
 if (typeof window !== 'undefined') {
   await import('@testing-library/jest-dom/vitest');
   const { cleanup } = await import('@testing-library/react');
+  const { dropAnnouncement } = await import('../ui/announce');
 
   afterEach(() => {
     cleanup();
+    dropAnnouncement();
     localStorage.clear();
   });
 
