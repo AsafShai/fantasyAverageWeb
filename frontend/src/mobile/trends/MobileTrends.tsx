@@ -49,7 +49,8 @@ function Owner({ status }: { status: string }) {
 
 /** The player's name or a shooting stat: opens the chart under the row. */
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--mr-primary-2)'
-const NAME_BUTTON = `inline-flex max-w-[170px] cursor-pointer items-center gap-1.5 truncate font-semibold text-mr-primary! ${FOCUS}`
+// 31 = the pinned column's 140px less its padding; the partial mark goes under the name so neither is cut off
+const NAME_BUTTON = `inline-flex max-w-31 cursor-pointer flex-col items-start gap-0.5 font-semibold text-mr-primary! ${FOCUS}`
 const STAT_BUTTON = `inline-flex min-h-8 cursor-pointer items-center font-semibold ${FOCUS}`
 
 const Partial = () => <span className="mr-pill mr-pill-bench text-3xs/[1.4]!">partial</span>
@@ -91,7 +92,7 @@ export default function MobileTrends(p: MobileTrendsProps) {
 
   const nameCell = (id: number, name: string, extra?: ReactNode, stat?: RegressionStat) => (
     <button type="button" className={NAME_BUTTON} data-testid="trend-name" aria-expanded={selected?.id === id} onClick={() => open(id, name, stat)}>
-      {name}
+      <span className="max-w-full truncate">{name}</span>
       {extra}
     </button>
   )

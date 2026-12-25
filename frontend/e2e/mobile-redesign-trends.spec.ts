@@ -19,6 +19,10 @@ const MINUTES = {
     season_gp: 12, window_gp: 4, low_sample: player_id === 2,
   })),
 }
+const LONG_NAMES = {
+  ...common,
+  items: ['Micah Peavy', 'Chaney Johnson', 'Shai Gilgeous-Alexander'].map((player_name, i) => ({ ...MINUTES.items[0], player_id: 10 + i, player_name, low_sample: true })),
+}
 const USAGE = {
   ...common,
   items: NAMES.map(([player_id, player_name, pro_team, position, fantasy_status, d]) => ({
@@ -57,9 +61,9 @@ const GAMELOG = {
   })),
 }
 
-async function openTrends(page: Page, query = '') {
+async function openTrends(page: Page, query = '', minutes: typeof MINUTES = MINUTES) {
   await mockApi(page, {
-    '/trends/minutes': MINUTES,
+    '/trends/minutes': minutes,
     '/trends/usage': USAGE,
     '/trends/categories': CATEGORIES,
     '/trends/regression': async (route: Route) => {
@@ -105,6 +109,20 @@ test.describe('phone Trends', () => {
     await expect(page.getByText('Shows players with 10+ games')).toBeVisible()
     await expectNoHorizontalScroll(page)
     await shots(page, 'trends-minutes')
+  })
+
+  test('the partial mark is not cut off by the pinned column', async ({ page }) => {
+    await openTrends(page, '', LONG_NAMES)
+    const marks = page.getByText('partial', { exact: true })
+    await expect(marks).toHaveCount(LONG_NAMES.items.length)
+    for (const mark of await marks.all()) {
+      const room = await mark.evaluate((el) => {
+        const cell = el.closest('th')!.getBoundingClientRect()
+        return cell.right - el.getBoundingClientRect().right
+      })
+      expect(room).toBeGreaterThanOrEqual(0)
+    }
+    await shots(page, 'trends-partial')
   })
 
   test('scope: Free agents only', async ({ page }) => {
