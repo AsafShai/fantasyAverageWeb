@@ -221,7 +221,7 @@ async def test_boom_or_bust_stores_the_same_as_from_full_rows(monkeypatch):
         async def evals(_d):
             return []
 
-        async def insert(new, night=None):
+        async def insert(new, night=None, players=None):
             stored.extend(new)
             return True
         db.get_model_eval_for_date, db.insert_model_surprise_rows = evals, insert

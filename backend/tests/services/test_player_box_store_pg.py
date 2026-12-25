@@ -23,14 +23,18 @@ import os
 import random
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
+from polars.testing import assert_frame_equal
 
 from app.config import settings
 from app.services import player_box_store, with_without_service
-from app.services.db_service import DBService
+from app.services.db_service import DBService, SEASON_BOX_PLAYER_COLS, SEASON_BOX_TEAM_COLS
+from app.services.roster_stints.service import RosterStintsService
 from app.utils import data_generation
+from app.utils.frames import records_frame
 
 DSN = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DSN, reason="TEST_DATABASE_URL not set (needs a scratch Postgres)")
@@ -296,6 +300,34 @@ async def test_store_matches_sql_then_stays_matched_through_writes(pg_db):
 
 
 @pytest.mark.asyncio
+async def test_reals_on_the_wire_build_the_same_store(pg_db):
+    """The loader casts the stats to real; the store must hold exactly what the
+    uncast doubles give, with the same columns, dtypes and order."""
+    db = pg_db
+    season = player_box_store.current_season()
+    players, teams = _season(random.Random(11), season, 12)
+    assert await db.insert_fs_rows(players, teams)
+    pool = await db._get_pool()
+    for since in (None, SEASON_START + timedelta(days=5)):
+        where = "season = $1" + (" AND game_date >= $2" if since else "")
+        args = (season, since) if since else (season,)
+        async with pool.acquire() as conn:
+            plain = [
+                records_frame(await conn.fetch(f"SELECT {', '.join(cols)} FROM {table} WHERE {where}", *args))
+                for cols, table in ((SEASON_BOX_PLAYER_COLS, "fs_player_games"),
+                                    (SEASON_BOX_TEAM_COLS, "fs_team_games"))
+            ]
+        cast = await db.load_season_box_rows(season, since)
+        assert [f.columns for f in cast] == [f.columns for f in plain]
+        want = player_box_store.SeasonBoxStore(season, *plain, generation=0)
+        got = player_box_store.SeasonBoxStore(season, *cast, generation=0)
+        assert got.players.height > 0 and got.teams.height > 0
+        assert_frame_equal(got.players, want.players, check_exact=True)
+        assert_frame_equal(got.teams.sort(["team_id", "game_id"]), want.teams.sort(["team_id", "game_id"]),
+                           check_exact=True)
+
+
+@pytest.mark.asyncio
 async def test_a_night_written_elsewhere_shows_after_the_age_cap(pg_db, monkeypatch):
     """A night another process recorded (no generation bump here) is read once
     the store passes data_generation.MAX_AGE_S, from the night after its newest."""
@@ -437,3 +469,35 @@ async def test_published_stints_are_what_the_database_stores(pg_db):
     assert await service.load_season("2026-27") is True
     assert stints_service._season_stints.by_team == published
     assert sorted(published) == [3, 4]
+
+
+async def _assert_stints_appearances_match_sql(db, season, monkeypatch):
+    """RosterStintsService's read through the store against its own SQL."""
+    service = RosterStintsService(db)
+    mem = await service._appearances(season)
+    mem_positions = service._positions
+    with monkeypatch.context() as m:
+        m.setattr(player_box_store, "get_store", AsyncMock(return_value=None))
+        sql = await service._appearances(season)
+    # Rows of one date come in no particular order from the SQL.
+    assert sorted(mem) == sorted(sql)
+    assert [r[3] for r in mem] == [r[3] for r in sql]
+    assert {tuple(map(type, r)) for r in mem} == {tuple(map(type, r)) for r in sql}
+    assert mem_positions == service._positions
+    assert {r[0]: r[1] for r in mem} == {r[0]: r[1] for r in sql}   # latest name wins
+    return mem
+
+
+@pytest.mark.asyncio
+async def test_stints_appearances_match_sql_before_and_after_a_night(pg_db, monkeypatch):
+    db = pg_db
+    season = player_box_store.current_season()
+    assert await _assert_stints_appearances_match_sql(db, season, monkeypatch) == []
+    rng = random.Random(11)
+    players, teams = _season(rng, season, 30, trade_on=17)
+    assert await db.insert_fs_rows(players, teams)
+    assert len(await _assert_stints_appearances_match_sql(db, season, monkeypatch)) == len(players)
+    more_players, more_teams = _season(rng, season, 3, first_day_index=30)
+    assert await db.insert_fs_rows(more_players, more_teams)
+    mem = await _assert_stints_appearances_match_sql(db, season, monkeypatch)
+    assert len(mem) == len(players) + len(more_players)

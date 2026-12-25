@@ -23,6 +23,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.config import settings
+from app.services import player_box_store
 from app.services.db_service import DBService
 from app.services.roster_stints.feed import FeedRow, FeedUnavailable, fetch_feed
 from app.services.roster_stints.matching import EspnPlayer, FeedPlayer, match_players
@@ -187,15 +188,21 @@ class RosterStintsService:
         return settings.season_start
 
     async def _appearances(self, season: str) -> list[tuple[int, str, int, date]]:
-        pool = await self.db._get_pool()
-        if pool is None:
-            return []
-        async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                "SELECT player_id, player_name, team_id, game_date, position FROM fs_player_games "
-                "WHERE season = $1 ORDER BY game_date",
-                season,
-            )
+        # The in-memory season (player_box_store), which the nightly reads anyway;
+        # the SQL when it can't serve (never a store that is behind).
+        store = await player_box_store.get_store(season, self.db)
+        if store is not None:
+            rows = store.appearances()
+        else:
+            pool = await self.db._get_pool()
+            if pool is None:
+                return []
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    "SELECT player_id, player_name, team_id, game_date, position FROM fs_player_games "
+                    "WHERE season = $1 ORDER BY game_date",
+                    season,
+                )
         self._positions = {int(r["player_id"]): r["position"] for r in rows if r["position"]}
         return [(int(r["player_id"]), r["player_name"], int(r["team_id"]), r["game_date"]) for r in rows]
 

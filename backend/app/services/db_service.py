@@ -1744,21 +1744,25 @@ class DBService:
         None when the DB is unavailable or the read failed, so the caller can
         tell a failure from a season with no games yet (empty frames). Streamed
         through a cursor: the season is ~10-35k rows, and a plain fetch would
-        first box every one of them as a Record (see _fetch_frame_chunked)."""
+        first box every one of them as a Record (see _fetch_frame_chunked).
+        The stats are whole numbers, sent as reals (_real_columns)."""
         pool = await self._get_pool()
         if pool is None:
             return None
         where = "season = $1" + (" AND game_date >= $2" if since is not None else "")
         args = (season, since) if since is not None else (season,)
+        # The ids, date and text columns lead both tuples; the rest are stats.
+        player_cols = f"{', '.join(SEASON_BOX_PLAYER_COLS[:7])}, {_real_columns(SEASON_BOX_PLAYER_COLS[7:])}"
+        team_cols = f"{', '.join(SEASON_BOX_TEAM_COLS[:3])}, {_real_columns(SEASON_BOX_TEAM_COLS[3:])}"
         try:
             async with pool.acquire() as conn:
                 players = await _fetch_frame_chunked(
                     conn,
-                    f"SELECT {', '.join(SEASON_BOX_PLAYER_COLS)} FROM fs_player_games WHERE {where}",
+                    f"SELECT {player_cols} FROM fs_player_games WHERE {where}",
                     *args, upper=False,
                 )
                 teams = await conn.fetch(
-                    f"SELECT {', '.join(SEASON_BOX_TEAM_COLS)} FROM fs_team_games WHERE {where}", *args,
+                    f"SELECT {team_cols} FROM fs_team_games WHERE {where}", *args,
                 )
                 return players, records_frame(teams)
         except Exception as e:
@@ -2168,10 +2172,11 @@ class DBService:
             logger.error(f"Failed to apply corrections (nothing written): {type(e).__name__}: {e}")
             return False
 
-    async def get_nights_with_stale_surprises(self, since: date, min_minutes: float) -> Optional[list[date]]:
-        """Nights from ``since`` whose Boom or Bust rows no longer agree with
-        the stored box scores: a scored line whose minutes or stats differ, or
-        a line of a scored night that is long enough to be scored and isn't.
+    async def get_nights_with_stale_surprises(self, since: date, min_minutes: float) -> Optional[list[tuple[date, int]]]:
+        """(night, player id) from ``since`` where Boom or Bust no longer
+        agrees with the stored box scores: a scored line whose minutes or
+        stats differ, or a line of a scored night that is long enough to be
+        scored and isn't. A night with no scored rows at all never appears.
         A rescore that failed after a correction is found here again the next
         morning. None when the DB is unavailable."""
         pool = await self._get_pool()
@@ -2183,18 +2188,18 @@ class DBService:
             async with pool.acquire() as conn:
                 rows = await conn.fetch(
                     f"""
-                    SELECT DISTINCT f.game_date
+                    SELECT DISTINCT f.game_date, f.player_id
                     FROM fs_player_games f
                     LEFT JOIN model_surprise_results s USING (game_id, player_id)
                     WHERE f.game_date >= $1
                       AND f.game_date IN (SELECT DISTINCT game_date FROM model_surprise_results WHERE game_date >= $1)
                       AND ((s.player_id IS NOT NULL AND ({differs}))
                            OR (s.player_id IS NULL AND f.min >= $2))
-                    ORDER BY f.game_date
+                    ORDER BY f.game_date, f.player_id
                     """,
                     since, float(min_minutes),
                 )
-                return [r["game_date"] for r in rows]
+                return [(r["game_date"], r["player_id"]) for r in rows]
         except Exception as e:
             logger.error(f"Failed to check Boom or Bust against the box scores: {type(e).__name__}: {e}")
             return None
@@ -2456,17 +2461,20 @@ class DBService:
 
     # --- surprises of the night (model_surprise_results) -----------------------
 
-    async def get_fs_player_rows_through(self, game_date: date) -> pl.DataFrame:
+    async def get_fs_player_rows_through(
+        self, game_date: date, players: Optional[list[int]] = None
+    ) -> Optional[pl.DataFrame]:
         """Every played row up to and including the night, for the players who
         played that night only, with no MIN_MINUTES gate: the surprise z-scores
         rank tonight among ALL of a player's games. Restricting to the night's
         players keeps a 3-game night at a few thousand rows instead of the
         whole ~100k-row history, and only the numeric columns the z-scores read
         come back: the names and matchups are needed for the night's rows alone
-        (get_fs_night_rows)."""
+        (get_fs_night_rows). ``players`` narrows it to those of them. None when
+        the read failed: an empty frame means nobody (of ``players``) played."""
         pool = await self._get_pool()
         if pool is None:
-            return pl.DataFrame()
+            return None
         try:
             async with pool.acquire() as conn:
                 return await _fetch_frame_chunked(
@@ -2477,13 +2485,14 @@ class DBService:
                     WHERE game_date <= $1 AND min > 0
                       AND player_id IN (
                         SELECT player_id FROM fs_player_games WHERE game_date = $1
+                          AND ($2::bigint[] IS NULL OR player_id = ANY($2::bigint[]))
                       )
                     """,
-                    game_date,
+                    game_date, players,
                 )
         except Exception as e:
             logger.error(f"Failed to fetch fs rows through {game_date}: {type(e).__name__}: {e}")
-            return pl.DataFrame()
+            return None
 
     async def get_fs_night_rows(self, game_date: date) -> pl.DataFrame:
         """The night's played rows with the display fields the scored rows carry
@@ -2544,13 +2553,17 @@ class DBService:
             return []
 
     @_bumps(data_generation.NIGHTLY)
-    async def insert_model_surprise_rows(self, rows: list[tuple], night: Optional[date] = None) -> bool:
+    async def insert_model_surprise_rows(
+        self, rows: list[tuple], night: Optional[date] = None, players: Optional[list[int]] = None
+    ) -> bool:
         """Upsert scored player-games. Tuple order must match the columns below.
 
         With ``night``, the write replaces that night: its stored rows not in
         ``rows`` (a line a correction took below the minutes floor) are
         deleted in the same transaction, so the stored night is exactly what
-        the scoring produced and the staleness check does not flag it again."""
+        the scoring produced and the staleness check does not flag it again.
+        ``players`` (the ones that were scored, when not the whole night)
+        limits that delete to their rows: everyone else's stay as stored."""
         pool = await self._get_pool()
         if pool is None:
             return False
@@ -2567,15 +2580,17 @@ class DBService:
                 async with conn.transaction():
                     removed = 0
                     if night is not None:
+                        only = "" if players is None else "AND s.player_id = ANY($4::bigint[])"
                         status = await conn.execute(
-                            """
+                            f"""
                             DELETE FROM model_surprise_results s
-                            WHERE s.game_date = $1
+                            WHERE s.game_date = $1 {only}
                               AND NOT EXISTS (
                                   SELECT 1 FROM unnest($2::text[], $3::bigint[]) AS k(game_id, player_id)
                                   WHERE k.game_id = s.game_id AND k.player_id = s.player_id)
                             """,
                             night, [str(r[0]) for r in rows], [int(r[1]) for r in rows],
+                            *([] if players is None else [players]),
                         )
                         removed = int(status.split()[-1]) if status else 0
                     await conn.executemany(
