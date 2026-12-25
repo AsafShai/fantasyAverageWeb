@@ -88,6 +88,22 @@
     "OPP_ALLOWED_TOV_w10_var",
     "OPP_ALLOWED_TOV_w5_mean",
     "OPP_ALLOWED_TOV_w5_var",
-    "USG_w10_mean"
+    "USG_w10_mean",
+    "OUT_MIN",
+    "OUT_MIN_POS",
+    "OUT_N",
+    "D_OUT_MIN",
+    "VAC_PTS",
+    "VAC_FGA",
+    "VAC_AST",
+    "VAC_REB",
+    "VAC_FG3A",
+    "VAC_FTA",
+    "DVAC_PTS",
+    "DVAC_FGA",
+    "DVAC_AST",
+    "DVAC_REB",
+    "DVAC_FG3A",
+    "DVAC_FTA"
   ]
 }

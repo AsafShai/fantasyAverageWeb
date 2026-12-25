@@ -514,6 +514,11 @@ class DataProvider:
                 raise DataSourceError("Error fetching team names from ESPN API")
         return raw
 
+    def saved_players_df(self, stat_split_type_id: int = 0) -> pl.DataFrame | None:
+        """The players frame as last fetched, however old; None before the first fetch."""
+        cache = getattr(self.cache_manager, f'players_{stat_split_type_id}', None)
+        return cache.get('data') if cache else None
+
     async def get_players_df(self, stat_split_type_id: int = 0) -> pl.DataFrame:
         """Get ALL players (roster + FA + waivers) DataFrame with caching
 

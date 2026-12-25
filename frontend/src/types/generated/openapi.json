@@ -8223,6 +8223,17 @@
             "type": "array",
             "default": []
           },
+          "out_unseen": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "out_known": {
+            "type": "boolean",
+            "default": true
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -8258,6 +8269,8 @@
           "base_minutes",
           "counted_out",
           "out_teammates",
+          "out_unseen",
+          "out_known",
           "status",
           "reason",
           "stats"
@@ -8858,6 +8871,26 @@
           },
           "minutes": {
             "type": "number"
+          },
+          "team": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "out_teammates": {
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "type": "array",
+            "maxItems": 30,
+            "default": []
           }
         },
         "type": "object",
@@ -8909,6 +8942,17 @@
             "type": "array",
             "default": []
           },
+          "out_unseen": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "default": []
+          },
+          "out_known": {
+            "type": "boolean",
+            "default": true
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -8939,6 +8983,8 @@
           "significant",
           "counted_out",
           "out_teammates",
+          "out_unseen",
+          "out_known",
           "status",
           "reason",
           "stats"

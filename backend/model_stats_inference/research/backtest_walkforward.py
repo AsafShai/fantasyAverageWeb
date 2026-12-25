@@ -51,6 +51,7 @@ from ..serving.feature_store import FeatureStore
 from ..serving.inference import LiveInference, PredictionRequest
 from ..serving import nightly
 from . import surprise_pandas as surprise  # the pandas original (offline); serving/surprise.py is its pandas-free twin
+from ..training import absence
 from ..training import config as tconfig
 from ..training import reconcile
 from . import config, data, features
@@ -103,7 +104,7 @@ def train_models(players_raw: pd.DataFrame, team_logs: pd.DataFrame) -> None:
     team_allowed = data.build_team_allowed(tl)
     team_own = data.build_team_own(tl)
 
-    matrix = features.build_feature_matrix(tp, team_allowed, team_own, data.load_bio())
+    matrix = absence.attach(features.build_feature_matrix(tp, team_allowed, team_own, data.load_bio()))
     print(f"Training matrix: {len(matrix):,} rows ({', '.join(TRAIN_SEASONS)})")
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
@@ -229,6 +230,7 @@ def replay_season(players_raw: pd.DataFrame, team_logs: pd.DataFrame) -> pd.Data
                 is_home="vs" in str(row["MATCHUP"]),
                 game_date=pd.Timestamp(d),
                 minutes=float(row["MIN"]),
+                absence=absence.by_game().get((pid, str(row["GAME_ID"]))),
             ))
             metas.append(rec)
 

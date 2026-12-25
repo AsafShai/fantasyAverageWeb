@@ -5,7 +5,8 @@
 For each target:
   - load its feature list from training/feature_sets/<target>.json
     (seeded from the research selection on first run; edit those files to change
-    which features a model trains on)
+    which features a model trains on). Six of them also read which teammates
+    are out (training/absence.py)
   - run K-fold CV -> per-fold RMSE / MAE / R2 (mean +/- std) + out-of-fold preds
   - fit a final model on all rows and save it to model_stats_inference/models/
 """
@@ -23,6 +24,7 @@ from sklearn.base import BaseEstimator
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import KFold, cross_val_predict
 
+from . import absence
 from . import config
 from . import plots
 from . import reconcile
@@ -177,7 +179,7 @@ def main() -> None:
         raise FileNotFoundError(
             f"{config.FEATURE_MATRIX} not found — run the research pipeline first."
         )
-    matrix = pd.read_parquet(config.FEATURE_MATRIX)
+    matrix = absence.attach(pd.read_parquet(config.FEATURE_MATRIX))
     ensure_feature_sets()
     print(f"Feature matrix: {len(matrix):,} rows; training {len(config.TARGETS)} models "
           f"({config.KFOLDS}-fold CV)\n")

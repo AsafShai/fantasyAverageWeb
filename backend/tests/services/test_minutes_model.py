@@ -7,7 +7,9 @@ from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
 
-from model_stats_inference.serving.minutes import FEATURES, MODEL_PATH, MinutesModel, MinutesState
+from model_stats_inference.serving.minutes import (
+    ABSENCE_FEATURES, FEATURES, MODEL_PATH, MinutesModel, MinutesState, absence_of_played_night,
+)
 
 TEAM, DAY = 7, date(2026, 11, 1)
 STAR, STARTER, BENCH, OTHER = 1, 2, 3, 4
@@ -55,6 +57,46 @@ def test_a_teammate_long_out_still_counts_and_coming_back_shows():
     back = _night(state, [STAR, STARTER, BENCH, OTHER], [])
     assert _row(back, STARTER)["RET_OTH"] == 36.0 and _row(back, STARTER)["D_OUT_SUM"] == -36.0
     assert _row(back, STAR)["MISSED"] == 5.0 and _row(back, STAR)["RET_OTH"] == 0.0
+
+
+def test_coming_back_from_an_absence_is_remembered_for_his_next_games():
+    # The star plays 4 games, misses 4, and comes back.
+    state = _state(games=8, star_plays=lambda g: g < 4)
+    back = _row(_night(state, [STAR, STARTER, BENCH, OTHER], [], games=8), STAR)
+    assert (back["RET_NO"], back["RET_ABS"], back["PRE_GAP"]) == (1.0, 4.0, 0.0)
+    assert back["RET_GAP"] != back["RET_GAP"]                # no game since the return yet
+    steady = _row(_night(state, [STAR, STARTER, BENCH, OTHER], [], games=8), STARTER)
+    assert steady["RET_NO"] != steady["RET_NO"]              # he never left
+
+    # His first game back is 20 minutes, 16 under the 36 he played before.
+    state.add_game(TEAM, "2026-27", DAY + timedelta(days=16), [(STAR, 20.0, "G"), (STARTER, 30.0, "G"), (OTHER, 24.0, "F")])
+    second = _row(state.night(TEAM, [STAR, STARTER, OTHER], [], DAY + timedelta(days=18), True, "2026-27"), STAR)
+    assert (second["RET_NO"], second["RET_ABS"], second["RET_GAP"]) == (2.0, 4.0, -16.0)
+    assert second["PRE_GAP"] > 0                             # his default has dropped since
+
+
+def test_the_stat_models_are_told_what_the_teammates_out_produce():
+    state = MinutesState()
+    for g in range(6):
+        # (PTS, FGA, AST, REB, FG3A, FTA)
+        state.add_game(TEAM, "2026-27", DAY + timedelta(days=2 * g), [
+            (STAR, 36.0, "G", (30, 20, 8, 5, 9, 7)), (STARTER, 30.0, "G", (12, 10, 4, 3, 4, 2)),
+            (BENCH, 8.0, "F", (2, 2, 0, 1, 1, 0)), (OTHER, 24.0, "F", (10, 8, 2, 6, 2, 2)),
+        ])
+
+    def told(playing, out):
+        night = _night(state, playing, out)
+        return {pid: dict(zip(ABSENCE_FEATURES, row)) for pid, row in zip(night.player_ids, night.absence)}
+
+    out = told([STARTER, BENCH, OTHER], [STAR])
+    assert (out[STARTER]["OUT_MIN"], out[STARTER]["OUT_N"], out[STARTER]["D_OUT_MIN"]) == (36.0, 1.0, 36.0)
+    assert out[STARTER]["OUT_MIN_POS"] == 36.0 and out[OTHER]["OUT_MIN_POS"] == 0.0     # a guard is out
+    assert [out[OTHER][f"VAC_{s}"] for s in ("PTS", "FGA", "AST", "REB", "FG3A", "FTA")] == [30, 20, 8, 5, 9, 7]
+    assert out[OTHER]["DVAC_PTS"] == 30.0                    # he played all of his last games
+    nobody = told([STAR, STARTER, BENCH, OTHER], [])
+    assert set(nobody[STAR].values()) == {0.0}
+    bench = told([STAR, STARTER, OTHER], [BENCH])            # an 8-minute player leaves nothing
+    assert set(bench[STAR].values()) == {0.0}
 
 
 def test_own_minutes_and_default():
@@ -148,6 +190,10 @@ def _season_state(games: int = 12) -> MinutesState:
 
 
 def _slate(state, out_names=frozenset(), model=None, *, rows=ROWS, names=NAMES):
+    return _slate_and_absence(state, out_names, model, rows=rows, names=names)[0]
+
+
+def _slate_and_absence(state, out_names=frozenset(), model=None, *, rows=ROWS, names=NAMES):
     from app.services.nba_matchup_service import GameInfo
 
     service, store, patched = _service(state, model or MinutesModel.load(MODEL_PATH), names)
@@ -160,10 +206,20 @@ def _slate(state, out_names=frozenset(), model=None, *, rows=ROWS, names=NAMES):
 
 def test_a_player_taken_as_out_gets_zero_and_his_teammates_know_why():
     defaults = _slate(_season_state(), frozenset({"player1"}))
-    assert defaults[1] == {"default_minutes": 0.0, "base_minutes": 20.0, "significant": True, "counted_out": True, "out_teammates": []}
+    assert defaults[1] == {"default_minutes": 0.0, "base_minutes": 20.0, "significant": True, "counted_out": True,
+                           "out_teammates": [], "out_unseen": [], "out_known": True}
     assert defaults[6]["out_teammates"] == ["Player 1"] and not defaults[6]["counted_out"]
     assert defaults[6]["default_minutes"] > _slate(_season_state())[6]["default_minutes"] + 2
     assert not defaults[9]["significant"]                    # an 8-minute player
+
+
+def test_the_slate_tells_the_stat_models_who_is_out():
+    _, absence = _slate_and_absence(_season_state(), frozenset({"player1"}))
+    assert absence[6]["OUT_MIN"] == 36.0 and absence[6]["OUT_N"] == 1.0 and 1 not in absence
+    # Who is out is not known, or there is no minutes model: the stat models are not told.
+    defaults, unknown = _slate_and_absence(_season_state(), None)
+    assert unknown == {} and not defaults[6]["out_known"]
+    assert _slate_and_absence(None)[1] == {}
 
 
 def test_a_bench_player_taken_as_out_is_nobodys_reason():
@@ -173,7 +229,8 @@ def test_a_bench_player_taken_as_out_is_nobodys_reason():
 
 
 def test_without_the_model_or_with_too_few_games_the_default_is_the_plain_one():
-    plain = {"default_minutes": 20.0, "base_minutes": 20.0, "significant": False, "counted_out": False, "out_teammates": []}
+    plain = {"default_minutes": 20.0, "base_minutes": 20.0, "significant": False, "counted_out": False,
+             "out_teammates": [], "out_unseen": [], "out_known": False}
     assert _slate(None, frozenset({"player1"}))[1] == plain   # no model: nobody is taken as out either
     few = _slate(_season_state(games=4))                      # the model was fitted on 10+ games
     assert few[6]["default_minutes"] == 20.0 and few[6]["significant"]
@@ -189,6 +246,22 @@ def test_a_new_arrival_taken_as_out_stays_listed_but_moves_nobody():
     out = _slate(state, frozenset({"player10"}), rows=rows, names=names)
     assert playing[10]["significant"] and out[10]["significant"] and out[10]["counted_out"]
     assert out[6]["out_teammates"] == []                     # his new teammates never played with him
+    assert out[6]["out_unseen"] == ["Player 10"] and out[10]["out_unseen"] == [] and playing[6]["out_unseen"] == []
+
+
+def test_a_re_prediction_is_told_what_the_slate_was_told():
+    # The slider sends back the row's own out lists; the absence row must be the slate's.
+    state = _season_state()
+    for g in range(12):
+        state.add_game(99, "2026-27", DAY + timedelta(days=2 * g), [(10, 34.0, "G")])
+    rows, names = ROWS + [{"Name": "Player 10", "Pro Team": "DEN"}], {**NAMES, "player10": 10}
+    reported = frozenset({"player1", "player9", "player10"})       # a star, a bench player, a new arrival
+    defaults, slate = _slate_and_absence(state, reported, rows=rows, names=names)
+    for pid in (2, 6, 8):
+        sent = frozenset(f"player{n.split()[-1]}" for n in defaults[pid]["out_teammates"] + defaults[pid]["out_unseen"])
+        assert _slate_and_absence(state, sent, rows=rows, names=names)[1][pid] == slate[pid]
+    # Without the arrival he would be taken as playing, and the row would differ.
+    assert _slate_and_absence(state, frozenset({"player1"}), rows=rows, names=names)[1][6] != slate[6]
 
 
 def test_who_counts_as_out_today_and_on_a_later_day():
@@ -263,3 +336,17 @@ async def test_a_failed_read_of_espns_return_dates_is_not_repeated_right_away(mo
     assert await injury_service.espn_return_dates() is None
     assert await injury_service.espn_return_dates() is None
     assert get.await_count == 1
+
+
+def test_a_played_night_tells_the_stat_models_who_really_sat():
+    # The nightly evaluation: whoever was on this team this season and has no line sat.
+    state = _season_state()
+    state.add_game(99, "2026-27", DAY, [(50, 30.0, "G")])          # another team's player: not out here
+    lines = [(DEN, pid) for pid, _, _ in ROSTER if pid != 1]
+    told = absence_of_played_night(state, lines, DAY + timedelta(days=30), "2026-27")
+    night = state.night(DEN, [pid for _, pid in lines], [1], DAY + timedelta(days=30), True, "2026-27")
+    assert set(told) == {pid for _, pid in lines}
+    assert told[6] == dict(zip(ABSENCE_FEATURES, night.absence[night.player_ids.index(6)].tolist()))
+    assert told[6]["OUT_N"] == 1.0
+    # A new season: last season's absentee is not counted as sitting.
+    assert absence_of_played_night(state, lines, DAY + timedelta(days=300), "2027-28")[6]["OUT_N"] == 0.0

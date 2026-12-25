@@ -4,8 +4,9 @@
 
 The score has no probability of its own; it claims to be a standard normal
 against the reference season (2025-26), so "past 2.1" claims to be a 1.8% night.
-The shipped score is applied to 2026-27 nights, which neither the models nor the
-calibration saw, and the claim is compared with how often it happened. The refitted
+The shipped score is applied to 2026-27 nights, predicted by models trained on
+earlier seasons only (players.train 2026-27) and never seen by the calibration,
+and the claim is compared with how often it happened. The refitted
 calibration at the end is a comparison only; nothing is written.
 """
 
@@ -69,7 +70,7 @@ def main() -> None:
     ref, new = lines("2025-26", z, players), lines("2026-27", z, players)
     shipped = surprise.load_calibration()
 
-    print("SHIPPED SCORE on 2026-27 (never seen by the models or the calibration)")
+    print("SHIPPED SCORE on 2026-27 (models trained on earlier seasons; never seen by the calibration)")
     out = surprise.score_frame(new, shipped)
     has = out["HAS_ESTIMATE"]
     tails("all lines", out["SCORE"], new["GAME_DATE"])

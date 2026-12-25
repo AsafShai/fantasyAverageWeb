@@ -28,7 +28,7 @@ from app.utils.log_once import warn_on_change
 from model_stats_inference.serving.feature_store import FeatureStore
 from model_stats_inference.serving.inference import LiveInference, PredictionRequest, _as_date
 from model_stats_inference.serving.minutes import (
-    MIN_GAMES, MODEL_PATH, SEASON_WEIGHT, SIGNIFICANT, MinutesModel, MinutesState,
+    ABSENCE_FEATURES, MIN_GAMES, MODEL_PATH, SEASON_WEIGHT, SIGNIFICANT, MinutesModel, MinutesState,
 )
 
 logger = logging.getLogger(__name__)
@@ -144,7 +144,7 @@ class LiveProjectionService:
         unmatched: list[str] = []
         today = _today()
         rows = players_df.to_dicts()
-        defaults = self._slate_minutes(inference.store, rows, games_today, out_names, today)
+        defaults, absence = self._slate_minutes(inference.store, rows, games_today, out_names, today)
         for row in rows:
             name = str(row.get('Name', ''))
             info = games_today.get(str(row.get('Pro Team', '')))
@@ -164,7 +164,7 @@ class LiveProjectionService:
             default = defaults[pid]
             reqs.append(PredictionRequest(
                 player_id=pid, opponent_team_id=opp_id, is_home=info.is_home,
-                game_date=today, minutes=default['default_minutes'],
+                game_date=today, minutes=default['default_minutes'], absence=absence.get(pid),
             ))
             meta.append((name, pid, default))
 
@@ -201,10 +201,12 @@ class LiveProjectionService:
     def _slate_minutes(
         self, store: FeatureStore, rows: list[dict], games_today: dict[str, GameInfo],
         out_names: frozenset[str] | None, today: date,
-    ) -> dict[int, dict]:
-        """player id -> his default minutes tonight and what moved them. Without
-        the minutes model every default is the plain 60/40 and nobody is out; the same when
-        ``out_names`` is None (who is out is not known)."""
+    ) -> tuple[dict[int, dict], dict[int, dict[str, float]]]:
+        """player id -> his default minutes tonight and what moved them, and
+        player id -> what the stat models are told about his teammates out
+        (minutes.ABSENCE_FEATURES). Without the minutes model every default is
+        the plain 60/40 and nobody is out; the same when ``out_names`` is None
+        (who is out is not known)."""
         rosters: dict[str, dict[int, str]] = {}
         for row in rows:
             team, name = str(row.get('Pro Team', '')), str(row.get('Name', ''))
@@ -214,10 +216,12 @@ class LiveProjectionService:
         minutes = self._minutes
         season = current_season()
         defaults: dict[int, dict] = {}
+        absence: dict[int, dict[str, float]] = {}
         for team, names in rosters.items():
             base = {pid: _default_minutes(store, pid) for pid in names}
             team_id = team_id_for_abbr(team)
             if minutes is None or team_id is None or out_names is None:
+                # Who is out is not known: the stat models are not told either.
                 defaults.update((pid, _plain_default(base[pid])) for pid in names)
                 continue
             out = {pid for pid, name in names.items() if normalize_player_name(name) in out_names}
@@ -225,8 +229,11 @@ class LiveProjectionService:
                 team_id, [pid for pid in names if pid not in out], list(out), today, games_today[team].is_home, season,
             )
             predicted = dict(zip(night.player_ids, minutes.model.predict(night.features)))
+            absence.update(_absence(night))
             # The significant teammates taken as out, biggest first: why a default moved.
             moved_by = sorted(night.out, key=lambda p: -night.out[p])
+            # Out, but no game for this team yet: night left them out of the picture.
+            unseen = out - minutes.state.members(team_id)
             for pid in names:
                 value = predicted.get(pid)
                 # The model was fitted on players with MIN_GAMES on record; fewer keep the plain default.
@@ -240,8 +247,10 @@ class LiveProjectionService:
                     or (pid in out and minutes.state.default(pid) >= SIGNIFICANT),
                     'counted_out': pid in out,
                     'out_teammates': [names[p] for p in moved_by if p != pid],
+                    'out_unseen': sorted(names[p] for p in unseen if p != pid),
+                    'out_known': True,
                 }
-        return defaults
+        return defaults, absence
 
     async def project_next_game(
         self, player_name: str, opponent: str, is_home: bool, minutes: float | None = None,
@@ -263,24 +272,29 @@ class LiveProjectionService:
         if opp_id is None:
             return None
         today = _today()
-        default = None
+        default, absence = None, None
         if team is not None and players_df is not None:
             roster = players_df.filter(pl.col('Pro Team') == team).to_dicts()
             game = GameInfo(opponent=opponent, is_home=is_home)
-            default = self._slate_minutes(inference.store, roster, {team: game}, out_names, today).get(pid)
+            defaults, absences = self._slate_minutes(inference.store, roster, {team: game}, out_names, today)
+            default, absence = defaults.get(pid), absences.get(pid)
         if default is None:
             default = _plain_default(_default_minutes(inference.store, pid))
         req = PredictionRequest(
             player_id=pid, opponent_team_id=opp_id, is_home=is_home,
-            game_date=today, minutes=default['default_minutes'] if minutes is None else minutes,
+            game_date=today, minutes=default['default_minutes'] if minutes is None else minutes, absence=absence,
         )
         results, errors = await asyncio.to_thread(inference.predict_many, [req])
         return {**default, **_to_projection(inference.store, pid, today, results[0], errors[0])}
 
     async def project_one(
-        self, player_name: str, opponent: str, is_home: bool, minutes: float
+        self, player_name: str, opponent: str, is_home: bool, minutes: float,
+        *, team: str | None = None, players_df: pl.DataFrame | None = None, out_names: frozenset[str] | None = None,
     ) -> dict | None:
-        """Single re-predicted stat line at custom minutes (slider)."""
+        """Single re-predicted stat line at custom minutes (slider). With
+        ``team``, its roster (``players_df``) and the teammates taken as out
+        (``out_names``, normalized), the line is told who is out as the slate's
+        own line was: the two agree at the same minutes."""
         inference = await self._ensure_inference()
         if inference is None:
             return None
@@ -291,9 +305,14 @@ class LiveProjectionService:
         opp_id = _opponent_team_id(opponent)
         if opp_id is None:
             return None
+        today, absence = _today(), None
+        if team is not None and players_df is not None and out_names is not None:
+            roster = players_df.filter(pl.col('Pro Team') == team).to_dicts()
+            game = GameInfo(opponent=opponent, is_home=is_home)
+            absence = self._slate_minutes(inference.store, roster, {team: game}, out_names, today)[1].get(pid)
         req = PredictionRequest(
             player_id=pid, opponent_team_id=opp_id, is_home=is_home,
-            game_date=_today(), minutes=minutes,
+            game_date=today, minutes=minutes, absence=absence,
         )
         results, errors = await asyncio.to_thread(inference.predict_many, [req])
         if errors[0] is not None:
@@ -301,8 +320,16 @@ class LiveProjectionService:
         return {'stats': _stat_dict(results[0])}
 
 
+def _absence(night) -> dict[int, dict[str, float]]:
+    """player id -> what the stat models are told about his teammates out."""
+    return {pid: dict(zip(ABSENCE_FEATURES, row.tolist())) for pid, row in zip(night.player_ids, night.absence)}
+
+
 def _plain_default(base: float) -> dict:
-    return {'default_minutes': base, 'base_minutes': base, 'significant': False, 'counted_out': False, 'out_teammates': []}
+    return {
+        'default_minutes': base, 'base_minutes': base, 'significant': False, 'counted_out': False,
+        'out_teammates': [], 'out_unseen': [], 'out_known': False,
+    }
 
 
 async def _load_minutes() -> _Minutes | None:
@@ -320,8 +347,9 @@ async def _load_minutes() -> _Minutes | None:
 
         def _build() -> _Minutes:
             state = MinutesState()
-            for game_date, team_id, season, players, mins, positions in games:
-                state.add_game(int(team_id), season, game_date, list(zip(players, mins, positions)))
+            for game_date, team_id, season, players, mins, positions, *stats in games:
+                lines = zip(players, mins, positions, zip(*stats, strict=True)) if stats else zip(players, mins, positions)
+                state.add_game(int(team_id), season, game_date, list(lines))
             return _Minutes(MinutesModel.load(), state)
 
         return await asyncio.to_thread(_build)

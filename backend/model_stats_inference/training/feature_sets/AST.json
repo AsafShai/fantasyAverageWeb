@@ -66,6 +66,22 @@
     "AST_share_global",
     "BALLDOM_ewm10_rate",
     "T_x_BALLDOM_ewm10_rate",
-    "FGA_LOAD_ewm10_rate"
+    "FGA_LOAD_ewm10_rate",
+    "OUT_MIN",
+    "OUT_MIN_POS",
+    "OUT_N",
+    "D_OUT_MIN",
+    "VAC_PTS",
+    "VAC_FGA",
+    "VAC_AST",
+    "VAC_REB",
+    "VAC_FG3A",
+    "VAC_FTA",
+    "DVAC_PTS",
+    "DVAC_FGA",
+    "DVAC_AST",
+    "DVAC_REB",
+    "DVAC_FG3A",
+    "DVAC_FTA"
   ]
 }
