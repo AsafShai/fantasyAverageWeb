@@ -51,3 +51,9 @@ def test_standings_are_settled_only_after_espns_overnight_run(at):
     assert freshness.standings_limits(int((TIP - HOUR) * 1000)) is freshness.STANDINGS_PENDING
     assert freshness.standings_limits(None) is freshness.STANDINGS_PENDING
     assert freshness.standings_limits(int((TIP + 7 * HOUR) * 1000)) is freshness.STANDINGS
+
+
+def test_injury_status_is_never_served_stale_while_games_are_on(monkeypatch):
+    monkeypatch.setattr(freshness, "games_on_since", lambda age_s: True)
+    for limits in (freshness.PLAYERS, freshness.PLAYERS_LIST, freshness.MATCHUPS):
+        assert limits.max_age_s(1) == limits.fresh_s == 5 * 60
