@@ -4,7 +4,7 @@ import logging
 import struct
 import time
 from bisect import bisect_left, bisect_right
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Mapping, Optional, Sequence
 from urllib.parse import urlsplit
 import asyncpg
@@ -307,6 +307,16 @@ def seconds_since_db_use() -> Optional[float]:
     if _last_db_use is None:
         return None
     return time.monotonic() - _last_db_use
+
+
+def _injury_timestamp(last_update: str) -> datetime:
+    """InjuryRecord.last_update (UTC ISO string) as the aware datetime a
+    TIMESTAMPTZ parameter needs; the current time when it is missing."""
+    try:
+        ts = datetime.fromisoformat(last_update)
+    except ValueError:
+        return datetime.now(timezone.utc)
+    return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
 
 
 def _bumps(*families: str):
@@ -1232,9 +1242,14 @@ class DBService:
             return False
 
     @_bumps(data_generation.INJURIES)
-    async def upsert_injury_status(self, record: InjuryRecord) -> bool:
+    async def upsert_injury_status(self, record: InjuryRecord, *, restamp: bool = False) -> bool:
         """True once written (or with the database off); False when the
-        write failed, so a queued change can be kept for the next attempt."""
+        write failed, so a queued change can be kept for the next attempt.
+
+        last_updated is the record's own last_update, not the time of this
+        (deferred) write. A row that already has this status and reason is left
+        alone unless restamp: the status changed and changed back since the row
+        was written, so only its time is new."""
         if not settings.active_database_url:
             return True
         pool = await self._get_pool()
@@ -1245,15 +1260,17 @@ class DBService:
                 await conn.execute(
                     """
                     INSERT INTO player_injury_status (team, player, status, injury_reason, last_updated)
-                    VALUES ($1, $2, $3, $4, NOW())
+                    VALUES ($1, $2, $3, $4, $5)
                     ON CONFLICT (team, player) DO UPDATE SET
                         status        = EXCLUDED.status,
                         injury_reason = EXCLUDED.injury_reason,
-                        last_updated  = NOW()
+                        last_updated  = EXCLUDED.last_updated
                     WHERE player_injury_status.status IS DISTINCT FROM EXCLUDED.status
                        OR player_injury_status.injury_reason IS DISTINCT FROM EXCLUDED.injury_reason
+                       OR ($6 AND player_injury_status.last_updated IS DISTINCT FROM EXCLUDED.last_updated)
                     """,
                     record.team, record.player, record.status, record.injury,
+                    _injury_timestamp(record.last_update), restamp,
                 )
             return True
         except Exception as e:
@@ -2155,10 +2172,11 @@ class DBService:
             logger.error(f"Failed to apply corrections (nothing written): {type(e).__name__}: {e}")
             return False
 
-    async def get_nights_with_stale_surprises(self, since: date, min_minutes: float) -> Optional[list[date]]:
-        """Nights from ``since`` whose Boom or Bust rows no longer agree with
-        the stored box scores: a scored line whose minutes or stats differ, or
-        a line of a scored night that is long enough to be scored and isn't.
+    async def get_nights_with_stale_surprises(self, since: date, min_minutes: float) -> Optional[list[tuple[date, int]]]:
+        """(night, player id) from ``since`` where Boom or Bust no longer
+        agrees with the stored box scores: a scored line whose minutes or
+        stats differ, or a line of a scored night that is long enough to be
+        scored and isn't. A night with no scored rows at all never appears.
         A rescore that failed after a correction is found here again the next
         morning. None when the DB is unavailable."""
         pool = await self._get_pool()
@@ -2170,18 +2188,18 @@ class DBService:
             async with pool.acquire() as conn:
                 rows = await conn.fetch(
                     f"""
-                    SELECT DISTINCT f.game_date
+                    SELECT DISTINCT f.game_date, f.player_id
                     FROM fs_player_games f
                     LEFT JOIN model_surprise_results s USING (game_id, player_id)
                     WHERE f.game_date >= $1
                       AND f.game_date IN (SELECT DISTINCT game_date FROM model_surprise_results WHERE game_date >= $1)
                       AND ((s.player_id IS NOT NULL AND ({differs}))
                            OR (s.player_id IS NULL AND f.min >= $2))
-                    ORDER BY f.game_date
+                    ORDER BY f.game_date, f.player_id
                     """,
                     since, float(min_minutes),
                 )
-                return [r["game_date"] for r in rows]
+                return [(r["game_date"], r["player_id"]) for r in rows]
         except Exception as e:
             logger.error(f"Failed to check Boom or Bust against the box scores: {type(e).__name__}: {e}")
             return None
@@ -2443,17 +2461,20 @@ class DBService:
 
     # --- surprises of the night (model_surprise_results) -----------------------
 
-    async def get_fs_player_rows_through(self, game_date: date) -> pl.DataFrame:
+    async def get_fs_player_rows_through(
+        self, game_date: date, players: Optional[list[int]] = None
+    ) -> Optional[pl.DataFrame]:
         """Every played row up to and including the night, for the players who
         played that night only, with no MIN_MINUTES gate: the surprise z-scores
         rank tonight among ALL of a player's games. Restricting to the night's
         players keeps a 3-game night at a few thousand rows instead of the
         whole ~100k-row history, and only the numeric columns the z-scores read
         come back: the names and matchups are needed for the night's rows alone
-        (get_fs_night_rows)."""
+        (get_fs_night_rows). ``players`` narrows it to those of them. None when
+        the read failed: an empty frame means nobody (of ``players``) played."""
         pool = await self._get_pool()
         if pool is None:
-            return pl.DataFrame()
+            return None
         try:
             async with pool.acquire() as conn:
                 return await _fetch_frame_chunked(
@@ -2464,13 +2485,14 @@ class DBService:
                     WHERE game_date <= $1 AND min > 0
                       AND player_id IN (
                         SELECT player_id FROM fs_player_games WHERE game_date = $1
+                          AND ($2::bigint[] IS NULL OR player_id = ANY($2::bigint[]))
                       )
                     """,
-                    game_date,
+                    game_date, players,
                 )
         except Exception as e:
             logger.error(f"Failed to fetch fs rows through {game_date}: {type(e).__name__}: {e}")
-            return pl.DataFrame()
+            return None
 
     async def get_fs_night_rows(self, game_date: date) -> pl.DataFrame:
         """The night's played rows with the display fields the scored rows carry
@@ -2531,13 +2553,17 @@ class DBService:
             return []
 
     @_bumps(data_generation.NIGHTLY)
-    async def insert_model_surprise_rows(self, rows: list[tuple], night: Optional[date] = None) -> bool:
+    async def insert_model_surprise_rows(
+        self, rows: list[tuple], night: Optional[date] = None, players: Optional[list[int]] = None
+    ) -> bool:
         """Upsert scored player-games. Tuple order must match the columns below.
 
         With ``night``, the write replaces that night: its stored rows not in
         ``rows`` (a line a correction took below the minutes floor) are
         deleted in the same transaction, so the stored night is exactly what
-        the scoring produced and the staleness check does not flag it again."""
+        the scoring produced and the staleness check does not flag it again.
+        ``players`` (the ones that were scored, when not the whole night)
+        limits that delete to their rows: everyone else's stay as stored."""
         pool = await self._get_pool()
         if pool is None:
             return False
@@ -2554,15 +2580,17 @@ class DBService:
                 async with conn.transaction():
                     removed = 0
                     if night is not None:
+                        only = "" if players is None else "AND s.player_id = ANY($4::bigint[])"
                         status = await conn.execute(
-                            """
+                            f"""
                             DELETE FROM model_surprise_results s
-                            WHERE s.game_date = $1
+                            WHERE s.game_date = $1 {only}
                               AND NOT EXISTS (
                                   SELECT 1 FROM unnest($2::text[], $3::bigint[]) AS k(game_id, player_id)
                                   WHERE k.game_id = s.game_id AND k.player_id = s.player_id)
                             """,
                             night, [str(r[0]) for r in rows], [int(r[1]) for r in rows],
+                            *([] if players is None else [players]),
                         )
                         removed = int(status.split()[-1]) if status else 0
                     await conn.executemany(

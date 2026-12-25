@@ -148,7 +148,7 @@ async def _main(args: argparse.Namespace) -> int:
     # turn a failed write into a silent no-op.
     print(f"\nReading raw rows through {through} ...")
     players, team_games = await db.get_fs_rows_before(through + timedelta(days=1))
-    if players.empty or team_games.empty:
+    if players.is_empty() or team_games.is_empty():
         print(
             f"ERROR: no raw rows found (players={len(players)}, teams={len(team_games)}). "
             "Is fs_player_games populated? Run the bootstrap first.",

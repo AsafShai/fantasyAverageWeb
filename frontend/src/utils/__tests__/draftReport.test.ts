@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildDraftBoard, buildScoredPicks, buildTeamDiffRanking, buildTeamGrades, topSteals, topBusts } from '../draftReport'
+import { buildDraftBoard, buildScoredPicks, buildTeamDiffRanking, topSteals, topBusts } from '../draftReport'
 import { computePlayerRankings, DEFAULT_CATEGORIES, type RankingCategory } from '../playerRankings'
 import type { Player, DraftPick } from '../../types/api'
 
@@ -217,57 +217,6 @@ describe('buildDraftBoard', () => {
     expect(board.rounds.map(r => r.number)).toEqual([1, 2])
     expect(board.rounds[0].picksByTeam.get(1)?.map(p => p.pick)).toEqual([1, 2])
     expect(board.rounds[0].picksByTeam.has(3)).toBe(false)
-  })
-})
-
-describe.skip('buildTeamGrades', () => {
-  it('grades absolutely on realized/expected value ratio', () => {
-    // A team that beats its slots (valueRank < pick) clears 1.0 and earns an A;
-    // a team that busts every slot falls well under 0.82 and earns an F. Grades
-    // are absolute, so both can coexist without a forced distribution.
-    const beat = [30, 40, 50].map((pick, i) => ({
-      pick, round: 3, team_id: 1, team_name: 'Beat', player_name: `A${i}`, player_id: null,
-      gp: 70, mpg: 30, totalZ: 1, valueRank: pick - 20, diff: 20, badge: 'Steal' as const,
-    }))
-    const missed = [30, 40, 50].map((pick, i) => ({
-      pick, round: 3, team_id: 2, team_name: 'Missed', player_name: `B${i}`, player_id: null,
-      gp: 70, mpg: 30, totalZ: -1, valueRank: pick + 120, diff: -120, badge: 'Bust' as const,
-    }))
-    const grades = buildTeamGrades([...beat, ...missed])
-
-    const beatGrade = grades.find(g => g.team_name === 'Beat')!
-    const missedGrade = grades.find(g => g.team_name === 'Missed')!
-    expect(beatGrade.ratio).toBeGreaterThan(1)
-    expect(beatGrade.grade).toBe('A')
-    expect(missedGrade.ratio).toBeLessThan(0.82)
-    expect(missedGrade.grade).toBe('F')
-    expect(grades[0].team_name).toBe('Beat')
-  })
-
-  it('rewards the same raw diff more when it happens at an earlier pick', () => {
-    const scoredPicks = [
-      { pick: 50, round: 5, team_id: 1, team_name: 'Early', player_name: 'A', player_id: null, gp: 70, mpg: 30, totalZ: 0, valueRank: 100, diff: -50, badge: 'Bust' as const },
-      { pick: 120, round: 10, team_id: 2, team_name: 'Late', player_name: 'B', player_id: null, gp: 70, mpg: 30, totalZ: 0, valueRank: 170, diff: -50, badge: 'Bust' as const },
-    ]
-    const grades = buildTeamGrades(scoredPicks)
-
-    // Same raw -50 diff, but missing an early slot costs more value: the late
-    // team's efficiency ratio is higher, so it ranks (and grades) above.
-    const early = grades.find(g => g.team_name === 'Early')!
-    const late = grades.find(g => g.team_name === 'Late')!
-    expect(late.ratio).toBeGreaterThan(early.ratio)
-    expect(grades[0].team_name).toBe('Late')
-  })
-
-  it('ignores INJ/DNP picks when grading', () => {
-    const scoredPicks = [
-      { pick: 10, round: 1, team_id: 1, team_name: 'T', player_name: 'Hit', player_id: null, gp: 70, mpg: 30, totalZ: 1, valueRank: 8, diff: 2, badge: 'Fair' as const },
-      { pick: 20, round: 2, team_id: 1, team_name: 'T', player_name: 'Injured', player_id: null, gp: 3, mpg: 20, totalZ: 0, valueRank: null, diff: null, badge: 'INJ' as const },
-    ]
-    const [grade] = buildTeamGrades(scoredPicks)
-    // Ratio is driven only by the one judged pick (10 -> #8), not the injury.
-    const V = (r: number) => 1 / Math.pow(r + 5, 0.7)
-    expect(grade.ratio).toBeCloseTo(V(8) / V(10), 5)
   })
 })
 

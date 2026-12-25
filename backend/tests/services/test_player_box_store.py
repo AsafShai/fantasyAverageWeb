@@ -9,7 +9,6 @@ that recording against a live database and the store against it directly.
 import json
 import math
 import operator
-import sys
 import time
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -189,8 +188,6 @@ def test_every_b2b_minutes_read_matches_the_recorded_sql():
 def test_sums_add_left_to_right_like_postgres_float8_sum():
     values = [0.1] * 10
     assert _naive_sum(values) == 0.9999999999999999        # float8pl, one addition at a time
-    if sys.version_info >= (3, 12):
-        assert sum(values) == 1.0                          # compensated: not what Postgres does
 
 
 def test_whole_number_columns_are_stored_small_and_read_back_exactly():

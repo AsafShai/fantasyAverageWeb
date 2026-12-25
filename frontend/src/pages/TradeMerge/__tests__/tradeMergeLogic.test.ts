@@ -67,27 +67,6 @@ describe('Trade Analyzer logic fixes', () => {
     expect(impact.overBy).toBe(2)
   })
 
-  it('does not treat a waiver drop as a traded give', () => {
-    const deal: Deal = {
-      ...EMPTY_DEAL,
-      teams: [1, 2],
-      moves: [
-        { key: 'id:1', from: 1, to: 2 },
-        { key: 'id:3', from: 2, to: FA },
-      ],
-    }
-    const gives = deal.moves.filter(m => m.from === 2 && m.to !== FA)
-    const drops = deal.moves.filter(m => m.from === 2 && m.to === FA)
-    expect(gives).toEqual([])
-    expect(drops).toHaveLength(1)
-  })
-
-  it('marks punted categories so Side by side can leave them out of W/L', () => {
-    const weights = Object.fromEntries(CATS.map(c => [c, c === 'BLK' ? 0 : 1]))
-    expect(weights.BLK).toBe(0)
-    expect(CATS.filter(c => (weights[c] ?? 1) !== 0)).not.toContain('BLK')
-  })
-
   it('titles a 2-team deal with a pickup and a drop as a 2-team trade, and labels waivers', () => {
     const deal: Deal = {
       ...EMPTY_DEAL,

@@ -132,7 +132,6 @@ test.describe('phone Trade Analyzer', () => {
       await expect(pill).toBeVisible()
       await expect(pill).toHaveAttribute('aria-expanded', 'false')
     }
-    await expect(page.getByRole('button', { name: /Columns|cats only/ })).toHaveCount(0)
     // Totals, Per game and MIN & GP share one row.
     const toolbarTops = await page.locator('.tc-toolbar button').evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().top)))
     expect(toolbarTops).toHaveLength(3)

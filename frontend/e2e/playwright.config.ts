@@ -17,8 +17,9 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: BASE_URL,
-    // Recording every test costs a lot of CPU; CI records the retry of a failed one.
-    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
+    // Recording every test costs about a third of the run's CPU. CI records the
+    // retry of a failed one; on your machine, run it again with `--trace on`.
+    trace: process.env.CI ? 'on-first-retry' : 'off',
     screenshot: 'only-on-failure',
   },
   projects: [

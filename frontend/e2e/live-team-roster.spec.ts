@@ -175,7 +175,7 @@ for (const moment of Object.keys(LIVE_BLOCKS) as Moment[]) {
         await expect(ausar).toContainText('LIVE')
         await expect(ausar).toContainText('78–71 · Q3 4:12')
         await expect(kawhi).toContainText('L 104–110')
-        await expect(page.getByTestId(mobile ? 'roster-day-totals' : 'roster-day-totals').locator('visible=true').first()).toContainText('Today, so far')
+        await expect(page.getByTestId('roster-day-totals').locator('visible=true').first()).toContainText('Today, so far')
         break
       case 'all final, ESPN pending':
         await expect(noteText).toHaveText('Final · ESPN official pending')
@@ -218,7 +218,7 @@ test('the Daily spoiler toggle: same setting as Box Scores, opponents only when 
   await expect(page.getByTestId('roster-day-note').locator('visible=true').first()).toHaveText(/^Live · lock/)
   await expect(page.getByTestId('roster-day-totals').locator('visible=true')).toHaveCount(0)
   await toTop(page, 'roster-day-note')
-  await page.waitForTimeout(400)   // let the switch finish its colour transition
+  if (process.env.LIVE_SHOTS) await page.waitForTimeout(400)   // let the switch finish its colour transition
   await shot(page, 'team-roster-no-spoilers')
 
   // The setting is the Box Scores one.

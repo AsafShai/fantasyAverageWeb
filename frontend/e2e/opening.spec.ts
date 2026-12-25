@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import type { Page, Route } from '@playwright/test'
 import { test, expect, isMobile } from './support/test'
 import { API_BASE_URL, mockApi } from './support/mockApi'
@@ -107,16 +108,34 @@ test('player and team pages carry the name in the title', async ({ page }) => {
   await expect(page).toHaveTitle('Fantasy One · Fantasy League')
 })
 
+/** Builds the site into `outDir`. Vite refuses to build while another build runs, so this waits for that one to end. */
+async function buildSite(outDir: string) {
+  for (;;) {
+    try {
+      await promisify(execFile)('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error'], { cwd: join(import.meta.dirname, '..') })
+      return
+    } catch (error) {
+      if (!String((error as { stderr?: string }).stderr).includes('Found another Vite build process')) throw error
+      await new Promise(done => setTimeout(done, 500))
+    }
+  }
+}
+
 /*
  * The dev server loads styles its own way, so these run on a production build,
- * answered from disk in place of the server.
+ * answered from disk in place of the server. Not CI's shared build: that one has
+ * test-only flags.
  */
 test.describe('production build', () => {
+  // One worker for these tests, so they share one build.
+  test.describe.configure({ mode: 'default' })
+
   let dist: string
 
-  test.beforeAll(() => {
+  test.beforeAll(async () => {
+    test.setTimeout(60_000)
     dist = mkdtempSync(join(tmpdir(), 'opening-build-'))
-    execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error'], { cwd: join(import.meta.dirname, '..') })
+    await buildSite(dist)
   })
   test.afterAll(() => rmSync(dist, { recursive: true, force: true }))
 

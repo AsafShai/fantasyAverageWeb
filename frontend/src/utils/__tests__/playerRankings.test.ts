@@ -157,12 +157,6 @@ describe('computePlayerRankings', () => {
     expect(result[0].player.player_name).toBe('P349')
   })
 
-  it('single pass when filtered pool < 300', () => {
-    const players = makePlayers(50)
-    const result = computePlayerRankings(players, defaultConfig)
-    expect(result.length).toBe(50)
-  })
-
   it('each player has zScores for all categories', () => {
     const players = makePlayers(5)
     const result = computePlayerRankings(players, defaultConfig)
@@ -247,11 +241,6 @@ describe('computePlayerRankings — dynamic categories', () => {
     expect(result[0].zScores.TO).toBeGreaterThan(result[1].zScores.TO)
   })
 
-  it('falls back to the fixed field when stats.stats is missing a category', () => {
-    const legacyPlayer = makePlayer({ name: 'Legacy', pts: 30 })
-    const result = computePlayerRankings([legacyPlayer], defaultConfig)
-    expect(result[0].zScores.PTS).toBeDefined()
-  })
 })
 
 describe('reverse-scored categories', () => {

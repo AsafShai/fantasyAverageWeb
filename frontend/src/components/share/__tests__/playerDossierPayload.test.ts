@@ -243,9 +243,8 @@ describe('player dossier payload', () => {
     expect(card.heroZValue).toBeGreaterThan(0)
   })
 
-  it('keeps a stable content key and a short share message', () => {
+  it('has a short share message', () => {
     const card = dossier()
-    expect(playerDossierContentKey(card)).toBe(playerDossierContentKey(card))
     expect(playerShareMessage(card, 'https://example.test/player/3')).toBe(
       'Shai Gilgeous-Alexander #1 · Z ' + card.heroZ + '\nRostered by Brick City\nhttps://example.test/player/3',
     )

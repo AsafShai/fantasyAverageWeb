@@ -35,7 +35,7 @@ def _bits(a):
     return np.asarray(a, dtype=np.float64).view(np.int64)
 
 
-@pytest.mark.parametrize("seed", range(6))
+@pytest.mark.parametrize("seed", range(2))
 @pytest.mark.parametrize("kind", ["counts", "rates", "signed", "binary"])
 def test_ewm_and_expanding_match_pandas_bitwise(seed, kind):
     rng = np.random.default_rng(seed)

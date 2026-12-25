@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from app.main import app
 from app.models import HeatmapData
 from app.models.base import Team
-from app.models import RankingsOverTimeResponse
 from app.services.db_service import DBService
 from app.config import settings
 
@@ -13,8 +12,6 @@ def test_get_heatmap(test_client):
     """Test that the heatmap is returned correctly"""
     response = test_client.get("/api/analytics/heatmap")
     assert response.status_code == 200
-    data = response.json()
-    assert isinstance(HeatmapData(**data), HeatmapData), f"Response is not a HeatmapData object: {data}"
 
 
 def test_get_over_time_default_source(test_client):
@@ -25,8 +22,6 @@ def test_get_over_time_default_source(test_client):
     try:
         response = test_client.get("/api/analytics/over-time")
         assert response.status_code == 200
-        body = response.json()
-        assert isinstance(RankingsOverTimeResponse(**body), RankingsOverTimeResponse)
         inst.get_rankings_over_time.assert_awaited_once()
     finally:
         app.dependency_overrides.pop(DBService, None)

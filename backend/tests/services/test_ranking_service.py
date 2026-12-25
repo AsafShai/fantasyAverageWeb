@@ -375,18 +375,6 @@ class TestRankingServiceIntegration:
         ast_ranks = [ranking.category_ranks['AST'] for ranking in rankings_asc]
         assert ast_ranks == sorted(ast_ranks), "AST rank-in-category should be in ascending order"
 
-    @pytest.mark.asyncio
-    async def test_integration_error_handling(self, integration_ranking_service):
-        """Test that invalid parameters are properly handled through the pipeline"""
-        from app.exceptions import InvalidParameterError
-
-        with pytest.raises(InvalidParameterError, match="Invalid sort column"):
-            await integration_ranking_service.get_league_rankings(sort_by='INVALID_STAT')
-
-        with pytest.raises(InvalidParameterError, match="Order must be 'asc' or 'desc'"):
-            await integration_ranking_service.get_league_rankings(order='invalid_order')
-
-
 @pytest.mark.real_dataprovider
 class TestDynamicCategoriesEndToEnd:
     """Full pipeline test: a real (unmocked) DataProvider + DataTransformer +

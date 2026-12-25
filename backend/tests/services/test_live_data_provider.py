@@ -198,7 +198,6 @@ async def test_scoreboard_is_not_asked_again_after_the_last_final(provider, flag
         {"game_id": GAME_A, "status": "final"}, {"game_id": GAME_B, "status": "final"},
     ]}
     await provider.get_averages_df(live=True)
-    calls = provider.scoreboard.await_count
     # Period 24 has two more games (not on these rosters); finish them too.
     provider.scoreboard.return_value = {"games": [
         {"game_id": g, "status": "final"} for g in ("401909976", "401909977", "401909978", "401909979")
