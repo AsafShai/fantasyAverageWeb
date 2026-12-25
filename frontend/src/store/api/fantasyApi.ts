@@ -238,7 +238,7 @@ export const fantasyApi = createApi({
       query: (body) => ({ url: '/projections/predict', method: 'POST', body }),
     }),
     /** One team's default minutes and projections when exactly `out` do not play. */
-    teamMinutes: builder.mutation<TeamMinutesPlayer[], { team: string; out: string[] }>({
+    teamMinutes: builder.mutation<TeamMinutesPlayer[], { team: string; out: string[]; game_date?: string | null }>({
       query: (body) => ({ url: '/matchups/team-minutes', method: 'POST', body }),
     }),
     getFeatureStorePlayers: builder.query<PlayersListResponse, void>({

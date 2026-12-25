@@ -115,7 +115,7 @@ export default function Projections() {
   const { data: upcomingDates = [] } = useGetUpcomingDatesQuery();
   const { data: pastDates = [] } = useGetMatchupDatesQuery(undefined, { skip: !FF_PAST_SLATES });
   const { data: currentSlateDate } = useGetCurrentSlateDateQuery();
-  const { data: matchups = [], isLoading, error } = useGetMatchupsTodayQuery(
+  const { data: matchups = [], isLoading, error, refetch } = useGetMatchupsTodayQuery(
     slateDate ? slateDate.replaceAll('-', '') : undefined
   );
   // Live slate = the "Upcoming (live)" view resolving to today's real slate date.
@@ -123,7 +123,7 @@ export default function Projections() {
   // what-if/debug view where Out is tag-only (InjuryBadge), never filtered.
   const isLiveSlate = slateDate === '' && !!currentSlateDate;
   // Who plays tonight, per team: the injury report unless the visitor says otherwise.
-  const lineups = useLineups(matchups, isLiveSlate);
+  const lineups = useLineups(matchups, isLiveSlate, refetch);
   const [lineupFor, setLineupFor] = useState<{ team: string; player: string } | null>(null);
   const openLineup = lineupFor ? lineups.lineups.get(lineupFor.team) : undefined;
   const openedFrom = lineupFor && lineups.rows.find((m) => m.player_name === lineupFor.player)?.projection;

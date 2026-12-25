@@ -70,6 +70,8 @@ class TeamMinutesRequest(BaseModel):
     team: str = Field(max_length=5)  # ESPN abbreviation
     # Every player of the team taken as not playing, replacing the injury report.
     out: list[Annotated[str, Field(max_length=80)]] = Field(default=[], max_length=30)
+    # The game the page is showing (YYYY-MM-DD): a what-if for another slate is refused.
+    game_date: str | None = Field(default=None, pattern=r'^\d{4}-\d{2}-\d{2}$')
 
 
 class TeamMinutesPlayer(BaseModel):

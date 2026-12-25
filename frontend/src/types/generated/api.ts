@@ -3151,6 +3151,7 @@ export interface components {
             team: string;
             /** @default [] */
             out: string[];
+            game_date?: string | null;
         };
         TeamPrediction: {
             team_id: number;

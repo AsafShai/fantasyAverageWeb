@@ -14,7 +14,7 @@ export interface NextGameProjection {
 }
 
 /** Why the default minutes are what they are, when the injury report moved them. */
-export function minutesNote(data: PlayerNextGameProjection): string | null {
+export function minutesNote(data: { counted_out?: boolean; out_teammates?: string[] | null }): string | null {
   if (data.counted_out) return 'Listed Out or Doubtful: taken as not playing.'
   const out = data.out_teammates ?? []
   return out.length > 0 ? `Minutes adjusted: ${out.join(', ')} out.` : null

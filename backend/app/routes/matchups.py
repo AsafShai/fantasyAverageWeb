@@ -11,7 +11,7 @@ from app.models.matchup_models import DefRanks, DefValues, PlayerMatchupResponse
 from app.models.projection_models import Projection, ProjectionStats, TeamMinutesPlayer, TeamMinutesRequest
 from app.services.data_provider import DataProvider
 from app.services.db_service import DBService
-from app.services.depth_chart_service import DepthChartService
+from app.services.depth_chart_service import DepthChartService, inactive_listing, without_inactive
 from app.services import freshness, injury_service
 from app.services.injury_service import OUT_STATUSES
 from app.services.live_projection_service import LiveProjectionService
@@ -173,31 +173,27 @@ async def team_minutes(request: Request, body: TeamMinutesRequest) -> list[TeamM
     """What-if for one team of the upcoming slate: its players' default minutes
     and projections when exactly ``out`` do not play. The visitor's own view of
     who plays; nothing is stored."""
-    games_today, players_df = await asyncio.gather(
+    games_today, players_df, charts = await asyncio.gather(
         _matchup_service.get_games_today(), _data_provider.get_players_df(stat_split_type_id=0),
+        _depth_chart_service.get_on_depth_chart_names({body.team}),
     )
     game = games_today.get(body.team)
     if game is None:
         raise HTTPException(status_code=404, detail=f'{body.team} is not on the upcoming slate')
+    # A page left open overnight still shows last night's game: its what-if
+    # must not be answered with the next one.
+    slate_date = _matchup_service.get_schedule_date()
+    if body.game_date is not None and slate_date is not None and body.game_date != slate_date:
+        raise HTTPException(status_code=409, detail=f'The slate moved on to {slate_date}')
+    if not await _projection_service.has_minutes_model():
+        # Without it nobody is significant and the answer would be plain
+        # defaults that look like a result.
+        raise HTTPException(status_code=503, detail='The minutes model is not available')
     projections = await _projection_service.project_today(
-        players_df.filter(pl.col('Pro Team') == body.team), {body.team: game},
+        without_inactive(players_df.filter(pl.col('Pro Team') == body.team), charts), {body.team: game},
         frozenset(normalize_player_name(n) for n in body.out), cache=False,
     )
     return [TeamMinutesPlayer(player_name=name, projection=_projection_model(proj)) for name, proj in projections.items()]
-
-
-def _inactive_listing(row: dict, on_depth_chart: bool) -> bool:
-    """ESPN's fantasy player universe keeps retired players under their last
-    NBA team (Zhou Qi on HOU, Paul Zipser on CHI...), ~200 of them. A player
-    no fantasy team owns, with no game this season and not on his team's
-    depth chart is one of those: no projection, no game, hidden by every page
-    (Projections drops anyone off a depth chart), so not sent at all."""
-    if on_depth_chart or row.get('status') == 'ONTEAM':
-        return False
-    try:
-        return float(row.get('GP') or 0) == 0
-    except (TypeError, ValueError):
-        return False
 
 
 async def _build_matchups(date: Optional[str], cache_key: str) -> list[PlayerMatchupResponse]:
@@ -254,24 +250,19 @@ async def _build_matchups(date: Optional[str], cache_key: str) -> list[PlayerMat
 
     # The shared injury rule for the slate's day: NBA report where the team
     # submitted it, otherwise ESPN; none for a past slate.
-    injury_lookup = injury_service.badges_by_player(injury_service.injury_badges_from_frame(
-        date_cls.fromisoformat(resolved_date) if resolved_date else injury_service.today_et(),
-        players_df,
-    ))
+    slate_day = date_cls.fromisoformat(resolved_date) if resolved_date else injury_service.today_et()
+    injury_lookup = injury_service.badges_by_player(injury_service.injury_badges_from_frame(slate_day, players_df))
+    out_names, long_out_names = injury_service.counted_out(slate_day, injury_lookup)
 
-    # Both need the slate, neither needs the other.
-    depth_chart_names, projections = await asyncio.gather(
-        _depth_chart_service.get_on_depth_chart_names(set(games_today.keys())),
-        _projection_service.project_today(
-            players_df, games_today,
-            frozenset(name for name, badge in injury_lookup.items() if badge.status in OUT_STATUSES),
-        ),
-        return_exceptions=True,
-    )
-    if isinstance(depth_chart_names, BaseException):
-        raise depth_chart_names
-    if isinstance(projections, BaseException):
-        logger.error(f'Live projection fetch failed, serving matchups without projections: {type(projections).__name__}: {projections}', exc_info=projections)
+    # The charts first (kept for two hours): the minutes must not take a
+    # player who left the league as a teammate who plays.
+    depth_chart_names = await _depth_chart_service.get_on_depth_chart_names(set(games_today.keys()))
+    try:
+        projections = await _projection_service.project_today(
+            without_inactive(players_df, depth_chart_names), games_today, out_names, long_out_names=long_out_names,
+        )
+    except Exception as exc:
+        logger.error(f'Live projection fetch failed, serving matchups without projections: {type(exc).__name__}: {exc}', exc_info=exc)
         projections = {}
 
     results: list[PlayerMatchupResponse] = []
@@ -285,7 +276,7 @@ async def _build_matchups(date: Optional[str], cache_key: str) -> list[PlayerMat
         on_depth_chart = normalize_player_name(row['Name']) in team_chart
         # An empty chart is a failed fetch/parse (get_on_depth_chart_names
         # returns an empty set then): it says nothing about who is retired.
-        if team_chart and _inactive_listing(row, on_depth_chart):
+        if team_chart and inactive_listing(row, on_depth_chart):
             skipped_inactive += 1
             continue
         opponent = game.opponent

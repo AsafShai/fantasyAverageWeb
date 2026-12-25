@@ -144,13 +144,15 @@ def _season_state(games: int = 12) -> MinutesState:
     return state
 
 
-def _slate(state, out_names=frozenset(), model=None):
+def _slate(state, out_names=frozenset(), model=None, *, long_out_names=frozenset(), rows=ROWS, names=NAMES):
     from app.services.nba_matchup_service import GameInfo
 
-    service, store, patched = _service(state, model or MinutesModel.load(MODEL_PATH), NAMES)
+    service, store, patched = _service(state, model or MinutesModel.load(MODEL_PATH), names)
     with patched, patch("app.services.live_projection_service.current_season", return_value="2026-27"), \
             patch("app.services.live_projection_service.team_id_for_abbr", return_value=DEN):
-        return service._slate_minutes(store, ROWS, {"DEN": GameInfo(opponent="LAL", is_home=True)}, out_names, DAY + timedelta(days=24))
+        return service._slate_minutes(
+            store, rows, {"DEN": GameInfo(opponent="LAL", is_home=True)}, out_names, DAY + timedelta(days=24), long_out_names,
+        )
 
 
 def test_a_player_taken_as_out_gets_zero_and_his_teammates_know_why():
@@ -172,3 +174,55 @@ def test_without_the_model_or_with_too_few_games_the_default_is_the_plain_one():
     assert _slate(None, frozenset({"player1"}))[1] == plain   # no model: nobody is taken as out either
     few = _slate(_season_state(games=4))                      # the model was fitted on 10+ games
     assert few[6]["default_minutes"] == 20.0 and few[6]["significant"]
+
+
+def test_a_new_arrival_taken_as_out_stays_listed_but_moves_nobody():
+    # 34 minutes a night for another team, no game for this one yet.
+    state = _season_state()
+    for g in range(12):
+        state.add_game(99, "2026-27", DAY + timedelta(days=2 * g), [(10, 34.0, "G")])
+    rows, names = ROWS + [{"Name": "Player 10", "Pro Team": "DEN"}], {**NAMES, "player10": 10}
+    playing = _slate(state, rows=rows, names=names)
+    out = _slate(state, frozenset({"player10"}), rows=rows, names=names)
+    assert playing[10]["significant"] and out[10]["significant"] and out[10]["counted_out"]
+    assert out[6]["out_teammates"] == []                     # his new teammates never played with him
+
+
+def test_espn_out_for_a_later_day_holds_only_after_a_long_absence():
+    recent = _slate(_season_state(), long_out_names=frozenset({"player1"}))   # played two days ago
+    assert not recent[1]["counted_out"] and recent[6]["out_teammates"] == []
+    state = MinutesState()
+    for g in range(12):                                      # the star's last game is 20 days back
+        state.add_game(DEN, "2026-27", DAY + timedelta(days=2 * g), [(pid, float(m), pos) for pid, m, pos in ROSTER if pid != 1 or g < 3])
+    gone = _slate(state, long_out_names=frozenset({"player1"}))
+    assert gone[1]["counted_out"] and gone[1]["default_minutes"] == 0.0
+
+
+def test_who_counts_as_out_today_and_on_a_later_day():
+    from app.models.injury_models import InjuryBadge
+    from app.services import injury_service
+
+    badges = {
+        "reported": InjuryBadge(player="Reported", team="Denver Nuggets", status="Out", source="report"),
+        "espnout": InjuryBadge(player="Espn Out", team="DEN", status="Out", source="espn"),
+        "doubtful": InjuryBadge(player="Doubtful", team="DEN", status="Doubtful", source="espn"),
+        "questionable": InjuryBadge(player="Questionable", team="Denver Nuggets", status="Questionable", source="report"),
+    }
+    with patch.object(injury_service, "today_et", return_value=DAY):
+        assert injury_service.counted_out(DAY, badges) == ({"reported", "espnout", "doubtful"}, frozenset())
+        # ESPN's status is today's: for a later game it holds only after a long absence.
+        assert injury_service.counted_out(DAY + timedelta(days=4), badges) == ({"reported"}, {"espnout", "doubtful"})
+
+
+def test_a_player_who_left_the_league_is_not_a_teammate():
+    import polars as pl
+    from app.services.depth_chart_service import without_inactive
+
+    df = pl.DataFrame({
+        "Name": ["On Chart", "Gone Away", "Owned Rookie", "Other Team"],
+        "Pro Team": ["DEN", "DEN", "DEN", "LAL"],
+        "status": ["FREEAGENT", "FREEAGENT", "ONTEAM", "FREEAGENT"],
+        "GP": [0, 0, 0, 0],
+    })
+    assert without_inactive(df, {"DEN": {"onchart"}})["Name"].to_list() == ["On Chart", "Owned Rookie", "Other Team"]
+    assert without_inactive(df, {"DEN": set()}).height == 4   # a failed chart fetch hides nobody

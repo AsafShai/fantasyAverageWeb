@@ -16,7 +16,7 @@ function PeopleIcon() {
 }
 
 /** The small button beside a row's minutes: lit when a significant teammate
- *  does not play tonight, tinted when the visitor changed who plays. */
+ *  does not play tonight, blue (icon and dot) when the visitor changed who plays. */
 export function LineupButton({ team, out, edited, onOpen }: {
   team: string
   out: string[]
@@ -35,7 +35,9 @@ export function LineupButton({ team, out, edited, onOpen }: {
       className={`relative rounded p-1 leading-none hover:bg-sunken-2 ${edited ? 'text-accent' : out.length > 0 ? 'text-ink-3' : 'text-faint'}`}
     >
       <PeopleIcon />
-      {out.length > 0 && <span aria-hidden="true" className="absolute right-0 top-0 size-2 rounded-full bg-warning-solid ring-2 ring-surface" />}
+      {(edited || out.length > 0) && (
+        <span aria-hidden="true" className={`absolute right-0 top-0 size-2 rounded-full ring-2 ring-surface ${edited ? 'bg-accent' : 'bg-warning-solid'}`} />
+      )}
     </Button>
   )
 }
@@ -52,7 +54,7 @@ export function LineupDialog({ lineup, player, onSetPlays, onReset, onClose }: {
 }) {
   const titleId = useId()
   return (
-    <Dialog onClose={onClose} labelledBy={titleId} size="sm">
+    <Dialog onClose={onClose} labelledBy={titleId} size="md">
       <Heading id={titleId} as="h2" size="card">Who plays · {lineup.team}</Heading>
       <p className="mt-1 text-sm text-muted">
         Out, Doubtful and Suspended count as not playing. Change who plays to see the minutes move.
@@ -65,8 +67,9 @@ export function LineupDialog({ lineup, player, onSetPlays, onReset, onClose }: {
       <ul className="mt-3 divide-y divide-line-soft">
         {lineup.players.map((p) => (
           <li key={p.name} className="flex items-center gap-2 py-2">
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
-              {p.name} <InjuryBadge info={badgeFromStatus(p.name, p.status, p.source)} />
+            <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-ink">
+              <span className="truncate">{p.name}</span>
+              <span className="shrink-0"><InjuryBadge info={badgeFromStatus(p.name, p.status, p.source)} /></span>
             </span>
             {p.plays !== p.reportedPlays && <span className="rounded bg-chip-blue px-1.5 py-0.5 text-2xs font-semibold text-on-chip-blue">Edited</span>}
             <span className="text-xs tabular-nums text-muted">{Math.round(p.minutes)} min</span>

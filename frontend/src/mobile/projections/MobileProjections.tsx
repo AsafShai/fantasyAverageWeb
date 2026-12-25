@@ -326,7 +326,7 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId, lineup, onOp
         {lineup && (
           <PhoneButton size="sm" className="ml-auto" onClick={() => onOpenLineup(matchup.pro_team, matchup.player_name)}
             aria-label={`Who plays for ${matchup.pro_team}${out.length ? `. Minutes adjusted: ${out.join(', ')} out` : ''}`}>
-            {out.length > 0 && <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-warning-solid" />}
+            {(lineup.edited || out.length > 0) && <span aria-hidden="true" className={`mr-1 inline-block size-2 rounded-full ${lineup.edited ? 'bg-mr-primary' : 'bg-warning-solid'}`} />}
             {lineup.edited ? 'Lineup · edited' : out.length > 0 ? `${out.length} out` : 'Lineup'}
           </PhoneButton>
         )}
