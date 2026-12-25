@@ -9,7 +9,8 @@ exactly as the server asks it for tonight. The one thing training knows that
 the server does not is who really sat: a teammate counts as out when his latest
 game was for this team, he has no line tonight, and his next game (if any) is
 for this team again. So the scores below assume a perfect injury
-report; "no report" is the same model told that nobody is out.
+report; "no report" is the same model told that nobody is out, so those
+teammates are taken as playing, the way the server would take them.
 
 Seasons: the last is the test, the one before it validation, the rest train.
 ``--save`` refits on every season and writes models/minutes/MIN.joblib and its
@@ -47,7 +48,8 @@ def load() -> pd.DataFrame:
 
 def dataset(p: pd.DataFrame, report: bool = True) -> pd.DataFrame:
     """A row per player per game he played, with the features known before it.
-    ``report=False`` tells the features that nobody is out."""
+    ``report=False`` tells the features that nobody is out: the teammates who
+    sat are taken as playing, as the server does without a report."""
     # His appearances in order, to read where he plays next.
     career = {pid: list(zip(g["TEAM_ID"], g["SEASON"])) for pid, g in p.groupby("PLAYER_ID", sort=False)}
     state = MinutesState()
@@ -57,12 +59,14 @@ def dataset(p: pd.DataFrame, report: bool = True) -> pd.DataFrame:
         for team_id, g in teams:
             season = g["SEASON"].iloc[0]
             playing = g["PLAYER_ID"].tolist()
-            out = [pid for pid in state.members(team_id) - set(playing)
-                   if _still_here(career[pid], state.players[pid].games, team_id, season)] if report else []
+            sat = [pid for pid in state.members(team_id) - set(playing)
+                   if _still_here(career[pid], state.players[pid].games, team_id, season)]
             home = "vs" in g["MATCHUP"].iloc[0]
-            night = state.night(team_id, playing, out, day, home, season)
+            night = state.night(team_id, playing if report else playing + sat, sat if report else [], day, home, season)
             minutes = dict(zip(g["PLAYER_ID"], g["MIN"]))
             for pid, x in zip(night.player_ids, night.features):
+                if pid not in minutes:
+                    continue        # he sat: counted as playing for the others, not scored himself
                 meta.append((pid, game_id, season, day, team_id, minutes[pid], state.players[pid].games))
                 rows.append(x)
         for team_id, g in teams:
