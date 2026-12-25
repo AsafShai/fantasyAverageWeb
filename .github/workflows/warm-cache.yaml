@@ -31,7 +31,8 @@ jobs:
           save: 'true'
 
   playwright:
-    runs-on: ubuntu-latest
+    # Same machine as e2e-frontend in pr-check.yaml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
