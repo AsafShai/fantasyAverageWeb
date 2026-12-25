@@ -1,7 +1,7 @@
 import { useGetMinigameLeaderboardQuery } from '../../store/api/fantasyApi'
 import type { GameSlug } from '../../minigames/types'
 import { HINTS_GAMES } from '../../minigames/types'
-import { Card, Heading } from '../../ui'
+import { Card, Heading, Table } from '../../ui'
 
 const PODIUM: Record<number, string> = {
   1: 'bg-tint-amber',
@@ -29,7 +29,7 @@ export default function LeaderboardCard({
       ) : rows.length === 0 ? (
         <p className="text-sm text-faint">No streaks yet — be the first to play.</p>
       ) : (
-        <table className="w-full text-sm">
+        <Table size="own" head="own" box={false} className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase text-muted">
               <th className="py-1 pr-2">#</th>
@@ -59,7 +59,7 @@ export default function LeaderboardCard({
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </Card>
   )

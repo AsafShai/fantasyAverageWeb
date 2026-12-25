@@ -74,7 +74,7 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
   const hint = scopes?.find((s) => s.id === scope)?.hint
 
   return (
-    <div className="mr-root mr-nba" data-testid="mobile-injuries">
+    <div className="mr-root mr-page" data-testid="mobile-injuries">
       <div className="mr-nba-head">
         <h1 className="mr-h1">Injury Report</h1>
         <span className="mr-meta">Live NBA injury statuses - updates streamed in real-time. Times shown in your local timezone.</span>

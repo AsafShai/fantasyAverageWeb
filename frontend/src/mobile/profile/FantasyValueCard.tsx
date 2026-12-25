@@ -50,21 +50,21 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
 
   return (
     <PhoneCard title={`Fantasy Value · ${periodLabel}`} action={head} aria-label="Fantasy Value" fold={{ open, onToggle: toggle }}>
-      <div className="mr-pp-tiles mr-c2">
-        <div className="mr-pp-tile">
-          <span className="mr-pp-tl">Overall rank</span>
+      <div className="mr-tiles mr-c2">
+        <div className="mr-tile">
+          <span className="mr-tile-k">Overall rank</span>
           {summary ? (
             summary.rank != null ? (
-              <span className="mr-pp-tv" data-testid="fantasy-rank">
+              <span className="mr-tile-v" data-testid="fantasy-rank">
                 #{summary.rank} <span className="mr-meta">of {summary.poolSize}</span>
               </span>
             ) : (
-              <span className="mr-pp-tv mr-pp-sm" data-testid="fantasy-rank">
+              <span className="mr-tile-v mr-pp-sm" data-testid="fantasy-rank">
                 Outside top {summary.poolSize}
               </span>
             )
           ) : (
-            <span className="mr-pp-tv mr-pp-faint">—</span>
+            <span className="mr-tile-v mr-pp-faint">—</span>
           )}
           {summary && summary.positionRanks.length > 0 && (
             <span className="mr-meta">
@@ -72,8 +72,8 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
             </span>
           )}
         </div>
-        <div className="mr-pp-tile">
-          <span className="mr-pp-tl mr-pp-tl-row">
+        <div className="mr-tile">
+          <span className="mr-tile-k mr-pp-tl-row">
             Z-score
             <InfoTip
               title="Z-score"
@@ -82,11 +82,11 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
             />
           </span>
           {summary ? (
-            <span className={`mr-pp-tv ${tone(summary.totalZ, 0.25)}`} data-testid="fantasy-z">
+            <span className={`mr-tile-v ${tone(summary.totalZ, 0.25)}`} data-testid="fantasy-z">
               {signed(summary.totalZ)}
             </span>
           ) : (
-            <span className="mr-pp-tv mr-pp-faint">—</span>
+            <span className="mr-tile-v mr-pp-faint">—</span>
           )}
         </div>
       </div>

@@ -549,6 +549,10 @@
   .ui-notice-warning { @apply border-line-amber bg-tint-amber text-warning-strong; }
   .ui-notice-info { @apply border-line-blue bg-tint-blue text-title-blue; }
 
+  .ui-phone-notice { @apply rounded-xl px-3 py-2 text-[12.5px]; }
+  .ui-phone-notice-warning { background: var(--mr-pill-quest-bg); color: var(--mr-pill-quest-fg); }
+  .ui-phone-notice-error { background: var(--mr-pill-out-bg); color: var(--mr-pill-out-fg); }
+
   /* ── Sorting column header ── */
   .ui-sort-cell { @apply cursor-pointer select-none; }
   .ui-sort { @apply inline-flex items-center gap-0.5; text-transform: inherit; }
@@ -556,14 +560,19 @@
   /* ── Table: plain th and td inside are styled from here ── */
   .ui-table-box { @apply overflow-x-auto; }
   .ui-table-tall { @apply isolate max-h-[70vh] overflow-auto; }
-  .ui-table { @apply min-w-full text-sm; }
-  .ui-table > thead { @apply bg-sunken; }
+  .ui-table { @apply min-w-full; }
+  .ui-table-sm, .ui-table-md, .ui-table-roomy, .ui-table-lg, .ui-table-xl { @apply text-sm; }
+  .ui-table-dense { @apply text-xs sm:text-sm; }
+  .ui-table-head > thead { @apply bg-sunken; }
   .ui-table-tall > .ui-table > thead { @apply sticky top-0 z-20; }
-  .ui-table > thead > tr > th { @apply text-left; }
+  .ui-table-head > thead > tr > th { @apply text-left; }
   .ui-table-head-caps > thead > tr > th { @apply text-xs font-semibold uppercase tracking-wider text-muted; }
   .ui-table-head-plain > thead > tr > th { @apply font-medium text-ink-3; }
+  .ui-table-dense > * > tr > :is(th, td) { @apply px-1.5 py-1.5 sm:px-3 sm:py-2; }
+  .ui-table-dense > thead > tr > th { @apply py-2; }
   .ui-table-sm > * > tr > :is(th, td) { @apply px-2 py-1.5; }
   .ui-table-md > * > tr > :is(th, td) { @apply px-3 py-2; }
+  .ui-table-roomy > * > tr > :is(th, td) { @apply px-3 py-3; }
   .ui-table-lg > * > tr > :is(th, td) { @apply px-4 py-3; }
   .ui-table-xl > * > tr > :is(th, td) { @apply px-6 py-4; }
   .ui-table-xl > thead > tr > th { @apply border-b border-line-card bg-table-head py-3 font-medium; }

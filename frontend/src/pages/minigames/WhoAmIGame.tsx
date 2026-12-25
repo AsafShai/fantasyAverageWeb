@@ -29,7 +29,7 @@ import {
   type WhoAmIGuessRow,
 } from '../../minigames/types'
 import { useMobileRedesign } from '../../mobile/flag'
-import { useSheetHistory, Button } from '../../ui'
+import { useSheetHistory, Button, Table } from '../../ui'
 import { GUESS_FILL } from '../../ui/tones'
 
 function cellClass(state: string) {
@@ -267,43 +267,41 @@ export default function WhoAmIGame() {
       )}
 
       {/* Desktop guess table */}
-      <div className="hidden sm:block overflow-x-auto">
-        <table className="min-w-full text-xs">
-          <thead>
-            <tr className="text-left text-muted">
-              <th className="p-1">Guess</th>
-              {WHO_AM_I_COLUMNS.map((c) => (
-                <ColumnHeader
-                  key={c.key}
-                  colKey={c.key}
-                  label={c.label}
-                  onOpenMap={() => setMapOpen(true)}
-                />
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.guessedPlayerId}>
-                <td className="p-1 font-medium whitespace-nowrap">{row.guessedName}</td>
-                {WHO_AM_I_COLUMNS.map((c) => {
-                  const cell = row.feedback[c.key]
-                  return (
-                    <td key={c.key} className="p-1">
-                      <div
-                        className={`rounded px-1 py-1 text-center whitespace-nowrap ${cellClass(cell.state)}`}
-                      >
-                        {row.display[c.key]}
-                        {dirArrow(cell.dir)}
-                      </div>
-                    </td>
-                  )
-                })}
-              </tr>
+      <Table size="own" head="own" className="text-xs" boxClassName="hidden sm:block">
+        <thead>
+          <tr className="text-left text-muted">
+            <th className="p-1">Guess</th>
+            {WHO_AM_I_COLUMNS.map((c) => (
+              <ColumnHeader
+                key={c.key}
+                colKey={c.key}
+                label={c.label}
+                onOpenMap={() => setMapOpen(true)}
+              />
             ))}
-          </tbody>
-        </table>
-      </div>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.guessedPlayerId}>
+              <td className="p-1 font-medium whitespace-nowrap">{row.guessedName}</td>
+              {WHO_AM_I_COLUMNS.map((c) => {
+                const cell = row.feedback[c.key]
+                return (
+                  <td key={c.key} className="p-1">
+                    <div
+                      className={`rounded px-1 py-1 text-center whitespace-nowrap ${cellClass(cell.state)}`}
+                    >
+                      {row.display[c.key]}
+                      {dirArrow(cell.dir)}
+                    </div>
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </Table>
 
       {mobile && inRound && (
         <WhoAmIMobileToolbar

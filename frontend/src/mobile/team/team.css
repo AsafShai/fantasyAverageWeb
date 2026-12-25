@@ -3,8 +3,6 @@
  * Kept out of mobile.css so the step 4 page PRs don't collide.
  */
 
-.mr-page { display: flex; flex-direction: column; gap: 12px; padding: 0 12px; min-width: 0; }
-.mr-page-head { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
 
 /* ── Teams list ── */
 .mr-tm-list { display: flex; flex-direction: column; gap: 8px; }
@@ -182,12 +180,6 @@
 /* ── key/value rows + tiles ── */
 .mr-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 3px 0; }
 .mr-kv b { font-family: var(--mr-font-num); font-variant-numeric: tabular-nums; text-align: right; }
-.mr-tiles { display: grid; gap: 6px; }
-.mr-tiles.mr-c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.mr-tiles.mr-c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.mr-tile { background: var(--mr-sunken); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.mr-tile-k { font-size: 10px; font-weight: 700; color: var(--mr-muted); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-tile-v { font-family: var(--mr-font-num); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ── controls row ── */
 .mr-row { display: flex; align-items: center; gap: 8px; min-width: 0; }

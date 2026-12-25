@@ -163,11 +163,11 @@ function LeagueAveragesCard({ summary }: { summary: LeagueSummary }) {
       }
     >
       <span className="mr-meta mr-today-sub">{leagueAveragesSubtitle(summary.live)}</span>
-      <dl className="mr-today-tiles mr-today-c3">
+      <dl className="mr-tiles mr-c3">
         {tiles.map((t) => (
-          <div key={t.label} className={`mr-today-tile ${'moved' in t && t.moved ? 'mr-today-moved' : ''}`.trim()} data-moved={('moved' in t && t.moved) || undefined}>
-            <dt className="mr-today-tl">{t.label}</dt>
-            <dd className="mr-today-tv mr-num">{t.value}</dd>
+          <div key={t.label} className={`mr-tile ${'moved' in t && t.moved ? 'mr-today-moved' : ''}`.trim()} data-moved={('moved' in t && t.moved) || undefined}>
+            <dt className="mr-tile-k">{t.label}</dt>
+            <dd className="mr-tile-v">{t.value}</dd>
           </div>
         ))}
       </dl>

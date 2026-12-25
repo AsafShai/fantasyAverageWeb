@@ -16,6 +16,7 @@ import { Caret, StatTiles } from './shared'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { orderLaneIds, useLanes } from './helpers'
 import '../Trade/trade-comparison.css'
+import { Table } from '../../ui'
 
 const LENSES: { value: Lens; label: string }[] = [
   { value: 'players', label: 'Players' },
@@ -431,22 +432,20 @@ function RosterImpact() {
         {sides}
         <p className={`tm-zmove ${zMove.tone}`}>{zMove.text}</p>
         {impact.overBy > 0 && <p className="tm-overwarn">{laneName(id)} is {impact.overBy} over the roster limit. Scores include every player until a drop is chosen.</p>}
-        <div className="tm-tw">
-          <table className="tm-pt">
-            <thead><tr><th className="l">Cat</th><th>Before</th><th>After</th><th>Change</th><th><span className="sr-only">Direction</span></th></tr></thead>
-            <tbody>
-              {impact.rows.map(r => (
-                <tr key={r.cat} className={r.punted ? 'punted' : ''}>
-                  <td className="l"><b>{CATEGORY_LABELS[r.cat] ?? r.cat}</b></td>
-                  <td className="numf"><span>{valueText(r.cat, r.before, total)}</span><span className={`zs ${zClass(r.zBefore)}`}>Z {zText(r.zBefore)}</span></td>
-                  <td className="numf"><b>{valueText(r.cat, r.after, total)}</b><span className={`zs ${zClass(r.zAfter)}`}>Z {zText(r.zAfter)}</span></td>
-                  <td className={r.punted ? 'same' : r.change > 0 ? 'up' : r.change < 0 ? 'down' : 'same'}><b className="numf">{changeText(r.cat, r.delta, total)}</b></td>
-                  <td>{bar(r)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table size="own" head="own" className="tm-pt" boxClassName="tm-tw">
+          <thead><tr><th className="l">Cat</th><th>Before</th><th>After</th><th>Change</th><th><span className="sr-only">Direction</span></th></tr></thead>
+          <tbody>
+            {impact.rows.map(r => (
+              <tr key={r.cat} className={r.punted ? 'punted' : ''}>
+                <td className="l"><b>{CATEGORY_LABELS[r.cat] ?? r.cat}</b></td>
+                <td className="numf"><span>{valueText(r.cat, r.before, total)}</span><span className={`zs ${zClass(r.zBefore)}`}>Z {zText(r.zBefore)}</span></td>
+                <td className="numf"><b>{valueText(r.cat, r.after, total)}</b><span className={`zs ${zClass(r.zAfter)}`}>Z {zText(r.zAfter)}</span></td>
+                <td className={r.punted ? 'same' : r.change > 0 ? 'up' : r.change < 0 ? 'down' : 'same'}><b className="numf">{changeText(r.cat, r.delta, total)}</b></td>
+                <td>{bar(r)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
         <div className="tm-pfoot"><span><b>{laneName(id)}</b> {wl}</span><span>{meta}. Z is {zHead}.</span></div>
         {who}
       </>
@@ -462,7 +461,7 @@ function RosterImpact() {
       {impact.overBy > 0 && <p className="tm-overwarn">{laneName(id)} is {impact.overBy} over the roster limit. Scores include every player until a drop is chosen.</p>}
       <div className="tm-rgrid">
         <div className="tm-rtable">
-          <table className="tm-tbl">
+          <Table size="own" head="own" box={false} className="tm-tbl">
             <thead>
               <tr><th className="l">Cat</th><th>Before</th><th className="zh">Z</th><th>After</th><th className="zh">Z</th><th>Change</th><th style={{ width: '22%' }}><span className="sr-only">Direction</span></th></tr>
             </thead>
@@ -479,7 +478,7 @@ function RosterImpact() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
           <p className="tm-hint">{meta}. Z is {zHead}. Change and the bar compare the numbers before and after: higher wins the category.</p>
         </div>
         {who}

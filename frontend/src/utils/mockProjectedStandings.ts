@@ -191,7 +191,7 @@ function firstNPlayerIds(session: MockSession, team: number, topN: number): stri
 
 export function buildProjectedStandings(input: {
   session: MockSession
-  detailsById: Map<string, AdpPlayer>
+  detailsById: ReadonlyMap<string, AdpPlayer>
   statsFrom: StatsFrom
   mode: StandingsMode
   topN: number

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Chip, ChipRow } from '../../ui'
-import './activity.css'
 
 interface Props<T extends string> {
   tabs: readonly T[]
@@ -20,14 +19,14 @@ interface Props<T extends string> {
  */
 export default function MobileActivity<T extends string>({ tabs, labels, tab, onTabChange, pendingTab, pendingCount, children }: Props<T>) {
   return (
-    <div className="mr-root mr-page mr-act">
+    <div className="mr-root mr-page">
       <div className="mr-page-head">
         <h1 className="mr-h1">League Activity</h1>
         <span className="mr-meta">
           Follow roster moves, pending trades, and how completed deals worked out.
         </span>
       </div>
-      <ChipRow label="League activity views" className="mr-act-tabs">
+      <ChipRow label="League activity views" className="-mx-3 flex-none! px-3">
         {tabs.map((t) => (
           <Chip
             key={t}
@@ -37,14 +36,14 @@ export default function MobileActivity<T extends string>({ tabs, labels, tab, on
           >
             {labels[t]}
             {t === pendingTab && pendingCount > 0 && (
-              <span aria-hidden="true" className="mr-act-badge mr-num">
+              <span aria-hidden="true" className="mr-num ml-1.5 rounded-full bg-(--mr-pill-quest-bg) px-1.5 text-2xs font-bold text-(--mr-pill-quest-fg)">
                 {pendingCount}
               </span>
             )}
           </Chip>
         ))}
       </ChipRow>
-      <div className="mr-act-panel">{children}</div>
+      <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </div>
   )
 }

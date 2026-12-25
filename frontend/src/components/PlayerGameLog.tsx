@@ -4,7 +4,7 @@ import { useSectionOpen } from '../hooks/useSectionOpen'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import type { PlayerGameLogGame } from '../types/api'
-import { ZValue, FantasyTeamTag } from './boxScores/BoxScorePanel'
+import { ZValue, FantasyTeamTag } from './boxScores/panel/playerMarks'
 import { GameLogZ } from './boxScores/ZScoreBreakdown'
 import {
   COUNT_COLS,
@@ -28,7 +28,7 @@ import {
 import LoadingSpinner from './LoadingSpinner'
 import ErrorMessage from './ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
-import { Card, Heading, SortHeader } from '../ui'
+import { Card, Heading, SortHeader, Table } from '../ui'
 
 const signedTone = (value: number) => (value > 0 ? 'text-success-strong' : value < 0 ? 'text-danger' : '')
 
@@ -131,121 +131,118 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
       ) : shown.length === 0 ? (
         <p className="py-12 text-center text-sm text-faint">No games in the log yet.</p>
       ) : (
-        <div className="overflow-auto max-h-[32rem] rounded-md border border-line">
-          <table className="min-w-full text-sm border-separate border-spacing-0">
-            <caption className="sr-only">Game log. Column headers sort the games. Opponent opens the box score.</caption>
-            <thead>
-              <tr>
-                <SortHead label="Date" column="date" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} left-0 top-0 text-left min-w-[4.75rem]`} />
-                <SortHead label="Opp" column="opp" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} ${pinnedEdge} left-[4.75rem] top-0 text-left min-w-[7.25rem]`} />
-                <SortHead label="Z" column="z" sort={sort} onSort={onSort} title="This game versus the league average, equal weights. Open it for each category." className={`${head} sticky top-0 z-20 bg-sunken`} />
-                {statHeads.map((col) => (
-                  <SortHead key={col.label} label={col.label} column={col.key} sort={sort} onSort={onSort} title={col.title} className={`${head} sticky top-0 z-20 bg-sunken`} />
-                ))}
-                <SortHead label="Fantasy" column="team" sort={sort} onSort={onSort} title="Fantasy team that rostered him on the night of the game" className={`${head} sticky top-0 z-20 bg-sunken`} />
-              </tr>
-              <tr>
-                <th className={`${head} ${stickyAvg} left-0 top-[33px] text-left normal-case tracking-normal text-ink-3`}>Avg</th>
-                <th className={`${head} ${stickyAvg} ${pinnedEdge} left-[4.75rem] top-[33px] text-left normal-case tracking-normal tabular-nums text-ink-3 min-w-[7.25rem]`} title="Wins–losses">
-                  {record(shown)}
+        <Table size="own" head="own" className="text-sm border-separate border-spacing-0" caption="Game log. Column headers sort the games. Opponent opens the box score." boxClassName="overflow-auto max-h-[32rem] rounded-md border border-line">
+          <thead>
+            <tr>
+              <SortHead label="Date" column="date" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} left-0 top-0 text-left min-w-[4.75rem]`} />
+              <SortHead label="Opp" column="opp" sort={sort} onSort={onSort} align="left" className={`${head} ${stickyHead} ${pinnedEdge} left-[4.75rem] top-0 text-left min-w-[7.25rem]`} />
+              <SortHead label="Z" column="z" sort={sort} onSort={onSort} title="This game versus the league average, equal weights. Open it for each category." className={`${head} sticky top-0 z-20 bg-sunken`} />
+              {statHeads.map((col) => (
+                <SortHead key={col.label} label={col.label} column={col.key} sort={sort} onSort={onSort} title={col.title} className={`${head} sticky top-0 z-20 bg-sunken`} />
+              ))}
+              <SortHead label="Fantasy" column="team" sort={sort} onSort={onSort} title="Fantasy team that rostered him on the night of the game" className={`${head} sticky top-0 z-20 bg-sunken`} />
+            </tr>
+            <tr>
+              <th className={`${head} ${stickyAvg} left-0 top-[33px] text-left normal-case tracking-normal text-ink-3`}>Avg</th>
+              <th className={`${head} ${stickyAvg} ${pinnedEdge} left-[4.75rem] top-[33px] text-left normal-case tracking-normal tabular-nums text-ink-3 min-w-[7.25rem]`} title="Wins–losses">
+                {record(shown)}
+              </th>
+              <th className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal`}>
+                {avgZ == null ? '—' : <ZValue z={avgZ} />}
+              </th>
+              {COUNT_COLS.slice(0, 1).map((col) => (
+                <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+                  {mean(shown, col.key)}
                 </th>
-                <th className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal`}>
-                  {avgZ == null ? '—' : <ZValue z={avgZ} />}
+              ))}
+              <th className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+                {meanUsage(shown)}
+              </th>
+              {COUNT_COLS.slice(1, 6).map((col) => (
+                <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+                  {mean(shown, col.key)}
                 </th>
-                {COUNT_COLS.slice(0, 1).map((col) => (
-                  <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
-                    {mean(shown, col.key)}
-                  </th>
-                ))}
-                <th className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
-                  {meanUsage(shown)}
+              ))}
+              {SHOT_COLS.map((col) => (
+                <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+                  {shotPct(
+                    shown.reduce((sum, game) => sum + game[col.made], 0),
+                    shown.reduce((sum, game) => sum + game[col.att], 0),
+                  )}
                 </th>
-                {COUNT_COLS.slice(1, 6).map((col) => (
-                  <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
-                    {mean(shown, col.key)}
-                  </th>
-                ))}
-                {SHOT_COLS.map((col) => (
-                  <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
-                    {shotPct(
-                      shown.reduce((sum, game) => sum + game[col.made], 0),
-                      shown.reduce((sum, game) => sum + game[col.att], 0),
-                    )}
-                  </th>
-                ))}
-                {COUNT_COLS.slice(6).map((col) => (
-                  <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
-                    {mean(shown, col.key)}
-                  </th>
-                ))}
-                <th className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-faint`}>—</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ordered.map((game) => {
-                const date = logDate(game.game_date)
-                return (
-                  <tr key={game.game_id} className="group">
-                    <td className={`${stickyBody} left-0 border-t border-line-soft px-2 py-1.5 min-w-[4.75rem]`}>
-                      <time dateTime={game.game_date} className="block leading-tight">
-                        <span className="block text-3xs uppercase tracking-wide text-faint">{date.weekday}</span>
-                        <span className="text-ink-3">{date.day}</span>
-                      </time>
+              ))}
+              {COUNT_COLS.slice(6).map((col) => (
+                <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+                  {mean(shown, col.key)}
+                </th>
+              ))}
+              <th className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-faint`}>—</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ordered.map((game) => {
+              const date = logDate(game.game_date)
+              return (
+                <tr key={game.game_id} className="group">
+                  <td className={`${stickyBody} left-0 border-t border-line-soft px-2 py-1.5 min-w-[4.75rem]`}>
+                    <time dateTime={game.game_date} className="block leading-tight">
+                      <span className="block text-3xs uppercase tracking-wide text-faint">{date.weekday}</span>
+                      <span className="text-ink-3">{date.day}</span>
+                    </time>
+                  </td>
+                  <td className={`${stickyBody} ${pinnedEdge} left-[4.75rem] border-t border-line-soft px-2 py-1.5 min-w-[7.25rem]`}>
+                    <Link
+                      to={`/box-scores?date=${game.game_date}&game=${game.game_id}`}
+                      state={{ from: `/player/${playerId}` }}
+                      className="flex flex-col items-start leading-tight text-link-strong hover:underline"
+                      title="Box score"
+                    >
+                      <span className="whitespace-nowrap">
+                        <span className="text-faint font-normal">{game.is_home ? 'vs' : '@'}</span>{' '}
+                        {game.opponent}
+                      </span>
+                      <Result game={game} />
+                    </Link>
+                  </td>
+                  <td className={`${cell} border-t border-line-soft`}>
+                    <GameLogZ z={zs.get(game.game_id)} name={name} playerId={playerId} stats={gameLineStats(game)} source={zSource} />
+                  </td>
+                  {COUNT_COLS.slice(0, 1).map((col) => (
+                    <td key={col.label} className={`${cell} border-t border-line-soft ${col.strong ? 'font-semibold text-ink' : ''}`}>
+                      {whole(game[col.key])}
                     </td>
-                    <td className={`${stickyBody} ${pinnedEdge} left-[4.75rem] border-t border-line-soft px-2 py-1.5 min-w-[7.25rem]`}>
-                      <Link
-                        to={`/box-scores?date=${game.game_date}&game=${game.game_id}`}
-                        state={{ from: `/player/${playerId}` }}
-                        className="flex flex-col items-start leading-tight text-link-strong hover:underline"
-                        title="Box score"
-                      >
-                        <span className="whitespace-nowrap">
-                          <span className="text-faint font-normal">{game.is_home ? 'vs' : '@'}</span>{' '}
-                          {game.opponent}
-                        </span>
-                        <Result game={game} />
-                      </Link>
+                  ))}
+                  <td className={`${cell} border-t border-line-soft`}>
+                    {usageText(game.usg)}
+                  </td>
+                  {COUNT_COLS.slice(1, 6).map((col) => (
+                    <td key={col.label} className={`${cell} border-t border-line-soft ${col.strong ? 'font-semibold text-ink' : ''}`}>
+                      {whole(game[col.key])}
                     </td>
-                    <td className={`${cell} border-t border-line-soft`}>
-                      <GameLogZ z={zs.get(game.game_id)} name={name} playerId={playerId} stats={gameLineStats(game)} source={zSource} />
+                  ))}
+                  {SHOT_COLS.map((col) => (
+                    <td key={col.label} className={`${cell} border-t border-line-soft`} title={shotPct(game[col.made], game[col.att])}>
+                      {shotLine(game[col.made], game[col.att])}
                     </td>
-                    {COUNT_COLS.slice(0, 1).map((col) => (
-                      <td key={col.label} className={`${cell} border-t border-line-soft ${col.strong ? 'font-semibold text-ink' : ''}`}>
-                        {whole(game[col.key])}
-                      </td>
-                    ))}
-                    <td className={`${cell} border-t border-line-soft`}>
-                      {usageText(game.usg)}
+                  ))}
+                  {COUNT_COLS.slice(6).map((col) => (
+                    <td
+                      key={col.label}
+                      className={`${cell} border-t border-line-soft`}
+                    >
+                      {col.signed
+                        ? <span className={signedTone(game[col.key])}>{signed(game[col.key])}</span>
+                        : whole(game[col.key])}
                     </td>
-                    {COUNT_COLS.slice(1, 6).map((col) => (
-                      <td key={col.label} className={`${cell} border-t border-line-soft ${col.strong ? 'font-semibold text-ink' : ''}`}>
-                        {whole(game[col.key])}
-                      </td>
-                    ))}
-                    {SHOT_COLS.map((col) => (
-                      <td key={col.label} className={`${cell} border-t border-line-soft`} title={shotPct(game[col.made], game[col.att])}>
-                        {shotLine(game[col.made], game[col.att])}
-                      </td>
-                    ))}
-                    {COUNT_COLS.slice(6).map((col) => (
-                      <td
-                        key={col.label}
-                        className={`${cell} border-t border-line-soft`}
-                      >
-                        {col.signed
-                          ? <span className={signedTone(game[col.key])}>{signed(game[col.key])}</span>
-                          : whole(game[col.key])}
-                      </td>
-                    ))}
-                    <td className={`${cell} border-t border-line-soft text-left`}>
-                      <FantasyTeamTag value={game.fantasy ?? undefined} />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+                  ))}
+                  <td className={`${cell} border-t border-line-soft text-left`}>
+                    <FantasyTeamTag value={game.fantasy ?? undefined} />
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </Table>
       )}
     </Card>
   )

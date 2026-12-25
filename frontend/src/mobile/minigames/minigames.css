@@ -1,5 +1,4 @@
 /* Minigames on a phone (step 5). Page-local: everything is under .mr-mg. */
-.mr-mg { display: flex; flex-direction: column; gap: 12px; padding: 0 12px; min-width: 0; }
 .mr-mg-head { display: flex; flex-direction: column; gap: 4px; padding: 0 2px; }
 .mr-mg-lead { margin: 0; font-size: 14px; line-height: 1.5; color: var(--mr-muted); }
 .mr-mg-back { align-self: flex-start; padding: 0 2px; font-size: 14px; }
