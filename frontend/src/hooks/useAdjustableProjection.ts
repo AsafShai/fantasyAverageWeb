@@ -55,7 +55,7 @@ export function useAdjustableProjection(matchup: PlayerMatchup, resetKey: number
           player_name: matchup.player_name, opponent: matchup.opponent,
           is_home: matchup.is_home, minutes: v,
           // Who is out changes the line, not only the minutes: the same teammates as his slate line.
-          team: matchup.pro_team, out_teammates: proj?.out_teammates ?? [],
+          ...whoIsOut(matchup.pro_team, proj),
         }).unwrap()
         setStats(res.stats)
       } catch { /* ignore transient predict errors */ }
@@ -74,6 +74,18 @@ export function useAdjustableProjection(matchup: PlayerMatchup, resetKey: number
   const isAdjusted = Math.round(minutes) !== Math.round(defaultMinutes)
 
   return { proj, minutes, stats, setMinutes, resetToDefault, defaultMinutes, isAdjusted }
+}
+
+/**
+ * What a re-prediction is told about the teammates out, so its line agrees
+ * with the slate's own. Nothing when the slate itself was not told who is out.
+ */
+export function whoIsOut(
+  team: string,
+  proj: { out_known?: boolean; out_teammates?: string[]; out_unseen?: string[] } | null | undefined,
+): { team?: string; out_teammates?: string[] } {
+  if (!proj || proj.out_known === false) return {}
+  return { team, out_teammates: [...(proj.out_teammates ?? []), ...(proj.out_unseen ?? [])] }
 }
 
 export function fmtProjStat(n: number, integer: boolean): string {

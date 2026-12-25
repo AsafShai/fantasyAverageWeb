@@ -70,6 +70,9 @@ class NightFetch:
     expected_games: int          # countable regular-season games on the scoreboard
     complete: bool               # all expected games final AND the logs cover them
     shots: list = field(default_factory=list)  # field-goal attempts (espn.shots rows), best effort
+    # player id -> minutes.ABSENCE_FEATURES from who really sat (the caller fills
+    # it from earlier box scores); a player not in it is scored as not told.
+    absence: dict = field(default_factory=dict)
 
 
 def fetch_night(game_date: date) -> NightFetch:
@@ -221,6 +224,7 @@ def evaluate_night(
             is_home=ev.is_home,
             game_date=night.game_date,
             minutes=ev.real_minutes,
+            absence=night.absence.get(ev.player_id),
         ))
         meta.append(ev)
 

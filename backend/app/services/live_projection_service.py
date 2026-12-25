@@ -221,11 +221,8 @@ class LiveProjectionService:
             base = {pid: _default_minutes(store, pid) for pid in names}
             team_id = team_id_for_abbr(team)
             if minutes is None or team_id is None or out_names is None:
+                # Who is out is not known: the stat models are not told either.
                 defaults.update((pid, _plain_default(base[pid])) for pid in names)
-                if minutes is not None and team_id is not None:
-                    # Who is out is not known: the stat models are told nobody is.
-                    night = minutes.state.night(team_id, list(names), [], today, games_today[team].is_home, season)
-                    absence.update(_absence(night))
                 continue
             out = {pid for pid, name in names.items() if normalize_player_name(name) in out_names}
             night = minutes.state.night(
@@ -235,6 +232,8 @@ class LiveProjectionService:
             absence.update(_absence(night))
             # The significant teammates taken as out, biggest first: why a default moved.
             moved_by = sorted(night.out, key=lambda p: -night.out[p])
+            # Out, but no game for this team yet: night left them out of the picture.
+            unseen = out - minutes.state.members(team_id)
             for pid in names:
                 value = predicted.get(pid)
                 # The model was fitted on players with MIN_GAMES on record; fewer keep the plain default.
@@ -248,6 +247,8 @@ class LiveProjectionService:
                     or (pid in out and minutes.state.default(pid) >= SIGNIFICANT),
                     'counted_out': pid in out,
                     'out_teammates': [names[p] for p in moved_by if p != pid],
+                    'out_unseen': sorted(names[p] for p in unseen if p != pid),
+                    'out_known': True,
                 }
         return defaults, absence
 
@@ -325,7 +326,10 @@ def _absence(night) -> dict[int, dict[str, float]]:
 
 
 def _plain_default(base: float) -> dict:
-    return {'default_minutes': base, 'base_minutes': base, 'significant': False, 'counted_out': False, 'out_teammates': []}
+    return {
+        'default_minutes': base, 'base_minutes': base, 'significant': False, 'counted_out': False,
+        'out_teammates': [], 'out_unseen': [], 'out_known': False,
+    }
 
 
 async def _load_minutes() -> _Minutes | None:

@@ -22,6 +22,7 @@ from ...serving import featurize, nightly
 from ...serving.errors import InsufficientHistoryError, UnknownPlayerError
 from ...serving.feature_store import FeatureStore
 from ...serving.inference import LiveInference, PredictionRequest
+from ...training import absence
 from .common import CACHE, TARGETS, load_games
 
 STATS = [*TARGETS, "MIN"]
@@ -102,7 +103,8 @@ def replay(season: str, players: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFr
                 continue
             if store.players["GAME_DATE"].max() >= pd.Timestamp(night).date():
                 raise AssertionError("leak: the store already holds this night")
-            req = PredictionRequest(int(r["PLAYER_ID"]), o, "vs" in r["MATCHUP"], pd.Timestamp(night), float(r["MIN"]))
+            req = PredictionRequest(int(r["PLAYER_ID"]), o, "vs" in r["MATCHUP"], pd.Timestamp(night), float(r["MIN"]),
+                                    absence.by_game().get((int(r["PLAYER_ID"]), str(r["GAME_ID"]))))
             rows.append({"PLAYER_ID": r["PLAYER_ID"], "GAME_ID": r["GAME_ID"], "OPP": o,
                          **assemble(state, store.get_team_state(state.team_id), store.get_team_state(o), req)})
         store.update_with_nightly_results(lines.filter(pl.col("MIN") >= config.MIN_MINUTES), night_teams)

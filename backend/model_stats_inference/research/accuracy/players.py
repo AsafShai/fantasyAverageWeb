@@ -24,6 +24,7 @@ from sklearn.model_selection import KFold, cross_val_predict
 from .. import config, data, features
 from ...serving.compiled_model import COMPILED_SUFFIX, compile_models, load_compiled_payload
 from ...serving.reconcile import Reconciler
+from ...training import absence
 from ...training import config as tconfig
 from ...training import reconcile
 from .common import CACHE, SEASONS, TARGETS, load_games, mae, mae_change, mse_change, rmse
@@ -43,13 +44,13 @@ def matrix_for(seasons: list[str]) -> pd.DataFrame:
     """The training matrix, built from these seasons alone."""
     path = CACHE / f"matrix_{seasons[0]}_{seasons[-1]}.parquet"
     if path.exists():
-        return pd.read_parquet(path)
+        return absence.attach(pd.read_parquet(path))
     players, teams, _ = load_games()
     players = data.filter_players(players[players["SEASON"].isin(seasons)])
     teams = teams[teams["SEASON"].isin(seasons)]
     out = features.build_feature_matrix(players, data.build_team_allowed(teams), data.build_team_own(teams), data.load_bio())
     out.to_parquet(path)
-    return out
+    return absence.attach(out)
 
 
 def models_dir(season: str):

@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { PlayerMatchup } from '../../types/api'
-import { useAdjustableProjection } from '../useAdjustableProjection'
+import { useAdjustableProjection, whoIsOut } from '../useAdjustableProjection'
 
 const predict = vi.hoisted(() => vi.fn((...args: unknown[]) => ({ args, unwrap: () => new Promise(() => {}) })))
 vi.mock('../../store/api/fantasyApi', () => ({
@@ -35,6 +35,14 @@ describe('useAdjustableProjection', () => {
     act(() => { vi.advanceTimersByTime(400) })
     expect(predict).toHaveBeenLastCalledWith(expect.objectContaining({ minutes: 20, team: 'GSW', out_teammates: ['Stephen Curry'] }))
     vi.useRealTimers()
+  })
+
+  it('says who is out as the slate line was told, or nothing when it was not', () => {
+    expect(whoIsOut('GSW', { out_teammates: ['Stephen Curry'], out_unseen: ['New Arrival'] }))
+      .toEqual({ team: 'GSW', out_teammates: ['Stephen Curry', 'New Arrival'] })
+    expect(whoIsOut('GSW', { out_teammates: [] })).toEqual({ team: 'GSW', out_teammates: [] })
+    expect(whoIsOut('GSW', { out_known: false, out_teammates: [] })).toEqual({})
+    expect(whoIsOut('GSW', null)).toEqual({})
   })
 
   it('keeps minutes set by hand when only the default moves under them', () => {

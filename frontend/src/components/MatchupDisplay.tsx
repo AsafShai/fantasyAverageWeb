@@ -3,6 +3,7 @@ import type { DefRanks, DefValues, PlayerMatchup, PlayerStats, ProjectionStats }
 import { usePredictProjectionMutation } from '../store/api/fantasyApi';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { minutesNote } from '../hooks/useNextGameProjection';
+import { whoIsOut } from '../hooks/useAdjustableProjection';
 import { coherentInts } from '../utils/coherentRound';
 import { MinutesStepper } from '../ui/MinutesStepper';
 import './MatchupDisplay.css';
@@ -201,6 +202,7 @@ export function MatchupExpandPanel({
         const res = await predict({
           player_name: matchup.player_name, opponent: matchup.opponent,
           is_home: matchup.is_home, minutes: v,
+          ...whoIsOut(matchup.pro_team, proj),
         }).unwrap();
         setStats(res.stats);
       } catch { /* ignore transient predict errors */ }

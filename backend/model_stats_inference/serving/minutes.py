@@ -332,6 +332,26 @@ class MinutesState:
             row[_IDX[name]] = v
 
 
+def absence_of_played_night(
+    state: MinutesState, lines: list[tuple[int, int]], game_date: date, season: str,
+) -> dict[int, dict[str, float]]:
+    """player id -> his ABSENCE_FEATURES in a game already played, from who
+    really sat. ``lines`` are its (team id, player id) and ``state`` must hold
+    earlier games only. Out is who training takes as out at the end of its
+    data (train_minutes._still_here): a teammate whose latest game was for
+    this team, this season, and who has no line tonight."""
+    teams: dict[int, list[int]] = {}
+    for team_id, player_id in lines:
+        teams.setdefault(int(team_id), []).append(int(player_id))
+    told: dict[int, dict[str, float]] = {}
+    for team_id, playing in teams.items():
+        sat = [pid for pid in state.members(team_id) - set(playing) if state.players[pid].season == season]
+        night = state.night(team_id, playing, sat, game_date, True, season)
+        for pid, row in zip(night.player_ids, night.absence):
+            told[pid] = dict(zip(ABSENCE_FEATURES, row.tolist()))
+    return told
+
+
 class MinutesModel:
     """The compiled trees: they predict the correction to the 60/40 default."""
 

@@ -2408,6 +2408,10 @@ export interface components {
             counted_out: boolean;
             /** @default [] */
             out_teammates: string[];
+            /** @default [] */
+            out_unseen: string[];
+            /** @default true */
+            out_known: boolean;
             /** @enum {string} */
             status: "green" | "amber" | "red";
             /** @default  */
@@ -2540,7 +2544,8 @@ export interface components {
             is_home: boolean;
             minutes: number;
             team?: string | null;
-            out_teammates?: string[] | null;
+            /** @default [] */
+            out_teammates: string[];
         };
         PredictProjectionResponse: {
             stats: components["schemas"]["ProjectionStats"];
@@ -2554,6 +2559,10 @@ export interface components {
             counted_out: boolean;
             /** @default [] */
             out_teammates: string[];
+            /** @default [] */
+            out_unseen: string[];
+            /** @default true */
+            out_known: boolean;
             /** @enum {string} */
             status: "green" | "amber" | "red";
             /** @default  */

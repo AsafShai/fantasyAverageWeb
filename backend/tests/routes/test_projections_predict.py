@@ -37,7 +37,13 @@ def test_the_line_is_told_the_team_and_who_is_out(monkeypatch):
     assert kwargs['players_df']['Name'].to_list() == ['Austin Reaves', 'Luka Doncic']
 
 
-def test_without_a_team_nobody_is_taken_as_out(monkeypatch):
+def test_a_team_alone_means_nobody_is_out(monkeypatch):
+    project_one, _ = _mock(monkeypatch)
+    assert TestClient(app).post('/api/projections/predict', json={**_BODY, 'team': 'LAL'}).status_code == 200
+    assert project_one.await_args.kwargs['out_names'] == frozenset()
+
+
+def test_without_a_team_the_line_is_not_told_who_is_out(monkeypatch):
     project_one, provider = _mock(monkeypatch)
     assert TestClient(app).post('/api/projections/predict', json=_BODY).status_code == 200
     kwargs = project_one.await_args.kwargs

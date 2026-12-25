@@ -21,6 +21,8 @@ player's share of what is vacated were measured too and added nothing.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import pandas as pd
 
 from ..serving.minutes import ABSENCE_FEATURES
@@ -29,7 +31,22 @@ from . import train_minutes
 TARGETS = ("PTS", "FGA", "FGM", "FTA", "FTM", "AST")
 
 
+@lru_cache(maxsize=1)
+def table() -> pd.DataFrame:
+    """ABSENCE_FEATURES for every player in every game on record, from who really
+    sat. Each row uses earlier games only, so any training split may read it."""
+    return train_minutes.dataset(train_minutes.load(), absence=True)[["PLAYER_ID", "GAME_ID", *ABSENCE_FEATURES]]
+
+
 def attach(matrix: pd.DataFrame) -> pd.DataFrame:
     """The feature matrix with ABSENCE_FEATURES for every row."""
-    features = train_minutes.dataset(train_minutes.load(), absence=True)[["PLAYER_ID", "GAME_ID", *ABSENCE_FEATURES]]
-    return matrix.drop(columns=ABSENCE_FEATURES, errors="ignore").merge(features, on=["PLAYER_ID", "GAME_ID"], how="left")
+    return matrix.drop(columns=ABSENCE_FEATURES, errors="ignore").merge(table(), on=["PLAYER_ID", "GAME_ID"], how="left")
+
+
+@lru_cache(maxsize=1)
+def by_game() -> dict[tuple[int, str], dict[str, float]]:
+    """(player id, game id) -> his ABSENCE_FEATURES in that game, for a replay
+    that predicts played games as the server would have with a perfect report."""
+    t = table()
+    rows = t[ABSENCE_FEATURES].to_dict("records")
+    return {(int(p), str(g)): row for p, g, row in zip(t["PLAYER_ID"], t["GAME_ID"], rows)}
