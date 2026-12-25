@@ -11,6 +11,7 @@ import math
 import operator
 import sys
 import time
+from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,6 +25,7 @@ from app.models.player import StatTimePeriod
 from app.services import player_box_store, with_without_service
 from app.services.db_service import SEASON_BOX_PLAYER_COLS, SEASON_BOX_TEAM_COLS
 from app.services.player_box_store import SeasonBoxStore, _compact, _naive_sum
+from app.services.roster_stints.service import RosterStintsService
 from app.utils import data_generation
 
 GOLDEN = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / "box_store_sql_golden.json").read_text())
@@ -480,3 +482,72 @@ async def test_a_read_that_raises_falls_back_to_the_sql():
     db.get_usage_components = AsyncMock(return_value=pl.DataFrame())
     await player_box_store.usage_components(SEASON, ANCHOR - timedelta(days=7), ANCHOR, db)
     db.get_usage_components.assert_awaited_once()
+
+
+def _appearance_frames(rows: list[tuple]):
+    """(player_id, game_id, game_date, player_name, team_id, position) rows as the loader's frame."""
+    base = {c: 0.0 for c in player_box_store.PLAYER_SCHEMA}
+    cols = ("player_id", "game_id", "game_date", "player_name", "team_id", "position")
+    return pl.DataFrame([{**base, "matchup": "A @ B", **dict(zip(cols, r))} for r in rows],
+                        schema=player_box_store.PLAYER_SCHEMA), pl.DataFrame()
+
+
+class _AppearancesDB:
+    """The store's loader, and the stints' own SQL as ``sql_rows``."""
+
+    def __init__(self, loaded, sql_rows=()):
+        self.loaded, self.sql_rows, self.queries = loaded, list(sql_rows), 0
+
+    async def load_season_box_rows(self, season, since=None):
+        return self.loaded
+
+    async def _get_pool(self):
+        return self
+
+    @asynccontextmanager
+    async def acquire(self):
+        yield self
+
+    async def fetch(self, sql, season):
+        self.queries += 1
+        return self.sql_rows
+
+
+@pytest.mark.asyncio
+async def test_stints_appearances_come_from_the_store_oldest_first_and_latest_wins():
+    # Primary-key order here is not date order.
+    db = _AppearancesDB(_appearance_frames([
+        (1, "1", date(2025, 11, 3), "New Name", 2, "F"),
+        (1, "2", date(2025, 11, 1), "Old Name", 1, "G"),
+        (1, "3", date(2025, 11, 5), "New Name", 2, ""),
+        (2, "1", date(2025, 11, 2), "Bench", 2, None),
+    ]))
+    service = RosterStintsService(db)
+    assert await service._appearances(SEASON) == [
+        (1, "Old Name", 1, date(2025, 11, 1)), (2, "Bench", 2, date(2025, 11, 2)),
+        (1, "New Name", 2, date(2025, 11, 3)), (1, "New Name", 2, date(2025, 11, 5)),
+    ]
+    assert service._positions == {1: "F"}
+    assert db.queries == 0
+
+
+@pytest.mark.asyncio
+async def test_stints_appearances_of_an_empty_season():
+    db = _AppearancesDB((pl.DataFrame(), pl.DataFrame()))
+    service = RosterStintsService(db)
+    assert await service._appearances(SEASON) == []
+    assert service._positions == {}
+    assert db.queries == 0
+
+
+@pytest.mark.asyncio
+async def test_stints_appearances_use_the_sql_not_a_store_that_is_behind():
+    db = _AppearancesDB(_appearance_frames([(1, "1", date(2025, 11, 1), "P", 1, "G")]))
+    service = RosterStintsService(db)
+    await service._appearances(SEASON)
+    data_generation.bump(data_generation.BOX_SCORES, dates=[date(2025, 11, 2)])
+    db.loaded = None   # the re-read fails
+    db.sql_rows = [{"player_id": 1, "player_name": "P", "team_id": 1, "game_date": date(2025, 11, 2),
+                    "position": "C"}]
+    assert await service._appearances(SEASON) == [(1, "P", 1, date(2025, 11, 2))]
+    assert service._positions == {1: "C"} and db.queries == 1
