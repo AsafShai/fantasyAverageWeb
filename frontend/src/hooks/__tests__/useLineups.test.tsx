@@ -80,6 +80,30 @@ describe('useLineups', () => {
     ])
   })
 
+  it('never lists a player in the list opened from his own row', () => {
+    const { result } = renderHook(() => useLineups(SLATE, true))
+    expect(result.current.scope).toBe('team')
+    expect(result.current.dialog('GSW', 'Lendeborg')?.players.map((p) => p.name)).toEqual(['Podziemski', 'Curry', 'Butler'])
+    expect(result.current.dialog('BOS', 'Tatum')?.players).toEqual([])
+  })
+
+  it('sorts by minutes or by injury status, each breaking ties by the other', () => {
+    const at = (name: string, minutes: number, injury_status: string | null) => ({ ...row(name, minutes, {}, 'BOS'), injury_status })
+    const slate = [
+      row('Tatum', 36, {}, 'BOS'),
+      at('Healthy', 24.4, null), at('Probable', 23.8, 'Probable'), at('Questionable', 20, 'Questionable'), at('Out low', 16, 'Out'),
+      at('Doubtful', 18, 'Doubtful'), at('Day to day', 30, 'Day-To-Day'), at('Out high', 28, 'Out'), at('Healthy high', 32, null),
+      at('Suspended', 17, 'Suspended'),
+    ]
+    const { result } = renderHook(() => useLineups(slate, true))
+    const names = () => result.current.dialog('BOS', 'Tatum')?.players.map((p) => p.name)
+
+    // Both 24 min on the list: the one with a status comes first.
+    expect(names()).toEqual(['Healthy high', 'Day to day', 'Out high', 'Probable', 'Healthy', 'Questionable', 'Doubtful', 'Suspended', 'Out low'])
+    act(() => result.current.setSort('status'))
+    expect(names()).toEqual(['Out high', 'Out low', 'Suspended', 'Doubtful', 'Questionable', 'Day to day', 'Probable', 'Healthy high', 'Healthy'])
+  })
+
   it('switching back to what the report says is no change at all', async () => {
     teamMinutes.mockImplementation(({ out }: { out: string[] }) => Promise.resolve(answer(out, 40)))
     const { result } = renderHook(() => useLineups(SLATE, true))

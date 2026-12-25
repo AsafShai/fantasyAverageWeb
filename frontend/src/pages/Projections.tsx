@@ -410,6 +410,8 @@ export default function Projections() {
           player={lineupFor && openedFrom ? { name: lineupFor.player, minutes: openedFrom.default_minutes } : undefined}
           scope={lineups.scope}
           onScope={lineups.setScope}
+          sort={lineups.sort}
+          onSort={lineups.setSort}
           onSetPlays={(name, plays) => lineupFor && lineups.setPlays(openLineup.team, lineupFor.player, name, plays)}
           onReset={() => lineupFor && lineups.reset(openLineup.team, lineupFor.player)}
           onClose={() => setLineupFor(null)}
