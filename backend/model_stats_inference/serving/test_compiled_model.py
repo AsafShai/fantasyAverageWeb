@@ -111,7 +111,8 @@ def test_production_process_never_imports_sklearn_or_scipy():
         "print('LOADED:' + ','.join(bad))\n"
     )
     out = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, capture_output=True, text=True,
-                         env={**os.environ, "PYTHONPATH": str(BACKEND)}, timeout=300)
+                         env={**os.environ, "PYTHONPATH": str(BACKEND), "SEASON_ID": "2027", "LEAGUE_ID": "1"},
+                         timeout=300)
     assert "LOADED:" in out.stdout, out.stderr[-2000:]
     assert out.stdout.strip().splitlines()[-1] == "LOADED:"
 
