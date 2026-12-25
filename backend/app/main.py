@@ -49,6 +49,7 @@ from app.services import model_nightly_scheduler
 from app.services import nba_players_scheduler
 from app.services import adp_snapshot_scheduler
 from app.services import health_service
+from app.services import read_prewarm
 from app.services.roster_stints.service import RosterStintsService
 from app.services.player_service import refresh_calendar_rolling_players_in_background
 from app.utils.timing_middleware import add_timing_middleware
@@ -90,6 +91,7 @@ def start_background_jobs() -> None:
     own flag, and JOBS_ENABLED=false skips this whole function."""
     if settings.injury_scheduler_enabled:
         background_tasks.spawn(injury_service.start_scheduler(), name="injury-scheduler")
+        background_tasks.spawn(injury_service.recheck_startup_stamps(), name="injury-stamp-recheck")
     else:
         logger.info("Injury scheduler disabled via INJURY_SCHEDULER_ENABLED=false")
     background_tasks.spawn(estimator_scheduler.start_scheduler(), name="estimator-scheduler")
@@ -179,6 +181,8 @@ async def lifespan(app: FastAPI):
             "Background jobs disabled via JOBS_ENABLED=false: no injury poll, estimator, "
             "model nightly, NBA players refresh, ADP snapshots or league activity warm-up"
         )
+    if settings.active_database_url:
+        background_tasks.spawn(read_prewarm.after_startup(), name="read-prewarm-startup")
     # After startup rather than at import, so the server is healthy sooner.
     background_tasks.spawn(LiveProjectionService().warm(), name="projection-model-warm")
     try:

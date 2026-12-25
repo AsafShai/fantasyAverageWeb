@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-test = ["pytest>=8.4.1", "pytest-asyncio>=0.24.0", "pytest-cov>=6.2.1"]
+test = ["pytest>=8.4.1", "pytest-asyncio>=0.24.0", "pytest-cov>=6.2.1", "pytest-xdist>=3.8.0"]
 # Training, model compilation and offline calibration only. The web process
 # serves the compiled NumPy models (model_stats_inference/serving/compiled_model.py)
 # and never imports scikit-learn or SciPy, so the Docker image leaves this out.

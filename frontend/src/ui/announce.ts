@@ -31,6 +31,12 @@ export function announce(message: string) {
   }, 150)
 }
 
+/** Drops what is still waiting to be said, so a test's timer cannot fire after its page is gone. */
+export function dropAnnouncement() {
+  clearTimeout(timer)
+  waiting = []
+}
+
 /**
  * Announces `message` each time it changes, but not the one it starts with. `delay`
  * waits for typing to stop. Pass null while there is nothing to say.

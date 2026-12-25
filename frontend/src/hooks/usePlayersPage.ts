@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
-import type { PlayerTableMode, ScheduleHorizon } from '../components/PlayerWeekColumns'
+import type { PlayerTableMode } from '../components/PlayerWeekColumns'
+import type { ScheduleHorizon } from '../components/scheduleHorizons'
 import { FF_PAST_SLATES } from '../config/featureFlags'
 import {
   useGetAllPlayersQuery,

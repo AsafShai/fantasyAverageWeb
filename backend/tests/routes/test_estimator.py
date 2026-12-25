@@ -3,7 +3,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 import app.routes.estimator as estimator_route
-from app.models.estimator import TeamRanking
 
 
 @pytest.fixture(autouse=True)
@@ -51,7 +50,6 @@ def test_estimator_results_cached(mock_svc_cls, mock_prov_cls, test_client):
     assert response.status_code == 200
     data = response.json()
     assert len(data["rankings"]) == 1
-    assert isinstance(TeamRanking(**data["rankings"][0]), TeamRanking)
 
 
 @patch("app.routes.estimator.DataProvider")

@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import type { Page, Route } from '@playwright/test'
 import { test, expect, isMobile } from './support/test'
 import { API_BASE_URL, mockApi } from './support/mockApi'
@@ -12,11 +13,14 @@ import { PROFILE_ID, mockProfileApis } from './support/profileMock'
 
 const phone = (page: Page, path: string) => (isMobile(page) ? `${path}?ff=mobile` : path)
 
+/** The app's first script: the source file on the dev server, a bundle in a build. */
+const APP_SCRIPT = /\/(src\/main\.tsx|assets\/index-[^/]*\.js)(\?|$)/
+
 /** Holds the app back until `release`, so the frame can be looked at. */
 async function holdApp(page: Page) {
   let release = () => {}
   const held = new Promise<void>(done => { release = done })
-  await page.route('**/src/main.tsx*', async route => { await held; await route.continue() })
+  await page.route(APP_SCRIPT, async route => { await held; await route.continue() })
   return release
 }
 
@@ -72,12 +76,12 @@ for (const path of PAGES) {
 test('a script that fails to load leaves a way to reload, and is reported', async ({ page }) => {
   const reports: string[] = []
   await page.route(`${API_BASE_URL}/client-errors`, route => { reports.push(route.request().postData() ?? ''); return route.fulfill({ status: 204 }) })
-  await page.route('**/src/main.tsx*', route => route.abort())
+  await page.route(APP_SCRIPT, route => route.abort())
   await page.goto('/players?q=someone')
   await expect(page.getByRole('alert')).toContainText('Something went wrong')
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
   await expect.poll(() => reports.length).toBe(1)
-  expect(JSON.parse(reports[0])).toMatchObject({ message: 'Script failed to load: /src/main.tsx', path: '/players' })
+  expect(JSON.parse(reports[0])).toMatchObject({ message: expect.stringMatching(/^Script failed to load: \/(src\/main\.tsx|assets\/index-.*\.js)$/), path: '/players' })
 })
 
 test('a page that crashes keeps the header, is reported once, and other pages still open', async ({ page }) => {
@@ -104,16 +108,34 @@ test('player and team pages carry the name in the title', async ({ page }) => {
   await expect(page).toHaveTitle('Fantasy One · Fantasy League')
 })
 
+/** Builds the site into `outDir`. Vite refuses to build while another build runs, so this waits for that one to end. */
+async function buildSite(outDir: string) {
+  for (;;) {
+    try {
+      await promisify(execFile)('npx', ['vite', 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error'], { cwd: join(import.meta.dirname, '..') })
+      return
+    } catch (error) {
+      if (!String((error as { stderr?: string }).stderr).includes('Found another Vite build process')) throw error
+      await new Promise(done => setTimeout(done, 500))
+    }
+  }
+}
+
 /*
  * The dev server loads styles its own way, so these run on a production build,
- * answered from disk in place of the server.
+ * answered from disk in place of the server. Not CI's shared build: that one has
+ * test-only flags.
  */
 test.describe('production build', () => {
+  // One worker for these tests, so they share one build.
+  test.describe.configure({ mode: 'default' })
+
   let dist: string
 
-  test.beforeAll(() => {
+  test.beforeAll(async () => {
+    test.setTimeout(60_000)
     dist = mkdtempSync(join(tmpdir(), 'opening-build-'))
-    execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'error'], { cwd: join(import.meta.dirname, '..') })
+    await buildSite(dist)
   })
   test.afterAll(() => rmSync(dist, { recursive: true, force: true }))
 

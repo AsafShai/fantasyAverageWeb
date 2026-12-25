@@ -272,10 +272,9 @@ test('with/without supports a complete comparison on cards and in the scrollable
   await expectNoHorizontalScroll(page)
 })
 
-test('old preview URLs still use the saved team and show the API empty state', async ({ page }) => {
+test('a saved team with no games shows the API empty state', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('fw:withWithout.team', '11')
-    localStorage.setItem('fw:withWithout.demoTeam', '2')
   })
   await page.route('https://a.espncdn.com/**', route => route.abort())
   await mockApi(page, {
@@ -287,10 +286,9 @@ test('old preview URLs still use the saved team and show the API empty state', a
     '/nba/with-without/11': { ...season, games: [], players: [] },
   })
 
-  await page.goto(`/with-without?demo=1${isMobile(page) ? '&ff=mobile' : ''}`)
+  await page.goto(`/with-without${isMobile(page) ? '?ff=mobile' : ''}`)
   await expect(page.getByRole('button', { name: /NBA team Indiana Pacers/ })).toBeVisible()
   await expect(page.getByText('No game data is available for this team.')).toBeVisible()
   await expect(page.getByText('No players on this team have missed a game yet.')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Teammate impact' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /try demo data|use live data/i })).toHaveCount(0)
 })

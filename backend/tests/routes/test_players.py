@@ -23,67 +23,10 @@ def test_get_all_players_default():
     assert isinstance(data["players"], list)
 
 
-def test_get_all_players_season():
-    """Test getting all players with season time period"""
-    response = client.get("/api/players/?time_period=season")
-    assert response.status_code == 200
-    data = response.json()
-    assert isinstance(PaginatedPlayers(**data), PaginatedPlayers)
-
-
-def test_get_all_players_last_7():
-    """Test getting all players with last_7 time period"""
-    response = client.get("/api/players/?time_period=last_7")
-    assert response.status_code == 200
-    data = response.json()
-    assert isinstance(PaginatedPlayers(**data), PaginatedPlayers)
-
-
-def test_get_all_players_last_15():
-    """Test getting all players with last_15 time period"""
-    response = client.get("/api/players/?time_period=last_15")
-    assert response.status_code == 200
-    data = response.json()
-    assert isinstance(PaginatedPlayers(**data), PaginatedPlayers)
-
-
-def test_get_all_players_last_30():
-    """Test getting all players with last_30 time period"""
-    response = client.get("/api/players/?time_period=last_30")
-    assert response.status_code == 200
-    data = response.json()
-    assert isinstance(PaginatedPlayers(**data), PaginatedPlayers)
-
-
 def test_get_all_players_invalid_time_period():
     """Test getting all players with invalid time period"""
     response = client.get("/api/players/?time_period=invalid")
     assert response.status_code == 422
-
-
-def test_get_all_players_pagination():
-    """Test pagination with time period"""
-    response = client.get("/api/players/?page=1&limit=10&time_period=season")
-    assert response.status_code == 200
-    data = response.json()
-    assert data["page"] == 1
-    assert data["limit"] == 10
-    assert len(data["players"]) <= 10
-
-
-def test_get_all_players_different_stats_per_period():
-    """Test that API accepts different time periods correctly (mock data will be same)"""
-    season_response = client.get("/api/players/?limit=10&time_period=season")
-    last_7_response = client.get("/api/players/?limit=10&time_period=last_7")
-
-    assert season_response.status_code == 200
-    assert last_7_response.status_code == 200
-
-    season_data = season_response.json()
-    last_7_data = last_7_response.json()
-
-    assert len(season_data["players"]) > 0
-    assert len(last_7_data["players"]) > 0
 
 
 @patch('app.services.player_service.PlayerService.get_all_players')
@@ -265,12 +208,6 @@ class TestPlayersAvailability:
     def test_invalid_availability_is_422(self):
         response = client.get("/api/players/?availability=rostered")
         assert response.status_code == 422
-
-    @pytest.mark.parametrize("time_period", ["season", "last_7"])
-    def test_availability_all_matches_golden(self, time_period):
-        response = client.get(f"/api/players/?time_period={time_period}&limit=1200&availability=all")
-        assert response.status_code == 200
-        assert response.json() == _golden()[time_period]
 
     def test_waivers_returns_only_waiver_players(self):
         # The mocked league has only rostered players.

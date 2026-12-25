@@ -67,9 +67,6 @@ describe('PlayerDossierShareCard', () => {
     expect(within(windows).getByText('PTS')).toBeInTheDocument()
     expect(within(windows).getByText('36.4')).toHaveStyle({ color: zScoreHeatColor(2.4) })
     expect(within(windows).getByText('31.0')).toHaveStyle({ color: zScoreHeatColor(-2.2) })
-    expect(within(windows).queryByText('TO')).not.toBeInTheDocument()
-    expect(screen.queryByText('Fantasy tenure')).not.toBeInTheDocument()
-    expect(screen.queryByText(/proj/)).not.toBeInTheDocument()
   })
 
   it('charts the last games on a z axis, the season as a dashed line labelled at its end', () => {

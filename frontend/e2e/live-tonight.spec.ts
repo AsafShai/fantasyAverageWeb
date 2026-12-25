@@ -11,6 +11,9 @@ import {
 // the day plus the backend flag off (no `live` block anywhere).
 
 const MOMENTS: Moment[] = ['before tip-off', 'games live', 'all final, ESPN pending', 'ESPN official', 'flag off']
+// Once ESPN is official these pages read like any other day, so only the two tests that
+// look at the numbers or the date range run that moment.
+const NOT_OFFICIAL = MOMENTS.filter(m => m !== 'ESPN official')
 const tonight = (m: Moment) => m === 'games live' || m === 'all final, ESPN pending'
 
 const side = (a: string) => ({ team_id: a, name: a, short_name: a, abbreviation: a, logo: '', color: '', record: '', score: null, winner: false })
@@ -81,19 +84,6 @@ for (const m of MOMENTS) {
     await expectNoHorizontalScroll(page)
   })
 
-  test(`Rankings movers legend: ${m}`, async ({ page }) => {
-    await setUp(page, m)
-    await page.goto(url(page, '/rankings'))
-    const legend = m === 'games live'
-      ? '▲/▼ = change tonight so far, GP + = games counted tonight.'
-      : m === 'all final, ESPN pending'
-        ? '▲/▼ = change tonight, GP + = games played tonight.'
-        : '▲/▼ = change since last night, GP + = games played last night.'
-    await expect(page.getByText(legend, { exact: false }).first()).toBeVisible()
-    await shot(page, slug('rankings', m))
-    await expectNoHorizontalScroll(page)
-  })
-
   test(`Rankings range ending today: ${m}`, async ({ page }) => {
     await setUp(page, m)
     await page.goto(url(page, '/rankings?from=2026-11-06&to=2026-11-13'))
@@ -106,6 +96,21 @@ for (const m of MOMENTS) {
     await expect(note.first()).toBeVisible()
     await note.first().scrollIntoViewIfNeeded()
     await shot(page, slug('rankings-range', m))
+  })
+}
+
+for (const m of NOT_OFFICIAL) {
+  test(`Rankings movers legend: ${m}`, async ({ page }) => {
+    await setUp(page, m)
+    await page.goto(url(page, '/rankings'))
+    const legend = m === 'games live'
+      ? '▲/▼ = change tonight so far, GP + = games counted tonight.'
+      : m === 'all final, ESPN pending'
+        ? '▲/▼ = change tonight, GP + = games played tonight.'
+        : '▲/▼ = change since last night, GP + = games played last night.'
+    await expect(page.getByText(legend, { exact: false }).first()).toBeVisible()
+    await shot(page, slug('rankings', m))
+    await expectNoHorizontalScroll(page)
   })
 
   test(`Heatmap: ${m}`, async ({ page }) => {

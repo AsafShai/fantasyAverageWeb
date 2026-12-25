@@ -921,19 +921,23 @@ class LeagueActivityService:
             for key in [k for k in _cache.etags if isinstance(k, tuple) and k not in live]:
                 del _cache.etags[key]
         if missing:
-            cards, changed = await self._stat_cards(missing)
-            _cache.stats.update(await asyncio.to_thread(parse_game_logs, cards, self.season_id))
-            # A player ESPN returns nothing for isn't asked for again until the next stats refresh.
-            for i in missing:
-                if i not in _cache.stats:
-                    _cache.stats[i] = []
-                    changed = True
-            if changed:
-                _cache.stats_version += 1
+            await self._load_logs(missing)
         if stats_due:
             # Only once they are in: a failed read must stay due, or the feed
             # would be stamped as checked with the old lines.
             _cache.stats_at = now
+
+    async def _load_logs(self, ids: list[int]) -> None:
+        """Fetch and store the per-game lines of ``ids``."""
+        cards, changed = await self._stat_cards(ids)
+        _cache.stats.update(await asyncio.to_thread(parse_game_logs, cards, self.season_id))
+        # A player ESPN returns nothing for isn't asked for again until the next stats refresh.
+        for i in ids:
+            if i not in _cache.stats:
+                _cache.stats[i] = []
+                changed = True
+        if changed:
+            _cache.stats_version += 1
 
     async def close(self) -> None:
         if self._client is not None:
@@ -1067,6 +1071,18 @@ class LeagueActivityService:
         _cache.player_log_at[player_id] = now
         return True
 
+    async def _ensure_pool_logs(self) -> None:
+        """The valuation pool's per-game lines, when the activity feed has not
+        loaded them yet. On failure the page is served without z-scores and
+        the next request retries."""
+        missing = [i for i in _cache.pool_ids if i not in _cache.stats]
+        if not missing:
+            return
+        try:
+            await self._load_logs(missing)
+        except (httpx.HTTPError, ValueError) as e:
+            logger.warning(f"Player history: value pool fetch failed: {type(e).__name__}: {e}")
+
     def _history_context(self, player_id: int, transactions: list[dict], names: dict[int, str]):
         """Builder for this player's stretches, plus the team-days whose slot we need.
         None when the schedule never arrived, so the moves can still be returned."""
@@ -1099,11 +1115,12 @@ class LeagueActivityService:
     @staticmethod
     def _pool_valuer(league: dict, latest: int) -> Optional[StintValuer]:
         """The league pool the activity feed values stints against, or None
-        while its per-game lines have not been loaded."""
-        pool = {i: _cache.stats[i] for i in _cache.pool_ids if i in _cache.stats}
-        if not pool:
+        while any of its per-game lines is missing: a z-score against part of
+        the pool would be wrong."""
+        if not _cache.pool_ids or any(i not in _cache.stats for i in _cache.pool_ids):
             return None
-        key = (_cache.cards_version, _cache.stats_version, latest, len(pool))
+        pool = {i: _cache.stats[i] for i in _cache.pool_ids}
+        key = (_cache.cards_version, _cache.stats_version, latest)
         if _cache.valuer_key != key:
             transformer = DataTransformer()
             _cache.valuer = StintValuer(
@@ -1147,7 +1164,7 @@ class LeagueActivityService:
         from app.services.roster_day_service import get_roster_day_service
         roster = get_roster_day_service()
         sem = asyncio.Semaphore(FETCH_CONCURRENCY)
-        found: dict[tuple[int, int], Optional[str]] = {}
+        found = await self._cached_lineup_slots(player_id, [p for p in pairs if p[1] < live_from])
 
         async def one(team: int, period: int) -> None:
             async with sem:
@@ -1160,7 +1177,24 @@ class LeagueActivityService:
                     return
                 found[(team, period)] = next((row[4] for row in rows if row[0] == player_id), None)
 
-        await asyncio.gather(*(one(team, period) for team, period in pairs))
+        await asyncio.gather(*(one(team, period) for team, period in pairs if (team, period) not in found))
+        return found
+
+    async def _cached_lineup_slots(
+        self, player_id: int, pairs: list[tuple[int, int]],
+    ) -> dict[tuple[int, int], Optional[str]]:
+        """The slots of past days that the box score's rosters in memory already
+        answer: only where he is on that team that night."""
+        if not pairs:
+            return {}
+        from app.services.box_score_value_service import cached_roster
+        from app.services.surprise_service import season_first_day
+        first_day = await season_first_day()
+        found: dict[tuple[int, int], Optional[str]] = {}
+        for team, period in pairs:
+            owner = (cached_roster(first_day + timedelta(days=period - 1)) or {}).get(player_id)
+            if owner is not None and owner["team_id"] == team:
+                found[(team, period)] = owner["slot"]
         return found
 
     async def get_player_history(self, player_id: int) -> PlayerLeagueHistory:
@@ -1185,6 +1219,7 @@ class LeagueActivityService:
                 now = time.monotonic()
                 await self._ensure_schedule(now)
                 if await self._ensure_player_log(player_id, now):
+                    await self._ensure_pool_logs()
                     prepared = self._history_context(player_id, transactions, names)
             except Exception as exc:
                 logger.warning(f"Player history stats for {player_id}: {type(exc).__name__}: {exc}")

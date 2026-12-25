@@ -1,11 +1,10 @@
 import type { WeekScheduleDay } from '../utils/slateWindow'
 import './MatchupDisplay.css'
 import { Toggle } from '../ui'
+import { SCHEDULE_HORIZONS, type ScheduleHorizon } from './scheduleHorizons'
 
 export type PlayerTableMode = 'daily' | 'stats' | 'schedule'
 
-export const SCHEDULE_HORIZONS = [7, 14, 28] as const
-export type ScheduleHorizon = (typeof SCHEDULE_HORIZONS)[number]
 
 export function ScheduleHorizonToggle({
   value,

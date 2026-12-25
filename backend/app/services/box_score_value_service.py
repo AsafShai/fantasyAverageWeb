@@ -187,6 +187,14 @@ async def _roster_on(day: date) -> dict[int, dict]:
     return await serve_saved(_inflight, ("roster", key), saved, read, name=f"fantasy-rosters-{key}")
 
 
+def cached_roster(day: date) -> dict[int, dict] | None:
+    """The night's rosters if an unexpired copy is in memory. Never reads ESPN."""
+    hit = _roster_cache.get(day.isoformat())
+    if hit is None or time.monotonic() >= hit[0]:
+        return None
+    return hit[1][1]
+
+
 # Pause between nights while the past ones are read after a restart: the
 # server has a fraction of a CPU and visitors come first.
 _WARM_PAUSE_S = 1.0

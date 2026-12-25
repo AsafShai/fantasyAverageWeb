@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useGetScheduleQuery } from '../../store/api/fantasyApi'
 import type { Player } from '../../types/api'
-import { SCHEDULE_HORIZONS, type ScheduleHorizon } from '../../components/PlayerWeekColumns'
+import { SCHEDULE_HORIZONS, type ScheduleHorizon } from '../../components/scheduleHorizons'
 import { coverageBarPlayingSplit, rosterDayCoverage, teamsPlayingOnDate } from '../../utils/rosterCoverage'
 import { firstScheduleDay, formatSlateDate, opponentsByTeamDate } from '../../utils/slateWindow'
 import { getErrorMessage } from '../../utils/errorMessage'
