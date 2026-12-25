@@ -674,6 +674,13 @@ class TestWindowedPlayersCache:
     fully built, unpaginated list[Player]; pagination slices that list instead
     of rebuilding Pydantic objects per request."""
 
+    @pytest.fixture(autouse=True)
+    def no_game_on(self, monkeypatch):
+        # The stale window these tests use is the quiet-hours one: while a game
+        # is on, a list past its fresh time is rebuilt before answering.
+        from app.services import freshness
+        monkeypatch.setattr(freshness, "games_on_since", lambda age_s: False)
+
     @pytest.fixture
     def many_players_df(self, sample_window_players_df):
         df = pl.concat([sample_window_players_df] * 4)
@@ -927,7 +934,9 @@ class TestPlayersEtag:
         assert player_service_module.players_etag(StatTimePeriod.SEASON, 1, 500) != etag
 
     @pytest.mark.asyncio
-    async def test_kept_while_a_stale_list_is_served(self, player_service, sample_window_players_df):
+    async def test_kept_while_a_stale_list_is_served(self, player_service, sample_window_players_df, monkeypatch):
+        from app.services import freshness
+        monkeypatch.setattr(freshness, "games_on_since", lambda age_s: False)  # quiet-hours stale window
         player_service.data_provider.get_players_df = AsyncMock(return_value=sample_window_players_df)
         player_service.response_builder.build_all_players_response.return_value = []
         await player_service.get_all_players(page=1, limit=1200, time_period=StatTimePeriod.SEASON)
