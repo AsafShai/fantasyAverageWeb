@@ -17,6 +17,9 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   build: {
     rollupOptions: {
+      // The browser tests also need the component preview page, which the site
+      // itself doesn't ship.
+      input: process.env.E2E_BUILD ? ['index.html', 'mobile-kit.html'] : undefined,
       output: {
         codeSplitting: {
           // Capture only the matched packages, not everything they depend on:

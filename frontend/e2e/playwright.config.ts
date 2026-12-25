@@ -40,6 +40,7 @@ export default defineConfig({
     // API calls go to the mocked localhost backend and seasonal/debug flags stay off.
     env: {
       VITE_API_BASE_URL: API_BASE_URL,
+      E2E_BUILD: 'true',
       VITE_FF_FEATURE_STORE: 'false',
       VITE_FF_PAST_SLATES: 'false',
       VITE_FF_DRAFT_REPORT: process.env.MR_DRAFT_PAGES ? 'true' : 'false',
