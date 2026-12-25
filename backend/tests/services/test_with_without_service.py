@@ -1,6 +1,7 @@
 from datetime import date
 from unittest.mock import AsyncMock, patch
 
+import polars as pl
 import pytest
 
 from app.models.injury_models import InjuryRecord
@@ -232,3 +233,26 @@ async def test_box_scores_without_stints_are_not_served_for_the_whole_cache_time
         await svc.team_payload(IND)
     (expires_at, _), = svc._cache.values()
     assert expires_at - before <= 2 * svc.EMPTY_TTL
+
+
+@pytest.mark.asyncio
+async def test_without_the_store_the_sql_is_read_and_a_failure_is_not_kept():
+    """Store unavailable: the SQL path. A failed read reaches the caller and
+    leaves nothing cached, so the next view reads again."""
+    query = AsyncMock(side_effect=[RuntimeError("boom"), (GAMES, [line(1, "g1")])])
+    with _served_from(None), \
+         patch.object(svc, "_query", query), \
+         patch.object(svc.RosterStintsService, "team_stints", AsyncMock(return_value=[stint(1, "2026-10-20")])), \
+         patch.object(svc, "_owners", AsyncMock(return_value={})), \
+         patch.object(svc, "_league_categories", AsyncMock(return_value=(["PTS"], set()))):
+        with pytest.raises(RuntimeError):
+            await svc.team_payload(IND)
+        assert svc._cache == {} and svc._stored == {}
+        assert len((await svc.team_payload(IND))["games"]) == 3
+    assert query.await_count == 2 and len(svc._stored) == 1
+
+
+def test_positions_are_held_once_as_text():
+    store = svc.player_box_store
+    assert store.PLAYER_SCHEMA["position"] == pl.Categorical
+    assert "position" not in store._FLOAT_PLAYER_COLS
