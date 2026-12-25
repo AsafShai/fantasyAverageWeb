@@ -2,7 +2,6 @@ import { useCallback, useId, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import SlateDatePicker from '../components/boxScores/SlateDatePicker'
 import ErrorMessage from '../components/ErrorMessage'
-import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag'
 import { NightListSkeleton } from '../components/PageSkeleton'
 import { PhoneNightListSkeleton } from '../mobile/PhoneSkeletons'
 import { FantasyNightPlayersTable } from '../components/fantasyNight/FantasyNightPlayersTable'
@@ -262,10 +261,6 @@ export default function FantasyNight() {
     />
   )
 
-  // Nothing to weigh on a night with nothing played yet; kept while a night loads.
-  const weightsTag = !games || started ? (
-    <YourWeightsTag categories={values?.categories ?? seasonList.data?.categories} className={mobileRedesign ? '' : 'mb-3'} />
-  ) : null
   const ledeWeights = weights ? ', each times your category weight' : ''
 
   const isMine = (team: NightTeamRef) => myTeamId != null && team.teamId === myTeamId
@@ -444,7 +439,6 @@ export default function FantasyNight() {
         share={share}
         summary={summary}
         liveBar={liveBar('top-[calc(var(--mr-hdr-h)+6px)]')}
-        weights={weightsTag}
         ledeWeights={ledeWeights}
         body={viewPanels}
       />
@@ -495,7 +489,6 @@ export default function FantasyNight() {
       </div>
       <div className="mb-5">{summary}</div>
       {liveBar('top-[64px] mb-4')}
-      {weightsTag}
 
       {viewPanels}
     </div>

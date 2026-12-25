@@ -33,7 +33,7 @@ export function weightSummary(
     const label = CATEGORY_LABELS[cat] ?? cat
     return weights[cat] === 0 ? `${label} punt` : `${label} ${weights[cat].toFixed(1)}`
   })
-  return bits.join(' · ') + (changed.length > limit ? ` · +${changed.length - limit}` : '')
+  return bits.join(' · ') + (changed.length > limit ? ` · +${changed.length - limit} more` : '')
 }
 
 /** What a share image says it counted with: it goes to people who can't open the settings behind it. */

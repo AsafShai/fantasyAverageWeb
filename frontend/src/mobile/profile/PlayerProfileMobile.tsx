@@ -25,7 +25,6 @@ import GameLogCard from './GameLogCard'
 import PastSeasonsCard from './PastSeasonsCard'
 import LeagueHistoryCard from './LeagueHistoryCard'
 import ShootingTabMobile from './ShootingTabMobile'
-import { YourWeightsTag } from '../../components/playerRankings/YourWeightsTag'
 import { NextGameLink } from '../../components/NextGameLink'
 import { PlayerShareButton } from '../../components/share/PlayerShareButton'
 import './profile.css'
@@ -170,8 +169,6 @@ export default function PlayerProfileMobile() {
         scope={timeFrameScope(tab)}
       />
       )}
-
-      {tab !== 'shooting' && fantasyEntry && <YourWeightsTag categories={d.rankCategories} />}
 
       {tab === 'stats' && (<>
 

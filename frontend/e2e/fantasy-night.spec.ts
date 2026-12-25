@@ -695,14 +695,11 @@ test('the page follows the weights from Settings, and the poster stays even unti
   await expect(teamCards(page)).toHaveCount(2)
   const topAvg = page.getByTestId('night-team-avg').first()
   const evenAvg = (await topAvg.textContent())!
-  const tag = page.getByTestId('your-weights')
-  // The sliders are on Settings; with every category at 1 there is nothing to say here.
+  // The sliders are on Settings.
   await expect(page.getByRole('button', { name: /^Category weights/ })).toHaveCount(0)
-  await expect(tag).toHaveCount(0)
 
   await page.evaluate(() => localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0 })))
   await page.reload()
-  await expect(tag).toHaveText(/Your weights: PTS punt/)
   await expect(topAvg).not.toHaveText(evenAvg)
   const myAvg = (await topAvg.textContent())!
   // Each player's PTS cell keeps its Z, greyed out.
@@ -727,7 +724,8 @@ test('the page follows the weights from Settings, and the poster stays even unti
   await expect(posterAvg).toHaveText(evenAvg)
   await dialog.getByRole('button', { name: 'Close' }).click()
 
-  await tag.click()
+  // The gear in the header is the way to change them.
+  await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole('button', { name: /^Category weights/ })).toContainText('PTS punt')
 })

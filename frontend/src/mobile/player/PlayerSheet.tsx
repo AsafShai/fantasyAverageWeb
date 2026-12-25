@@ -1,4 +1,3 @@
-import { YourWeightsTag } from '../../components/playerRankings/YourWeightsTag'
 import { useFollowedWeights } from '../../hooks/useCategoryWeights'
 import { waiverClear } from '../../utils/waiverClear'
 import { useMemo, useState, type CSSProperties } from 'react'
@@ -231,7 +230,6 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
           {periodPlayer ? (
             <>
               <PlayerSummary player={periodPlayer} rank={rankSummary} busy={periodFetching} />
-              <YourWeightsTag categories={categories} onGo={path => sheet.leaveTo(path)} />
               <div className="mr-ps-grid" role="list" aria-label="Per game" aria-busy={periodFetching || undefined}>
                 {statTiles(periodPlayer, rankSummary?.zScores).map(tile => <StatTile key={tile.label} {...tile} />)}
               </div>

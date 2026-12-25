@@ -1,4 +1,3 @@
-import { YourWeightsTag } from '../playerRankings/YourWeightsTag'
 import { REPORT_MIN_GP, type buildDraftBoard, type ScoredPick, type TeamDiff } from '../../utils/draftReport'
 import { useMobileRedesign } from '../../mobile/flag'
 import { Segmented } from '../../ui'
@@ -45,7 +44,6 @@ export default function DraftReportView(props: Props) {
           <div>
             <h1>Draft Report Card</h1>
             <p>See who you drafted and how each pick has performed this season.</p>
-            <YourWeightsTag />
           </div>
           <div className="dr-mode">
             <span>Rank by</span>

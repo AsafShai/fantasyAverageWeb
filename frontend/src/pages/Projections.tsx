@@ -3,7 +3,6 @@ import { SlateCalendarPicker } from '../components/projections/SlateCalendarPick
 import { usePersistedState } from '../hooks/usePersistedState';
 import { useFollowedWeights } from '../hooks/useCategoryWeights';
 import type { CategoryWeights } from '../utils/categoryWeights';
-import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag';
 import { useGetMatchupsTodayQuery, useGetMatchupDatesQuery, useGetUpcomingDatesQuery, useGetCurrentSlateDateQuery, useGetAllPlayersQuery, useGetTeamsListQuery } from '../store/api/fantasyApi';
 import { FF_PAST_SLATES } from '../config/featureFlags';
 import type { Player, PlayerMatchup } from '../types/api';
@@ -310,7 +309,6 @@ export default function Projections() {
                 ? `Tonight's games · ${slateLabel}`
                 : "Live model projections for tonight's games."}
           </p>
-          <YourWeightsTag className="mt-1" />
         </div>
         <div className="flex items-center gap-2" title="Pick a game day. Only dates with games are available.">
           <span className="text-2xs font-semibold uppercase tracking-wide text-muted">Slate</span>

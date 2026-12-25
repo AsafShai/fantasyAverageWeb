@@ -2,7 +2,7 @@ import { test, expect, isMobile, expectNoHorizontalScroll } from './support/test
 import { PROFILE_ID, mockProfileApis } from './support/profileMock'
 
 // The category weights are set on Settings. The Player profile only follows
-// them: its rank and Z move, and a small tag says whose weights they are.
+// them: its rank and Z move.
 
 const URL = `/player/${PROFILE_ID}`
 
@@ -13,8 +13,6 @@ test('the profile follows the weights set on Settings', async ({ page }) => {
   const score = page.getByTestId('fantasy-z')
   await expect(score).toBeVisible()
   const evenZ = (await score.textContent())!
-  const tag = page.getByTestId('your-weights')
-  await expect(tag).toHaveCount(0)
   await expect(page.getByRole('slider', { name: /weight$/ })).toHaveCount(0)
 
   await page.goto(`/settings${flag}`)
@@ -23,17 +21,14 @@ test('the profile follows the weights set on Settings', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Category weights/ })).toContainText('Adjusted')
 
   await page.goto(URL + flag)
-  await expect(tag).toHaveText(/Your weights: PTS punt/)
   await expect(page.getByLabel(/^PTS z-score .*, punted$/)).toBeVisible()
   await expect(score).not.toHaveText(evenZ)
   await expectNoHorizontalScroll(page)
 
-  await tag.click()
-  await expect(page).toHaveURL(/\/settings/)
+  await page.goto(`/settings${flag}`)
   await page.getByRole('button', { name: 'Reset to even' }).click()
   await page.goto(URL + flag)
   await expect(score).toHaveText(evenZ)
-  await expect(tag).toHaveCount(0)
 })
 
 test('desktop weight sliders fit their card, wide or narrow', async ({ page }) => {

@@ -340,13 +340,12 @@ describe('League Activity and the category weights', () => {
     renderPage('/activity?tab=pickups')
     await waitFor(() => expect(asked()).toHaveLength(1))
     expect(asked()[0].search).toBe('')
-    expect(screen.queryByTestId('your-weights')).toBeNull()
   })
 
-  it('tells the server the weights from Settings and names them where a value is shown', async () => {
+  it('tells the server the weights from Settings', async () => {
     localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ 'FT%': 0, AST: 1.3, PTS: 1 }))
     renderPage('/activity?tab=pickups')
-    expect(await screen.findByTestId('your-weights')).toHaveTextContent('Your weights: FT% punt · AST 1.3')
+    await waitFor(() => expect(asked()).toHaveLength(1))
     expect(asked().map(url => url.searchParams.get('weights'))).toEqual(['AST:1.3,FT%:0'])
   })
 })

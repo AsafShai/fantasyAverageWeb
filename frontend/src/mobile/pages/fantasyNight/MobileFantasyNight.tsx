@@ -26,8 +26,6 @@ interface MobileFantasyNightProps {
   summary: ReactNode
   /** Count live games: only while a game is on. */
   liveBar: ReactNode
-  /** The tag that names the weights, or null on a night with nothing played. */
-  weights: ReactNode
   /** Added to the lede when the weights are not even. */
   ledeWeights: string
   body: ReactNode
@@ -87,7 +85,7 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
   const {
     date, dateLabel, min, max, prevDate, nextDate, showHome, homeLabel, onGoTo, onHome,
     byPlayers, viewSwitch, playersShownSwitch,
-    teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, weights, ledeWeights, body,
+    teamOptions, hiddenTeams, onHiddenTeams, myTeamId, share, summary, liveBar, ledeWeights, body,
   } = props
   return (
     <div className="mr-root mr-page" data-testid="mobile-fantasy-night">
@@ -114,7 +112,6 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
       </div>
 
       {!byPlayers && <TeamSheet options={teamOptions} hidden={hiddenTeams} onChange={onHiddenTeams} myTeamId={myTeamId} />}
-      {weights}
 
       {summary}
       {liveBar}

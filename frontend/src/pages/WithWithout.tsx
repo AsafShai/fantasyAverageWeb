@@ -1,6 +1,5 @@
 import ErrorMessage from '../components/ErrorMessage'
 import LoadingSpinner from '../components/LoadingSpinner'
-import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag'
 import { useMobileRedesign } from '../mobile/flag'
 import { GameSplit } from './withWithout/WithWithoutGames'
 import WithWithoutResults from './withWithout/WithWithoutResults'
@@ -18,7 +17,6 @@ export default function WithWithout() {
         <div className="grid min-w-0 flex-auto gap-1">
           <Heading as="h1" className="sm:text-2xl">With / Without</Heading>
           <p className="max-w-prose text-sm text-ink-4">Compare how teammates play when selected players sit.</p>
-          <YourWeightsTag />
         </div>
         {s.season && <span className="ww-muted ml-auto text-xs">{s.season.season} season</span>}
       </header>

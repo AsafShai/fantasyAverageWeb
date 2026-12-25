@@ -19,7 +19,7 @@ describe('category weights', () => {
   it('names the changed categories, and how many more there are', () => {
     expect(weightSummary(CATS, { 'FT%': 0, AST: 1.3 })).toBe('FT% punt · AST 1.3')
     expect(weightSummary(CATS, {})).toBe('Every category at 1')
-    expect(weightSummary(CATS, { 'FT%': 0, AST: 1.3, STL: 2, BLK: 0.5, PTS: 0.1 })).toBe('FT% punt · AST 1.3 · STL 2.0 · +2')
+    expect(weightSummary(CATS, { 'FT%': 0, AST: 1.3, STL: 2, BLK: 0.5, PTS: 0.1 })).toBe('FT% punt · AST 1.3 · STL 2.0 · +2 more')
   })
 
   it('writes every changed weight on a share image, in the league order', () => {

@@ -29,7 +29,6 @@ import { tradeLinkForPlayer } from '../mobile/player/tradePreset'
 import PlayerProfileMobile from '../mobile/profile/PlayerProfileMobile'
 import { PlayerShareButton } from '../components/share/PlayerShareButton'
 import ShootingTab from '../components/shooting/ShootingTab'
-import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag'
 import { Button, Heading, Card, Loading, Skeleton, Toggle, Table, tabKeys, tabProps, tabPanelProps } from '../ui'
 
 const PlayerProfile = () => {
@@ -211,8 +210,6 @@ const PlayerProfileDesktop = () => {
         />
       </div>
       )}
-
-      {tab !== 'shooting' && fantasyEntry && <YourWeightsTag categories={rankCategories} className="mb-2" />}
 
       {tab === 'stats' && (<>
 

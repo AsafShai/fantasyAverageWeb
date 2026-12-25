@@ -1,5 +1,3 @@
-import { YourWeightsTag } from '../playerRankings/YourWeightsTag'
-import { DEFAULT_CATEGORIES } from '../../utils/playerRankings'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { Segmented, Table } from '../../ui'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
@@ -69,7 +67,6 @@ export default function FaReportView(props: Props) {
         <div>
           <h1>Undrafted Report</h1>
           <p>Find the season’s best undrafted players and see who’s still available.</p>
-          <YourWeightsTag categories={DEFAULT_CATEGORIES} />
         </div>
         <div className="far-mode">
           <span>Z-score</span>

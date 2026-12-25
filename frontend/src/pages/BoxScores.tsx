@@ -1,4 +1,3 @@
-import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import BoxScorePanel from '../components/boxScores/BoxScorePanel'
@@ -294,7 +293,6 @@ export default function BoxScores() {
             {games && games.length > 0 && (
               <>
                 <FantasyLineupLegend className="mb-2 px-1" />
-                <YourWeightsTag categories={values?.categories} />
               </>
             )}
           </>
@@ -349,7 +347,6 @@ export default function BoxScores() {
             {noSpoilers ? 'Names only. Scores and stats stay hidden.' : 'Every NBA game on the slate, with the full box.'}
           </p>
           {games && games.length > 0 && <FantasyLineupLegend className="mt-2 max-w-2xl" />}
-          {games && games.length > 0 && <YourWeightsTag categories={values?.categories} className="mt-1" />}
         </div>
         <NoSpoilersSwitch on={noSpoilers} onChange={setNoSpoilers} />
       </div>

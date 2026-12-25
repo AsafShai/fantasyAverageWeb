@@ -1,4 +1,3 @@
-import { YourWeightsTag } from '../../components/playerRankings/YourWeightsTag'
 import type { CategoryWeights } from '../../utils/categoryWeights'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import PlayerNameLink from '../../components/PlayerNameLink'
@@ -105,7 +104,6 @@ export default function MobileProjections(p: MobileProjectionsProps) {
         </div>
       </div>
       <IntegerSwitch compact on={p.integerMode} onChange={p.setIntegerMode} />
-      <YourWeightsTag />
 
       <FilterSearchRow
         search={p.search}

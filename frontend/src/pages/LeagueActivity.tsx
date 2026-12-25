@@ -1,4 +1,3 @@
-import { YourWeightsTag } from '../components/playerRankings/YourWeightsTag'
 import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useLeagueActivity } from '../hooks/useLeagueActivity'
@@ -57,9 +56,6 @@ const URL_SCHEMA = {
   team: intParam(0),
 }
 
-/** The tabs that show what a player was worth: a rank or a Z. */
-const VALUED_TABS: ReadonlySet<Tab> = new Set(['trades', 'tree', 'pickups'])
-
 export default function LeagueActivity() {
   const { data, isLoading, error } = useLeagueActivity()
   const [url, setUrl] = useUrlState(URL_SCHEMA)
@@ -96,7 +92,6 @@ export default function LeagueActivity() {
       aria-labelledby={mobileRedesign ? undefined : `activity-tab-${url.tab}`}
       aria-label={mobileRedesign && !ownRegion ? TAB_LABEL[url.tab] : undefined}
     >
-      {VALUED_TABS.has(url.tab) && <YourWeightsTag categories={categories} />}
       {url.tab === 'activity' && (mobileRedesign ? <MobileActivityFeed activity={data} /> : <ActivityFeed activity={data} />)}
       {url.tab === 'trades' && (
         <>
