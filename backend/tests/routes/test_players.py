@@ -235,7 +235,9 @@ class TestPlayersETag:
         assert response.status_code == 200
         assert "etag" not in response.headers
 
-    def test_list_being_refreshed_is_sent_in_full_and_not_kept(self):
+    def test_list_being_refreshed_is_sent_in_full_and_not_kept(self, monkeypatch):
+        from app.services import freshness
+        monkeypatch.setattr(freshness, "games_on_since", lambda age_s: False)  # quiet-hours stale window
         from app.services.player_service import _windowed_players_cache, _WINDOWED_PLAYERS_TTL
         client.get("/api/players/?time_period=season&limit=1200")
         etag = client.get("/api/players/?time_period=season&limit=1200").headers["etag"]

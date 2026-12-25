@@ -292,6 +292,8 @@ def swr_clock(monkeypatch):
     monkeypatch.setattr(matchups_route, '_building', {})
     # The mocked slate's own day: yesterday's slate is never served as today's.
     monkeypatch.setattr(matchups_route.injury_service, 'today_et', lambda: date(2026, 1, 15))
+    # No game on: while one is, a slate past its fresh time is rebuilt first.
+    monkeypatch.setattr(freshness, 'games_on_since', lambda age_s: False)
     return clock
 
 
