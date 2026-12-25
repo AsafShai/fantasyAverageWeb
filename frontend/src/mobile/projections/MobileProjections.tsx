@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import PlayerNameLink from '../../components/PlayerNameLink'
 import { useAdjustableProjection, fmtProjStat, projPctParts } from '../../hooks/useAdjustableProjection'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
+import { outTeammates, type Lineups, type TeamLineup } from '../../hooks/useLineups'
 import type { PlayerMatchup, ProjectionStats } from '../../types/api'
 import { coherentInts } from '../../utils/coherentRound'
-import { ActiveFilterChips, PhoneButton, PhoneCard, Chip, ChipRow, FilterGroup, FilterSearchRow, FiltersSheet, MinutesStepper, SelectSheet, StatusPill, useSheetHistory, type ActiveFilter, Checkbox } from '../../ui'
+import { BottomSheet, ActiveFilterChips, PhoneButton, PhoneCard, Chip, ChipRow, FilterGroup, FilterSearchRow, FiltersSheet, MinutesStepper, SelectSheet, StatusPill, useSheetHistory, type ActiveFilter, Checkbox } from '../../ui'
 
 export interface MobileProjectionsProps {
   isLoading: boolean
@@ -30,6 +31,8 @@ export interface MobileProjectionsProps {
   /** Players with a game on the slate before search/filters (empty-state wording). */
   totalWithGames: number
   playerIdMap: Map<string, number>
+  /** Who plays tonight per team, and the visitor's changes to it. */
+  lineups: Lineups
 }
 
 type SortKey = 'pts' | 'min' | 'reb' | 'ast' | 'three_pm' | 'stl' | 'blk' | 'fg_pct' | 'ft_pct'
@@ -61,6 +64,10 @@ export default function MobileProjections(p: MobileProjectionsProps) {
   const sheet = useSheetHistory('filters')
   const [sort, setSort] = useState<SortKey>('pts')
   const [resetKey, setResetKey] = useState(0)
+  const lineupSheet = useSheetHistory('lineup')
+  const [lineupFor, setLineupFor] = useState<{ team: string; player: string } | null>(null)
+  const openLineup = lineupFor ? p.lineups.lineups.get(lineupFor.team) : undefined
+  const openedFrom = lineupFor && p.lineups.rows.find((m) => m.player_name === lineupFor.player)?.projection
 
   const rows = useMemo(
     () => [...p.matchups].sort((a, b) => sortValue(b, sort) - sortValue(a, sort)),
@@ -160,10 +167,23 @@ export default function MobileProjections(p: MobileProjectionsProps) {
               integerMode={p.integerMode}
               resetKey={resetKey}
               playerId={p.playerIdMap.get(m.player_name)}
+              lineup={p.lineups.lineups.get(m.pro_team)}
+              onOpenLineup={(team, player) => { setLineupFor({ team, player }); lineupSheet.show() }}
             />
           ))}
         </div>
       )}
+
+      <BottomSheet
+        open={lineupSheet.open && !!openLineup}
+        onClose={lineupSheet.hide}
+        title={`Who plays · ${openLineup?.team ?? ''}`}
+        action={openLineup?.edited
+          ? <PhoneButton size="sm" onClick={() => p.lineups.reset(openLineup.team)}>↺ Injury report</PhoneButton>
+          : undefined}
+      >
+        {openLineup && <LineupList lineup={openLineup} player={lineupFor && openedFrom ? { name: lineupFor.player, minutes: openedFrom.default_minutes } : undefined} onSetPlays={(name, plays) => p.lineups.setPlays(openLineup.team, name, plays)} />}
+      </BottomSheet>
 
       <FiltersSheet
         open={sheet.open}
@@ -210,17 +230,64 @@ const DOT = { green: 'bg-success-solid', amber: 'bg-warning-solid', red: 'bg-dan
 const LABEL = 'text-2xs font-bold tracking-[0.02em] text-mr-muted'
 const NUMBER = 'flex items-baseline gap-1 font-mr-num text-[17px] font-bold text-mr-text tabular-nums'
 
-function ProjectionCard({ matchup, integerMode, resetKey, playerId }: {
+/** One team's significant players: injury status, and a ✓/✕ for whether the
+ *  projections take him as playing. Only the ✓/✕ is the visitor's to change. */
+function LineupList({ lineup, player, onSetPlays }: {
+  lineup: TeamLineup
+  /** The player whose card opened this, with the default minutes his slider has now. */
+  player?: { name: string; minutes: number }
+  onSetPlays: (name: string, plays: boolean) => void
+}) {
+  return (
+    <>
+      <p className="mr-meta">
+        Out, Doubtful and Suspended count as not playing. Change who plays to see the minutes move.
+      </p>
+      {player && (
+        <p className="mr-meta" aria-live="polite">
+          {player.name}: default now <span className="font-bold tabular-nums text-mr-text">{player.minutes.toFixed(1)} min</span>
+        </p>
+      )}
+      <ul className="flex flex-col">
+        {lineup.players.map((pl) => (
+          <li key={pl.name} className="flex min-h-11 items-center gap-2 border-t border-mr-line py-1.5 [&>.mr-pill]:shrink-0">
+            <span className="min-w-0 flex-1 truncate text-sm/normal font-semibold text-mr-text">{pl.name}</span>
+            {pl.status && <StatusPill status={pl.status} source={pl.source ?? undefined}>{pl.status}</StatusPill>}
+            {pl.plays !== pl.reportedPlays && <span className="shrink-0 text-2xs font-bold text-mr-primary">Edited</span>}
+            <span className="mr-meta shrink-0 tabular-nums">{Math.round(pl.minutes)} min</span>
+            <PhoneButton
+              size="sm"
+              role="switch"
+              aria-checked={pl.plays}
+              aria-label={`${pl.name} plays${pl.plays !== pl.reportedPlays ? ' (your change)' : ''}`}
+              onClick={() => onSetPlays(pl.name, !pl.plays)}
+              className={`w-[84px] shrink-0 ${pl.plays ? 'text-mr-up!' : 'text-mr-down!'} ${pl.plays !== pl.reportedPlays ? 'border-mr-primary! bg-mr-row-me!' : ''}`}
+            >
+              <span aria-hidden="true">{pl.plays ? '✓' : '✕'}</span> {pl.plays ? 'Plays' : 'Out'}
+            </PhoneButton>
+          </li>
+        ))}
+      </ul>
+      {lineup.failed && <p role="alert" className="text-sm/normal text-mr-down">Could not update the minutes. Try again.</p>}
+      <p className="mr-meta" aria-live="polite">{lineup.pending ? 'Updating…' : lineup.edited ? 'Your what-if, not the injury report.' : 'As on the injury report.'}</p>
+    </>
+  )
+}
+
+function ProjectionCard({ matchup, integerMode, resetKey, playerId, lineup, onOpenLineup }: {
   matchup: PlayerMatchup
   integerMode: boolean
   resetKey: number
   playerId: number | undefined
+  lineup: TeamLineup | undefined
+  onOpenLineup: (team: string, player: string) => void
 }) {
   const { proj, minutes, stats, setMinutes, resetToDefault, defaultMinutes } = useAdjustableProjection(matchup, resetKey)
   const noData = !proj || proj.status === 'red' || !stats
   const status = noData ? 'red' : proj.status
   const mu = `${matchup.pro_team} ${matchup.is_home ? 'vs' : '@'} ${matchup.opponent}`
   const def = Math.round(defaultMinutes)
+  const out = outTeammates(matchup)
 
   const head = (
     <div className="flex min-w-0 items-center gap-1.5 [&>.mr-pill]:shrink-0 [&>.mr-pill]:text-3xs/[1.4]!">
@@ -256,6 +323,13 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId }: {
           playerName={matchup.player_name}
           onChange={(v) => (v === def ? resetToDefault() : setMinutes(v))}
         />
+        {lineup && (
+          <PhoneButton size="sm" className="ml-auto" onClick={() => onOpenLineup(matchup.pro_team, matchup.player_name)}
+            aria-label={`Who plays for ${matchup.pro_team}${out.length ? `. Minutes adjusted: ${out.join(', ')} out` : ''}`}>
+            {out.length > 0 && <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-warning-solid" />}
+            {lineup.edited ? 'Lineup · edited' : out.length > 0 ? `${out.length} out` : 'Lineup'}
+          </PhoneButton>
+        )}
         {proj.status !== 'green' && proj.reason && <span className="mr-meta">{proj.reason}</span>}
       </div>
       <dl className="grid grid-cols-4 gap-x-1.5 gap-y-2">

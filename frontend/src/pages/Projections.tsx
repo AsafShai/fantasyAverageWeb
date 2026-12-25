@@ -5,6 +5,8 @@ import { useGetMatchupsTodayQuery, useGetMatchupDatesQuery, useGetUpcomingDatesQ
 import { FF_PAST_SLATES } from '../config/featureFlags';
 import type { PlayerMatchup, ProjectionStats } from '../types/api';
 import { useAdjustableProjection, fmtProjStat, projPctParts } from '../hooks/useAdjustableProjection';
+import { useLineups, outTeammates, type TeamLineup } from '../hooks/useLineups';
+import { LineupButton, LineupDialog } from '../components/projections/Lineup';
 import { useMobileRedesign } from '../mobile/flag';
 import MobileProjections from '../mobile/projections/MobileProjections';
 import { coherentInts } from '../utils/coherentRound';
@@ -31,7 +33,12 @@ function VFrac({ m, a }: { m: string; a: string }) {
   );
 }
 
-function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integerMode: boolean }) {
+function ProjectionRow({ matchup, integerMode, lineup, onOpenLineup }: {
+  matchup: PlayerMatchup; integerMode: boolean
+  /** His team's significant players, when who plays can be changed (the live slate). */
+  lineup: TeamLineup | undefined
+  onOpenLineup: (team: string, player: string) => void
+}) {
   const { proj, minutes, stats, setMinutes: onSlider, resetToDefault, isAdjusted } = useAdjustableProjection(matchup);
 
   // No projection at all (e.g. a rookie with no feature-store history yet) is
@@ -82,6 +89,9 @@ function ProjectionRow({ matchup, integerMode }: { matchup: PlayerMatchup; integ
           >
             ↺
           </Button>
+          {lineup && (
+            <LineupButton team={matchup.pro_team} out={outTeammates(matchup)} edited={lineup.edited} onOpen={() => onOpenLineup(matchup.pro_team, matchup.player_name)} />
+          )}
         </div>
       </td>
       <td className="px-2 text-right tabular-nums whitespace-nowrap">{fg.pct}{fg.ok && <VFrac m={fg.m} a={fg.a} />}</td>
@@ -108,6 +118,15 @@ export default function Projections() {
   const { data: matchups = [], isLoading, error } = useGetMatchupsTodayQuery(
     slateDate ? slateDate.replaceAll('-', '') : undefined
   );
+  // Live slate = the "Upcoming (live)" view resolving to today's real slate date.
+  // Only there do we hide Out players outright; an explicit picked date is a
+  // what-if/debug view where Out is tag-only (InjuryBadge), never filtered.
+  const isLiveSlate = slateDate === '' && !!currentSlateDate;
+  // Who plays tonight, per team: the injury report unless the visitor says otherwise.
+  const lineups = useLineups(matchups, isLiveSlate);
+  const [lineupFor, setLineupFor] = useState<{ team: string; player: string } | null>(null);
+  const openLineup = lineupFor ? lineups.lineups.get(lineupFor.team) : undefined;
+  const openedFrom = lineupFor && lineups.rows.find((m) => m.player_name === lineupFor.player)?.projection;
   const [integerMode, setIntegerMode] = usePersistedState('projections.integerMode', true);
   const [search, setSearch] = useState('');
   const [nbaTeam, setNbaTeam] = useState('');
@@ -128,16 +147,12 @@ export default function Projections() {
     return m;
   }, [allPlayers]);
 
-  // Live slate = the "Upcoming (live)" view resolving to today's real slate date.
-  // Only there do we hide Out players outright; an explicit picked date is a
-  // what-if/debug view where Out is tag-only (InjuryBadge), never filtered.
-  const isLiveSlate = slateDate === '' && !!currentSlateDate;
-
-  const withGames = useMemo(() => matchups.filter((m) => {
+  const withGames = useMemo(() => lineups.rows.filter((m) => {
     if (!m.on_depth_chart) return false;
-    if (isLiveSlate && (m.injury_status === 'Out' || m.injury_status === 'Suspended')) return false;
+    // An Out player the visitor switched to playing is shown again.
+    if (isLiveSlate && (m.injury_status === 'Out' || m.injury_status === 'Suspended') && !lineups.switchedOn.has(m.player_name)) return false;
     return true;
-  }), [matchups, isLiveSlate]);
+  }), [lineups.rows, lineups.switchedOn, isLiveSlate]);
 
   const nbaTeamOptions = useMemo(
     () => Array.from(new Set(withGames.map((m) => m.pro_team))).sort(),
@@ -186,6 +201,7 @@ export default function Projections() {
         setFantasyTeamId={setFantasyTeamId}
         fantasyTeams={leadWithMyTeam(fantasyTeams ?? [], myTeamId).map((t) => ({ id: String(t.team_id), name: t.team_name, mine: isMyTeam(t.team_id) }))}
         matchups={filtered}
+        lineups={lineups}
         totalWithGames={withGames.length}
         playerIdMap={playerIdMap}
       />
@@ -265,7 +281,8 @@ export default function Projections() {
         </thead>
         <tbody>
           {filtered.map((matchup) => (
-            <ProjectionRow key={matchup.player_name} matchup={matchup} integerMode={integerMode} />
+            <ProjectionRow key={matchup.player_name} matchup={matchup} integerMode={integerMode}
+              lineup={lineups.lineups.get(matchup.pro_team)} onOpenLineup={(team, player) => setLineupFor({ team, player })} />
           ))}
           {filtered.length === 0 && (
             <tr><td colSpan={9} className="py-8 text-center text-faint">
@@ -276,6 +293,15 @@ export default function Projections() {
           )}
         </tbody>
       </Table>
+      {openLineup && (
+        <LineupDialog
+          lineup={openLineup}
+          player={lineupFor && openedFrom ? { name: lineupFor.player, minutes: openedFrom.default_minutes } : undefined}
+          onSetPlays={(name, plays) => lineups.setPlays(openLineup.team, name, plays)}
+          onReset={() => lineups.reset(openLineup.team)}
+          onClose={() => setLineupFor(null)}
+        />
+      )}
     </div>
   );
 }

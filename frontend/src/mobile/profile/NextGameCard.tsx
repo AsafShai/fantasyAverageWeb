@@ -1,7 +1,7 @@
 import { useSectionOpen } from '../../hooks/useSectionOpen'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import { nextGameTitle, projectionLine } from '../../utils/nextGameFormat'
-import { useNextGameProjection } from '../../hooks/useNextGameProjection'
+import { minutesNote, useNextGameProjection } from '../../hooks/useNextGameProjection'
 import { PhoneCard, MinutesStepper, Checkbox, PhoneTable } from '../../ui'
 
 /**
@@ -28,6 +28,7 @@ export default function NextGameCard({ playerId, playerName }: { playerId: strin
   const { data, minutes, defaultMinutes, stats: shown, setMinutes } = projection
   const { fg, ft, value: val } = projectionLine(shown, integerMode)
   const { vs, when } = nextGameTitle(data)
+  const note = minutesNote(data)
   const dot = data.status === 'green' ? 'mr-pp-dot-g' : data.status === 'amber' ? 'mr-pp-dot-a' : 'mr-pp-dot-r'
 
   const cols: { k: string; v: string; sub?: string; strong?: boolean }[] = [
@@ -58,6 +59,7 @@ export default function NextGameCard({ playerId, playerName }: { playerId: strin
           Integer projections
         </label>
       </div>
+      {note && <p className="mr-meta flex items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning-solid" />{note}</p>}
       <PhoneTable className="mr-pp-proj-t" caption={<>Projected line {vs}</>}>
         <thead>
           <tr>

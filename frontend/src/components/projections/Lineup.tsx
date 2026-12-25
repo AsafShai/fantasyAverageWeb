@@ -1,0 +1,96 @@
+import { useId } from 'react'
+import InjuryBadge from '../InjuryBadge'
+import { badgeFromStatus } from '../../utils/injuryBadges'
+import { Button, Dialog, Heading } from '../../ui'
+import type { TeamLineup } from '../../hooks/useLineups'
+
+function PeopleIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 fill-current">
+      <circle cx="7" cy="6.5" r="3" />
+      <path d="M1.5 16.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5z" />
+      <circle cx="14.5" cy="7.5" r="2.3" />
+      <path d="M13.2 11.4c3-.5 5.3 1.4 5.3 4.1v1h-4.4c0-2-.3-3.7-.9-5.1z" />
+    </svg>
+  )
+}
+
+/** The small button beside a row's minutes: lit when a significant teammate
+ *  does not play tonight, tinted when the visitor changed who plays. */
+export function LineupButton({ team, out, edited, onOpen }: {
+  team: string
+  out: string[]
+  edited: boolean
+  onOpen: () => void
+}) {
+  const why = out.length > 0
+    ? `Minutes adjusted: ${out.join(', ')} ${out.length === 1 ? 'does' : 'do'} not play`
+    : 'Everyone significant plays'
+  const mine = edited ? ' (your change, not the injury report)' : ''
+  return (
+    <Button variant="plain" size="bare"
+      onClick={onOpen}
+      aria-label={`Who plays for ${team}. ${why}${mine}`}
+      title={`${why}${mine}. Change who plays for ${team}`}
+      className={`relative rounded p-1 leading-none hover:bg-sunken-2 ${edited ? 'text-accent' : out.length > 0 ? 'text-ink-3' : 'text-faint'}`}
+    >
+      <PeopleIcon />
+      {out.length > 0 && <span aria-hidden="true" className="absolute right-0 top-0 size-2 rounded-full bg-warning-solid ring-2 ring-surface" />}
+    </Button>
+  )
+}
+
+/** Who plays tonight for one team: every significant player with his injury
+ *  status, and whether the projections take him as playing. */
+export function LineupDialog({ lineup, player, onSetPlays, onReset, onClose }: {
+  lineup: TeamLineup
+  /** The player whose row opened this, with the default minutes his slider has now. */
+  player?: { name: string; minutes: number }
+  onSetPlays: (name: string, plays: boolean) => void
+  onReset: () => void
+  onClose: () => void
+}) {
+  const titleId = useId()
+  return (
+    <Dialog onClose={onClose} labelledBy={titleId} size="sm">
+      <Heading id={titleId} as="h2" size="card">Who plays · {lineup.team}</Heading>
+      <p className="mt-1 text-sm text-muted">
+        Out, Doubtful and Suspended count as not playing. Change who plays to see the minutes move.
+      </p>
+      {player && (
+        <p className="mt-3 rounded-md bg-sunken px-3 py-2 text-sm text-ink-3" aria-live="polite">
+          {player.name}: default now <span className="font-semibold tabular-nums text-ink">{player.minutes.toFixed(1)} min</span>
+        </p>
+      )}
+      <ul className="mt-3 divide-y divide-line-soft">
+        {lineup.players.map((p) => (
+          <li key={p.name} className="flex items-center gap-2 py-2">
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+              {p.name} <InjuryBadge info={badgeFromStatus(p.name, p.status, p.source)} />
+            </span>
+            {p.plays !== p.reportedPlays && <span className="rounded bg-chip-blue px-1.5 py-0.5 text-2xs font-semibold text-on-chip-blue">Edited</span>}
+            <span className="text-xs tabular-nums text-muted">{Math.round(p.minutes)} min</span>
+            <Button variant="plain" size="bare"
+              role="switch"
+              aria-checked={p.plays}
+              aria-label={`${p.name} plays`}
+              title={p.plays ? 'Taken as playing. Press to take him out' : 'Taken as not playing. Press to count him in'}
+              onClick={() => onSetPlays(p.name, !p.plays)}
+              className={`inline-flex w-20 items-center justify-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold ${
+                p.plays ? 'border-line bg-sunken text-good' : 'border-line bg-sunken text-bad'
+              } ${p.plays !== p.reportedPlays ? 'border-line-blue-strong' : ''}`}
+            >
+              <span aria-hidden="true">{p.plays ? '✓' : '✕'}</span> {p.plays ? 'Plays' : 'Out'}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {lineup.failed && <p role="alert" className="mt-2 text-sm text-danger">Could not update the minutes. Try again.</p>}
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <Button variant="outline" size="sm" onClick={onReset} disabled={!lineup.edited}>↺ Reset to injury report</Button>
+        <span className="text-xs text-muted" aria-live="polite">{lineup.pending ? 'Updating…' : lineup.edited ? 'Your what-if' : 'As reported'}</span>
+        <Button variant="primary" size="sm" onClick={onClose}>Done</Button>
+      </div>
+    </Dialog>
+  )
+}

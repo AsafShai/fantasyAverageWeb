@@ -680,6 +680,12 @@ _ESPN_STATUS_LABELS = {
 _ESPN_HEALTHY = {"", "ACTIVE", "NORMAL", "AVAILABLE"}
 
 
+# Statuses the default minutes take as "does not play tonight": he gets 0 and
+# his teammates' minutes move. Questionable, Probable and Day-To-Day are not
+# believed either way, so he is assumed to play.
+OUT_STATUSES = frozenset({"Out", "Doubtful", "Suspended"})
+
+
 def espn_status_label(raw: str | None) -> str | None:
     if not isinstance(raw, str):
         return None
