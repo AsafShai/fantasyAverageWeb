@@ -63,7 +63,10 @@ const BOSTON = ROTATION.map(([player_name, min, injury_status]) => {
 
 async function openWhoPlays(page: Page) {
   await openProjections(page, BOSTON)
-  await page.getByRole('button', { name: /^Who plays for BOS/ }).first().click()
+  const tatum = isMobile(page)
+    ? page.getByTestId('projection-card').filter({ hasText: 'Jayson Tatum' })
+    : page.getByRole('row', { name: /Jayson Tatum/ })
+  await tatum.getByRole('button', { name: /^Who plays for BOS/ }).click()
   const sheet = page.getByRole('dialog', { name: 'Who plays · BOS' })
   await expect(sheet).toContainText('Jayson Tatum:')
   await expect(sheet).toContainText('default now 36.0 min')
@@ -114,7 +117,7 @@ test('desktop: Projections keeps the table with the flag on', async ({ page }) =
   await expect(page.getByRole('group', { name: /Minutes for / }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Reset to default minutes', exact: true })).toHaveCount(0)
   const table = page.getByRole('table', { name: 'Projections' })
-  await expect(table.getByRole('columnheader', { name: 'Z-score' })).toBeVisible()
+  await expect(table.getByRole('columnheader', { name: 'Z-score' })).toHaveAttribute('aria-sort', 'descending')
   const lukaZ = Number((await table.getByRole('row', { name: /Luka Doncic/ }).locator('td').nth(2).innerText()).replace('−', '-'))
   const haliZ = Number((await table.getByRole('row', { name: /Tyrese Haliburton/ }).locator('td').nth(2).innerText()).replace('−', '-'))
   expect(lukaZ).toBeGreaterThan(haliZ)
@@ -167,10 +170,10 @@ test('desktop: who plays lists the teammates only, sorted by minutes or injury s
 test.describe('phone Projections', () => {
   test.skip(({ page }) => !isMobile(page), 'phone only')
 
-  test('one card per player, sorted by PTS, nothing lost', async ({ page }) => {
+  test('one card per player, sorted by Z, nothing lost', async ({ page }) => {
     await openProjections(page)
     const names = page.getByTestId('projection-card').getByRole('link')
-    await expect(names).toHaveText(['Luka Doncic', 'Cooper Flagg', 'Victor Wembanyama', 'Jalen Brunson', 'Tyrese Haliburton', 'Rookie Guy'])
+    await expect(names).toHaveText(['Cooper Flagg', 'Luka Doncic', 'Jalen Brunson', 'Victor Wembanyama', 'Tyrese Haliburton', 'Rookie Guy'])
     await expect(page.getByText('6 players')).toBeVisible()
     await expect(page.getByText('Slate')).toBeVisible()
     await page.getByRole('button', { name: 'Slate' }).click()
@@ -179,7 +182,7 @@ test.describe('phone Projections', () => {
     await calendar.getByRole('button', { name: 'October 23, 2026' }).click()
     await expect(page.getByText('Slate of 2026-10-23')).toBeVisible()
     await expect(page.getByRole('switch', { name: 'Integer projections' })).toBeChecked()
-    const luka = page.getByTestId('projection-card').first()
+    const luka = page.getByTestId('projection-card').filter({ hasText: 'Luka Doncic' })
     await expect(luka).toContainText('LAL')
     await expect(luka).toContainText('POR')
     await expect(luka.getByRole('group', { name: 'Minutes for Luka Doncic' })).toContainText('36')
@@ -191,8 +194,8 @@ test.describe('phone Projections', () => {
     await expect(breakdown).toContainText('PTS')
     await page.getByRole('button', { name: 'Close Luka Doncic' }).click()
     await expect(breakdown).toHaveCount(0)
-    await expect(page.getByTestId('projection-card').nth(2)).toContainText('Questionable')
-    await expect(page.getByTestId('projection-card').nth(2)).toContainText('Minutes uncertain (role change)')
+    await expect(page.getByTestId('projection-card').nth(3)).toContainText('Questionable')
+    await expect(page.getByTestId('projection-card').nth(3)).toContainText('Minutes uncertain (role change)')
     await expect(page.getByTestId('projection-card').last()).toContainText('not enough data')
     await expect(page.getByRole('button', { name: '↺ Reset to default minutes' })).toHaveCount(0)
     await expectNoHorizontalScroll(page)
@@ -202,7 +205,7 @@ test.describe('phone Projections', () => {
   test('made/attempts stay in the tile; stats use z-score heat', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 })
     await openProjections(page)
-    const luka = page.getByTestId('projection-card').first()
+    const luka = page.getByTestId('projection-card').filter({ hasText: 'Luka Doncic' })
     const hali = page.getByTestId('projection-card').filter({ hasText: 'Tyrese Haliburton' })
     const fg = luka.locator('dt', { hasText: /^FG%$/ }).locator('..')
     await expect(fg.locator('small')).toHaveText(/\d+\/\d+/)
@@ -219,13 +222,13 @@ test.describe('phone Projections', () => {
 
   test('sort chips reorder the cards', async ({ page }) => {
     await openProjections(page)
-    await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'MIN' }).click()
-    await expect(page.getByTestId('projection-card').first().getByRole('link')).toHaveText('Cooper Flagg')
+    await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'PTS' }).click()
+    await expect(page.getByTestId('projection-card').first().getByRole('link')).toHaveText('Luka Doncic')
   })
 
   test('minutes stepper re-predicts; Reset to default minutes puts every card back', async ({ page }) => {
     const api = await openProjections(page)
-    const luka = page.getByTestId('projection-card').first()
+    const luka = page.getByTestId('projection-card').filter({ hasText: 'Luka Doncic' })
     await expect(page.getByRole('button', { name: '↺ Reset to default minutes' })).toHaveCount(0)
     await luka.getByRole('button', { name: 'More minutes for Luka Doncic' }).click()
     await expect(luka.getByRole('group', { name: 'Minutes for Luka Doncic' })).toContainText('37')

@@ -47,7 +47,7 @@ export interface MobileProjectionsProps {
  */
 export default function MobileProjections(p: MobileProjectionsProps) {
   const sheet = useSheetHistory('filters')
-  const [sort, setSort] = useState<ProjectionSortKey>('pts')
+  const [sort, setSort] = useState<ProjectionSortKey>('z')
   const [resetKey, setResetKey] = useState(0)
   const [adjusted, setAdjusted] = useState<Set<string>>(() => new Set())
   const markAdjusted = useCallback((name: string, on: boolean) => {
