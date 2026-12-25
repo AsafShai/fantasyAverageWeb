@@ -292,6 +292,7 @@ async def test_incremental_path_when_stored_vectors_are_current(service, monkeyp
     assert len(calls) == 1
     assert calls[0][:3] == service._db.vector_rows
     assert service._db.players_asked == [1]
+    assert service._db.names_asked is False      # the night's own rows carry the names
     assert service._db.vector_ids_asked == [1]        # only tonight's players' vectors
     assert service._db.marked == [(GAME_DATE, "processed", 2, 1)]
     assert service._db.vectors_written == _DUMMY_VECTORS
