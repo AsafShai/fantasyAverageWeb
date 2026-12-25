@@ -22,7 +22,7 @@ import { useMyTeam } from '../context/MyTeamContext'
 import { useMobileRedesign } from '../mobile/flag'
 import { useUrlState, enumParam } from '../hooks/useUrlState'
 import { AnalyticsMobile, type AnalyticsUrlTab } from '../mobile/pages/analytics/AnalyticsMobile'
-import { TextInput, Button, Heading, Toggle, Card, Notice, Table } from '../ui'
+import { TextInput, Button, Heading, Toggle, Card, Notice, Table, ariaSort, RowButton, SortButton } from '../ui'
 
 type AnalyticsTab = 'heatmap' | 'rankingsOverTime' | 'shootingStats'
 
@@ -58,6 +58,8 @@ const Analytics = () => {
   const handleTeamClick = (teamId: number) => {
     setHighlightedTeamId(prev => prev === teamId ? null : teamId)
   }
+
+  const dirOf = (column: string) => (sortBy === column ? sortOrder : null)
 
   const handleSort = (column: string) => {
     if (sortBy === column) {
@@ -139,8 +141,11 @@ const Analytics = () => {
 
         <div className="mb-2 flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-1">
-            <label className="text-xs text-ink-4 font-medium">From</label>
+            <label htmlFor="heatmap-from" className="text-xs text-ink-4 font-medium">From</label>
             <TextInput
+              id="heatmap-from"
+              aria-invalid={dateError ? true : undefined}
+              aria-describedby={dateError ? 'heatmap-date-error' : undefined}
               type="date"
               value={startDate}
               min={summary?.season_start}
@@ -151,8 +156,9 @@ const Analytics = () => {
           </div>
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
-              <label className="text-xs text-ink-4 font-medium">To</label>
+              <label htmlFor="heatmap-to" className="text-xs text-ink-4 font-medium">To</label>
               <button
+                type="button"
                 onClick={() => setEndDate(today)}
                 className="text-xs text-focus hover:text-accent-hover underline"
               >
@@ -160,6 +166,9 @@ const Analytics = () => {
               </button>
             </div>
             <TextInput
+              id="heatmap-to"
+              aria-invalid={dateError ? true : undefined}
+              aria-describedby={dateError ? 'heatmap-date-error' : undefined}
               type="date"
               value={endDate}
               min={startDate || summary?.season_start}
@@ -195,7 +204,7 @@ const Analytics = () => {
         </div>
 
         {dateError && (
-          <p className="mb-3 text-sm text-danger">{dateError}</p>
+          <p id="heatmap-date-error" role="alert" className="mb-3 text-sm text-danger">{dateError}</p>
         )}
 
         {rangeNote && <LiveRangeNote live={heatmapData?.live} text={rangeNote} className="mb-3 px-4 py-2 border rounded-md" />}
@@ -206,43 +215,47 @@ const Analytics = () => {
         )}
 
         {error && isDateRangeActive && (
-          <div className="mb-3 px-4 py-2 bg-tint-red border border-line-red rounded-md text-sm text-danger-strong">
+          <div role="alert" className="mb-3 px-4 py-2 bg-tint-red border border-line-red rounded-md text-sm text-danger-strong">
             {getErrorMessage(error, 'Could not load analytics data for this date range.')}
           </div>
         )}
 
         <p className="text-ink-4 mb-4">{description}</p>
 
-        <Table size="own" head="own" boxClassName="overflow-auto max-h-[70vh]">
+        <Table aria-label={title} size="own" head="own" boxClassName="overflow-auto max-h-[70vh]">
           <thead className="sticky top-0 z-20 bg-surface">
             <tr>
               <th
+                scope="col"
+                aria-sort={ariaSort(dirOf('team'))}
                 className="px-4 py-2 text-left cursor-pointer hover:bg-sunken-2 transition-colors duration-150"
                 onClick={() => handleSort('team')}
               >
-                <div className="flex items-center">
+                <SortButton dir={dirOf('team')} className="flex items-center">
                   Team
                   {sortBy === 'team' && (
-                    <span className="ml-1">
+                    <span aria-hidden="true" className="ml-1">
                       {sortOrder === 'asc' ? '↑' : '↓'}
                     </span>
                   )}
-                </div>
+                </SortButton>
               </th>
               {sortedData.categories.map((category: string) => (
                 <th
+                  scope="col"
                   key={category}
+                  aria-sort={ariaSort(dirOf(category))}
                   className="px-2 py-2 text-center text-xs cursor-pointer hover:bg-sunken-2 transition-colors duration-150 border-l border-line"
                   onClick={() => handleSort(category)}
                 >
-                  <div className="flex items-center justify-center">
+                  <SortButton dir={dirOf(category)} className="flex w-full items-center justify-center">
                     {category}
                     {sortBy === category && (
-                      <span className="ml-1">
+                      <span aria-hidden="true" className="ml-1">
                         {sortOrder === 'asc' ? '↑' : '↓'}
                       </span>
                     )}
-                  </div>
+                  </SortButton>
                 </th>
               ))}
             </tr>
@@ -257,15 +270,15 @@ const Analytics = () => {
                     isHighlighted ? 'border-[3px] border-black dark:border-white' : ''
                   }`}
                 >
-                  <td
-                    className={`px-4 py-2 cursor-pointer transition-colors duration-150 ${
+                  <th scope="row"
+                    className={`ui-row-name px-4 py-2 cursor-pointer transition-colors duration-150 ${
                       isHighlighted ? 'font-bold' : 'font-medium hover:bg-sunken-2'
                     } ${myTeamRowClass(isMyTeam(team.team_id))}`}
                     onClick={() => handleTeamClick(team.team_id)}
                   >
-                    {team.team_name}
+                    <RowButton aria-pressed={isHighlighted} onClick={() => handleTeamClick(team.team_id)}>{team.team_name}</RowButton>
                     <MyTeamMark teamId={team.team_id} />
-                  </td>
+                  </th>
                   {sortedData.normalized_data[teamIndex]?.map((value: number, catIndex: number) => {
                     const cellValue: number | undefined = sortedData.data[teamIndex]?.[catIndex]
                     const rank: number | undefined = sortedData.ranks_data[teamIndex]?.[catIndex]

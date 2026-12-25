@@ -343,7 +343,7 @@ export default function TrendGameLogChart({
           {isCategory && `${category} in each game · bars = minutes`}
         </span>
         {isCategory && onCategoryChange && categories.length > 1 && (
-          <div className="flex flex-wrap rounded-lg border border-line-strong overflow-hidden text-2xs">
+          <div role="group" aria-label="Category" className="flex flex-wrap rounded-lg border border-line-strong overflow-hidden text-2xs">
             {categories.map(c => (
               <Toggle
                 on={c === category}
@@ -357,7 +357,7 @@ export default function TrendGameLogChart({
           </div>
         )}
         {mode === 'shooting' && selectableStats.length > 1 && (
-          <div className="flex rounded-lg border border-line-strong overflow-hidden text-2xs">
+          <div role="group" aria-label="Shooting stat" className="flex rounded-lg border border-line-strong overflow-hidden text-2xs">
             {selectableStats.map(s => (
               <Toggle
                 on={s === stat}
@@ -381,7 +381,9 @@ export default function TrendGameLogChart({
       <div className="flex flex-col sm:flex-row gap-3 items-stretch">
         <div className="w-full min-w-0 flex-none h-[150px] sm:flex-1 sm:h-[180px]">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={cappedRows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <ComposedChart
+              aria-label={`${playerName}, game by game. ${statRows.map(([name, value]) => `${name} ${value}`).join(', ')}. The arrow keys go through the games.`}
+              data={cappedRows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--trend-grid)" />
               <XAxis dataKey="label" tick={{ fontSize: 9 }} interval="preserveStartEnd" minTickGap={24} />
               <YAxis yAxisId="main" tick={{ fontSize: 9 }} domain={domain} allowDataOverflow width={34} tickFormatter={(v: number) => v.toFixed(domain[1] - domain[0] < 5 ? 1 : 0)} />

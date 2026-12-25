@@ -89,7 +89,7 @@
   font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
   white-space: nowrap;
 }
-.mr-chip[aria-pressed="true"] { background: var(--mr-ink); border-color: var(--mr-ink); color: var(--mr-on-ink); }
+.mr-chip:is([aria-pressed="true"], [data-on]) { background: var(--mr-ink); border-color: var(--mr-ink); color: var(--mr-on-ink); }
 .mr-chip-x { font-size: 14px; line-height: 1; opacity: 0.7; }
 
 /* ── select button ── */

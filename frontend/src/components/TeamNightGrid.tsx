@@ -4,7 +4,7 @@ import { NbaTeamLogo } from './NbaTeamSelect'
 import TeamTraceButton from './TeamTraceButton'
 import { METRIC_GLOSSARY } from '../constants/metricGlossary'
 import { formatSlateDate, type SlateDay, type SlateTeamRow } from '../utils/slateWindow'
-import { Table } from '../ui'
+import { ariaSort, SortButton, Table } from '../ui'
 
 interface TeamNightGridProps {
   days: SlateDay[]
@@ -21,6 +21,13 @@ const STICKY = {
   delta: 'sticky left-[90px] sm:left-[146px] z-20 w-[34px] min-w-[34px] sm:w-[40px] sm:min-w-[40px]',
   b2b: 'hidden sm:table-cell sm:sticky sm:left-[186px] sm:z-20 sm:w-[40px] sm:min-w-[40px]',
   next: 'hidden sm:table-cell sm:sticky sm:left-[226px] sm:z-20 sm:w-[62px] sm:min-w-[62px] sm:border-r-2 sm:border-line-strong',
+}
+
+/** Full words for the short headings. */
+const SPOKEN: Partial<Record<SortKey, string>> = { games: 'Games', delta: 'Games against the average', b2b: 'Back-to-backs', nextIndex: 'Next game' }
+
+function dotLabel(playing: boolean, backToBack: boolean): string {
+  return playing ? (backToBack ? 'Plays, second night of a back-to-back' : 'Plays') : 'No game'
 }
 
 function deltaLabel(delta: number): string {
@@ -50,7 +57,7 @@ export default function TeamNightGrid({
 }: TeamNightGridProps) {
   const { sorted, sortKey, sortDir, toggleSort } = useSlateRowSort(rows)
 
-  const arrow = (key: SortKey) => (sortKey === key ? (sortDir > 0 ? ' ▲' : ' ▼') : '')
+  const dirOf = (key: SortKey) => (sortKey === key ? (sortDir > 0 ? 'asc' : 'desc') : null)
   const headTone = (key: SortKey) => (sortKey === key ? 'text-accent-hover' : 'text-muted')
 
   const sortableHead = (key: SortKey, label: string, sticky: string, tip?: keyof typeof METRIC_GLOSSARY) => (
@@ -58,18 +65,19 @@ export default function TeamNightGrid({
       scope="col"
       className={`${sticky} cursor-pointer bg-sunken px-1 py-2 text-center text-4xs uppercase tracking-wide sm:text-3xs ${headTone(key)}`}
       onClick={() => toggleSort(key)}
-      aria-sort={sortKey === key ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}
+      aria-sort={ariaSort(dirOf(key))}
     >
       <span className="inline-flex items-center gap-0.5">
-        {label}
-        {arrow(key)}
+        <SortButton dir={dirOf(key)} aria-label={SPOKEN[key]}>
+          {label}{dirOf(key) && <span aria-hidden="true">{sortDir > 0 ? ' ▲' : ' ▼'}</span>}
+        </SortButton>
         {tip && <InfoTip title={METRIC_GLOSSARY[tip].title} body={METRIC_GLOSSARY[tip].body} />}
       </span>
     </th>
   )
 
   return (
-    <Table size="own" head="own" className="w-full text-xs" boxClassName="max-h-[470px] overflow-auto rounded-lg border border-line">
+    <Table aria-label="Games per team and night" size="own" head="own" className="w-full text-xs" boxClassName="max-h-[470px] overflow-auto rounded-lg border border-line">
       <thead className="sticky top-0 z-30 bg-sunken">
         <tr>
           {sortableHead('abbreviation', 'Team', `${STICKY.team} text-left`)}
@@ -87,9 +95,16 @@ export default function TeamNightGrid({
                 index === selectedDayIndex ? 'bg-chip-blue text-on-chip-blue' : day.slateSize === 0 ? 'bg-track text-faint' : 'text-muted'
               }`}
             >
-              {formatSlateDate(day.date, { weekday: 'narrow' })}
-              <br />
-              {formatSlateDate(day.date, { day: 'numeric' })}
+              <button
+                type="button"
+                aria-pressed={index === selectedDayIndex}
+                aria-label={`${formatSlateDate(day.date, { weekday: 'long', month: 'short', day: 'numeric' })}, ${day.slateSize} games`}
+                className="ui-sort-text"
+              >
+                {formatSlateDate(day.date, { weekday: 'narrow' })}
+                <br />
+                {formatSlateDate(day.date, { day: 'numeric' })}
+              </button>
             </th>
           ))}
         </tr>
@@ -122,6 +137,8 @@ export default function TeamNightGrid({
                   className={`w-[24px] min-w-[24px] px-1 py-1.5 text-center sm:w-[28px] sm:min-w-[28px] ${index === selectedDayIndex ? 'bg-tint-blue' : ''}`}
                 >
                   <span
+                    role="img"
+                    aria-label={dotLabel(playing, playing && index > 0 && row.plays[index - 1])}
                     className={`inline-block h-[14px] w-[14px] rounded-[3px] sm:h-[16px] sm:w-[16px] ${dotTone(
                       playing,
                       playing && index > 0 && row.plays[index - 1],

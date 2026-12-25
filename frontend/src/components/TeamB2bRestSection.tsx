@@ -205,7 +205,7 @@ export default function TeamB2bRestSection({ teamId, variant = 'desktop' }: Team
           </ul>
         ) : (
           <div className="b2b-rest-grid">
-            <div className="b2b-rest-cols" role="row">
+            <div className="b2b-rest-cols">
               <span className="b2b-rest-col b2b-rest-col--name">Player</span>
               <span className="b2b-rest-col b2b-rest-col--sat">Sat</span>
               <span className="b2b-rest-col b2b-rest-col--pattern">

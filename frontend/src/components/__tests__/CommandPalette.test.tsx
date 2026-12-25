@@ -59,6 +59,25 @@ describe('CommandPalette images', () => {
     expect(team.querySelector('img')).toBeNull()
     expect(team).toHaveTextContent('🏟️')
   })
+
+  it('is a combobox: the arrows move the marked result, and Enter in the field opens it', async () => {
+    const user = userEvent.setup()
+    const onNavigate = vi.fn()
+    renderWithProviders(<CommandPalette isOpen onClose={() => {}} onNavigate={onNavigate} />)
+    const field = screen.getByRole('combobox', { name: 'Search players, teams, pages' })
+    expect(field).toHaveFocus()
+    await user.type(field, 'embiid')
+    const row = await screen.findByRole('option', { name: /Embiid/, selected: true })
+    expect(field).toHaveAttribute('aria-activedescendant', row.id)
+    expect(screen.getByRole('listbox', { name: 'Search results' })).toContainElement(row)
+    // Enter on the close button closes; it does not open the marked result.
+    await user.tab()
+    await user.keyboard('{Enter}')
+    expect(onNavigate).not.toHaveBeenCalled()
+    await user.click(field)
+    await user.keyboard('{Enter}')
+    expect(onNavigate).toHaveBeenCalledWith('/player/3059318')
+  })
 })
 
 describe('CommandPalette next game', () => {

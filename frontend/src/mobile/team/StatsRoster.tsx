@@ -110,7 +110,7 @@ export function StatsRoster(p: MobileTeamDetailProps) {
         </PhoneCard>
       ) : (
         <div className="mr-tm-table">
-          <PhoneTable boxClassName="mr-noscroll" box={{ role: 'region', 'aria-label': 'Roster stats', tabIndex: 0 }}>
+          <PhoneTable aria-label="Roster stats" boxClassName="mr-noscroll" box={{ role: 'region', 'aria-label': 'Roster stats', tabIndex: 0 }}>
             <thead>
               <tr>
                 <Th label="SLOT" sortKey="lineup_slot" className="mr-l" {...sortProps} />

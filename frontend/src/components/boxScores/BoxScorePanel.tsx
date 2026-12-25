@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { GameBoxScore, FantasyNightContext, BoxTeamBox } from '../../types/boxScore'
 import { TeamMark, ScoreFigure } from './panel/playerMarks'
 import { type PlayerValues } from './panel/boxLine'
 import type { PregamePlayer } from './pregameRoster'
 import type { ZScoreSource } from './ZScoreBreakdown'
 import { gameClockLabel, localClock } from './tipTime'
-import { Card, Button, Tray, Toggle } from '../../ui'
+import { Card, Button, Tray, Toggle, tabKeys, tabProps, tabPanelProps } from '../../ui'
 import { Linescore } from './panel/Linescore'
 import { PregameRosters } from './panel/PregameRosters'
 import { PlayerTable } from './panel/PlayerTable'
@@ -39,6 +39,7 @@ export default function BoxScorePanel({
   zSource?: ZScoreSource
 }) {
   const [side, setSide] = useState<'away' | 'home'>('away')
+  const tabsId = useId()
   const spoilable = hideScores && game.status !== 'scheduled'
   const hide = spoilable && !revealed
   const shown = side === 'away' ? game.away : game.home
@@ -86,7 +87,7 @@ export default function BoxScorePanel({
         <PregameRosters game={game} players={pregame ?? null} loading={pregameLoading} error={pregameError} mineIds={mineIds} fantasyPlayers={fantasyPlayers} />
       ) : (
         <>
-          <Tray role="tablist" aria-label="Team" className="mt-5 grid grid-cols-2 gap-1">
+          <Tray role="tablist" onKeyDown={tabKeys} aria-label="Team" className="mt-5 grid grid-cols-2 gap-1">
             {(['away', 'home'] as const).map(key => {
               const team = game[key]
               const selected = side === key
@@ -95,8 +96,7 @@ export default function BoxScorePanel({
                   on={selected}
                   look="tray"
                   key={key}
-                  role="tab"
-                  aria-selected={selected}
+                  {...tabProps(tabsId, key, selected)}
                   onClick={() => setSide(key)}
                   className="px-2 py-2 text-sm font-semibold"
                 >
@@ -105,7 +105,7 @@ export default function BoxScorePanel({
               )
             })}
           </Tray>
-          <div className="mt-4">
+          <div className="mt-4" {...tabPanelProps(tabsId, side)}>
             <PlayerTable
               team={shown}
               hideScores={hide}

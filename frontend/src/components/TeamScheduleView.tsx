@@ -167,10 +167,10 @@ function ScheduleBody({ team }: { team: ScheduleTeam }) {
         </colgroup>
         <thead className="sticky top-0 z-20 bg-sunken text-xs uppercase tracking-wide text-muted">
           <tr>
-            <th className="border-b border-line text-left sm:text-center">{headings[0]}</th>
-            <th className="border-b border-line text-center">{headings[1]}</th>
-            <th className="border-b border-line text-right sm:text-center">{headings[2]}</th>
-            <th className="border-b border-line text-right sm:text-center">{headings[3]}</th>
+            <th scope="col" className="border-b border-line text-left sm:text-center">{headings[0]}</th>
+            <th scope="col" className="border-b border-line text-center">{headings[1]}</th>
+            <th scope="col" className="border-b border-line text-right sm:text-center">{headings[2]}</th>
+            <th scope="col" className="border-b border-line text-right sm:text-center">{headings[3]}</th>
           </tr>
         </thead>
         <tbody>
@@ -190,7 +190,7 @@ function ScheduleBody({ team }: { team: ScheduleTeam }) {
               <Fragment key={game.game_id}>
                 {showMonth && (
                   <tr className={`bg-selected ${marksToday ? TODAY_LINE : ''}`}>
-                    <th colSpan={4} className="relative px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-on-chip-blue">
+                    <th scope="colgroup" colSpan={4} className="relative px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-on-chip-blue">
                       {marksToday && <TodayPill />}
                       {monthLabel(game.date)}
                     </th>

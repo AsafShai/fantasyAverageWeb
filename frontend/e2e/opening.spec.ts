@@ -93,7 +93,7 @@ test('a page that crashes keeps the header, is reported once, and other pages st
   if (isMobile(page)) await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Teams' }).click()
   else {
     await page.getByRole('navigation').getByRole('button', { name: /Players/ }).click()
-    await page.getByRole('menuitem', { name: /^\S+\s*Players$/ }).click()
+    await page.getByRole('menuitem', { name: 'Players', exact: true }).click()
   }
   await expect(page.getByRole('heading', { level: 1, name: /Teams|Players/ })).toBeVisible()
   await expect(page).toHaveTitle(/(Teams|Players) · Fantasy League/)

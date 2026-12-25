@@ -38,6 +38,7 @@ export default function InjuryBadge({
       <span
         className={`inline-flex items-stretch overflow-hidden rounded border font-medium leading-none ${ESPN_STYLE[label] ?? NEUTRAL_OUTLINE}`}
         title={title}
+        role="img"
         aria-label={`${label} (ESPN status)`}
       >
         <span className="flex items-center border-r border-current px-1 text-5xs font-semibold tracking-wide text-muted">

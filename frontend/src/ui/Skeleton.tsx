@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cx } from './cx'
+import { useLoadingSpoken } from './useLoadingSpoken'
 
 /** A grey shape standing in for something that is loading. Size it with classes: `h-4 w-32`. */
 export function Skeleton({ className }: { className?: string }) {
@@ -22,8 +23,9 @@ export function SkeletonRows({ count, row = 'h-10', className }: { count: number
 
 /** Wraps placeholders and tells screen readers the content is on its way. */
 export function Loading({ className, children }: { className?: string; children: ReactNode }) {
+  useLoadingSpoken()
   return (
-    <div role="status" aria-busy="true" className={className}>
+    <div aria-busy="true" className={className}>
       <span className="sr-only">Loading…</span>
       {children}
     </div>

@@ -97,7 +97,7 @@ test('search covers the graduated pages', async ({ page }) => {
   await page.keyboard.press('Control+k')
   const dialog = page.getByRole('dialog')
   for (const label of ['Player Rankings', 'Player Trends', 'Season Schedule', 'Now You See Me']) {
-    await dialog.getByRole('textbox').fill(label)
+    await dialog.getByRole('combobox').fill(label)
     await expect(dialog.getByText(label, { exact: true })).toBeVisible()
   }
 })

@@ -5,7 +5,7 @@ import InfoTip from '../../components/InfoTip'
 import { useSlateCalendar, SLATE_PRESETS } from '../../hooks/useSlateCalendar'
 import { HIGH_VOLUME_GAMES, easternToday, formatSlateDate, scheduleGrainColumnKey, type SlateDay, type SlateTeamRow } from '../../utils/slateWindow'
 import { NbaTeamLogo } from '../../components/NbaTeamSelect'
-import { PhoneCard, Chip, ChipRow, Segmented, PhoneTable } from '../../ui'
+import { PhoneCard, Chip, ChipRow, Segmented, PhoneTable, SortButton } from '../../ui'
 import './nba.css'
 
 export type ScheduleGrain = 'months' | 'weeks'
@@ -287,9 +287,9 @@ function NightGrid({ days, rows, selectedDayIndex, tracedTeam, onSelectDay, onTo
   const head = (key: SortKey, label: string, cls: string, tip?: keyof typeof METRIC_GLOSSARY) => (
     <th scope="col" className={cls} aria-sort={sortKey === key ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}>
       <span className="mr-nba-th-tip">
-        <button type="button" className="mr-th-btn" onClick={() => toggleSort(key)}>
-          {label}{sortKey === key ? (sortDir > 0 ? ' ▲' : ' ▼') : ''}
-        </button>
+        <SortButton dir={sortKey === key ? (sortDir > 0 ? 'asc' : 'desc') : null} className="mr-th-btn" onClick={() => toggleSort(key)}>
+          {label}{sortKey === key && <span aria-hidden="true">{sortDir > 0 ? ' ▲' : ' ▼'}</span>}
+        </SortButton>
         {tip && <InfoTip title={METRIC_GLOSSARY[tip].title} body={METRIC_GLOSSARY[tip].body} />}
       </span>
     </th>

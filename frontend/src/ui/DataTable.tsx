@@ -1,6 +1,9 @@
-import { Fragment, type ReactNode, type CSSProperties, type TableHTMLAttributes } from 'react'
+import { Fragment, useRef, type ReactNode, type CSSProperties, type TableHTMLAttributes } from 'react'
 import { cx } from './cx'
 import type { TableBoxProps } from './Table'
+import { spokenSign } from './spokenSign'
+import { useScrollStop } from './useScrollStop'
+import { useSortSpoken } from './useSortSpoken'
 
 export type SortDir = 'asc' | 'desc'
 export interface SortState {
@@ -66,13 +69,25 @@ interface PhoneTableProps extends TableHTMLAttributes<HTMLTableElement> {
  * inside, with `mr-pin` for the pinned column and `mr-l` / `mr-c` to align.
  */
 export function PhoneTable({ caption, boxClassName, box, className, children, ...rest }: PhoneTableProps) {
+  const { ref, stop } = useScrollStop(rest['aria-label'] ?? (typeof caption === 'string' ? caption : undefined), true)
   return (
-    <div {...box} className={cx('mr-tw', boxClassName)}>
-      <table className={cx('mr-t', className)} {...rest}>
+    <div {...stop} {...box} className={cx('mr-tw', boxClassName)}>
+      <table ref={ref} className={cx('mr-t', className)} {...rest}>
         {caption && <caption className="sr-only">{caption}</caption>}
         {children}
       </table>
     </div>
+  )
+}
+
+function SortButton({ dir, label, onClick, children }: { dir: SortDir | null; label?: string; onClick: () => void; children: ReactNode }) {
+  const button = useRef<HTMLButtonElement>(null)
+  useSortSpoken(button, dir)
+  return (
+    <button ref={button} type="button" className="mr-th-btn" onClick={onClick} aria-label={label}>
+      {children}
+      {dir && <span aria-hidden="true">{dir === 'asc' ? ' ▲' : ' ▼'}</span>}
+    </button>
   )
 }
 
@@ -115,14 +130,13 @@ export function DataTable<R>({
             const ariaSort = active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : c.sortable ? 'none' : undefined
             const cls = `${c.pinned ? 'mr-pin' : ''} ${alignCls(c)} ${c.className ?? ''}`.trim()
             return (
-              <th key={c.key} scope="col" aria-sort={ariaSort} className={cls || undefined} style={c.width ? { minWidth: c.width } : undefined}>
+              <th key={c.key} scope="col" aria-label={c.sortable ? undefined : c.headerLabel} aria-sort={ariaSort} className={cls || undefined} style={c.width ? { minWidth: c.width } : undefined}>
                 {c.sortable && onSortChange ? (
-                  <button type="button" className="mr-th-btn" onClick={() => toggle(c)} aria-label={c.headerLabel}>
+                  <SortButton dir={active ? sort!.dir : null} label={c.headerLabel ?? spokenSign(c.header)} onClick={() => toggle(c)}>
                     {c.header}
-                    {active && <span aria-hidden="true">{sort!.dir === 'asc' ? ' ▲' : ' ▼'}</span>}
-                  </button>
+                  </SortButton>
                 ) : (
-                  <span className="mr-th-label" aria-label={c.headerLabel}>{c.header}</span>
+                  <span className="mr-th-label">{c.header}</span>
                 )}
               </th>
             )

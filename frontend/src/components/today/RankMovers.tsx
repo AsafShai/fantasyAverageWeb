@@ -8,7 +8,7 @@ import { type MoversView } from '../../utils/liveTonight'
 import { MyTeamMark } from '../MyTeamMark'
 import { leadWithMyTeam, myTeamRowClass } from '../../myTeam/display'
 import { useMyTeam } from '../../context/MyTeamContext'
-import { Card, Heading, Toggle, Table } from '../../ui'
+import { Card, Heading, Toggle, Table, RowLink } from '../../ui'
 
 interface RankMoversProps {
   /** Day over day (the latest official day vs the day before). */
@@ -90,7 +90,7 @@ export default function RankMovers(props: RankMoversProps) {
         <p className="py-3 text-xs text-muted">No movers match the selected filters.</p>
       ) : (
         <div className="relative min-h-[60vh] flex-1 md:min-h-0">
-          <Table size="own" head="own" className="w-full" boxClassName="absolute inset-0 overflow-x-auto overflow-y-auto">
+          <Table aria-label="Rank movers" size="own" head="own" className="w-full" boxClassName="absolute inset-0 overflow-x-auto overflow-y-auto">
             <thead>
               <tr className="border-b border-line">
                 <SortableHeaderCell
@@ -102,6 +102,7 @@ export default function RankMovers(props: RankMoversProps) {
                 />
                 <SortableHeaderCell
                   label="Cat"
+                  spoken="Category"
                   active={sortKey === 'category'}
                   direction={direction}
                   onSort={() => toggle('category')}
@@ -124,12 +125,12 @@ export default function RankMovers(props: RankMoversProps) {
                   onClick={() => navigate(`/team/${mover.team_id}`)}
                   className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-sunken"
                 >
-                  <td className={`max-w-[8rem] px-1.5 py-1.5 text-xs text-ink sm:max-w-[11rem] sm:px-3 sm:text-sm ${myTeamRowClass(isMyTeam(mover.team_id))}`}>
+                  <th scope="row" className={`ui-row-name max-w-[8rem] px-1.5 py-1.5 text-xs text-ink sm:max-w-[11rem] sm:px-3 sm:text-sm ${myTeamRowClass(isMyTeam(mover.team_id))}`}>
                     <span className="inline-flex max-w-full items-center">
-                      <span className="truncate">{mover.team_name}</span>
+                      <RowLink to={`/team/${mover.team_id}`} className="truncate">{mover.team_name}</RowLink>
                       <MyTeamMark teamId={mover.team_id} />
                     </span>
-                  </td>
+                  </th>
                   <td className="px-1.5 py-1.5 sm:px-2">
                     <span
                       className={`rounded px-1.5 py-0.5 text-3xs font-semibold ${

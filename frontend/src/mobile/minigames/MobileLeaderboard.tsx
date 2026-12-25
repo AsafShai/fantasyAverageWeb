@@ -16,7 +16,7 @@ export default function MobileLeaderboard({ gameSlug, description }: { gameSlug:
       ) : rows.length === 0 ? (
         <p className="mr-meta">No streaks yet — be the first to play.</p>
       ) : (
-        <PhoneTable>
+        <PhoneTable aria-label="Leaderboard">
           <thead>
             <tr>
               <th className="mr-l" scope="col">#</th>

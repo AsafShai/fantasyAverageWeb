@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useRef, useState } from 'react'
 import { useLocation, Link } from 'react-router'
 import { SEG_GROUP, ROW_LABEL } from './mapStyles'
-import { Toggle } from '../../ui'
+import { Toggle, arrowKeys, useClickAway, useOpenFocus } from '../../ui'
 import { toListHeadshotUrl } from '../../utils/adp'
 import { MODES, type ChartMode, type StatId, type ChartOption, type ScatterRow, type ChartMeta } from '../../utils/scatterMap'
 import { samePair } from './mapParams'
+
+const MENU_KEYS = arrowKeys({ items: '[role="menuitemradio"]' })
 
 export function Seg<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: [T, string][]; onChange(v: T): void
@@ -22,7 +24,7 @@ export function Seg<T extends string>({ label, value, options, onChange }: {
 function Headshot({ playerId }: { playerId: number | null | undefined }) {
   const src = playerId != null ? toListHeadshotUrl(`https://a.espncdn.com/i/headshots/nba/players/full/${playerId}.png`) : null
   return (
-    <div className="hidden md:block shrink-0 w-8 h-8 rounded-full overflow-hidden bg-track border border-line">
+    <div aria-hidden="true" className="hidden md:block shrink-0 w-8 h-8 rounded-full overflow-hidden bg-track border border-line">
       {src ? (
         <>
           <img
@@ -51,15 +53,13 @@ export function ChartPicker({ mode, cx, cy, onPick, onCustom }: {
   mode: ChartMode; cx: StatId; cy: StatId; onPick(mode: ChartMode, o: ChartOption): void; onCustom(): void
 }) {
   const [open, setOpen] = useState<ChartMode | null>(null)
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null) }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [open])
+  const list = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDivElement>(null)
+  useClickAway(row, () => setOpen(null), { open: open !== null })
+  useOpenFocus(list, open !== null)
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {open && <div className="fixed inset-0 z-20" onClick={() => setOpen(null)} />}
+    <div ref={row} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {open && <div aria-hidden="true" className="fixed inset-0 z-20" onClick={() => setOpen(null)} />}
       <span className={ROW_LABEL}>Chart</span>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Chart">
         {MODES.map(m => {
@@ -75,7 +75,7 @@ export function ChartPicker({ mode, cx, cy, onPick, onCustom }: {
                 {menu && <span aria-hidden="true" className="ml-2 text-2xs">▾</span>}
               </Toggle>
               {isOpen && (
-                <div role="menu" aria-label={m.label}
+                <div ref={list} role="menu" aria-label={m.label} onKeyDown={MENU_KEYS}
                   className="absolute top-11 left-0 z-[21] min-w-[190px] p-1.5 flex flex-col gap-0.5 rounded-[10px] border border-line bg-surface shadow-xl">
                   {m.options.map(o => {
                     const sel = on && samePair(o, cx, cy)

@@ -211,6 +211,7 @@ export default function MockDraftPage() {
               <div className="mt-3">
                 <input
                   ref={fileRef}
+                  aria-label="Import CSV"
                   type="file"
                   accept=".csv,text/csv"
                   className="hidden"

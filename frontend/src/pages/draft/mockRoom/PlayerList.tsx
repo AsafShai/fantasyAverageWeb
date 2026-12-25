@@ -32,6 +32,7 @@ export function PlayerSortHeader({
       onSort={() => onSort(col)}
       align={align}
       mark={STEADY_ARROWS}
+      label={col === 'rk' ? 'Rank' : undefined}
       className={`p-0 font-semibold whitespace-nowrap ${align === 'left' ? 'text-left' : 'text-right'} ${
         col !== 'rk' && col !== 'name' ? 'hidden lg:table-cell' : ''
       }`}
@@ -86,7 +87,7 @@ export const MockPlayerTableRow = memo(function MockPlayerTableRow({
       }`}
     >
       <td className="px-2 py-2 tabular-nums text-xs text-muted">{rank}</td>
-      <td className="px-2 py-2 min-w-[12rem]">
+      <th scope="row" className="ui-row-name px-2 py-2 min-w-[12rem]">
         <PlayerIdentityCell
           link={false}
           name={player.name}
@@ -95,7 +96,7 @@ export const MockPlayerTableRow = memo(function MockPlayerTableRow({
           teamAbbr={player.team_abbr}
           positions={player.positions}
         />
-      </td>
+      </th>
       <td className="px-2 py-2">
         {madeLabel ? (
           <span className="inline-block text-2xs font-semibold text-ink-4">{madeLabel}</span>
@@ -106,6 +107,7 @@ export const MockPlayerTableRow = memo(function MockPlayerTableRow({
               size="xs"
               disabled={!userTurn || !canDraft}
               title={userTurn && !canDraft ? 'No open roster spot for this player' : undefined}
+              aria-label={`Draft ${player.name}`}
               onClick={() => onDraft(player.id)}
               className={`font-bold ${userTurn && canDraft ? 'ring-2 ring-glow shadow-md' : ''}`}
             >

@@ -144,18 +144,18 @@ export function SurpriseTable({
     // Each table scrolls on its own: overscroll-x-contain stops a fast swipe
     // past its edge from spilling into the page (or the browser's back
     // gesture), and the rank + player columns stay pinned while the stats scroll.
-    <Table size="own" head="own" className="text-sm" boxClassName={share ? 'overflow-visible' : 'overflow-auto max-h-[70vh] overscroll-x-contain'}>
+    <Table aria-label={kind === 'good' ? 'Booms' : 'Busts'} size="own" head="own" className="text-sm" boxClassName={share ? 'overflow-visible' : 'overflow-auto max-h-[70vh] overscroll-x-contain'}>
       <thead className={`bg-sunken ${share ? '' : 'sticky top-0 z-20'}`}>
         <tr>
-          <th className={`${th} text-right ${stickyRank} ${stickyHead}`}>#</th>
-          <th className={`${th} text-left ${stickyPlayer} ${stickyHead}`}>Player</th>
-          {showDate && <th className={`${th} text-left`}>Date</th>}
-          <th className={`${th} text-left`}>Matchup</th>
-          <th className={th}>MIN</th>
-          {STAT_COLS.map(([, label]) => <th key={label} className={th}>{label}</th>)}
-          <th className={th}>FG%</th>
-          <th className={th}>FT%</th>
-          <th className={`${th} text-left`}>Score</th>
+          <th scope="col" className={`${th} text-right ${stickyRank} ${stickyHead}`}>#</th>
+          <th scope="col" className={`${th} text-left ${stickyPlayer} ${stickyHead}`}>Player</th>
+          {showDate && <th scope="col" className={`${th} text-left`}>Date</th>}
+          <th scope="col" className={`${th} text-left`}>Matchup</th>
+          <th scope="col" className={th}>MIN</th>
+          {STAT_COLS.map(([, label]) => <th scope="col" key={label} className={th}>{label}</th>)}
+          <th scope="col" className={th}>FG%</th>
+          <th scope="col" className={th}>FT%</th>
+          <th scope="col" className={`${th} text-left`}>Score</th>
         </tr>
       </thead>
       <tbody className="divide-y divide-line">
@@ -169,9 +169,9 @@ export function SurpriseTable({
           // One player can have two rows over a period (two big nights): the key is the player-night.
           <tr key={`${row.player_id}-${row.game_date}`} className="group hover:bg-sunken">
             <td className={`${td} text-right text-faint ${stickyRank} ${stickyCell}`}>{startRank + i}</td>
-            <td className={`px-1.5 py-2 sm:px-2 ${share ? 'min-w-[12rem]' : `sm:min-w-[12rem] ${nameCellWrapClass(row.player_name)}`} ${stickyPlayer} ${stickyCell}`}>
+            <th scope="row" className={`ui-row-name px-1.5 py-2 sm:px-2 ${share ? 'min-w-[12rem]' : `sm:min-w-[12rem] ${nameCellWrapClass(row.player_name)}`} ${stickyPlayer} ${stickyCell}`}>
               <PlayerCell row={row} eager={eager} share={share} />
-            </td>
+            </th>
             {showDate && <td className={`${td} text-left tabular-nums`}>{fmtNight(row.game_date)}</td>}
             <td className={`${td} text-left`}>{row.is_home ? `vs ${row.opponent_abbr}` : `@ ${row.opponent_abbr}`}</td>
             <td className={td}>{Math.round(row.minutes)}</td>

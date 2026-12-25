@@ -42,6 +42,14 @@ const StandingsRace = () => {
     yTickFormatter, improvement, formatDelta,
   } = useStandingsRace()
 
+  // The end of every line in words, best first: what the picture shows at a glance.
+  const latest = teams
+    .map(team => ({ name: team.team_name, value: Number(endRow?.[team.team_name]) }))
+    .filter(team => !Number.isNaN(team.value))
+    .sort((a, b) => (lowerIsBetter ? a.value - b.value : b.value - a.value))
+    .map(team => `${team.name} ${endValueText ? endValueText(team.value) : team.value}`)
+  const chartLabel = `Standings race: ${caption}. Latest: ${latest.join(', ')}. The arrow keys go through the dates.`
+
   const chart = (
     <>
           {isFetching && !data && <LoadingSpinner />}
@@ -54,7 +62,7 @@ const StandingsRace = () => {
             <>
             <p className="text-sm font-medium text-ink-2 mb-2">{caption}</p>
             <ResponsiveContainer width="100%" height={mobile ? 340 : 420} minHeight={320}>
-              <LineChart data={chartData} margin={{ top: 4, right: labelGutter, left: -10, bottom: 36 }}>
+              <LineChart aria-label={chartLabel} data={chartData} margin={{ top: 4, right: labelGutter, left: -10, bottom: 36 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--trend-grid)" />
                 <XAxis
                   dataKey="date"
@@ -297,9 +305,10 @@ const StandingsRace = () => {
 
             <div className="flex flex-col gap-1">
               <span className={GROUP_LABEL}>Show</span>
-              <Tray className="p-1.5 grid grid-cols-3 gap-1 sm:flex sm:gap-1">
+              <Tray aria-label="Show" className="p-1.5 grid grid-cols-3 gap-1 sm:flex sm:gap-1">
                 {VIEWS.map(v => (
                   <button
+                    type="button"
                     key={v.value}
                     aria-pressed={view === v.value}
                     onClick={() => handleViewChange(v.value)}

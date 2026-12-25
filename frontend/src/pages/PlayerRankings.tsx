@@ -15,7 +15,7 @@ import { getErrorMessage } from '../utils/errorMessage'
 import TimePeriodSelector from '../components/TimePeriodSelector'
 import { CoverageNotice } from '../components/DateRangePicker'
 import { formatShort } from '../utils/dateRange'
-import { PositionFilter, Heading, Button, SearchInput } from '../ui'
+import { PositionFilter, Heading, Button, SearchInput, useAnnounce } from '../ui'
 import PlayerRankingsMobile from '../mobile/pages/playerRankings/PlayerRankingsMobile'
 import '../mobile/pages/playerRankings/playerRankings.css'
 import { ALL_POSITIONS, usePlayerRankingsPage } from '../hooks/usePlayerRankingsPage'
@@ -33,6 +33,8 @@ export default function PlayerRankings() {
     handleReset, isPunted, showGain, extraCount, sortedPlayers, searchSummary, handleSort, fmt, columnGroups,
     rawDisplay,
   } = usePlayerRankingsPage()
+
+  useAnnounce(isLoading ? null : `${sortedPlayers.length} players`, 900)
 
   if (isLoading && !hasEnabledLocks) return <LoadingSpinner />
   if (error && !hasEnabledLocks) return <ErrorMessage message={getErrorMessage(error, 'Failed to load players.')} />

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Table } from '../../ui'
+import { ariaSort, SortButton, Table } from '../../ui'
 import InfoTip from '../InfoTip'
 import type { TrendSort } from './useTrendSort'
 
@@ -10,8 +10,8 @@ export const PINNED = 'sticky left-0 z-10 border-r border-line'
 export const WIDE_ONLY = 'hidden sm:table-cell'
 const HEAD = 'text-3xs sm:text-xs tracking-wide'
 
-export function TrendTable({ children }: { children: ReactNode }) {
-  return <Table size="dense" tall className="w-full" boxClassName="rounded-lg">{children}</Table>
+export function TrendTable({ caption, children }: { caption: string; children: ReactNode }) {
+  return <Table aria-label={caption} size="dense" tall className="w-full" boxClassName="rounded-lg">{children}</Table>
 }
 
 export function Th({ col, label, sort, className = '', title }: {
@@ -22,18 +22,12 @@ export function Th({ col, label, sort, className = '', title }: {
   title?: string
 }) {
   const active = sort.col === col
+  const dir = active ? (sort.asc ? 'asc' : 'desc') : null
   return (
-    <th className={`${HEAD} whitespace-nowrap ${active ? 'text-link' : 'text-muted hover:text-ink-3'} ${className}`}>
-      <span
-        onClick={() => sort.toggle(col)}
-        tabIndex={0}
-        role="button"
-        onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && sort.toggle(col)}
-        aria-sort={active ? (sort.asc ? 'ascending' : 'descending') : 'none'}
-        className="inline-flex items-center gap-1 cursor-pointer select-none"
-      >
-        {label}{active ? (sort.asc ? ' ▲' : ' ▼') : ''}
-      </span>
+    <th scope="col" aria-sort={ariaSort(dir)} className={`${HEAD} whitespace-nowrap ${active ? 'text-link' : 'text-muted hover:text-ink-3'} ${className}`}>
+      <SortButton dir={dir} onClick={() => sort.toggle(col)} className="inline-flex items-center gap-1 cursor-pointer select-none">
+        <span>{label}{active && <span aria-hidden="true">{sort.asc ? ' ▲' : ' ▼'}</span>}</span>
+      </SortButton>
       {title && <InfoTip title={label} body={title} className="normal-case font-normal align-middle ml-0.5" />}
     </th>
   )
@@ -42,7 +36,7 @@ export function Th({ col, label, sort, className = '', title }: {
 /** The pinned first column's header. */
 export const PlayerTh = ({ sort }: { sort: TrendSort }) => <Th col="player" label="Player" sort={sort} className={`${PINNED} bg-sunken`} />
 
-export const PlainTh = ({ label, title }: { label: string; title: string }) => <th className={HEAD} title={title}>{label}</th>
+export const PlainTh = ({ label, title }: { label: string; title: string }) => <th scope="col" className={HEAD} title={title}>{label}</th>
 
 export const OwnerTh = () => <PlainTh label="Owner" title="Fantasy owner, or FA if unrostered" />
 

@@ -49,7 +49,7 @@ describe('InjuryTable', () => {
       totalCount={1}
       playerIdFor={() => 6442}
     />);
-    const playerCell = screen.getByRole('cell', { name: 'Kyrie Irving' });
+    const playerCell = screen.getByRole('rowheader', { name: 'Kyrie Irving' });
     const photo = playerCell.querySelector('img')!;
     expect(photo).toHaveAttribute('src', expect.stringContaining('/6442.png'));
     fireEvent.error(photo);

@@ -160,7 +160,7 @@ export function FgChangeSplit({ layer, headingClassName }: { layer: ShotLayer; h
               <div className={`absolute inset-y-0 rounded-full ${v < 0 ? 'bg-danger-solid/80' : 'bg-good-solid/80'}`}
                 style={v < 0 ? { right: '50%', width: `${(Math.abs(v) / scale) * 50}%` } : { left: '50%', width: `${(v / scale) * 50}%` }} />
             </div>
-            <span className="text-right tabular-nums font-semibold text-ink" aria-label={`${label}: ${signed(v, 1)} FG% points`}>{signed(v, 1)}</span>
+            <span role="img" className="text-right tabular-nums font-semibold text-ink" aria-label={`${label}: ${signed(v, 1)} FG% points`}>{signed(v, 1)}</span>
           </div>
         ))}
       </div>

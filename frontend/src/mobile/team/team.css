@@ -107,7 +107,7 @@
 .mr-tm-desk .mr-tm-table-wrap { overflow: auto; max-height: 70vh; }
 .mr-tm-desk table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .mr-tm-desk th, .mr-tm-desk td { border-bottom: 1px solid var(--mr-divider); }
-.mr-tm-avg td { background: var(--mr-primary-soft); border-top: 2px solid var(--mr-primary-2); font-weight: 700; }
+.mr-tm-avg :is(td, th) { background: var(--mr-primary-soft); border-top: 2px solid var(--mr-primary-2); font-weight: 700; }
 .mr-tm-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 
 /* Roster: the working surface. Header and tools stay padded; the table runs to the card edge. */
@@ -141,16 +141,16 @@
   top: 0;
   z-index: 2;
 }
-.mr-tm-roster .mr-tm-table-wrap tbody td.sticky,
-.mr-tm-roster .mr-tm-daily tbody td.sticky { background: var(--mr-card); }
-.mr-tm-roster .mr-tm-table-wrap tbody tr:hover td.sticky,
-.mr-tm-roster .mr-tm-daily tbody tr:hover td.sticky { background: var(--mr-sunken); }
-.mr-tm-roster .mr-tm-daily tr[data-lit] td.sticky { background: color-mix(in srgb, var(--mr-primary) 16%, var(--mr-card)); }
-.mr-tm-roster .mr-tm-daily tr[data-on-court="true"] td,
-.mr-tm-roster .mr-tm-daily tr[data-on-court="true"] td.sticky { background: color-mix(in srgb, var(--mr-up) 14%, var(--mr-card)); }
-.mr-tm-roster .mr-tm-avg td,
-.mr-tm-roster .mr-tm-table-wrap .mr-tm-avg td.sticky,
-.mr-tm-roster .mr-tm-daily .mr-tm-avg td.sticky {
+.mr-tm-roster .mr-tm-table-wrap tbody :is(td, th).sticky,
+.mr-tm-roster .mr-tm-daily tbody :is(td, th).sticky { background: var(--mr-card); }
+.mr-tm-roster .mr-tm-table-wrap tbody tr:hover :is(td, th).sticky,
+.mr-tm-roster .mr-tm-daily tbody tr:hover :is(td, th).sticky { background: var(--mr-sunken); }
+.mr-tm-roster .mr-tm-daily tr[data-lit] :is(td, th).sticky { background: color-mix(in srgb, var(--mr-primary) 16%, var(--mr-card)); }
+.mr-tm-roster .mr-tm-daily tr[data-on-court="true"] :is(td, th),
+.mr-tm-roster .mr-tm-daily tr[data-on-court="true"] :is(td, th).sticky { background: color-mix(in srgb, var(--mr-up) 14%, var(--mr-card)); }
+.mr-tm-roster .mr-tm-avg :is(td, th),
+.mr-tm-roster .mr-tm-table-wrap .mr-tm-avg :is(td, th).sticky,
+.mr-tm-roster .mr-tm-daily .mr-tm-avg :is(td, th).sticky {
   background: var(--mr-primary-soft);
   color: var(--mr-text);
   border-top: 2px solid var(--mr-primary-2);

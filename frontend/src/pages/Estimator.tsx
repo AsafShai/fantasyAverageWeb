@@ -15,7 +15,7 @@ import { RankProbabilityShareCard, ProjectedRankingsShareCard } from '../compone
 import { formatAsOf } from '../components/share/shareCardFormat'
 import { useMobileRedesign } from '../mobile/flag'
 import { useUrlState, enumParam } from '../hooks/useUrlState'
-import { DataTable, type Column, Card, Heading, Table, SortHeader, ARROWS } from '../ui'
+import { DataTable, type Column, Card, Heading, Table, SortHeader, ARROWS, RowButton } from '../ui'
 import { EstimatorMobile, EstimatorCard, type EstimatorUrlTab } from '../mobile/pages/analytics/EstimatorMobile'
 
 const STAT_LABELS: Record<string, string> = {
@@ -143,12 +143,12 @@ function RankProbabilityHeatmap({ teams, asOf }: { teams: TeamRankProbability[];
       <p className="text-muted text-sm mb-4">
         How likely is each team to finish in each place by end of season? Cells show percent chance (0–100%). Teams are ordered by their expected finishing place.
       </p>
-      <Table head="plain" tall>
+      <Table aria-label="Rank probability" head="plain" tall>
         <thead className="bg-surface">
           <tr className="border-b border-line-strong">
-            <th className="whitespace-nowrap">Team</th>
+            <th scope="col" className="whitespace-nowrap">Team</th>
             {rankCols.map(r => (
-              <th key={r} className="px-2 text-center min-w-14">{r}</th>
+              <th scope="col" key={r} className="px-2 text-center min-w-14">{r}</th>
             ))}
           </tr>
         </thead>
@@ -160,13 +160,13 @@ function RankProbabilityHeatmap({ teams, asOf }: { teams: TeamRankProbability[];
                 key={team.team_id}
                 className={`transition-all duration-150 ${isSelected ? 'border-[3px] border-black dark:border-white' : ''}`}
               >
-                <td
-                  className={`py-1.5 whitespace-nowrap cursor-pointer transition-colors duration-150 ${isSelected ? 'font-bold text-ink' : 'font-medium text-ink-2 hover:bg-sunken-2'} ${myTeamRowClass(isMyTeam(team.team_id))}`}
+                <th scope="row"
+                  className={`ui-row-name py-1.5 whitespace-nowrap cursor-pointer transition-colors duration-150 ${isSelected ? 'font-bold text-ink' : 'font-medium text-ink-2 hover:bg-sunken-2'} ${myTeamRowClass(isMyTeam(team.team_id))}`}
                   onClick={() => setSelectedTeamId(prev => prev === team.team_id ? null : team.team_id)}
                 >
-                  {team.team_name}
+                  <RowButton aria-pressed={isSelected} onClick={() => setSelectedTeamId(prev => prev === team.team_id ? null : team.team_id)}>{team.team_name}</RowButton>
                   <MyTeamMark teamId={team.team_id} />
-                </td>
+                </th>
                 {rankCols.map(r => {
                   const prob = team.probs.get(r) ?? 0
                   const { bg, text } = getProbColor(prob, isDark)
@@ -280,11 +280,11 @@ function RankingTable({ rankings, asOf }: { rankings: TeamRanking[]; asOf: strin
       <p className="text-muted text-sm mb-4">
         Where each team is projected to finish by end of season. Click any column to sort. Higher score in a category means a better projected finish in that stat.
       </p>
-      <Table head="plain" tall>
+      <Table aria-label="Projected rankings" head="plain" tall>
         <thead className="bg-surface">
           <tr className="border-b border-line">
             <SortHeader {...sortProps('rank')}>#</SortHeader>
-            <th className="text-xs">Team</th>
+            <th scope="col" className="text-xs">Team</th>
             {STAT_KEYS.map(k => (
               <SortHeader key={k} {...sortProps(`expected_pts_${k}`)} align="center" className={`${sortProps(`expected_pts_${k}`).className} px-2`}>{STAT_LABELS[k]}</SortHeader>
             ))}
@@ -296,10 +296,10 @@ function RankingTable({ rankings, asOf }: { rankings: TeamRanking[]; asOf: strin
           {sorted.map(team => (
             <tr key={team.team_id} className="border-b border-line-soft hover:bg-sunken">
               <td className="font-bold">{team.rank}</td>
-              <td className={`font-medium whitespace-nowrap ${myTeamRowClass(isMyTeam(team.team_id))}`}>
+              <th scope="row" className={`ui-row-name font-medium whitespace-nowrap ${myTeamRowClass(isMyTeam(team.team_id))}`}>
                 {team.team_name}
                 <MyTeamMark teamId={team.team_id} />
-              </td>
+              </th>
               {STAT_KEYS.map(k => (
                 <td key={k} className="px-2 text-center text-xs">
                   {(team[`expected_pts_${k}` as keyof TeamRanking] as number).toFixed(1)}
@@ -405,7 +405,7 @@ function ProjectionSummary({ predictions }: { predictions: TeamPrediction[] }) {
       <p className="text-muted text-sm mb-4">
         Projected end-of-season totals per team. +/- shows standard deviation (uncertainty).
       </p>
-      <Table head="plain" tall>
+      <Table aria-label="Season projections" head="plain" tall>
         <thead className="bg-surface">
           <tr className="border-b border-line">
             <SortHeader {...sortProps('team_name')}>Team</SortHeader>
@@ -418,10 +418,10 @@ function ProjectionSummary({ predictions }: { predictions: TeamPrediction[] }) {
         <tbody>
           {sorted.map(team => (
             <tr key={team.team_id} className="border-b border-line-soft hover:bg-sunken">
-              <td className={`font-medium whitespace-nowrap ${myTeamRowClass(isMyTeam(team.team_id))}`}>
+              <th scope="row" className={`ui-row-name font-medium whitespace-nowrap ${myTeamRowClass(isMyTeam(team.team_id))}`}>
                 {team.team_name}
                 <MyTeamMark teamId={team.team_id} />
-              </td>
+              </th>
               {STAT_KEYS.map(k => {
                 const val = team[`estimated_final_${k}` as keyof TeamPrediction] as number
                 const variance = team[`variance_${k}` as keyof TeamPrediction] as number

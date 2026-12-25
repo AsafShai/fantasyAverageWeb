@@ -280,7 +280,7 @@ export function DesktopBody({ shared }: { shared: Shared }) {
                       <span title={`Ejected ${clockLabel(ejected.t)}`} className={`shrink-0 rounded-[3px] px-1 text-4xs font-bold leading-[14px] ${OUT_CHIP}`}>EJ</span>
                     )}
                     {rotation.live && player.player.on_court && (
-                      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ON_COURT_DOT_CLASS}`} title="On court" aria-label="On court" />
+                      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${ON_COURT_DOT_CLASS}`} role="img" title="On court" aria-label="On court" />
                     )}
                   </button>
                   <div className="relative" style={{ height: lane ? 36 : 16 }}>

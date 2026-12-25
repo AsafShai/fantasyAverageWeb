@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import type { NbaTeamOption } from '../../minigames/types'
 import PickList from './PickList'
-import { TextInput, useClickAway } from '../../ui'
+import { arrowKeys, TextInput, useClickAway } from '../../ui'
+
+const LIST_KEYS = arrowKeys({ items: '[role="option"]' })
 
 export default function TeamPicker({
   teams,
@@ -27,7 +29,7 @@ export default function TeamPicker({
   useClickAway(rootRef, () => setOpen(false), { open })
 
   return (
-    <div ref={rootRef} className="relative w-full max-w-md">
+    <div ref={rootRef} onKeyDown={LIST_KEYS} className="relative w-full max-w-md">
       <TextInput
         disabled={disabled}
         value={query}
@@ -36,11 +38,12 @@ export default function TeamPicker({
           setOpen(true)
         }}
         onFocus={() => setOpen(true)}
+        aria-label="Filter by city or abbreviation"
         placeholder="Filter by city or abbreviation…"
         className="px-3 py-2 w-full"
       />
       {open && !disabled && (
-        <PickList items={results} row={t => ({ key: t.abbr, name: t.label, note: t.abbr })} onPick={t => {
+        <PickList label="Teams" items={results} row={t => ({ key: t.abbr, name: t.label, note: t.abbr })} onPick={t => {
           onPick(t)
           setQuery('')
           setOpen(false)

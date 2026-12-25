@@ -70,6 +70,7 @@ export default function MockDraftRoom({
   const playersFilters = (
     <div className="flex flex-col gap-2 px-3 py-2 border-b border-line lg:flex-row lg:flex-wrap lg:items-center">
       <TextInput
+        aria-label="Search players"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search players"
@@ -89,6 +90,7 @@ export default function MockDraftRoom({
         ))}
       </div>
       <Select
+        aria-label="Position"
         value={posFilter}
         onChange={(e) => setPosFilter(e.target.value)}
         className="py-1 text-xs hidden lg:block"
@@ -102,6 +104,7 @@ export default function MockDraftRoom({
       </Select>
       <div className="grid grid-cols-2 gap-2 lg:contents">
         <Select
+          aria-label="NBA team"
           value={teamFilter}
           onChange={(e) => setTeamFilter(e.target.value)}
           className="py-2 text-base lg:text-xs lg:py-1"
@@ -114,6 +117,7 @@ export default function MockDraftRoom({
           ))}
         </Select>
         <Select
+          aria-label="Show stats from"
           value={statsFrom}
           onChange={(e) => setStatsFrom(e.target.value as StatsFrom)}
           className="py-2 text-base lg:text-xs lg:py-1"
@@ -144,7 +148,7 @@ export default function MockDraftRoom({
     <div>
       {listPager('border-b border-line')}
     <div className="overflow-auto max-h-[70vh]">
-      <Table size="own" head="own" box={false} className="text-sm">
+      <Table aria-label="Players to draft" size="own" head="own" box={false} className="text-sm">
         <thead className="sticky top-0 bg-sunken text-3xs uppercase text-muted">
           <tr>
             <PlayerSortHeader
@@ -163,7 +167,7 @@ export default function MockDraftRoom({
               onSort={handlePlayerSort}
               align="left"
             />
-            <th className="px-2 py-2" />
+            <th scope="col" className="px-2 py-2"><span className="sr-only">Actions</span></th>
             {LAST_YEAR_COLS.map((col) => (
               <PlayerSortHeader
                 key={col.key}

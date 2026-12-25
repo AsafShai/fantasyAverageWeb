@@ -143,40 +143,40 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
               <SortHead label="Fantasy" column="team" sort={sort} onSort={onSort} title="Fantasy team that rostered him on the night of the game" className={`${head} sticky top-0 z-20 bg-sunken`} />
             </tr>
             <tr>
-              <th className={`${head} ${stickyAvg} left-0 top-[33px] text-left normal-case tracking-normal text-ink-3`}>Avg</th>
-              <th className={`${head} ${stickyAvg} ${pinnedEdge} left-[4.75rem] top-[33px] text-left normal-case tracking-normal tabular-nums text-ink-3 min-w-[7.25rem]`} title="Wins–losses">
+              <th scope="row" className={`${head} ${stickyAvg} left-0 top-[33px] text-left normal-case tracking-normal text-ink-3`}>Avg</th>
+              <td className={`${head} ${stickyAvg} ${pinnedEdge} left-[4.75rem] top-[33px] text-left normal-case tracking-normal tabular-nums text-ink-3 min-w-[7.25rem]`} title="Wins–losses">
                 {record(shown)}
-              </th>
-              <th className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal`}>
+              </td>
+              <td className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal`}>
                 {avgZ == null ? '—' : <ZValue z={avgZ} />}
-              </th>
+              </td>
               {COUNT_COLS.slice(0, 1).map((col) => (
-                <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+                <td key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
                   {mean(shown, col.key)}
-                </th>
+                </td>
               ))}
-              <th className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+              <td className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
                 {meanUsage(shown)}
-              </th>
+              </td>
               {COUNT_COLS.slice(1, 6).map((col) => (
-                <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+                <td key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
                   {mean(shown, col.key)}
-                </th>
+                </td>
               ))}
               {SHOT_COLS.map((col) => (
-                <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+                <td key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
                   {shotPct(
                     shown.reduce((sum, game) => sum + game[col.made], 0),
                     shown.reduce((sum, game) => sum + game[col.att], 0),
                   )}
-                </th>
+                </td>
               ))}
               {COUNT_COLS.slice(6).map((col) => (
-                <th key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
+                <td key={col.label} className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-ink-3`}>
                   {mean(shown, col.key)}
-                </th>
+                </td>
               ))}
-              <th className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-faint`}>—</th>
+              <td className={`${head} sticky top-[33px] z-20 bg-sunken-2 normal-case tracking-normal text-faint`}>—</td>
             </tr>
           </thead>
           <tbody>
@@ -184,12 +184,12 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
               const date = logDate(game.game_date)
               return (
                 <tr key={game.game_id} className="group">
-                  <td className={`${stickyBody} left-0 border-t border-line-soft px-2 py-1.5 min-w-[4.75rem]`}>
+                  <th scope="row" className={`ui-row-name ${stickyBody} left-0 border-t border-line-soft px-2 py-1.5 min-w-[4.75rem]`}>
                     <time dateTime={game.game_date} className="block leading-tight">
                       <span className="block text-3xs uppercase tracking-wide text-faint">{date.weekday}</span>
                       <span className="text-ink-3">{date.day}</span>
                     </time>
-                  </td>
+                  </th>
                   <td className={`${stickyBody} ${pinnedEdge} left-[4.75rem] border-t border-line-soft px-2 py-1.5 min-w-[7.25rem]`}>
                     <Link
                       to={`/box-scores?date=${game.game_date}&game=${game.game_id}`}

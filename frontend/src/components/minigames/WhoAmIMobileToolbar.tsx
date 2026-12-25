@@ -46,10 +46,10 @@ export default function WhoAmIMobileToolbar({
         </div>
         <p
           className="mg-game-toolbar__stat"
-          aria-label={`${guessCount} of ${maxGuesses} guesses used`}
         >
-          <span className="mg-game-toolbar__stat-label">Guesses</span>
-          <span className="mg-game-toolbar__stat-count">
+          <span className="sr-only">{`${guessCount} of ${maxGuesses} guesses used`}</span>
+          <span aria-hidden="true" className="mg-game-toolbar__stat-label">Guesses</span>
+          <span aria-hidden="true" className="mg-game-toolbar__stat-count">
             <span className="mg-game-toolbar__stat-n">{guessCount}</span>
             <span className="mg-game-toolbar__stat-sep" aria-hidden>
               /

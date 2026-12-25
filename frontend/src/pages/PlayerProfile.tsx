@@ -30,7 +30,7 @@ import PlayerProfileMobile from '../mobile/profile/PlayerProfileMobile'
 import { PlayerShareButton } from '../components/share/PlayerShareButton'
 import ShootingTab from '../components/shooting/ShootingTab'
 import { CategoryWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
-import { Button, Heading, Card, Loading, Skeleton, Toggle, Table } from '../ui'
+import { Button, Heading, Card, Loading, Skeleton, Toggle, Table, tabKeys, tabProps, tabPanelProps } from '../ui'
 
 const PlayerProfile = () => {
   // Phones with the redesign on get the mobile layout; desktop is unchanged.
@@ -179,7 +179,7 @@ const PlayerProfileDesktop = () => {
         </div>
       </div>
 
-      <div role="tablist" aria-label="Player page section" className="mb-6 grid grid-cols-4 gap-1 rounded-xl bg-sunken-2 p-1">
+      <div role="tablist" onKeyDown={tabKeys} aria-label="Player page section" className="mb-6 grid grid-cols-4 gap-1 rounded-xl bg-sunken-2 p-1">
         {PLAYER_TAB_OPTIONS.map((option) => {
           const selected = tab === option.value
           return (
@@ -187,8 +187,7 @@ const PlayerProfileDesktop = () => {
               on={selected}
               look="tabs"
               key={option.value}
-              role="tab"
-              aria-selected={selected}
+              {...tabProps('player', option.value, selected)}
               onClick={() => setUrl({ tab: option.value })}
               className={`rounded-lg px-3 py-2 text-sm font-semibold ${selected ? 'shadow-sm' : 'text-muted'}`}
             >
@@ -198,6 +197,7 @@ const PlayerProfileDesktop = () => {
         })}
       </div>
 
+      <div {...tabPanelProps('player', tab)}>
       {(tab === 'stats' || tab === 'shooting') && (
       <div className="mb-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
         <span className="text-sm font-medium text-ink-4 shrink-0">
@@ -283,11 +283,12 @@ const PlayerProfileDesktop = () => {
             No stats available for this time range.
           </div>
         ) : (
-          <Table lines>
+          <Table aria-label="Stats" lines>
             <thead>
               <tr>
                 {PLAYER_STAT_ROWS.map((row) => (
                   <th
+                    scope="col"
                     key={row.key}
                     className="text-center"
                   >
@@ -336,6 +337,7 @@ const PlayerProfileDesktop = () => {
       )}
 
       {tab === 'shooting' && <ShootingTab playerId={playerId} timePeriod={timePeriod} customRange={customRange} />}
+      </div>
     </div>
   )
 }

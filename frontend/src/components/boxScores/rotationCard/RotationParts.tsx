@@ -18,7 +18,7 @@ export function Check({ on, color, size }: { on: boolean; color: string; size: '
       className={`grid shrink-0 place-items-center border-[1.5px] ${box} ${on ? '' : 'border-mark'}`}
       style={on ? { background: color, borderColor: color } : undefined}
     >
-      <svg width={size === 'md' ? 12 : 10} height={size === 'md' ? 12 : 10} viewBox="0 0 12 12" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: on ? 1 : 0 }}>
+      <svg aria-hidden="true" width={size === 'md' ? 12 : 10} height={size === 'md' ? 12 : 10} viewBox="0 0 12 12" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: on ? 1 : 0 }}>
         <path d="M2.5 6.2l2.3 2.3 4.7-5" />
       </svg>
     </span>

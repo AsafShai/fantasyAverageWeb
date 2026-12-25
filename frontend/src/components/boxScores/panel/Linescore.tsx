@@ -6,7 +6,7 @@ export function Linescore({ game, hideScores }: { game: GameBoxScore; hideScores
   if (game.periods.length === 0 || hideScores) return null
   const row = (team: BoxTeamBox) => (
     <tr className="border-t border-line-soft">
-      <th className="px-2 py-1.5 text-left font-semibold text-ink-3">{team.abbreviation}</th>
+      <th scope="row" className="px-2 py-1.5 text-left font-semibold text-ink-3">{team.abbreviation}</th>
       {game.periods.map((_, index) => (
         <td key={index} className="px-2 py-1.5 text-center tabular-nums text-ink-4">
           <StatCell value={team.linescores[index] ?? ''} hide={false} />
@@ -21,11 +21,11 @@ export function Linescore({ game, hideScores }: { game: GameBoxScore; hideScores
     <Table size="own" head="own" caption="Score by period" className="mx-auto min-w-0 text-xs">
       <thead>
         <tr className="text-2xs uppercase tracking-wide text-faint">
-          <th className="px-2 py-1" />
+          <th scope="col" className="px-2 py-1"><span className="sr-only">Team</span></th>
           {game.periods.map(period => (
-            <th key={period} className="px-2 py-1 text-center font-medium">{period}</th>
+            <th scope="col" key={period} className="px-2 py-1 text-center font-medium">{period}</th>
           ))}
-          <th className="px-2 py-1 text-center font-semibold text-muted">T</th>
+          <th scope="col" className="px-2 py-1 text-center font-semibold text-muted">T</th>
         </tr>
       </thead>
       <tbody>

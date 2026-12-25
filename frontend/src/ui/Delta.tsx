@@ -28,11 +28,11 @@ export function Delta({ value, kind = 'rank', digits = 0 }: DeltaProps) {
     return <span className="mr-delta mr-delta-gp">{value > 0 ? '+' : '−'}{fmt(Math.abs(value))}</span>
   }
   if (value === 0) {
-    return kind === 'total' ? <span className="mr-delta mr-delta-same" aria-label="no change">–</span> : null
+    return kind === 'total' ? <span className="mr-delta mr-delta-same" role="img" aria-label="no change">–</span> : null
   }
   const up = value > 0
   return (
-    <span className={`mr-delta ${up ? 'mr-delta-up' : 'mr-delta-down'}`} aria-label={`${up ? 'up' : 'down'} ${fmt(Math.abs(value))}`}>
+    <span className={`mr-delta ${up ? 'mr-delta-up' : 'mr-delta-down'}`} role="img" aria-label={`${up ? 'up' : 'down'} ${fmt(Math.abs(value))}`}>
       {up ? '▲' : '▼'}
       {fmt(Math.abs(value))}
     </span>

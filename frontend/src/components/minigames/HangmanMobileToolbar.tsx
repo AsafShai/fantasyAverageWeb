@@ -77,10 +77,10 @@ export default function HangmanMobileToolbar({
           </div>
           <p
             className={`mg-game-toolbar__stat ${urgent ? 'mg-game-toolbar__stat--urgent' : ''}`.trim()}
-            aria-label={`${wrongCount} of ${maxWrong} wrong letters`}
           >
-            <span className="mg-game-toolbar__stat-label">Misses</span>
-            <span className="mg-game-toolbar__stat-count">
+            <span className="sr-only">{`${wrongCount} of ${maxWrong} wrong letters`}</span>
+            <span aria-hidden="true" className="mg-game-toolbar__stat-label">Misses</span>
+            <span aria-hidden="true" className="mg-game-toolbar__stat-count">
               <span className="mg-game-toolbar__stat-n">{wrongCount}</span>
               <span className="mg-game-toolbar__stat-sep" aria-hidden>
                 /

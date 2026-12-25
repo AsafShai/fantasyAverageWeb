@@ -170,7 +170,7 @@ export default function Pickups({ activity, categories }: { activity: LeagueActi
           </div>
         ) : (
           <>
-            <Table size="own" head="own" className="far-table" box={{ role: 'region', 'aria-label': 'Pickups table', tabIndex: 0 }} boxClassName="far-desktop">
+            <Table aria-label="Pickups" size="own" head="own" className="far-table" box={{ role: 'region', 'aria-label': 'Pickups table', tabIndex: 0 }} boxClassName="far-desktop">
               <thead>
                 <tr>
                   {columns.map(c => (

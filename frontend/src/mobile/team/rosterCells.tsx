@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import PlayerNameLink from '../../components/PlayerNameLink'
 import type { InjuryBadgeInfo } from '../../types/injury'
-import { InjuryMark } from '../../ui'
+import { InjuryMark, SortButton, spokenSign } from '../../ui'
 import { injuryBadgeTitle } from '../../utils/injuryBadges'
 
 /** Header and cells the three phone roster tables share. */
@@ -57,10 +57,10 @@ export function Th({
       aria-sort={active ? (sortOrder === 'asc' ? 'ascending' : 'descending') : sortKey ? 'none' : undefined}
     >
       {sortKey && onSort ? (
-        <button type="button" className="mr-th-btn" onClick={() => onSort(sortKey)}>
+        <SortButton dir={active ? sortOrder ?? 'asc' : null} aria-label={spokenSign(label)} className="mr-th-btn" onClick={() => onSort(sortKey)}>
           {label}
           {active && <span aria-hidden="true">{sortOrder === 'asc' ? ' ▲' : ' ▼'}</span>}
-        </button>
+        </SortButton>
       ) : (
         <span className="mr-th-label">{label}</span>
       )}

@@ -31,7 +31,7 @@ export function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds,
       <div className="mb-2 flex items-center gap-2" style={accent ? { borderTop: `3px solid ${accent}`, paddingTop: '0.75rem' } : undefined}>
         <TeamMark team={team} />
         <div className="min-w-0">
-          <Heading as="h3" size="small" className="font-semibold truncate">{team.name}</Heading>
+          <Heading size="small" className="font-semibold truncate">{team.name}</Heading>
           {team.record && !hideScores && (
             <p className="text-2xs text-faint">{team.record}</p>
           )}
@@ -47,16 +47,17 @@ export function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds,
             <tr>
               {live && <th className="p-0" aria-hidden="true" />}
               <th className="p-0" aria-hidden="true" />
-              <th className="sticky left-0 z-20 whitespace-nowrap bg-sunken px-3 py-2 text-left font-semibold">Player</th>
+              <th scope="col" className="sticky left-0 z-20 whitespace-nowrap bg-sunken px-3 py-2 text-left font-semibold">Player</th>
               <th className="p-0" aria-hidden="true" />
               {values && (
                 <>
-                  <th className="px-2 py-2 text-left font-semibold" title="Fantasy team that rostered him on the night of the game">Fantasy</th>
-                  <th className="px-2 py-2 text-right font-semibold" title="This game versus the league average, equal weights. The average of each category's z-score. 0 matches the league average.">Z</th>
+                  <th scope="col" className="px-2 py-2 text-left font-semibold" title="Fantasy team that rostered him on the night of the game">Fantasy</th>
+                  <th scope="col" className="px-2 py-2 text-right font-semibold" title="This game versus the league average, equal weights. The average of each category's z-score. 0 matches the league average.">Z</th>
                 </>
               )}
               {BOX_LINE_COLUMNS.map(column => (
                 <th
+                  scope="col"
                   key={column.key}
                   className="px-2 py-2 text-right font-semibold"
                   title={column.key === 'usg' ? "Share of the team's possessions used while he was on the floor" : undefined}
@@ -70,6 +71,7 @@ export function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds,
             <tbody key={group.label}>
               <tr>
                 <th
+                  scope="colgroup"
                   colSpan={BOX_LINE_COLUMNS.length + lead}
                   className="bg-sunken px-3 py-1 text-left text-3xs font-semibold uppercase tracking-wider text-faint"
                 >
@@ -97,7 +99,7 @@ export function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds,
             <tr className="border-t-2 border-line font-semibold">
               {live && <td />}
               <td />
-              <th className="sticky left-0 z-10 bg-surface px-3 py-2 text-left text-ink-2">Total</th>
+              <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 text-left text-ink-2">Total</th>
               <td />
               {values && <td colSpan={2} />}
               {BOX_LINE_COLUMNS.map(column => (
@@ -192,7 +194,7 @@ function PlayerRow({
       <td className="py-1.5 pl-1.5 pr-1 align-middle">
         <PlayerHeadshot playerId={player.player_id} size={28} />
       </td>
-      <th className={`sticky left-0 z-10 py-1.5 pl-1.5 pr-1.5 text-left align-middle font-medium ${mine ? `${MINE_ROW} ${MINE_EDGE}` : 'bg-surface'}`}>
+      <th scope="row" className={`sticky left-0 z-10 py-1.5 pl-1.5 pr-1.5 text-left align-middle font-medium ${mine ? `${MINE_ROW} ${MINE_EDGE}` : 'bg-surface'}`}>
         <span className="flex items-center gap-1.5">
           <JerseyNumber jersey={player.jersey} />
           <span className={`leading-snug ${nameCellWrapClass(player.name)}`}>

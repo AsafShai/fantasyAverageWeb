@@ -329,6 +329,7 @@ export function MatchupExpandPanel({
           <div className="mq-proj-slider-row">
             <span className="mq-proj-slider-label">Minutes</span>
             <input
+              aria-label={`Minutes for ${matchup.player_name}`}
               type="range" min={0} max={48} step={1} value={Math.round(minutes)}
               onChange={(e) => onSlider(Number(e.target.value))}
             />

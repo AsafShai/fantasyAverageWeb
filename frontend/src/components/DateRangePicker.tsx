@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { CustomDateRange } from '../types/api'
 import { validateDateRange, formatShort, todayIso } from '../utils/dateRange'
 import { Card, Button, Notice, TextInput } from '../ui'
@@ -20,6 +20,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
   fixedEnd,
   onApply,
 }) => {
+  const id = useId()
   const [start, setStart] = useState(initialStart)
   const [end, setEnd] = useState(initialEnd)
 
@@ -43,10 +44,13 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
     <Card look="outlined" className="mt-2 shadow-sm w-full min-w-[260px] sm:w-auto sm:inline-block p-3">
       <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
         <div className="flex flex-col gap-1 w-full sm:w-auto">
-          <label className="text-xs text-ink-4 font-medium">{fixedEnd ? 'Window starts' : 'Start'}</label>
+          <label htmlFor={`${id}-start`} className="text-xs text-ink-4 font-medium">{fixedEnd ? 'Window starts' : 'Start'}</label>
           <TextInput
             type="date"
+            id={`${id}-start`}
             aria-label="Start date"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
             value={start}
             min={seasonStart}
             max={fixedEnd ?? (end || today)}
@@ -57,10 +61,13 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
           />
         </div>
         <div className="flex flex-col gap-1 w-full sm:w-auto">
-          <label className="text-xs text-ink-4 font-medium">End</label>
+          <label htmlFor={`${id}-end`} className="text-xs text-ink-4 font-medium">End</label>
           <TextInput
             type="date"
+            id={`${id}-end`}
             aria-label="End date"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
             value={effectiveEnd}
             min={start || seasonStart}
             max={today}
@@ -90,7 +97,7 @@ const DateRangePicker: React.FC<DateRangePickerProps> = ({
           ? `window ends ${fixedEnd} (latest game day)${seasonStart ? ` · min ${seasonStart}` : ''} · start required`
           : `min = season start${seasonStart ? ` (${seasonStart})` : ''} · max = today · both required`}
       </p>
-      {error && <p className="mt-1 text-xs text-danger">⚠ {error}</p>}
+      {error && <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-danger"><span aria-hidden="true">⚠</span> {error}</p>}
     </Card>
   )
 }
