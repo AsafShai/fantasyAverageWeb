@@ -148,3 +148,66 @@ async def test_usage_failure_leaves_lines_without_usage():
     service = LeagueActivityService(season_id=2026, league_id=1)
     with patch('app.services.db_service.DBService.get_player_box_logs', AsyncMock(side_effect=RuntimeError('db'))):
         assert await service._safe_usage(7) == {}
+
+
+def _fixture_service(fail_pool_for=None):
+    """A service on the fixture league. ``fail_pool_for``: every stats call but
+    this player's own card fails while ``state['pool_down']`` is set."""
+    service = LeagueActivityService(season_id=2026, league_id=1)
+    state = {'pool_down': fail_pool_for is not None}
+    stats_calls: list[list[int]] = []
+
+    async def fake_get(params, fantasy_filter=None, url=None, etag_key=None):
+        if etag_key == 'league':
+            return FIXTURE['league']
+        if etag_key == 'cards':
+            return {'players': FIXTURE['cards']}
+        if etag_key == 'schedule':
+            return FIXTURE['schedule']
+        ids = json.loads(fantasy_filter)['players']['filterIds']['value']
+        stats_calls.append(ids)
+        if state['pool_down'] and ids != [fail_pool_for]:
+            raise httpx.ConnectError('down')
+        return {'players': [c for c in FIXTURE['stat_cards'] if c['id'] in ids]}
+
+    service._get = AsyncMock(side_effect=fake_get)
+    service._lineup_slots = AsyncMock(return_value={})
+    service._safe_usage = AsyncMock(return_value={})
+    return service, state, stats_calls
+
+
+MOBLEY = 4432158
+
+
+@pytest.mark.asyncio
+async def test_no_z_while_the_pool_is_partial_then_retried(fresh_cache):
+    service, state, stats_calls = _fixture_service(fail_pool_for=MOBLEY)
+    partial = await service.get_player_history(MOBLEY)
+    # Only his own log is in: his lines are served, without a z.
+    assert set(las._cache.stats) == {MOBLEY} and len(las._cache.pool_ids) > 1
+    assert partial.stint_stats_ready and sum(s.games_played for s in partial.stint_stats) > 0
+    assert [s.z for s in partial.stint_stats] == [None] * len(partial.stint_stats)
+
+    state['pool_down'] = False
+    full = await service.get_player_history(MOBLEY)
+    assert all(s.z is not None for s in full.stint_stats if s.games_played)
+
+    stats_calls.clear()
+    await service.get_player_history(MOBLEY)
+    assert not any(set(ids) - {MOBLEY} for ids in stats_calls)  # the pool is loaded once
+
+
+@pytest.mark.asyncio
+async def test_full_pool_gives_the_activity_feeds_z(fresh_cache):
+    service, _, _ = _fixture_service()
+    history = await service.get_player_history(MOBLEY)  # the feed was never built
+    assert las._cache.result is None
+    got = {s.team_id: s.z for s in history.stint_stats}
+
+    las._cache.clear()
+    feed = await _fixture_service()[0].get_activity()
+    traded = [p for t in feed.trades for side in t.sides for p in side.received
+              if p.player_id == MOBLEY and p.value is not None]
+    assert traded
+    for stint in traded:
+        assert got[stint.team_id] == stint.value.z
