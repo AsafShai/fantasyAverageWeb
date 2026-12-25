@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from typing import Optional
 from app.models import LeagueRankings, with_live
 from app.exceptions import InvalidParameterError, ResourceNotFoundError
+from app.services.current_team_names import current_team_names, with_current_names
 from app.services.data_provider import DataProvider
 from app.builders.response_builder import ResponseBuilder
 from app.services import tonight_changes
@@ -126,6 +127,8 @@ class RankingService:
             except Exception as e:
                 self.logger.error(f"Live range end failed, serving stored days: {type(e).__name__}: {e}", exc_info=True)
                 state = None
+        # The end snapshot has the names of its day; show today's.
+        rows_end = with_current_names(rows_end, await current_team_names(self.data_provider))
         delta_df = self._compute_delta(dicts_frame(rows_end), start_df)
         return actual_start_date, actual_end_date, delta_df, delta_df, state
 

@@ -2,6 +2,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Depends, Query
 from app.models import HeatmapData, RankingsOverTimeResponse, TeamTimeSeriesPoint, with_live
 from app.services import tonight_changes
+from app.services.current_team_names import current_team_names, with_current_names
 from app.services.league_service import LeagueService
 from app.services.db_service import DBService
 from app.services.data_provider import DataProvider
@@ -109,6 +110,8 @@ async def get_over_time(
             table = _SOURCE_TO_TABLE[source]
             rows = await db_service.get_rankings_over_time(table, parsed_team_ids, settings.league_id, settings.season_id)
 
+        # One name per team across the season: the chart draws a line per name.
+        rows = with_current_names(rows, await current_team_names(DataProvider()))
         points = [TeamTimeSeriesPoint(**{k: (v.isoformat() if isinstance(v, date_type) else v) for k, v in row.items()}) for row in rows]
         if source in ("snapshot", "averages"):
             categories, reverse = await _league_categories()

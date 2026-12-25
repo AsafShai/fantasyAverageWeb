@@ -193,7 +193,7 @@ class FantasyEstimator:
         from app.services.slot_games_estimator import SLOT_CAPS
         c = self.columns
         team_id = df_team[c.TEAM_ID][0]
-        team_name = df_team[c.TEAM_NAME][0]
+        team_name = df_team[c.TEAM_NAME][-1]  # rows are oldest first: the newest name
         mean_arr, cov_arr = self.window_estimator.fit(df_team)
         stat_cols = list(WindowEstimator.stat_columns())
         mean_vector = dict(zip(stat_cols, mean_arr))

@@ -2,6 +2,7 @@ import logging
 import time
 from fastapi import APIRouter, HTTPException
 from app.models.estimator import EstimatorResults, TeamPrediction, TeamRanking, TeamRankProbability
+from app.services.current_team_names import current_team_names, with_current_names
 from app.services.estimator_service import EstimatorService
 from app.services.data_provider import DataProvider
 from app.utils import background_tasks
@@ -24,15 +25,15 @@ def _refresh_due() -> bool:
     return True
 
 
-def _build_results(data: dict, elapsed_ms: float) -> EstimatorResults:
-    predictions = [TeamPrediction(**r) for r in data.get("predictions", [])]
+def _build_results(data: dict, elapsed_ms: float, names: dict[int, str]) -> EstimatorResults:
+    predictions = [TeamPrediction(**r) for r in with_current_names(data.get("predictions", []), names)]
     as_of_date = predictions[0].as_of_date.isoformat() if predictions else ""
     return EstimatorResults(
         as_of_date=as_of_date,
         elapsed_ms=elapsed_ms,
         predictions=predictions,
-        rankings=[TeamRanking(**r) for r in data.get("rankings", [])],
-        rank_probabilities=[TeamRankProbability(**r) for r in data.get("rank_probabilities", [])],
+        rankings=[TeamRanking(**r) for r in with_current_names(data.get("rankings", []), names)],
+        rank_probabilities=[TeamRankProbability(**r) for r in with_current_names(data.get("rank_probabilities", []), names)],
     )
 
 
@@ -91,12 +92,12 @@ async def get_estimator_results():
         elif _refresh_due():
             background_tasks.spawn(_sync_and_run(service, provider), name="estimator-refresh")
 
-        elapsed_ms = (time.perf_counter() - start) * 1000
-
         if not data or not data.get("rankings"):
             raise HTTPException(status_code=404, detail=_no_results_detail(await service.warmup_status()))
 
-        return _build_results(data, elapsed_ms)
+        names = await current_team_names(provider)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        return _build_results(data, elapsed_ms, names)
 
     except HTTPException:
         raise
