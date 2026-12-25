@@ -10,7 +10,8 @@ row, an earlier season in the same tables) is asked for every stats window the
 profile offers, through DBService.aggregate_single_player_games and through the
 store, and the two must be equal value for value and type for type. Same for
 get_player_box_logs, get_player_game_log (the trends chart) and
-fetch_team_player_b2b_minutes (the back-to-back page). Then nights are added
+fetch_team_player_b2b_minutes (the back-to-back page), and for every team the
+With / Without page's rows. Then nights are added
 and corrected through DBService's own writers, and the store, refreshed
 incrementally from the dates those writes report, must still match the SQL.
 """
@@ -27,7 +28,7 @@ import pytest
 import pytest_asyncio
 
 from app.config import settings
-from app.services import player_box_store
+from app.services import player_box_store, with_without_service
 from app.services.db_service import DBService
 from app.utils import data_generation
 
@@ -69,7 +70,9 @@ def _player_row(rng, pid, name, team, abbr, opp_abbr, home, game_id, season, day
             "plus_minus": float(rng.randint(-25, 25)),
         }
     matchup = f"{abbr} vs. {opp_abbr}" if home else f"{abbr} @ {opp_abbr}"
-    return (pid, game_id, season, day, name, team, matchup, "G", minutes, *(stats[c] for c in PLAYER_COLS[9:]))
+    # Listed at another position every few weeks, as ESPN does for some players.
+    position = ("G", "F", "C", "PG", "")[(pid + day.toordinal() // 9) % 5]
+    return (pid, game_id, season, day, name, team, matchup, position, minutes, *(stats[c] for c in PLAYER_COLS[9:]))
 
 
 def _team_row(game_id, season, day, team, abbr, opp_abbr, home, lines):
@@ -221,10 +224,25 @@ async def _assert_matches_sql(db: DBService, season: str, player_ids, anchor: da
     return store
 
 
+async def _assert_team_seasons_match_sql(store, season, team_ids):
+    """Every team's games and lines for With / Without: same rows, order and types."""
+    listed = 0
+    for team in team_ids:
+        sql_games, sql_rows = await with_without_service._query(team, season)
+        games, rows = store.team_season(team, with_without_service._COLUMNS)
+        assert with_without_service._games(games) == sql_games, team
+        assert rows == sql_rows, team
+        assert [list(r) for r in rows] == [list(r) for r in sql_rows]
+        assert [[type(v) for v in r.values()] for r in rows] == [[type(v) for v in r.values()] for r in sql_rows]
+        listed += len(games)
+    assert listed > 0
+
+
 async def _assert_all_match_sql(db, season, player_ids, anchor, rows):
     store = await _assert_matches_sql(db, season, player_ids, anchor)
     teams = sorted({r[5] for r in rows}) + [99]
     await _assert_b2b_and_game_logs_match_sql(db, store, season, player_ids, teams, rows, anchor)
+    await _assert_team_seasons_match_sql(store, season, teams)
     return store
 
 
@@ -366,6 +384,10 @@ async def test_golden_file_is_what_the_sql_returns(pg_db):
             rows = sorted(rows, key=lambda r: (r["player_id"], r["game_date"]))
             b2b_minutes.append([team, [d.isoformat() for d in dates],
                                 [{k: _iso(v) for k, v in r.items()} for r in rows]])
+    team_seasons = {}
+    for team in sorted({r[5] for r in current}) + [99]:
+        games, rows = await with_without_service._query(team, season)
+        team_seasons[str(team)] = [[{k: v for k, v in g.items() if k != "date_obj"} for g in games], rows]
     payload = {
         "season": season,
         "season_start": SEASON_START.isoformat(),
@@ -381,7 +403,37 @@ async def test_golden_file_is_what_the_sql_returns(pg_db):
         "box_logs": box_logs,
         "game_logs": game_logs,
         "b2b_minutes": b2b_minutes,
+        "team_seasons": team_seasons,
     }
     if os.environ.get("REGENERATE_BOX_STORE_GOLDEN") == "1":
         GOLDEN.write_text(json.dumps(payload, separators=(",", ":")) + "\n")
     assert json.loads(GOLDEN.read_text()) == json.loads(json.dumps(payload))
+
+
+@pytest.mark.asyncio
+async def test_published_stints_are_what_the_database_stores(pg_db):
+    """A rebuild publishes the records it wrote; reading them back gives the same."""
+    import asyncpg
+
+    from app.services.roster_stints import service as stints_service
+    from app.services.roster_stints.replay import Stint
+
+    conn = await asyncpg.connect(DSN)
+    try:
+        await conn.execute("DROP TABLE IF EXISTS nba_roster_stints")
+        await conn.execute((MIGRATIONS / "create_nba_roster_stints.sql").read_text())
+    finally:
+        await conn.close()
+    service = stints_service.RosterStintsService(pg_db)
+    stints = {
+        1: [Stint(3, date(2026, 10, 20), date(2026, 11, 2), False, "feed"),
+            Stint(4, date(2026, 11, 3), None, True, "feed+box")],
+        2: [Stint(3, date(2026, 10, 25), None, False, "box")],
+    }
+    written = await service._write("2026-27", stints, {1: "A"}, {2: "C"})
+    stints_service._publish("2026-27", written)
+    published = stints_service._season_stints.by_team
+    stints_service.clear_cache()
+    assert await service.load_season("2026-27") is True
+    assert stints_service._season_stints.by_team == published
+    assert sorted(published) == [3, 4]
