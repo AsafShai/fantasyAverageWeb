@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import InfoTip from '../../components/InfoTip'
 import { CATEGORY_LABELS, type PlayerRankSummary, type RankingCategory } from '../../utils/playerRankings'
 import { PhoneCard } from '../../ui'
-import { WeightedBadge } from '../../components/WeightedMark'
+import { WeightedMark } from '../../components/WeightedMark'
 
 // Bars saturate at ±Z_CAP so one outlier category doesn't flatten the rest (same as desktop).
 const Z_CAP = 2.5
@@ -80,12 +80,7 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
               title="Z-score"
               body="Average of this player's per-category z-scores vs. the ranked pool. 0 is average; higher is better."
               formula={`${periodLabel} · per game · ${weights ? 'your category weights' : 'equal weights'}`}
-              label={weights && 'Explain: Z-score, with your category weights'}
-              className={weights && '-my-1.5'}
-            >
-              {/* Here, not after the title: that row has no room left on a phone. */}
-              {weights && <WeightedBadge />}
-            </InfoTip>
+            />
           </span>
           {summary ? (
             <span className={`mr-tile-v ${tone(summary.totalZ, 0.25)}`} data-testid="fantasy-z">
@@ -94,6 +89,8 @@ export default function FantasyValueCard({ positions, summary, categories, loadi
           ) : (
             <span className="mr-tile-v mr-pp-faint">—</span>
           )}
+          {/* Not after the card's title: that row has no room left on a phone. */}
+          <span className="flex"><WeightedMark /></span>
         </div>
       </div>
 

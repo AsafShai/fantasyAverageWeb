@@ -25,7 +25,7 @@ export default function TradeEffect() {
   return (
     <div className="max-w-none mx-auto px-2 sm:px-4 py-3">
       <div className="text-center mb-3">
-        <div className="mb-1 flex items-center justify-center gap-2.5">
+        <div className="mb-1 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
           <Heading as="h1" size="page" brand>
             ⚖️ Trade Roster Effect
           </Heading>

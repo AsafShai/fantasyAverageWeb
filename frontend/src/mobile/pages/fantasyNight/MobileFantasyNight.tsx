@@ -92,7 +92,7 @@ export default function MobileFantasyNight(props: MobileFantasyNightProps) {
     <div className="mr-root mr-page" data-testid="mobile-fantasy-night">
       <div className="mr-nba-head">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="mr-page-title mr-gradient-text">Fantasy Night</h1>
             <WeightedMark />
           </div>
