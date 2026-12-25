@@ -1,4 +1,4 @@
-import { getRawValue, type RankedPlayer, type RankingCategory } from '../../utils/playerRankings'
+import { getRawValue, PERCENTAGE_CATEGORIES, type RankedPlayer, type RankingCategory } from '../../utils/playerRankings'
 import type { Player } from '../../types/api'
 
 export type SortCol = 'rank' | 'gain' | 'totalZ' | 'gainZ' | 'gp' | 'min' | RankingCategory | `${RankingCategory}_raw`
@@ -41,6 +41,35 @@ export function formatGain(gain: number | null, digits = 0): string {
   if (gain > 0) return `+${text}`
   if (gain < 0) return `-${text}`
   return digits > 0 ? gain.toFixed(digits) : '0'
+}
+
+export function rawStatText(player: Player, cat: RankingCategory, displayMode: 'totals' | 'per_game'): string {
+  const value = getRawValue(player, cat, displayMode)
+  return PERCENTAGE_CATEGORIES.has(cat) ? `${(value * 100).toFixed(1)}%` : value.toFixed(1)
+}
+
+/** What each column of the rankings shows, so that a table with only some rows drawn (`useRowWindow`) is as wide as with all. */
+export function rankingTexts(
+  categories: RankingCategory[],
+  displayMode: 'totals' | 'per_game',
+  fantasyAbbrev: (teamId: number) => string,
+): ((row: RankedRow) => string)[] {
+  return [
+    r => r.ranked.player.player_name,
+    r => (r.locked && r.noStats ? 'No period stats' : ''),
+    r => fantasyAbbrev(r.ranked.player.team_id),
+    r => r.ranked.player.pro_team,
+    r => r.ranked.player.positions.join(', '),
+    r => (r.noStats ? '' : minutesValue(r.ranked, displayMode).toFixed(displayMode === 'totals' ? 0 : 1)),
+    r => (r.noStats ? '' : String(r.ranked.player.stats.gp)),
+    r => (r.unscored ? '' : r.ranked.totalZ.toFixed(2)),
+    r => formatGain(r.gain ?? null),
+    r => formatGain(r.gainZ ?? null, 2),
+    ...categories.flatMap(cat => [
+      (r: RankedRow) => (r.noStats ? '' : rawStatText(r.ranked.player, cat, displayMode)),
+      (r: RankedRow) => (r.unscored ? '' : r.ranked.zScores[cat].toFixed(2)),
+    ]),
+  ]
 }
 
 export function getSortVal(ranked: RankedPlayer, col: SortCol, displayMode: 'totals' | 'per_game'): number {

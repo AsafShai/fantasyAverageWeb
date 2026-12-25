@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { CoverageNotice } from '../../../components/DateRangePicker'
 import { HideColumns } from '../../../components/playerRankings/HideColumns'
 import type { RankingColumnGroup } from '../../../components/playerRankings/rankingColumns'
@@ -11,7 +11,7 @@ import { ActiveFilterChips, PhoneButton, DataTable, FilterSearchInput, FiltersBu
 import { PlayerRankingsFilters } from './PlayerRankingsFilters'
 import { activeFilterChips, type RankingsFilters } from './filters'
 import { buildRankingsMobileColumns } from '../../../components/playerRankings/rankingsMobileColumns'
-import { playerRankKey, type RankedRow } from '../../../components/playerRankings/rankingsTableShared'
+import { playerRankKey, rankingTexts, type RankedRow } from '../../../components/playerRankings/rankingsTableShared'
 import type { LockedPlayer } from '../../../components/playerRankings/rankingLocks'
 import './playerRankings.css'
 
@@ -98,6 +98,9 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
     hiddenColumns: p.hiddenColumns,
     onToggleLock: p.onToggleLock,
   })
+
+  const { categories, displayMode, fantasyAbbrev } = p
+  const texts = useMemo(() => rankingTexts(categories, displayMode, fantasyAbbrev), [categories, displayMode, fantasyAbbrev])
 
   return (
     <div className="mr-page mr-pr">
@@ -205,6 +208,7 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
             className="mr-pr-table"
             columns={columns}
             rows={p.rows}
+            windowTexts={texts}
             rowKey={({ ranked }) => playerRankKey(ranked.player)}
             sort={{ key: p.sortCol, dir: p.sortAsc ? 'asc' : 'desc' }}
             onSortChange={(s) => p.onSort(s.key, s.dir === 'asc')}
