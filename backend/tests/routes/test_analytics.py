@@ -119,3 +119,17 @@ def test_get_heatmap_only_start_date(test_client):
     response = test_client.get("/api/analytics/heatmap?start_date=2025-11-01")
     assert response.status_code == 422
 
+
+
+def test_get_over_time_shows_a_renamed_team_under_its_current_name(test_client):
+    rows = [{"date": date(2025, 11, day), "team_id": 8, "team_name": name, "rk_total": total}
+            for day, name, total in ((5, "Old", 40.0), (6, "New", 50.0))]
+    inst = MagicMock()
+    inst.get_rankings_over_time = AsyncMock(return_value=rows)
+    app.dependency_overrides[DBService] = lambda: inst
+    try:
+        with patch("app.routes.analytics.current_team_names", AsyncMock(return_value={8: "Newest"})):
+            response = test_client.get("/api/analytics/over-time")
+        assert [(p["team_name"], p["rk_total"]) for p in response.json()["data"]] == [("Newest", 40.0), ("Newest", 50.0)]
+    finally:
+        app.dependency_overrides.pop(DBService, None)
