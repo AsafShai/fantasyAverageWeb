@@ -1,3 +1,6 @@
+from unittest.mock import AsyncMock
+import pytest
+import httpx
 """The default-minutes features (model_stats_inference/serving/minutes.py)."""
 
 from datetime import date, timedelta
@@ -231,3 +234,32 @@ def test_a_player_who_left_the_league_is_not_a_teammate():
     })
     assert without_inactive(df, {"DEN": {"onchart"}})["Name"].to_list() == ["On Chart", "Owned Rookie", "Other Team"]
     assert without_inactive(df, {"DEN": set()}).height == 4   # a failed chart fetch hides nobody
+
+
+@pytest.mark.asyncio
+async def test_a_later_day_without_espns_return_dates_has_no_out_list(monkeypatch):
+    """None, not "nobody is out": the minutes model is at its worst when it
+    takes absent players as playing, so the caller falls back to plain 60/40."""
+    from datetime import timedelta
+
+    from app.services import injury_service
+
+    monkeypatch.setattr(injury_service, "espn_return_dates", AsyncMock(return_value=None))
+    today = injury_service.today_et()
+    assert await injury_service.counted_out_on(today + timedelta(days=2), {}) is None
+    assert await injury_service.counted_out_on(today, {}) == frozenset()
+
+
+@pytest.mark.asyncio
+async def test_a_failed_read_of_espns_return_dates_is_not_repeated_right_away(monkeypatch):
+    from app.services import injury_service
+    from model_stats_inference.espn import site_host
+
+    monkeypatch.setattr(injury_service, "_return_dates", None)
+    monkeypatch.setattr(injury_service, "_return_dates_failed_at", None)
+    get = AsyncMock(side_effect=httpx.ConnectError("down"))
+    monkeypatch.setattr(site_host, "get", get)
+
+    assert await injury_service.espn_return_dates() is None
+    assert await injury_service.espn_return_dates() is None
+    assert get.await_count == 1

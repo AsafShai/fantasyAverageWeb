@@ -5883,6 +5883,16 @@
                 "type": "null"
               }
             ]
+          },
+          "return_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5896,7 +5906,8 @@
           "matchup",
           "game_time_utc",
           "report_time",
-          "reason"
+          "reason",
+          "return_date"
         ],
         "description": "A player's injury badge for one day: from the NBA report when his team\nhas submitted it for that day's game, else from ESPN's status."
       },
@@ -8120,6 +8131,16 @@
                 "type": "null"
               }
             ]
+          },
+          "injury_return": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -8138,7 +8159,8 @@
           "game_date",
           "on_depth_chart",
           "injury_status",
-          "injury_source"
+          "injury_source",
+          "injury_return"
         ]
       },
       "PlayerNextGameProjection": {

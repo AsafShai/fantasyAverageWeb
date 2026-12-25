@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import PlayerNameLink from '../../components/PlayerNameLink'
+import { badgeFromStatus, injuryBadgeTitle, slateStatus } from '../../utils/injuryBadges'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import { useAdjustableProjection, fmtProjStat, projPctParts } from '../../hooks/useAdjustableProjection'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
@@ -132,6 +133,17 @@ export default function MobileProjections(p: MobileProjectionsProps) {
         filtersOpen={sheet.open}
       />
       <ActiveFilterChips active={active} idle={['All NBA Teams', 'All Fantasy Teams']} onOpen={sheet.show} />
+
+      {p.lineups.stalled.length > 0 && (
+        <PhoneCard>
+          <div className="mr-frow" role="status">
+            <span className="flex-1 text-xs/normal font-semibold text-mr-down">
+              {p.lineups.stalled.length === 1 ? 'A lineup change' : `${p.lineups.stalled.length} lineup changes`} could not be applied to this game day.
+            </span>
+            <PhoneButton size="sm" onClick={p.lineups.retry}>Try again</PhoneButton>
+          </div>
+        </PhoneCard>
+      )}
 
       {p.lineups.changes.length > 0 && (
         <PhoneCard>
@@ -326,13 +338,14 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId, lineup, edit
   const mu = `${matchup.pro_team} ${matchup.is_home ? 'vs' : '@'} ${matchup.opponent}`
   const def = Math.round(defaultMinutes)
   const out = outTeammates(matchup)
+  const injury = slateStatus(matchup)
 
   const head = (
     <div className="flex min-w-0 items-center gap-1.5 [&>.mr-pill]:shrink-0 [&>.mr-pill]:text-3xs/[1.4]!">
       <span className={`size-[9px] shrink-0 rounded-full ${DOT[status]}`} role="img" aria-label={`Projection status: ${status}`} title={proj?.reason || undefined} />
       <PlayerHeadshot playerId={playerId} size={26} />
       <PlayerNameLink name={matchup.player_name} playerId={playerId} className="min-w-0 truncate font-mr-num text-base/normal font-bold text-mr-primary no-underline" />
-      {matchup.injury_status && <StatusPill status={matchup.injury_status} source={matchup.injury_source ?? undefined}>{matchup.injury_status}</StatusPill>}
+      {injury && <StatusPill status={injury} source={matchup.injury_source ?? undefined} title={injuryBadgeTitle(badgeFromStatus(matchup.player_name, injury, matchup.injury_source, matchup)!)}>{injury}</StatusPill>}
       <span className="mr-meta ml-auto shrink-0 whitespace-nowrap">{mu}</span>
     </div>
   )

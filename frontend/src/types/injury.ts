@@ -18,9 +18,10 @@ export interface StoredNotification extends InjuryNotification {
  * - `team_name`: Full NBA team name (as the report spells it), for both sources; null for a free
  *   agent.
  * - `reason`: source "espn": why the report was not used (null for a free agent).
+ * - `return_date`: source "espn": the ISO day ESPN expects him back, when it gives one.
  */
 export type InjuryBadgeInfo = MayOmit<
   Schemas['InjuryBadge'],
-  'team_name' | 'matchup' | 'game_time_utc' | 'report_time' | 'reason'
+  'team_name' | 'matchup' | 'game_time_utc' | 'report_time' | 'reason' | 'return_date'
 >
 export type InjuryBadgesResponse = Schemas['InjuryBadgesResponse']

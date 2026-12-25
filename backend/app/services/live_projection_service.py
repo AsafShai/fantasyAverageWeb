@@ -126,13 +126,14 @@ class LiveProjectionService:
 
     async def project_today(
         self, players_df: pl.DataFrame, games_today: dict[str, GameInfo],
-        out_names: frozenset[str] = frozenset(), *, cache: bool = True,
+        out_names: frozenset[str] | None = frozenset(), *, cache: bool = True,
     ) -> dict[str, dict]:
         """player_name -> {default_minutes, base_minutes, significant, counted_out,
         out_teammates, status, reason, stats|None} for every player with a game
         today who resolves in the live store. ``out_names`` (normalized) are the
         players taken as not playing: they get 0 minutes and their teammates'
-        defaults move (injury_service.counted_out). ``cache=False`` for a what-if that must not push the real
+        defaults move (injury_service.counted_out). None: who is out is not known,
+        so every default is the plain 60/40. ``cache=False`` for a what-if that must not push the real
         slate out of the cache."""
         inference = await self._ensure_inference()
         if inference is None or not games_today:
@@ -199,10 +200,11 @@ class LiveProjectionService:
 
     def _slate_minutes(
         self, store: FeatureStore, rows: list[dict], games_today: dict[str, GameInfo],
-        out_names: frozenset[str], today: date,
+        out_names: frozenset[str] | None, today: date,
     ) -> dict[int, dict]:
         """player id -> his default minutes tonight and what moved them. Without
-        the minutes model every default is the plain 60/40 and nobody is out."""
+        the minutes model every default is the plain 60/40 and nobody is out; the same when
+        ``out_names`` is None (who is out is not known)."""
         rosters: dict[str, dict[int, str]] = {}
         for row in rows:
             team, name = str(row.get('Pro Team', '')), str(row.get('Name', ''))
@@ -215,7 +217,7 @@ class LiveProjectionService:
         for team, names in rosters.items():
             base = {pid: _default_minutes(store, pid) for pid in names}
             team_id = team_id_for_abbr(team)
-            if minutes is None or team_id is None:
+            if minutes is None or team_id is None or out_names is None:
                 defaults.update((pid, _plain_default(base[pid])) for pid in names)
                 continue
             out = {pid for pid, name in names.items() if normalize_player_name(name) in out_names}
@@ -243,7 +245,7 @@ class LiveProjectionService:
 
     async def project_next_game(
         self, player_name: str, opponent: str, is_home: bool, minutes: float | None = None,
-        *, team: str | None = None, players_df: pl.DataFrame | None = None, out_names: frozenset[str] = frozenset(),
+        *, team: str | None = None, players_df: pl.DataFrame | None = None, out_names: frozenset[str] | None = frozenset(),
     ) -> dict | None:
         """Single player, full projection envelope (default_minutes + status +
         stats) — the player-page card, which has no batch slate to read from.

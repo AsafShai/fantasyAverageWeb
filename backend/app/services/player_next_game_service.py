@@ -60,7 +60,7 @@ class PlayerNextGameService:
 
         # The same default minutes as the Projections page: his team's roster,
         # and who the injury report of the game's day has as Out or Doubtful.
-        roster, out_names = None, frozenset()
+        roster, out_names = None, frozenset()   # out_names None: unknown, plain default
         try:
             players_df = await get_data_provider().get_players_df(stat_split_type_id=0)
             roster = players_df.filter(pl.col('Pro Team') == team)

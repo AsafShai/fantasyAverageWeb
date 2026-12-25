@@ -84,7 +84,7 @@ test.describe('phone Projections', () => {
 
   test('one card per player, sorted by PTS, nothing lost', async ({ page }) => {
     await openProjections(page)
-    const names = page.getByTestId('projection-card').locator('[role=img] + *')
+    const names = page.getByTestId('projection-card').locator('[role=img] + * + *')
     await expect(names).toHaveText(['Luka Doncic', 'Cooper Flagg', 'Victor Wembanyama', 'Jalen Brunson', 'Tyrese Haliburton', 'Rookie Guy'])
     await expect(page.getByText('6 players')).toBeVisible()
     await expect(page.getByText('Slate')).toBeVisible()
@@ -103,7 +103,7 @@ test.describe('phone Projections', () => {
   test('sort chips reorder the cards', async ({ page }) => {
     await openProjections(page)
     await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'MIN' }).click()
-    await expect(page.getByTestId('projection-card').locator('[role=img] + *').first()).toHaveText('Cooper Flagg')
+    await expect(page.getByTestId('projection-card').locator('[role=img] + * + *').first()).toHaveText('Cooper Flagg')
   })
 
   test('minutes stepper re-predicts; Reset to default minutes puts every card back', async ({ page }) => {

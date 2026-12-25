@@ -121,14 +121,28 @@ export function LineupDialog({ lineup, player, playerIds, scope, onScope, onSetP
 
 /** Above the table: every what-if in force, so a change that moves a whole
  *  team is never out of sight, each with its own undo. */
-export function LineupChanges({ changes, playerIds, onDrop, onResetAll }: {
+/** Changes of another game day the server did not answer for this one: they are kept for theirs. */
+function Stalled({ count, onRetry }: { count: number; onRetry?: () => void }) {
+  return (
+    <span role="status" className="inline-flex items-center gap-2 text-xs font-medium text-warning-strong">
+      {count === 1 ? 'A lineup change' : `${count} lineup changes`} could not be applied to this game day.
+      <Button variant="plain" size="bare" onClick={onRetry} className="font-semibold underline">Try again</Button>
+    </span>
+  )
+}
+
+export function LineupChanges({ changes, playerIds, onDrop, onResetAll, stalled, onRetry }: {
   changes: LineupChange[]
   /** Each player's id by name, for his photo. */
   playerIds?: Map<string, number>
   onDrop: (key: string) => void
   onResetAll: () => void
+  /** How many changes, made for another game day, could not be applied to this one. */
+  stalled?: number
+  onRetry?: () => void
 }) {
-  if (changes.length === 0) return null
+  if (changes.length === 0 && !stalled) return null
+  if (changes.length === 0) return <div className="mb-3"><Stalled count={stalled!} onRetry={onRetry} /></div>
   return (
     <div role="group" aria-label="Your lineup changes" className="mb-3 flex flex-wrap items-center gap-2">
       <span className="mr-1 text-sm font-semibold text-ink">Your lineup changes</span>
@@ -149,6 +163,7 @@ export function LineupChanges({ changes, playerIds, onDrop, onResetAll }: {
             className="border-l border-line px-2 leading-none text-muted hover:bg-sunken-2 hover:text-ink">✕</Button>
         </span>
       ))}
+      {!!stalled && <Stalled count={stalled} onRetry={onRetry} />}
       <Button variant="outline" size="sm" onClick={onResetAll} className="ml-auto">↺ Reset to injury report</Button>
     </div>
   )

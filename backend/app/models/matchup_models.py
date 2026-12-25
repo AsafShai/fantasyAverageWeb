@@ -42,3 +42,5 @@ class PlayerMatchupResponse(BaseModel):
     injury_status: Optional[str] = None
     # "report" (NBA injury report) or "espn" (his team has no report for the day).
     injury_source: Optional[Literal['report', 'espn']] = None
+    # ISO day ESPN expects him back, where the status is ESPN's.
+    injury_return: Optional[str] = None
