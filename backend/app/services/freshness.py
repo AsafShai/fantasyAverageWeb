@@ -55,10 +55,12 @@ class Limits:
 STANDINGS = Limits(30, 6 * HOUR, 75)
 STANDINGS_PENDING = Limits(30, 15 * MINUTE, 75)
 # The players frame (ownership, ESPN injury status, split stats), and the
-# players list and matchups slate built on it.
-PLAYERS = Limits(5 * MINUTE, HOUR, 15 * MINUTE)
-PLAYERS_LIST = Limits(5 * MINUTE, HOUR, 15 * MINUTE)
-MATCHUPS = Limits(5 * MINUTE, HOUR, 15 * MINUTE)
+# players list and matchups slate built on it. While games are on, no copy older
+# than its fresh time is served: a late scratch must show within 5 minutes, as
+# it did before saved copies were served at once.
+PLAYERS = Limits(5 * MINUTE, HOUR, 5 * MINUTE)
+PLAYERS_LIST = Limits(5 * MINUTE, HOUR, 5 * MINUTE)
+MATCHUPS = Limits(5 * MINUTE, HOUR, 5 * MINUTE)
 # Which games a day has. Today's also say which are final, which moves the
 # default slate on to the next day.
 SLATE_TODAY = Limits(5 * MINUTE, 6 * HOUR, 15 * MINUTE)
