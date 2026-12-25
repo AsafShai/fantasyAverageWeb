@@ -476,14 +476,49 @@ class TestInactiveListing:
     """ESPN keeps retired players under their last NBA team; they are not sent."""
 
     def test_unowned_never_played_off_depth_chart_is_inactive(self):
-        assert matchups_route._inactive_listing({'status': 'FREEAGENT', 'GP': 0}, on_depth_chart=False)
+        assert matchups_route.inactive_listing({'status': 'FREEAGENT', 'GP': 0}, on_depth_chart=False)
 
     def test_depth_chart_player_is_kept_even_without_games(self):
         # e.g. an injured rookie yet to debut, still listed by his team
-        assert not matchups_route._inactive_listing({'status': 'FREEAGENT', 'GP': 0}, on_depth_chart=True)
+        assert not matchups_route.inactive_listing({'status': 'FREEAGENT', 'GP': 0}, on_depth_chart=True)
 
     def test_rostered_player_is_kept(self):
-        assert not matchups_route._inactive_listing({'status': 'ONTEAM', 'GP': 0}, on_depth_chart=False)
+        assert not matchups_route.inactive_listing({'status': 'ONTEAM', 'GP': 0}, on_depth_chart=False)
 
     def test_free_agent_who_played_is_kept(self):
-        assert not matchups_route._inactive_listing({'status': 'FREEAGENT', 'GP': 3}, on_depth_chart=False)
+        assert not matchups_route.inactive_listing({'status': 'FREEAGENT', 'GP': 3}, on_depth_chart=False)
+
+
+class TestTeamMinutes:
+    """POST /team-minutes: the what-if for one team of the upcoming slate."""
+
+    def _client(self, monkeypatch, *, model: bool = True):
+        projections = MagicMock()
+        projections.has_minutes_model = AsyncMock(return_value=model)
+        projections.project_today = AsyncMock(return_value={})
+        monkeypatch.setattr('app.routes.matchups._projection_service', projections)
+        from app.utils.rate_limit import limiter
+        monkeypatch.setattr(limiter, 'enabled', False)
+        return TestClient(app), projections
+
+    def test_answers_for_the_slate_the_page_shows(self, mock_services, monkeypatch):
+        client, projections = self._client(monkeypatch)
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': ['Anthony Davis'], 'game_date': '2026-01-15'})
+        assert resp.status_code == 200
+        assert projections.project_today.await_args.args[2] == frozenset({'anthonydavis'})
+
+    def test_refuses_a_what_if_for_a_slate_that_moved_on(self, mock_services, monkeypatch):
+        client, projections = self._client(monkeypatch)
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-14'})
+        assert resp.status_code == 409
+        projections.project_today.assert_not_awaited()
+
+    def test_a_team_off_the_slate_is_not_found(self, mock_services, monkeypatch):
+        client, _ = self._client(monkeypatch)
+        assert client.post('/api/matchups/team-minutes', json={'team': 'BOS', 'out': []}).status_code == 404
+
+    def test_without_the_minutes_model_it_fails_instead_of_answering_plain_defaults(self, mock_services, monkeypatch):
+        client, projections = self._client(monkeypatch, model=False)
+        resp = client.post('/api/matchups/team-minutes', json={'team': 'LAL', 'out': [], 'game_date': '2026-01-15'})
+        assert resp.status_code == 503
+        projections.project_today.assert_not_awaited()

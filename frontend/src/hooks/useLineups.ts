@@ -43,8 +43,10 @@ interface Override {
  * back to the report. Nothing is saved: it is this visit's what-if.
  *
  * `rows` are the page's matchups with the what-if projections put in.
+ * `onStale` is called when the server says the slate moved on to another game
+ * (a page left open overnight), so the page can load the slate again.
  */
-export function useLineups(matchups: PlayerMatchup[], enabled: boolean) {
+export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?: () => void) {
   const [saved, setOverrides] = useState<Record<string, Override>>({})
   const [teamMinutes] = useTeamMinutesMutation()
   const latest = useRef<Record<string, number>>({})
@@ -96,20 +98,6 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean) {
     return byTeam
   }, [rows, matchups, overrides, enabled])
 
-  const send = useCallback(async (team: string, out: string[]) => {
-    const turn = (latest.current[team] ?? 0) + 1
-    latest.current[team] = turn
-    const current = () => latest.current[team] === turn
-    try {
-      const players = await teamMinutes({ team, out }).unwrap()
-      if (!current()) return
-      const projections = Object.fromEntries(players.map((p) => [p.player_name, p.projection]))
-      setOverrides((o) => (team in o ? { ...o, [team]: { ...o[team], out, projections, pending: false, failed: false } } : o))
-    } catch {
-      if (current()) setOverrides((o) => (team in o ? { ...o, [team]: { ...o[team], pending: false, failed: true } } : o))
-    }
-  }, [teamMinutes])
-
   const reset = useCallback((team: string) => {
     latest.current[team] = (latest.current[team] ?? 0) + 1
     setOverrides((o) => {
@@ -118,6 +106,27 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean) {
       return rest
     })
   }, [])
+
+  const send = useCallback(async (team: string, out: string[], gameDate: string | null) => {
+    const turn = (latest.current[team] ?? 0) + 1
+    latest.current[team] = turn
+    const current = () => latest.current[team] === turn
+    try {
+      const players = await teamMinutes({ team, out, game_date: gameDate }).unwrap()
+      if (!current()) return
+      const projections = Object.fromEntries(players.map((p) => [p.player_name, p.projection]))
+      setOverrides((o) => (team in o ? { ...o, [team]: { ...o[team], out, projections, pending: false, failed: false } } : o))
+    } catch (error) {
+      if (!current()) return
+      if ((error as { status?: number }).status === 409) {
+        // The slate moved on: this what-if was for a game that is over.
+        reset(team)
+        onStale?.()
+        return
+      }
+      setOverrides((o) => (team in o ? { ...o, [team]: { ...o[team], pending: false, failed: true } } : o))
+    }
+  }, [teamMinutes, reset, onStale])
 
   const setPlays = useCallback((team: string, name: string, plays: boolean) => {
     // Every teammate taken as out, significant or not, with this one changed.
@@ -133,7 +142,7 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean) {
     setOverrides((o) => ({
       ...o, [team]: { basis: basis[team], out: list, projections: overrides[team]?.projections ?? null, pending: true, failed: false },
     }))
-    void send(team, list)
+    void send(team, list, matchups.find((m) => m.pro_team === team)?.game_date ?? null)
   }, [matchups, overrides, basis, reset, send])
 
   /** Players the visitor switched to playing: shown even where Out is hidden. */

@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from app.models.projection_models import PlayerNextGameProjection, ProjectionStats
 from app.services.data_provider import get_data_provider
 from app.services.db_service import DBService
+from app.services.depth_chart_service import DepthChartService, without_inactive
 from app.services import injury_service
 from app.services.live_projection_service import LiveProjectionService
 from app.services.nba_matchup_service import get_shared_matchup_service
@@ -59,18 +60,20 @@ class PlayerNextGameService:
 
         # The same default minutes as the Projections page: his team's roster,
         # and who the injury report of the game's day has as Out or Doubtful.
-        roster, out_names = None, frozenset()
+        roster, out_names, long_out_names = None, frozenset(), frozenset()
         try:
             players_df = await get_data_provider().get_players_df(stat_split_type_id=0)
             roster = players_df.filter(pl.col('Pro Team') == team)
             if scheduled:
-                badges = injury_service.badges_by_player(
-                    injury_service.injury_badges_from_frame(date.fromisoformat(game_date), roster))
-                out_names = frozenset(name for name, badge in badges.items() if badge.status in injury_service.OUT_STATUSES)
+                day = date.fromisoformat(game_date)
+                badges = injury_service.badges_by_player(injury_service.injury_badges_from_frame(day, roster))
+                out_names, long_out_names = injury_service.counted_out(day, badges)
+            roster = without_inactive(roster, await DepthChartService().get_on_depth_chart_names({team}))
         except Exception as exc:
             logger.warning(f"Next game for {team}: no roster for the minutes model, plain default: {type(exc).__name__}: {exc}")
         proj = await self._projections.project_next_game(
             bio.display_name, opponent, is_home, minutes, team=team, players_df=roster, out_names=out_names,
+            long_out_names=long_out_names,
         )
         if proj is None:
             return None

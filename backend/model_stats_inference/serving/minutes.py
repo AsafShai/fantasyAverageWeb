@@ -140,6 +140,16 @@ class MinutesState:
         p = self.players.get(player_id)
         return p.games if p is not None else 0
 
+    def default(self, player_id: int) -> float:
+        """His 60/40 default minutes, whichever team his games were for (NaN when unknown)."""
+        p = self.players.get(player_id)
+        return p.default() if p is not None else float("nan")
+
+    def last_played(self, player_id: int) -> date | None:
+        """The date of his latest game on record."""
+        p = self.players.get(player_id)
+        return p.last_date if p is not None else None
+
     def members(self, team_id: int) -> set[int]:
         """Players whose latest game on record was for this team."""
         team = self.teams.get(team_id)

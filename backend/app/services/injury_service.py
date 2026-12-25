@@ -831,6 +831,22 @@ def injury_badges_from_frame(
     )
 
 
+def counted_out(day: date, badges: dict[str, InjuryBadge]) -> tuple[frozenset[str], frozenset[str]]:
+    """Who the default minutes take as not playing a game on ``day``, from that
+    day's badges (badges_by_player): (out, out_if_long_absent), normalized names.
+
+    The NBA report for the game always decides. ESPN's status is today's, so it
+    decides only a game today; for a later day it says nothing about a player
+    who sat out last night, but a long absence (out for weeks, or the season)
+    still holds. The caller keeps the second set only for players who have not
+    played for a while."""
+    out_statuses = {name for name, badge in badges.items() if badge.status in OUT_STATUSES}
+    if day <= today_et():
+        return frozenset(out_statuses), frozenset()
+    reported = frozenset(name for name in out_statuses if badges[name].source == "report")
+    return reported, frozenset(out_statuses) - reported
+
+
 def badges_by_player(badges: list[InjuryBadge]) -> dict[str, InjuryBadge]:
     """Normalized player name -> badge (the first one wins, as in the endpoint)."""
     from app.utils.name_matching import normalize_player_name
