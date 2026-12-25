@@ -1727,21 +1727,25 @@ class DBService:
         None when the DB is unavailable or the read failed, so the caller can
         tell a failure from a season with no games yet (empty frames). Streamed
         through a cursor: the season is ~10-35k rows, and a plain fetch would
-        first box every one of them as a Record (see _fetch_frame_chunked)."""
+        first box every one of them as a Record (see _fetch_frame_chunked).
+        The stats are whole numbers, sent as reals (_real_columns)."""
         pool = await self._get_pool()
         if pool is None:
             return None
         where = "season = $1" + (" AND game_date >= $2" if since is not None else "")
         args = (season, since) if since is not None else (season,)
+        # The ids, date and text columns lead both tuples; the rest are stats.
+        player_cols = f"{', '.join(SEASON_BOX_PLAYER_COLS[:7])}, {_real_columns(SEASON_BOX_PLAYER_COLS[7:])}"
+        team_cols = f"{', '.join(SEASON_BOX_TEAM_COLS[:3])}, {_real_columns(SEASON_BOX_TEAM_COLS[3:])}"
         try:
             async with pool.acquire() as conn:
                 players = await _fetch_frame_chunked(
                     conn,
-                    f"SELECT {', '.join(SEASON_BOX_PLAYER_COLS)} FROM fs_player_games WHERE {where}",
+                    f"SELECT {player_cols} FROM fs_player_games WHERE {where}",
                     *args, upper=False,
                 )
                 teams = await conn.fetch(
-                    f"SELECT {', '.join(SEASON_BOX_TEAM_COLS)} FROM fs_team_games WHERE {where}", *args,
+                    f"SELECT {team_cols} FROM fs_team_games WHERE {where}", *args,
                 )
                 return players, records_frame(teams)
         except Exception as e:
