@@ -44,7 +44,10 @@ function keepTabInside(event: KeyboardEvent, root: HTMLElement) {
 function onKey(event: KeyboardEvent) {
   if (event.key === 'Escape' && !event.defaultPrevented) {
     for (let i = layers.length - 1; i >= 0; i--) {
-      if (layers[i].onEscape) return layers[i].onEscape!()
+      if (!layers[i].onEscape) continue
+      // Tells a page's own key handler that this Escape is used up.
+      event.preventDefault()
+      return layers[i].onEscape!()
     }
   }
   if (event.key === 'Tab' && !event.defaultPrevented) {
@@ -54,6 +57,9 @@ function onKey(event: KeyboardEvent) {
     }
   }
 }
+
+/** True while a menu, list or popover is open on top. A page's own arrow keys and Escape wait for it to close. */
+export const isPopupOpen = () => layers.length > 0 && !layers[layers.length - 1].trap
 
 /** Adds a layer on top; the returned function takes it off again. */
 export function openLayer(layer: Layer) {

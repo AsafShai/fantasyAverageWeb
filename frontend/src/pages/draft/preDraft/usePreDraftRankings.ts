@@ -35,7 +35,7 @@ import { usePagedList } from '../../../hooks/usePagedList'
 import { useAdpDetails } from '../useAdpDetails'
 import { useDebounce } from '../../../hooks/useDebounce'
 import { pingEspnHelper, sendEspnRankings, toEspnRankingsPayload } from '../../../utils/espnRankingsBridge'
-import { useClickAway, useOpenFocus } from '../../../ui'
+import { isPopupOpen, useClickAway, useOpenFocus } from '../../../ui'
 
 /** The pre-draft board: order, undo, saving, filters, paging, drag and drop, import and export. */
 export function usePreDraftRankings() {
@@ -333,8 +333,10 @@ export function usePreDraftRankings() {
       }
       if (typing) return
       if (movePlayerId || pendingImport || espnHelpOpen) return
+      // A menu, a list or a row being dragged by keyboard has these keys first.
+      const taken = e.defaultPrevented || isPopupOpen() || activeId !== null
       if (e.key === 'Escape') {
-        setSelectedId(null)
+        if (!taken) setSelectedId(null)
         return
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
@@ -352,6 +354,7 @@ export function usePreDraftRankings() {
         }
         return
       }
+      if (taken || target?.tagName === 'SELECT') return
       if (e.key === 'ArrowUp') {
         e.preventDefault()
         moveSelected(-1)
@@ -362,7 +365,7 @@ export function usePreDraftRankings() {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [board, dirty, movePlayerId, pendingImport, espnHelpOpen, moveSelected, saveRankings])
+  }, [board, dirty, activeId, movePlayerId, pendingImport, espnHelpOpen, moveSelected, saveRankings])
 
   const exportCsv = () => {
     downloadCsv('pre-draft-rankings.csv', toCsv(rankingsExportRows(ordered)))

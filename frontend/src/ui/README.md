@@ -36,9 +36,11 @@ The components do most of this. When you write something of your own:
 - **Rows that can be clicked** keep their `onClick` for the mouse and have a `RowLink` or `RowButton` around the name.
 - **Tables.** `aria-label` on the table, `scope="col"` on headings, and `<th scope="row" className="ui-row-name">` for the name at the start of a row (the class makes it look like a `td`).
   Sorting is `SortHeader`; when the cell is your own, `SortButton` inside a `<th aria-sort={ariaSort(dir)}>`.
+  A `Table` that scrolls and has nothing to press inside becomes a Tab stop by itself.
 - **Tabs** are `tabProps`, `tabPanelProps` and `tabKeys`; round choices of your own are `radioProps` and `radioKeys`; lists and menus take `arrowKeys`.
 - **Something that opens.** A window that covers the page uses `Dialog`, `BottomSheet` or `useDismiss`: they take the focus, keep it and give it back.
   A menu or list uses `useClickAway` and `useOpenFocus`. Do not listen for Escape yourself: it goes to whatever was opened last.
+  A page with arrow keys of its own leaves them alone while `isPopupOpen()` or when `event.defaultPrevented`.
 - **Saying something.** `useAnnounce(text)` when a result changed because of what the user did, `role="alert"` for an error.
   Not for live scores: they would never stop talking.
 - **Focus outline** only with `focus-visible:`.
