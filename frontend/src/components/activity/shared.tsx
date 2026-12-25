@@ -5,14 +5,6 @@ import { rankTone, signedZ, valueTitle } from './stintValue'
 import { Toggle } from '../../ui'
 import { SIDE_DOT } from './side.tones'
 
-// The two sides of a trade. Validated as a categorical pair (light and dark)
-// so they stay distinct for color-blind viewers; every use also carries a label.
-export const SIDE_BAR = SIDE_DOT
-export const SIDE_PANEL = [
-  'bg-tint-blue',
-  'bg-tint-orange',
-] as const
-
 export function SideDot({ side }: { side: 0 | 1 }) {
   return <span aria-hidden="true" className={`mr-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full align-[-1px] ${SIDE_DOT[side]}`} />
 }

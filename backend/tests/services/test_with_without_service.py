@@ -1,6 +1,7 @@
 from datetime import date
 from unittest.mock import AsyncMock, patch
 
+import polars as pl
 import pytest
 
 from app.models.injury_models import InjuryRecord
@@ -180,3 +181,78 @@ async def test_an_empty_team_is_not_served_for_the_whole_cache_time():
     (expires_at, _), = svc._cache.values()
     svc.clear_cache()
     assert expires_at - before <= 120
+
+
+class _StoreOnly:
+    """A box-score store holding one team's season."""
+
+    def __init__(self, games, rows):
+        self.team_season = lambda team_id, cols: (games, rows)
+
+
+STORE_GAMES = [{"game_id": "g1", "game_date": date(2026, 10, 22), "matchup": "IND vs. NYK",
+                "pts": 110.0, "opp_pts": 100.0, "opp_id": 18}]
+
+
+def _served_from(store):
+    return patch.object(svc.player_box_store, "get_store", AsyncMock(return_value=store))
+
+
+@pytest.mark.asyncio
+async def test_a_team_opens_without_the_database():
+    """Box scores and stints in memory: no database pool is asked for, before
+    any rebuild in this process (last_success None) as after one."""
+    row = ("2026-27", 1, "Pascal Siakam", "F", IND, date(2026, 10, 20), None, False, "feed")
+    svc.stints_service._publish("2026-27", [row])
+    pool = AsyncMock(side_effect=AssertionError("read the database"))
+    with _served_from(_StoreOnly(STORE_GAMES, [line(1, "g1")])), \
+         patch.object(svc, "current_season", lambda: "2026-27"), \
+         patch.object(svc.DBService, "_get_pool", pool), \
+         patch.object(svc.stints_service.status, "last_success", None), \
+         patch.object(svc, "_owners", AsyncMock(return_value={})), \
+         patch.object(svc, "_league_categories", AsyncMock(return_value=(["PTS"], set()))):
+        payload = await svc.team_payload(IND)
+        before = svc.time.monotonic()
+        (expires_at, _), = svc._cache.values()
+    assert payload["games"] == [{"game_id": "g1", "date": "2026-10-22", "opp": svc.TEAM_ID_TO_ABBR[18],
+                                 "home": True, "result": "W 110-100"}]
+    assert by_id(payload)[1]["approx"] is False
+    assert expires_at - before > svc.EMPTY_TTL
+    assert svc._stored == {}      # the store already holds the rows
+
+
+@pytest.mark.asyncio
+async def test_box_scores_without_stints_are_not_served_for_the_whole_cache_time():
+    """The store can serve while the stints' read fails: the players who sat
+    are missing then, so the page must ask again soon."""
+    with _served_from(_StoreOnly(STORE_GAMES, [line(1, "g1")])), \
+         patch.object(svc.RosterStintsService, "team_stints", AsyncMock(return_value=[])), \
+         patch.object(svc, "_owners", AsyncMock(return_value={})), \
+         patch.object(svc, "_league_categories", AsyncMock(return_value=(["PTS"], set()))):
+        before = svc.time.monotonic()
+        await svc.team_payload(IND)
+    (expires_at, _), = svc._cache.values()
+    assert expires_at - before <= 2 * svc.EMPTY_TTL
+
+
+@pytest.mark.asyncio
+async def test_without_the_store_the_sql_is_read_and_a_failure_is_not_kept():
+    """Store unavailable: the SQL path. A failed read reaches the caller and
+    leaves nothing cached, so the next view reads again."""
+    query = AsyncMock(side_effect=[RuntimeError("boom"), (GAMES, [line(1, "g1")])])
+    with _served_from(None), \
+         patch.object(svc, "_query", query), \
+         patch.object(svc.RosterStintsService, "team_stints", AsyncMock(return_value=[stint(1, "2026-10-20")])), \
+         patch.object(svc, "_owners", AsyncMock(return_value={})), \
+         patch.object(svc, "_league_categories", AsyncMock(return_value=(["PTS"], set()))):
+        with pytest.raises(RuntimeError):
+            await svc.team_payload(IND)
+        assert svc._cache == {} and svc._stored == {}
+        assert len((await svc.team_payload(IND))["games"]) == 3
+    assert query.await_count == 2 and len(svc._stored) == 1
+
+
+def test_positions_are_held_once_as_text():
+    store = svc.player_box_store
+    assert store.PLAYER_SCHEMA["position"] == pl.Categorical
+    assert "position" not in store._FLOAT_PLAYER_COLS

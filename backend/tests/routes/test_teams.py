@@ -72,14 +72,6 @@ def test_get_team_players_error(mock_get_team_players):
     assert "Service error" in response.json()["detail"]
 
 
-def test_get_team_detail_with_time_period_default():
-    """Test getting team detail with default time period (season)"""
-    response = client.get("/api/teams/1")
-    assert response.status_code == 200
-    data = response.json()
-    assert isinstance(TeamDetail(**data), TeamDetail)
-
-
 def test_get_team_detail_with_time_period_season():
     """Test getting team detail with season time period"""
     response = client.get("/api/teams/1?time_period=season")

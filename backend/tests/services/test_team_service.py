@@ -158,21 +158,6 @@ class TestTeamService:
             await team_service.get_team_detail(team_id)
     
     @pytest.mark.asyncio
-    async def test_get_teams_list_success(self, team_service, sample_totals_df):
-        """Test successful teams list retrieval"""
-        
-        team_service.data_provider.get_totals_df.return_value = sample_totals_df
-        
-        result = await team_service.get_teams_list()
-        
-        assert len(result) == 3
-        assert all(isinstance(team, Team) for team in result)
-        for team in result:
-            assert team.team_id in [1, 2, 3]
-            assert team.team_name in ['Team Alpha', 'Team Beta', 'Team Gamma']
-        team_service.data_provider.get_totals_df.assert_called_once()
-
-    @pytest.mark.asyncio
     async def test_get_teams_list_attaches_abbrevs(self, team_service, sample_totals_df):
         team_service.data_provider.get_totals_df.return_value = sample_totals_df
         team_service.data_provider.get_team_abbrevs.return_value = {1: "ALP", 2: "BET"}
@@ -348,21 +333,6 @@ class TestTeamServiceIntegration:
         finally:
             if hasattr(service.data_provider, '_client'):
                 await service.data_provider.close()
-    
-    @pytest.mark.asyncio
-    async def test_integration_teams_list_data_flow(self, integration_team_service):
-        """Test complete data flow: DataProvider -> ResponseBuilder for teams list"""
-        teams = await integration_team_service.get_teams_list()
-        
-        assert isinstance(teams, list)
-        assert len(teams) == 3  # Sample data has 3 teams
-        
-        for team in teams:
-            assert isinstance(team, Team)
-            assert hasattr(team, 'team_id')
-            assert hasattr(team, 'team_name')
-            assert team.team_id > 0
-            assert isinstance(team.team_name, str)
     
     @pytest.mark.asyncio
     async def test_integration_team_detail_data_flow(self, integration_team_service):

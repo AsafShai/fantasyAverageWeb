@@ -311,7 +311,7 @@ class TestSkipsDbWhileNoNewSnapshot:
             get_latest_snapshot_date=AsyncMock(return_value=_date(2026, 11, 20)),
             get_estimator_as_of=AsyncMock(return_value=_date(2026, 11, 20)),
         )
-        monkeypatch.setattr(module, "_known_snapshot_period", lambda: known[0])
+        monkeypatch.setattr(module, "known_snapshot_period", lambda: known[0])
         return svc
 
     @pytest.mark.asyncio

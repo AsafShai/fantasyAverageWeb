@@ -37,6 +37,7 @@ INJURIES = "injuries"
 ROSTER_DAY = "roster_day"
 # nba_player_catalog.
 PLAYERS = "players"
+# minigame_leaderboard has one family per game: app/minigames/leaderboard.py.
 
 # The safety cap on any generation-keyed entry: about a day.
 MAX_AGE_S = 24 * 60 * 60

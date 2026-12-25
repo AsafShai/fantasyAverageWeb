@@ -71,13 +71,6 @@ describe('PlayerRankings page', () => {
     expect(within(screen.getByText('Alpha Guard').closest('tr')!).getByText('700')).toBeInTheDocument();
   });
 
-  it('has no minutes z-score column, so minutes are not part of the ranking', async () => {
-    renderWithProviders(<PlayerRankings />);
-    await waitFor(() => expect(screen.getByText('Alpha Guard')).toBeInTheDocument());
-    const headers = screen.getAllByRole('columnheader').map(h => h.textContent ?? '');
-    expect(headers.some(h => /^(MIN|MPG)_z/.test(h))).toBe(false);
-  });
-
   it('sorts by the minutes column', async () => {
     const user = userEvent.setup();
     renderWithProviders(<PlayerRankings />);

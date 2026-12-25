@@ -49,20 +49,38 @@ async def _run(what: str, steps: list[tuple[str, Callable[[], Awaitable[object]]
     return failed
 
 
+def _startup_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
+    from app.config import settings
+    from app.services.db_service import get_db_service
+
+    db = get_db_service()
+    # Every date range of the standings and the heatmap is answered from these rows.
+    return [("season snapshots", lambda: db.get_season_snapshots(settings.league_id, settings.season_id))]
+
+
 def _standings_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
     # Deferred imports: these services sit above the jobs that call this.
+    from app.config import settings
+    from app.services.db_service import get_db_service
     from app.services.today_service import TodayService
 
     today = TodayService()
+    db = get_db_service()
+
+    async def over_time() -> None:
+        # The over-time chart's default source.
+        await db.get_rankings_over_time("team_rankings_averages", None, settings.league_id, settings.season_id)
 
     async def rank_changes() -> None:
         for mode in ("averages", "totals"):
             await today._stored_rank_changes(mode)
 
-    return [("today movers", today._get_movers), ("rank changes", rank_changes)]
+    return [("today movers", today._get_movers), ("rank changes", rank_changes),
+            ("over time", over_time), *_startup_steps()]
 
 
 def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
+    from app.minigames import leaderboard
     from app.models import StatTimePeriod
     from app.services import box_score_value_service, player_box_store
     from app.services.db_service import get_db_service
@@ -104,15 +122,22 @@ def _nightly_steps() -> list[tuple[str, Callable[[], Awaitable[object]]]]:
         ("trends game logs", get_shared_trend_service().prewarm_game_log_inputs),
         ("today nightly run", TodayService()._latest_nightly_run),
         ("recap night", TodayService()._recap_night_run),
+        # Read again even when cached: a score deleted by hand is not seen otherwise.
+        ("minigame leaderboards", leaderboard.refresh_cache),
         *_standings_steps(),
     ]
+
+
+async def after_startup() -> list[str]:
+    """After startup, whose own reads have just woken the database."""
+    return await _run("startup", _startup_steps())
 
 
 async def after_nightly() -> list[str]:
     """After the nightly's run (and its correction sweep): box scores, Boom or
     Bust and the ledger may have been written, and the nightly cleared the
-    Today reads. Reads only what is not cached already, so a run that wrote
-    nothing reads (almost) nothing."""
+    Today reads. Apart from the minigame leaderboards it reads only what is
+    not cached already, so a run that wrote nothing reads (almost) nothing."""
     return await _run("the nightly", _nightly_steps())
 
 

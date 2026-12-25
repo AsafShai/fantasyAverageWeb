@@ -1,4 +1,4 @@
-import { SCHEDULE_HORIZONS, type ScheduleHorizon } from '../../components/PlayerWeekColumns'
+import { SCHEDULE_HORIZONS, type ScheduleHorizon } from '../../components/scheduleHorizons'
 import type { MobileTeamDetailProps } from './types'
 import { Segmented, ChipRow, Chip, PhoneCard, PhoneTable } from '../../ui'
 import { Th, NameCell } from './rosterCells'

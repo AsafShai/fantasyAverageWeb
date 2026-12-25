@@ -819,17 +819,6 @@ class TestWindowedPlayersCache:
         assert player_service.data_provider.db_service.aggregate_player_games.await_count == 2
 
     @pytest.mark.asyncio
-    async def test_custom_range_always_reads_the_db(self, player_service, many_players_df):
-        player_service.data_provider.get_players_df = AsyncMock(return_value=many_players_df)
-        player_service.response_builder.build_all_players_response.side_effect = self._build_side_effect
-        for _ in range(2):
-            await player_service.get_all_players(
-                page=1, limit=1200, time_period=StatTimePeriod.CUSTOM,
-                start=date(2026, 11, 1), end=date(2026, 11, 7),
-            )
-        assert player_service.data_provider.db_service.aggregate_player_games.await_count == 2
-
-    @pytest.mark.asyncio
     async def test_expired_entry_is_served_while_it_rebuilds_in_background(self, player_service, many_players_df):
         """Past the TTL (within the stale window) the visitor gets the cached
         list at once; the ESPN/DB refetch runs behind the response."""

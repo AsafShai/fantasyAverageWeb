@@ -21,6 +21,15 @@ os.environ.update({
 # Import after setting environment variables
 from app.main import app
 from app.services.data_provider import DataProvider
+from app.services.db_service import DBService
+
+@pytest.fixture(autouse=True)
+def _unpatched_db_pool():
+    """monkeypatch undoes a patch on the DBService singleton by writing the bound
+    method back onto the instance, where it hides any later patch of the class."""
+    yield
+    if DBService._instance is not None:
+        DBService._instance.__dict__.pop("_get_pool", None)
 
 @pytest.fixture(scope="session")
 def event_loop():
@@ -273,25 +282,42 @@ def reset_box_store_and_data_generations():
     from app.services import player_box_store
     from app.services.db_service import DBService
     from app.utils import data_generation
-    from app.services import ranking_service, with_without_service
+    from app.services import with_without_service
+    from app.services.roster_stints import service as stints_service
     with_without_service.clear_cache()
+    stints_service.clear_cache()
     player_box_store.clear()
     data_generation.reset()
     DBService._recent_dates.clear()
-    ranking_service.clear_range_reads()
+    DBService._season_snapshots.clear()
+    DBService._rankings_seasons.clear()
+    DBService._season_snapshot_loads.clear()
+    DBService._rankings_season_loads.clear()
     yield
     player_box_store.clear()
     data_generation.reset()
     DBService._recent_dates.clear()
-    ranking_service.clear_range_reads()
+    DBService._season_snapshots.clear()
+    DBService._rankings_seasons.clear()
+    DBService._season_snapshot_loads.clear()
+    DBService._rankings_season_loads.clear()
+
+@pytest.fixture(autouse=True)
+def reset_leaderboard_cache():
+    """The minigame leaderboards are kept in memory between submits."""
+    from app.minigames import leaderboard
+    leaderboard.clear_cache()
+    yield
+    leaderboard.clear_cache()
 
 @pytest.fixture(autouse=True)
 def no_read_prewarm(monkeypatch):
-    """The jobs' cache refill (read_prewarm) reads through the real services:
+    """The startup's and the jobs' cache refill (read_prewarm) reads through the real services:
     off in unit tests, which fake the job's own database. test_read_prewarm
     runs the real steps (imported before this patch)."""
     from app.services import read_prewarm
     read_prewarm.reset()
+    monkeypatch.setattr(read_prewarm, "_startup_steps", list)
     monkeypatch.setattr(read_prewarm, "_nightly_steps", list)
     monkeypatch.setattr(read_prewarm, "_standings_steps", list)
     yield
@@ -302,14 +328,16 @@ def reset_injury_db_queue():
     """Injury report changes queued for the deferred DB flush are module state."""
     from app.services import db_service, injury_service
     injury_service._pending_db_writes.clear()
-    injury_service._last_db_flush = None
+    injury_service._oldest_change_at = None
+    injury_service._startup_stamped.clear()
     injury_service._table_rows = None
     injury_service._reports_by_date.clear()
     db_service._last_db_use = None   # what the flush asks: is the database awake?
     yield
     db_service._last_db_use = None
     injury_service._pending_db_writes.clear()
-    injury_service._last_db_flush = None
+    injury_service._oldest_change_at = None
+    injury_service._startup_stamped.clear()
     injury_service._table_rows = None
     injury_service._reports_by_date.clear()
 
@@ -354,6 +382,7 @@ def test_client():
          patch.object(main.injury_service, "initialize", AsyncMock()), \
          patch.object(main.nba_player_catalog, "warm_cache", AsyncMock(return_value=1)), \
          patch.object(main.injury_service, "start_scheduler", _idle), \
+         patch.object(main.injury_service, "recheck_startup_stamps", _idle), \
          patch.object(main.estimator_scheduler, "start_scheduler", _idle), \
          patch.object(main.model_nightly_scheduler, "start_scheduler", _idle), \
          patch.object(main.nba_players_scheduler, "start_scheduler", _idle), \

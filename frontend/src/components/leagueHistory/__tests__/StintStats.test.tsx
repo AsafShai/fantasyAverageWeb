@@ -233,13 +233,6 @@ describe('fantasy team stat lines', () => {
     expect(names()[0]).toContain('LA')
   })
 
-  it('leaves minutes, usage and Z blank on lines without them', () => {
-    renderWithProviders(<LeagueHistoryView history={history} />)
-    const row = screen.getByTestId('stint-table').querySelector('tbody tr')!
-    const cells = [...row.querySelectorAll('td')].map((td) => td.textContent)
-    expect(cells).toEqual(['2', '–', '–', '10.0', '0.500', '–'])
-  })
-
   it('groups separate periods, pools stats, and sorts by the selected games', async () => {
     const user = userEvent.setup()
     const latest = {

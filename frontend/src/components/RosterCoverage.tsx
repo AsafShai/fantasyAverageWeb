@@ -6,7 +6,7 @@ import { getErrorMessage } from '../utils/errorMessage'
 import { RosterCoverageBar } from './RosterCoverageBar'
 import { rosterDayCoverage, teamsPlayingOnDate } from '../utils/rosterCoverage'
 import { firstScheduleDay, formatSlateDate, opponentsByTeamDate } from '../utils/slateWindow'
-import { SCHEDULE_HORIZONS, type ScheduleHorizon } from './PlayerWeekColumns'
+import { SCHEDULE_HORIZONS, type ScheduleHorizon } from './scheduleHorizons'
 import { Card, Heading, Toggle, Button, Loading, Skeleton } from '../ui'
 import { B2B_FILL } from '../ui/tones'
 

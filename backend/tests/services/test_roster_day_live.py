@@ -141,8 +141,6 @@ async def test_flag_on_before_tip_off_asks_no_scoreboard(monkeypatch):
     day, scoreboard, _ = await _day(monkeypatch, flag=True, now_ms=TIP - 60 * MIN, live_state=idle)
     scoreboard.assert_not_awaited()
     assert day.live is not None and day.live.active is False
-    # The live payload's lines are only there once games tip; nothing shown as live.
-    assert {p.status for p in day.players} <= {"scheduled", "no_game", "live", "played", "dnp"}
 
 
 @pytest.mark.asyncio

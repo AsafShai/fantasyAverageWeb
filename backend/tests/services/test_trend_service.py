@@ -1,5 +1,4 @@
 import asyncio
-import time
 from datetime import date, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
@@ -937,14 +936,14 @@ class TestTTLLRUCache:
     def test_ttl_expiry_on_read(self):
         cache = _TTLLRUCache(maxsize=10, ttl=timedelta(milliseconds=20))
         cache.set('a', 1)
-        time.sleep(0.05)
+        cache._data['a'] = (1, datetime.now() - timedelta(seconds=1))
 
         assert cache.get('a') is None
 
     def test_sweep_on_write_clears_expired_entries(self):
         cache = _TTLLRUCache(maxsize=10, ttl=timedelta(milliseconds=20))
         cache.set('a', 1)
-        time.sleep(0.05)
+        cache._data['a'] = (1, datetime.now() - timedelta(seconds=1))
         cache.set('b', 2)
 
         assert len(cache._data) == 1
@@ -1444,7 +1443,8 @@ def test_form_mode_rows_unchanged_by_season_fields():
     window = current
     groups = compute_regression_groups(current, baseline, {1: 6}, players_df, 2, window, mode="form",
                                        shot_making={1: {"shot_making": -6.0}})
-    for s in (groups[0].stats if groups else []):
+    assert len(groups) == 1
+    for s in groups[0].stats:
         assert s.sigma is None and s.shot_making is None and not s.baseline_adjusted
 
 
