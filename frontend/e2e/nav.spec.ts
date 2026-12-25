@@ -150,3 +150,21 @@ test.describe('mobile nav', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
   })
 })
+
+test('a new page opens at its top; Back returns to where you were', async ({ page }) => {
+  await page.goto('/trends')
+  await expect(page.getByRole('heading', { level: 1, name: /Trends/ }).last()).toBeVisible()
+  // Room to scroll on every page, whatever the mocks return.
+  await page.addStyleTag({ content: 'main { min-height: 3000px }' })
+  await page.evaluate(() => window.scrollTo(0, 900))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(900)
+
+  // The home link is in the sticky header, so clicking it does not scroll.
+  await page.getByRole('link', { name: 'Fantasy League' }).first().click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+
+  await page.goBack()
+  await expect(page).toHaveURL(/\/trends$/)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(900)
+})
