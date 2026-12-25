@@ -3,7 +3,7 @@ import InjuryBadge from '../InjuryBadge'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import { badgeFromStatus } from '../../utils/injuryBadges'
 import { Button, Dialog, Heading, Toggle } from '../../ui'
-import { changeScope, type LineupChange, type LineupScope, type TeamLineup } from '../../hooks/useLineups'
+import { changeScope, LINEUP_SORTS, type LineupChange, type LineupScope, type LineupSort, type TeamLineup } from '../../hooks/useLineups'
 
 function PeopleIcon() {
   return (
@@ -45,14 +45,16 @@ export function LineupButton({ team, out, edited, onOpen }: {
   )
 }
 
-/** Who plays tonight for one team: every significant player with his injury
+/** Who plays tonight around one player: every significant teammate with his injury
  *  status, and whether the projections take him as playing. */
-export function LineupDialog({ lineup, player, playerIds, scope, onScope, onSetPlays, onReset, onClose }: {
+export function LineupDialog({ lineup, player, playerIds, scope, onScope, sort, onSort, onSetPlays, onReset, onClose }: {
   lineup: TeamLineup
   playerIds?: Map<string, number>
   player?: { name: string; minutes: number }
   scope: LineupScope
   onScope: (scope: LineupScope) => void
+  sort: LineupSort
+  onSort: (sort: LineupSort) => void
   onSetPlays: (name: string, plays: boolean) => void
   onReset: () => void
   onClose: () => void
@@ -78,15 +80,25 @@ export function LineupDialog({ lineup, player, playerIds, scope, onScope, onSetP
         </div>
       )}
       {player && (
-        <p className="mt-3 flex items-center gap-2.5 rounded-xl bg-sunken px-3 py-2.5 text-sm text-ink-3" aria-live="polite">
-          <PlayerHeadshot playerId={playerIds?.get(player.name)} size={40} loading="eager" />
+        <p className="mt-3 flex items-center gap-2.5 rounded-xl bg-sunken px-3 py-2 text-sm text-ink-3" aria-live="polite">
+          <PlayerHeadshot playerId={playerIds?.get(player.name)} size={32} loading="eager" />
           <span>{player.name}: default now <span className="font-semibold tabular-nums text-ink">{player.minutes.toFixed(1)} min</span></span>
         </p>
       )}
-      <ul className="mt-3 divide-y divide-line-soft rounded-xl border border-line">
+      <div role="group" aria-label="Sort teammates by" className="mt-3 flex items-center gap-2 text-xs text-muted">
+        <span>Sort by</span>
+        <span className="inline-flex rounded-full border border-line bg-sunken p-0.5">
+          {LINEUP_SORTS.map((s) => (
+            <Toggle key={s.value} look="pill" on={sort === s.value} onClick={() => onSort(s.value)} className="px-3 py-1 text-2xs">{s.label}</Toggle>
+          ))}
+        </span>
+      </div>
+      {/* A new order starts from its top, so it is a new list. */}
+      <ul key={sort} aria-label="Teammates" className="mt-2 max-h-[17.5rem] divide-y divide-line-soft overflow-y-auto overscroll-contain rounded-xl border border-line">
+        {lineup.players.length === 0 && <li className="px-3 py-2.5 text-sm text-muted">No other {lineup.team} player gets significant minutes.</li>}
         {lineup.players.map((p) => (
-          <li key={p.name} className="flex items-center gap-2.5 px-3 py-2.5">
-            <PlayerHeadshot playerId={playerIds?.get(p.name)} size={36} loading="eager" className={p.plays ? '' : 'opacity-50 grayscale'} />
+          <li key={p.name} className="flex items-center gap-2.5 px-3 py-2">
+            <PlayerHeadshot playerId={playerIds?.get(p.name)} size={32} loading="eager" className={p.plays ? '' : 'opacity-50 grayscale'} />
             <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-ink">
               <span className="truncate">{p.name}</span>
               <span className="shrink-0"><InjuryBadge info={badgeFromStatus(p.name, p.status, p.source)} /></span>

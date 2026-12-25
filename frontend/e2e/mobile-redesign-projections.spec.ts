@@ -43,10 +43,42 @@ const PLAYER_LIST = {
   total_count: PLAYERS.length,
 }
 
-async function openProjections(page: Page) {
+/** One team with a full rotation, for the "who plays" list. */
+const ROTATION: [string, number, string | null][] = [
+  ['Jayson Tatum', 36, null], ['Derrick White', 32, null], ['Paul George', 31, 'Questionable'], ['Payton Pritchard', 30, null],
+  ['Neemias Queta', 24, null], ['Baylor Scheierman', 24, 'Probable'], ['Mitchell Robinson', 22, 'Out'], ['Sam Hauser', 20, 'Doubtful'],
+  ['Jordan Walsh', 17, null],
+]
+const BOSTON = ROTATION.map(([player_name, min, injury_status]) => {
+  const out = injury_status === 'Out' || injury_status === 'Doubtful'
+  return {
+    ...base, player_name, pro_team: 'BOS', opponent: 'NYK', is_home: true, injury_status,
+    injury_source: injury_status ? 'report' : null, game_date: '2026-10-21',
+    projection: {
+      default_minutes: out ? 0 : min, base_minutes: min, significant: true, counted_out: out, out_teammates: [],
+      status: 'green', reason: '', stats: line(min * 0.8, min),
+    },
+  }
+})
+
+async function openWhoPlays(page: Page) {
+  await openProjections(page, BOSTON)
+  await page.getByRole('button', { name: /^Who plays for BOS/ }).first().click()
+  const sheet = page.getByRole('dialog', { name: 'Who plays · BOS' })
+  await expect(sheet).toContainText('Jayson Tatum:')
+  await expect(sheet).toContainText('default now 36.0 min')
+  const list = sheet.getByRole('list', { name: 'Teammates' })
+  const names = () => list.getByRole('switch').evaluateAll(els => els.map(el => el.getAttribute('aria-label')!.replace(' plays', '')))
+  return { sheet, list, names }
+}
+
+const BY_MINUTES = ['Derrick White', 'Paul George', 'Payton Pritchard', 'Baylor Scheierman', 'Neemias Queta', 'Mitchell Robinson', 'Sam Hauser', 'Jordan Walsh']
+const BY_STATUS = ['Mitchell Robinson', 'Sam Hauser', 'Paul George', 'Baylor Scheierman', 'Derrick White', 'Payton Pritchard', 'Neemias Queta', 'Jordan Walsh']
+
+async function openProjections(page: Page, matchups: unknown[] = MATCHUPS) {
   let predicted = 0
   await mockApi(page, {
-    '/matchups/today': MATCHUPS,
+    '/matchups/today': matchups,
     '/players/': PLAYER_LIST,
     '/projections/predict': async (route: Route) => {
       predicted += 1
@@ -119,6 +151,17 @@ test('desktop: Projections keeps the table with the flag on', async ({ page }) =
   await calendar.getByRole('button', { name: 'October 23, 2026' }).click()
   await expect(page.getByText('Slate of 2026-10-23')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Slate' })).toContainText('Oct 23')
+})
+
+test('desktop: who plays lists the teammates only, sorted by minutes or injury status', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop only')
+  const { sheet, list, names } = await openWhoPlays(page)
+  expect(await names()).toEqual(BY_MINUTES)
+  expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+  if (process.env.MR_SHOTS) await page.screenshot({ path: `${process.env.MR_SHOTS}/lineup-desktop.png` })
+  await sheet.getByRole('group', { name: 'Sort teammates by' }).getByRole('button', { name: 'Injury status' }).click()
+  await expect.poll(names).toEqual(BY_STATUS)
+  if (process.env.MR_SHOTS) await page.screenshot({ path: `${process.env.MR_SHOTS}/lineup-desktop-status.png` })
 })
 
 test.describe('phone Projections', () => {
@@ -206,6 +249,20 @@ test.describe('phone Projections', () => {
     await expect(sheet).toHaveCount(0)
     await expect(page.getByTestId('projection-card')).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Remove filter Dallas Mavericks' })).toBeVisible()
+  })
+
+  test('who plays: a short sheet, teammates only, sorted by minutes or injury status', async ({ page }) => {
+    const { sheet, list, names } = await openWhoPlays(page)
+    expect(await names()).toEqual(BY_MINUTES)
+    // The list scrolls inside a sheet that leaves the page in view.
+    expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+    expect((await sheet.boundingBox())!.height).toBeLessThan(page.viewportSize()!.height * 0.7)
+    if (process.env.MR_SHOTS) await page.screenshot({ path: `${process.env.MR_SHOTS}/lineup-phone.png` })
+    await list.evaluate(el => el.scrollTo(0, el.scrollHeight))
+    await sheet.getByRole('radiogroup', { name: 'Sort teammates by' }).getByRole('radio', { name: 'Injury status' }).click()
+    await expect.poll(names).toEqual(BY_STATUS)
+    expect(await list.evaluate(el => el.scrollTop)).toBe(0)
+    if (process.env.MR_SHOTS) await page.screenshot({ path: `${process.env.MR_SHOTS}/lineup-phone-status.png` })
   })
 
   test('player name opens the player sheet', async ({ page }) => {

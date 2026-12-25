@@ -30,6 +30,13 @@ export interface TeamLineup {
 /** A change applies to every player of the team, or only to the player whose row it was made from. */
 export type LineupScope = 'team' | 'player'
 
+/** The order of the teammates: most minutes first, or least likely to play first. */
+export type LineupSort = 'minutes' | 'status'
+export const LINEUP_SORTS: { value: LineupSort; label: string }[] = [
+  { value: 'minutes', label: 'Minutes' },
+  { value: 'status', label: 'Injury status' },
+]
+
 /** One what-if the visitor made, as the page lists them: who he took out and who he put back. */
 export interface LineupChange {
   key: string
@@ -64,6 +71,20 @@ const withChoice = (base: string[], choice: Record<string, boolean>) => [
   ...Object.keys(choice).filter((n) => choice[n] === false && !base.includes(n)),
 ]
 
+const STATUS_ORDER = ['Out', 'Suspended', 'Doubtful', 'Questionable', 'Day-To-Day', 'Probable']
+/** Any other status ("Back 12/27") comes after the known ones, and no status last. */
+const statusRank = (status: string | null) => {
+  if (!status) return STATUS_ORDER.length + 1
+  const rank = STATUS_ORDER.indexOf(status)
+  return rank < 0 ? STATUS_ORDER.length : rank
+}
+const byStatus = (a: LineupPlayer, b: LineupPlayer) => statusRank(a.status) - statusRank(b.status)
+/** Each order breaks its ties by the other one. Minutes tie as the list shows them: whole. */
+const COMPARE: Record<LineupSort, (a: LineupPlayer, b: LineupPlayer) => number> = {
+  minutes: (a, b) => Math.round(b.minutes) - Math.round(a.minutes) || byStatus(a, b) || b.minutes - a.minutes,
+  status: (a, b) => byStatus(a, b) || b.minutes - a.minutes,
+}
+
 /**
  * Who plays tonight, per NBA team, on the Projections page. The server takes
  * Out and Doubtful on the injury report as not playing and moves the
@@ -86,6 +107,7 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
   /** What-ifs whose last request failed: the change was undone, so pressing again sends it again. */
   const [failures, setFailures] = useState<Record<string, true>>({})
   const [scope, setScope] = usePersistedState<LineupScope>('projections.lineupScope', 'team')
+  const [sort, setSort] = usePersistedState<LineupSort>('projections.lineupSort', 'minutes')
   const [teamMinutes] = useTeamMinutesMutation()
   const latest = useRef<Record<string, number>>({})
   /** Per what-if: the last one the server answered, to go back to when a request fails. */
@@ -140,11 +162,10 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
         minutes: p.base_minutes ?? p.default_minutes,
       })
     }
-    for (const lineup of byTeam.values()) lineup.players.sort((a, b) => b.minutes - a.minutes)
     return byTeam
   }, [matchups, enabled])
 
-  /** The lineup the dialog opened from `player`'s row shows and changes, in the current scope. */
+  /** The lineup the dialog opened from `player`'s row shows and changes, in the current scope and order. */
   const dialog = useCallback((team: string, player: string): TeamLineup | undefined => {
     const reported = lineups.get(team)
     if (!reported) return undefined
@@ -153,15 +174,16 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
     const asked = mine ?? overrides[team]
     return {
       team,
-      // His own what-if is about his teammates: he is not one of them.
+      // The list is about his teammates: he is not ruled out from his own row.
       players: reported.players
-        .filter((p) => scope === 'team' || p.name !== player)
+        .filter((p) => p.name !== player)
         // While a change is on its way the switch already shows what was asked.
-        .map((p) => (asked ? { ...p, plays: !asked.out.includes(p.name) } : p)),
+        .map((p) => (asked ? { ...p, plays: !asked.out.includes(p.name) } : p))
+        .sort(COMPARE[sort] ?? COMPARE.minutes),
       edited: !!mine && !sameNames(mine.out, (mine.player !== null ? overrides[team]?.out : undefined) ?? reportedOut[team] ?? []),
       pending: !!mine?.pending, failed: key in failures,
     }
-  }, [lineups, overrides, reportedOut, failures, scope])
+  }, [lineups, overrides, reportedOut, failures, scope, sort])
 
   const put = useCallback((key: string, override: Override | undefined) => {
     setOverrides((o) => {
@@ -306,7 +328,7 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
     [changes],
   )
 
-  return { rows, lineups, dialog, edited, scope, setScope, setPlays, reset, resetAll, drop, changes, switchedOn, stalled, retry }
+  return { rows, lineups, dialog, edited, scope, setScope, sort, setSort, setPlays, reset, resetAll, drop, changes, switchedOn, stalled, retry }
 }
 
 export type Lineups = ReturnType<typeof useLineups>

@@ -7,7 +7,7 @@ import { NBA_TEAMS } from '../../components/playerRankings/nbaTeams'
 import { IntegerSwitch, ProjectionHeat, ProjectionStatus, ProjectionZ } from '../../components/projections/ProjectionBits'
 import { useAdjustableProjection, fmtProjStat, projPctParts } from '../../hooks/useAdjustableProjection'
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
-import { changeScope, outTeammates, type Lineups, type LineupScope, type TeamLineup } from '../../hooks/useLineups'
+import { changeScope, LINEUP_SORTS, outTeammates, type Lineups, type LineupScope, type LineupSort, type TeamLineup } from '../../hooks/useLineups'
 import type { Player, PlayerMatchup, ProjectionStats } from '../../types/api'
 import { coherentInts } from '../../utils/coherentRound'
 import type { RankingCategory } from '../../utils/playerRankings'
@@ -141,7 +141,7 @@ export default function MobileProjections(p: MobileProjectionsProps) {
           </div>
           <ul className="flex flex-col">
             {p.lineups.changes.map((c) => (
-              <li key={c.key} className="flex items-center gap-2 border-t border-mr-line py-2">
+              <li key={c.key} className="flex items-center gap-2 border-t border-mr-divider py-2">
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <b className="text-sm/normal text-mr-text">{changeScope(c)}</b>
                   <span className="flex flex-wrap gap-x-3 text-xs/normal font-semibold">
@@ -207,11 +207,12 @@ export default function MobileProjections(p: MobileProjectionsProps) {
         open={lineupSheet.open && !!openLineup}
         onClose={lineupSheet.hide}
         title={`Who plays · ${openLineup?.team ?? ''}`}
+        className="gap-2!"
         action={openLineup?.edited
           ? <PhoneButton size="sm" onClick={() => lineupFor && p.lineups.reset(openLineup.team, lineupFor.player)}>↺ {p.lineups.scope === 'player' ? 'Reset' : 'Injury report'}</PhoneButton>
           : undefined}
       >
-        {openLineup && <LineupList lineup={openLineup} playerIds={p.playerIdMap} player={lineupFor && openedFrom ? { name: lineupFor.player, minutes: openedFrom.default_minutes } : undefined} scope={p.lineups.scope} onScope={p.lineups.setScope} onSetPlays={(name, plays) => lineupFor && p.lineups.setPlays(openLineup.team, lineupFor.player, name, plays)} />}
+        {openLineup && <LineupList lineup={openLineup} playerIds={p.playerIdMap} player={lineupFor && openedFrom ? { name: lineupFor.player, minutes: openedFrom.default_minutes } : undefined} scope={p.lineups.scope} onScope={p.lineups.setScope} sort={p.lineups.sort} onSort={p.lineups.setSort} onSetPlays={(name, plays) => lineupFor && p.lineups.setPlays(openLineup.team, lineupFor.player, name, plays)} />}
       </BottomSheet>
 
       <FiltersSheet
@@ -261,33 +262,45 @@ const LINE: { key: keyof ProjectionStats; label: string }[] = [
 const LABEL = 'text-2xs font-bold tracking-[0.02em] text-mr-muted'
 const NUMBER = 'flex items-baseline gap-1 font-mr-num text-[17px] font-bold text-mr-text tabular-nums'
 
-function LineupList({ lineup, player, playerIds, scope, onScope, onSetPlays }: {
+function LineupList({ lineup, player, playerIds, scope, onScope, sort, onSort, onSetPlays }: {
   lineup: TeamLineup
   playerIds: Map<string, number>
   scope: LineupScope
   onScope: (scope: LineupScope) => void
+  sort: LineupSort
+  onSort: (sort: LineupSort) => void
   player?: { name: string; minutes: number }
   onSetPlays: (name: string, plays: boolean) => void
 }) {
   return (
     <>
-      <p className="mr-meta">
-        Out, Doubtful and Suspended count as not playing. Change who plays to see the minutes move.
-      </p>
+      <p className="mr-meta">Out, Doubtful and Suspended count as not playing.</p>
       {player && (
         <Segmented size="sm" label="Apply injury override to" value={scope} onChange={onScope}
           options={[{ value: 'team', label: `All of ${lineup.team}` }, { value: 'player', label: `Only ${player.name}` }]} />
       )}
-      {player && (
-        <p className="mr-meta flex items-center gap-2 rounded-xl bg-mr-sunken px-2.5 py-2" aria-live="polite">
-          <PlayerHeadshot playerId={playerIds.get(player.name)} size={36} loading="eager" />
-          <span>{player.name}: default now <span className="font-bold tabular-nums text-mr-text">{player.minutes.toFixed(1)} min</span></span>
-        </p>
-      )}
-      <ul className="flex flex-col">
+      <p className="mr-meta flex items-center gap-2 rounded-xl bg-mr-sunken px-2.5 py-1" aria-live="polite">
+        {player && (
+          <>
+            <PlayerHeadshot playerId={playerIds.get(player.name)} size={24} loading="eager" />
+            <span className="flex min-w-0 gap-1">
+              <span className="truncate">{player.name}:</span>
+              <span className="shrink-0">default now <span className="font-bold tabular-nums text-mr-text">{player.minutes.toFixed(1)} min</span></span>
+            </span>
+          </>
+        )}
+        <span className="ml-auto shrink-0">{lineup.pending ? 'Updating…' : lineup.edited ? 'Your what-if' : 'As reported'}</span>
+      </p>
+      <div className="flex items-center gap-2">
+        <span className="mr-meta shrink-0" aria-hidden="true">Sort by</span>
+        <Segmented size="sm" className="flex-1" label="Sort teammates by" value={sort} onChange={onSort} options={LINEUP_SORTS} />
+      </div>
+      {/* About four and a half rows, the half saying there is more. A new order starts from its top, so it is a new list. */}
+      <ul key={sort} aria-label="Teammates" className="flex max-h-[12.5rem] shrink-0 flex-col overflow-y-auto overscroll-contain">
+        {lineup.players.length === 0 && <li className="mr-meta py-2">No other {lineup.team} player gets significant minutes.</li>}
         {lineup.players.map((pl) => (
-          <li key={pl.name} className="flex min-h-12 items-center gap-2 border-t border-mr-line py-2 [&>.mr-pill]:shrink-0">
-            <PlayerHeadshot playerId={playerIds.get(pl.name)} size={32} loading="eager" className={pl.plays ? '' : 'opacity-50 grayscale'} />
+          <li key={pl.name} className="flex min-h-11 shrink-0 items-center gap-2 border-t border-mr-divider py-1 [&>.mr-pill]:shrink-0">
+            <PlayerHeadshot playerId={playerIds.get(pl.name)} size={28} loading="eager" className={pl.plays ? '' : 'opacity-50 grayscale'} />
             <span className="min-w-0 flex-1 truncate text-sm/normal font-semibold text-mr-text">{pl.name}</span>
             {pl.status && <StatusPill status={pl.status} source={pl.source ?? undefined}>{pl.status}</StatusPill>}
             {pl.plays !== pl.reportedPlays && <span className="shrink-0 text-2xs font-bold text-mr-primary">Edited</span>}
@@ -306,7 +319,6 @@ function LineupList({ lineup, player, playerIds, scope, onScope, onSetPlays }: {
         ))}
       </ul>
       {lineup.failed && <p role="alert" className="text-sm/normal text-mr-down">Could not update the minutes. Try again.</p>}
-      <p className="mr-meta" aria-live="polite">{lineup.pending ? 'Updating…' : lineup.edited ? 'Your what-if, not the injury report.' : 'As on the injury report.'}</p>
     </>
   )
 }
