@@ -1,8 +1,15 @@
-import { defineConfig, devices } from '@playwright/test'
+import { existsSync } from 'node:fs'
+import { chromium, defineConfig, devices } from '@playwright/test'
 import { API_BASE_URL } from './support/mockApi'
 
 const PORT = 5174
 const BASE_URL = `http://localhost:${PORT}`
+
+// Agent containers ship one Chromium, at a fixed path, that may be a newer build
+// than the one this Playwright version asks for. Use it when ours is not
+// installed, rather than downloading a browser or writing a throwaway config.
+const SHARED_CHROMIUM = '/opt/pw-browsers/chromium'
+const executablePath = !existsSync(chromium.executablePath()) && existsSync(SHARED_CHROMIUM) ? SHARED_CHROMIUM : undefined
 
 export default defineConfig({
   testDir: '.',
@@ -14,6 +21,7 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: BASE_URL,
+    launchOptions: { executablePath },
     // Recording every test costs about a third of the run's CPU. CI records the
     // retry of a failed one; on your machine, run it again with `--trace on`.
     trace: process.env.CI ? 'on-first-retry' : 'off',
