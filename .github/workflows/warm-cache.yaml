@@ -10,6 +10,7 @@ on:
       - 'frontend/package-lock.json'
       - '.nvmrc'
       - '.github/actions/frontend-deps/**'
+      - '.github/actions/playwright-browser/**'
       - '.github/workflows/warm-cache.yaml'
   # GitHub drops a cache nobody used for a week.
   schedule:
@@ -30,14 +31,15 @@ jobs:
           save: 'true'
 
   playwright:
-    runs-on: ubuntu-latest
+    # Same machine as e2e-frontend in pr-check.yaml.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # Same image as e2e-frontend in pr-check.yaml.
-    container:
-      image: mcr.microsoft.com/playwright:v1.56.1-noble
     steps:
       - uses: actions/checkout@v6
+      # This image can carry a different Node patch, so it saves its own packages.
       - uses: ./.github/actions/frontend-deps
         with:
-          environment: playwright
+          save: 'true'
+      - uses: ./.github/actions/playwright-browser
+        with:
           save: 'true'
