@@ -76,6 +76,10 @@ _FS_TEAM_COLS = [
     "TEAM_ID", "GAME_ID", "SEASON", "GAME_DATE", "TEAM_NAME", "MATCHUP",
     "PTS", "REB", "AST", "STL", "BLK", "FG3M", "FG_PCT", "FGA", "FTA", "TOV",
 ]
+# What the sweep reads back of the stored history
+# (DBService.get_fs_rows_before_for_players): no display-only columns.
+_HISTORY_PLAYER_COLS = [c for c in _FS_PLAYER_COLS if c not in ("SEASON", "MATCHUP")]
+_HISTORY_TEAM_COLS = [c for c in _FS_TEAM_COLS if c not in ("TEAM_NAME", "MATCHUP")]
 
 
 def _is_missing(v) -> bool:
@@ -617,8 +621,8 @@ class ModelNightlyService:
         else:
             vectors, dropped = await asyncio.to_thread(
                 self._recompute_sync, pv, tav, tov,
-                _corrected(history, lines, _FS_PLAYER_COLS, pk, gate=True),
-                _corrected(team_games, teams, _FS_TEAM_COLS, tk),
+                _corrected(history, lines, _HISTORY_PLAYER_COLS, pk, gate=True),
+                _corrected(team_games, teams, _HISTORY_TEAM_COLS, tk),
                 ids, team_ids,
             )
             vec_note = "refreshed"
@@ -686,14 +690,14 @@ class ModelNightlyService:
         for them. Returns (vectors, players to drop): a player the
         corrections left with no game above the minutes gate has no vector in
         a full rebuild, so his stored one goes."""
-        players = _conform(players, _FS_PLAYER_COLS)
+        players = _conform(players, _HISTORY_PLAYER_COLS)
         store = FeatureStore.from_vectors(
             _player_vectors_df(pv) if pv else pl.DataFrame(schema=_EMPTY_PLAYER_VECTORS),
             _team_vectors_df(tav), _team_vectors_df(tov),
         )
         store.players = players.sort(["PLAYER_ID", "GAME_DATE"], maintain_order=True)
-        store.team_allowed = featurize.build_team_allowed(_conform(team_games, _FS_TEAM_COLS))
-        store.team_own = featurize.build_team_own(_conform(team_games, _FS_TEAM_COLS))
+        store.team_allowed = featurize.build_team_allowed(_conform(team_games, _HISTORY_TEAM_COLS))
+        store.team_own = featurize.build_team_own(_conform(team_games, _HISTORY_TEAM_COLS))
         present = set(int(p) for p in store.players["PLAYER_ID"])
         with_rows = [p for p in player_ids if p in present]
         store._recompute(with_rows, team_ids)
@@ -776,7 +780,7 @@ class ModelNightlyService:
         if incremental:
             night_ids = [int(p) for p in night.player_games["PLAYER_ID"].unique(maintain_order=True)]
             log_memory(f"nightly {game_date}: loading history of tonight's players", logger)
-            players, team_games = await db.get_fs_rows_before_for_players(game_date, night_ids)
+            players, team_games = await db.get_fs_rows_before_for_players(game_date, night_ids, with_names=False)
             # Only tonight's players' vectors: predictions read theirs, the fold-in
             # rewrites theirs; nobody else's row is touched.
             pv, tav, tov = await db.load_feature_vectors(player_ids=night_ids)

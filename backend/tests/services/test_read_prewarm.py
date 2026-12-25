@@ -14,11 +14,13 @@ from app.services import read_prewarm
 # Imported before conftest's no_read_prewarm patch replaces them.
 from app.services.read_prewarm import _nightly_steps as REAL_NIGHTLY_STEPS
 from app.services.read_prewarm import _standings_steps as REAL_STANDINGS_STEPS
+from app.services.read_prewarm import _startup_steps as REAL_STARTUP_STEPS
 from app.utils import data_generation
 
 
 @pytest.fixture
 def real_steps(monkeypatch):
+    monkeypatch.setattr(read_prewarm, "_startup_steps", REAL_STARTUP_STEPS)
     monkeypatch.setattr(read_prewarm, "_nightly_steps", REAL_NIGHTLY_STEPS)
     monkeypatch.setattr(read_prewarm, "_standings_steps", REAL_STANDINGS_STEPS)
 
@@ -46,7 +48,9 @@ async def test_a_failing_step_is_logged_and_the_rest_still_run(caplog):
 @pytest.mark.asyncio
 async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
     """Each page's own read, with the page's arguments: so the cache key is the page's."""
+    from app.config import settings
     from app.minigames import leaderboard
+    from app.services.db_service import DBService
     from app.services import (
         nba_matchup_service,
         player_box_store,
@@ -73,7 +77,8 @@ async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
          patch.object(today_service.TodayService, "_recap_night_run", AsyncMock()) as recap_night, \
          patch.object(leaderboard, "refresh_cache", AsyncMock()) as leaderboards, \
          patch.object(today_service.TodayService, "_get_movers", AsyncMock()) as movers, \
-         patch.object(today_service.TodayService, "_stored_rank_changes", AsyncMock()) as rank_changes:
+         patch.object(today_service.TodayService, "_stored_rank_changes", AsyncMock()) as rank_changes, \
+         patch.object(DBService, "get_season_snapshots", AsyncMock()) as snapshots:
         assert await read_prewarm.after_nightly() == []
 
     assert [c.args[0] for c in windowed.await_args_list] == [
@@ -92,6 +97,30 @@ async def test_the_nightly_refill_asks_what_the_pages_ask(real_steps):
     leaderboards.assert_awaited_once_with()
     movers.assert_awaited_once_with()
     assert [c.args for c in rank_changes.await_args_list] == [("averages",), ("totals",)]
+    snapshots.assert_awaited_once_with(settings.league_id, settings.season_id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("refill", [read_prewarm.after_startup, read_prewarm.after_standings])
+async def test_after_the_refill_a_date_range_reads_nothing(real_steps, refill):
+    from app.config import settings
+    from app.services.db_service import DBService, SeasonSnapshots
+    from app.services.today_service import TodayService
+
+    async def load(self, league_id, season_id, generation, known_period):
+        season = SeasonSnapshots([], generation, known_period)
+        DBService._season_snapshots[(league_id, season_id)] = season
+        return season
+
+    with patch.object(TodayService, "_get_movers", AsyncMock()), \
+         patch.object(TodayService, "_stored_rank_changes", AsyncMock()), \
+         patch.object(DBService, "_load_season_snapshots", autospec=True, side_effect=load) as loads:
+        data_generation.bump(data_generation.STANDINGS)
+        assert await refill() == []
+        assert loads.await_count == 1
+        await DBService().get_snapshots_for_date_range(
+            date(2026, 1, 1), date(2026, 1, 10), settings.league_id, settings.season_id)
+        assert loads.await_count == 1
 
 
 @pytest.mark.asyncio
