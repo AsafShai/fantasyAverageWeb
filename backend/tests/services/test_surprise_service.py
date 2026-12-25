@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
+import pytest_asyncio
 
 from app.config import settings
 from app.services import surprise_service
@@ -358,7 +359,7 @@ class _NightDB:
             pl.when(hit).then(pl.lit(float(v))).otherwise(pl.col(c)).alias(c) for c, v in stats.items()])
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def scored_night(monkeypatch, history):
     monkeypatch.setattr(surprise_service, "fantasy_roster_for", _async_return({2: {"team_id": 7, "slot": "BE"}}))
     db = _NightDB(history, _evals({1: 14.0, 2: 15.0}))
@@ -385,12 +386,12 @@ async def test_rescoring_some_players_equals_rescoring_the_night(scored_night):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("minutes", [0, 1])
 @pytest.mark.parametrize("players", [[2], [1, 2]])
-async def test_a_line_that_drops_out_loses_only_its_own_row(scored_night, minutes, players):
+async def test_a_line_that_drops_out_loses_only_its_own_row(scored_night, monkeypatch, minutes, players):
     """0 minutes (not read at all) or below the floor: a row left behind would
     be flagged stale again every morning."""
     svc, db = scored_night
+    monkeypatch.setattr(settings, "surprise_min_minutes", 5.0)
     db.set_night(2, MIN=minutes)
-    assert minutes < settings.surprise_min_minutes
     assert await svc.compute_and_store(NIGHT, require_roster=True, players=players) == "processed"
     assert sorted(db.stored) == [1, 3, 4]
 

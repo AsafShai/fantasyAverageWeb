@@ -653,6 +653,16 @@ class ModelNightlyService:
             pass
         return f"{summary}; vectors: {vec_note}", True
 
+    async def _rescore_surprises(self, d: date, players: Optional[list[int]]) -> str:
+        """One night's rescore; a failure is a status, never the next night's."""
+        from app.services.surprise_service import SurpriseService
+
+        try:
+            return await SurpriseService(db=self._db).compute_and_store(d, require_roster=True, players=players)
+        except Exception as e:
+            logger.error(f"Correction sweep {d}: Boom or Bust rescore failed: {e}", exc_info=True)
+            return f"failed ({type(e).__name__})"
+
     async def _rescore_stale_surprises(self, oldest: date, committed: dict[date, list[int]]) -> list[str]:
         """Rescore Boom or Bust where it no longer agrees with the box scores:
         the players corrected now, and any whose rows still disagree (a
@@ -662,9 +672,8 @@ class ModelNightlyService:
         Only those players are read and rewritten, plus the ones corrected on
         an earlier night of this sweep: that game is in their history. The
         whole night is scored when the check could not be read, or when the
-        night has no rows yet (a few rows would make it look scored)."""
-        from app.services.surprise_service import SurpriseService
-
+        night has no rows yet (a few rows would make it look scored). A
+        corrected night whose targeted rescore fails is retried whole."""
         stale = await self._db.get_nights_with_stale_surprises(oldest, settings.surprise_min_minutes)
         todo: dict[date, Optional[set[int]]] = {d: set(ids) for d, ids in committed.items()}
         if stale is None:
@@ -682,12 +691,11 @@ class ModelNightlyService:
             earlier.update(todo[d] or (), committed.get(d, ()))
             if players == []:
                 continue        # only team rows changed: no player's score reads them
-            try:
-                status = await SurpriseService(db=self._db).compute_and_store(
-                    d, require_roster=True, players=players)
-            except Exception as e:
-                status = f"failed ({type(e).__name__})"
-                logger.error(f"Correction sweep {d}: Boom or Bust rescore failed: {e}", exc_info=True)
+            status = await self._rescore_surprises(d, players)
+            # Without the rosters the whole night would be refused too.
+            if players is not None and d in committed and status not in ("processed", "roster_unavailable"):
+                logger.warning(f"Correction sweep {d}: targeted rescore did not finish ({status}); scoring the night")
+                status = await self._rescore_surprises(d, None)
             notes.append(f"{d} boom or bust: {status}")
         if todo:
             release_memory("correction sweep: surprises rescored", logger)

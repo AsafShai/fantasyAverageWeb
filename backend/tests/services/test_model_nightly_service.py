@@ -1296,7 +1296,7 @@ async def test_sweep_rescores_a_night_whose_boom_or_bust_still_disagrees(sweep, 
     service, calls = sweep
     rows, teams = [_fs_player(1)], [_fs_team(10)]
     earlier = GAME_DATE - timedelta(days=2)
-    service._db = SweepDB(rows, teams, stale=[(earlier, 1)])
+    service._db = SweepDB(rows, teams, stale=[(earlier, 1)], scored=[earlier])
     _allow_fetch(monkeypatch, _espn(rows, teams))
     result = await service.sweep_corrections(GAME_DATE)
     assert service._db.committed == []
@@ -1373,6 +1373,29 @@ async def test_sweep_one_failed_rescore_does_not_stop_the_next_night(sweep, monk
     result = await service.sweep_corrections(GAME_DATE)
     assert f"{nights[0]} boom or bust: failed (RuntimeError)" in result
     assert f"{nights[1]} boom or bust: processed" in result
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure, retried", [
+    ("read_failed", True), ("db_write_failed", True), (RuntimeError("x"), True), ("roster_unavailable", False)])
+async def test_sweep_failed_targeted_rescore_falls_back_to_the_night(sweep, monkeypatch, failure, retried):
+    from app.services.surprise_service import SurpriseService
+    service, _ = sweep
+    service._db = SweepDB([_fs_player(1, reb=6)], [_fs_team(10)])
+    _allow_fetch(monkeypatch, _espn([_fs_player(1, reb=5)], [_fs_team(10)]))
+    seen = []
+
+    async def rescore(self, d, require_roster=False, players=None):
+        seen.append(players)
+        if players is None:
+            return "processed"
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+    monkeypatch.setattr(SurpriseService, "compute_and_store", rescore)
+    result = await service.sweep_corrections(GAME_DATE)
+    assert seen == ([[1], None] if retried else [[1]])
+    assert ("boom or bust: processed" in result) is retried
 
 
 @pytest.mark.asyncio

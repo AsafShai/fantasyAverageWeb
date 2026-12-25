@@ -320,9 +320,6 @@ class SurpriseService:
         if players is not None and night_rows.is_empty():
             # Read fine, and none of them played (a line corrected to 0 minutes).
             return await self._store(game_date, [], players, started)
-        if players is not None and night_info.is_empty():
-            logger.error(f"Surprises {game_date}: the night's names could not be read; the stored rows are kept")
-            return "read_failed"
         if history.is_empty() or night_rows.is_empty():
             # The readers return an empty frame on a DB error too (and log it
             # there): an empty night right after the nightly wrote it is an error.
@@ -335,6 +332,7 @@ class SurpriseService:
             logger.warning(f"Surprises {game_date}: no model estimates for that night; every row is scored on history only")
         evals_df = dicts_frame([dict(e) for e in evals])
         night = await asyncio.to_thread(score_night, history, night_info, evals_df, game_date, self.calibration)
+        names_missing = night_info.is_empty()
         del history, night_info, evals, evals_df, night_rows   # the step runs after the feature-store build; keep its peak low
         gc.collect()
         score_arr = night["SCORE"].to_numpy()
@@ -352,6 +350,10 @@ class SurpriseService:
         if require_roster and not roster:
             logger.error(f"Surprises {game_date}: fantasy rosters unavailable; the stored rows are kept, run it again")
             return "roster_unavailable"
+        if require_roster and names_missing:
+            # A rescore rewrites stored rows: this would blank their names, teams and matchups.
+            logger.error(f"Surprises {game_date}: the night's names could not be read; the stored rows are kept")
+            return "read_failed"
         rows = [_to_tuple(r, game_date, roster) for r in night.iter_rows(named=True)]
         if not rows and players is None:
             # Nothing to store, so the night stays without rows: not a success.
