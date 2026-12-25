@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { InjuryBadgeInfo } from '../../types/injury'
 import InjuryBadge from '../InjuryBadge'
 import PlayerNameLink from '../PlayerNameLink'
@@ -8,7 +9,7 @@ import { InjuryPlayerPhoto } from './injuryVisuals'
 /** Players today's NBA report does not cover (no game, or team's report not in
  *  yet), with ESPN's status: kept apart from the report table so the two
  *  sources are never mixed. */
-export default function EspnStatusSection({ badges, playerIdFor }: {
+function EspnStatusSection({ badges, playerIdFor }: {
   badges: InjuryBadgeInfo[]
   playerIdFor: InjuryPlayerIdLookup
 }) {
@@ -38,3 +39,5 @@ export default function EspnStatusSection({ badges, playerIdFor }: {
     </details>
   )
 }
+
+export default memo(EspnStatusSection)

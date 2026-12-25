@@ -16,12 +16,17 @@ export const STATUS_ORDER: Record<string, number> = {
   'Out': 0, 'Doubtful': 1, 'Questionable': 2, 'Probable': 3, 'Available': 4,
 }
 
+// One formatter each: toLocaleDateString with options builds a new one on every call.
+const GAME_DATE = new Intl.DateTimeFormat([], { month: 'numeric', day: 'numeric' })
+const GAME_TIME = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' })
+
 export function parseGameParts(r: InjuryRecord): { gameTime: string; matchup: string; gameTimeMs: number } {
   const matchup = r.game.match(/\S+@\S+/)?.[0] ?? ''
   if (r.game_time_utc) {
     const d = new Date(r.game_time_utc)
-    const datePart = d.toLocaleDateString([], { month: 'numeric', day: 'numeric' })
-    const timePart = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    const valid = !isNaN(d.getTime())
+    const datePart = valid ? GAME_DATE.format(d) : 'Invalid Date'
+    const timePart = valid ? GAME_TIME.format(d) : 'Invalid Date'
     return { gameTime: `${datePart} ${timePart}`, matchup, gameTimeMs: d.getTime() }
   }
   return { gameTime: '', matchup: r.game || '—', gameTimeMs: 0 }

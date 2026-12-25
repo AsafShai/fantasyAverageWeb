@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { StoredNotification } from '../../types/injury';
 import { fmtTimestamp, formatNotification as formatMessage, notificationIcon as typeIcon } from './injuryFormat';
 import { Card, Heading } from '../../ui'
@@ -6,7 +7,7 @@ interface Props {
   notifications: StoredNotification[];
 }
 
-export default function NotificationsPanel({ notifications }: Props) {
+function NotificationsPanel({ notifications }: Props) {
   return (
     <Card look="outlined" className="flex flex-col h-full shadow-sm overflow-hidden">
       <div className="px-4 py-3 border-b border-line flex items-center justify-between bg-sunken sticky top-0 z-10">
@@ -44,3 +45,5 @@ export default function NotificationsPanel({ notifications }: Props) {
     </Card>
   );
 }
+
+export default memo(NotificationsPanel)
