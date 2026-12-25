@@ -1,10 +1,12 @@
-import { Fragment } from 'react'
+import { Fragment, useMemo } from 'react'
 import { usePlayerRows } from '../../hooks/usePlayerRows'
 import type { PlayersPage } from '../../hooks/usePlayersPage'
 import type { Player, PlayerStatKey } from '../../types/api'
-import { ariaSort, SortButton, Table } from '../../ui'
+import { ariaSort, MemoRow, RowGap, SortButton, Table, useRowWindow } from '../../ui'
+import { bestCat, RANK_LABELS } from '../../utils/bestCat'
 import { injuryBadgeFor } from '../../utils/injuryBadges'
 import { playerTeamLabel, shownStat } from '../../utils/playerList'
+import { waiverClear } from '../../utils/waiverClear'
 import { weekGameCount, weekOpponent } from '../../utils/slateWindow'
 import InjuryBadge from '../InjuryBadge'
 import { MatchupCell, MatchupExpandRow } from '../MatchupDisplay'
@@ -40,6 +42,41 @@ export function PlayersTable({
 }: PlayersPage) {
   const { rows, sort, setSort, expanded, toggleExpanded, weekDays, opponents } = usePlayerRows({ players, schedule, scheduleHorizon, showAverages, teamMap })
   const showSchedule = tableMode === 'schedule'
+  const columnCount = 4 + (showSchedule ? weekDays.length + 1 : STATS.length + 1)
+  // What each column shows, to keep it as wide as with every row drawn.
+  const texts = useMemo(() => {
+    const list: ((p: Player) => string)[] = [
+      p => p.player_name,
+      p => {
+        const injury = injuryBadgeFor(injuryBadges, p.player_name)
+        return injury ? `${p.player_name} ${injury.source === 'espn' ? 'ESPN ' : ''}${injury.status}` : ''
+      },
+      p => p.pro_team,
+      p => p.positions.join(', '),
+      p => playerTeamLabel(p, teamMap),
+      p => {
+        const clear = p.status === 'WAIVERS' ? waiverClear(p.waiver_clears_at) : null
+        return clear ? `${playerTeamLabel(p, teamMap)} Clears ${clear.when}` : ''
+      },
+    ]
+    if (showSchedule) {
+      list.push(...weekDays.map(day => (p: Player) => `vs ${weekOpponent(opponents, p.pro_team, day.date) ?? ''}`))
+    } else {
+      list.push(...STATS.map(([key]) => (p: Player) => (p.has_data === false ? '' : String(formatStat(p, key, showAverages)))))
+      list.push(p => {
+        const matchup = matchupMap.get(p.player_name)
+        if (!matchup) return ''
+        const [cat, rank] = bestCat(matchup.def_ranks, p.stats)
+        return `vs ${matchup.opponent} ${RANK_LABELS[cat]} #${rank}`
+      })
+    }
+    return list
+  }, [injuryBadges, teamMap, showSchedule, weekDays, opponents, showAverages, matchupMap])
+  const view = useRowWindow(rows, {
+    rowKey: p => String(p.player_id ?? p.player_name),
+    texts,
+    isOpen: p => !showSchedule && expanded.has(p.player_name) && matchupMap.has(p.player_name),
+  })
   const sortBy = (key: string) => setSort({ key, dir: sort?.key === key && sort.dir === 'desc' ? 'asc' : 'desc' })
   // The whole cell sorts for the mouse; the button in it is for the keyboard.
   const heading = (key: string, label: string, className?: string) => {
@@ -51,8 +88,59 @@ export function PlayersTable({
     )
   }
 
+  // Everything a row shows besides its player.
+  const shown = [showSchedule, showAverages, teamMap, matchupMap, injuryBadges, opponents, weekDays, selectedSlateDate, expanded]
+  const row = (player: Player, extra?: object) => {
+    const matchup = matchupMap.get(player.player_name)
+    const isExpanded = expanded.has(player.player_name)
+    const noData = player.has_data === false
+    return (
+      <tr {...extra}>
+        <th scope="row" className="ui-row-name"><PlayerNameLink name={player.player_name} playerId={player.player_id} /> <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} /></th>
+        <td>{player.pro_team}</td>
+        <td>{player.positions.join(', ')}</td>
+        <td>
+          {playerTeamLabel(player, teamMap)}
+          {player.status === 'WAIVERS' && <> <WaiverClearTag clearsAt={player.waiver_clears_at} /></>}
+        </td>
+        {showSchedule ? (
+          <>
+            {weekDays.map(day => (
+              <td key={day.date} className={`text-center${day.date === selectedSlateDate ? ' week-day-selected' : ''}`}>
+                <WeekOpponent opponent={weekOpponent(opponents, player.pro_team, day.date)} />
+              </td>
+            ))}
+            <td className="text-center font-semibold">{weekGameCount(opponents, player.pro_team, weekDays)}</td>
+          </>
+        ) : noData ? (
+          <td
+            colSpan={STATS.length}
+            className="text-center italic text-faint"
+            title="Not available for a custom range — try Last 7/15/30/Season"
+          >
+            No data for this range
+          </td>
+        ) : (
+          <>
+            {STATS.map(([key]) => <td key={key}>{formatStat(player, key, showAverages)}</td>)}
+          </>
+        )}
+        {!showSchedule && (
+          <td>
+            <MatchupCell
+              matchup={matchup}
+              isExpanded={isExpanded}
+              onToggle={() => toggleExpanded(player.player_name)}
+              playerStats={player.stats}
+            />
+          </td>
+        )}
+      </tr>
+    )
+  }
+
   return (
-    <Table aria-label="Players" size="own" head="own" box={false} className="player-table">
+    <Table aria-label="Players" size="own" head="own" box={false} className="player-table" {...view.tableProps}>
       <thead>
         <tr>
           {heading('player_name', 'Name')}
@@ -76,60 +164,25 @@ export function PlayersTable({
           {!showSchedule && <th scope="col">Matchup</th>}
         </tr>
       </thead>
-      <tbody>
-        {rows.map((player) => {
+      <tbody {...view.bodyProps}>
+        {view.parts.map((part) => {
+          if (!('index' in part)) return <RowGap key={part.id} height={part.space} row={part.row} colSpan={columnCount} />
+          const player = rows[part.index]
           const matchup = matchupMap.get(player.player_name)
-          const isExpanded = expanded.has(player.player_name)
-          const noData = player.has_data === false
           return (
             <Fragment key={player.player_id ?? player.player_name}>
-              <tr>
-                <th scope="row" className="ui-row-name"><PlayerNameLink name={player.player_name} playerId={player.player_id} /> <InjuryBadge info={injuryBadgeFor(injuryBadges, player.player_name)} /></th>
-                <td>{player.pro_team}</td>
-                <td>{player.positions.join(', ')}</td>
-                <td>
-                  {playerTeamLabel(player, teamMap)}
-                  {player.status === 'WAIVERS' && <> <WaiverClearTag clearsAt={player.waiver_clears_at} /></>}
-                </td>
-                {showSchedule ? (
-                  <>
-                    {weekDays.map(day => (
-                      <td key={day.date} className={`text-center${day.date === selectedSlateDate ? ' week-day-selected' : ''}`}>
-                        <WeekOpponent opponent={weekOpponent(opponents, player.pro_team, day.date)} />
-                      </td>
-                    ))}
-                    <td className="text-center font-semibold">{weekGameCount(opponents, player.pro_team, weekDays)}</td>
-                  </>
-                ) : noData ? (
-                  <td
-                    colSpan={STATS.length}
-                    className="text-center italic text-faint"
-                    title="Not available for a custom range — try Last 7/15/30/Season"
-                  >
-                    No data for this range
-                  </td>
-                ) : (
-                  <>
-                    {STATS.map(([key]) => <td key={key}>{formatStat(player, key, showAverages)}</td>)}
-                  </>
-                )}
-                {!showSchedule && (
-                  <td>
-                    <MatchupCell
-                      matchup={matchup}
-                      isExpanded={isExpanded}
-                      onToggle={() => toggleExpanded(player.player_name)}
-                      playerStats={player.stats}
-                    />
-                  </td>
-                )}
-              </tr>
-              {!showSchedule && isExpanded && matchup && (
+              <MemoRow draw={() => row(player, view.rowProps(part.index))} deps={[player, part.index, view.rowProps(part.index)?.['aria-rowindex'], ...shown]} />
+              {!showSchedule && expanded.has(player.player_name) && matchup && (
                 <MatchupExpandRow matchup={matchup} colSpan={4 + STATS.length + 1} integerMode={integerMode} />
               )}
             </Fragment>
           )
         })}
+        {view.samples.map(i => (
+          <Fragment key={`sample-${rows[i].player_id ?? rows[i].player_name}`}>
+            <MemoRow draw={() => row(rows[i], { 'aria-hidden': true, 'data-gap': 'true', style: { visibility: 'collapse' } })} deps={[rows[i], ...shown]} />
+          </Fragment>
+        ))}
       </tbody>
     </Table>
   )

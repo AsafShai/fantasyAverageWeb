@@ -1,7 +1,10 @@
 import { Fragment, useRef, type ReactNode, type CSSProperties, type TableHTMLAttributes } from 'react'
 import { cx } from './cx'
+import { MemoRow } from './MemoRow'
+import { RowGap } from './RowGap'
 import type { TableBoxProps } from './Table'
 import { spokenSign } from './spokenSign'
+import { useRowWindow } from './useRowWindow'
 import { useScrollStop } from './useScrollStop'
 import { useSortSpoken } from './useSortSpoken'
 
@@ -53,6 +56,12 @@ interface DataTableProps<R> {
   renderAfterRow?: (row: R, index: number) => ReactNode
   /** Extra class on a body row, e.g. a tapped (spotlighted) team. */
   rowClassName?: (row: R) => string | undefined
+  /**
+   * For a long table with `maxHeight`: draws only the rows near the screen. See `useRowWindow`.
+   */
+  windowTexts?: readonly ((row: R) => string)[]
+  /** With `windowTexts`: the row has something under it from `renderAfterRow`. */
+  isOpen?: (row: R) => boolean
 }
 
 interface PhoneTableProps extends TableHTMLAttributes<HTMLTableElement> {
@@ -110,7 +119,10 @@ export function DataTable<R>({
   className = '',
   renderAfterRow,
   rowClassName,
+  windowTexts,
+  isOpen,
 }: DataTableProps<R>) {
+  const view = useRowWindow(rows, { rowKey, texts: maxHeight ? windowTexts : undefined, isOpen })
   const boxStyle: CSSProperties | undefined = maxHeight ? { maxHeight, overflowY: 'auto' } : undefined
   const alignCls = (c: Column<R>) => (c.align === 'left' ? 'mr-l' : c.align === 'center' ? 'mr-c' : '')
 
@@ -121,8 +133,27 @@ export function DataTable<R>({
     else onSortChange({ key: c.key, dir: first })
   }
 
+  const row = (r: R, i: number, extra?: object) => {
+    const cls = `${isHighlighted?.(r) ? 'mr-me' : ''} ${onRowClick ? 'mr-click' : ''} ${rowClassName?.(r) ?? ''}`.trim()
+    return (
+      <tr className={cls || undefined} onClick={onRowClick ? () => onRowClick(r) : undefined} {...extra}>
+        {columns.map((c) => {
+          const ccls = `${c.pinned ? 'mr-pin' : ''} ${alignCls(c)} ${c.className ?? ''}`.trim()
+          const style = c.cellStyle?.(r)
+          return c.pinned ? (
+            <th key={c.key} scope="row" className={ccls} style={style}>
+              {c.cell(r, i)}
+            </th>
+          ) : (
+            <td key={c.key} className={ccls || undefined} style={style}>{c.cell(r, i)}</td>
+          )
+        })}
+      </tr>
+    )
+  }
+
   return (
-    <PhoneTable caption={caption} boxClassName={className} box={{ style: boxStyle, tabIndex: 0, role: 'region', 'aria-label': caption }}>
+    <PhoneTable caption={caption} boxClassName={className} box={{ style: boxStyle, tabIndex: 0, role: 'region', 'aria-label': caption }} {...view.tableProps}>
       <thead>
         <tr>
           {columns.map((c) => {
@@ -143,34 +174,29 @@ export function DataTable<R>({
           })}
         </tr>
       </thead>
-      <tbody>
+      <tbody {...view.bodyProps}>
         {rows.length === 0 ? (
           <tr>
             <td className="mr-empty" colSpan={columns.length}>{empty}</td>
           </tr>
         ) : (
-          rows.map((r, i) => {
-            const cls = `${isHighlighted?.(r) ? 'mr-me' : ''} ${onRowClick ? 'mr-click' : ''} ${rowClassName?.(r) ?? ''}`.trim()
+          view.parts.map((part) => {
+            if (!('index' in part)) return <RowGap key={part.id} height={part.space} row={part.row} colSpan={columns.length} />
+            const i = part.index
+            const r = rows[i]
             return (
               <Fragment key={rowKey(r, i)}>
-                <tr className={cls || undefined} onClick={onRowClick ? () => onRowClick(r) : undefined}>
-                  {columns.map((c) => {
-                    const ccls = `${c.pinned ? 'mr-pin' : ''} ${alignCls(c)} ${c.className ?? ''}`.trim()
-                    const style = c.cellStyle?.(r)
-                    return c.pinned ? (
-                      <th key={c.key} scope="row" className={ccls} style={style}>
-                        {c.cell(r, i)}
-                      </th>
-                    ) : (
-                      <td key={c.key} className={ccls || undefined} style={style}>{c.cell(r, i)}</td>
-                    )
-                  })}
-                </tr>
+                <MemoRow draw={() => row(r, i, view.rowProps(i))} deps={[r, i, columns, view.rowProps(i)?.['aria-rowindex'], isHighlighted, onRowClick, rowClassName]} />
                 {renderAfterRow?.(r, i)}
               </Fragment>
             )
           })
         )}
+        {view.samples.map((i) => (
+          <Fragment key={`sample-${rowKey(rows[i], i)}`}>
+            <MemoRow draw={() => row(rows[i], i, { 'aria-hidden': true, 'data-gap': 'true', style: { visibility: 'collapse' } })} deps={[rows[i], i, columns]} />
+          </Fragment>
+        ))}
       </tbody>
     </PhoneTable>
   )
