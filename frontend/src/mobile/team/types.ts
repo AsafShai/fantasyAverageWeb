@@ -7,7 +7,8 @@ import type {
   TeamDetail,
   TimePeriod,
 } from '../../types/api'
-import type { PlayerTableMode, ScheduleHorizon } from '../../components/PlayerWeekColumns'
+import type { PlayerTableMode } from '../../components/PlayerWeekColumns'
+import type { ScheduleHorizon } from '../../components/scheduleHorizons'
 import type { WeekScheduleDay } from '../../utils/slateWindow'
 import type { TeamRosterStatMeta } from '../../utils/teamRosterStatMeta'
 import type { PaceContext } from '../../utils/slotProjection'
