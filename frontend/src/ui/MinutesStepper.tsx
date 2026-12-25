@@ -29,9 +29,10 @@ export function MinutesStepper({
   const clamp = (n: number) => Math.min(max, Math.max(min, n))
   const who = playerName ? ` for ${playerName}` : ''
   const shown = Number.isInteger(value) ? value : Math.round(value)
+  const edited = shown !== Math.round(defaultValue)
   return (
     <span className="mr-stepper-row">
-      <span className="mr-step" role="group" aria-label={`Minutes${who}`}>
+      <span className={`mr-step${edited ? ' mr-edited' : ''}`} role="group" aria-label={`Minutes${who}`} data-adjusted={edited || undefined}>
         <button type="button" aria-label={`Fewer minutes${who}`} disabled={disabled || value <= min} onClick={() => onChange(clamp(value - step))}>
           −
         </button>
