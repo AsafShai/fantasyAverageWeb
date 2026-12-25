@@ -250,35 +250,40 @@ class FantasyEstimator:
         # Count how many runs each team finished in each rank (1..n_teams) by total points
         rank_count = np.zeros((n_teams, n_teams), dtype=np.int64)
         rng = np.random.default_rng()
-        for _ in range(n_runs):
-            # (n_teams, 10) sampled totals per team
-            samples_10 = np.zeros((n_teams, 10))
-            for i, (_, __, mean_10, cov_10, ___) in enumerate(mc_data):
-                cov = np.array(cov_10, dtype=float)
-                cov = cov + 1e-6 * np.eye(cov.shape[0])
-                try:
-                    samples_10[i] = rng.multivariate_normal(mean_10, cov)
-                except np.linalg.LinAlgError:
-                    samples_10[i] = mean_10
-            fgm, fga = samples_10[:, 0], np.clip(samples_10[:, 1], 1e-10, None)
-            ftm, fta = samples_10[:, 2], np.clip(samples_10[:, 3], 1e-10, None)
-            stats_8 = np.column_stack([
-                fgm / fga, ftm / fta,
-                samples_10[:, 4], samples_10[:, 5], samples_10[:, 6],
-                samples_10[:, 7], samples_10[:, 8], samples_10[:, 9],
-            ])
-            # Points per stat this run
-            run_pts = np.zeros((n_teams, 8))
-            for j in range(8):
-                ranks = pdcompat.rank(stats_8[:, j], ascending=False, method="average")
-                run_pts[:, j] = n_teams + 1 - ranks
-            pts_accum += run_pts
-            # Total points this run → final rank (1 = 1st place)
-            total_pts = run_pts.sum(axis=1)
-            finish_rank = pdcompat.rank(total_pts, ascending=False, method="first").astype(int)
-            for i in range(n_teams):
-                r = int(finish_rank[i])  # 1..n_teams
-                rank_count[i, r - 1] += 1
+        # Each team's sample is mean + z @ factor.T, the transform rng.multivariate_normal
+        # applies (SVD), worked out once per team rather than once per run. A team
+        # whose decomposition fails keeps a zero factor: every run gives it its mean.
+        means = np.array([mean_10 for _, __, mean_10, ___, ____ in mc_data], dtype=float)
+        factors = np.zeros((n_teams, 10, 10))
+        for i, (_, __, ___, cov_10, ____) in enumerate(mc_data):
+            try:
+                u, s, _vh = np.linalg.svd(np.array(cov_10, dtype=float) + 1e-6 * np.eye(10))
+            except np.linalg.LinAlgError:
+                continue
+            factors[i] = u * np.sqrt(s)
+        # The runs are done in batches so memory doesn't grow with their number
+        # (comparing every pair of teams takes runs * teams^2 * 8 bytes twice).
+        batch = max(1, 200_000 // n_teams**2)
+        for start in range(0, n_runs, batch):
+            # Drawn run by run, team by team, so the batch size doesn't change the numbers.
+            z = rng.standard_normal((min(batch, n_runs - start), n_teams, 10))
+            # One row vector per matmul: a single big product rounds differently.
+            samples_10 = means + (z[:, :, None, :] @ factors.transpose(0, 2, 1))[:, :, 0, :]
+            fgm, fga = samples_10[..., 0], np.clip(samples_10[..., 1], 1e-10, None)
+            ftm, fta = samples_10[..., 2], np.clip(samples_10[..., 3], 1e-10, None)
+            stats_8 = np.concatenate(
+                [np.stack([fgm / fga, ftm / fta], axis=-1), samples_10[..., 4:]], axis=-1
+            )  # (runs, n_teams, 8)
+            if np.isnan(stats_8).any():
+                raise ValueError("Monte Carlo sample is NaN: a team's projected totals are missing")
+            # Points per stat: n_teams for the best, ties share the average
+            above = (stats_8[:, None, :, :] > stats_8[:, :, None, :]).sum(axis=2)
+            equal = (stats_8[:, None, :, :] == stats_8[:, :, None, :]).sum(axis=2)
+            run_pts = n_teams + 1 - (above + (equal + 1) / 2)
+            pts_accum += run_pts.sum(axis=0)
+            # Total points → final rank (1 = 1st place), ties go to the earlier team
+            finish_order = np.argsort(-run_pts.sum(axis=2), axis=1, kind="stable")
+            np.add.at(rank_count, (finish_order, np.arange(n_teams)), 1)
         pts_accum /= n_runs
         # Build DataFrame
         rows = []
