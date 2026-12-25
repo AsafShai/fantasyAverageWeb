@@ -96,8 +96,8 @@ jobs:
       - run: ${{ matrix.command }}
         working-directory: frontend
 
-  # Split across eight machines, so the slowest job in the run shrinks with each
-  # shard. The repo is public, so more machines cost nothing.
+  # Split across four machines. More would be faster for one PR, but the free plan
+  # runs about 20 jobs at once, so PRs pushed together would queue.
   e2e-frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -107,14 +107,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/frontend-deps
       # A cached browser is ready in seconds; the Playwright container took ~25s.
       - uses: ./.github/actions/playwright-browser
       - name: Run live UI tests (API mocked)
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
         working-directory: frontend
       - name: Upload Playwright report
         if: failure()
