@@ -160,7 +160,7 @@ export default function Projections() {
   const { data: upcomingDates = [] } = useGetUpcomingDatesQuery();
   const { data: pastDates = [] } = useGetMatchupDatesQuery(undefined, { skip: !FF_PAST_SLATES });
   const { data: currentSlateDate } = useGetCurrentSlateDateQuery();
-  const { data: matchups = [], isLoading, error, refetch } = useGetMatchupsTodayQuery(
+  const { data: matchups = [], isLoading: matchupsLoading, error, refetch } = useGetMatchupsTodayQuery(
     slateDate ? slateDate.replaceAll('-', '') : undefined
   );
   const isLiveSlate = slateDate === '' && !!currentSlateDate;
@@ -185,7 +185,7 @@ export default function Projections() {
       return next
     })
   }, [])
-  const [sort, setSort] = useState<{ key: ProjectionSortKey; dir: ProjectionSortDir }>({ key: 'pts', dir: 'desc' });
+  const [sort, setSort] = useState<{ key: ProjectionSortKey; dir: ProjectionSortDir }>({ key: 'z', dir: 'desc' });
   const { myTeamId, isMyTeam } = useMyTeam();
   useFollowMyTeamValue(
     fantasyTeamId === '' ? null : fantasyTeamId,
@@ -193,7 +193,9 @@ export default function Projections() {
     setFantasyTeamId,
   );
 
-  const { data: allPlayers } = useGetAllPlayersQuery({ page: 1, limit: 1200 });
+  const { data: allPlayers, isLoading: playersLoading } = useGetAllPlayersQuery({ page: 1, limit: 1200 });
+  // The order is by Z against these players: without them the list would open in one order and jump to another.
+  const isLoading = matchupsLoading || playersLoading;
   const { data: fantasyTeams } = useGetTeamsListQuery();
 
   const playerTeamMap = useMemo(() => {
