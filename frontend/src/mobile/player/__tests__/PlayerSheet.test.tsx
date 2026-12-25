@@ -115,6 +115,8 @@ describe('playerParam', () => {
 
 describe('player sheet', () => {
   it('shows the next game, which closes the sheet and opens that box score', async () => {
+    // On the game's own day the link says Tonight instead of the date.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T18:00:00Z') })
     const user = userEvent.setup()
     renderAt('/teams?player=7')
     await user.click(await screen.findByRole('link', { name: 'Next game: Fri, Dec 25 vs BOS. Open box score' }))
