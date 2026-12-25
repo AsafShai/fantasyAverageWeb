@@ -10,7 +10,7 @@ updates:
       frontend: { patterns: ['*'] }
     ignore:
       - { dependency-name: '*', update-types: ['version-update:semver-major'] }
-      # Has to match the Playwright image in pr-check.yaml and warm-cache.yaml.
+      # A new Playwright brings a new browser build, so it is bumped by hand.
       - { dependency-name: '@playwright/test' }
 
   - package-ecosystem: uv

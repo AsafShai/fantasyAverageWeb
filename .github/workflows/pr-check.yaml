@@ -35,6 +35,7 @@ jobs:
               - 'frontend/**'
               - '.nvmrc'
               - '.github/actions/frontend-deps/**'
+              - '.github/actions/playwright-browser/**'
               - '.github/workflows/pr-check.yaml'
 
   test-backend:
@@ -88,8 +89,8 @@ jobs:
         run: npm test
         working-directory: frontend
 
-  # Split across three machines: the suite is ~420 short tests (~1.2 s each),
-  # so the slowest job in the run shrinks with each shard.
+  # Split across eight machines, so the slowest job in the run shrinks with each
+  # shard. The repo is public, so more machines cost nothing.
   e2e-frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -98,18 +99,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-    # Image ships Chromium + system deps, so no apt-get at run time.
-    # Keep the tag in sync with @playwright/test in frontend/package.json.
-    container:
-      image: mcr.microsoft.com/playwright:v1.56.1-noble
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v6
       - uses: ./.github/actions/frontend-deps
-        with:
-          environment: playwright
+      # A cached browser is ready in seconds; the Playwright container took ~25s.
+      - uses: ./.github/actions/playwright-browser
       - name: Run live UI tests (API mocked)
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/8
         working-directory: frontend
       - name: Upload Playwright report
         if: failure()
