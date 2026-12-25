@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { WeightSliders } from '../components/playerRankings/WeightSliders'
 import { RankingsTable } from '../components/playerRankings/RankingsTable'
 import {
@@ -33,6 +34,8 @@ export default function PlayerRankings() {
     handleReset, isPunted, showGain, extraCount, sortedPlayers, searchSummary, handleSort, fmt, columnGroups,
     rawDisplay,
   } = usePlayerRankingsPage()
+
+  const fantasyAbbrev = useCallback((teamId: number) => fantasyTeamAbbrev(teamId, abbrevById), [abbrevById])
 
   useAnnounce(isLoading ? null : `${sortedPlayers.length} players`, 900)
 
@@ -104,7 +107,7 @@ export default function PlayerRankings() {
         playersLoaded={players.length}
         onReset={handleReset}
         isPunted={isPunted}
-        fantasyAbbrev={teamId => fantasyTeamAbbrev(teamId, abbrevById)}
+        fantasyAbbrev={fantasyAbbrev}
         minutesText={ranked => ranked.player.stats.gp > 0 ? fmt(minutesValue(ranked, displayMode), displayMode === 'totals' ? 0 : 1) : '—'}
         rawText={rawDisplay}
         columnGroups={columnGroups}
@@ -269,7 +272,7 @@ export default function PlayerRankings() {
               displayMode={displayMode}
               isPunted={isPunted}
               columnShown={columnShown}
-              fantasyAbbrev={teamId => fantasyTeamAbbrev(teamId, abbrevById)}
+              fantasyAbbrev={fantasyAbbrev}
               isMyTeam={isMyTeam}
               onToggleLock={onToggleLock}
             />

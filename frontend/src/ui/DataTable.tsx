@@ -57,7 +57,7 @@ interface DataTableProps<R> {
   /** Extra class on a body row, e.g. a tapped (spotlighted) team. */
   rowClassName?: (row: R) => string | undefined
   /**
-   * For a long table with `maxHeight`: draws only the rows near the screen. See `useRowWindow`.
+   * For a long table that scrolls in its own box (`maxHeight`, or a `className` that caps it): draws only the rows near the screen. See `useRowWindow`.
    */
   windowTexts?: readonly ((row: R) => string)[]
   /** With `windowTexts`: the row has something under it from `renderAfterRow`. */
@@ -122,7 +122,7 @@ export function DataTable<R>({
   windowTexts,
   isOpen,
 }: DataTableProps<R>) {
-  const view = useRowWindow(rows, { rowKey, texts: maxHeight ? windowTexts : undefined, isOpen })
+  const view = useRowWindow(rows, { rowKey, texts: windowTexts, isOpen })
   const boxStyle: CSSProperties | undefined = maxHeight ? { maxHeight, overflowY: 'auto' } : undefined
   const alignCls = (c: Column<R>) => (c.align === 'left' ? 'mr-l' : c.align === 'center' ? 'mr-c' : '')
 
