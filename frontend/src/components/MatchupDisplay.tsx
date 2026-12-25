@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import type { DefRanks, DefValues, PlayerMatchup, PlayerStats, ProjectionStats } from '../types/api';
 import { usePredictProjectionMutation } from '../store/api/fantasyApi';
 import { usePersistedState } from '../hooks/usePersistedState';
+import { minutesNote } from '../hooks/useNextGameProjection';
 import { coherentInts } from '../utils/coherentRound';
 import { bestCat, RANK_LABELS } from '../utils/bestCat';
 import { MinutesStepper } from '../ui/MinutesStepper';
@@ -139,6 +140,8 @@ export function MatchupExpandPanel({
   }
   useEffect(() => () => clearTimeout(timer.current), [slateKey]);
   const projActive = !!proj && proj.status !== 'red' && !!stats;
+  // Why the default is 0, or moved: he, or a significant teammate, is taken as out.
+  const note = projActive ? minutesNote(proj) : null;
 
   const onSlider = (v: number) => {
     setMinutes(v);
@@ -260,6 +263,7 @@ export function MatchupExpandPanel({
         </>
       )}
 
+      {note && <p className="mq-proj-insufficient mt-2 text-center">{note}</p>}
       <div className="mq-proj-footer">
         {!projActive && (
           <span className="mq-proj-insufficient">{proj ? `no projection — ${proj.reason || 'insufficient data'}` : 'no projection available'}</span>

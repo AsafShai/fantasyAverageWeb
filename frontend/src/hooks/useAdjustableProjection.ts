@@ -17,6 +17,9 @@ export function useAdjustableProjection(matchup: PlayerMatchup, resetKey: number
   const [minutes, setMinutesState] = useState(proj?.default_minutes ?? 0)
   const [stats, setStats] = useState<ProjectionStats | null>(proj?.stats ?? null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // Minutes the user set by hand stay when only the default moves under them
+  // (a teammate switched to out in the lineup): his own number wins.
+  const [manual, setManual] = useState(false)
 
   // Re-sync when the underlying slate changes (opponent switches) or the
   // store recomputes a new default (nightly fold-in) — React reuses row
@@ -24,17 +27,26 @@ export function useAdjustableProjection(matchup: PlayerMatchup, resetKey: number
   // and show the previous slate's numbers. Keyed on stable primitives, not
   // the `proj` object identity, so a same-slate refetch (e.g. RTK Query
   // background revalidation) can't silently wipe an adjusted slider.
-  const slateKey = `${matchup.opponent}|${proj?.default_minutes}|${resetKey}`
+  // The date and the side too: two straight games against one opponent are two games.
+  const gameKey = `${matchup.game_date}|${matchup.opponent}|${matchup.is_home}|${resetKey}`
+  const slateKey = `${gameKey}|${proj?.default_minutes}`
+  const [syncedGameKey, setSyncedGameKey] = useState(gameKey)
   const [syncedSlateKey, setSyncedSlateKey] = useState(slateKey)
   if (slateKey !== syncedSlateKey) {
     setSyncedSlateKey(slateKey)
-    setMinutesState(proj?.default_minutes ?? 0)
-    setStats(proj?.stats ?? null)
+    setSyncedGameKey(gameKey)
+    if (!manual || gameKey !== syncedGameKey) {
+      setManual(false)
+      setMinutesState(proj?.default_minutes ?? 0)
+      setStats(proj?.stats ?? null)
+    }
   }
-  // A slider re-predict still pending from the previous slate must not land on this one.
-  useEffect(() => () => clearTimeout(timer.current), [slateKey])
+  // A slider re-predict still pending from the previous game must not land on this one.
+  // (A default that moves under hand-set minutes keeps the pending re-predict: it is still his number.)
+  useEffect(() => () => clearTimeout(timer.current), [gameKey])
 
   const setMinutes = (v: number) => {
+    setManual(Math.round(v) !== Math.round(proj?.default_minutes ?? 0))
     setMinutesState(v)
     clearTimeout(timer.current)
     timer.current = setTimeout(async () => {
@@ -52,6 +64,7 @@ export function useAdjustableProjection(matchup: PlayerMatchup, resetKey: number
   // trip; also cancels any pending re-predict so it can't overwrite them).
   const resetToDefault = () => {
     clearTimeout(timer.current)
+    setManual(false)
     setMinutesState(proj?.default_minutes ?? 0)
     setStats(proj?.stats ?? null)
   }

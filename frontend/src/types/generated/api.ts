@@ -802,6 +802,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/matchups/team-minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Team Minutes
+         * @description What-if for one team of the upcoming slate, or of a coming game day: its players' default minutes
+         *     and projections when exactly ``out`` do not play. The visitor's own view of
+         *     who plays; nothing is stored.
+         */
+        post: operations["team_minutes_api_matchups_team_minutes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projections/player/{player_id}": {
         parameters: {
             query?: never;
@@ -1875,6 +1897,7 @@ export interface components {
             game_time_utc: string | null;
             report_time: string | null;
             reason: ("no_game" | "not_submitted" | "no_report") | null;
+            return_date: string | null;
         };
         InjuryBadgesResponse: {
             date: string;
@@ -2368,6 +2391,7 @@ export interface components {
             on_depth_chart: boolean;
             injury_status: string | null;
             injury_source: ("report" | "espn") | null;
+            injury_return: string | null;
         };
         PlayerNextGameProjection: {
             player_name: string;
@@ -2379,6 +2403,11 @@ export interface components {
             /** @default true */
             scheduled: boolean;
             default_minutes: number;
+            base_minutes: number | null;
+            /** @default false */
+            counted_out: boolean;
+            /** @default [] */
+            out_teammates: string[];
             /** @enum {string} */
             status: "green" | "amber" | "red";
             /** @default  */
@@ -2516,6 +2545,13 @@ export interface components {
         };
         Projection: {
             default_minutes: number;
+            base_minutes: number | null;
+            /** @default false */
+            significant: boolean;
+            /** @default false */
+            counted_out: boolean;
+            /** @default [] */
+            out_teammates: string[];
             /** @enum {string} */
             status: "green" | "amber" | "red";
             /** @default  */
@@ -3108,6 +3144,16 @@ export interface components {
             team_score: number;
             opponent_score: number;
             won: boolean;
+        };
+        TeamMinutesPlayer: {
+            player_name: string;
+            projection: components["schemas"]["Projection"];
+        };
+        TeamMinutesRequest: {
+            team: string;
+            /** @default [] */
+            out: string[];
+            game_date?: string | null;
         };
         TeamPrediction: {
             team_id: number;
@@ -4591,6 +4637,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlayerMatchupResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    team_minutes_api_matchups_team_minutes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamMinutesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMinutesPlayer"][];
                 };
             };
             /** @description Validation Error */

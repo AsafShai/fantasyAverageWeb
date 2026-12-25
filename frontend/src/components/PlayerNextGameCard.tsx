@@ -2,7 +2,7 @@ import { usePersistedState } from '../hooks/usePersistedState'
 import { useSectionOpen } from '../hooks/useSectionOpen'
 import { FoldTitle } from './FoldTitle'
 import { nextGameTitle, projectionLine } from '../utils/nextGameFormat'
-import { useNextGameProjection } from '../hooks/useNextGameProjection'
+import { minutesNote, useNextGameProjection } from '../hooks/useNextGameProjection'
 import { Card, Heading, Button, Checkbox, Table } from '../ui'
 import { StatusDot } from './StatusDot'
 
@@ -30,6 +30,7 @@ const PlayerNextGameCard = ({ playerId }: { playerId: string }) => {
   const isAdjusted = Math.round(minutes) !== Math.round(data.default_minutes)
   const { fg, ft, fgm, fga, ftm, fta, value: val } = projectionLine(stats, integerMode)
   const { when } = nextGameTitle(data)
+  const note = minutesNote(data)
 
   return (
     <Card className="mt-4 px-4 py-3.5">
@@ -69,6 +70,8 @@ const PlayerNextGameCard = ({ playerId }: { playerId: string }) => {
           Integer projections
         </label>
       </div>
+
+      {note && <p className="mb-2 flex items-center gap-1.5 text-xs text-muted"><span aria-hidden="true" className="size-2 rounded-full bg-warning-solid" />{note}</p>}
 
       <Table aria-label="Projection" size="own" head="own" className="w-full text-xs">
         <thead>

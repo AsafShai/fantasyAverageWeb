@@ -41,7 +41,14 @@ export function injuryBadgeSourceLine(info: InjuryBadgeInfo): string {
     return info.matchup ? `${parts} · ${info.matchup}` : parts
   }
   const reason = info.reason ? ESPN_REASON[info.reason] : null
-  return reason ? `ESPN status · ${reason}` : 'ESPN status'
+  const back = info.return_date ? `expected back ${shortDay(info.return_date)}` : null
+  return ['ESPN status', reason, back].filter(Boolean).join(' · ')
+}
+
+/** "2026-12-27" -> "12/27". */
+function shortDay(iso: string): string {
+  const [, month, day] = iso.split('-')
+  return `${Number(month)}/${Number(day)}`
 }
 
 /** Tooltip text: the source line plus the injury, when the report gives one. */
@@ -63,13 +70,34 @@ export function isNbaFreeAgent(b: InjuryBadgeInfo): boolean {
   return team === '' || team === 'FA' || !b.team_name
 }
 
+/** The status a slate row shows. On a later day ESPN's "Out" is today's: when
+ *  ESPN expects him back by the game and the minutes take him as playing, the
+ *  tag says so ("Back 12/27") instead of an Out that the numbers contradict. */
+export function slateStatus(m: {
+  injury_status?: string | null
+  injury_source?: 'report' | 'espn' | null
+  injury_return?: string | null
+  projection?: { counted_out?: boolean } | null
+}): string | null {
+  const status = m.injury_status ?? null
+  const plays = m.projection?.counted_out === false
+  if (!status || !m.injury_return || m.injury_source !== 'espn' || !plays) return status
+  if (status !== 'Out' && status !== 'Doubtful' && status !== 'Suspended') return status
+  return `Back ${shortDay(m.injury_return)}`
+}
+
 /** A badge from a status and its source as other endpoints carry them (depth
- *  chart, matchups, B2B rest), so they render the same as everywhere else. */
+ *  chart, matchups, B2B rest), so they render the same as everywhere else.
+ *  `row` (a slate row) adds
+ *  ESPN's expected return day and, where the status shown is not the one
+ *  listed ("Back 12/27"), what ESPN lists today. */
 export function badgeFromStatus(
   player: string,
   status: string | null | undefined,
   source: 'report' | 'espn' | null | undefined,
+  row?: { injury_status?: string | null; injury_return?: string | null },
 ): InjuryBadgeInfo | null {
   if (!status) return null
-  return { player, team: '', status, source: source ?? 'report', injury: '' }
+  const listed = row?.injury_status && row.injury_status !== status ? `listed ${row.injury_status} today` : ''
+  return { player, team: '', status, source: source ?? 'report', injury: listed, return_date: row?.injury_return ?? null }
 }

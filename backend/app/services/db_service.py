@@ -1435,6 +1435,32 @@ class DBService:
             logger.error(f"Failed to compute recent minutes averages: {type(e).__name__}: {e}")
             return {}
 
+    async def get_minutes_games(self, since: date) -> list[tuple]:
+        """Every team's box score since ``since``, oldest first, as (game_date,
+        team_id, season, player ids, minutes, positions) of who played: what the
+        default-minutes model replays (model_stats_inference/serving/minutes.py).
+        One row a team game, so a season is ~2,500 rows rather than ~30,000."""
+        pool = await self._get_pool()
+        if pool is None:
+            return []
+        try:
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    """
+                    SELECT game_date, team_id, season,
+                           ARRAY_AGG(player_id) AS players, ARRAY_AGG(min) AS minutes, ARRAY_AGG(position) AS positions
+                    FROM fs_player_games
+                    WHERE game_date >= $1 AND min > 0
+                    GROUP BY game_date, game_id, team_id, season
+                    ORDER BY game_date, game_id, team_id
+                    """,
+                    since,
+                )
+                return [tuple(r) for r in rows]
+        except Exception as e:
+            logger.error(f"Failed to read box scores for the minutes model: {type(e).__name__}: {e}")
+            return []
+
     # limit -> (box-score generation, time.monotonic() stored, dates).
     _recent_dates: dict[int, tuple[tuple, float, tuple]] = {}
 

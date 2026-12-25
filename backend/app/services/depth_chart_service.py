@@ -3,6 +3,7 @@ import logging
 import time
 
 import httpx
+import polars as pl
 
 from app.services import freshness
 from app.utils.constants import PRO_TEAM_MAP
@@ -23,6 +24,31 @@ class DepthChartFetchError(Exception):
         self.team_id = team_id
         self.is_network_error = is_network_error
         super().__init__(f"Depth chart fetch failed for team {team_id}")
+
+
+def inactive_listing(row: dict, on_depth_chart: bool) -> bool:
+    """ESPN's fantasy player universe keeps retired players under their last
+    NBA team (Zhou Qi on HOU, Paul Zipser on CHI...), ~200 of them. A player
+    no fantasy team owns, with no game this season and not on his team's
+    depth chart is one of those: no projection, no game, hidden by every page
+    (Projections drops anyone off a depth chart), so not sent at all."""
+    if on_depth_chart or row.get('status') == 'ONTEAM':
+        return False
+    try:
+        return float(row.get('GP') or 0) == 0
+    except (TypeError, ValueError):
+        return False
+
+
+def without_inactive(players_df: pl.DataFrame, charts: dict[str, set[str]]) -> pl.DataFrame:
+    """The players frame without inactive listings, so a player who left the
+    league is not taken as a teammate who plays tonight. A team with an empty
+    chart (a failed fetch) keeps everyone: it says nothing about who is retired."""
+    keep = []
+    for row in players_df.to_dicts():
+        chart = charts.get(str(row.get('Pro Team', '')))
+        keep.append(not (chart and inactive_listing(row, normalize_player_name(str(row.get('Name', ''))) in chart)))
+    return players_df.filter(pl.Series(keep, dtype=pl.Boolean))
 
 
 class DepthChartService:

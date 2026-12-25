@@ -680,6 +680,12 @@ _ESPN_STATUS_LABELS = {
 _ESPN_HEALTHY = {"", "ACTIVE", "NORMAL", "AVAILABLE"}
 
 
+# Statuses the default minutes take as "does not play tonight": he gets 0 and
+# his teammates' minutes move. Questionable, Probable and Day-To-Day are not
+# believed either way, so he is assumed to play.
+OUT_STATUSES = frozenset({"Out", "Doubtful", "Suspended"})
+
+
 def espn_status_label(raw: str | None) -> str | None:
     if not isinstance(raw, str):
         return None
@@ -809,7 +815,18 @@ async def injury_badges(
         except Exception as e:
             logger.warning(f"ESPN players unavailable for injury statuses: {type(e).__name__}: {e}")
             players_df = None
-    return injury_badges_from_frame(day, players_df, include_available=include_available)
+    badges = injury_badges_from_frame(day, players_df, include_available=include_available)
+    return with_return_dates(badges, await espn_return_dates() or {})
+
+
+def with_return_dates(badges: list[InjuryBadge], returns: dict[str, date]) -> list[InjuryBadge]:
+    """ESPN's statuses with the day ESPN expects each player back."""
+    from app.utils.name_matching import normalize_player_name
+
+    for badge in badges:
+        if badge.source == "espn" and (back := returns.get(normalize_player_name(badge.player))) is not None:
+            badge.return_date = back.isoformat()
+    return badges
 
 
 def injury_badges_from_frame(
@@ -823,6 +840,85 @@ def injury_badges_from_frame(
     return build_injury_badges(
         day, today_et(), date_report(day), players, upcoming, include_available=include_available,
     )
+
+
+_ESPN_INJURIES_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries"
+_RETURN_DATES_TTL = 30 * 60
+_RETURN_DATES_RETRY = 2 * 60
+_return_dates: tuple[float, dict[str, date]] | None = None
+_return_dates_failed_at: float | None = None
+
+
+async def espn_return_dates() -> dict[str, date] | None:
+    """Normalized player name -> the day ESPN expects him back, for everyone on
+    its injury list (one request, kept for half an hour). None when ESPN could
+    not be read and there is no earlier answer: the caller must not take that
+    as "nobody is out". A failure is remembered for two minutes, so a slate
+    build does not wait on ESPN again right away."""
+    global _return_dates, _return_dates_failed_at
+    now = time.monotonic()
+    if _return_dates is not None and now - _return_dates[0] < _RETURN_DATES_TTL:
+        return _return_dates[1]
+    last = _return_dates[1] if _return_dates is not None else None
+    if _return_dates_failed_at is not None and now - _return_dates_failed_at < _RETURN_DATES_RETRY:
+        return last
+    from model_stats_inference.espn import site_host
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0, verify=shared_ssl_context()) as client:
+            response = await site_host.get(client, _ESPN_INJURIES_URL)
+            response.raise_for_status()
+        dates = parse_return_dates(response.json())
+    except (httpx.HTTPError, ValueError) as e:
+        logger.warning(f"ESPN return dates unavailable: {type(e).__name__}: {e}")
+        _return_dates_failed_at = now
+        return last
+    _return_dates, _return_dates_failed_at = (now, dates), None
+    return dates
+
+
+def parse_return_dates(payload: dict) -> dict[str, date]:
+    from app.utils.name_matching import normalize_player_name
+
+    dates: dict[str, date] = {}
+    for team in payload.get("injuries") or []:
+        for injury in team.get("injuries") or []:
+            name = (injury.get("athlete") or {}).get("displayName")
+            day = (injury.get("details") or {}).get("returnDate")
+            try:
+                if name and day:
+                    dates.setdefault(normalize_player_name(name), date.fromisoformat(day[:10]))
+            except ValueError:
+                continue
+    return dates
+
+
+def counted_out(day: date, badges: dict[str, InjuryBadge], returns: dict[str, date] | None = None) -> frozenset[str]:
+    """Who the default minutes take as not playing a game on ``day``, from that
+    day's badges (badges_by_player), as normalized names.
+
+    The NBA report for the game always decides. ESPN's status is today's, so it
+    decides a game today; for a later day a player it lists as out counts only
+    until the day ESPN expects him back (``returns``: espn_return_dates). Without
+    a date he is taken as playing."""
+    out_statuses = {name for name, badge in badges.items() if badge.status in OUT_STATUSES}
+    if day <= today_et():
+        return frozenset(out_statuses)
+    returns = returns or {}
+    return frozenset(
+        name for name in out_statuses
+        if badges[name].source == "report" or (name in returns and returns[name] > day)
+    )
+
+
+async def counted_out_on(day: date, badges: dict[str, InjuryBadge]) -> frozenset[str] | None:
+    """counted_out, with ESPN's return dates for a game on a later day. None
+    when that day's dates could not be read: who is out is then unknown, and
+    the default minutes must be the plain ones rather than the model's."""
+    if day <= today_et():
+        return counted_out(day, badges)
+    returns = await espn_return_dates()
+    return None if returns is None else counted_out(day, badges, returns)
 
 
 def badges_by_player(badges: list[InjuryBadge]) -> dict[str, InjuryBadge]:
