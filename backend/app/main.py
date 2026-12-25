@@ -49,6 +49,7 @@ from app.services import model_nightly_scheduler
 from app.services import nba_players_scheduler
 from app.services import adp_snapshot_scheduler
 from app.services import health_service
+from app.services import keep_warm
 from app.services import read_prewarm
 from app.services.roster_stints.service import RosterStintsService
 from app.services.player_service import refresh_calendar_rolling_players_in_background
@@ -110,6 +111,10 @@ def start_background_jobs() -> None:
         logger.info("ADP snapshot scheduler disabled via ADP_SCHEDULER_ENABLED=false")
     if settings.league_activity_warm:
         background_tasks.spawn(warm_after_startup(), name="league-activity-warm")
+    if settings.keep_warm_enabled:
+        background_tasks.spawn(keep_warm.start(), name="keep-warm")
+    else:
+        logger.info("Keep-warm disabled via KEEP_WARM_ENABLED=false")
 
 
 async def warm_after_startup() -> None:
@@ -137,6 +142,7 @@ async def lifespan(app: FastAPI):
         f"NBA_PLAYERS_REFRESH_ENABLED={settings.nba_players_refresh_enabled}, "
         f"ADP_SCHEDULER_ENABLED={settings.adp_scheduler_enabled}, "
         f"LEAGUE_ACTIVITY_WARM={settings.league_activity_warm}, "
+        f"KEEP_WARM_ENABLED={settings.keep_warm_enabled}, "
         f"ENVIRONMENT={settings.environment}, LOG_LEVEL={settings.log_level}"
     )
     log_memory("startup")
@@ -178,7 +184,7 @@ async def lifespan(app: FastAPI):
     else:
         logger.info(
             "Background jobs disabled via JOBS_ENABLED=false: no injury poll, estimator, "
-            "model nightly, NBA players refresh, ADP snapshots or league activity warm-up"
+            "model nightly, NBA players refresh, ADP snapshots, league activity warm-up or keep-warm"
         )
     if settings.active_database_url:
         background_tasks.spawn(read_prewarm.after_startup(), name="read-prewarm-startup")

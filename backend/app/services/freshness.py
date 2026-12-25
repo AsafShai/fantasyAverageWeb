@@ -40,7 +40,7 @@ class Limits:
     games_s: float    # maximum age when one was
 
     def saved(self, value: T, age_s: float) -> Saved[T]:
-        return Saved(value, age_s, self.fresh_s, self.max_age_s(age_s))
+        return Saved(value, age_s, self.fresh_s, self.max_age_s(age_s), self.max_age_s(0))
 
     def max_age_s(self, age_s: float) -> float:
         if self.quiet_s == self.games_s:

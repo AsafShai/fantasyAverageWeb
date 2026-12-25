@@ -1055,6 +1055,10 @@ class ModelNightlyService:
 
     # --- serving: resident in-memory store (for a future inference tab) -------
 
+    def inference_store_in_memory(self) -> bool:
+        """Whether get_inference_store would answer without reading the database."""
+        return not settings.active_database_url or self._inference_store is not None
+
     async def get_inference_store(self, refresh: bool = False) -> Optional[FeatureStore]:
         """Return the resident inference store, loading it from the vectors tables
         only on first use (or when ``refresh=True``). Held in memory so every

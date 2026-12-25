@@ -338,6 +338,11 @@ def _is_current(store: Optional[SeasonBoxStore], season: str) -> bool:
             and data_generation.is_fresh((store.generation,), (data_generation.BOX_SCORES,), store.synced_at))
 
 
+def in_memory(season: str) -> bool:
+    """Whether get_store would answer for ``season`` without reading the database."""
+    return _is_current(_store, season)
+
+
 def clear() -> None:
     """Forget the store (tests; a season change)."""
     global _store, _failed_at, _lock

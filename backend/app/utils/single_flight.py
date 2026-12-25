@@ -15,6 +15,10 @@ While a request is served, handing out a copy that is being refreshed is noted
 (``track_stale``): HttpCacheMiddleware then keeps the response out of the
 browser's cache, and no other cache may store what was built from it.
 
+The keep-warm job (app/services/keep_warm.py) walks the same caches under
+``keeping``: for it a saved result is only good if it can still be served at its
+next round, it waits for the new one, and it backs off a call that keeps failing.
+
 Neither stores anything: ``compute`` writes its result into the caller's own
 cache. ``inflight`` is the caller's own dict of running calls.
 """
@@ -23,9 +27,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Generic, Hashable, Optional, TypeVar
+from typing import Any, Awaitable, Callable, Generic, Hashable, Iterator, Optional, TypeVar
 
 from app.utils import background_tasks
 
@@ -64,6 +70,64 @@ class Saved(Generic[T]):
     age_s: float
     fresh_s: float
     max_age_s: float
+    # How long a copy saved now could be served; differs from max_age_s when
+    # games were on since this one was saved but are not now. None: the same.
+    new_max_age_s: Optional[float] = None
+
+
+class BackingOff(Exception):
+    """The keep-warm job has nothing saved to hand out and is not asking again yet."""
+
+
+class Keeper:
+    """The keep-warm job's rule for saved results, and what it tried.
+
+    ``ahead_s``: how long a saved result must still be servable to be left
+    alone. ``floor_s``: results that live shorter than this are not worth
+    keeping and are left to visitors. A call asked for again while its result is
+    still due did not work (most caches keep the old copy rather than raise), so
+    the wait doubles from ``retry_s`` up to ``max_retry_s``."""
+
+    def __init__(self, ahead_s: float, floor_s: float, retry_s: float, max_retry_s: float) -> None:
+        self.ahead_s, self.floor_s, self.retry_s, self.max_retry_s = ahead_s, floor_s, retry_s, max_retry_s
+        self.fetched: list[str] = []
+        # name -> (tries in a row, time.monotonic() before which no new one)
+        self._tries: dict[str, tuple[int, float]] = {}
+
+    def lasts(self, saved: Saved) -> bool:
+        lifetime = saved.max_age_s if saved.new_max_age_s is None else saved.new_max_age_s
+        return lifetime < self.floor_s or saved.age_s + self.ahead_s < saved.max_age_s
+
+    def settled(self, name: str) -> None:
+        self._tries.pop(name, None)
+
+    def may_fetch(self, name: str) -> bool:
+        now = time.monotonic()
+        tries, not_before = self._tries.get(name, (0, float("-inf")))
+        if now < not_before:
+            return False
+        # Dated keys (one per game day) would otherwise stay for the season.
+        self._tries = {k: v for k, v in self._tries.items() if now - v[1] < self.max_retry_s}
+        self._tries[name] = (tries + 1, now + min(self.retry_s * 2 ** min(tries, 16), self.max_retry_s))
+        self.fetched.append(name)
+        return True
+
+
+_keeper: ContextVar[Optional[Keeper]] = ContextVar("keep_warm", default=None)
+
+
+@contextmanager
+def keeping(keeper: Keeper) -> Iterator[None]:
+    token = _keeper.set(keeper)
+    try:
+        yield
+    finally:
+        _keeper.reset(token)
+
+
+def keeping_warm() -> bool:
+    """Whether this call is made by the keep-warm job."""
+    return _keeper.get() is not None
 
 
 def _running(inflight: dict[Hashable, Any], key: Hashable) -> Optional[asyncio.Future]:
@@ -137,8 +201,18 @@ def refresh_in_background(inflight: dict[Hashable, Any], key: Hashable,
 async def serve_saved(inflight: dict[Hashable, Any], key: Hashable, saved: Optional[Saved[T]],
                       compute: Callable[[], Awaitable[T]], name: str) -> T:
     """The saved result or a new one, by the rule in the module docstring."""
-    if saved is not None:
-        if saved.age_s < saved.fresh_s:
+    keeper = _keeper.get()
+    if keeper is not None and not _refreshing.get():
+        if saved is not None and keeper.lasts(saved):
+            keeper.settled(name)
+            return saved.value
+        if not keeper.may_fetch(name):
+            if saved is None:
+                raise BackingOff(name)
+            return saved.value
+    elif saved is not None:
+        # What the job builds from must last as long as what it is building.
+        if saved.age_s < saved.fresh_s and (keeper is None or keeper.lasts(saved)):
             return saved.value
         if saved.age_s < saved.max_age_s and not _refreshing.get():
             refresh_in_background(inflight, key, compute, name)

@@ -16,6 +16,7 @@ os.environ.update({
     "LOG_LEVEL": "WARNING",
     "PORT": "8000",
     "LEAGUE_ACTIVITY_WARM": "false",
+    "KEEP_WARM_ENABLED": "false",
 })
 
 # Import after setting environment variables
