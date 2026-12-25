@@ -40,7 +40,9 @@ export default defineConfig({
       // Plain logic runs without a browser environment: starting jsdom took far
       // longer than the tests. A .test.ts that needs one starts with
       // `// @vitest-environment jsdom`.
-      { extends: true, test: { name: 'logic', include: ['src/**/*.test.ts'], environment: 'node' } },
+      // Its files share one module graph per worker (isolate: false), which costs
+      // about half the CPU: a logic test must put back any global or module state it changes.
+      { extends: true, test: { name: 'logic', include: ['src/**/*.test.ts'], environment: 'node', isolate: false } },
       { extends: true, test: { name: 'components', include: ['src/**/*.test.tsx'], environment: 'jsdom' } },
     ],
   },
