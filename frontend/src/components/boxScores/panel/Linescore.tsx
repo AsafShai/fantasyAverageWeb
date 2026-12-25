@@ -21,7 +21,7 @@ export function Linescore({ game, hideScores }: { game: GameBoxScore; hideScores
     <Table size="own" head="own" caption="Score by period" className="mx-auto min-w-0 text-xs">
       <thead>
         <tr className="text-2xs uppercase tracking-wide text-faint">
-          <th className="px-2 py-1" />
+          <th scope="col" className="px-2 py-1"><span className="sr-only">Team</span></th>
           {game.periods.map(period => (
             <th scope="col" key={period} className="px-2 py-1 text-center font-medium">{period}</th>
           ))}

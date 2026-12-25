@@ -78,6 +78,8 @@ export default function LeagueActivity() {
   }
   const openTree = (tradeId: string, teamId: number) => setUrl({ tab: 'tree', trade: tradeId, team: teamId })
   const mobileRedesign = useMobileRedesign()
+  // Pickups is a named region already.
+  const ownRegion = url.tab === 'pickups'
 
   const panel = isLoading ? (
     <LoadingSpinner />
@@ -86,9 +88,9 @@ export default function LeagueActivity() {
   ) : (
     <div
       className="min-w-0 space-y-3"
-      role={mobileRedesign ? 'region' : 'tabpanel'}
+      role={!mobileRedesign ? 'tabpanel' : ownRegion ? undefined : 'region'}
       aria-labelledby={mobileRedesign ? undefined : `activity-tab-${url.tab}`}
-      aria-label={mobileRedesign ? TAB_LABEL[url.tab] : undefined}
+      aria-label={mobileRedesign && !ownRegion ? TAB_LABEL[url.tab] : undefined}
     >
       {url.tab === 'activity' && (mobileRedesign ? <MobileActivityFeed activity={data} /> : <ActivityFeed activity={data} />)}
       {url.tab === 'trades' && (

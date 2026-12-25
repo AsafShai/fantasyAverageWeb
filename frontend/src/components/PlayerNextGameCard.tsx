@@ -73,7 +73,7 @@ const PlayerNextGameCard = ({ playerId }: { playerId: string }) => {
       <Table aria-label="Projection" size="own" head="own" className="w-full text-xs">
         <thead>
           <tr className="text-muted">
-            <th scope="col" className="hidden sm:table-cell text-left font-medium pr-2 pb-1.5"></th>
+            <th scope="col" className="hidden sm:table-cell text-left font-medium pr-2 pb-1.5"><span className="sr-only">Game</span></th>
             <th scope="col" className="px-1 pb-1.5 font-medium">MIN</th>
             <th scope="col" className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGM</th>
             <th scope="col" className="hidden sm:table-cell px-1 pb-1.5 font-medium">FGA</th>

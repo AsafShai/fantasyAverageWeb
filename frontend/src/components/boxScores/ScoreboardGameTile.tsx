@@ -48,7 +48,7 @@ function ScoreboardGameTile({ game, selected, hideScores, mineCount, startsRow, 
       <span className="bxs-game-matchup">
         <TileTeam team={game.away} won={showWinner && game.away.winner} />
         {scheduled ? (
-          <span role="img" className="bxs-game-placeholder">vs</span>
+          <span className="bxs-game-placeholder">vs</span>
         ) : hidden ? (
           <span className="bxs-game-placeholder" aria-label="Score hidden">
             <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
