@@ -1670,3 +1670,25 @@ def test_adopting_an_outside_write_bumps_the_night_generations(monkeypatch):
     after = data_generation.current(data_generation.NIGHTLY, data_generation.BOX_SCORES)
     assert all(a == b + 1 for a, b in zip(after, before))
     assert sorted(cleared) == ["night", "surprises"]
+
+
+@pytest.mark.asyncio
+async def test_stints_are_rebuilt_after_outside_writes_are_noticed(service, monkeypatch):
+    """The rebuild reads the in-memory box scores: another process's night must
+    have expired them first."""
+    from app.services.roster_stints.service import RosterStintsService
+    service._db.vector_feature_keys, _ = _real_stored_keys()
+    service._db.run = {"status": "processed"}
+    monkeypatch.setattr(ModelNightlyService, "sweep_corrections", _no_sweep)
+    order = []
+
+    async def check(self, statuses):
+        order.append("ledger")
+
+    async def rebuild(self):
+        order.append("rebuild")
+
+    monkeypatch.setattr(ModelNightlyService, "_check_ledger_written_elsewhere", check)
+    monkeypatch.setattr(RosterStintsService, "rebuild", rebuild)
+    await service.run_catchup(through=GAME_DATE, final=True)
+    assert order == ["ledger", "rebuild"]
