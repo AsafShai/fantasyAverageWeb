@@ -11,7 +11,7 @@ import { changeScope, LINEUP_SORTS, outTeammates, type Lineups, type LineupScope
 import type { Player, PlayerMatchup, ProjectionStats } from '../../types/api'
 import { coherentInts } from '../../utils/coherentRound'
 import type { RankingCategory } from '../../utils/playerRankings'
-import { PROJECTION_SORTS, PROJECTION_STATUS, PROJECTION_Z_CATEGORIES, displayedProjectionStats, projectionCategoryZ, projectionLineZ, projectionScoreExplanation, sortProjectionRows, type ProjectionSortKey } from '../../utils/projectionDisplay'
+import { PROJECTION_SORTS, PROJECTION_STATUS, PROJECTION_Z_CATEGORIES, displayedProjectionStats, projectionCategoryZ, projectionLineZ, projectionScoreExplanation, sortProjectionRows, toggleTeam, type ProjectionSortKey } from '../../utils/projectionDisplay'
 import { BottomSheet, ActiveFilterChips, PhoneButton, PhoneCard, Chip, ChipRow, FilterGroup, FilterSearchRow, FiltersSheet, MinutesStepper, Segmented, StatusPill, useSheetHistory, type ActiveFilter } from '../../ui'
 import { SlateCalendarPicker } from '../../components/projections/SlateCalendarPicker'
 
@@ -27,11 +27,11 @@ export interface MobileProjectionsProps {
   setIntegerMode: (v: boolean) => void
   search: string
   setSearch: (v: string) => void
-  nbaTeam: string
-  setNbaTeam: (v: string) => void
+  nbaTeams: string[]
+  setNbaTeams: (v: string[]) => void
   nbaTeamOptions: string[]
-  fantasyTeamId: string
-  setFantasyTeamId: (v: string) => void
+  fantasyTeamIds: string[]
+  setFantasyTeamIds: (v: string[]) => void
   fantasyTeams: { id: string; name: string; mine: boolean }[]
   matchups: PlayerMatchup[]
   totalWithGames: number
@@ -71,10 +71,10 @@ export default function MobileProjections(p: MobileProjectionsProps) {
 
   const teamName = (id: string) => (id === '0' ? 'Free Agents / Waivers' : p.fantasyTeams.find((t) => t.id === id)?.name ?? id)
   const nbaTeamName = (abbr: string) => NBA_TEAMS.find((team) => team.abbr === abbr)?.name ?? abbr
-  const nbaTeams = [...p.nbaTeamOptions].sort((a, b) => nbaTeamName(a).localeCompare(nbaTeamName(b)))
+  const nbaTeamChips = [...p.nbaTeamOptions].sort((a, b) => nbaTeamName(a).localeCompare(nbaTeamName(b)))
   const active: ActiveFilter[] = [
-    ...(p.nbaTeam ? [{ key: 'nba', label: nbaTeamName(p.nbaTeam), onRemove: () => p.setNbaTeam('') }] : []),
-    ...(p.fantasyTeamId !== '' ? [{ key: 'ft', label: teamName(p.fantasyTeamId), onRemove: () => p.setFantasyTeamId('') }] : []),
+    ...p.nbaTeams.map((t) => ({ key: `nba-${t}`, label: nbaTeamName(t), onRemove: () => p.setNbaTeams(toggleTeam(p.nbaTeams, t)) })),
+    ...p.fantasyTeamIds.map((id) => ({ key: `ft-${id}`, label: teamName(id), onRemove: () => p.setFantasyTeamIds(toggleTeam(p.fantasyTeamIds, id)) })),
   ]
 
   return (
@@ -219,27 +219,27 @@ export default function MobileProjections(p: MobileProjectionsProps) {
         open={sheet.open}
         onClose={sheet.hide}
         onReset={() => {
-          p.setNbaTeam('')
-          p.setFantasyTeamId('')
+          p.setNbaTeams([])
+          p.setFantasyTeamIds([])
         }}
       >
-        <FilterGroup label="NBA team">
+        <FilterGroup label="NBA team" hint="pick any number">
           <ChipRow label="NBA team" wrap>
-            <Chip selected={p.nbaTeam === ''} onClick={() => p.setNbaTeam('')}>All NBA Teams</Chip>
-            {nbaTeams.map((t) => (
-              <Chip key={t} selected={p.nbaTeam === t} onClick={() => p.setNbaTeam(t)}>
+            <Chip selected={p.nbaTeams.length === 0} onClick={() => p.setNbaTeams([])}>All NBA Teams</Chip>
+            {nbaTeamChips.map((t) => (
+              <Chip key={t} selected={p.nbaTeams.includes(t)} onClick={() => p.setNbaTeams(toggleTeam(p.nbaTeams, t))}>
                 <NbaTeamLogo abbr={t} size={16} />
                 {nbaTeamName(t)}
               </Chip>
             ))}
           </ChipRow>
         </FilterGroup>
-        <FilterGroup label="Fantasy team">
+        <FilterGroup label="Fantasy team" hint="pick any number">
           <ChipRow label="Fantasy team" wrap>
-            <Chip selected={p.fantasyTeamId === ''} onClick={() => p.setFantasyTeamId('')}>All Fantasy Teams</Chip>
-            <Chip selected={p.fantasyTeamId === '0'} onClick={() => p.setFantasyTeamId('0')}>Free Agents / Waivers</Chip>
+            <Chip selected={p.fantasyTeamIds.length === 0} onClick={() => p.setFantasyTeamIds([])}>All Fantasy Teams</Chip>
+            <Chip selected={p.fantasyTeamIds.includes('0')} onClick={() => p.setFantasyTeamIds(toggleTeam(p.fantasyTeamIds, '0'))}>Free Agents / Waivers</Chip>
             {p.fantasyTeams.map((t) => (
-              <Chip key={t.id} selected={p.fantasyTeamId === t.id} onClick={() => p.setFantasyTeamId(t.id)}>
+              <Chip key={t.id} selected={p.fantasyTeamIds.includes(t.id)} onClick={() => p.setFantasyTeamIds(toggleTeam(p.fantasyTeamIds, t.id))}>
                 {fantasyTeamOptionLabel(t.name, t.mine)}
               </Chip>
             ))}
