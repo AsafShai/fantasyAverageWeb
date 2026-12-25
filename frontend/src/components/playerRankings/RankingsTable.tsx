@@ -1,11 +1,9 @@
-import type { ReactNode } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import PlayerNameLink from '../PlayerNameLink'
 import InfoTip from '../InfoTip'
 import { METRIC_GLOSSARY, type MetricInfo } from '../../constants/metricGlossary'
 import {
   CATEGORY_LABELS,
-  PERCENTAGE_CATEGORIES,
-  getRawValue,
   type RankingCategory,
 } from '../../utils/playerRankings'
 import type { Player } from '../../types/api'
@@ -14,10 +12,12 @@ import {
   formatGain,
   minutesValue,
   playerRankKey,
+  rankingTexts,
+  rawStatText,
   type RankedRow,
   type SortCol,
 } from './rankingsTableShared'
-import { ariaSort, SortButton, Table } from '../../ui'
+import { ariaSort, MemoRow, RowGap, SortButton, Table, useRowWindow } from '../../ui'
 
 export interface RankingsTableProps {
   rows: RankedRow[]
@@ -39,7 +39,8 @@ export interface RankingsTableProps {
 }
 
 const fmt = (n: number, decimals = 2) => n.toFixed(decimals)
-const fmtPct = (n: number) => (n * 100).toFixed(1) + '%'
+const everyColumn = () => true
+const rowKeyOf = (row: RankedRow) => (row.isAverage ? 'avg' : playerRankKey(row.ranked.player))
 
 export function RankingsTable({
   rows,
@@ -50,7 +51,7 @@ export function RankingsTable({
   showGain,
   displayMode,
   isPunted,
-  columnShown = () => true,
+  columnShown = everyColumn,
   fantasyAbbrev,
   isMyTeam,
   onRemove,
@@ -58,13 +59,90 @@ export function RankingsTable({
   nameNote,
 }: RankingsTableProps) {
   const minutesLabel = displayMode === 'totals' ? 'MIN' : 'MPG'
-  const rawDisplay = (player: Player, cat: RankingCategory) => {
-    const val = getRawValue(player, cat, displayMode)
-    return PERCENTAGE_CATEGORIES.has(cat) ? fmtPct(val) : fmt(val, 1)
-  }
+  const columnCount = 2 + (showGain ? ['gain', 'gainZ'] : []).concat('totalZ', 'fantasy', 'team', 'pos', 'min', 'gp').filter(columnShown).length
+    + categories.filter(cat => columnShown(`${cat}_raw`)).length + categories.filter(cat => columnShown(cat)).length
+
+  const texts = useMemo(() => rankingTexts(categories, displayMode, fantasyAbbrev), [categories, displayMode, fantasyAbbrev])
+  const view = useRowWindow(rows, { rowKey: rowKeyOf, texts })
+  // Everything a row shows besides its player.
+  const shown = [categories, showGain, displayMode, isPunted, columnShown, fantasyAbbrev, isMyTeam, onRemove, onToggleLock, nameNote]
+  const row = ({ ranked, rank, gain, gainZ, isAverage, noStats, unscored, locked }: RankedRow, extra?: object) => (
+    <tr
+      {...extra}
+      className={`group border-b border-line-soft hover:bg-sunken${ranked.player.team_id !== 0 && isMyTeam(ranked.player.team_id) ? ' mr-me' : ''}`}
+    >
+      <td className="sticky left-0 z-10 w-11 min-w-11 max-w-11 px-1 py-1.5 sm:py-2 text-muted text-center font-mono text-xs bg-surface group-hover:bg-sunken">{isAverage ? '' : rank ?? '—'}</td>
+      {showGain && columnShown('gain') && (
+        <td className={`text-center font-mono text-xs ${gain == null || gain === 0 ? 'text-faint' : gain > 0 ? 'text-success' : 'text-danger'}`}>
+          {formatGain(gain ?? null)}
+        </td>
+      )}
+      {columnShown('totalZ') && (
+        <td className="text-center font-semibold text-link text-xs sm:text-sm">{unscored ? '—' : fmt(ranked.totalZ)}</td>
+      )}
+      {showGain && columnShown('gainZ') && (
+        <td className={`text-center font-mono text-xs ${gainZ == null || gainZ === 0 ? 'text-faint' : gainZ > 0 ? 'text-success' : 'text-danger'}`}>
+          {formatGain(gainZ ?? null, 2)}
+        </td>
+      )}
+      <th scope="row" className="ui-row-name font-medium text-ink whitespace-nowrap text-xs sm:text-sm sticky left-11 z-10 bg-surface group-hover:bg-sunken border-r border-line">
+        <span className={`inline-flex flex-col items-start gap-0.5 max-w-full${onToggleLock ? ' w-full' : ''}`}>
+          <span className={`inline-flex items-center gap-1.5 max-w-full${onToggleLock ? ' pr-locked-name' : ''}`}>
+          {isAverage ? <span className="font-semibold">Avg</span> : <PlayerNameLink name={ranked.player.player_name} playerId={ranked.player.player_id} />}
+          {!isAverage && onToggleLock && (
+            <RankingRowLock name={ranked.player.player_name} locked={locked} onToggle={() => onToggleLock(ranked.player)} />
+          )}
+          {!isAverage && onRemove && (
+            <button
+              type="button"
+              aria-label={`Remove ${ranked.player.player_name}`}
+              title="Remove player"
+              onClick={() => onRemove(ranked.player)}
+              className="shrink-0 inline-flex h-5 w-5 items-center justify-center rounded text-faint hover:bg-tint-red hover:text-danger"
+            >
+              ×
+            </button>
+          )}
+          </span>
+          {onToggleLock && <RankingLockNote locked={locked} noStats={noStats} />}
+          {!isAverage && nameNote?.(ranked.player)}
+        </span>
+      </th>
+      {columnShown('fantasy') && (
+        <td
+          className={`px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs font-medium whitespace-nowrap ${ranked.player.team_id === 0 ? 'text-faint' : 'text-ink-3'}`}
+          title={isAverage || noStats || ranked.player.team_id !== 0 ? (ranked.player.fantasy_team_name ?? undefined) : 'Free agent'}
+        >
+          {isAverage || noStats ? '—' : fantasyAbbrev(ranked.player.team_id)}
+        </td>
+      )}
+      {columnShown('team') && (
+        <td className="hidden sm:table-cell text-muted text-xs">{ranked.player.pro_team}</td>
+      )}
+      {columnShown('pos') && (
+        <td className="hidden sm:table-cell px-2 py-2 text-muted text-xs whitespace-nowrap">{ranked.player.positions.join(', ')}</td>
+      )}
+      {columnShown('min') && (
+        <td className="text-right text-ink-3 text-xs sm:text-sm">{!noStats && ranked.player.stats.gp > 0 ? fmt(minutesValue(ranked, displayMode), displayMode === 'totals' ? 0 : 1) : '—'}</td>
+      )}
+      {categories.filter(cat => columnShown(`${cat}_raw`)).map(cat => (
+        <td key={`raw-${cat}`} className="text-right text-ink-3 text-xs sm:text-sm">
+          {noStats ? '—' : rawStatText(ranked.player, cat, displayMode)}
+        </td>
+      ))}
+      {columnShown('gp') && (
+        <td className="text-right text-ink-3 text-xs sm:text-sm">{noStats ? '—' : ranked.player.stats.gp}</td>
+      )}
+      {categories.filter(cat => columnShown(cat)).map(cat => (
+        <td key={`z-${cat}`} className={`text-right font-mono text-xs ${unscored ? 'text-faint' : isPunted(cat) ? 'text-ghost' : ranked.zScores[cat] >= 0 ? 'text-success' : 'text-danger'}`}>
+          {unscored ? '—' : fmt(ranked.zScores[cat])}
+        </td>
+      ))}
+    </tr>
+  )
 
   return (
-    <Table aria-label="Player rankings" size="dense" head="own" className="w-full text-sm" boxClassName="pr-rankings scroll-mt-20 bg-surface rounded-xl shadow overflow-auto max-h-[70vh]">
+    <Table aria-label="Player rankings" size="dense" head="own" className="w-full text-sm" boxClassName="pr-rankings scroll-mt-20 bg-surface rounded-xl shadow overflow-auto max-h-[70vh]" {...view.tableProps}>
       <thead className="sticky top-0 z-20 bg-sunken">
         <tr className="border-b border-line bg-sunken">
           <Th col="rank" label="#" sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} className="sticky left-0 z-30 !w-11 !min-w-11 !max-w-11 !px-1 bg-sunken" />
@@ -101,80 +179,16 @@ export function RankingsTable({
           ))}
         </tr>
       </thead>
-      <tbody>
-        {rows.map(({ ranked, rank, gain, gainZ, isAverage, noStats, unscored, locked }) => (
-          <tr
-            key={isAverage ? 'avg' : playerRankKey(ranked.player)}
-            className={`group border-b border-line-soft hover:bg-sunken${ranked.player.team_id !== 0 && isMyTeam(ranked.player.team_id) ? ' mr-me' : ''}`}
-          >
-            <td className="sticky left-0 z-10 w-11 min-w-11 max-w-11 px-1 py-1.5 sm:py-2 text-muted text-center font-mono text-xs bg-surface group-hover:bg-sunken">{isAverage ? '' : rank ?? '—'}</td>
-            {showGain && columnShown('gain') && (
-              <td className={`text-center font-mono text-xs ${gain == null || gain === 0 ? 'text-faint' : gain > 0 ? 'text-success' : 'text-danger'}`}>
-                {formatGain(gain ?? null)}
-              </td>
-            )}
-            {columnShown('totalZ') && (
-              <td className="text-center font-semibold text-link text-xs sm:text-sm">{unscored ? '—' : fmt(ranked.totalZ)}</td>
-            )}
-            {showGain && columnShown('gainZ') && (
-              <td className={`text-center font-mono text-xs ${gainZ == null || gainZ === 0 ? 'text-faint' : gainZ > 0 ? 'text-success' : 'text-danger'}`}>
-                {formatGain(gainZ ?? null, 2)}
-              </td>
-            )}
-            <th scope="row" className="ui-row-name font-medium text-ink whitespace-nowrap text-xs sm:text-sm sticky left-11 z-10 bg-surface group-hover:bg-sunken border-r border-line">
-              <span className={`inline-flex flex-col items-start gap-0.5 max-w-full${onToggleLock ? ' w-full' : ''}`}>
-                <span className={`inline-flex items-center gap-1.5 max-w-full${onToggleLock ? ' pr-locked-name' : ''}`}>
-                {isAverage ? <span className="font-semibold">Avg</span> : <PlayerNameLink name={ranked.player.player_name} playerId={ranked.player.player_id} />}
-                {!isAverage && onToggleLock && (
-                  <RankingRowLock name={ranked.player.player_name} locked={locked} onToggle={() => onToggleLock(ranked.player)} />
-                )}
-                {!isAverage && onRemove && (
-                  <button
-                    type="button"
-                    aria-label={`Remove ${ranked.player.player_name}`}
-                    title="Remove player"
-                    onClick={() => onRemove(ranked.player)}
-                    className="shrink-0 inline-flex h-5 w-5 items-center justify-center rounded text-faint hover:bg-tint-red hover:text-danger"
-                  >
-                    ×
-                  </button>
-                )}
-                </span>
-                {onToggleLock && <RankingLockNote locked={locked} noStats={noStats} />}
-                {!isAverage && nameNote?.(ranked.player)}
-              </span>
-            </th>
-            {columnShown('fantasy') && (
-              <td
-                className={`px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs font-medium whitespace-nowrap ${ranked.player.team_id === 0 ? 'text-faint' : 'text-ink-3'}`}
-                title={isAverage || noStats || ranked.player.team_id !== 0 ? (ranked.player.fantasy_team_name ?? undefined) : 'Free agent'}
-              >
-                {isAverage || noStats ? '—' : fantasyAbbrev(ranked.player.team_id)}
-              </td>
-            )}
-            {columnShown('team') && (
-              <td className="hidden sm:table-cell text-muted text-xs">{ranked.player.pro_team}</td>
-            )}
-            {columnShown('pos') && (
-              <td className="hidden sm:table-cell px-2 py-2 text-muted text-xs whitespace-nowrap">{ranked.player.positions.join(', ')}</td>
-            )}
-            {columnShown('min') && (
-              <td className="text-right text-ink-3 text-xs sm:text-sm">{!noStats && ranked.player.stats.gp > 0 ? fmt(minutesValue(ranked, displayMode), displayMode === 'totals' ? 0 : 1) : '—'}</td>
-            )}
-            {categories.filter(cat => columnShown(`${cat}_raw`)).map(cat => (
-              <td key={`raw-${cat}`} className="text-right text-ink-3 text-xs sm:text-sm">
-                {noStats ? '—' : rawDisplay(ranked.player, cat)}
-              </td>
-            ))}
-            {columnShown('gp') && (
-              <td className="text-right text-ink-3 text-xs sm:text-sm">{noStats ? '—' : ranked.player.stats.gp}</td>
-            )}
-            {categories.filter(cat => columnShown(cat)).map(cat => (
-              <td key={`z-${cat}`} className={`text-right font-mono text-xs ${unscored ? 'text-faint' : isPunted(cat) ? 'text-ghost' : ranked.zScores[cat] >= 0 ? 'text-success' : 'text-danger'}`}>
-                {unscored ? '—' : fmt(ranked.zScores[cat])}
-              </td>
-            ))}
-          </tr>
+      <tbody {...view.bodyProps}>
+        {view.parts.map(part => (
+          'index' in part
+            ? <MemoRow key={rowKeyOf(rows[part.index])} draw={() => row(rows[part.index], view.rowProps(part.index))} deps={[rows[part.index], part.index, view.rowProps(part.index)?.['aria-rowindex'], ...shown]} />
+            : <RowGap key={part.id} height={part.space} row={part.row} colSpan={columnCount} />
+        ))}
+        {view.samples.map(i => (
+          <Fragment key={`sample-${rowKeyOf(rows[i])}`}>
+            <MemoRow draw={() => row(rows[i], { 'aria-hidden': true, 'data-gap': 'true', style: { visibility: 'collapse' } })} deps={[rows[i], ...shown]} />
+          </Fragment>
         ))}
       </tbody>
     </Table>

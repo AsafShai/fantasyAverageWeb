@@ -99,6 +99,11 @@ class NbaMatchupService:
             now=datetime.now().timestamp(),
         )
 
+    def defense_in_memory(self) -> bool:
+        """Whether get_all_def_data would answer without reading the database."""
+        return not settings.active_database_url or (
+            self._def_cache_valid() and self._def_cache['ranks'] is not None)
+
     async def _ensure_def_cache(self) -> None:
         if self._def_cache_valid() and self._def_cache['ranks'] is not None:
             return

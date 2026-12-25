@@ -201,6 +201,26 @@ def _agg_fresh(entry: dict) -> bool:
             and datetime.now() - entry['ts'] < max_age)
 
 
+def preset_rows_in_memory(time_period: StatTimePeriod) -> bool:
+    """Whether a preset list can be built without reading the database."""
+    from app.services import player_box_store
+
+    if not settings.active_database_url:
+        return True
+    season = espn_season_string(settings.season_id)
+    anchor = _season_anchor_cache
+    entry = _preset_agg_cache.get(time_period)
+    if (anchor.get('season') != season or anchor.get('date') is None
+            or anchor.get('gen') != data_generation.current(data_generation.BOX_SCORES)
+            or datetime.now() - anchor['ts'] >= anchor.get('ttl', _SEASON_ANCHOR_TTL)
+            or entry is None or not _agg_fresh(entry)):
+        return False
+    window = StatTimePeriod.resolve_window(
+        time_period, None, None, settings.season_start, today=anchor['date'])
+    # No window (nothing played yet) means no usage rows are read either.
+    return entry['key'] == (season, *window) and (None in window or player_box_store.in_memory(season))
+
+
 def cached_calendar_window_has_games(time_period: StatTimePeriod) -> bool:
     """True when the players-list cache holds a non-empty window aggregate for
     this preset. Profile stats use this to match merge_windowed_players_df
@@ -222,7 +242,7 @@ async def _window_usg_lookup(
     if start is None or end is None:
         return {}, {}
     from app.services import player_box_store
-    from app.services.trend_service import _usg_per_game
+    from app.services.trend_service import _usg_values
 
     season = espn_season_string(settings.season_id)
     # From the in-memory box scores: a players-list rebuild (every ESPN refresh)
@@ -232,11 +252,11 @@ async def _window_usg_lookup(
         return {}, {}
     by_name: dict[str, list[float]] = {}
     by_id: dict[int, list[float]] = {}
-    for row in usage_df.iter_rows(named=True):
-        usg = _usg_per_game(row)
-        key = resolve_join_key(str(row['player_name']))
-        by_name.setdefault(key, []).append(usg)
-        pid = row.get('player_id')
+    names = usage_df['player_name'].to_list()
+    # A season repeats each name dozens of times; normalise it once.
+    keys = {name: resolve_join_key(str(name)) for name in set(names)}
+    for name, pid, usg in zip(names, usage_df['player_id'].to_list(), _usg_values(usage_df).tolist()):
+        by_name.setdefault(keys[name], []).append(usg)
         if pid is not None:
             by_id.setdefault(int(pid), []).append(usg)
 

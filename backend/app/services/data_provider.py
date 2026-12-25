@@ -19,7 +19,7 @@ from app.utils.category_storage import RANKINGS_FIXED_CATEGORIES, TOTAL_KEY
 from app.utils.ssl_context import shared_ssl_context
 from app.utils import background_tasks
 from app.utils.frames import dicts_frame
-from app.utils.single_flight import Saved, serve_saved
+from app.utils.single_flight import BackingOff, Saved, keeping_warm, serve_saved
 from app.services import box_score_service, freshness
 from app.services import live_overlay as lo
 from app.services import live_overlay_service
@@ -51,6 +51,9 @@ class DataProvider:
             self._fetch_lock = asyncio.Lock()
             self._db_sync_lock = asyncio.Lock()
             self._last_synced_period = 0
+            # A new period seen by the keep-warm job: written with the next
+            # standings a page asks for, so the job never wakes the database.
+            self._sync_owed: Optional[tuple] = None
             # Newest period the DB is known to hold a daily snapshot for. The
             # table only grows, so once seen it saves sync_db_now a query on
             # every call for the rest of that day.
@@ -145,8 +148,16 @@ class DataProvider:
         return await self._official_totals_df()
 
     async def _official_totals_df(self) -> pl.DataFrame:
+        if self._sync_owed is not None and not keeping_warm():
+            owed, self._sync_owed = self._sync_owed, None
+            background_tasks.spawn(self._sync_db_if_needed(*owed), name="standings-db-sync")
         return await serve_saved(self._inflight, 'totals', self._saved_totals(), self._fetch_totals,
                                  name='standings-refresh')
+
+    def has_espn_standings(self) -> bool:
+        """Whether standings from ESPN are in memory: without them a failed
+        fetch falls back to the database."""
+        return self._saved_totals() is not None
 
     def _saved_totals(self) -> Optional[Saved]:
         """The standings in memory, when they came from ESPN (the DB fallback
@@ -206,10 +217,11 @@ class DataProvider:
                     f"{len(totals_df)} teams, categories={categories}"
                 )
 
-                background_tasks.spawn(
-                    self._sync_db_if_needed(scoring_period_id, totals_df, self._standings_updated_ms(api_data)),
-                    name="standings-db-sync",
-                )
+                sync = (scoring_period_id, totals_df, self._standings_updated_ms(api_data))
+                if keeping_warm():
+                    self._sync_owed = sync
+                else:
+                    background_tasks.spawn(self._sync_db_if_needed(*sync), name="standings-db-sync")
 
                 return totals_df
 
@@ -602,6 +614,8 @@ class DataProvider:
             return await serve_saved(self._inflight, ('players', stat_split_type_id), saved, _fetch_and_transform,
                                      name=f'espn-players-refresh-{stat_split_type_id}')
 
+        except BackingOff:
+            raise
         except httpx.RequestError as e:
             self.logger.error(f"Error fetching players data from ESPN API (split={stat_split_type_id}): {type(e).__name__}: {e}")
             raise DataSourceError("Error fetching players data from ESPN API")

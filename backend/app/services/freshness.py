@@ -40,7 +40,7 @@ class Limits:
     games_s: float    # maximum age when one was
 
     def saved(self, value: T, age_s: float) -> Saved[T]:
-        return Saved(value, age_s, self.fresh_s, self.max_age_s(age_s))
+        return Saved(value, age_s, self.fresh_s, self.max_age_s(age_s), self.max_age_s(0))
 
     def max_age_s(self, age_s: float) -> float:
         if self.quiet_s == self.games_s:
@@ -113,6 +113,11 @@ def games_on_since(age_s: float) -> bool:
     now = _now_ms()
     last = bisect_right(tips, now) - 1
     return last >= 0 and tips[last] + GAME_ON_S * 1000 > now - age_s * 1000
+
+
+def games_on_now() -> bool:
+    """Whether the loaded schedule has a game on; False until it is loaded."""
+    return _tip_times() is not None and games_on_since(0)
 
 
 def standings_limits(standings_updated_ms: Optional[int]) -> Limits:

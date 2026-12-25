@@ -46,6 +46,15 @@ def nanmean(values) -> float:
     return float(np.where(mask, 0.0, v).sum() / count)
 
 
+def nanmean_rows(block: np.ndarray) -> list[float]:
+    """nanmean of each row of a 2-D float block, in one pass. The block must be
+    contiguous along its rows for the sums to be nanmean's to the bit."""
+    mask = np.isnan(block)
+    total = np.where(mask, 0.0, block).sum(axis=1)
+    with np.errstate(invalid="ignore"):  # a row with nothing but NaN
+        return (total / (block.shape[1] - mask.sum(axis=1))).tolist()
+
+
 def nanvar(values, ddof: int = 1) -> float:
     v = as_float(values)
     mask = np.isnan(v)

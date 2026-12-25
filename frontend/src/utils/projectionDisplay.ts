@@ -31,6 +31,11 @@ export const PROJECTION_STATUS = {
   red: { label: 'No data', hint: 'Not enough history to project' },
 } as const
 
+/** Adds a team to a filter's picks, or takes it out. */
+export function toggleTeam(picked: readonly string[], team: string): string[] {
+  return picked.includes(team) ? picked.filter((t) => t !== team) : [...picked, team]
+}
+
 /** Sort value from the model's line, so a minutes edit does not jump the row. */
 export function projectionSortValue(
   matchup: PlayerMatchup,

@@ -81,6 +81,7 @@ The components do most of this. When you write something of your own:
 | Small window next to its button | `Popover` | `BottomSheet` |
 | On/off switch | `SwitchTrack` inside a `role="switch"` button | same |
 | Button that opens your own list | `SelectButton`, with a ✕ `ClearableSelectButton` | `ChipSelect` |
+| Long table (hundreds of rows) | `useRowWindow` + `RowGap` | `DataTable` with `windowTexts` |
 | Table | `Table` with plain `th`/`td`, `SortHeader` for sorting; `size="own" head="own"` when the cells bring their own look | `DataTable`; `PhoneTable` for merged cells or rows between the rows |
 | Label over a number | `StatTile` | `StatTile` |
 | Tinted message | `Notice` | `PhoneNotice` |
