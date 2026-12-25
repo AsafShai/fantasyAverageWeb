@@ -13,6 +13,13 @@ export interface NextGameProjection {
   reset: () => void
 }
 
+/** Why the default minutes are what they are, when the injury report moved them. */
+export function minutesNote(data: PlayerNextGameProjection): string | null {
+  if (data.counted_out) return 'Listed Out or Doubtful: taken as not playing.'
+  const out = data.out_teammates ?? []
+  return out.length > 0 ? `Minutes adjusted: ${out.join(', ')} out.` : null
+}
+
 /**
  * A player's next-game projection for the profile (desktop and phone) and the player sheet.
  * No line (unknown player, too little history, no game) means no block; the unscheduled

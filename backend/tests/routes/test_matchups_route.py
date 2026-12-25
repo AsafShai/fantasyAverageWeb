@@ -402,10 +402,10 @@ async def test_injury_report_patches_cached_slate_without_resetting_its_age(mock
     assert first[0].injury_status is None
     cached_at = matchups_route._response_cache['today'][0]
 
-    matchups_route.apply_injury_changes({'anthonydavis': 'Out', 'someoneelse': 'Doubtful'})
+    matchups_route.apply_injury_changes({'anthonydavis': 'Questionable', 'someoneelse': 'Doubtful'})
 
     served = await matchups_route.get_matchups_today(date=None)
-    assert served[0].injury_status == 'Out'
+    assert served[0].injury_status == 'Questionable'
     assert served[0].player_name == 'Anthony Davis'
     assert matchups_route._response_cache['today'][0] == cached_at
     assert svc.get_games_today.await_count == 1  # patched in place, not rebuilt
@@ -413,6 +413,20 @@ async def test_injury_report_patches_cached_slate_without_resetting_its_age(mock
 
     matchups_route.apply_injury_changes({'anthonydavis': None})
     assert (await matchups_route.get_matchups_today(date=None))[0].injury_status is None
+
+
+@pytest.mark.asyncio
+async def test_a_player_going_out_rebuilds_the_slate(mock_services, swr_clock):
+    """Out and Doubtful move the teammates' default minutes, so that slate is
+    built again rather than patched."""
+    svc, _ = mock_services
+    await matchups_route.get_matchups_today(date=None)
+
+    matchups_route.apply_injury_changes({'anthonydavis': 'Out'})
+
+    assert 'today' not in matchups_route._response_cache
+    await matchups_route.get_matchups_today(date=None)
+    assert svc.get_games_today.await_count == 2
 
 
 @pytest.mark.asyncio
