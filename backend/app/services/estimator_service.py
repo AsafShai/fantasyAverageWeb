@@ -5,7 +5,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from app.config import settings
-from app.services.db_service import DBService
+from app.services.db_service import DBService, known_snapshot_period
 from app.services.nba_stats_service import NBAStatsService
 from app.services.team_slot_pace import get_team_slot_pace_df
 from app.utils.frames import records_frame
@@ -17,16 +17,6 @@ _NBA_AVG_PACE_FALLBACK = 65.9
 
 # The scheduler fires on Israel time.
 ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
-
-
-def _known_snapshot_period() -> int:
-    """DataProvider.known_snapshot_period(), or 0 when unknown."""
-    from app.services.data_provider import DataProvider
-    known = getattr(DataProvider(), 'known_snapshot_period', None)
-    try:
-        return int(known()) if callable(known) else 0
-    except (TypeError, ValueError):
-        return 0
 
 
 class EstimatorService:
@@ -116,7 +106,7 @@ class EstimatorService:
             return await self._run_and_store_locked()
 
     async def _run_and_store_locked(self, force: bool = False) -> bool:
-        known_period = _known_snapshot_period()
+        known_period = known_snapshot_period()
         if (not force and known_period and self._current_through_period is not None
                 and known_period <= self._current_through_period):
             logger.info(f"Estimator: no snapshot newer than period {known_period}, skipping")
