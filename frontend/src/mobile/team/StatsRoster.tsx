@@ -44,11 +44,12 @@ export function StatsRoster(p: MobileTeamDetailProps) {
 
   return (
     <>
-      <div className="mr-row">
+      <div className="mr-row max-[374px]:gap-1!">
         <HeatmapStatsSwitch on={p.statHeatmap} onChange={p.onStatHeatmap} />
         <Segmented
           label="Values"
           size="sm"
+          className="min-w-max!"
           options={[
             { value: 'avg', label: 'Per Game' },
             { value: 'tot', label: 'Totals' },
@@ -57,8 +58,8 @@ export function StatsRoster(p: MobileTeamDetailProps) {
           onChange={(v) => p.onShowAverages(v === 'avg')}
         />
         {p.showSortReset && (
-          <PhoneButton size="sm" onClick={p.onResetSort}>
-            Reset sort
+          <PhoneButton size="sm" className="max-[374px]:px-1.5!" aria-label="Reset sort" onClick={p.onResetSort}>
+            Reset
           </PhoneButton>
         )}
       </div>
