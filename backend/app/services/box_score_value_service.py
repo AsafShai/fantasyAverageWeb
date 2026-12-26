@@ -20,7 +20,8 @@ from datetime import date, timedelta
 
 from app.exceptions import DataSourceError
 from app.services.box_score_service import (
-    _due, _eastern_today, _minutes as _clock_minutes, _now, boxscore_for, scoreboard_for,
+    _FINAL_BOX, BoxScoreUnavailable, _due, _eastern_today, _minutes as _clock_minutes, _now, boxscore_for,
+    scoreboard_for,
 )
 from app.services.data_provider import get_data_provider
 from app.services.surprise_service import NOT_STARTED_SLOTS, fantasy_roster_for
@@ -252,8 +253,9 @@ def _slate_limits(games: list[dict], day: date, missing: bool) -> tuple[float, f
     # A box or the rosters that could not be read may be there in a moment.
     if missing:
         return MINUTE, 2 * MINUTE
+    # Built from the finished boxes, so it follows their stat corrections.
     if games and all(game["status"] == "final" for game in games) and day < _eastern_today():
-        return 6 * HOUR, DAY
+        return _FINAL_BOX
     now = _now()
     if any(game["status"] == "live" or _due(game, now) for game in games):
         return MINUTE, 2 * MINUTE
@@ -262,12 +264,15 @@ def _slate_limits(games: list[dict], day: date, missing: bool) -> tuple[float, f
 
 async def slate_values(day: date) -> dict:
     key = day.isoformat()
-    saved = None
+    saved, keep_saved = None, False
     hit = _cache.get(key)
     if hit is not None:
         built_at, games, missing, payload = hit[1]
-        saved = Saved(payload, time.monotonic() - built_at, *_slate_limits(games, day, missing))
-    return await serve_saved(_inflight, ("slate", key), saved, lambda: _build_slate(day, hit and hit[1][1]),
+        limits = _slate_limits(games, day, missing)
+        saved = Saved(payload, time.monotonic() - built_at, *limits)
+        keep_saved = limits == _FINAL_BOX and saved.age_s < saved.max_age_s
+    return await serve_saved(_inflight, ("slate", key), saved,
+                             lambda: _build_slate(day, hit and hit[1][1], keep_saved),
                              name=f"slate-values-{key}")
 
 
@@ -278,7 +283,9 @@ async def _prefetch_box(game_id: str) -> None:
         pass   # the build asks again and reports it
 
 
-async def _build_slate(day: date, last_games: list[dict] | None = None) -> dict:
+async def _build_slate(day: date, last_games: list[dict] | None = None, keep_saved: bool = False) -> dict:
+    """``keep_saved``: a complete finished night is still being served, so a
+    build that could not read everything fails instead of replacing it."""
     key = day.isoformat()
     built_at = time.monotonic()
     # The boxes known to be on are asked for along with the board, not after it.
@@ -365,6 +372,8 @@ async def _build_slate(day: date, last_games: list[dict] | None = None) -> dict:
         "fantasy_players": fantasy_players,
     }
     missing = not roster or any(isinstance(box, Exception) for box in boxes)
+    if missing and keep_saved:
+        raise BoxScoreUnavailable(f"Slate values {day}: a box or the rosters could not be read")
     timing = [{"game_id": game["game_id"], "status": game["status"], "start_time": game.get("start_time")} for game in games]
     ttl_dict.store(_cache, key, built_at + (2 * MINUTE if missing else DAY), (built_at, timing, missing, payload), _MAX_SLATES)
     return payload

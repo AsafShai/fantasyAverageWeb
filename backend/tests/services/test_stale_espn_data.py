@@ -195,7 +195,57 @@ def test_limits_of_a_slate():
     final = [{"status": "final", "start_time": ""}]
     assert values._slate_limits(live, date(2000, 1, 1), False) == (60, 120)
     assert values._slate_limits(final, date(2000, 1, 1), True) == (60, 120)   # a box is missing
-    assert values._slate_limits(final, date(2000, 1, 1), False) == (6 * 3600, 24 * 3600)
+    assert values._slate_limits(final, date(2000, 1, 1), False) == (5 * 60, 30 * 60)
+
+
+@pytest.fixture
+def finished_night(espn, monkeypatch):
+    """Last night's one finished game; the test changes its box or makes it fail."""
+    espn["board"] = board("final")
+    state = {"blk": "1", "error": None}
+
+    def side(abbr, starters):
+        return {"abbreviation": abbr, "logo": "", "starters": starters, "bench": []}
+
+    async def box(game_id):
+        if state["error"]:
+            raise state["error"]
+        player = {"player_id": "1", "name": "A", "position": "G", **dict.fromkeys(
+            ("min", "pts", "reb", "ast", "stl", "tov", "fg", "fg3", "ft"), ""), "blk": state["blk"]}
+        return {"game_id": game_id, "status": "final", "away": side("CHA", []), "home": side("ATL", [player])}
+
+    monkeypatch.setattr(values, "boxscore_for", box)
+    monkeypatch.setattr(values, "fantasy_roster_for", AsyncMock(return_value={1: {"team_id": 1, "slot": "PG"}}))
+    monkeypatch.setattr(values, "_league_categories", AsyncMock(return_value=(["BLK"], set())))
+    monkeypatch.setattr(values, "_fantasy_teams", AsyncMock(return_value=({1: "A"}, {1: "A"})))
+    return state
+
+
+async def blocks():
+    return [p["blk"] for p in (await values.slate_values(YESTERDAY))["players"]]
+
+
+@pytest.mark.asyncio
+async def test_a_finished_slate_picks_up_a_stat_correction(finished_night, clock):
+    assert await blocks() == ["1"]
+    finished_night["blk"] = "2"
+    clock["s"] += 5 * 60 + 1
+    assert await blocks() == ["1"]    # refreshed behind this visitor
+    await drain()
+    assert await blocks() == ["2"]
+
+
+@pytest.mark.asyncio
+async def test_a_box_that_fails_does_not_empty_a_finished_slate(finished_night, clock):
+    assert await blocks() == ["1"]
+    finished_night["error"] = boxes.BoxScoreUnavailable("bad payload")
+    clock["s"] += 5 * 60 + 1
+    assert await blocks() == ["1"]
+    await drain()
+    assert await blocks() == ["1"]
+    await drain()
+    clock["s"] += 30 * 60
+    assert await blocks() == []       # too old: what can be read now
 
 
 # --- the rosters behind a game log ------------------------------------------------
