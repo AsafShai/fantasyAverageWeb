@@ -3,6 +3,7 @@ import { familyName, zChipStyle } from './recapStarters'
 import type { DailyRecap, RecapMove, RecapPlayer, RecapStat, RecapSurpriseSide, RecapTeam } from '../../utils/dailyRecap'
 import { placesMoved, signedPoints } from '../../utils/dailyRecap'
 import { signedZ } from '../boxScores/linesOfTheNightFormat'
+import { weightsNote, type CategoryWeights } from '../../utils/categoryWeights'
 import './ShareCard.css'
 import './DailyRecapShareCard.css'
 
@@ -18,6 +19,8 @@ interface DailyRecapShareCardProps {
   /** The night had no NBA games: one block says so instead of the sections. */
   offNight?: boolean
   recap: DailyRecap
+  /** The category weights behind the night Z's. Undefined: even. */
+  weights?: CategoryWeights
   /** `@font-face` rules for the poster's typefaces (recapFonts.ts). Without
    * them the card falls back to the system's condensed faces. */
   fontCss?: string
@@ -381,7 +384,7 @@ function ReportHead({ subtitle, note }: { subtitle: string; note?: string }) {
 
 /** One poster: five rows, two sections each. A night without NBA games has
  * nothing to rank or list, so it is the masthead and one block. */
-export const DailyRecapShareCard = ({ subtitle, note, teamsLeftOut, offNight, recap, fontCss }: DailyRecapShareCardProps) => {
+export const DailyRecapShareCard = ({ subtitle, note, teamsLeftOut, offNight, recap, weights, fontCss }: DailyRecapShareCardProps) => {
   if (offNight) {
     return (
       <div className="share-card share-card--recap">
@@ -427,6 +430,7 @@ export const DailyRecapShareCard = ({ subtitle, note, teamsLeftOut, offNight, re
       </section>
       <footer className="drc-foot">
         <span>{teamsLeftOut ? 'Averages, rankings, last 1 day, teams that played' : 'Averages, rankings, last 1 day'}</span>
+        <span>{weightsNote(weights)}</span>
         <span>Lines, boom and bust from last night</span>
       </footer>
     </div>

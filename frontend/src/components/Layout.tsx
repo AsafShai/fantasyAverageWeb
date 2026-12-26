@@ -1,6 +1,8 @@
 import { Link, useLocation } from 'react-router'
 import { Suspense, useState, useEffect, useRef } from 'react'
 import Footer from './Footer'
+import { SettingsLink } from './SettingsLink'
+import { WeightsStripe } from './WeightsStripe'
 import { MyTeamSelect } from './MyTeamSelect'
 import PageFrame from './PageFrame'
 import { CommandPalette, loadPalette, useOpenedOnce } from './lazyOverlays'
@@ -10,7 +12,7 @@ import { KeptStateProvider, useKeptValues } from '../hooks/useKeptState'
 import MobileShell from '../mobile/shell/MobileShell'
 import { NavIcon } from './NavIcon'
 import { SkipLink, MAIN_ID } from './SkipLink'
-import { arrowKeys, Button, useClickAway, useEscape } from '../ui'
+import { arrowKeys, Button, buttonClass, useClickAway, useEscape } from '../ui'
 
 const MENU_KEYS = arrowKeys({ items: '[role="menuitem"]' })
 
@@ -66,6 +68,8 @@ const MobileSearchIconButton = ({ onClick }: { onClick: () => void }) => {
     </Button>
   )
 }
+
+const gearClass = (active: boolean) => buttonClass({ variant: 'ghost', size: 'icon' }, `shrink-0 ${active ? 'bg-chip-blue text-link-strong' : ''}`)
 
 const Layout = () => {
   const [searchOpen, setSearchOpen] = useState(false)
@@ -369,7 +373,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
             </Link>
 
             {/* Desktop Navigation */}
-            <div className="hidden md:flex items-center gap-0.5 min-w-0 overflow-x-auto">
+            <div className="hidden md:flex ml-auto items-center gap-0.5 min-w-0 overflow-x-auto">
               {navGroups.map((group) => (
                 <DesktopNavGroup
                   key={group.key}
@@ -380,7 +384,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
                 />
               ))}
 
-              <div aria-hidden="true" className="mx-3 h-6 w-0.5 bg-track-3 dark:bg-mark shrink-0 rounded-full" />
+              <div aria-hidden="true" className="mx-1.5 xl:mx-3 h-6 w-0.5 bg-track-3 dark:bg-mark shrink-0 rounded-full" />
               <MyTeamSelect />
               <SearchButton onClick={() => setSearchOpen(true)} />
               <Button
@@ -393,6 +397,10 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
               >
                 <span className="text-sm" aria-hidden="true">{darkMode ? '☀️' : '🌙'}</span>
               </Button>
+            </div>
+            {/* Outside the row above, which scrolls when the window is narrow. */}
+            <div className="hidden md:block -ml-1.5 shrink-0">
+              <SettingsLink size={18} className={active => `${gearClass(active)} h-8 w-8`} />
             </div>
 
             {/* Mobile: search + dark toggle + hamburger */}
@@ -407,6 +415,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
               >
                 <span className="text-base" aria-hidden="true">{darkMode ? '☀️' : '🌙'}</span>
               </Button>
+              <SettingsLink size={18} className={gearClass} />
               <button
                 ref={hamburger}
                 type="button"
@@ -446,6 +455,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
           )}
         </div>
       </nav>
+      <WeightsStripe />
 
       <main id={MAIN_ID} tabIndex={-1} className="relative z-10 py-8 flex-1 outline-none">
         <PageFrame />

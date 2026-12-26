@@ -14,6 +14,7 @@ import InjuryBadge from '../InjuryBadge'
 import { MyTeamMark } from '../MyTeamMark'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
+import { WeightedMark } from '../WeightedMark'
 
 /** The whole title row folds the card. */
 const FOLD_ROW = '[&_h2]:-my-2! [&_h2]:flex-1 [&_h2_button]:min-h-11! [&_h2_button]:w-full [&_h2_button>span]:flex-1'
@@ -96,13 +97,16 @@ export default function BenchedStars() {
   )
 
   if (mobile) {
-    return <PhoneCard className={FOLD_ROW} aria-label="Benched stars" title={title} fold={{ open, onToggle: toggle }}>{body}</PhoneCard>
+    return <PhoneCard className={FOLD_ROW} aria-label="Benched stars" title={title} mark={<WeightedMark />} fold={{ open, onToggle: toggle }}>{body}</PhoneCard>
   }
   return (
     <Card as="section" look="soft" className={`min-w-0 p-4 ${FOLD_ROW}`} aria-label="Benched stars">
-      <Heading size="base" className="sm:text-lg">
-        <FoldTitle open={open} onToggle={toggle}>{title}</FoldTitle>
-      </Heading>
+      <div className={`flex items-center gap-2.5 ${open ? 'mb-1' : ''}`}>
+        <Heading size="base" className="sm:text-lg">
+          <FoldTitle open={open} onToggle={toggle}>{title}</FoldTitle>
+        </Heading>
+        <WeightedMark />
+      </div>
       {open && body}
     </Card>
   )

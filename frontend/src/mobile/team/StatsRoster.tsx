@@ -9,6 +9,8 @@ import DateRangePicker, { CoverageNotice } from '../../components/DateRangePicke
 import { Th, NameCell, StatusCell } from './rosterCells'
 import { slotOf } from './slotOf'
 import { injuryBadgeFor } from '../../utils/injuryBadges'
+import { FollowsWeights } from '../../components/WeightsStripe'
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
 
 // ── Stats ──────────────────────────────────────────────────────────────────
 
@@ -24,6 +26,7 @@ const fmtRange = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en
 export function StatsRoster(p: MobileTeamDetailProps) {
   const [customOpen, setCustomOpen] = useState(false)
   const injuryBadges = useInjuryBadges(p.coverageDate)
+  const weighted = !!useFollowedWeights()
   const isPct = (k: string) => k === 'fg_percentage' || k === 'ft_percentage'
   const avg = p.teamAverage
   const sortProps = { sortBy: p.sortBy, sortOrder: p.sortOrder, onSort: p.onSort }
@@ -48,6 +51,7 @@ export function StatsRoster(p: MobileTeamDetailProps) {
         <Segmented
           label="Values"
           size="sm"
+          className="min-w-max!"
           options={[
             { value: 'avg', label: 'Per Game' },
             { value: 'tot', label: 'Totals' },
@@ -56,21 +60,23 @@ export function StatsRoster(p: MobileTeamDetailProps) {
           onChange={(v) => p.onShowAverages(v === 'avg')}
         />
         {p.showSortReset && (
-          <PhoneButton size="sm" onClick={p.onResetSort}>
-            Reset sort
+          <PhoneButton size="sm" aria-label="Reset sort" onClick={p.onResetSort}>
+            Reset
           </PhoneButton>
         )}
       </div>
-      <ChipRow label="Period">
-        {PERIODS.map((o) => (
-          <Chip key={o.value} selected={p.timePeriod === o.value} onClick={() => p.onTimePeriod(o.value)}>
-            {o.label}
+      <div className="mr-row">
+        <ChipRow label="Period">
+          {PERIODS.map((o) => (
+            <Chip key={o.value} selected={p.timePeriod === o.value} onClick={() => p.onTimePeriod(o.value)}>
+              {o.label}
+            </Chip>
+          ))}
+          <Chip selected={p.timePeriod === 'custom'} aria-expanded={customOpen} onClick={() => setCustomOpen((v) => !v)}>
+            📆 Custom
           </Chip>
-        ))}
-        <Chip selected={p.timePeriod === 'custom'} aria-expanded={customOpen} onClick={() => setCustomOpen((v) => !v)}>
-          📆 Custom
-        </Chip>
-      </ChipRow>
+        </ChipRow>
+      </div>
       {p.timePeriod === 'custom' && p.customRange && !customOpen && (
         <div className="mr-row">
           <Chip
@@ -188,7 +194,12 @@ export function StatsRoster(p: MobileTeamDetailProps) {
           </PhoneTable>
         </div>
       )}
-      <span className="mr-meta">Tap a header to sort. Untick INCL to leave a player out of the team row.</span>
+      {/* Only the # column follows the weights: the stripe names them, this says where. */}
+      <FollowsWeights />
+      <span className="mr-meta">
+        Tap a header to sort. Untick INCL to leave a player out of the team row.
+        {weighted && ' # is the league rank with your category weights.'}
+      </span>
     </>
   )
 }

@@ -17,8 +17,11 @@ standings, teams), so a change counts only when its interval stays clear of zero
 
 - **Features: none found.** We rewrote every result from 15 January 2026 on. None of
   the 419 features known before that night's games moved, for 83,906 player games.
-- **Shipped models: 2026-27 is clean.** Their row count matches the seasons
-  2022-23 to 2025-26, so all of 2026-27 so far is unseen. It is the main test here.
+- **The models scored here had not seen 2026-27.** The numbers below were measured
+  with the models shipped until December 2026, trained on 2022-23 to 2025-26, so
+  2026-27 is the main test here. The models shipped since then are also trained on
+  2026-27 up to 23 December, so a new run scores that season with models of the
+  same recipe trained on the earlier seasons only (`players train 2026-27`).
 - **The model card is not a forecast.** Its numbers use the minutes the player
   *really* played: points miss by 5.1 there. Before a game, with minutes
   guessed, they miss by about 6.0.

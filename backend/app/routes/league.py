@@ -6,6 +6,7 @@ from app.services.draft_report_service import DraftReportService
 from app.services.today_service import TodayService
 from app.services.league_activity_service import get_league_activity_service
 from app.exceptions import ResourceNotFoundError, DataSourceError
+from app.utils.category_weights import WEIGHTS_MAX_LENGTH, WEIGHTS_PATTERN, parse_category_weights
 from datetime import date
 from typing import Annotated, Optional
 import logging
@@ -15,6 +16,11 @@ logger = logging.getLogger(__name__)
 
 LeagueServiceDep = Annotated[LeagueService, Depends(LeagueService)]
 DraftReportServiceDep = Annotated[DraftReportService, Depends(DraftReportService)]
+CategoryWeightsQuery = Annotated[Optional[str], Query(
+    pattern=WEIGHTS_PATTERN, max_length=WEIGHTS_MAX_LENGTH,
+    description="Category weights for the z-scores and ranks, 0 to 2, such as `AST:1.3,FT%:0`. "
+                "A category left out counts once.",
+)]
 
 # One instance, so the composed-response cache and the matchup service's own
 # schedule cache survive across requests.
@@ -125,11 +131,11 @@ async def get_draft_report(
 
 
 @router.get("/activity", response_model=LeagueActivity)
-async def get_league_activity() -> LeagueActivity:
+async def get_league_activity(weights: CategoryWeightsQuery = None) -> LeagueActivity:
     """Every add, drop, waiver claim and trade this season, plus what each side
     of each trade got while the players were on its roster."""
     try:
-        return await get_league_activity_service().get_activity()
+        return await get_league_activity_service().get_activity(parse_category_weights(weights))
     except DataSourceError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:
@@ -151,11 +157,11 @@ async def get_latest_moves(limit: int = Query(8, ge=1, le=50)) -> LatestMoves:
 
 
 @router.get("/players/{player_id}/history", response_model=PlayerLeagueHistory)
-async def get_player_league_history(player_id: int) -> PlayerLeagueHistory:
+async def get_player_league_history(player_id: int, weights: CategoryWeightsQuery = None) -> PlayerLeagueHistory:
     """One player's drafts, adds, waiver claims, drops and trades in this league
     this season, plus which team had him when. Lineup moves are left out."""
     try:
-        return await get_league_activity_service().get_player_history(player_id)
+        return await get_league_activity_service().get_player_history(player_id, parse_category_weights(weights))
     except DataSourceError as e:
         raise HTTPException(status_code=503, detail=str(e))
     except Exception as e:

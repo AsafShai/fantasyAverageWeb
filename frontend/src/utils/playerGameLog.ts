@@ -1,3 +1,4 @@
+import type { CategoryWeights } from './categoryWeights'
 import type { Player, PlayerGameLogGame, PlayerGameLogResponse } from '../types/api'
 import { gameZ } from '../components/boxScores/slateValues'
 
@@ -84,15 +85,15 @@ export function gameLineStats(game: PlayerGameLogGame): Record<string, number> {
 
 /**
  * This player's Z for each game he played, measured against the season's pool:
- * the number the box score shows for that game. Empty without the season's
+ * the number the box score shows for that game, under the same category weights. Empty without the season's
  * players.
  */
-export function zByGame(data: PlayerGameLogResponse | undefined, seasonPlayers?: Player[] | null): Map<string, number> {
+export function zByGame(data: PlayerGameLogResponse | undefined, seasonPlayers?: Player[] | null, weights?: CategoryWeights): Map<string, number> {
   const map = new Map<string, number>()
   if (!data?.categories?.length || !seasonPlayers?.length) return map
   for (const game of data.games) {
     if (game.minutes <= 0) continue
-    const z = gameZ(gameLineStats(game), seasonPlayers, data.categories, data.reverse_categories ?? [])
+    const z = gameZ(gameLineStats(game), seasonPlayers, data.categories, data.reverse_categories ?? [], weights)
     if (z != null) map.set(game.game_id, z)
   }
   return map

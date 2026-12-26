@@ -18,12 +18,19 @@ test.describe('phone settings', () => {
     }
   }
 
-  test('the gear opens Settings; desktop has no such page', async ({ page }) => {
+  test('the gear opens Settings, with the category weights in it', async ({ page }) => {
     await shot(page, '1-home-with-gear')
     await page.getByRole('link', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+    const weights = page.getByRole('button', { name: /^Category weights/ })
+    await expect(weights).toHaveAttribute('aria-expanded', 'true')
     await expectNoHorizontalScroll(page)
+    // Folded once, it stays folded.
+    await weights.click()
+    await expect(page.getByRole('slider')).toHaveCount(0)
+    await page.reload()
+    await expect(weights).toHaveAttribute('aria-expanded', 'false')
     await shot(page, '2-settings')
   })
 
@@ -85,8 +92,72 @@ test.describe('phone settings', () => {
   })
 })
 
-test('desktop: /settings has no page and goes home', async ({ page }) => {
+test('desktop: the gear in the header opens Settings, which is only the category weights', async ({ page }) => {
   test.skip(isMobile(page), 'desktop only')
-  await page.goto('/settings')
-  await expect(page).toHaveURL(/localhost:\d+\/$/)
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('slider', { name: /weight$/ })).toHaveCount(8)
+  // Long enough to set a tenth with the mouse.
+  const lengths = await page.getByRole('slider', { name: /weight$/ }).evaluateAll(all => all.map(slider => slider.getBoundingClientRect().width))
+  expect(Math.min(...lengths)).toBeGreaterThan(120)
+  await expect(page.getByRole('main').getByRole('combobox')).toHaveCount(0)
+  await expectNoHorizontalScroll(page)
+})
+
+test('Player Rankings keeps its weights to itself until they are saved to global', async ({ page }) => {
+  const flag = isMobile(page) ? '?ff=mobile' : ''
+  await page.goto(`/player-rankings${flag}`)
+  const card = page.getByRole('region', { name: 'Category weights' })
+  const head = card.getByRole('button', { name: /^Category weights/ })
+  await expect(head).toContainText('Global')
+  if (await head.getAttribute('aria-expanded') === 'false') await head.click()
+  await card.locator('div').filter({ has: page.getByRole('slider', { name: 'PTS weight' }) }).last().getByRole('button', { name: /punt/i }).click()
+  await expect(head).toContainText('Only here')
+
+  const globalPts = () => page.evaluate(() => JSON.parse(localStorage.getItem('fw:playerRankings.weights') ?? '{}').PTS)
+  expect(await globalPts()).toBe(1)
+  // Still there on the next visit, still only here.
+  await page.reload()
+  await expect(head).toContainText('Only here')
+  await expect(head).toContainText('PTS punt')
+
+  await card.getByRole('button', { name: 'Save to global' }).click()
+  await expect(head).toContainText('Global')
+  expect(await globalPts()).toBe(0)
+  await card.getByRole('button', { name: 'Undo' }).click()
+  await expect(head).toContainText('Only here')
+  expect(await globalPts()).toBe(1)
+  await card.getByRole('button', { name: 'Back to global' }).click()
+  await expect(head).toContainText('Global')
+  await expect(head).toContainText('Every category at 1')
+  await expectNoHorizontalScroll(page)
+})
+
+test('the gear is a toggle: a second click returns to the page, filters and all', async ({ page }) => {
+  const phone = isMobile(page)
+  await page.goto(`/activity?tab=pickups${phone ? '&ff=mobile' : ''}`)
+  const gear = page.getByRole('link', { name: 'Settings' })
+  await gear.click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await gear.click()
+  await expect(page).toHaveURL(/\/activity\?tab=pickups/)
+
+  if (phone) {
+    // Opened over the menu, and closed over it: the menu does not come back.
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await gear.click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await gear.click()
+    await expect(page).toHaveURL(/\/activity\?tab=pickups/)
+    await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0)
+  }
+
+  // Opened from its own address there is no page to return to: Home.
+  const direct = await page.context().newPage()
+  await direct.goto(new URL('/settings', page.url()).href)
+  await expect(direct.getByRole('link', { name: 'Close Settings' })).toHaveAttribute('href', '/')
+  await direct.close()
 })

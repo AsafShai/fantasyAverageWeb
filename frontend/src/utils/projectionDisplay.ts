@@ -1,3 +1,4 @@
+import type { CategoryWeights } from './categoryWeights'
 import type { Player, PlayerMatchup, ProjectionStats } from '../types/api'
 import { coherentInts } from './coherentRound'
 import { categoryZAgainstPool, DEFAULT_CATEGORIES, explainScoreAgainstPool, seasonReferencePool, type RankingCategory, type ScoreExplanation } from './playerRankings'
@@ -23,7 +24,7 @@ export const PROJECTION_STAT_COLS: [Exclude<ProjectionSortKey, 'z' | 'min' | 'fg
 ]
 
 export const PROJECTION_Z_TITLE =
-  'This projected line versus the season pool, equal weights. The average of each category\'s z-score. 0 matches the average.'
+  'This projected line versus the season pool. The average of each category\'s z-score, times its weight in Settings. 0 matches the average.'
 
 export const PROJECTION_STATUS = {
   green: { label: 'Ready', hint: 'Minutes look stable' },
@@ -42,12 +43,13 @@ export function projectionSortValue(
   key: ProjectionSortKey,
   zPool: Player[] = [],
   integerMode = false,
+  weights?: CategoryWeights,
 ): number {
   const projection = matchup.projection
   if (!projection || projection.status === 'red' || !projection.stats) return Number.NEGATIVE_INFINITY
   if (key === 'min') return projection.default_minutes
   if (key === 'z') {
-    return projectionLineZ(matchup, displayedProjectionStats(projection.stats, integerMode), zPool) ?? Number.NEGATIVE_INFINITY
+    return projectionLineZ(matchup, displayedProjectionStats(projection.stats, integerMode), zPool, weights) ?? Number.NEGATIVE_INFINITY
   }
   return projection.stats[key]
 }
@@ -58,11 +60,12 @@ export function sortProjectionRows(
   dir: ProjectionSortDir,
   zPool: Player[] = [],
   integerMode = false,
+  weights?: CategoryWeights,
 ): PlayerMatchup[] {
   const sign = dir === 'desc' ? -1 : 1
   return [...rows].sort((a, b) => {
-    const left = projectionSortValue(a, key, zPool, integerMode)
-    const right = projectionSortValue(b, key, zPool, integerMode)
+    const left = projectionSortValue(a, key, zPool, integerMode, weights)
+    const right = projectionSortValue(b, key, zPool, integerMode, weights)
     const leftMissing = !Number.isFinite(left)
     const rightMissing = !Number.isFinite(right)
     if (leftMissing || rightMissing) {
@@ -155,18 +158,19 @@ export function projectionCategoryZ(
   return categoryZAgainstPool(projectionAsPlayer(matchup, stats), pool, 'per_game', DEFAULT_CATEGORIES)
 }
 
-/** Equal-weight average of the category z-scores, same total Z as Player Rankings and Box Scores. */
+/** Average of the category z-scores times their weights, the same total Z as Box Scores. */
 export function projectionLineZ(
   matchup: PlayerMatchup,
   stats: ProjectionStats,
   pool: Player[],
+  weights: CategoryWeights = {},
 ): number | undefined {
   const z = projectionCategoryZ(matchup, stats, pool)
   if (DEFAULT_CATEGORIES.some(cat => z[cat] == null || !Number.isFinite(z[cat]))) return undefined
-  return DEFAULT_CATEGORIES.reduce((sum, cat) => sum + (z[cat] ?? 0), 0) / DEFAULT_CATEGORIES.length
+  return DEFAULT_CATEGORIES.reduce((sum, cat) => sum + (z[cat] ?? 0) * (weights[cat] ?? 1), 0) / DEFAULT_CATEGORIES.length
 }
 
-/** Category lines behind a projected line's Z, for the same breakdown Box Scores opens. */
+/** Category lines behind a projected line's Z, each before its weight, for the same breakdown Box Scores opens. */
 export function projectionScoreExplanation(
   matchup: PlayerMatchup,
   stats: ProjectionStats,

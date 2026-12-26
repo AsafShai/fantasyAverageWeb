@@ -5,6 +5,7 @@ import { Button, ClearableSelectButton, MenuItem, SearchMenu, SwitchTrack, TextI
 import { fantasyTeamOptionLabel } from '../../myTeam/display'
 import { PlayerZBreakdownButton } from '../boxScores/ZScoreBreakdown'
 import type { ScoreExplanation } from '../../utils/playerRankings'
+import type { CategoryWeights } from '../../utils/categoryWeights'
 import { matchupLabel, projectionZHeat, PROJECTION_STATUS, PROJECTION_Z_TITLE, signedProjectionZ, toggleTeam } from '../../utils/projectionDisplay'
 
 const TEAM_LIST_KEYS = arrowKeys({ items: '[role="option"]' })
@@ -295,13 +296,14 @@ export function MatchupMark({ team, opponent, home, size = 16 }: {
 }
 
 export function ProjectionZ({
-  z, look = 'desktop', name, playerId, explanation,
+  z, look = 'desktop', name, playerId, explanation, weights,
 }: {
   z?: number
   look?: 'desktop' | 'phone'
   name: string
   playerId?: number
   explanation: ScoreExplanation | null
+  weights?: CategoryWeights
 }) {
   if (z == null || !Number.isFinite(z)) {
     return <span className={look === 'phone' ? 'text-mr-faint' : 'text-faint'}>—</span>
@@ -315,7 +317,8 @@ export function ProjectionZ({
         playerId={playerId != null ? String(playerId) : undefined}
         explanation={explanation}
         sheetOnPhone={look === 'phone'}
-        about="This projection vs the season average · equal weights"
+        weights={weights}
+        about={`This projection vs the season average · ${weights ? 'your category weights' : 'equal weights'}`}
         className={look === 'phone' ? 'text-base font-bold' : 'text-sm font-semibold'}
       />
     </span>

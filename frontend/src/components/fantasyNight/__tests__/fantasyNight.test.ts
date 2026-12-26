@@ -4,6 +4,7 @@ import {
   buildNightPlayerRows,
   finishedGamesOnly,
   playersStillPlaying,
+  reweighNightRows,
   withPlayersInProgress,
   categoryTone,
   chipName,
@@ -92,6 +93,14 @@ describe('Fantasy Night player rows', () => {
     expect(sorted('rostered')).toEqual(['starter', 'bench'])
     expect(sorted('starters')).toEqual(['starter'])
     expect(sorted('fa')).toEqual(['fa'])
+  })
+
+  it('gives the even Night Z back for a share image made from weighted rows', () => {
+    const values = slate([line('a', { MIN: 30, PTS: 30 }), line('b', { MIN: 20, PTS: 5 })])
+    const even = buildNightPlayerRows(values, SEASON, TEAMS)
+    const weighted = buildNightPlayerRows(values, SEASON, TEAMS, { PTS: 1.5 })
+    expect(weighted[0].z).toBeCloseTo(even[0].z * 1.5)
+    expect(reweighNightRows(weighted).map(row => row.z)).toEqual(even.map(row => row.z))
   })
 
   it('sorts unrounded percentages and keeps missing values last in both directions', () => {

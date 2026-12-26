@@ -70,6 +70,22 @@
     "WINGSPAN_IN",
     "REACH_IN",
     "WING_MINUS_HEIGHT",
-    "USG_w5_mean"
+    "USG_w5_mean",
+    "OUT_MIN",
+    "OUT_MIN_POS",
+    "OUT_N",
+    "D_OUT_MIN",
+    "VAC_PTS",
+    "VAC_FGA",
+    "VAC_AST",
+    "VAC_REB",
+    "VAC_FG3A",
+    "VAC_FTA",
+    "DVAC_PTS",
+    "DVAC_FGA",
+    "DVAC_AST",
+    "DVAC_REB",
+    "DVAC_FG3A",
+    "DVAC_FTA"
   ]
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import { useMyTeam } from '../../context/MyTeamContext'
 import {
@@ -151,10 +152,11 @@ export function useWithWithout() {
     }] : []))
   }, [injuryReport, season, team])
 
+  const weights = useFollowedWeights()
   const zContext = useMemo(() => {
     if (!leaguePlayers || !season) return null
-    return buildZContext(leaguePlayers, season.categories, season.reverse_categories)
-  }, [leaguePlayers, season])
+    return buildZContext(leaguePlayers, season.categories, season.reverse_categories, weights)
+  }, [leaguePlayers, season, weights])
 
   const pickedIds = useMemo(() => userPicks ?? [], [userPicks])
   // Says why the page opened on this team; gone once you pick a team or a player.
@@ -218,6 +220,12 @@ export function useWithWithout() {
     if (!season || !split) return []
     return teammateRows(season, pickedIds, split.kinds, columns, zContext)
   }, [season, split, pickedIds, columns, zContext])
+  /** The same rows with every category counting the same, for the share image. */
+  const evenRows = useMemo(() => {
+    if (!weights || !leaguePlayers || !season || !split) return null
+    const even = buildZContext(leaguePlayers, season.categories, season.reverse_categories)
+    return new Map(teammateRows(season, pickedIds, split.kinds, columns, even).map(row => [row.player.player_id, row]))
+  }, [weights, leaguePlayers, season, split, pickedIds, columns])
 
   const { rows, hiddenSmall } = useMemo(() => {
     let out = allRows
@@ -324,6 +332,8 @@ export function useWithWithout() {
     nbaTeams,
     team,
     teamId,
+    weights,
+    evenRow: (row: TeammateRow) => evenRows?.get(row.player.player_id) ?? row,
     pickTeam,
     autoNote,
     season,

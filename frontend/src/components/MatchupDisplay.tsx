@@ -3,6 +3,7 @@ import type { DefRanks, DefValues, PlayerMatchup, PlayerStats, ProjectionStats }
 import { usePredictProjectionMutation } from '../store/api/fantasyApi';
 import { usePersistedState } from '../hooks/usePersistedState';
 import { minutesNote } from '../hooks/useNextGameProjection';
+import { whoIsOut, whoIsOutKey } from '../hooks/useAdjustableProjection';
 import { coherentInts } from '../utils/coherentRound';
 import { bestCat, RANK_LABELS } from '../utils/bestCat';
 import { MinutesStepper } from '../ui/MinutesStepper';
@@ -131,7 +132,8 @@ export function MatchupExpandPanel({
   const [stats, setStats] = useState<ProjectionStats | null>(proj?.stats ?? null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const slateKey = `${matchup.opponent}|${proj?.default_minutes}`;
+  // Who is out moves the line even when the default minutes do not.
+  const slateKey = `${matchup.opponent}|${proj?.default_minutes}|${whoIsOutKey(proj)}`;
   const [syncedSlateKey, setSyncedSlateKey] = useState(slateKey);
   if (slateKey !== syncedSlateKey) {
     setSyncedSlateKey(slateKey);
@@ -151,6 +153,7 @@ export function MatchupExpandPanel({
         const res = await predict({
           player_name: matchup.player_name, opponent: matchup.opponent,
           is_home: matchup.is_home, minutes: v,
+          ...whoIsOut(matchup.pro_team, proj),
         }).unwrap();
         setStats(res.stats);
       } catch { /* ignore transient predict errors */ }

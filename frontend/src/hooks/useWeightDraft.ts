@@ -57,3 +57,20 @@ export function useWeightDraft(initialWeights: Weights, onCommit: (weights: Weig
 
   return { weights, isPunted, slide, togglePunt }
 }
+
+/**
+ * The sliders keep their own drag state, so they have to start over when the
+ * weights change from outside (a reset, an undo) but not for a change they made
+ * themselves. Gives them their `key` and their `onCommit`.
+ */
+export function useSlidersKey(categories: RankingCategory[], weights: Weights, onChange: (weights: Weights) => void) {
+  const shownBy = (w: Weights) => JSON.stringify(categories.map(cat => [cat, w[cat] ?? 1]))
+  const current = shownBy(weights)
+  const [sliders, setSliders] = useState({ showing: current, key: 0 })
+  if (sliders.showing !== current) setSliders({ showing: current, key: sliders.key + 1 })
+  const commit = (next: Weights) => {
+    setSliders(({ key }) => ({ key, showing: shownBy(next) }))
+    onChange(next)
+  }
+  return { key: sliders.key, commit }
+}

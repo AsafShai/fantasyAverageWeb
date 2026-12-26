@@ -1,3 +1,4 @@
+import { weightsNote, type CategoryWeights } from '../../utils/categoryWeights'
 import type { CSSProperties } from 'react'
 import type { ShareCardTheme } from './ShareCard'
 import { chipName, formatNightZ, type NightPlayer, type NightTeam } from '../fantasyNight/fantasyNight'
@@ -16,9 +17,11 @@ interface FantasyNightShareCardProps extends ShareCardTheme {
   teams: NightTeam[]
   rankedCount: number
   leagueTeamCount: number
-  /** Some teams are unticked in the page's team filter. */
   /** Leaves the bench line out, as the page's "Starters only" does. */
   startersOnly: boolean
+  /** The category weights behind the Night Z. Undefined: even. */
+  weights?: CategoryWeights
+  /** Some teams are unticked in the page's team filter. */
   filtered: boolean
   highlightTeamId: number | null
   /** The poster's typefaces, embedded (see recapFonts.ts). Without them the
@@ -93,6 +96,7 @@ export const FantasyNightShareCard = ({
   rankedCount,
   leagueTeamCount,
   startersOnly,
+  weights,
   filtered,
   highlightTeamId,
   fontCss,
@@ -157,6 +161,7 @@ export const FantasyNightShareCard = ({
       </ol>
       <footer className="drc-foot">
         <span>Night Z: mean category Z against the season · ranked by the starters' average{startersOnly ? ' · starters only' : ''}</span>
+        <span>{weightsNote(weights)}</span>
         <span>{filtered ? `${shown} of ${leagueTeamCount} teams shown` : `${shown} team${shown === 1 ? '' : 's'}`}</span>
       </footer>
     </div>

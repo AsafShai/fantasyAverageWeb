@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { explainGameLine, gameZ, slatePlayerValues, slateReferencePool } from '../slateValues'
+import { explainGameLine, gameZ, reweighLines, slatePlayerValues, slateReferencePool } from '../slateValues'
 import type { SlateLine, SlateValues } from '../../../types/boxScore'
 import type { Player } from '../../../types/api'
 
@@ -116,5 +116,33 @@ describe('slatePlayerValues', () => {
     const night = slate([line('a', { MIN: 20, PTS: 10 }), line('b', { MIN: 30, PTS: 30 })])
     expect(slatePlayerValues(night, opening).map(p => [p.player_id, p.z])).toEqual([['b', 1], ['a', -1]])
     expect(gameZ({ MIN: 30, PTS: 30 }, opening, ['PTS'], [])).toBeNull()
+  })
+})
+
+describe('category weights on a night', () => {
+  const values = slate([
+    line('scorer', { MIN: 30, PTS: 30, REB: 8 }),
+    line('big', { MIN: 30, PTS: 10, REB: 14 }),
+    line('bench', { MIN: 10, PTS: 8, REB: 2 }),
+  ], ['PTS', 'REB'])
+
+  it('scales each category in the total, over the number of categories', () => {
+    const even = slatePlayerValues(values, [])
+    const weights = { PTS: 0, REB: 2 }
+    const weighted = slatePlayerValues(values, [], weights)
+    expect(even[0].player_id).toBe('scorer')
+    expect(weighted[0].player_id).toBe('big')
+    for (const player of weighted) {
+      const before = even.find(other => other.player_id === player.player_id)!
+      expect(player.categoryZ).toEqual(before.categoryZ)
+      expect(player.z).toBeCloseTo(before.categoryZ!.REB)
+    }
+  })
+
+  it('turns one set of weights into another, as a share image does', () => {
+    const weights = { PTS: 0.3, REB: 1.7 }
+    const ids = (players: { player_id: string; z: number }[]) => players.map(p => [p.player_id, Number(p.z.toFixed(6))])
+    expect(ids(reweighLines(slatePlayerValues(values, [], weights)))).toEqual(ids(slatePlayerValues(values, [])))
+    expect(ids(reweighLines(slatePlayerValues(values, []), weights))).toEqual(ids(slatePlayerValues(values, [], weights)))
   })
 })

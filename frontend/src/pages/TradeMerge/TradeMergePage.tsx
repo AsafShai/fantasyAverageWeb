@@ -1,10 +1,11 @@
+import { useShareWeights } from '../../hooks/useShareWeights'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { Player, TimePeriod } from '../../types/api'
 import { usePersistedState } from '../../hooks/usePersistedState'
+import { usePageWeights } from '../../hooks/useCategoryWeights'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { useMobileRedesign } from '../../mobile/flag'
-import { DEFAULT_CATEGORIES, type RankingCategory } from '../../utils/playerRankings'
 import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { ShareCardButton } from '../../components/share/ShareCardButton'
@@ -27,7 +28,6 @@ import { radioKeys, radioProps } from '../../ui'
 import '../../mobile/mobile.css'
 import './tradeMerge.css'
 
-const EVEN_WEIGHTS = Object.fromEntries(DEFAULT_CATEGORIES.map(cat => [cat, 1])) as Record<RankingCategory, number>
 const LENSES: Lens[] = ['players', 'compare', 'roster']
 const PERIOD_VALUES = PERIODS.map(p => p.value)
 
@@ -43,8 +43,8 @@ export function TradeMergePage() {
   const fromUrl = useMemo(() => decodeDealUrl(searchParams), [searchParams])
   const [savedPeriod, setTimePeriod] = usePersistedState<TimePeriod>('tradeMerge.period', 'season')
   const timePeriod = fromUrl?.period ?? (PERIOD_VALUES.includes(savedPeriod) ? savedPeriod : 'season')
-  const [weights, setWeights] = usePersistedState<Record<RankingCategory, number>>('tradeMerge.weights', EVEN_WEIGHTS)
-  const activeWeights = fromUrl?.weights ?? weights
+  const pageWeights = usePageWeights('trade')
+  const activeWeights = fromUrl?.weights ?? pageWeights.weights
   const [storedDeal, setStoredDeal] = usePersistedState<Deal>('tradeMerge.deal', EMPTY_DEAL)
   const deal = useMemo(() => sanitizeDeal(fromUrl?.deal ?? storedDeal), [fromUrl, storedDeal])
   const [counts, setCounts] = usePersistedState<Record<string, TeamCounts>>('tradeMerge.counts', {})
@@ -69,11 +69,12 @@ export function TradeMergePage() {
   }, [start])
 
   // A copied link restores the deal, period and weights once, then lives in storage.
+  // Its weights stay on this page: the site's are not touched.
   useEffect(() => {
     if (!fromUrl) return
     setStoredDeal(fromUrl.deal)
     setTimePeriod(fromUrl.period)
-    setWeights(fromUrl.weights)
+    pageWeights.setWeights(fromUrl.weights)
     setSearchParams({}, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -111,7 +112,7 @@ export function TradeMergePage() {
     customRange: null,
     periodLabel,
     weights: activeWeights,
-    setWeights,
+    pageWeights,
     counts,
     setCounts,
     lens,
@@ -130,7 +131,7 @@ export function TradeMergePage() {
     playerOf: (key: string) => data.scoredByKey.get(key)?.player ?? data.playersByKey.get(key),
     scoredOf: (key: string) => data.scoredByKey.get(key),
     clear,
-  }), [data, phone, deal, setDeal, timePeriod, setTimePeriod, periodLabel, activeWeights, setWeights, counts, setCounts, lens, setLens, focus, mode, setMode, compareView, compareContext, whoOpen, clear])
+  }), [data, phone, deal, setDeal, timePeriod, setTimePeriod, periodLabel, activeWeights, pageWeights, counts, setCounts, lens, setLens, focus, mode, setMode, compareView, compareContext, whoOpen, clear])
 
   if (data.isLoading) return <LoadingSpinner />
   if (data.error != null) return <ErrorMessage message="Could not load the players." />
@@ -190,15 +191,17 @@ export function TradeMergePage() {
 /** Share builds the card on demand: two teams as today's trade card, anything bigger as the multi-team card. */
 function DealShare({ ctx }: { ctx: TradeMergeContext }) {
   const { data, deal, laneName, playerOf, periodLabel, weights, timePeriod } = ctx
+  const shareWeights = useShareWeights(weights)
+  const adjusted = shareWeights.on
   const moves = activeMoves(deal)
   const copyUrl = dealShareUrl(window.location.origin, '/trade', { deal, period: timePeriod, weights })
   if (!moves.length) return null
   const toPlayers = (keys: string[]) => keys.flatMap(k => { const p = playerOf(k); return p ? [p] : [] })
   const sendsOf = (id: LaneId) => toPlayers(moves.filter(m => m.from === id).map(m => m.key))
   const two = deal.teams.length === 2 && !faInDeal(deal)
-  const subtitle = (adjusted: boolean) => `${periodLabel} · per game, averaged per player · as of ${formatAsOf()}${adjusted ? ' · your weights' : ''}`
+  const subtitle = `${periodLabel} · per game, averaged per player · as of ${formatAsOf()}${adjusted ? ' · your weights' : ''}`
   const title = shareDealTitle(deal, id => laneName(id))
-  const sharePlayers = (players: Player[], adjusted: boolean) => players.map(p => ({
+  const sharePlayers = (players: Player[]) => players.map(p => ({
     name: p.player_name,
     playerId: p.player_id,
     value: (adjusted ? data.playerValue : data.equalPlayerValue)(p),
@@ -208,43 +211,41 @@ function DealShare({ ctx }: { ctx: TradeMergeContext }) {
     <ShareCardButton
       title="Trade Analysis"
       sheet={ctx.phone}
-      adjustedWeightsOption={data.weightsAdjusted}
+      weights={shareWeights}
       copyLinkUrl={copyUrl}
       contentKey={`${periodLabel}|${JSON.stringify(moves)}|${JSON.stringify(weights)}`}
-      renderCard={({ dark, adjustedWeights }) => {
+      renderCard={({ dark }) => {
         if (two) {
           const [a, b] = deal.teams
           return (
             <TradeShareCard
               dark={dark}
               title={title}
-              subtitle={subtitle(adjustedWeights)}
+              subtitle={subtitle}
               sides={[
-                { heading: `${laneName(a)} gets`, players: sharePlayers(sendsOf(b), adjustedWeights) },
-                { heading: `${laneName(b)} gets`, players: sharePlayers(sendsOf(a), adjustedWeights) },
+                { heading: `${laneName(a)} gets`, players: sharePlayers(sendsOf(b)) },
+                { heading: `${laneName(b)} gets`, players: sharePlayers(sendsOf(a)) },
               ]}
               rows={tradeShareRows(sendsOf(b), sendsOf(a), 'averages', data.tradeRanking)}
               mode="averages"
               highlightSide={null}
-              adjustedWeights={adjustedWeights}
-              weights={weights}
+              weights={shareWeights.weights}
             />
           )
         }
-        const { ledgers, sides } = buildMergeLedgers(deal, playerOf, data.teamName, data.tradeRanking, 'averages', weights)
+        const { ledgers, sides } = buildMergeLedgers(deal, playerOf, data.teamName, data.tradeRanking, 'averages', shareWeights.weights ?? {})
         return (
           <MultiTeamShareCard
             dark={dark}
             title={title}
-            subtitle={`${subtitle(adjustedWeights)}${extra ? ` · ${extra}` : ''}`}
+            subtitle={`${subtitle}${extra ? ` · ${extra}` : ''}`}
             ledgers={ledgers}
             teams={sides.map(s => s.team)}
             viewMode="averages"
             tradeRanking={data.tradeRanking}
-            playerValue={adjustedWeights ? data.playerValue : data.equalPlayerValue}
+            playerValue={adjusted ? data.playerValue : data.equalPlayerValue}
             myTeamId={null}
-            adjustedWeights={adjustedWeights}
-            weights={weights}
+            weights={shareWeights.weights}
           />
         )
       }}

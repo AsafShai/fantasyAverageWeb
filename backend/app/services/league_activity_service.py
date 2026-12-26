@@ -23,7 +23,7 @@ import asyncio
 import logging
 import time
 from bisect import bisect_left
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
@@ -58,6 +58,7 @@ from app.models.activity_models import (
 from app.services import freshness
 from app.services.data_transformer import DataTransformer
 from app.services.stint_value import StintValuer
+from app.utils.category_weights import league_weights
 from app.utils.espn_stat_map import STAT_ID_TO_CATEGORY
 from app.utils.single_flight import Saved, serve_saved
 from app.utils.ssl_context import shared_ssl_context
@@ -99,6 +100,9 @@ SCHEDULE_TTL_SECONDS = 24 * 60 * 60
 STALE_SERVE_SECONDS = freshness.ACTIVITY_GAMES_S
 FETCH_CONCURRENCY = 4
 FETCH_RETRIES = 2
+# Feeds kept under readers' own category weights. A league has a dozen readers,
+# and most leave every category at 1; each kept feed is the whole feed again.
+WEIGHTED_FEEDS = 8
 
 ROSTER_TYPES = ('FREEAGENT', 'WAIVER', 'ROSTER')
 
@@ -624,8 +628,11 @@ def build_league_activity(
     pool_logs: Optional[dict[int, list[GameLine]]] = None,
     reverse_categories: Optional[set[str]] = None,
     pending_trades: Optional[list[PendingTrade]] = None,
+    weights: Optional[dict[str, float]] = None,
 ) -> LeagueActivity:
-    valuer = StintValuer(pool_logs, categories, reverse_categories or set(), latest_period) if pool_logs else None
+    """The feed. ``weights`` scale the categories in every stint's z-score and
+    rank; without them each category counts once."""
+    valuer = StintValuer(pool_logs, categories, reverse_categories or set(), latest_period, weights) if pool_logs else None
     b = _Builder(transactions, game_logs, schedule, season_start, names or {}, season_over, latest_period, lock_per_game, valuer)
     trades = b.trades()
     return LeagueActivity(
@@ -747,6 +754,12 @@ class _ActivityCache:
         self.result: Optional[LeagueActivity] = None
         self.result_key: Optional[tuple] = None
         self.result_checked: Optional[tuple] = None
+        # What the result was built from, to build it again under a reader's
+        # category weights, and the last few of those, each with the
+        # result_key it belongs to. Never changed in place.
+        self.result_inputs: Optional[dict] = None
+        self.weighted: OrderedDict[tuple, tuple[Optional[tuple], LeagueActivity]] = OrderedDict()
+        self.weighted_lock = asyncio.Lock()
         # ESPN ETag per request (see LeagueActivityService._get's etag_key).
         self.etags: dict = {}
         self.cards_version = 0
@@ -961,9 +974,34 @@ class LeagueActivityService:
             or now - _cache.schedule_at >= SCHEDULE_TTL_SECONDS
         )
 
-    async def get_activity(self) -> LeagueActivity:
+    async def get_activity(self, weights: Optional[dict[str, float]] = None) -> LeagueActivity:
         """The feed; one that is due for a refresh is returned at once while
-        that refresh runs behind it, up to its maximum age."""
+        that refresh runs behind it, up to its maximum age. With ``weights``
+        (category -> 0 to 2) the z-scores and ranks count the categories by them."""
+        activity = await self._get_feed()
+        chosen = league_weights(weights, activity.categories) if weights else ()
+        return await self._reweighted(activity, chosen) if chosen else activity
+
+    async def _reweighted(self, activity: LeagueActivity, weights: tuple[tuple[str, float], ...]) -> LeagueActivity:
+        """The feed as served, with its stints valued under ``weights``. Built
+        from what that feed was built from: ESPN is not asked again."""
+        async with _cache.weighted_lock:
+            key, inputs = _cache.result_key, _cache.result_inputs
+            saved = _cache.weighted.get(weights)
+            if saved is not None and saved[0] == key:
+                _cache.weighted.move_to_end(weights)
+                result = saved[1]
+            elif inputs is None:
+                return activity
+            else:
+                result = await asyncio.to_thread(lambda: build_league_activity(**inputs, weights=dict(weights)))
+                _cache.weighted[weights] = (key, result)
+                while len(_cache.weighted) > WEIGHTED_FEEDS:
+                    _cache.weighted.popitem(last=False)
+        return result.model_copy(update={'last_updated': activity.last_updated})
+
+    async def _get_feed(self) -> LeagueActivity:
+        """The feed with every category counting once."""
         now = time.monotonic()
         saved = None
         if _cache.result is not None and _cache.result_checked is not None:
@@ -1002,8 +1040,9 @@ class LeagueActivityService:
             # The build is pure CPU over what the refresh stored (held still by
             # _cache.lock), so it runs in a worker thread and other requests
             # keep being served meanwhile.
-            result = await asyncio.to_thread(self._build_result)
+            result, inputs = await asyncio.to_thread(self._build_result)
             _cache.result, _cache.result_key, _cache.result_checked = result, result_key, checked
+            _cache.result_inputs = inputs
             logger.info(
                 f"League activity built: {len(result.moves)} moves, {len(result.trades)} trades, "
                 f"{len(result.pending_trades)} pending, "
@@ -1011,9 +1050,9 @@ class LeagueActivityService:
             )
             return result
 
-    def _build_result(self) -> LeagueActivity:
-        """The feed from the cached league, cards, stats and schedule. Called
-        with _cache.lock held."""
+    def _build_result(self) -> tuple[LeagueActivity, dict]:
+        """The feed from the cached league, cards, stats and schedule, and what
+        it was built from. Called with _cache.lock held."""
         league = _cache.league or {}
         status = league.get('status', {})
         first = status.get('firstScoringPeriod', 1) or 1
@@ -1024,7 +1063,7 @@ class LeagueActivityService:
         ids = dict.fromkeys([c['id'] for c in _cache.cards or []] + _cache.pool_ids)
         logs = {i: _cache.stats[i] for i in ids if i in _cache.stats}
         transformer = DataTransformer()
-        result = build_league_activity(
+        inputs = dict(
             season_id=self.season_id,
             transactions=transactions,
             game_logs=logs,
@@ -1040,7 +1079,7 @@ class LeagueActivityService:
             reverse_categories=transformer.resolve_reverse_categories(league),
             pending_trades=parse_pending_trades(league, {**_cache.names, **names}),
         )
-        return result
+        return build_league_activity(**inputs), inputs
 
     async def _ensure_schedule(self, now: float) -> None:
         if _cache.schedule is not None and now - _cache.schedule_at < SCHEDULE_TTL_SECONDS:
@@ -1083,7 +1122,8 @@ class LeagueActivityService:
         except (httpx.HTTPError, ValueError) as e:
             logger.warning(f"Player history: value pool fetch failed: {type(e).__name__}: {e}")
 
-    def _history_context(self, player_id: int, transactions: list[dict], names: dict[int, str]):
+    def _history_context(self, player_id: int, transactions: list[dict], names: dict[int, str],
+                         weights: Optional[dict[str, float]] = None):
         """Builder for this player's stretches, plus the team-days whose slot we need.
         None when the schedule never arrived, so the moves can still be returned."""
         if not _cache.schedule:
@@ -1097,12 +1137,15 @@ class LeagueActivityService:
         season_over = (status.get('latestScoringPeriod') or latest) > final
         roster_lock = ((league.get('settings') or {}).get('rosterSettings') or {}).get('rosterLocktimeType')
         logs = list(_cache.stats.get(player_id, []))
+        valuer = self._pool_valuer(league, latest)
+        if valuer is not None and league_weights(weights, valuer.categories):
+            valuer = valuer.reweighted(weights)
         builder = _Builder(
             transactions, {player_id: logs},
             parse_schedule(_cache.schedule, first, latest),
             settings.season_start, names, season_over, latest,
             roster_lock == 'INDIVIDUAL_GAME',
-            self._pool_valuer(league, latest),
+            valuer,
         )
         pairs = list(dict.fromkeys(
             (s.team, g.period)
@@ -1197,9 +1240,12 @@ class LeagueActivityService:
                 found[(team, period)] = owner["slot"]
         return found
 
-    async def get_player_history(self, player_id: int) -> PlayerLeagueHistory:
+    async def get_player_history(
+        self, player_id: int, weights: Optional[dict[str, float]] = None,
+    ) -> PlayerLeagueHistory:
         """One player's drafts, adds, waiver claims, drops and trades this season,
-        plus his stat line on each fantasy team and the started / bench split."""
+        plus his stat line on each fantasy team and the started / bench split.
+        ``weights`` (category -> 0 to 2) scale the categories in its z-scores."""
         async with _cache.lock:
             try:
                 await self._refresh_cards(time.monotonic())
@@ -1220,7 +1266,7 @@ class LeagueActivityService:
                 await self._ensure_schedule(now)
                 if await self._ensure_player_log(player_id, now):
                     await self._ensure_pool_logs()
-                    prepared = self._history_context(player_id, transactions, names)
+                    prepared = self._history_context(player_id, transactions, names, weights)
             except Exception as exc:
                 logger.warning(f"Player history stats for {player_id}: {type(exc).__name__}: {exc}")
         stats: list[PlayerStintStats] = []

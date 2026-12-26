@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import SlateDatePicker from '../../components/boxScores/SlateDatePicker'
 import { ScoreboardGames, type ScoreboardGameTileData } from '../../components/boxScores/ScoreboardGameTile'
 import { Segmented } from '../../ui'
+import { FollowsWeights } from '../../components/WeightsStripe'
 import './nba.css'
 
 interface MobileBoxScoresProps {
@@ -38,6 +39,7 @@ export default function MobileBoxScores(props: MobileBoxScoresProps) {
     <div className="mr-root mr-page" data-testid="mobile-box-scores">
       <div className="mr-nba-head">
         <h1 className="mr-page-title mr-gradient-text">Box Scores</h1>
+        {!noSpoilers && <FollowsWeights />}
         <p className="mr-nba-lede">
           {noSpoilers ? 'Names only. Scores and stats stay hidden.' : 'Every NBA game on the slate, with the full box.'}
         </p>

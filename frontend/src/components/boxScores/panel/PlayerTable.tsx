@@ -52,7 +52,7 @@ export function PlayerTable({ team, hideScores, values, fantasyPlayers, mineIds,
               {values && (
                 <>
                   <th scope="col" className="px-2 py-2 text-left font-semibold" title="Fantasy team that rostered him on the night of the game">Fantasy</th>
-                  <th scope="col" className="px-2 py-2 text-right font-semibold" title="This game versus the league average, equal weights. The average of each category's z-score. 0 matches the league average.">Z</th>
+                  <th scope="col" className="px-2 py-2 text-right font-semibold" title="This game versus the league average: the average of each category's z-score, by the category weights in Settings. 0 matches the league average.">Z</th>
                 </>
               )}
               {BOX_LINE_COLUMNS.map(column => (

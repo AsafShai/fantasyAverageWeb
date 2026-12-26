@@ -41,3 +41,39 @@ def test_no_games_or_no_pool_is_unvalued():
     assert v.value(1, 5, 0, {}) is None
     assert v.value(5, 4, 1, {'PTS': 10.0}) is None  # never reached a roster lock
     assert StintValuer({}, CATS, set(), last_period=8).value(1, 5, 1, {'PTS': 10.0}) is None
+
+
+class TestWeights:
+    """Category weights scale each category in the total, and only there."""
+
+    LINE = {'PTS': 175.0, 'REB': 20.0, 'TO': 10.0, 'FGM': 20.0, 'FGA': 40.0}
+    WEIGHTS = {'PTS': 0.5, 'REB': 2.0}
+
+    @staticmethod
+    def pool():
+        # The best scorer is the worst rebounder and the other way round.
+        return {i: [line(p, 10.0 * i, reb=float(10 - i), to=2.0, fgm=4.0, fga=8.0) for p in range(1, 6)] for i in range(1, 6)}
+
+    def value(self, weights=None):
+        return StintValuer(self.pool(), CATS, {'TO'}, last_period=5, weights=weights).value(1, 5, 5, self.LINE)
+
+    def test_the_total_is_the_weighted_mean_and_each_category_keeps_its_own_z(self):
+        even, weighted = self.value(), self.value(self.WEIGHTS)
+        assert (weighted.cat_z, weighted.cat_rank) == (even.cat_z, even.cat_rank)
+        assert even.z == pytest.approx((even.cat_z['PTS'] + even.cat_z['REB']) / len(CATS), abs=0.01)
+        assert weighted.z == pytest.approx((0.5 * even.cat_z['PTS'] + 2 * even.cat_z['REB']) / len(CATS), abs=0.01)
+
+    def test_the_rank_compares_totals_under_the_same_weights(self):
+        assert self.value({'REB': 0}).rank == 3   # by points alone: 35 a game is behind 40 and 50
+        assert self.value({'PTS': 0}).rank == 5   # by rebounds alone: four a game is the least
+
+    def test_ones_change_nothing(self):
+        assert self.value({'PTS': 1.0}) == self.value()
+
+    def test_reweighted_shares_the_pool_and_leaves_the_first_one_alone(self):
+        first = StintValuer(self.pool(), CATS, {'TO'}, last_period=5)
+        before = first.value(1, 5, 5, self.LINE)
+        other = first.reweighted(self.WEIGHTS)
+        assert other.cum is first.cum
+        assert other.value(1, 5, 5, self.LINE) == self.value(self.WEIGHTS) != before
+        assert first.value(1, 5, 5, self.LINE) == before

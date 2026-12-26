@@ -324,3 +324,28 @@ describe('League Activity page', () => {
     await waitFor(() => expect(screen.getByText(/Failed to load league activity|down/)).toBeInTheDocument())
   })
 })
+
+describe('League Activity and the category weights', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    stubApi()
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const asked = () => vi.mocked(fetch).mock.calls
+    .map(([input]) => new URL(input instanceof Request ? input.url : String(input), 'http://site'))
+    .filter(url => url.pathname.endsWith('/league/activity'))
+
+  it('asks for the plain feed while every category counts the same', async () => {
+    renderPage('/activity?tab=pickups')
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    expect(asked()[0].search).toBe('')
+  })
+
+  it('tells the server the weights from Settings', async () => {
+    localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ 'FT%': 0, AST: 1.3, PTS: 1 }))
+    renderPage('/activity?tab=pickups')
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    expect(asked().map(url => url.searchParams.get('weights'))).toEqual(['AST:1.3,FT%:0'])
+  })
+})

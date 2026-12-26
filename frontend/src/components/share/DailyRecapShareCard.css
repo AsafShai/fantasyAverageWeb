@@ -280,7 +280,7 @@
 /* The shorter side of the pair runs out in pinstripes, not in a hole. */
 .drc-fill { flex: 1; border-top: 1px solid var(--drc-line); background: repeating-linear-gradient(115deg, var(--drc-panel) 0, var(--drc-panel) 18px, var(--drc-tone) 18px, var(--drc-tone) 21px); }
 
-.drc-foot { margin-top: 24px; padding: 20px 44px 24px; border-top: 2px solid var(--drc-line); display: flex; justify-content: space-between; gap: 24px; font-size: 19px; font-weight: 600; color: var(--drc-mute); }
+.drc-foot { margin-top: 24px; padding: 20px 44px 24px; border-top: 2px solid var(--drc-line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; font-size: 19px; font-weight: 600; color: var(--drc-mute); }
 .drc-foot > span { white-space: nowrap; }
 /* A night without NBA games: one block in place of the sections. */
 .drc-offnight { margin: 8px 44px 44px; padding: 64px 48px; background: var(--drc-panel); display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }

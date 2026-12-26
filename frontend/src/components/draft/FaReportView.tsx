@@ -14,6 +14,7 @@ import {
 } from '../../utils/faReport'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
+import { FollowsWeights } from '../WeightsStripe'
 import './faReport.css'
 
 const MODES = [
@@ -66,6 +67,7 @@ export default function FaReportView(props: Props) {
       <header className="far-hero">
         <div>
           <h1>Undrafted Report</h1>
+          <FollowsWeights />
           <p>Find the season’s best undrafted players and see who’s still available.</p>
         </div>
         <div className="far-mode">
@@ -76,7 +78,7 @@ export default function FaReportView(props: Props) {
           <summary>How rankings work</summary>
           <p>
             This report shows undrafted players with at least {REPORT_MIN_GP} games played and a top-{FA_REPORT_MAX_SEASON_RANK} season rank.
-            Ranks compare each player with the full pool of players with at least 1 GP, using eight equally weighted categories.
+            Ranks compare each player with the full pool of players with at least 1 GP, using eight categories and your category weights from Settings.
           </p>
           <p>
             For rostered players, “Since pickup” covers the games since their current team picked them up:

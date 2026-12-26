@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useDeferredValue } from 'react'
 import { usePersistedState } from './usePersistedState'
+import { usePageWeights } from './useCategoryWeights'
 import { useGetAllPlayersQuery, useGetLatestMovesQuery, useGetTeamsListQuery } from '../store/api/fantasyApi'
 import {
 playerRankKey,
@@ -31,11 +32,10 @@ type RankingCategory,
 type RankedPlayer,
 type RankingsConfig,
 matchesPositionFilter,
+weightsDifferFromEven,
 } from '../utils/playerRankings'
 
 export const ALL_POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C']
-
-const DEFAULT_WEIGHTS = Object.fromEntries(DEFAULT_CATEGORIES.map(c => [c, 1])) as Record<RankingCategory, number>
 
 /** The old desktop control stored one position. Keep it when the multi-select has never been saved. */
 function savedPositions(): string[] | undefined {
@@ -109,7 +109,9 @@ export function usePlayerRankingsPage() {
   useEffect(() => {
     if (JSON.stringify(fantasyTeamRaw) !== JSON.stringify(fantasyTeam)) setFantasyTeam(fantasyTeam)
   }, [fantasyTeam, fantasyTeamRaw, setFantasyTeam])
-  const [weights, setWeights] = usePersistedState<Record<RankingCategory, number>>('playerRankings.weights', { ...DEFAULT_WEIGHTS })
+  // The site's weights, until a slider here moves.
+  const pageWeights = usePageWeights('rankings')
+  const { weights } = pageWeights
   // A persisted weights object from a previous session (or the default 8)
   // may be missing an entry for a category this league scores (e.g. TO) —
   // default any missing category to weight 1 rather than treating it as punted.
@@ -141,7 +143,6 @@ export function usePlayerRankingsPage() {
   const deferredSearch = useDeferredValue(search)
   const resultsRef = useRef<HTMLDivElement>(null)
   const searchQuery = useMemo(() => normalizePlayerName(deferredSearch), [deferredSearch])
-  const [sliderResetKey, setSliderResetKey] = useState(0)
   const [sortCol, setSortCol] = useState<SortCol>('totalZ')
   const [sortAsc, setSortAsc] = useState(false)
   const hasEnabledLocks = locksEnabled && lockedPlayers.length > 0
@@ -157,16 +158,11 @@ export function usePlayerRankingsPage() {
     )
   }, [period, customRange, excludedPlayers])
 
-  const commitWeights = (next: Record<RankingCategory, number>) => {
-    setWeights(next)
-    // Gain columns disappear once every weight is 1. Drop a sort that was
-    // pointing at them in the same update, instead of from an effect.
-    const nextWeights = effectiveRankingWeights(categories, next)
-    const stillWeighted = categories.some(cat => nextWeights[cat] !== 1)
-    if (!stillWeighted && (sortCol === 'gain' || sortCol === 'gainZ')) {
-      setSortCol('totalZ')
-      setSortAsc(false)
-    }
+  // Gain columns disappear once every weight is 1. A sort that was pointing at
+  // them goes with them, whichever way the weights got there.
+  if (!weightsDifferFromEven(categories, effectiveWeights) && (sortCol === 'gain' || sortCol === 'gainZ')) {
+    setSortCol('totalZ')
+    setSortAsc(false)
   }
 
   const handleReset = () => {
@@ -179,13 +175,12 @@ export function usePlayerRankingsPage() {
     setPositionsPicked([])
     setNbaTeams([])
     setFantasyTeam(null)
-    commitWeights({ ...DEFAULT_WEIGHTS })
+    pageWeights.backToGlobal()
     setDisplayLimit(null)
     setLockedOnly(false)
     setHiddenColumns([])
     setSortCol('totalZ')
     setSortAsc(false)
-    setSliderResetKey(k => k + 1)
   }
 
   const isPunted = (cat: RankingCategory) => effectiveWeights[cat] === 0
@@ -262,10 +257,10 @@ export function usePlayerRankingsPage() {
     period, setPeriod, customRange, setCustomRange, playersData, isLoading, error, teams, myTeamId, isMyTeam,
     abbrevById, players, categories, calcMode, setCalcMode, displayMode, setDisplayMode, minGp, setMinGp, minMin,
     setMinMin, positionsPicked, setPositionsPicked, setNbaTeams, nbaTeams, setFantasyTeam, fantasyTeam,
-    effectiveWeights, displayLimit, setDisplayLimit, lockedPlayers, setLockedPlayers, locksEnabled, setLocksEnabled,
+    pageWeights, displayLimit, setDisplayLimit, lockedPlayers, setLockedPlayers, locksEnabled, setLocksEnabled,
     alwaysShowLocks, setAlwaysShowLocks, lockedOnly, setLockedOnly, toggleLock, setHiddenColumns, hiddenColumnSet,
-    columnShown, toggleColumn, setColumnGroupHidden, search, setSearch, resultsRef, searchQuery, sliderResetKey,
-    sortCol, setSortCol, sortAsc, setSortAsc, hasEnabledLocks, hasCalculated, pendingPeriod, mobile, commitWeights,
+    columnShown, toggleColumn, setColumnGroupHidden, search, setSearch, resultsRef, searchQuery,
+    sortCol, setSortCol, sortAsc, setSortAsc, hasEnabledLocks, hasCalculated, pendingPeriod, mobile,
     handleReset, isPunted, showGain, extraCount, sortedPlayers, searchSummary, handleSort, fmt, columnGroups,
     rawDisplay,
   }

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useGetLeagueActivityQuery } from '../store/api/fantasyApi'
+import { useLeagueActivity } from '../hooks/useLeagueActivity'
 import LoadingSpinner from '../components/LoadingSpinner'
 import ErrorMessage from '../components/ErrorMessage'
 import { getErrorMessage } from '../utils/errorMessage'
@@ -18,6 +18,7 @@ import { useMobileRedesign } from '../mobile/flag'
 import MobileActivity from '../mobile/activity/MobileActivity'
 import MobileActivityFeed from '../mobile/activity/MobileActivityFeed'
 import { Heading, tabKeys, tabProps, tabPanelProps } from '../ui'
+import { FollowsWeights } from '../components/WeightsStripe'
 
 const TABS = ['activity', 'trades', 'pending', 'tree', 'pickups'] as const
 type Tab = (typeof TABS)[number]
@@ -56,8 +57,11 @@ const URL_SCHEMA = {
   team: intParam(0),
 }
 
+/** The tabs that show what a player was worth: a rank or a Z. */
+const VALUED_TABS: ReadonlySet<Tab> = new Set(['trades', 'tree', 'pickups'])
+
 export default function LeagueActivity() {
-  const { data, isLoading, error } = useGetLeagueActivityQuery()
+  const { data, isLoading, error } = useLeagueActivity()
   const [url, setUrl] = useUrlState(URL_SCHEMA)
   const { search } = useLocation()
   const [mode, setMode] = usePersistedState<StatMode>('activity.statMode', 'totals')
@@ -135,6 +139,7 @@ export default function LeagueActivity() {
           onSelectTrade={selectTrade}
         />
       )}
+      {VALUED_TABS.has(url.tab) && <FollowsWeights />}
       {url.tab === 'pickups' && <Pickups activity={data} categories={categories} />}
     </div>
   )

@@ -24,7 +24,7 @@ function row(name: string, pts: number, min: number, status: 'green' | 'red' = '
     injury_return: null,
     game_date: '2026-10-21',
     projection: status === 'red'
-      ? { default_minutes: 0, base_minutes: null, status: 'red', reason: 'none', stats: null, counted_out: false, out_teammates: [], significant: false }
+      ? { default_minutes: 0, base_minutes: null, status: 'red', reason: 'none', stats: null, counted_out: false, out_teammates: [], out_unseen: [], out_known: true, significant: false }
       : {
           default_minutes: min,
           base_minutes: min,
@@ -32,6 +32,8 @@ function row(name: string, pts: number, min: number, status: 'green' | 'red' = '
           reason: '',
           counted_out: false,
           out_teammates: [],
+          out_unseen: [],
+          out_known: true,
           significant: true,
           stats: { pts, reb: 5, ast: 5, three_pm: 2, stl: 1, blk: 1, fgm: 8, fga: 16, fg_pct: 0.5, ftm: 4, fta: 5, ft_pct: 0.8 },
         },

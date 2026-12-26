@@ -88,6 +88,7 @@ The components do most of this. When you write something of your own:
 | Content on its way | `Skeleton` and `SkeletonRows` in the content's own shape, inside `Loading` | same |
 | Loading, failed | `components/LoadingSpinner`, `components/ErrorMessage` | same |
 | What does this number mean | `components/InfoTip` | same |
+| Total Z or ranks that follow the category weights in Settings | `components/WeightsStripe`: `<FollowsWeights />` when the whole page does, `components/WeightedMark` after the title of the part that does | same |
 
 ## Pages outside the app (Claude artifacts)
 

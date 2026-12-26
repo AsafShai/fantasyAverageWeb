@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { WeightSliders } from '../../components/playerRankings/WeightSliders'
+import { PageWeightsStatus } from '../../components/playerRankings/CategoryWeightsPanel'
+import { useSlidersKey } from '../../hooks/useWeightDraft'
 import { BottomSheet } from '../../ui'
 import { CATEGORY_LABELS } from '../../utils/playerRankings'
 import { getHeatmapColor, getTextColor } from '../../utils/colorUtils'
@@ -35,25 +37,15 @@ export const SearchIcon = ({ size = 16 }: { size?: number }) => (
   </svg>
 )
 
-/** The sliders themselves, with Reset; in the desktop panel and the phone sheet. */
+/** The sliders, and where they stand against the site's weights; in the desktop panel and the phone sheet. */
 function WeightsBody() {
-  const { setWeights } = useTM()
-  const { categories, effective, adjusted } = useWeightsState()
-  const [resetKey, setResetKey] = useState(0)
+  const { pageWeights } = useTM()
+  const { categories, effective } = useWeightsState()
+  const sliders = useSlidersKey(categories, effective, pageWeights.setWeights)
   return (
     <>
-      <WeightSliders key={`${categories.join(',')}:${resetKey}`} categories={categories} initialWeights={effective} onCommit={setWeights} />
-      {adjusted && (
-        <div className="tm-wpf">
-          <button
-            type="button"
-            className="tm-wreset"
-            onClick={() => { setWeights({ ...effective, ...Object.fromEntries(categories.map(c => [c, 1])) }); setResetKey(k => k + 1) }}
-          >
-            Reset to even
-          </button>
-        </div>
-      )}
+      <WeightSliders key={sliders.key} categories={categories} initialWeights={effective} onCommit={sliders.commit} />
+      <PageWeightsStatus page={pageWeights} categories={categories} />
     </>
   )
 }

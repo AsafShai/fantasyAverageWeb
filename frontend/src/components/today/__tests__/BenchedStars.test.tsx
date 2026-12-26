@@ -54,6 +54,12 @@ describe.each([['desktop', false], ['phone', true]])('Benched stars (%s)', (_, i
     expect([...bones.querySelectorAll('b.text-link-strong')].map(e => e.textContent)).toEqual(['#47'])
   })
 
+  it('is marked when its ranks follow the weights in Settings', () => {
+    localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0 }))
+    renderCard()
+    expect(within(card()).getByRole('button', { name: 'Uses your category weights' })).toBeInTheDocument()
+  })
+
   it('filters by rank, period and fantasy team', async () => {
     const user = userEvent.setup()
     renderCard()

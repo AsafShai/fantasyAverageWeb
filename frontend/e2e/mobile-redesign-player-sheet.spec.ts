@@ -54,6 +54,19 @@ test('desktop: player names still go to the profile page', async ({ page }) => {
 test.describe('phone player sheet', () => {
   test.skip(({ page }) => !isMobile(page), 'phone only')
 
+  test('weights from Settings are marked, and closing the note leaves the sheet open', async ({ page }) => {
+    await mockPlayerApis(page)
+    await page.addInitScript(() => localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0 })))
+    await page.goto('/players?player=100&ff=mobile')
+    const sheet = page.getByRole('dialog', { name: 'Alpha Star' })
+    await sheet.getByRole('button', { name: 'Uses your category weights' }).click()
+    const note = page.getByRole('tooltip')
+    await expect(note).toContainText('PTS punt')
+    await note.getByRole('button', { name: 'Close' }).click()
+    await expect(note).toHaveCount(0)
+    await expect(sheet).toBeVisible()
+  })
+
   test('a name opens the sheet over the page; back closes it first', async ({ page }) => {
     await mockPlayerApis(page)
     await page.goto('/teams?ff=mobile')

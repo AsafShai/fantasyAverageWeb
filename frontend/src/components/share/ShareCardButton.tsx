@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { FF_SHARE_CARDS } from '../../config/featureFlags'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import { canCopyImage, canShareFile, downloadBlob, shareFileName, useShareImage, type ShareImageResult } from '../../hooks/useShareImage'
+import type { ShareWeights } from '../../hooks/useShareWeights'
+import { weightsNote } from '../../utils/categoryWeights'
 import { todayIso } from '../../utils/dateRange'
 import './ShareCard.css'
 import { Toggle, Tray, Button, Popover, useClickAway, Checkbox, radioKeys, radioProps } from '../../ui'
@@ -11,8 +13,6 @@ export interface ShareCardOptions {
   /** Site theme at the moment the menu opened; the card follows it. */
   dark: boolean
   highlightMyTeam: boolean
-  /** True when the trade card should use the category-weight sliders. */
-  adjustedWeights: boolean
 }
 
 interface ShareCardButtonProps {
@@ -21,9 +21,10 @@ interface ShareCardButtonProps {
   renderCard: (options: ShareCardOptions) => ReactNode
   /** Offer a "Highlight my team" toggle (cards that can mark the user's team). */
   highlightOption?: boolean
-  /** Offer an "Adjusted weights" toggle. On, the card uses the category sliders;
-   * off, every category stays at weight 1. */
-  adjustedWeightsOption?: boolean
+  /** For a card with a total Z: whether it counts every category the same or
+   * by the person's own weights. The page draws the card from
+   * `weights.weights`; the menu offers the choice when there is one. */
+  weights?: ShareWeights
   /** `onBlue` for the blue gradient page headers, `neutral` elsewhere. */
   variant?: 'neutral' | 'onBlue'
   /** A ready-made message to go with the image: sent as the share-sheet text
@@ -58,8 +59,7 @@ const RESULT_MESSAGES: Partial<Record<ShareImageResult, string>> = {
   copied: 'Copied. Paste it into WhatsApp.',
 }
 
-const PRIMARY_ACTION = 'bg-accent text-white hover:bg-accent-hover'
-const SECONDARY_ACTION = 'bg-sunken-2 hover:bg-track-2'
+const SECONDARY_ACTION = 'bg-sunken-2 text-inherit hover:bg-track-2'
 
 const isDarkTheme = () => document.documentElement.classList.contains('dark')
 
@@ -79,20 +79,22 @@ const ShareIcon = () => (
 export const ShareCardButton = (props: ShareCardButtonProps) =>
   FF_SHARE_CARDS ? <ShareCardMenu {...props} /> : null
 
-export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adjustedWeightsOption = false, variant = 'neutral', shareText, contentKey, pending = false, sheet = false, label = 'Share', notice, copyLinkUrl, versions }: ShareCardButtonProps) => {
+/** The menu's sm:w-80, in px. */
+const MENU_WIDTH = 320
+
+export const ShareCardMenu = ({ title, renderCard, highlightOption = false, weights, variant = 'neutral', shareText, contentKey, pending = false, sheet = false, label = 'Share', notice, copyLinkUrl, versions }: ShareCardButtonProps) => {
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(false)
   const [highlightMyTeam, setHighlightMyTeam] = usePersistedState('share.highlightMyTeam', false)
-  // On by default, so a share taken after moving the sliders includes the
-  // adjusted-weights section. Unchecking it builds the equal-weight image.
-  const [useAdjustedWeights, setUseAdjustedWeights] = usePersistedState('share.tradeAdjustedWeightsOn', true)
   const [message, setMessage] = useState<string | null>(null)
   const [zoomed, setZoomed] = useState(false)
+  const [side, setSide] = useState<'sm:left-0' | 'sm:right-0'>('sm:right-0')
   const containerRef = useRef<HTMLDivElement>(null)
   const fileName = shareFileName(title, todayIso())
   const { cardRef, blob, file, status, error, render, share, copy, download } = useShareImage(fileName, title, shareText)
   const highlight = highlightOption && highlightMyTeam
-  const adjusted = adjustedWeightsOption && useAdjustedWeights
+  const weighted = weights?.on ?? false
+  const imageKey = `${weighted ? 'mine' : 'even'}|${contentKey ?? ''}`
 
   // Re-render the PNG whenever the menu opens or an option changes, so the
   // image is ready by the time an action is tapped. `renderedFor` is the
@@ -105,9 +107,9 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
     // only hold the phone busy when the real card arrives.
     if (!open || pending) return
     let current = true
-    void render().then(() => { if (current) setRenderedFor(contentKey) })
+    void render().then(() => { if (current) setRenderedFor(imageKey) })
     return () => { current = false }
-  }, [open, pending, dark, highlight, adjusted, render, contentKey])
+  }, [open, pending, dark, highlight, render, imageKey])
 
   const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
   useEffect(() => () => {
@@ -125,9 +127,14 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
       setMessage(null)
       setZoomed(false)
       setWhatsAppStep(null)
+      // The menu hangs from the button's right edge, unless that would push it off the left of the screen.
+      const right = containerRef.current?.getBoundingClientRect().right ?? MENU_WIDTH
+      setSide(right < MENU_WIDTH ? 'sm:left-0' : 'sm:right-0')
     }
     // The menu always opens on the first version, whatever was picked last time.
     if (!open && versions && versions.value !== versions.options[0].value) versions.onChange(versions.options[0].value)
+    // And with every category counting the same, so nobody sends their own weights without meaning to.
+    if (!open && weights?.on) weights.setOn(false)
     setOpen(!open)
   }
 
@@ -189,11 +196,10 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
     }
   }
 
-  const ready = status === 'ready' && !pending && renderedFor === contentKey
+  const ready = status === 'ready' && !pending && renderedFor === imageKey
   const showCopyText = !!shareText && typeof navigator.clipboard?.writeText === 'function'
   const showShare = typeof navigator.canShare === 'function' && (file ? canShareFile(file) : true)
   const showCopy = canCopyImage()
-  const actionClass = 'w-full min-h-11 sm:min-h-0 px-3 py-2 rounded-md text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
 
   return (
     <div ref={containerRef} className="relative inline-block">
@@ -210,7 +216,7 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
       {open && (
         <Popover
           aria-label="Share as image"
-          className={`fixed inset-x-3 bottom-3 z-50 ${sheet ? '' : 'sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80'} text-ink`}
+          className={`fixed inset-x-3 bottom-3 z-50 ${sheet ? '' : `sm:absolute sm:inset-x-auto sm:bottom-auto ${side} sm:top-full sm:mt-2 sm:w-80`} text-ink`}
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-semibold">Share as image</span>
@@ -262,7 +268,7 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
             </Tray>
           )}
 
-          {(highlightOption || adjustedWeightsOption) && (
+          {(highlightOption || weights?.mine) && (
             <div className="mb-3 flex flex-col gap-2">
               {highlightOption && (
                 <label className="flex min-h-11 sm:min-h-8 items-center gap-2 text-sm cursor-pointer select-none">
@@ -274,17 +280,17 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
                   Highlight my team
                 </label>
               )}
-              {adjustedWeightsOption && (
+              {weights?.mine && (
                 <label className="flex cursor-pointer select-none items-start gap-2.5 rounded-lg border border-line bg-sunken px-2.5 py-2">
                   <Checkbox
-                    checked={useAdjustedWeights}
-                    onChange={(e) => setUseAdjustedWeights(e.target.checked)}
+                    checked={weights.on}
+                    onChange={(e) => weights.setOn(e.target.checked)}
                     className="mt-0.5 h-4 w-4 accent-accent"
                   />
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium leading-tight">Adjusted weights</span>
+                    <span className="block text-sm font-medium leading-tight">Use my weights</span>
                     <span className="mt-0.5 block text-xs leading-snug text-muted">
-                      Ranks and Z on the image follow your sliders. Uncheck it for weight 1 on every category.
+                      {weights.on ? weightsNote(weights.mine) : 'Off: every category counts the same.'}
                     </span>
                   </span>
                 </label>
@@ -305,24 +311,24 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
             )}
             <div className="flex gap-2">
               {showCopy && (
-                <button type="button" disabled={!ready} onClick={() => runAction(copy, "Copy isn't available here. Use Download instead")} className={`${actionClass} ${showShare ? SECONDARY_ACTION : PRIMARY_ACTION}`}>
+                <Button variant={showShare ? 'ghost' : 'primary'} size="touch" disabled={!ready} onClick={() => runAction(copy, "Copy isn't available here. Use Download instead")} className={`w-full sm:min-h-0 py-2 ${showShare ? SECONDARY_ACTION : ''}`}>
                   Copy image
-                </button>
+                </Button>
               )}
-              <button type="button" disabled={!ready} onClick={() => runAction(download, "Couldn't save the image")} className={`${actionClass} ${showShare || showCopy ? SECONDARY_ACTION : PRIMARY_ACTION}`}>
+              <Button variant={showShare || showCopy ? 'ghost' : 'primary'} size="touch" disabled={!ready} onClick={() => runAction(download, "Couldn't save the image")} className={`w-full sm:min-h-0 py-2 ${showShare || showCopy ? SECONDARY_ACTION : ''}`}>
                 Download PNG
-              </button>
+              </Button>
             </div>
           </div>
 
           {showCopyText && (
-            <Button variant="ghost" size="touch" onClick={copyText} className="bg-sunken-2 text-inherit hover:bg-track-2 w-full sm:min-h-0 py-2 mt-2">
+            <Button variant="ghost" size="touch" onClick={copyText} className={`w-full sm:min-h-0 py-2 mt-2 ${SECONDARY_ACTION}`}>
               Copy message
             </Button>
           )}
 
           {copyLinkUrl && (
-            <Button variant="ghost" size="touch" onClick={copyLink} className="bg-sunken-2 text-inherit hover:bg-track-2 w-full sm:min-h-0 py-2 mt-2">
+            <Button variant="ghost" size="touch" onClick={copyLink} className={`w-full sm:min-h-0 py-2 mt-2 ${SECONDARY_ACTION}`}>
               Copy link
             </Button>
           )}
@@ -356,7 +362,7 @@ export const ShareCardMenu = ({ title, renderCard, highlightOption = false, adju
       {open && createPortal(
         <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0, pointerEvents: 'none' }}>
           <div ref={cardRef} className={`share-card-canvas${dark ? ' share-card-canvas--dark' : ''}`}>
-            {renderCard({ dark, highlightMyTeam: highlight, adjustedWeights: adjusted })}
+            {renderCard({ dark, highlightMyTeam: highlight })}
           </div>
         </div>,
         document.body,

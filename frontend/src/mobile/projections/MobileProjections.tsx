@@ -1,3 +1,4 @@
+import type { CategoryWeights } from '../../utils/categoryWeights'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import PlayerNameLink from '../../components/PlayerNameLink'
 import { badgeFromStatus, injuryBadgeTitle, slateStatus } from '../../utils/injuryBadges'
@@ -14,6 +15,7 @@ import type { RankingCategory } from '../../utils/playerRankings'
 import { PROJECTION_SORTS, PROJECTION_STATUS, PROJECTION_Z_CATEGORIES, displayedProjectionStats, projectionCategoryZ, projectionLineZ, projectionScoreExplanation, sortProjectionRows, toggleTeam, type ProjectionSortKey } from '../../utils/projectionDisplay'
 import { BottomSheet, ActiveFilterChips, PhoneButton, PhoneCard, Chip, ChipRow, FilterGroup, FilterSearchRow, FiltersSheet, MinutesStepper, Segmented, StatusPill, useSheetHistory, type ActiveFilter } from '../../ui'
 import { SlateCalendarPicker } from '../../components/projections/SlateCalendarPicker'
+import { FollowsWeights } from '../../components/WeightsStripe'
 
 export interface MobileProjectionsProps {
   isLoading: boolean
@@ -38,6 +40,7 @@ export interface MobileProjectionsProps {
   playerIdMap: Map<string, number>
   lineups: Lineups
   zPool: Player[]
+  weights?: CategoryWeights
 }
 
 /**
@@ -65,8 +68,8 @@ export default function MobileProjections(p: MobileProjectionsProps) {
   const openedFrom = lineupFor && p.lineups.rows.find((m) => m.player_name === lineupFor.player)?.projection
 
   const rows = useMemo(
-    () => sortProjectionRows(p.matchups, sort, 'desc', p.zPool, p.integerMode),
-    [p.matchups, sort, p.zPool, p.integerMode],
+    () => sortProjectionRows(p.matchups, sort, 'desc', p.zPool, p.integerMode, p.weights),
+    [p.matchups, sort, p.zPool, p.integerMode, p.weights],
   )
 
   const teamName = (id: string) => (id === '0' ? 'Free Agents / Waivers' : p.fantasyTeams.find((t) => t.id === id)?.name ?? id)
@@ -81,6 +84,7 @@ export default function MobileProjections(p: MobileProjectionsProps) {
     <div className="mr-root mr-page">
       <div>
         <h1 className="mr-h1">Projections</h1>
+        <FollowsWeights />
         <p className="mr-meta">
           {p.slateDate
             ? `Slate of ${p.slateDate} — predictions use current player state (what-if view).`
@@ -196,6 +200,7 @@ export default function MobileProjections(p: MobileProjectionsProps) {
               lineup={p.lineups.lineups.get(m.pro_team)}
               edited={p.lineups.edited(m.pro_team, m.player_name)}
               zPool={p.zPool}
+              weights={p.weights}
               onAdjusted={markAdjusted}
               onOpenLineup={(team, player) => { setLineupFor({ team, player }); lineupSheet.show() }}
             />
@@ -323,7 +328,7 @@ function LineupList({ lineup, player, playerIds, scope, onScope, sort, onSort, o
   )
 }
 
-function ProjectionCard({ matchup, integerMode, resetKey, playerId, lineup, edited, zPool, onAdjusted, onOpenLineup }: {
+function ProjectionCard({ matchup, integerMode, resetKey, playerId, lineup, edited, zPool, weights, onAdjusted, onOpenLineup }: {
   matchup: PlayerMatchup
   integerMode: boolean
   resetKey: number
@@ -331,6 +336,7 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId, lineup, edit
   lineup: TeamLineup | undefined
   edited: boolean
   zPool: Player[]
+  weights?: CategoryWeights
   onAdjusted: (name: string, on: boolean) => void
   onOpenLineup: (team: string, player: string) => void
 }) {
@@ -342,7 +348,7 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId, lineup, edit
   const shown = stats ? displayedProjectionStats(stats, integerMode) : null
   const z = shown ? projectionCategoryZ(matchup, shown, zPool) : {}
   const zOf = (key: string) => z[PROJECTION_Z_CATEGORIES[key] as RankingCategory]
-  const lineZ = shown ? projectionLineZ(matchup, shown, zPool) : undefined
+  const lineZ = shown ? projectionLineZ(matchup, shown, zPool, weights) : undefined
   const lineExplanation = shown ? projectionScoreExplanation(matchup, shown, zPool) : null
   const noData = !proj || proj.status === 'red' || !stats
   const status = noData ? 'red' : proj.status
@@ -371,7 +377,7 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId, lineup, edit
         <ProjectionStatus status={status} reason={proj?.reason} />
         {!noData && (
           <span className="inline-flex items-baseline gap-1 text-sm font-bold tabular-nums text-mr-muted">
-            Z <ProjectionZ z={lineZ} look="phone" name={matchup.player_name} playerId={playerId} explanation={lineExplanation} />
+            Z <ProjectionZ z={lineZ} look="phone" name={matchup.player_name} playerId={playerId} explanation={lineExplanation} weights={weights} />
           </span>
         )}
       </div>

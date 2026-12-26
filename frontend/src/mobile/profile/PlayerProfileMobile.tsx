@@ -3,7 +3,7 @@ import { PLAYER_STAT_ROWS, formatPlayerStat } from '../../utils/playerStatRows'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useUrlState } from '../../hooks/useUrlState'
-import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, WEIGHTS_NOTE, timeFrameScope } from '../../pages/playerProfileTabs'
+import { PLAYER_PROFILE_URL_SCHEMA, PLAYER_TAB_OPTIONS, timeFrameScope } from '../../pages/playerProfileTabs'
 import type { CustomDateRange, PlayerStatKey, TimePeriod } from '../../types/api'
 import { CoverageNotice } from '../../components/DateRangePicker'
 import { PhonePlayerSkeleton } from '../PhoneSkeletons'
@@ -25,7 +25,6 @@ import GameLogCard from './GameLogCard'
 import PastSeasonsCard from './PastSeasonsCard'
 import LeagueHistoryCard from './LeagueHistoryCard'
 import ShootingTabMobile from './ShootingTabMobile'
-import { CategoryWeightsPanel } from '../../components/playerRankings/CategoryWeightsPanel'
 import { NextGameLink } from '../../components/NextGameLink'
 import { PlayerShareButton } from '../../components/share/PlayerShareButton'
 import './profile.css'
@@ -173,15 +172,6 @@ export default function PlayerProfileMobile() {
 
       {tab === 'stats' && (<>
 
-      {fantasyEntry && (
-        <CategoryWeightsPanel
-          className="mb-3"
-          categories={d.rankCategories}
-          weights={d.weights}
-          onChange={d.setWeights}
-          note={WEIGHTS_NOTE}
-        />
-      )}
 
       {(d.allPlayersLoading || fantasyEntry) && (
         <FantasyValueCard
@@ -190,7 +180,7 @@ export default function PlayerProfileMobile() {
           categories={d.rankCategories}
           loading={d.allPlayersLoading || d.periodPlayersFetching}
           periodLabel={d.periodLabel}
-          weights={d.weighted ? d.weights : undefined}
+          weights={d.weights}
         />
       )}
 
