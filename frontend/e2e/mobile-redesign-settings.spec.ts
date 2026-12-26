@@ -92,7 +92,7 @@ test.describe('phone settings', () => {
   })
 })
 
-test('desktop: the gear in the header opens Settings, which is only the category weights', async ({ page }) => {
+test('desktop: the gear in the header opens Settings, with my team and the category weights', async ({ page }) => {
   test.skip(isMobile(page), 'desktop only')
   await page.goto('/')
   await page.getByRole('link', { name: 'Settings' }).click()
@@ -102,7 +102,14 @@ test('desktop: the gear in the header opens Settings, which is only the category
   // Long enough to set a tenth with the mouse.
   const lengths = await page.getByRole('slider', { name: /weight$/ }).evaluateAll(all => all.map(slider => slider.getBoundingClientRect().width))
   expect(Math.min(...lengths)).toBeGreaterThan(120)
-  await expect(page.getByRole('main').getByRole('combobox')).toHaveCount(0)
+  // The same choice as the header's: either one moves the other.
+  const here = page.getByRole('main').getByRole('combobox', { name: 'My team' })
+  const header = page.getByRole('navigation').getByRole('combobox', { name: 'My team' })
+  await here.selectOption({ label: 'Second Team' })
+  await expect(header).toHaveValue(await here.inputValue())
+  await expect(page.getByRole('link', { name: 'Go to my team' })).toHaveAttribute('href', `/team/${await here.inputValue()}`)
+  await header.selectOption({ index: 0 })
+  await expect(here).toHaveValue('')
   await expectNoHorizontalScroll(page)
 })
 
