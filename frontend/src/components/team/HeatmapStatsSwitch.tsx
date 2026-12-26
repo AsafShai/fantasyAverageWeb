@@ -6,7 +6,7 @@ import '../../mobile/team/team.css'
 export default function HeatmapStatsSwitch({ on, onChange }: { on: boolean; onChange: (next: boolean) => void }) {
   return (
     <label className="mr-tm-heat-row">
-      <span className="mr-tm-heat-label">Heatmap stats</span>
+      <span className="mr-tm-heat-label">Heatmap<span className="max-[399px]:hidden"> stats</span></span>
       <Checkbox
         role="switch"
         className="mr-tm-heat-switch"

@@ -96,8 +96,8 @@ test.describe('phone Teams + Team page', () => {
     await expectNoHorizontalScroll(page)
   })
 
-  test('sorting the roster leaves room for both Per Game and Totals', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 700 })
+  for (const width of [360, 375, 390]) test(`sorting the roster leaves room for both Per Game and Totals at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
     await page.goto('/team/1?mode=stats&sort=pts')
     const reset = page.getByRole('button', { name: 'Reset sort' })
     const box = (await reset.boundingBox())!
@@ -106,7 +106,7 @@ test.describe('phone Teams + Team page', () => {
     const totals = (await values.getByRole('radio', { name: 'Totals' }).boundingBox())!
     expect(totals.x + totals.width).toBeLessThanOrEqual(track.x + track.width)
     expect(track.x + track.width).toBeLessThan(box.x)
-    expect(box.x + box.width).toBeLessThanOrEqual(348)
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 12)
     await reset.click()
     await expect(reset).toHaveCount(0)
   })
