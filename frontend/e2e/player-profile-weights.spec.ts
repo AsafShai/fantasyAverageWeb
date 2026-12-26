@@ -66,3 +66,29 @@ test('desktop weight sliders fit their card, wide or narrow', async ({ page }) =
   await panel.evaluate(button => { button.closest('section')!.style.maxWidth = '44rem' })
   await expect.poll(gridLayout).toEqual({ columnsByRow: [2, 2, 2, 2], overflowing: [] })
 })
+
+test('a punted category comes back by dragging its slider', async ({ page }) => {
+  await page.goto(`/settings${isMobile(page) ? '?ff=mobile' : ''}`)
+  const slider = page.getByRole('slider', { name: 'PTS weight' })
+  const punt = slider.locator('..').getByRole('button', { name: /punt/i })
+  await punt.click()
+  await expect(slider).toHaveValue('0')
+  await expect(punt).toHaveAttribute('aria-pressed', 'true')
+
+  await slider.scrollIntoViewIfNeeded()
+  const box = (await slider.boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + 6, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.75, y, { steps: 5 })
+  await expect(punt).toHaveAttribute('aria-pressed', 'false')
+  // Down to 0 and up again without letting go.
+  await page.mouse.move(box.x, y, { steps: 5 })
+  await expect(punt).toHaveAttribute('aria-pressed', 'true')
+  await page.mouse.move(box.x + box.width * 0.75, y, { steps: 5 })
+  await page.mouse.up()
+  // The exact tenth depends on where the thumb was picked up.
+  const value = Number(await slider.inputValue())
+  expect(value).toBeGreaterThan(1.2)
+  await expect(page.getByRole('button', { name: /^Category weights/ })).toContainText(`PTS ${value.toFixed(1)}`)
+})

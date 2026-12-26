@@ -29,8 +29,7 @@ export function WeightSliders({ categories, initialWeights, onCommit }: {
                 max={2}
                 step={0.1}
                 aria-label={`${label} weight`}
-                value={punted ? 0 : weights[cat]}
-                disabled={punted}
+                value={weights[cat]}
                 onChange={e => handleSlide(cat, Number(e.target.value))}
                 className="min-w-0 flex-1 accent-accent"
               />
