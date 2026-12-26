@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.utils import ttl_dict
-from app.utils.single_flight import Saved, serve_saved
+from app.utils.single_flight import Saved, note_stale, serve_saved
 from model_stats_inference.espn import site_host
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn.games import is_called_off, is_excluded_by_notes
@@ -60,11 +60,13 @@ _MAX_FAILURES = 64
 # Live games change often, but ESPN starts returning unusable payloads when
 # the same scoreboard and every box are fetched every few seconds.
 # So a live payload is refreshed behind the visitor after 30 s, and never
-# served once it is a minute old. A finished night only gets the odd
-# correction; before the first tip nothing on a board or box moves.
+# served once it is a minute old. A finished night's board hardly changes, but
+# ESPN corrects the stats in a finished box, at times long after the game.
+# Before the first tip nothing on a board or box moves.
 _LIVE = (30.0, 60.0)          # (fresh, maximum age) in seconds
 _FINAL = (6 * 60 * 60.0, 24 * 60 * 60.0)
-_KEEP_S = _FINAL[1]
+_FINAL_BOX = (5 * 60.0, 30 * 60.0)
+_KEEP_S = 24 * 60 * 60.0      # when an entry is dropped, whatever its limits
 _client: httpx.AsyncClient | None = None
 
 
@@ -115,17 +117,22 @@ def _remember_failure(key: str, exc: Exception) -> None:
 
 async def _saved_or_fetch(key: str, limits, load, max_age_s: float | None = None) -> dict:
     """The saved payload within its limits (``limits(payload)`` is its fresh
-    time and maximum age by the clock now), else what ``load`` gets from ESPN."""
-    saved = None
+    time and maximum age by the clock now), else what ``load`` gets from ESPN.
+    A finished game's box past its maximum age is still served when ESPN fails:
+    at worst it misses a stat correction."""
+    saved, finished_box = None, False
     hit = _cache.get(key)
     if hit is not None:
         stored_at, payload = hit[1]
         fresh_s, limit_s = limits(payload)
+        finished_box = payload.get("status") == "final"   # a scoreboard has no status of its own
         saved = Saved(payload, time.monotonic() - stored_at, fresh_s, max(limit_s, max_age_s or 0.0))
     failed = _recent_failure(key)
     if failed is not None:
         # ESPN just failed on this one: no new request, only what is saved.
-        if saved is not None and saved.age_s < saved.max_age_s:
+        if saved is not None and (finished_box or saved.age_s < saved.max_age_s):
+            if saved.age_s >= saved.max_age_s:
+                note_stale()
             return saved.value
         raise failed
 
@@ -138,7 +145,13 @@ async def _saved_or_fetch(key: str, limits, load, max_age_s: float | None = None
         _failures.pop(key, None)
         return _store(key, payload)
 
-    return await serve_saved(_inflight, key, saved, fetch, name=f"box-score-refresh-{key}")
+    try:
+        return await serve_saved(_inflight, key, saved, fetch, name=f"box-score-refresh-{key}")
+    except BoxScoreUnavailable:
+        if not finished_box:
+            raise
+        note_stale()
+        return saved.value
 
 
 async def _get_json(url: str, params: dict[str, str]) -> dict:
@@ -186,7 +199,7 @@ def _due(game: dict, now: datetime) -> bool:
 
 def _box_limits(parsed: dict) -> tuple[float, float]:
     if parsed["status"] == "final":
-        return _FINAL
+        return _FINAL_BOX
     if parsed["status"] == "live" or _due(parsed, _now()):
         return _LIVE
     return 10 * 60.0, 60 * 60.0
