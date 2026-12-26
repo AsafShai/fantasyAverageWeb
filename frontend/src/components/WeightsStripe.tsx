@@ -18,14 +18,16 @@ export function WeightsStripe() {
     <Link
       to="/settings"
       data-testid="weights-stripe"
-      className="flex min-h-11 items-center justify-center gap-2 border-b border-line-amber bg-chip-amber px-3.5 py-1.5 text-compact text-on-chip-amber hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:min-h-9"
+      className="flex min-h-11 items-center justify-center gap-2 border-b border-line-amber bg-chip-amber px-3.5 py-1.5 text-compact text-on-chip-amber hover:bg-line-amber focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:min-h-9"
     >
       <SlidersIcon className="h-4 w-4 shrink-0" />
       <span className="min-w-0 max-sm:flex-1">
         <span className="font-normal">Your weights: </span>
         <b className="font-bold">{weightSummary(orderCategories(Object.keys(weights)), weights, { limit: Infinity })}</b>
       </span>
-      <span className="shrink-0 font-semibold underline underline-offset-2">Change</span>
+      {/* The whole stripe is the link, so nothing in it looks like a button of its own. */}
+      <span className="sr-only">Change</span>
+      <span aria-hidden="true" className="shrink-0 text-lg/none font-semibold">›</span>
     </Link>
   )
 }

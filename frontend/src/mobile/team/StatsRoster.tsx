@@ -9,7 +9,8 @@ import DateRangePicker, { CoverageNotice } from '../../components/DateRangePicke
 import { Th, NameCell, StatusCell } from './rosterCells'
 import { slotOf } from './slotOf'
 import { injuryBadgeFor } from '../../utils/injuryBadges'
-import { WeightedMark } from '../../components/WeightedMark'
+import { FollowsWeights } from '../../components/WeightsStripe'
+import { useFollowedWeights } from '../../hooks/useCategoryWeights'
 
 // ── Stats ──────────────────────────────────────────────────────────────────
 
@@ -25,6 +26,7 @@ const fmtRange = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en
 export function StatsRoster(p: MobileTeamDetailProps) {
   const [customOpen, setCustomOpen] = useState(false)
   const injuryBadges = useInjuryBadges(p.coverageDate)
+  const weighted = !!useFollowedWeights()
   const isPct = (k: string) => k === 'fg_percentage' || k === 'ft_percentage'
   const avg = p.teamAverage
   const sortProps = { sortBy: p.sortBy, sortOrder: p.sortOrder, onSort: p.onSort }
@@ -74,7 +76,6 @@ export function StatsRoster(p: MobileTeamDetailProps) {
             📆 Custom
           </Chip>
         </ChipRow>
-        <WeightedMark />
       </div>
       {p.timePeriod === 'custom' && p.customRange && !customOpen && (
         <div className="mr-row">
@@ -193,7 +194,12 @@ export function StatsRoster(p: MobileTeamDetailProps) {
           </PhoneTable>
         </div>
       )}
-      <span className="mr-meta">Tap a header to sort. Untick INCL to leave a player out of the team row.</span>
+      {/* Only the # column follows the weights: the stripe names them, this says where. */}
+      <FollowsWeights />
+      <span className="mr-meta">
+        Tap a header to sort. Untick INCL to leave a player out of the team row.
+        {weighted && ' # is the league rank with your category weights.'}
+      </span>
     </>
   )
 }
