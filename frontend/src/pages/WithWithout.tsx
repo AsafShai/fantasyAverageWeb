@@ -7,7 +7,7 @@ import WithWithoutSetup from './withWithout/WithWithoutSetup'
 import { useWithWithout } from './withWithout/useWithWithout'
 import './withWithout/withWithout.css'
 import { Heading } from '../ui'
-import { WeightedMark } from '../components/WeightedMark'
+import { FollowsWeights } from '../components/WeightsStripe'
 
 export default function WithWithout() {
   const s = useWithWithout()
@@ -16,10 +16,8 @@ export default function WithWithout() {
     <div className="ww-page" data-testid={mobile ? 'mobile-with-without' : undefined}>
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="grid min-w-0 flex-auto gap-1">
-          <div className="flex items-center gap-2.5">
-            <Heading as="h1" className="sm:text-2xl">With / Without</Heading>
-            <WeightedMark />
-          </div>
+          <Heading as="h1" className="sm:text-2xl">With / Without</Heading>
+          <FollowsWeights />
           <p className="max-w-prose text-sm text-ink-4">Compare how teammates play when selected players sit.</p>
         </div>
         {s.season && <span className="ww-muted ml-auto text-xs">{s.season.season} season</span>}

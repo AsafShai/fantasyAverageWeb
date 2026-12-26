@@ -5,7 +5,7 @@ import { useMyTeam } from '../../context/MyTeamContext'
 import DraftReportBoard from './DraftReportBoard'
 import { DraftAllPicks, DraftMovers, type DraftSortCol } from './DraftReportPicks'
 import DraftTeamValue from './DraftTeamValue'
-import { WeightedMark } from '../WeightedMark'
+import { FollowsWeights } from '../WeightsStripe'
 import './draftReport.css'
 
 const MODES = [
@@ -43,10 +43,8 @@ export default function DraftReportView(props: Props) {
       <header className="dr-hero">
         <div className="dr-hero-main">
           <div>
-            <div className="flex items-center gap-2.5">
-              <h1>Draft Report Card</h1>
-              <WeightedMark />
-            </div>
+            <h1>Draft Report Card</h1>
+            <FollowsWeights />
             <p>See who you drafted and how each pick has performed this season.</p>
           </div>
           <div className="dr-mode">

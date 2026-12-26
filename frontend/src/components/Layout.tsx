@@ -1,7 +1,8 @@
 import { Link, useLocation } from 'react-router'
 import { Suspense, useState, useEffect, useRef } from 'react'
 import Footer from './Footer'
-import { GearIcon } from './GearIcon'
+import { SettingsLink } from './SettingsLink'
+import { WeightsStripe } from './WeightsStripe'
 import { MyTeamSelect } from './MyTeamSelect'
 import PageFrame from './PageFrame'
 import { CommandPalette, loadPalette, useOpenedOnce } from './lazyOverlays'
@@ -68,18 +69,7 @@ const MobileSearchIconButton = ({ onClick }: { onClick: () => void }) => {
   )
 }
 
-const SettingsLink = ({ active, className = '' }: { active: boolean; className?: string }) => (
-  <Link
-    to="/settings"
-    aria-label="Settings"
-    aria-current={active ? 'page' : undefined}
-    title="Settings"
-    onMouseEnter={() => prefetchRoute('/settings')}
-    className={buttonClass({ variant: 'ghost', size: 'icon' }, `shrink-0 ${active ? 'bg-chip-blue text-link-strong' : ''} ${className}`)}
-  >
-    <GearIcon size={18} />
-  </Link>
-)
+const gearClass = (active: boolean) => buttonClass({ variant: 'ghost', size: 'icon' }, `shrink-0 ${active ? 'bg-chip-blue text-link-strong' : ''}`)
 
 const Layout = () => {
   const [searchOpen, setSearchOpen] = useState(false)
@@ -410,7 +400,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
             </div>
             {/* Outside the row above, which scrolls when the window is narrow. */}
             <div className="hidden md:block -ml-1.5 shrink-0">
-              <SettingsLink active={location.pathname === '/settings'} className="h-8 w-8" />
+              <SettingsLink size={18} className={active => `${gearClass(active)} h-8 w-8`} />
             </div>
 
             {/* Mobile: search + dark toggle + hamburger */}
@@ -425,7 +415,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
               >
                 <span className="text-base" aria-hidden="true">{darkMode ? '☀️' : '🌙'}</span>
               </Button>
-              <SettingsLink active={location.pathname === '/settings'} />
+              <SettingsLink size={18} className={gearClass} />
               <button
                 ref={hamburger}
                 type="button"
@@ -465,6 +455,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
           )}
         </div>
       </nav>
+      <WeightsStripe />
 
       <main id={MAIN_ID} tabIndex={-1} className="relative z-10 py-8 flex-1 outline-none">
         <PageFrame />

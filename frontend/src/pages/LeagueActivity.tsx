@@ -18,7 +18,7 @@ import { useMobileRedesign } from '../mobile/flag'
 import MobileActivity from '../mobile/activity/MobileActivity'
 import MobileActivityFeed from '../mobile/activity/MobileActivityFeed'
 import { Heading, tabKeys, tabProps, tabPanelProps } from '../ui'
-import { WeightedMark } from '../components/WeightedMark'
+import { FollowsWeights } from '../components/WeightsStripe'
 
 const TABS = ['activity', 'trades', 'pending', 'tree', 'pickups'] as const
 type Tab = (typeof TABS)[number]
@@ -139,11 +139,10 @@ export default function LeagueActivity() {
           onSelectTrade={selectTrade}
         />
       )}
+      {VALUED_TABS.has(url.tab) && <FollowsWeights />}
       {url.tab === 'pickups' && <Pickups activity={data} categories={categories} />}
     </div>
   )
-
-  const mark = VALUED_TABS.has(url.tab) && <WeightedMark />
 
   if (mobileRedesign) {
     return (
@@ -154,7 +153,6 @@ export default function LeagueActivity() {
         onTabChange={(t) => setUrl({ tab: t })}
         pendingTab="pending"
         pendingCount={pendingCount}
-        mark={mark}
       >
         {panel}
       </MobileActivity>
@@ -164,10 +162,7 @@ export default function LeagueActivity() {
   return (
     <div className="mx-auto max-w-7xl space-y-4 px-4 sm:px-6 lg:px-8">
       <div>
-        <div className="flex items-center gap-2.5">
-          <Heading as="h1" className="sm:text-2xl">League Activity</Heading>
-          {mark}
-        </div>
+        <Heading as="h1" className="sm:text-2xl">League Activity</Heading>
         <p className="mt-1 max-w-prose text-sm text-ink-4">
           Follow roster moves, pending trades, and how completed deals worked out.
         </p>

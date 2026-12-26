@@ -9,8 +9,6 @@ interface Props<T extends string> {
   /** Pending trades waiting on ESPN, shown as a count on that tab. */
   pendingTab: T
   pendingCount: number
-  /** After the title. */
-  mark?: ReactNode
   children: ReactNode
 }
 
@@ -19,14 +17,11 @@ interface Props<T extends string> {
  * `?tab=` in the URL), then the view. The Activity view is MobileActivityFeed;
  * the trade views are the same components as desktop, which already stack on a phone.
  */
-export default function MobileActivity<T extends string>({ tabs, labels, tab, onTabChange, pendingTab, pendingCount, mark, children }: Props<T>) {
+export default function MobileActivity<T extends string>({ tabs, labels, tab, onTabChange, pendingTab, pendingCount, children }: Props<T>) {
   return (
     <div className="mr-root mr-page">
       <div className="mr-page-head">
-        <div className="flex items-center gap-2">
-          <h1 className="mr-h1">League Activity</h1>
-          {mark}
-        </div>
+        <h1 className="mr-h1">League Activity</h1>
         <span className="mr-meta">
           Follow roster moves, pending trades, and how completed deals worked out.
         </span>

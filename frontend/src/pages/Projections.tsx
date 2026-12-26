@@ -29,7 +29,7 @@ import { useFollowMyTeamValue } from '../hooks/useFollowMyTeam';
 import { Button, Card, Heading, Loading, SearchInput, SkeletonRows, SortHeader, Table, useAnnounce } from '../ui'
 import { PlayerHeadshot } from '../components/PlayerHeadshot'
 import { NbaTeamLogo } from '../components/NbaTeamSelect'
-import { WeightedMark } from '../components/WeightedMark';
+import { FollowsWeights } from '../components/WeightsStripe';
 
 const CELL = 'px-3 py-2'
 const HEAD = 'px-3 py-2.5'
@@ -299,7 +299,7 @@ export default function Projections() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <Heading as="h1" size="page" brand>Projections</Heading>
-            <WeightedMark />
+            <FollowsWeights />
             <span className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${whatIf ? 'bg-chip-amber text-on-chip-amber' : 'bg-chip-green text-on-chip-green'}`}>
               {whatIf ? 'What-if' : 'Live'}
             </span>

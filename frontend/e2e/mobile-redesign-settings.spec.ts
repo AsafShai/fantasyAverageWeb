@@ -134,3 +134,30 @@ test('Player Rankings keeps its weights to itself until they are saved to global
   await expect(head).toContainText('Every category at 1')
   await expectNoHorizontalScroll(page)
 })
+
+test('the gear is a toggle: a second click returns to the page, filters and all', async ({ page }) => {
+  const phone = isMobile(page)
+  await page.goto(`/activity?tab=pickups${phone ? '&ff=mobile' : ''}`)
+  const gear = page.getByRole('link', { name: 'Settings' })
+  await gear.click()
+  await expect(page).toHaveURL(/\/settings$/)
+  await gear.click()
+  await expect(page).toHaveURL(/\/activity\?tab=pickups/)
+
+  if (phone) {
+    // Opened over the menu, and closed over it: the menu does not come back.
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await gear.click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await gear.click()
+    await expect(page).toHaveURL(/\/activity\?tab=pickups/)
+    await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0)
+  }
+
+  // Opened from its own address there is no page to return to: Home.
+  const direct = await page.context().newPage()
+  await direct.goto(new URL('/settings', page.url()).href)
+  await expect(direct.getByRole('link', { name: 'Close Settings' })).toHaveAttribute('href', '/')
+  await direct.close()
+})

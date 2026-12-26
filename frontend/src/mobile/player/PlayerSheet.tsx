@@ -229,7 +229,7 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
               {heading} · PER GAME
               {periodPlayer && period !== 'season' ? ` · ${periodPlayer.stats.gp} GP` : ''}
             </span>
-            <WeightedMark />
+            <WeightedMark stripe={false} />
           </div>
           {periodPlayer ? (
             <>
