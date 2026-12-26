@@ -69,14 +69,20 @@ function renderPage(state?: unknown) {
 const deal = () => screen.getByRole('region', { name: 'The deal' })
 const lane = (name: string) => within(deal()).getByRole('region', { name })
 
-/** Desktop: the first team from "Choose a team", ticking players in its own list, then "Trade with" a second team. */
+/** Picks players from a team's own list. Each pick closes it, so the next one opens it again. */
+async function pickFrom(user: ReturnType<typeof userEvent.setup>, team: string, names: string[]) {
+  for (const name of names) {
+    if (!within(lane(team)).queryAllByRole('checkbox').length) await user.click(within(lane(team)).getByLabelText('Add players to send...'))
+    await user.click(within(lane(team)).getByRole('checkbox', { name: `Add ${name} to the deal, from ${team}` }))
+  }
+}
+
+/** Desktop: the first team from "Choose a team", picking players in its own list, then "Trade with" a second team. */
 async function twoTeams(user: ReturnType<typeof userEvent.setup>, a: string[] = ['Domantas Sabonis'], b: string[] = []) {
   await user.selectOptions(await screen.findByLabelText('Choose a team'), '1')
-  for (const name of a) await user.click(within(lane('Trust the process')).getByRole('checkbox', { name: `Add ${name} to the deal, from Trust the process` }))
-  await user.click(within(lane('Trust the process')).getByRole('button', { name: 'Done' }))
+  await pickFrom(user, 'Trust the process', a)
   await user.selectOptions(screen.getByLabelText('Trade with'), '2')
-  for (const name of b) await user.click(within(lane('DORELIT')).getByRole('checkbox', { name: `Add ${name} to the deal, from DORELIT` }))
-  if (b.length) await user.click(within(lane('DORELIT')).getByRole('button', { name: 'Done' }))
+  await pickFrom(user, 'DORELIT', b)
 }
 
 describe('Trade Analyzer (merged)', () => {
@@ -97,18 +103,21 @@ describe('Trade Analyzer (merged)', () => {
     const user = userEvent.setup()
     renderPage()
     await user.selectOptions(await screen.findByLabelText('Choose a team'), '1')
-    // Choosing a team opens its list right away, and it stays open for several ticks.
+    // Choosing a team opens its list right away; a pick closes it, and the field opens it again.
     const own = within(lane('Trust the process'))
     expect(own.getByText('They wait until another team joins.')).toBeInTheDocument()
     await user.click(own.getByRole('checkbox', { name: 'Add Domantas Sabonis to the deal, from Trust the process' }))
-    expect(own.getByRole('checkbox', { name: 'Take Domantas Sabonis out of the deal' })).toBeInTheDocument()
+    expect(own.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(own.getByRole('button', { name: 'Take Domantas Sabonis out of the deal' })).toBeInTheDocument()
+    await user.click(own.getByLabelText('Add players to send...'))
+    expect(own.getByRole('checkbox', { name: 'Take Domantas Sabonis out of the deal' })).toBeChecked()
+    // Done still closes it without a pick.
     await user.click(own.getByRole('button', { name: 'Done' }))
     expect(own.queryByRole('checkbox')).not.toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Trade with'), '2')
     expect(within(lane('DORELIT')).getByText('They go to Trust the process.')).toBeInTheDocument()
     await user.click(within(lane('DORELIT')).getByRole('checkbox', { name: 'Add Anthony Edwards to the deal, from DORELIT' }))
-    await user.click(within(lane('DORELIT')).getByRole('button', { name: 'Done' }))
 
     expect(within(deal()).getByText('2 teams · 2 players traded')).toBeInTheDocument()
     expect(within(lane('Trust the process')).getByLabelText('Where Domantas Sabonis goes')).toHaveValue('2')
@@ -135,7 +144,7 @@ describe('Trade Analyzer (merged)', () => {
 
     await user.selectOptions(screen.getByLabelText('Add a team or free agents to the deal'), String(-1))
     await user.click(within(lane('Free agents')).getByRole('checkbox', { name: 'Add Ziaire Williams to the deal, a free agent' }))
-    await user.click(within(lane('Free agents')).getByRole('button', { name: 'Done' }))
+    expect(within(lane('Free agents')).queryByRole('checkbox')).not.toBeInTheDocument()
     expect(within(deal()).getByText('3 teams · 2 players traded · 1 pick-up')).toBeInTheDocument()
     expect(within(lane('Free agents')).getByLabelText('Who picks up Ziaire Williams')).toHaveValue('1')
   })
@@ -290,7 +299,6 @@ describe('Trade Analyzer (merged)', () => {
     expect(cells[6]).toHaveClass('off')
     expect((cells[6] as HTMLElement).style.background).toBe('')
     await user.click(screen.getByRole('checkbox', { name: 'Add Jayson Tatum to the deal, from Trust the process' }))
-    await user.click(within(lane('Trust the process')).getByRole('button', { name: 'Done' }))
     // The same strip sits under the player in the deal.
     expect(within(lane('Trust the process')).getByLabelText('Jayson Tatum, per game').closest('.tm-mv')).toBeTruthy()
   })
@@ -352,6 +360,21 @@ describe('Trade Analyzer (merged)', () => {
     expect(within(deal()).getByLabelText('Add players to send...')).toBeInTheDocument()
   })
 
+  it('on the phone a pick closes the team\'s list and the league search too', async () => {
+    mobile.on = true
+    const user = userEvent.setup()
+    renderPage()
+    await user.selectOptions(await screen.findByLabelText('Choose a team'), '1')
+    await user.click(within(deal()).getByRole('checkbox', { name: 'Add Domantas Sabonis to the deal, from Trust the process' }))
+    expect(within(deal()).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(within(deal()).getByRole('button', { name: 'Take Domantas Sabonis out of the deal' })).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Search any player in the league to add'), 'maxey')
+    await user.click(within(deal()).getByRole('checkbox', { name: "Add Tyrese Maxey to the deal, from Khachapuri's" }))
+    expect(within(deal()).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Search any player in the league to add')).toHaveValue('')
+  })
+
   it('a deal handed over by another page is kept, not replaced by My team', async () => {
     localStorage.setItem('fw:myTeam.id', '3')
     renderPage({
@@ -371,7 +394,6 @@ describe('Trade Analyzer (merged)', () => {
     renderPage()
     await user.selectOptions(await screen.findByLabelText('Trade with'), '1')
     await user.click(within(lane('Trust the process')).getByRole('checkbox', { name: 'Add Domantas Sabonis to the deal, from Trust the process' }))
-    await user.click(within(lane('Trust the process')).getByRole('button', { name: 'Done' }))
     await user.type(screen.getByLabelText('Search any player in the league to add'), 'maxey')
     await user.click(screen.getByRole('checkbox', { name: "Add Tyrese Maxey to the deal, from Khachapuri's" }))
 

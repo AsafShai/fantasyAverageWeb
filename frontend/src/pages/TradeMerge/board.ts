@@ -32,9 +32,11 @@ export function useDealBoard() {
     const id = Number(v)
     if (id === FA) { setDeal(addFreeAgents); setPick({ at: FA, q: '' }) } else { setDeal(d => addTeam(d, id)); setPick({ at: id, q: '' }) }
   }
-  // A team's list stays open so several players can be ticked (Done or a click outside closes it);
-  // a pick from the league search closes it, so the deal is in view again.
-  const toggle = (key: string, owner: LaneId) => { setDeal(d => tick(d, key, owner, { phone: true, pick })) }
+  // A pick closes the list it came from, so the deal is in view again. The next player is one click on the same field.
+  const toggle = (key: string, owner: LaneId) => {
+    setDeal(d => tick(d, key, owner, { phone: true, pick }))
+    close()
+  }
   const searchOpen = pick?.at === 'ALL' && pick.q.trim().length > 0
   const matches = searchOpen ? matchPlayers(data.scored, pick!.q, data.totalZ) : []
 

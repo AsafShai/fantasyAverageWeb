@@ -110,7 +110,7 @@ function DealCard({ dnd }: { dnd: Dnd }) {
         </label>
         {searchOpen && (
           <FindDropdown
-            rows={matches.slice(0, 8).map(s => <FindRow key={s.key} s={s} showOwner tiles onToggle={() => { toggle(s.key, ownerLane(s.player)); close() }} />)}
+            rows={matches.slice(0, 8).map(s => <FindRow key={s.key} s={s} showOwner tiles onToggle={() => toggle(s.key, ownerLane(s.player))} />)}
             more={matches.length > 8 ? `${matches.length - 8} more: type a name` : ''}
             empty="No player by that name."
             onClose={close}
