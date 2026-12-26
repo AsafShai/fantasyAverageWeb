@@ -60,11 +60,13 @@ _MAX_FAILURES = 64
 # Live games change often, but ESPN starts returning unusable payloads when
 # the same scoreboard and every box are fetched every few seconds.
 # So a live payload is refreshed behind the visitor after 30 s, and never
-# served once it is a minute old. A finished night only gets the odd
-# correction; before the first tip nothing on a board or box moves.
+# served once it is a minute old. A finished night's board hardly changes, but
+# ESPN corrects the stats in a finished box, at times long after the game.
+# Before the first tip nothing on a board or box moves.
 _LIVE = (30.0, 60.0)          # (fresh, maximum age) in seconds
 _FINAL = (6 * 60 * 60.0, 24 * 60 * 60.0)
-_KEEP_S = _FINAL[1]
+_FINAL_BOX = (5 * 60.0, 30 * 60.0)
+_KEEP_S = 24 * 60 * 60.0      # when an entry is dropped, whatever its limits
 _client: httpx.AsyncClient | None = None
 
 
@@ -186,7 +188,7 @@ def _due(game: dict, now: datetime) -> bool:
 
 def _box_limits(parsed: dict) -> tuple[float, float]:
     if parsed["status"] == "final":
-        return _FINAL
+        return _FINAL_BOX
     if parsed["status"] == "live" or _due(parsed, _now()):
         return _LIVE
     return 10 * 60.0, 60 * 60.0
