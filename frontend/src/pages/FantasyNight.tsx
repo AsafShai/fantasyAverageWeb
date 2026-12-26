@@ -34,7 +34,7 @@ import { getErrorMessage } from '../utils/errorMessage'
 import { addDays, easternToday, nbaSlateToday } from '../utils/slateWindow'
 import { orderCategories } from '../utils/statOrder'
 import { Button, Heading } from '../ui'
-import { WeightedMark } from '../components/WeightedMark'
+import { FollowsWeights } from '../components/WeightsStripe'
 
 function formatNightLabel(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number)
@@ -449,12 +449,10 @@ export default function FantasyNight() {
   return (
     <div className="mx-auto max-w-screen-2xl px-4 pb-12 sm:px-6 lg:px-8">
       <div className="mb-5">
-        <div className="flex items-center gap-3">
-          <Heading as="h1" size="hero" brand>
-            Fantasy Night
-          </Heading>
-          <WeightedMark />
-        </div>
+        <Heading as="h1" size="hero" brand>
+          Fantasy Night
+        </Heading>
+        <FollowsWeights />
         <p className="mt-1 text-[15px] text-muted">
           {byPlayers
             ? `Every player who got on the floor, ranked by Night Z${weights ? ' using your category weights' : ''}.`

@@ -696,17 +696,14 @@ test('the page follows the weights from Settings, and the poster stays even unti
   const topAvg = page.getByTestId('night-team-avg').first()
   const evenAvg = (await topAvg.textContent())!
   // The sliders are on Settings; with every category at 1 there is nothing to say here.
-  const mark = page.getByRole('button', { name: 'Uses your category weights' })
-  await expect(mark).toHaveCount(0)
+  const stripe = page.getByTestId('weights-stripe')
+  await expect(stripe).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Category weights/ })).toHaveCount(0)
 
   await page.evaluate(() => localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0 })))
   await page.reload()
   await expect(topAvg).not.toHaveText(evenAvg)
-  await mark.click()
-  await expect(page.getByRole('tooltip')).toContainText('PTS punt')
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await expect(stripe).toHaveText(/Your weights: PTS punt/)
   const myAvg = (await topAvg.textContent())!
   // Each player's PTS cell keeps its Z, greyed out.
   await openAll(page)
@@ -732,10 +729,14 @@ test('the page follows the weights from Settings, and the poster stays even unti
   await expect(posterAvg).toHaveText(evenAvg)
   await dialog.getByRole('button', { name: 'Close' }).click()
 
-  // The gear in the header is the way to change them.
-  await page.getByRole('link', { name: 'Settings' }).click()
+  // The stripe is the way to change them, and the gear the way back.
+  await stripe.click()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page.getByRole('button', { name: /^Category weights/ })).toContainText('PTS punt')
+  await expect(stripe).toHaveCount(0)
+  await page.getByRole('link', { name: 'Close Settings' }).click()
+  await expect(page).toHaveURL(/\/fantasy-night/)
+  await expect(stripe).toBeVisible()
 })
 
 test('while a game is live, only finished games count until the switch says otherwise', async ({ page }) => {
