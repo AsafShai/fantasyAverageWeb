@@ -23,10 +23,9 @@ export function WeightRows({ categories, initialWeights, onCommit }: {
               max={2}
               step={0.1}
               aria-label={`${label} weight`}
-              value={punted ? 0 : weights[cat]}
-              disabled={punted}
+              value={weights[cat]}
               onChange={e => slide(cat, Number(e.target.value))}
-              className={`m-0 h-11 w-full ${punted ? 'accent-mr-down opacity-60' : 'accent-(--mr-primary-2)'}`}
+              className={`m-0 h-11 w-full ${punted ? 'accent-mr-down' : 'accent-(--mr-primary-2)'}`}
             />
             <span className="text-right text-xs tabular-nums text-mr-muted">{punted ? '—' : weights[cat].toFixed(1)}</span>
             <button
