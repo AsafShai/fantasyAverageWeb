@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.utils import ttl_dict
-from app.utils.single_flight import Saved, serve_saved
+from app.utils.single_flight import Saved, note_stale, serve_saved
 from model_stats_inference.espn import site_host
 from app.utils.ssl_context import shared_ssl_context
 from model_stats_inference.espn.games import is_called_off, is_excluded_by_notes
@@ -117,17 +117,22 @@ def _remember_failure(key: str, exc: Exception) -> None:
 
 async def _saved_or_fetch(key: str, limits, load, max_age_s: float | None = None) -> dict:
     """The saved payload within its limits (``limits(payload)`` is its fresh
-    time and maximum age by the clock now), else what ``load`` gets from ESPN."""
-    saved = None
+    time and maximum age by the clock now), else what ``load`` gets from ESPN.
+    A finished game's box past its maximum age is still served when ESPN fails:
+    at worst it misses a stat correction."""
+    saved, finished_box = None, False
     hit = _cache.get(key)
     if hit is not None:
         stored_at, payload = hit[1]
         fresh_s, limit_s = limits(payload)
+        finished_box = payload.get("status") == "final"   # a scoreboard has no status of its own
         saved = Saved(payload, time.monotonic() - stored_at, fresh_s, max(limit_s, max_age_s or 0.0))
     failed = _recent_failure(key)
     if failed is not None:
         # ESPN just failed on this one: no new request, only what is saved.
-        if saved is not None and saved.age_s < saved.max_age_s:
+        if saved is not None and (finished_box or saved.age_s < saved.max_age_s):
+            if saved.age_s >= saved.max_age_s:
+                note_stale()
             return saved.value
         raise failed
 
@@ -140,7 +145,13 @@ async def _saved_or_fetch(key: str, limits, load, max_age_s: float | None = None
         _failures.pop(key, None)
         return _store(key, payload)
 
-    return await serve_saved(_inflight, key, saved, fetch, name=f"box-score-refresh-{key}")
+    try:
+        return await serve_saved(_inflight, key, saved, fetch, name=f"box-score-refresh-{key}")
+    except BoxScoreUnavailable:
+        if not finished_box:
+            raise
+        note_stale()
+        return saved.value
 
 
 async def _get_json(url: str, params: dict[str, str]) -> dict:

@@ -244,8 +244,30 @@ async def test_a_box_that_fails_does_not_empty_a_finished_slate(finished_night, 
     await drain()
     assert await blocks() == ["1"]
     await drain()
-    clock["s"] += 30 * 60
-    assert await blocks() == []       # too old: what can be read now
+    clock["s"] += 3 * 3600            # past its maximum age: still better than nothing
+    assert await blocks() == ["1"]
+    finished_night.update(blk="2", error=None)
+    assert await blocks() == ["2"]    # ESPN is back
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status, kept", [("final", True), ("live", False)])
+async def test_only_a_finished_box_outlives_its_maximum_age_when_espn_fails(espn, clock, monkeypatch, status, kept):
+    monkeypatch.setattr(boxes, "parse_boxscore", lambda payload, game_id: {
+        "game_id": game_id, "status": status, "start_time": "2026-12-24T00:00Z", "read": espn["calls"]})
+    first = await boxes.boxscore_for("1")
+    espn["error"] = boxes.BoxScoreUnavailable("down")
+    clock["s"] += 3 * 3600
+    for _ in range(2):    # the failed request, then the pause that follows it
+        if kept:
+            assert await boxes.boxscore_for("1") is first
+        else:
+            with pytest.raises(boxes.BoxScoreUnavailable):
+                await boxes.boxscore_for("1")
+    assert espn["calls"] == 2
+    espn["error"] = None
+    clock["s"] += boxes._NEGATIVE_TTL + 1
+    assert (await boxes.boxscore_for("1"))["read"] == 3
 
 
 # --- the rosters behind a game log ------------------------------------------------

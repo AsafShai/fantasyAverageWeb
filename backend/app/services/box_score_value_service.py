@@ -27,7 +27,7 @@ from app.services.data_provider import get_data_provider
 from app.services.surprise_service import NOT_STARTED_SLOTS, fantasy_roster_for
 from app.utils import ttl_dict
 from app.utils.constants import RANKING_CATEGORIES
-from app.utils.single_flight import Saved, serve_saved
+from app.utils.single_flight import Saved, note_stale, serve_saved
 
 logger = logging.getLogger(__name__)
 
@@ -270,10 +270,16 @@ async def slate_values(day: date) -> dict:
         built_at, games, missing, payload = hit[1]
         limits = _slate_limits(games, day, missing)
         saved = Saved(payload, time.monotonic() - built_at, *limits)
-        keep_saved = limits == _FINAL_BOX and saved.age_s < saved.max_age_s
-    return await serve_saved(_inflight, ("slate", key), saved,
-                             lambda: _build_slate(day, hit and hit[1][1], keep_saved),
-                             name=f"slate-values-{key}")
+        keep_saved = limits == _FINAL_BOX
+    try:
+        return await serve_saved(_inflight, ("slate", key), saved,
+                                 lambda: _build_slate(day, hit and hit[1][1], keep_saved),
+                                 name=f"slate-values-{key}")
+    except BoxScoreUnavailable:
+        if not keep_saved:
+            raise
+        note_stale()
+        return saved.value
 
 
 async def _prefetch_box(game_id: str) -> None:
@@ -284,8 +290,8 @@ async def _prefetch_box(game_id: str) -> None:
 
 
 async def _build_slate(day: date, last_games: list[dict] | None = None, keep_saved: bool = False) -> dict:
-    """``keep_saved``: a complete finished night is still being served, so a
-    build that could not read everything fails instead of replacing it."""
+    """``keep_saved``: a complete finished night is saved, so a build that
+    could not read everything fails instead of replacing it."""
     key = day.isoformat()
     built_at = time.monotonic()
     # The boxes known to be on are asked for along with the board, not after it.
