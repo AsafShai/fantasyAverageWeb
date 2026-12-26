@@ -96,6 +96,21 @@ test.describe('phone Teams + Team page', () => {
     await expectNoHorizontalScroll(page)
   })
 
+  for (const width of [360, 375, 390]) test(`sorting the roster leaves room for both Per Game and Totals at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/team/1?mode=stats&sort=pts')
+    const reset = page.getByRole('button', { name: 'Reset sort' })
+    const box = (await reset.boundingBox())!
+    const values = page.getByRole('radiogroup', { name: 'Values' })
+    const track = (await values.boundingBox())!
+    const totals = (await values.getByRole('radio', { name: 'Totals' }).boundingBox())!
+    expect(totals.x + totals.width).toBeLessThanOrEqual(track.x + track.width)
+    expect(track.x + track.width).toBeLessThan(box.x)
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 12)
+    await reset.click()
+    await expect(reset).toHaveCount(0)
+  })
+
   test("today's opponent opens the matchup sheet; back closes it first", async ({ page }) => {
     const day = fixture<{ players: Array<Record<string, unknown>> } & Record<string, unknown>>('team-roster-day')
     const today = { ...day, is_today: true, date: '2026-10-19', last_date: '2026-10-19' }

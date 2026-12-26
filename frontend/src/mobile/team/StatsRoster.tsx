@@ -49,6 +49,7 @@ export function StatsRoster(p: MobileTeamDetailProps) {
         <Segmented
           label="Values"
           size="sm"
+          className="min-w-max!"
           options={[
             { value: 'avg', label: 'Per Game' },
             { value: 'tot', label: 'Totals' },
@@ -57,8 +58,8 @@ export function StatsRoster(p: MobileTeamDetailProps) {
           onChange={(v) => p.onShowAverages(v === 'avg')}
         />
         {p.showSortReset && (
-          <PhoneButton size="sm" onClick={p.onResetSort}>
-            Reset sort
+          <PhoneButton size="sm" aria-label="Reset sort" onClick={p.onResetSort}>
+            Reset
           </PhoneButton>
         )}
       </div>
