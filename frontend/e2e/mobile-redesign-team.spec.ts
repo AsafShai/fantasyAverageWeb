@@ -111,6 +111,16 @@ test.describe('phone Teams + Team page', () => {
     await expect(reset).toHaveCount(0)
   })
 
+  test('changed weights are in the stripe, and leave the time periods their whole row', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0 })))
+    await page.goto('/team/1?mode=stats')
+    await expect(page.getByTestId('weights-stripe')).toContainText('PTS punt')
+    await expect(page.getByText(/# is the league rank with your category weights/)).toBeVisible()
+    const chips = (await page.getByRole('group', { name: 'Period' }).boundingBox())!
+    const table = (await page.getByRole('region', { name: 'Roster stats' }).boundingBox())!
+    expect(Math.abs(chips.width - table.width)).toBeLessThanOrEqual(4)
+  })
+
   test("today's opponent opens the matchup sheet; back closes it first", async ({ page }) => {
     const day = fixture<{ players: Array<Record<string, unknown>> } & Record<string, unknown>>('team-roster-day')
     const today = { ...day, is_today: true, date: '2026-10-19', last_date: '2026-10-19' }
