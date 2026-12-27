@@ -888,6 +888,38 @@ describe('BoxScores', () => {
     expect(within(opened).getByRole('link', { name: 'Sit Out' })).toBeInTheDocument()
   })
 
+  it('starts each My players game open and collapses it from the matchup', async () => {
+    localStorage.setItem('fw:myTeam.id', '8')
+    const user = userEvent.setup()
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      const date = new URL(url, 'http://localhost').searchParams.get('date')
+      const rosterDay = rosterDayResponse(url, finishedLalRosterDay)
+      if (rosterDay) return rosterDay
+      if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
+      if (url.includes('/players/')) return json(seasonList)
+      if (url.includes('/nba/scoreboard/values')) return json({ ...values, date })
+      if (url.includes('/nba/scoreboard') && !url.includes('/values')) return json({ ...board, date })
+      if (url.includes('/boxscore')) return json(box)
+      return json({}, 404)
+    }))
+    renderWithProviders(<MyTeamProvider><BoxScores /></MyTeamProvider>, { route: '/box-scores?date=2026-10-25' })
+    await user.click(await screen.findByRole('button', { name: /My players/ }))
+    const section = screen.getByRole('region', { name: 'My players' })
+    const game = within(section).getByRole('button', { name: /LAL 129 @ UTAH 117/ })
+    expect(game).toHaveAttribute('aria-expanded', 'true')
+    expect(await within(section).findByRole('group', { name: 'Austin Reaves line' })).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: 'Open LAL @ UTAH box' })).toBeInTheDocument()
+    await user.click(game)
+    expect(game).toHaveAttribute('aria-expanded', 'false')
+    expect(game).toHaveTextContent('2 players · Austin Reaves, Sit Out')
+    expect(within(section).queryByRole('group', { name: 'Austin Reaves line' })).not.toBeInTheDocument()
+    expect(within(section).queryByRole('link', { name: 'Austin Reaves' })).not.toBeInTheDocument()
+    await user.click(game)
+    expect(game).toHaveAttribute('aria-expanded', 'true')
+    expect(await within(section).findByRole('group', { name: 'Austin Reaves line' })).toBeInTheDocument()
+  })
+
   it('opens a live my-players play feed beside the roster on desktop', async () => {
     localStorage.setItem('fw:myTeam.id', '8')
     const user = userEvent.setup()
@@ -1033,6 +1065,8 @@ describe('BoxScores', () => {
     expect(playText().some(text => text.includes('enters the game for Bench Guy'))).toBe(true)
     expect(playText()[0]).toContain('enters the game for Bench Guy')
     expect(playText()[2]).toContain('misses jumper')
+    const matchup = within(feed).getAllByRole('button', { name: 'LAL @ UTAH' })[0]
+    expect(matchup.querySelectorAll('img')).toHaveLength(2)
     await user.click(within(mine).getByRole('button', { name: /My players/ }))
     expect(within(mine).queryByRole('region', { name: 'Plays' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'No spoilers' }))

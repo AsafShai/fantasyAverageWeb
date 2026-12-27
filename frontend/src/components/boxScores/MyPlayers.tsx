@@ -29,33 +29,66 @@ function groupSummary(groups: MyGroups): string {
   return parts.join(' · ')
 }
 
-function GameLink({ game, hideScore = false, onOpenGame }: {
+function collapsedGameSummary(players: MyAppearance[]): string {
+  const count = players.length === 1 ? '1 player' : `${players.length} players`
+  return `${count} · ${players.map(player => player.name).join(', ')}`
+}
+
+function GameHeader({ game, players, hideScore = false, open, playersId, onToggle, onOpenGame }: {
   game: BoxScoreGame
+  players: MyAppearance[]
   hideScore?: boolean
+  open: boolean
+  playersId: string
+  onToggle: () => void
   onOpenGame: (gameId: string) => void
 }) {
   const clock = gameClockLabel(game.status, game.status_detail, game.start_time, hideScore)
   const scored = !hideScore && game.away.score != null && game.home.score != null
   const away = `${game.away.abbreviation}${scored ? ` ${game.away.score}` : ''}`
   const home = `${game.home.abbreviation}${scored ? ` ${game.home.score}` : ''}`
+  const matchup = `${away} @ ${home}`
+  const summary = open ? '' : collapsedGameSummary(players)
   return (
-    <button type="button" className="bxs-matchup" aria-label={`${away} @ ${home} · ${clock}`} onClick={() => onOpenGame(game.game_id)}>
-      <span className="bxs-matchup-info">
-        <span className="bxs-matchup-side">
-          {game.away.logo && <img src={game.away.logo} alt="" />}
-          <span>{away}</span>
+    <div className="bxs-matchup-head">
+      <button
+        type="button"
+        className="bxs-matchup bxs-matchup-fold"
+        aria-expanded={open}
+        aria-controls={playersId}
+        aria-label={summary ? `${matchup} · ${clock} · ${summary}` : `${matchup} · ${clock}`}
+        onClick={onToggle}
+      >
+        <span className="bxs-matchup-copy">
+          <span className="bxs-matchup-info">
+            <span className="bxs-matchup-side">
+              {game.away.logo && <img src={game.away.logo} alt="" />}
+              <span>{away}</span>
+            </span>
+            {' @ '}
+            <span className="bxs-matchup-side">
+              {game.home.logo && <img src={game.home.logo} alt="" />}
+              <span>{home}</span>
+            </span>
+            <span className="bxs-meta">{` · ${clock}`}</span>
+          </span>
+          {summary && <span className="bxs-matchup-summary">{summary}</span>}
         </span>
-        {' @ '}
-        <span className="bxs-matchup-side">
-          {game.home.logo && <img src={game.home.logo} alt="" />}
-          <span>{home}</span>
-        </span>
-        <span className="bxs-meta">{` · ${clock}`}</span>
-      </span>
-      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 8h9m-4-4 4 4-4 4" />
-      </svg>
-    </button>
+        <svg className="bxs-chevron" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className="bxs-matchup-open"
+        aria-label={`Open ${game.away.abbreviation} @ ${game.home.abbreviation} box`}
+        onClick={() => onOpenGame(game.game_id)}
+      >
+        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 8h9m-4-4 4 4-4 4" />
+        </svg>
+      </button>
+    </div>
   )
 }
 
@@ -138,16 +171,19 @@ function PlayerIdentity({ player, jersey = '', live = false, onCourt = false, ej
   )
 }
 
-function UpcomingCluster({ game, players, onOpenGame, fantasyPlayers }: {
+function UpcomingCluster({ game, players, open, onToggle, onOpenGame, fantasyPlayers }: {
   game: BoxScoreGame
   players: MyAppearance[]
+  open: boolean
+  onToggle: () => void
   onOpenGame: (gameId: string) => void
   fantasyPlayers?: Record<string, FantasyNightContext>
 }) {
+  const playersId = useId()
   return (
-    <li className="bxs-matchup-card">
-      <GameLink game={game} onOpenGame={onOpenGame} />
-      <ul className="bxs-matchup-players">
+    <li className="bxs-matchup-card" data-collapsed={!open || undefined}>
+      <GameHeader game={game} players={players} open={open} playersId={playersId} onToggle={onToggle} onOpenGame={onOpenGame} />
+      <ul id={playersId} className="bxs-matchup-players" hidden={!open}>
         {players.map(player => (
           <li key={player.playerId} className="bxs-my-player"><PlayerIdentity player={player} fantasyPlayers={fantasyPlayers} /></li>
         ))}
@@ -156,23 +192,26 @@ function UpcomingCluster({ game, players, onOpenGame, fantasyPlayers }: {
   )
 }
 
-function ResultCluster({ game, players, hide, live, onOpenGame, fantasyPlayers, playerValues, zSource }: {
+function ResultCluster({ game, players, hide, live, open, onToggle, onOpenGame, fantasyPlayers, playerValues, zSource }: {
   game: BoxScoreGame
   players: MyAppearance[]
   hide: boolean
   live: boolean
+  open: boolean
+  onToggle: () => void
   onOpenGame: (gameId: string) => void
   fantasyPlayers?: Record<string, FantasyNightContext>
   playerValues?: Map<string, SlatePlayerValue>
   zSource?: ZScoreSource
 }) {
+  const playersId = useId()
   const box = useGetGameBoxScoreQuery(game.game_id, { pollingInterval: live ? 60_000 : 0 })
   const ready = box.data?.game_id === game.game_id ? box.data : undefined
   return (
-    <li className="bxs-matchup-card">
-      <GameLink game={game} hideScore={hide} onOpenGame={onOpenGame} />
-      {box.isError && <p className="bxs-empty" data-error>Could not load this box.</p>}
-      <ul className="bxs-matchup-players">
+    <li className="bxs-matchup-card" data-collapsed={!open || undefined}>
+      <GameHeader game={game} players={players} hideScore={hide} open={open} playersId={playersId} onToggle={onToggle} onOpenGame={onOpenGame} />
+      {open && box.isError && <p className="bxs-empty" data-error>Could not load this box.</p>}
+      <ul id={playersId} className="bxs-matchup-players" hidden={!open}>
         {players.map(player => {
           const found = ready ? myLine(ready, player.playerId) : null
           const note = hide
@@ -315,7 +354,17 @@ export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPla
   const [summaryView, setSummaryView] = useState<SlateStatsView>('total')
   const [advanced, setAdvanced] = useState(false)
   const [compareTo, setCompareTo] = useState<SlateComparison>('league')
+  const [collapsedGames, setCollapsedGames] = useState<Set<string>>(() => new Set())
   const contentId = useId()
+  const gameOpen = (gameId: string) => !collapsedGames.has(gameId)
+  const toggleGame = (gameId: string) => {
+    setCollapsedGames(current => {
+      const next = new Set(current)
+      if (next.has(gameId)) next.delete(gameId)
+      else next.add(gameId)
+      return next
+    })
+  }
   const hide = spoilerGuard && !shown
   const canFilterLineup = Boolean(fantasyPlayers && Object.keys(fantasyPlayers).length > 0)
   const visibleGroups = useMemo(() => {
@@ -355,21 +404,21 @@ export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPla
       {live.length > 0 && (
         <Group title="Playing" count={visibleGroups.live.length} live={!hide}>
           {live.map(cluster => (
-            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
+            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live open={gameOpen(cluster.game.game_id)} onToggle={() => toggleGame(cluster.game.game_id)} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
           ))}
         </Group>
       )}
       {upcoming.length > 0 && (
         <Group title="Yet to play" count={visibleGroups.upcoming.length}>
           {upcoming.map(cluster => (
-            <UpcomingCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} />
+            <UpcomingCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} open={gameOpen(cluster.game.game_id)} onToggle={() => toggleGame(cluster.game.game_id)} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} />
           ))}
         </Group>
       )}
       {done.length > 0 && (
         <Group title="Finished" count={visibleGroups.done.length}>
           {done.map(cluster => (
-            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live={false} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
+            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live={false} open={gameOpen(cluster.game.game_id)} onToggle={() => toggleGame(cluster.game.game_id)} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
           ))}
         </Group>
       )}
