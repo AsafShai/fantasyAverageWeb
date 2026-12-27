@@ -43,7 +43,7 @@ class RosterDayGame(BaseModel):
 
 
 class RosterDayPlayer(OmitWhenNone):
-    omit_when_none: ClassVar[tuple[str, ...]] = ('game',)
+    omit_when_none: ClassVar[tuple[str, ...]] = ('game', 'game_id')
     player_id: int
     player_name: str
     positions: list[str]
@@ -57,6 +57,9 @@ class RosterDayPlayer(OmitWhenNone):
     added: bool = False
     dropped: bool = False
     game: Optional[RosterDayGame] = None
+    # ESPN event id of his NBA game that day, when his team plays. Present even
+    # when `game` is left out (live scores off, or the game has not tipped).
+    game_id: Optional[str] = None
 
 
 class RosterDayMovePlayer(BaseModel):

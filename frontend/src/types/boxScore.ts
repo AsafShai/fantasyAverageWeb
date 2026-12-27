@@ -37,6 +37,7 @@ export type BoxTeamBox = Schemas['BoxTeamBox']
  * - `period`: 1–4 regulation, 5 the first overtime.
  * - `team_id`: ESPN team id of the side the play belongs to. Empty when it is the period itself.
  * - `athlete_ids`: ESPN ids of the players in the play (shooter, assister, sub in/out, ...).
+ * - `wallclock`: ESPN UTC time the play happened. Empty when ESPN has none.
  */
 export type BoxPlay = Schemas['BoxPlay']
 

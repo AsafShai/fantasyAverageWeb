@@ -1590,6 +1590,7 @@ export interface components {
             id: string;
             period: number;
             clock: string;
+            wallclock: string;
             text: string;
             team_id: string;
             scoring: boolean;
@@ -2788,6 +2789,7 @@ export interface components {
             /** @default false */
             dropped: boolean;
             game?: components["schemas"]["RosterDayGame"];
+            game_id?: string;
         };
         RosterDayStats: {
             /** @default 0 */

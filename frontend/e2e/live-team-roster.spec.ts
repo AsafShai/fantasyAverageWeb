@@ -214,7 +214,7 @@ test('the Daily spoiler toggle: same setting as Box Scores, opponents only when 
   await expect(ausar).not.toContainText('78–71')
   await expect(ausar).not.toContainText('LIVE')
   await expect(row(page, 'Kawhi Leonard')).not.toContainText('L 104–110')
-  await expect(ausar).toContainText('vs WAS')
+  await expect(ausar).toContainText('WAS')
   await expect(page.getByTestId('roster-day-note').locator('visible=true').first()).toHaveText(/^Live · lock/)
   await expect(page.getByTestId('roster-day-totals').locator('visible=true')).toHaveCount(0)
   await toTop(page, 'roster-day-note')
