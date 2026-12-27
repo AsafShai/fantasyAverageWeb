@@ -57,7 +57,7 @@ export function RosterDayMobilePlayerCard({
   const valueTone = (columnIndex: number) =>
     heat(columnIndex) ? 'font-semibold' : `font-semibold ${bench ? 'text-faint' : 'text-ink'}`
   const subTone = (columnIndex: number) =>
-    heat(columnIndex) ? 'block text-4xs' : `block text-4xs ${bench ? 'text-faint' : 'text-muted'}`
+    heat(columnIndex) ? 'block text-4xs' : `block text-4xs ${bench ? 'text-ink-4' : 'text-ink-2'}`
 
   return (
     <div
@@ -119,7 +119,7 @@ export function RosterDayMobilePlayerCard({
             <div className="mt-2 border-t border-line-soft pt-2">
               {hasLine(player) && s ? (
                 <>
-                  <div className="grid grid-cols-3 gap-2 text-3xs tabular-nums">
+                  <div className="grid grid-cols-3 gap-2 text-center text-3xs tabular-nums">
                     <div>
                       <span className="block text-5xs uppercase text-faint">MIN</span>
                       <span className={`font-semibold ${bench ? 'text-faint' : 'text-ink'}`}>{s.minutes}</span>

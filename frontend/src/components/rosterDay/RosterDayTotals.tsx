@@ -81,12 +81,12 @@ export function RosterDayDesktopStartersTotalsRow({
             ]
           : Array(9).fill('—')
         ).map((value, i) => (
-          <td key={i} className="whitespace-nowrap text-right text-title-blue">
+          <td key={i} className="w-px whitespace-nowrap text-center text-title-blue">
             {value}
           </td>
         ))}
       {showZ && (
-        <td className="whitespace-nowrap text-right">
+        <td className="w-px whitespace-nowrap text-center">
           <RosterDayTotalsZ totals={totals} seasonPlayers={seasonPlayers} zSource={zSource} />
         </td>
       )}
@@ -121,7 +121,7 @@ export function RosterDayMobileStartersTotals({
       </p>
       {hasGames ? (
         <>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-3xs tabular-nums">
+          <div className="mt-2 grid grid-cols-3 gap-2 text-center text-3xs tabular-nums">
             <div>
               <span className={label}>MIN</span>
               <span className={val}>{totals.minutes}</span>

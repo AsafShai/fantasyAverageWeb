@@ -221,7 +221,7 @@
   .mr-b2b-mark { color: var(--ui-on-chip-amber); background: var(--ui-chip-amber); }
 }
 .mr-t td.mr-nodata { text-align: center; font-style: italic; color: var(--mr-faint); }
-.mr-tm-sub { display: block; font-size: 10.5px; color: var(--mr-muted); font-weight: 400; }
+.mr-tm-sub { display: block; font-size: 10.5px; color: inherit; font-weight: 400; }
 .mr-tm-check { width: 20px; height: 20px; accent-color: var(--mr-primary-2); cursor: pointer; vertical-align: middle; }
 .mr-tm-check:disabled { opacity: 0.4; cursor: not-allowed; }
 .mr-tm-heat-row {

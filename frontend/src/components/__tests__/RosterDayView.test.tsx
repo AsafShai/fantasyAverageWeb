@@ -64,6 +64,7 @@ describe('RosterDayContent', () => {
     expect(within(rows[0]).getByText('Dropped')).toBeInTheDocument()
     expect(within(rows[0]).getAllByText('40.00%').length).toBe(1)
     expect(within(rows[0]).getByText('6/15')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('6/15')).not.toHaveClass('text-muted')
     expect(within(rows[1]).getByText('DNP')).toBeInTheDocument()
     const totals = screen.getByTestId('roster-day-totals')
     // Edey (bench, 6 pts) is not counted: only Walker's 15.
@@ -120,7 +121,10 @@ describe('RosterDayContent', () => {
 
   it('shows tonight live: lines so far, the game score and clock, and starters so far', () => {
     renderDay(liveToday())
-    expect(screen.getByRole('columnheader', { name: 'Min' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Min' })).toHaveClass('text-center')
+    expect(screen.getByRole('columnheader', { name: 'FG%' })).toHaveClass('w-px')
+    expect(screen.getByRole('columnheader', { name: 'FT%' })).toHaveClass('w-px')
+    expect(screen.getByRole('columnheader', { name: 'PTS' })).toHaveClass('text-center')
     const row = (name: string) => screen.getAllByTestId('roster-day-row').find(r => within(r).queryByText(name))!
     expect(row('Jarace Walker')).toHaveAttribute('data-on-court', 'true')
     expect(row('Ausar Thompson')).not.toHaveAttribute('data-on-court')
@@ -161,15 +165,19 @@ describe('RosterDayContent', () => {
         <RosterDayContent day={DAY} loading={false} zSource={zSource} seasonPlayers={season} />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('columnheader', { name: 'Z' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Z' })).toHaveClass('text-center')
     const row = screen.getAllByTestId('roster-day-row')[0]
     const zButton = within(row).getByRole('button', { name: /Jarace Walker z-score/ })
     fireEvent.click(zButton)
-    expect(screen.getByRole('dialog', { name: 'Jarace Walker' })).toHaveTextContent('This game vs the league average')
+    const playerDialog = screen.getByRole('dialog', { name: 'Jarace Walker' })
+    expect(playerDialog).toHaveTextContent('This game vs the league average')
+    expect(playerDialog.querySelector('img')).toHaveAttribute('src', expect.stringContaining('/1.png'))
     const totalsZ = within(screen.getByTestId('roster-day-totals')).getByRole('button', { name: /Starters z-score/ })
     fireEvent.click(totalsZ)
-    expect(screen.getByRole('dialog', { name: 'Starters' })).toHaveTextContent('Starters combined vs the league average')
-    expect(screen.getByRole('dialog', { name: 'Starters' })).toHaveTextContent('15')
+    const startersDialog = screen.getByRole('dialog', { name: 'Starters' })
+    expect(startersDialog).toHaveTextContent('Starters combined vs the league average')
+    expect(startersDialog).toHaveTextContent('15')
+    expect(startersDialog.querySelector('img')).toBeNull()
     expect(within(screen.getAllByTestId('roster-day-row')[1]).queryByRole('button', { name: /z-score/ })).toBeNull()
   })
 

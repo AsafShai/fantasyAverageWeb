@@ -151,10 +151,10 @@ export function RosterDayContent({
             )}
           </td>
           {cells.map((value, i) => (
-            <td key={i} className={`whitespace-nowrap text-right ${tone}`} style={showHeat ? rosterDayHeatStyle(player, i, true, zSource, isDarkTheme) : undefined}>{value}</td>
+            <td key={i} className={`w-px whitespace-nowrap text-center ${tone}`} style={showHeat ? rosterDayHeatStyle(player, i, true, zSource, isDarkTheme) : undefined}>{value}</td>
           ))}
           {showZ && (
-            <td className="whitespace-nowrap text-right">
+            <td className="w-px whitespace-nowrap text-center">
               <GameLogZ
                 z={rosterDayPlayerZ(player, seasonPlayers, zSource)}
                 name={player.player_name}
@@ -282,12 +282,12 @@ export function RosterDayContent({
               ))}
               {showStatColumns &&
                 STAT_HEADER_COLUMNS.map(column => (
-                  <th scope="col" key={column.label} className={`${TH} text-${column.align}`}>
+                  <th scope="col" key={column.label} className={`${TH} w-px text-${column.align}`}>
                     {column.label}
                   </th>
                 ))}
               {showZ && (
-                <th scope="col" className={`${TH} text-right`}>Z</th>
+                <th scope="col" className={`${TH} w-px text-center`}>Z</th>
               )}
             </tr>
           </thead>

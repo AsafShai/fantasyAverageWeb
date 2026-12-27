@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import type { RosterDayPlayer, RosterDayStats, PlayerStats } from '../../types/api'
-import { isBench } from '../../utils/rosterDay'
 import { Shooting } from './rosterDayCells'
 
 /** Columns and values of one player's day. */
@@ -14,16 +13,16 @@ export const INFO_COLUMNS: { label: string; align: 'left' | 'right'; key: string
   { label: 'Opp', align: 'left', key: 'opp' },
 ]
 
-export const STAT_HEADER_COLUMNS: { label: string; align: 'right' }[] = [
-  { label: 'Min', align: 'right' },
-  { label: 'FG%', align: 'right' },
-  { label: 'FT%', align: 'right' },
-  { label: '3PM', align: 'right' },
-  { label: 'REB', align: 'right' },
-  { label: 'AST', align: 'right' },
-  { label: 'STL', align: 'right' },
-  { label: 'BLK', align: 'right' },
-  { label: 'PTS', align: 'right' },
+export const STAT_HEADER_COLUMNS: { label: string; align: 'center' }[] = [
+  { label: 'Min', align: 'center' },
+  { label: 'FG%', align: 'center' },
+  { label: 'FT%', align: 'center' },
+  { label: '3PM', align: 'center' },
+  { label: 'REB', align: 'center' },
+  { label: 'AST', align: 'center' },
+  { label: 'STL', align: 'center' },
+  { label: 'BLK', align: 'center' },
+  { label: 'PTS', align: 'center' },
 ]
 
 export const NO_GAME_TODAY = 'No game today'
@@ -36,11 +35,10 @@ export function oppLabel(isToday: boolean, player: RosterDayPlayer): string {
 export function statCells(player: RosterDayPlayer): ReactNode[] {
   const s = player.stats
   if (hasLine(player) && s) {
-    const muted = isBench(player.lineup_slot)
     return [
       s.minutes,
-      <Shooting made={s.fgm} attempted={s.fga} muted={muted} />,
-      <Shooting made={s.ftm} attempted={s.fta} muted={muted} />,
+      <Shooting made={s.fgm} attempted={s.fga} />,
+      <Shooting made={s.ftm} attempted={s.fta} />,
       s.three_pm, s.reb, s.ast, s.stl, s.blk, s.pts,
     ]
   }
