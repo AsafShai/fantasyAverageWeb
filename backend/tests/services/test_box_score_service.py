@@ -524,6 +524,26 @@ def test_a_past_night_without_games_is_cached_like_a_finished_one(monkeypatch):
     assert svc._scoreboard_limits({"games": []}, date(2026, 12, 25))[0] == 60
 
 
+@pytest.mark.parametrize("start_time", ["2026-12-26T00:00Z", "2026-10-21T00:00Z"])
+def test_a_finished_box_is_refreshed_for_stat_corrections_however_old_the_game(monkeypatch, start_time):
+    from app.services import box_score_service as svc
+
+    monkeypatch.setattr(svc, "_now", lambda: datetime(2026, 12, 26, 12, 0, tzinfo=UTC))
+    assert svc._FINAL_BOX == (5 * 60, 30 * 60)
+    assert svc._box_limits({"status": "final", "start_time": start_time}) == svc._FINAL_BOX
+
+
+def test_live_and_scheduled_boxes_keep_their_own_limits(monkeypatch):
+    from app.services import box_score_service as svc
+
+    monkeypatch.setattr(svc, "_now", lambda: datetime(2026, 12, 26, 0, 0, tzinfo=UTC))
+    tipped, later = "2026-12-25T23:30Z", "2026-12-26T03:00Z"
+    assert svc._LIVE == (30, 60)
+    assert svc._box_limits({"status": "live", "start_time": tipped}) == svc._LIVE
+    assert svc._box_limits({"status": "scheduled", "start_time": tipped}) == svc._LIVE
+    assert svc._box_limits({"status": "scheduled", "start_time": later}) == (10 * 60, 60 * 60)
+
+
 def _postponed_event():
     return {
         "id": "401909999",
