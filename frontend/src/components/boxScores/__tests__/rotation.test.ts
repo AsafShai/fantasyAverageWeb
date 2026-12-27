@@ -42,7 +42,7 @@ let seq = 0
 function play(period: number, clock: string, kind: BoxPlay['kind'], ids: string[], score: [number, number] = [0, 0], text = ''): BoxPlay {
   seq += 1
   return {
-    id: String(seq), period, clock, text: text || (kind === 'sub' ? `${ids[0]} enters the game for ${ids[1]}` : `${kind} ${ids.join(' ')}`),
+    id: String(seq), period, clock, wallclock: '', text: text || (kind === 'sub' ? `${ids[0]} enters the game for ${ids[1]}` : `${kind} ${ids.join(' ')}`),
     team_id: 'A', scoring: kind === 'score', points: 0, away_score: score[0], home_score: score[1], kind, athlete_ids: ids,
   }
 }

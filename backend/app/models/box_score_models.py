@@ -119,6 +119,7 @@ class BoxPlay(BaseModel):
     id: str
     period: int  # 1-4 regulation, 5 the first overtime
     clock: str
+    wallclock: str  # ESPN UTC time the play happened, empty when ESPN has none
     text: str
     team_id: str  # empty when the play is the period itself
     scoring: bool

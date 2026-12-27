@@ -8,6 +8,7 @@ import { ScoreboardGames } from '../components/boxScores/ScoreboardGameTile'
 import FantasyLineupLegend from '../components/boxScores/FantasyLineupLegend'
 import NoSpoilersSwitch from '../components/boxScores/NoSpoilersSwitch'
 import { filterMineAppearances, groupAppearances, livePlayersByGame, minePlayersFromRosterDay, myAppearances, playedMinutesByGame } from '../components/boxScores/myPlayerGroups'
+import { minePlayGameIds } from '../components/boxScores/myLivePlays'
 import { mineCount, rosterSide } from '../components/boxScores/pregameRoster'
 import { nbaTeamId } from '../components/boxScores/proTeam'
 import { slatePlayerValues, slateReferencePool } from '../components/boxScores/slateValues'
@@ -177,6 +178,10 @@ export default function BoxScores() {
     const rows = filterMineAppearances(myAppearances(slateRoster, games), outIds)
     return groupAppearances(rows)
   }, [myTeamId, slateRoster, games, outIds])
+  const minePlayIds = useMemo(
+    () => (mineSlate && !noSpoilers ? minePlayGameIds([...mineSlate.live, ...mineSlate.done]) : []),
+    [mineSlate, noSpoilers],
+  )
   const teams = useGetTeamsListQuery(undefined, { skip: !awaitingRoster })
   const pregame = useMemo(() => {
     if (!awaitingRoster || !seasonPlayers || !awayChart.data || !homeChart.data) return null
@@ -328,6 +333,7 @@ export default function BoxScores() {
                 playerValues={valueMap}
                 slateComplete={values?.complete}
                 zSource={zSource}
+                playGameIds={minePlayIds}
                 onOpenGame={openFromMyPlayers}
               />
             )}
@@ -423,6 +429,7 @@ export default function BoxScores() {
               playerValues={valueMap}
               slateComplete={values?.complete}
               zSource={zSource}
+              playGameIds={minePlayIds}
               onOpenGame={openFromMyPlayers}
             />
           )}
