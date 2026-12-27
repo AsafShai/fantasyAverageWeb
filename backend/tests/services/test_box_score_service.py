@@ -259,6 +259,7 @@ def test_boxscore_keeps_the_play_by_play_in_order():
             "scoreValue": 0,
             "period": {"number": 1},
             "clock": {"displayValue": "0.0"},
+            "wallclock": "2026-10-26T02:30:00Z",
             "type": {"text": "End Period"},
         },
         {
@@ -296,7 +297,9 @@ def test_boxscore_keeps_the_play_by_play_in_order():
     assert plays[0]["clock"] == "0:00"
     assert plays[0]["kind"] == "period"
     assert plays[0]["team_id"] == ""
+    assert plays[0]["wallclock"] == "2026-10-26T02:30:00Z"
     assert plays[1]["clock"] == "0:34.6"
+    assert plays[1]["wallclock"] == ""
     assert plays[1]["scoring"] is True
     assert plays[1]["points"] == 3
     assert plays[1]["team_id"] == "13"

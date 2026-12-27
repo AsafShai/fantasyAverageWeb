@@ -1,5 +1,35 @@
-import type { RosterDay } from '../../types/api'
+import type { Player, RosterDay } from '../../types/api'
+import type { ZScoreSource } from '../boxScores/ZScoreBreakdown'
+import { PlayerZBreakdownButton } from '../boxScores/ZScoreBreakdown'
 import { startersDayLabel, pct, type StarterTotals } from '../../utils/rosterDay'
+import { explainRosterDayTotals, rosterDayTotalsZ } from '../../utils/rosterDayZ'
+
+/** The starters' combined Z. Hover or click opens the category breakdown of that line. */
+export function RosterDayTotalsZ({
+  totals,
+  seasonPlayers,
+  zSource,
+}: {
+  totals: StarterTotals
+  seasonPlayers?: Player[]
+  zSource?: ZScoreSource
+}) {
+  const z = rosterDayTotalsZ(totals, seasonPlayers, zSource)
+  const explanation = zSource ? explainRosterDayTotals(totals, zSource) : null
+  if (z == null || !explanation || !zSource) return <span className="text-faint">—</span>
+  const weighted = zSource.categories.some(cat => (zSource.weights?.[cat] ?? 1) !== 1)
+  const n = totals.games
+  const vs = n === 1 ? 'the league average' : `the league average × ${n} who played`
+  return (
+    <PlayerZBreakdownButton
+      z={z}
+      name="Starters"
+      weights={zSource.weights}
+      explanation={explanation}
+      about={`Starters combined vs ${vs} · ${weighted ? 'your category weights' : 'equal weights'}`}
+    />
+  )
+}
 
 /** The starters total line, as a table row and as a card. */
 
@@ -7,10 +37,16 @@ export function RosterDayDesktopStartersTotalsRow({
   day,
   totals,
   showStatColumns,
+  showZ = false,
+  seasonPlayers,
+  zSource,
 }: {
   day: RosterDay
   totals: StarterTotals
   showStatColumns: boolean
+  showZ?: boolean
+  seasonPlayers?: Player[]
+  zSource?: ZScoreSource
 }) {
   return (
     <tr
@@ -45,15 +81,32 @@ export function RosterDayDesktopStartersTotalsRow({
             ]
           : Array(9).fill('—')
         ).map((value, i) => (
-          <td key={i} className="whitespace-nowrap text-right text-title-blue">
+          <td key={i} className="w-px whitespace-nowrap text-center text-title-blue">
             {value}
           </td>
         ))}
+      {showZ && (
+        <td className="w-px whitespace-nowrap text-center">
+          <RosterDayTotalsZ totals={totals} seasonPlayers={seasonPlayers} zSource={zSource} />
+        </td>
+      )}
     </tr>
   )
 }
 
-export function RosterDayMobileStartersTotals({ day, totals }: { day: RosterDay; totals: StarterTotals }) {
+export function RosterDayMobileStartersTotals({
+  day,
+  totals,
+  showZ = false,
+  seasonPlayers,
+  zSource,
+}: {
+  day: RosterDay
+  totals: StarterTotals
+  showZ?: boolean
+  seasonPlayers?: Player[]
+  zSource?: ZScoreSource
+}) {
   const hasGames = totals.games > 0
   const label = 'block text-5xs uppercase text-on-chip-blue/80'
   const val = 'font-bold tabular-nums text-ink'
@@ -68,7 +121,7 @@ export function RosterDayMobileStartersTotals({ day, totals }: { day: RosterDay;
       </p>
       {hasGames ? (
         <>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-3xs tabular-nums">
+          <div className="mt-2 grid grid-cols-3 gap-2 text-center text-3xs tabular-nums">
             <div>
               <span className={label}>MIN</span>
               <span className={val}>{totals.minutes}</span>
@@ -111,6 +164,12 @@ export function RosterDayMobileStartersTotals({ day, totals }: { day: RosterDay;
               <span className={label}>PTS</span>
               <span className={val}>{totals.pts}</span>
             </div>
+            {showZ && (
+              <div>
+                <span className={label}>Z</span>
+                <RosterDayTotalsZ totals={totals} seasonPlayers={seasonPlayers} zSource={zSource} />
+              </div>
+            )}
           </div>
         </>
       ) : (

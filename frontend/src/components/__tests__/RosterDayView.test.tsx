@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import type { RosterDay } from '../../types/api'
+import type { Player, RosterDay } from '../../types/api'
+import { seasonReferencePool } from '../../utils/playerRankings'
+import type { ZScoreSource } from '../boxScores/ZScoreBreakdown'
 import type { InjuryBadgeInfo } from '../../types/injury'
 import { buildInjuryBadgeMap } from '../../utils/injuryBadges'
 import { RosterDayContent } from '../RosterDayView'
@@ -48,18 +50,21 @@ describe('RosterDayContent', () => {
       </MemoryRouter>,
     )
     const rows = screen.getAllByTestId('roster-day-row')
-    expect(rows.map((r) => within(r).getByRole('link').textContent)).toEqual(['Jarace Walker', 'Zach Edey'])
+    expect(rows.map((r) => within(r).getByRole('link', { name: /Jarace Walker|Zach Edey/ }).textContent)).toEqual(['Jarace Walker', 'Zach Edey'])
     expect(rows[0].querySelector('img')).toHaveAttribute('src', expect.stringContaining('/full/1.png'))
   })
 
   it('lists the roster in lineup order with tags, FG% and starter-only totals', () => {
     renderDay()
     const rows = screen.getAllByTestId('roster-day-row')
-    expect(rows.map(r => within(r).getByRole('link').textContent)).toEqual(['Jarace Walker', 'Kawhi Leonard', 'Zach Edey'])
+    expect(rows.map(r => within(r).getByRole('link', { name: /Jarace Walker|Kawhi Leonard|Zach Edey/ }).textContent)).toEqual(['Jarace Walker', 'Kawhi Leonard', 'Zach Edey'])
+    expect(within(rows[0]).getByText('IND')).toBeInTheDocument()
+    expect(rows[0].querySelectorAll('img').length).toBeGreaterThan(1)
     expect(within(rows[0]).getByText('Added')).toBeInTheDocument()
     expect(within(rows[0]).getByText('Dropped')).toBeInTheDocument()
     expect(within(rows[0]).getAllByText('40.00%').length).toBe(1)
     expect(within(rows[0]).getByText('6/15')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('6/15')).not.toHaveClass('text-muted')
     expect(within(rows[1]).getByText('DNP')).toBeInTheDocument()
     const totals = screen.getByTestId('roster-day-totals')
     // Edey (bench, 6 pts) is not counted: only Walker's 15.
@@ -91,6 +96,7 @@ describe('RosterDayContent', () => {
     renderDay({ ...DAY, is_today: true, date: '2026-11-05', last_date: '2026-11-05' })
     expect(screen.queryByRole('columnheader', { name: 'Min' })).toBeNull()
     expect(screen.queryByRole('columnheader', { name: 'FG%' })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: 'Z' })).toBeNull()
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'Player' })).toBeInTheDocument()
     const row = screen.getAllByTestId('roster-day-row')[0]
@@ -115,7 +121,10 @@ describe('RosterDayContent', () => {
 
   it('shows tonight live: lines so far, the game score and clock, and starters so far', () => {
     renderDay(liveToday())
-    expect(screen.getByRole('columnheader', { name: 'Min' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Min' })).toHaveClass('text-center')
+    expect(screen.getByRole('columnheader', { name: 'FG%' })).toHaveClass('w-px')
+    expect(screen.getByRole('columnheader', { name: 'FT%' })).toHaveClass('w-px')
+    expect(screen.getByRole('columnheader', { name: 'PTS' })).toHaveClass('text-center')
     const row = (name: string) => screen.getAllByTestId('roster-day-row').find(r => within(r).queryByText(name))!
     expect(row('Jarace Walker')).toHaveAttribute('data-on-court', 'true')
     expect(row('Ausar Thompson')).not.toHaveAttribute('data-on-court')
@@ -137,6 +146,75 @@ describe('RosterDayContent', () => {
     expect(within(screen.getByTestId('roster-day-row')).getByText('L 99–101 OT')).toBeInTheDocument()
   })
 
+  it('shows a Z column on past days, and the breakdown opens from it', async () => {
+    const seasonPlayer = (name: string, pts: number): Player => {
+      const gp = 10
+      return {
+        player_name: name, pro_team: 'BOS', positions: ['G'], team_id: 1, status: 'FREEAGENT', player_id: null,
+        stats: {
+          pts: pts * gp, reb: 4 * gp, ast: 3 * gp, stl: gp, blk: gp, fgm: 5 * gp, fga: 10 * gp, ftm: 2 * gp, fta: 3 * gp,
+          fg_percentage: 0.5, ft_percentage: 2 / 3, three_pm: gp, minutes: 30 * gp, gp,
+        },
+      }
+    }
+    const season = [seasonPlayer('A', 20), seasonPlayer('B', 10)]
+    const categories = ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS']
+    const zSource: ZScoreSource = { pool: seasonReferencePool(season, categories), categories, reverseCategories: [] }
+    render(
+      <MemoryRouter>
+        <RosterDayContent day={DAY} loading={false} zSource={zSource} seasonPlayers={season} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('columnheader', { name: 'Z' })).toHaveClass('text-center')
+    const row = screen.getAllByTestId('roster-day-row')[0]
+    const zButton = within(row).getByRole('button', { name: /Jarace Walker z-score/ })
+    fireEvent.click(zButton)
+    const playerDialog = screen.getByRole('dialog', { name: 'Jarace Walker' })
+    expect(playerDialog).toHaveTextContent('This game vs the league average')
+    expect(playerDialog.querySelector('img')).toHaveAttribute('src', expect.stringContaining('/1.png'))
+    const totalsZ = within(screen.getByTestId('roster-day-totals')).getByRole('button', { name: /Starters z-score/ })
+    fireEvent.click(totalsZ)
+    const startersDialog = screen.getByRole('dialog', { name: 'Starters' })
+    expect(startersDialog).toHaveTextContent('Starters combined vs the league average')
+    expect(startersDialog).toHaveTextContent('15')
+    expect(startersDialog.querySelector('img')).toBeNull()
+    expect(within(screen.getAllByTestId('roster-day-row')[1]).queryByRole('button', { name: /z-score/ })).toBeNull()
+  })
+
+  it('colours eligible past-day stat cells when heatmap is on', () => {
+    const seasonPlayer = (name: string, pts: number): Player => {
+      const gp = 10
+      return {
+        player_name: name, pro_team: 'BOS', positions: ['G'], team_id: 1, status: 'FREEAGENT', player_id: null,
+        stats: {
+          pts: pts * gp, reb: 4 * gp, ast: 3 * gp, stl: gp, blk: gp, fgm: 5 * gp, fga: 10 * gp, ftm: 2 * gp, fta: 3 * gp,
+          fg_percentage: 0.5, ft_percentage: 2 / 3, three_pm: gp, minutes: 30 * gp, gp,
+        },
+      }
+    }
+    const season = [seasonPlayer('A', 20), seasonPlayer('B', 10)]
+    const categories = ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS']
+    const zSource: ZScoreSource = { pool: seasonReferencePool(season, categories), categories, reverseCategories: [] }
+    render(
+      <MemoryRouter>
+        <RosterDayContent day={DAY} loading={false} zSource={zSource} seasonPlayers={season} statHeatmap />
+      </MemoryRouter>,
+    )
+    const row = screen.getAllByTestId('roster-day-row')[0]
+    const cells = row.querySelectorAll('td')
+    const pts = [...cells].find(td => td.textContent === '15')
+    const min = [...cells].find(td => td.textContent === '45')
+    expect(pts?.getAttribute('style')).toMatch(/background-color/)
+    expect(min?.getAttribute('style') ?? '').not.toMatch(/background-color/)
+  })
+
+  it('links the opponent to that game’s box score', () => {
+    renderDay({ ...DAY, players: [{ ...DAY.players[1], game_id: '401910007' }] })
+    const links = screen.getAllByRole('link', { name: 'Box score vs ATL' })
+    expect(links.length).toBeGreaterThan(0)
+    expect(links[0]).toHaveAttribute('href', '/box-scores?date=2026-11-02&game=401910007')
+  })
+
   it("shows today's injury badge, ESPN ones marked, even with no game", () => {
     badges.list = [{ player: 'Kawhi Leonard', team: 'TOR', team_name: 'Toronto Raptors', status: 'Out', source: 'espn', injury: '', matchup: null, game_time_utc: null, report_time: null, reason: 'no_game' }]
     try {
@@ -153,7 +231,7 @@ describe('RosterDayContent', () => {
     expect(screen.queryByRole('columnheader', { name: 'Min' })).toBeNull()
     expect(screen.queryByTestId('roster-day-totals')).toBeNull()
     expect(screen.getAllByTestId('roster-day-row').some(r => r.hasAttribute('data-on-court'))).toBe(false)
-    expect(screen.getByText('vs ATL')).toBeInTheDocument()
+    expect(screen.getAllByText('vs ATL').length).toBeGreaterThan(0)
   })
 
 })

@@ -1,8 +1,10 @@
 import { useState, useMemo, Fragment } from 'react'
-import type { RosterDay, PlayerMatchup } from '../types/api'
+import type { RosterDay, PlayerMatchup, Player } from '../types/api'
+import { GameLogZ, type ZScoreSource } from './boxScores/ZScoreBreakdown'
+import { rosterDayHeatStyle, rosterDayLineStats, rosterDayPlayerZ } from '../utils/rosterDayZ'
 import { useInjuryBadges } from '../hooks/useInjuryBadges'
 import { lineupSlotOrder, rosterDayPlayerPlayed, starterTotals, liveRosterMoment, isBench, rosterDayMatchup } from '../utils/rosterDay'
-import { SlotPill, GameTag } from './rosterDay/rosterDayCells'
+import { SlotPill, GameTag, ProTeamMark, OppBoxLink } from './rosterDay/rosterDayCells'
 import { INFO_COLUMNS, STAT_HEADER_COLUMNS, hasLine, statCells, rosterDayStatsToPlayerStats, NO_GAME_TODAY, TH } from './rosterDay/rosterDayLine'
 import { nameCellWrapClass, wrapFriendlyName } from '../utils/wrapName'
 import { PlayerHeadshot } from './PlayerHeadshot'
@@ -23,6 +25,10 @@ export function RosterDayContent({
   matchups,
   onlyPlayed = false,
   noSpoilers = false,
+  zSource,
+  seasonPlayers,
+  statHeatmap = false,
+  isDarkTheme = false,
 }: {
   day: RosterDay | undefined
   loading: boolean
@@ -32,6 +38,10 @@ export function RosterDayContent({
   onlyPlayed?: boolean
   /** Box Scores' No spoilers: no results, scores or live lines; today shows opponents only. */
   noSpoilers?: boolean
+  zSource?: ZScoreSource
+  seasonPlayers?: Player[]
+  statHeatmap?: boolean
+  isDarkTheme?: boolean
 }) {
   const [highlight, setHighlight] = useState<number | null>(null)
   const [highlightDate, setHighlightDate] = useState<string | null>(null)
@@ -47,6 +57,9 @@ export function RosterDayContent({
   const totals = useMemo(() => starterTotals(players), [players])
   /** Hide Min/FG%/… columns on today’s daily roster until games are counted live; show them for past days. */
   const showStatColumns = day ? !day.is_today || liveRosterMoment(day, noSpoilers) !== null : false
+  /** Past days: Z of each line, and heatmap colours when the toggle is on. */
+  const showZ = Boolean(day && !day.is_today && showStatColumns)
+  const showHeat = showZ && statHeatmap
   const mobileGroups = useMemo(() => {
     const starters = players.filter(p => !isBench(p.lineup_slot))
     const bench = players.filter(p => isBench(p.lineup_slot))
@@ -73,7 +86,8 @@ export function RosterDayContent({
     2 +
     (day.is_today ? 2 : 0) +
     INFO_COLUMNS.length +
-    (showStatColumns ? STAT_HEADER_COLUMNS.length : 0)
+    (showStatColumns ? STAT_HEADER_COLUMNS.length : 0) +
+    (showZ ? 1 : 0)
 
   const renderDesktopPlayerRow = (player: (typeof players)[number]) => {
     const bench = isBench(player.lineup_slot)
@@ -122,13 +136,14 @@ export function RosterDayContent({
             </td>
           )}
           <td className="whitespace-nowrap text-muted">{player.positions.join(', ')}</td>
-          <td className="whitespace-nowrap text-muted">{player.pro_team}</td>
+          <td className="whitespace-nowrap text-muted">
+            <ProTeamMark abbr={player.pro_team} />
+          </td>
           <td className={`whitespace-nowrap ${bench ? 'text-faint' : 'text-ink'}`}>
             {player.opponent ? (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="mq-opp">vs {player.opponent}</span>
+              <OppBoxLink date={day.date} gameId={player.game_id} opponent={player.opponent}>
                 <GameTag game={player.game} noSpoilers={noSpoilers} />
-              </span>
+              </OppBoxLink>
             ) : day.is_today ? (
               <span className="mq-no-game text-muted">{NO_GAME_TODAY}</span>
             ) : (
@@ -136,8 +151,19 @@ export function RosterDayContent({
             )}
           </td>
           {cells.map((value, i) => (
-            <td key={i} className={`whitespace-nowrap text-right ${tone}`}>{value}</td>
+            <td key={i} className={`w-px whitespace-nowrap text-center ${tone}`} style={showHeat ? rosterDayHeatStyle(player, i, true, zSource, isDarkTheme) : undefined}>{value}</td>
           ))}
+          {showZ && (
+            <td className="w-px whitespace-nowrap text-center">
+              <GameLogZ
+                z={rosterDayPlayerZ(player, seasonPlayers, zSource)}
+                name={player.player_name}
+                playerId={String(player.player_id)}
+                stats={player.stats ? rosterDayLineStats(player.stats) : null}
+                source={zSource}
+              />
+            </td>
+          )}
         </tr>
         {day.is_today && isExpanded && matchup && (
           <MatchupExpandRow
@@ -182,6 +208,11 @@ export function RosterDayContent({
                         onToggleMatchup={() => toggleMatchupExpand(player.player_name)}
                         showStatDetails={showStatColumns}
                         noSpoilers={noSpoilers}
+                        showZ={showZ}
+                        zSource={zSource}
+                        seasonPlayers={seasonPlayers}
+                        statHeatmap={showHeat}
+                        isDarkTheme={isDarkTheme}
                       />
                     </li>
                   )
@@ -189,7 +220,15 @@ export function RosterDayContent({
               </ul>
             </div>
           )}
-          {showStatColumns && <RosterDayMobileStartersTotals day={day} totals={totals} />}
+          {showStatColumns && (
+            <RosterDayMobileStartersTotals
+              day={day}
+              totals={totals}
+              showZ={showZ}
+              seasonPlayers={seasonPlayers}
+              zSource={zSource}
+            />
+          )}
           {mobileGroups.bench.length > 0 && (
             <div>
               <h3 className="mb-2 text-2xs font-bold uppercase tracking-wider text-muted">Bench · IR</h3>
@@ -210,6 +249,11 @@ export function RosterDayContent({
                         onToggleMatchup={() => toggleMatchupExpand(player.player_name)}
                         showStatDetails={showStatColumns}
                         noSpoilers={noSpoilers}
+                        showZ={showZ}
+                        zSource={zSource}
+                        seasonPlayers={seasonPlayers}
+                        statHeatmap={showHeat}
+                        isDarkTheme={isDarkTheme}
                       />
                     </li>
                   )
@@ -238,16 +282,26 @@ export function RosterDayContent({
               ))}
               {showStatColumns &&
                 STAT_HEADER_COLUMNS.map(column => (
-                  <th scope="col" key={column.label} className={`${TH} text-${column.align}`}>
+                  <th scope="col" key={column.label} className={`${TH} w-px text-${column.align}`}>
                     {column.label}
                   </th>
                 ))}
+              {showZ && (
+                <th scope="col" className={`${TH} w-px text-center`}>Z</th>
+              )}
             </tr>
           </thead>
           <tbody className="bg-surface">
             {mobileGroups.starters.map(renderDesktopPlayerRow)}
             {showStatColumns && (
-              <RosterDayDesktopStartersTotalsRow day={day} totals={totals} showStatColumns={showStatColumns} />
+              <RosterDayDesktopStartersTotalsRow
+                day={day}
+                totals={totals}
+                showStatColumns={showStatColumns}
+                showZ={showZ}
+                seasonPlayers={seasonPlayers}
+                zSource={zSource}
+              />
             )}
             {mobileGroups.bench.map(renderDesktopPlayerRow)}
           </tbody>

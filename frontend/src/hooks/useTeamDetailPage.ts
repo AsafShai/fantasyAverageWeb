@@ -17,7 +17,8 @@ import { lineupSlotOrder, rosterDayCanFilterPlayed, rosterDayNote } from '../uti
 import { easternToday, formatSlateDate, opponentsByTeamDate, weekOpponent, weekScheduleDays } from '../utils/slateWindow'
 import { useIsDarkTheme } from '../hooks/useIsDarkTheme'
 import { TEAM_TABS, type TeamTab } from '../mobile/team/types'
-import { DEFAULT_CATEGORIES } from '../utils/playerRankings'
+import { DEFAULT_CATEGORIES, seasonReferencePool } from '../utils/playerRankings'
+import type { ZScoreSource } from '../components/boxScores/ZScoreBreakdown'
 import {
 buildTeamRosterStatMeta,
 playerUsgPct,
@@ -175,6 +176,21 @@ export function useTeamDetailPage(mobileRedesign: boolean) {
   const rosterIsToday = rosterDay ? rosterDay.is_today : !rosterDate
   const noSpoilers = spoilerSetting && rosterIsToday
   const rosterPlayedFilter = Boolean(rosterDay && rosterDayCanFilterPlayed(rosterDay, noSpoilers))
+  // Past-day Daily Z and heatmap use the season pool, like the box score and game log.
+  const dailyPast = showDaily && !rosterIsToday
+  const { data: dailySeasonData } = useGetAllPlayersQuery(
+    { page: 1, limit: 1200, time_period: 'season' },
+    { skip: !dailyPast },
+  )
+  const dailySeasonPlayers = dailySeasonData?.players
+  const dailyZSource = useMemo<ZScoreSource | undefined>(() => {
+    if (!dailyPast || !dailySeasonPlayers?.length) return undefined
+    const categories = dailySeasonData?.categories?.length ? dailySeasonData.categories : DEFAULT_CATEGORIES
+    const reverseCategories = dailySeasonData?.reverse_categories ?? []
+    const pool = seasonReferencePool(dailySeasonPlayers, categories, new Set(reverseCategories))
+    if (pool.length === 0) return undefined
+    return { pool, categories, reverseCategories, weights }
+  }, [dailyPast, dailySeasonPlayers, dailySeasonData?.categories, dailySeasonData?.reverse_categories, weights])
   const changeRosterDate = (date: string) => setRosterDate(date >= (rosterDay?.last_date ?? today) ? '' : date)
   const { data: schedule } = useGetScheduleQuery()
   const weekDays = useMemo(() => weekScheduleDays(easternToday(), scheduleHorizon), [scheduleHorizon])
@@ -377,6 +393,8 @@ export function useTeamDetailPage(mobileRedesign: boolean) {
     setStatHeatmap,
     rosterStatMeta,
     isDarkTheme,
+    dailySeasonPlayers,
+    dailyZSource,
     rosterDayOnlyPlayed,
     setRosterDayOnlyPlayed,
     scheduleHorizon,

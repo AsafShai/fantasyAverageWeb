@@ -12,6 +12,7 @@ import type { ScheduleHorizon } from '../../components/scheduleHorizons'
 import type { WeekScheduleDay } from '../../utils/slateWindow'
 import type { TeamRosterStatMeta } from '../../utils/teamRosterStatMeta'
 import type { PaceContext } from '../../utils/slotProjection'
+import type { ZScoreSource } from '../../components/boxScores/ZScoreBreakdown'
 
 export type TeamTab = 'roster' | 'slots' | 'trades' | 'stats'
 export const TEAM_TABS: readonly TeamTab[] = ['roster', 'slots', 'trades', 'stats']
@@ -71,6 +72,9 @@ export interface MobileTeamDetailProps {
   onStatHeatmap: (value: boolean) => void
   rosterStatMeta: TeamRosterStatMeta
   isDarkTheme: boolean
+  /** Season pool for Daily past-day Z and heatmap. */
+  dailyZSource?: ZScoreSource
+  dailySeasonPlayers?: Player[]
   formatUsg: (player: Player) => string
   sortBy: string | null
   sortOrder: 'asc' | 'desc'

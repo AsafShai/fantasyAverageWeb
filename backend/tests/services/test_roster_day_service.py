@@ -213,9 +213,10 @@ async def test_get_roster_day_builds_the_day_and_caches_without_db():
         by_name = {p.player_name: p for p in day.players}
         assert set(by_name) == {"Starter Guy", "Bench Guy", "Off Day"}
         assert by_name["Starter Guy"].status == "played" and by_name["Starter Guy"].opponent == "SAC"
+        assert by_name["Starter Guy"].game_id
         assert by_name["Starter Guy"].stats.pts == 21
         assert by_name["Bench Guy"].status == "dnp" and by_name["Bench Guy"].stats is None
-        assert by_name["Off Day"].status == "no_game"
+        assert by_name["Off Day"].status == "no_game" and by_name["Off Day"].game_id is None
         assert calls.count("mRoster") == 1
 
         # The same team-day again: served from the in-process copy (no database here).

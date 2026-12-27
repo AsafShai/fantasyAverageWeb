@@ -169,7 +169,7 @@ function team(teamId: string, ids: string[]): BoxTeamBox {
 let seq = 0
 const row = (clock: string, text: string, ids: string[], teamId = 'A', period = 1): BoxPlay => {
   seq += 1
-  return { id: String(seq), period, clock, text, team_id: teamId, scoring: false, points: 0, away_score: 0, home_score: 0, kind: 'play', athlete_ids: ids }
+  return { id: String(seq), period, clock, wallclock: '', text, team_id: teamId, scoring: false, points: 0, away_score: 0, home_score: 0, kind: 'play', athlete_ids: ids }
 }
 
 function synthetic(plays: BoxPlay[]): GameBoxScore {

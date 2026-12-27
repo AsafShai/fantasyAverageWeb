@@ -505,7 +505,7 @@ test('slate panels keep roster stats, spoilers, and both leaderboards usable', a
   else await expect(faMinutes).toBeHidden()
   await expectNoHorizontalScroll(page)
 
-  await my.getByRole('button', { name: /MEM 124 @ CLE 121/ }).click()
+  await my.getByRole('button', { name: 'Open MEM @ CLE box' }).click()
   await expect(page).toHaveURL(new RegExp(`game=${BOX.game_id}`))
 })
 

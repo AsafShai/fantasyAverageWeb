@@ -79,6 +79,8 @@ const TeamDetail = () => {
         onStatHeatmap={t.setStatHeatmap}
         rosterStatMeta={t.rosterStatMeta}
         isDarkTheme={t.isDarkTheme}
+        dailyZSource={t.dailyZSource}
+        dailySeasonPlayers={t.dailySeasonPlayers}
         formatUsg={t.formatUsg}
         sortBy={t.sortBy}
         sortOrder={t.sortOrder}
@@ -222,6 +224,7 @@ const TeamDetail = () => {
               {t.rosterPlayedFilter && (
                 <RosterDayOnlyPlayedToggle checked={t.rosterDayOnlyPlayed} onChange={t.setRosterDayOnlyPlayed} />
               )}
+              {!t.rosterIsToday && <HeatmapStatsSwitch on={t.statHeatmap} onChange={t.setStatHeatmap} />}
               <RosterDayStepper
                 date={t.rosterDate || t.rosterDay?.date || t.today}
                 firstDate={t.rosterDay?.first_date}
@@ -322,6 +325,10 @@ const TeamDetail = () => {
               matchups={t.matchupMap}
               onlyPlayed={t.rosterPlayedFilter && t.rosterDayOnlyPlayed}
               noSpoilers={t.noSpoilers}
+              zSource={t.dailyZSource}
+              seasonPlayers={t.dailySeasonPlayers}
+              statHeatmap={t.statHeatmap}
+              isDarkTheme={t.isDarkTheme}
             />
           )
         ) : !team.players ? (

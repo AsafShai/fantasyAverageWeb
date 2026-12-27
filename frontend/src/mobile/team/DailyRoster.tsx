@@ -1,4 +1,5 @@
 import { useState, useMemo, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import type { RosterDayGame, RosterDayPlayer, PlayerMatchup } from '../../types/api'
 import {
   gameLabel,
@@ -15,6 +16,7 @@ import {
   moveNote,
   moveTime,
   startersDayLabel,
+  rosterDayBoxHref,
 } from '../../utils/rosterDay'
 import { useSheetHistory, BottomSheet, PhoneButton, Segmented, PhoneCard, PhoneTable, Loading, SkeletonRows } from '../../ui'
 import { MatchupExpandPanel } from '../../components/MatchupDisplay'
@@ -28,8 +30,53 @@ import { slotOf } from './slotOf'
 import { injuryBadgeFor } from '../../utils/injuryBadges'
 import { hasLine } from '../../components/rosterDay/rosterDayLine'
 import { RosterDayOnlyPlayedToggle } from '../../components/rosterDay/RosterDayControls'
+import { NbaTeamLogo } from '../../components/NbaTeamSelect'
+import HeatmapStatsSwitch from '../../components/team/HeatmapStatsSwitch'
+import { GameLogZ } from '../../components/boxScores/ZScoreBreakdown'
+import { rosterDayHeatStyle, rosterDayLineStats, rosterDayPlayerZ } from '../../utils/rosterDayZ'
+import { RosterDayTotalsZ } from '../../components/rosterDay/RosterDayTotals'
 
 const MATCHUP_SHEET_ID = 'team-matchup'
+
+function OppCell({
+  date,
+  gameId,
+  opponent,
+  matchup,
+  playerName,
+  onMatchup,
+}: {
+  date: string
+  gameId?: string
+  opponent: string
+  matchup: PlayerMatchup | undefined
+  playerName: string
+  onMatchup: (matchup: PlayerMatchup) => void
+}) {
+  const href = rosterDayBoxHref(date, gameId)
+  const mark = (
+    <>
+      <NbaTeamLogo abbr={opponent} size={14} />
+      {opponent}
+    </>
+  )
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      {href ? (
+        <Link to={href} className="mr-tm-opp" aria-label={`Box score vs ${opponent}`} title="Box score">
+          {mark}
+        </Link>
+      ) : (
+        <span className="inline-flex items-center gap-1">{mark}</span>
+      )}
+      {matchup && (
+        <button type="button" className="mr-tm-opp" onClick={() => onMatchup(matchup)} aria-label={`${playerName} vs ${matchup.opponent}: show matchup and projection`}>
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
+    </span>
+  )
+}
 
 /** The player's game beside his opponent: result, live score and clock, or tip time. */
 function GameNote({ game, noSpoilers }: { game?: RosterDayGame; noSpoilers: boolean }) {
@@ -135,6 +182,8 @@ export function DailyRoster(p: MobileTeamDetailProps) {
 
   // Today: stat columns once tonight's games are counted live.
   const showStats = !day.is_today || liveRosterMoment(day, noSpoilers) !== null
+  const showZ = !day.is_today && showStats
+  const showHeat = showZ && p.statHeatmap
   // Injury statuses are only known from today on (none for past days).
   const showStatus = day.is_today
 
@@ -160,20 +209,41 @@ export function DailyRoster(p: MobileTeamDetailProps) {
         </th>
         {showStatus && <StatusCell injury={injuryBadgeFor(injuryBadges, pl.player_name)} />}
         <td className="mr-l">{pl.positions.join('/')}</td>
-        <td className="mr-l">{pl.pro_team}</td>
         <td className="mr-l">
-          {matchup ? (
-            <button type="button" className="mr-tm-opp" onClick={() => matchupSheet.open(matchup)} aria-label={`${pl.player_name} vs ${matchup.opponent}: show matchup and projection`}>
-              vs {matchup.opponent} <span aria-hidden="true">›</span>
-            </button>
-          ) : pl.opponent ? (
-            `vs ${pl.opponent}`
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            {pl.pro_team && pl.pro_team !== 'FA' ? <NbaTeamLogo abbr={pl.pro_team} size={14} /> : null}
+            {pl.pro_team}
+          </span>
+        </td>
+        <td className="mr-l whitespace-nowrap">
+          {pl.opponent ? (
+            <OppCell
+              date={day.date}
+              gameId={pl.game_id}
+              opponent={pl.opponent}
+              matchup={matchup}
+              playerName={pl.player_name}
+              onMatchup={matchupSheet.open}
+            />
           ) : (
             <span title={day.is_today ? 'No game today' : 'No game'}>—</span>
           )}
           <GameNote game={pl.game} noSpoilers={noSpoilers} />
         </td>
-        {showStats && statCells(pl).map((v, i) => <td key={i}>{v}</td>)}
+        {showStats && statCells(pl).map((v, i) => (
+          <td key={i} className="mr-c" style={showHeat ? rosterDayHeatStyle(pl, i, true, p.dailyZSource, p.isDarkTheme) : undefined}>{v}</td>
+        ))}
+        {showZ && (
+          <td className="mr-c">
+            <GameLogZ
+              z={rosterDayPlayerZ(pl, p.dailySeasonPlayers, p.dailyZSource)}
+              name={pl.player_name}
+              playerId={String(pl.player_id)}
+              stats={pl.stats ? rosterDayLineStats(pl.stats) : null}
+              source={p.dailyZSource}
+            />
+          </td>
+        )}
       </tr>
     )
   }
@@ -220,6 +290,11 @@ export function DailyRoster(p: MobileTeamDetailProps) {
           <RosterDayOnlyPlayedToggle compact checked={p.rosterDayOnlyPlayed} onChange={p.onRosterDayOnlyPlayed} />
         </div>
       )}
+      {!day.is_today && (
+        <div className="mr-row">
+          <HeatmapStatsSwitch on={p.statHeatmap} onChange={p.onStatHeatmap} />
+        </div>
+      )}
       {note && <span className="mr-meta" data-testid="roster-day-note">{note}</span>}
       <PhoneCard title="Moves" action={day.moves.length ? <span className="mr-meta">{day.moves.length} {day.is_today ? 'today' : 'this day'}</span> : undefined} data-testid="roster-day-moves">
         {day.moves.length === 0 ? (
@@ -263,7 +338,8 @@ export function DailyRoster(p: MobileTeamDetailProps) {
                 <Th label="POS" className="mr-l" />
                 <Th label="PRO" className="mr-l" />
                 <Th label="OPP" className="mr-l" />
-                {showStats && ['MIN', 'FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'].map((h) => <Th key={h} label={h} />)}
+                {showStats && ['MIN', 'FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'].map((h) => <Th key={h} label={h} className="mr-c" />)}
+                {showZ && <Th label="Z" className="mr-c" />}
               </tr>
             </thead>
             <tbody>
@@ -282,7 +358,12 @@ export function DailyRoster(p: MobileTeamDetailProps) {
                         totals.three_pm, totals.reb, totals.ast, totals.stl, totals.blk, totals.pts,
                       ]
                     : Array<ReactNode>(9).fill('—')
-                  ).map((v, i) => <td key={i}>{v}</td>)}
+                  ).map((v, i) => <td key={i} className="mr-c">{v}</td>)}
+                  {showZ && (
+                    <td className="mr-c">
+                      <RosterDayTotalsZ totals={totals} seasonPlayers={p.dailySeasonPlayers} zSource={p.dailyZSource} />
+                    </td>
+                  )}
                 </tr>
               )}
               {benchPlayers.map(renderDailyRow)}
@@ -292,8 +373,8 @@ export function DailyRoster(p: MobileTeamDetailProps) {
       </PhoneCard>
       <span className="mr-meta">
         {day.is_today
-          ? 'STATUS: OUT/Q/D/P = out, questionable, doubtful, probable (NBA injury report) · pill tagged ESPN = ESPN status, when his team has no NBA report that day · “—” in OPP = no game. Tap an opponent for the matchup and projection.'
-          : 'Box lines for the day; bench and IR are greyed and not in the starters total. Tags mark first/last day on this roster.'}
+          ? 'STATUS: OUT/Q/D/P = out, questionable, doubtful, probable (NBA injury report) · pill tagged ESPN = ESPN status, when his team has no NBA report that day · “—” in OPP = no game. Tap an opponent for the box score, or › for the matchup and projection.'
+          : 'Box lines for the day; bench and IR are greyed and not in the starters total. Tags mark first/last day on this roster. Tap an opponent for the box score.'}
       </span>
       {matchupSheet.node}
     </>

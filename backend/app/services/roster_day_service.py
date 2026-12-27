@@ -619,6 +619,7 @@ class RosterDayService:
                 added=pid in added,
                 dropped=pid in dropped,
                 game=game_info,
+                game_id=game[0] if game is not None else None,
             ))
 
         has_games = bool(opponents)
