@@ -1,5 +1,6 @@
-import type { BoxPlay, GameBoxScore } from '../../types/boxScore'
+import type { BoxPlay, BoxTeamSide, GameBoxScore } from '../../types/boxScore'
 import { Button } from '../../ui'
+import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { periodName } from './playByPlayMatch'
 
 function escapeRegExp(value: string): string {
@@ -8,6 +9,21 @@ function escapeRegExp(value: string): string {
 
 function teamColor(color: string): string | undefined {
   return /^[0-9A-Fa-f]{6}$/.test(color) ? `#${color}` : undefined
+}
+
+function MatchupLogo({ team }: { team: BoxTeamSide }) {
+  return (
+    <img
+      src={team.logo || nbaTeamLogoUrl(team.abbreviation, 32)}
+      alt=""
+      width={14}
+      height={14}
+      loading="lazy"
+      decoding="async"
+      className="h-3.5 w-3.5 shrink-0 object-contain"
+      onError={event => { event.currentTarget.style.visibility = 'hidden' }}
+    />
+  )
 }
 
 function HighlightNames({ text, names }: { text: string; names: string[] }) {
@@ -78,9 +94,14 @@ export function PlayRow({ play, game, mineNames, showPeriod, matchup, onOpenMatc
             variant="link"
             size="bare"
             onClick={onOpenMatchup}
-            className="mt-0.5 text-2xs font-semibold"
+            aria-label={matchup}
+            className="mt-0.5 inline-flex items-center gap-1 text-2xs font-semibold"
           >
-            {matchup}
+            <MatchupLogo team={game.away} />
+            <span>{game.away.abbreviation}</span>
+            <span aria-hidden="true">@</span>
+            <MatchupLogo team={game.home} />
+            <span>{game.home.abbreviation}</span>
           </Button>
         )}
       </div>
