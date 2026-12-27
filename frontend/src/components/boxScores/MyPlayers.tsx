@@ -16,6 +16,8 @@ import { DEFAULT_CATEGORIES } from '../../utils/playerRankings'
 import { gameClockLabel } from './tipTime'
 import type { BoxScoreGame, FantasyNightContext, SlatePlayerValue } from '../../types/boxScore'
 import SlatePanelHeader from './SlatePanelHeader'
+import MyPlayersLivePlays from './MyPlayersLivePlays'
+import { liveMineGameIds, minePlayGameIds } from './myLivePlays'
 import { slateSeasonAverages, type SlateComparison } from './slateSeasonAverages'
 
 function groupSummary(groups: MyGroups): string {
@@ -293,7 +295,7 @@ function SlateTotalBar({
 }
 
 /** Score lines for My Team stay hidden behind Show results when No spoilers is on. */
-export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPlayers, playerValues, slateComplete = false, zSource }: {
+export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPlayers, playerValues, slateComplete = false, zSource, playGameIds }: {
   groups: MyGroups
   spoilerGuard: boolean
   onOpenGame: (gameId: string) => void
@@ -303,6 +305,8 @@ export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPla
   zSource?: ZScoreSource
   /** Every game on the slate is final. While false, the slate total is shown as a live running total. */
   slateComplete?: boolean
+  /** Live and finished games that include a rostered player. Upcoming games are left out. */
+  playGameIds?: string[]
 }) {
   const hasResults = groups.live.length + groups.done.length > 0
   const [open, setOpen] = useState(false)
@@ -335,80 +339,116 @@ export default function MyPlayers({ groups, spoilerGuard, onOpenGame, fantasyPla
     [finishedAppearances, playerValues],
   )
   const showLineupFilter = canFilterLineup && !empty
-
-  return (
-    <section aria-label="My players" className="bxs-surface bxs-panel">
-      <SlatePanelHeader
-        title="My players"
-        icon="players"
-        description={label || (empty ? 'No players on this slate' : 'No active players on this slate')}
-        open={open}
-        onToggle={() => setOpen(current => !current)}
-        contentId={contentId}
-        spoiler={spoilerGuard && hasResults}
-        action={open && spoilerGuard && hasResults && (
-          <button type="button" onClick={() => setShown(current => !current)} className="bxs-action">
-            {shown ? 'Hide results' : 'Show results'}
-          </button>
-        )}
-      />
-      <div id={contentId} className="bxs-my-content" hidden={!open}>
-        {open && (
-          <>
-            {showLineupFilter && (
-              <div className="bxs-my-toolbar">
-                <div role="group" aria-label="Which of my players to list" className="bxs-segmented">
-                  <button type="button" aria-pressed={!activeOnly} onClick={() => setActiveOnly(false)}>Full roster</button>
-                  <button type="button" aria-pressed={activeOnly} onClick={() => setActiveOnly(true)}>
-                    <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${FANTASY_LINEUP_DOT_CLASS.started}`} aria-hidden />
-                    Active lineup
-                  </button>
+  const startedAppearances = useMemo(
+    () => [...visibleGroups.live, ...visibleGroups.done],
+    [visibleGroups.live, visibleGroups.done],
+  )
+  const visiblePlayIds = minePlayGameIds(startedAppearances).filter(id => !playGameIds || playGameIds.includes(id))
+  const visibleLiveIds = liveMineGameIds(visibleGroups.live).filter(id => visiblePlayIds.includes(id))
+  const showPlays = !spoilerGuard && visiblePlayIds.length > 0
+  const roster = (
+    <>
+      {empty && <p className="bxs-empty">None of your players are on this slate.</p>}
+      {filteredEmpty && (
+        <p className="bxs-empty">No active-lineup players on this slate. Switch to Full roster to include bench and IR.</p>
+      )}
+      {live.length > 0 && (
+        <Group title="Playing" count={visibleGroups.live.length} live={!hide}>
+          {live.map(cluster => (
+            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
+          ))}
+        </Group>
+      )}
+      {upcoming.length > 0 && (
+        <Group title="Yet to play" count={visibleGroups.upcoming.length}>
+          {upcoming.map(cluster => (
+            <UpcomingCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} />
+          ))}
+        </Group>
+      )}
+      {done.length > 0 && (
+        <Group title="Finished" count={visibleGroups.done.length}>
+          {done.map(cluster => (
+            <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live={false} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
+          ))}
+        </Group>
+      )}
+      {slateTotals && (hide ? (
+        <p className="bxs-empty">Show results to see the slate total for my players.</p>
+      ) : (
+        <SlateTotalBar
+          totals={slateTotals}
+          view={summaryView}
+          onViewChange={setSummaryView}
+          advanced={advanced}
+          onAdvancedChange={setAdvanced}
+          compareTo={compareTo}
+          onCompareToChange={setCompareTo}
+          activeOnly={activeOnly && canFilterLineup}
+          live={!slateComplete}
+        />
+      ))}
+    </>
+  )
+  const spoilerAction = open && spoilerGuard && hasResults ? (
+    <button type="button" onClick={() => setShown(current => !current)} className="bxs-action">
+      {shown ? 'Hide results' : 'Show results'}
+    </button>
+  ) : null
+  const section = (plays: { loaders: ReactNode; trigger: ReactNode; pane: ReactNode; sheet: ReactNode; phone: boolean } | null) => {
+    const split = Boolean(plays && !plays.phone)
+    return (
+      <section aria-label="My players" className="bxs-surface bxs-panel">
+        {plays?.loaders}
+        <SlatePanelHeader
+          title="My players"
+          icon="players"
+          description={label || (empty ? 'No players on this slate' : 'No active players on this slate')}
+          open={open}
+          onToggle={() => setOpen(current => !current)}
+          contentId={contentId}
+          spoiler={spoilerGuard && hasResults}
+          action={plays && (plays.phone || !open) ? plays.trigger : spoilerAction}
+        />
+        <div id={contentId} className="bxs-my-content" hidden={!open}>
+          {open && (
+            <>
+              {showLineupFilter && (
+                <div className="bxs-my-toolbar">
+                  <div role="group" aria-label="Which of my players to list" className="bxs-segmented">
+                    <button type="button" aria-pressed={!activeOnly} onClick={() => setActiveOnly(false)}>Full roster</button>
+                    <button type="button" aria-pressed={activeOnly} onClick={() => setActiveOnly(true)}>
+                      <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${FANTASY_LINEUP_DOT_CLASS.started}`} aria-hidden />
+                      Active lineup
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
-            {empty && <p className="bxs-empty">None of your players are on this slate.</p>}
-            {filteredEmpty && (
-              <p className="bxs-empty">No active-lineup players on this slate. Switch to Full roster to include bench and IR.</p>
-            )}
-            {live.length > 0 && (
-              <Group title="Playing" count={visibleGroups.live.length} live={!hide}>
-                {live.map(cluster => (
-                  <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
-                ))}
-              </Group>
-            )}
-            {upcoming.length > 0 && (
-              <Group title="Yet to play" count={visibleGroups.upcoming.length}>
-                {upcoming.map(cluster => (
-                  <UpcomingCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} />
-                ))}
-              </Group>
-            )}
-            {done.length > 0 && (
-              <Group title="Finished" count={visibleGroups.done.length}>
-                {done.map(cluster => (
-                  <ResultCluster key={cluster.game.game_id} game={cluster.game} players={cluster.players} hide={hide} live={false} onOpenGame={onOpenGame} fantasyPlayers={fantasyPlayers} playerValues={playerValues} zSource={zSource} />
-                ))}
-              </Group>
-            )}
-            {slateTotals && (hide ? (
-              <p className="bxs-empty">Show results to see the slate total for my players.</p>
-            ) : (
-              <SlateTotalBar
-                totals={slateTotals}
-                view={summaryView}
-                onViewChange={setSummaryView}
-                advanced={advanced}
-                onAdvancedChange={setAdvanced}
-                compareTo={compareTo}
-                onCompareToChange={setCompareTo}
-                activeOnly={activeOnly && canFilterLineup}
-                live={!slateComplete}
-              />
-            ))}
-          </>
-        )}
-      </div>
-    </section>
+              )}
+              {split ? (
+                <div className="grid lg:grid-cols-[minmax(0,6fr)_minmax(18rem,4fr)]">
+                  <div className="min-w-0">{roster}</div>
+                  {plays?.pane}
+                </div>
+              ) : roster}
+            </>
+          )}
+        </div>
+        {plays?.phone ? plays.sheet : null}
+      </section>
+    )
+  }
+
+  if (!showPlays) return section(null)
+  return (
+    <MyPlayersLivePlays
+      appearances={startedAppearances}
+      gameIds={visiblePlayIds}
+      liveGameIds={visibleLiveIds}
+      onOpenGame={onOpenGame}
+      desktopOpen={open}
+      onDesktopOpen={() => setOpen(true)}
+    >
+      {section}
+    </MyPlayersLivePlays>
   )
 }

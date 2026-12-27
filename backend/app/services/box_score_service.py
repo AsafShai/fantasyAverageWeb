@@ -597,6 +597,7 @@ def _plays(payload: dict) -> list[dict]:
             "id": str(raw.get("id") or index),
             "period": period_number,
             "clock": _clock(str((raw.get("clock") or {}).get("displayValue") or "")),
+            "wallclock": str(raw.get("wallclock") or ""),
             "text": text,
             "team_id": team_id,
             "scoring": scoring,

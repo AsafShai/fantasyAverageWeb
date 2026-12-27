@@ -1590,6 +1590,7 @@ export interface components {
             id: string;
             period: number;
             clock: string;
+            wallclock: string;
             text: string;
             team_id: string;
             scoring: boolean;

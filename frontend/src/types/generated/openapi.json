@@ -4562,6 +4562,9 @@
           "clock": {
             "type": "string"
           },
+          "wallclock": {
+            "type": "string"
+          },
           "text": {
             "type": "string"
           },
@@ -4602,6 +4605,7 @@
           "id",
           "period",
           "clock",
+          "wallclock",
           "text",
           "team_id",
           "scoring",

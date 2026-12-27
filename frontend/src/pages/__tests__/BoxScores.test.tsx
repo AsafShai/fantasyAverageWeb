@@ -888,6 +888,157 @@ describe('BoxScores', () => {
     expect(within(opened).getByRole('link', { name: 'Sit Out' })).toBeInTheDocument()
   })
 
+  it('opens a live my-players play feed beside the roster on desktop', async () => {
+    localStorage.setItem('fw:myTeam.id', '8')
+    const user = userEvent.setup()
+    const liveBox = {
+      ...box,
+      status: 'live',
+      status_detail: 'Q3 4:12',
+      away: {
+        ...box.away,
+        bench: [{
+          player_id: '2', name: 'Bench Guy', jersey: '2', position: 'G', ejected: false, on_court: false,
+          min: '12', pts: '4', fg: '2-4', fg3: '0-1', ft: '0-0', reb: '2', ast: '1',
+          tov: '0', stl: '0', blk: '0', oreb: '0', dreb: '2', pf: '1', plus_minus: '+2', usg: '12.0%',
+        }],
+      },
+      plays: [
+        { id: '1', period: 3, clock: '5:00', text: 'Austin Reaves misses jumper', team_id: '13', scoring: false, points: 0, away_score: 70, home_score: 68, kind: 'play', athlete_ids: ['1'] },
+        { id: '2', period: 3, clock: '4:40', text: 'Austin Reaves shooting foul', team_id: '13', scoring: false, points: 0, away_score: 70, home_score: 68, kind: 'play', athlete_ids: ['1'] },
+        { id: '3', period: 3, clock: '4:12', text: 'Austin Reaves makes layup', team_id: '13', scoring: true, points: 2, away_score: 72, home_score: 68, kind: 'score', athlete_ids: ['1'] },
+        { id: '4', period: 3, clock: '4:00', text: 'Austin Reaves enters the game for Bench Guy', team_id: '13', scoring: false, points: 0, away_score: 72, home_score: 68, kind: 'sub', athlete_ids: ['1', '2'] },
+        { id: '5', period: 3, clock: '3:50', text: 'Lauri Markkanen makes layup', team_id: '26', scoring: true, points: 2, away_score: 72, home_score: 70, kind: 'score', athlete_ids: ['24'] },
+        { id: '6', period: 3, clock: '3:40', text: 'Bench Guy makes dunk', team_id: '13', scoring: true, points: 2, away_score: 74, home_score: 70, kind: 'score', athlete_ids: ['2'] },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      const date = new URL(url, 'http://localhost').searchParams.get('date')
+      const rosterDay = rosterDayResponse(url, [
+        { player_id: 1, player_name: 'Austin Reaves', pro_team: 'LAL', positions: ['SG'], status: 'played' },
+        { player_id: 2, player_name: 'Bench Guy', pro_team: 'LAL', positions: ['G'], status: 'played' },
+      ])
+      if (rosterDay) return rosterDay
+      if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
+      if (url.includes('/nba/season')) return json({ start: '2026-10-20', end: '2027-04-11' })
+      if (url.includes('/players/')) return json(seasonList)
+      if (url.includes('/nba/scoreboard/values')) {
+        return json({ ...values, date, complete: false, players: [{ ...valuePlayer, game_status: 'live' }] })
+      }
+      if (url.includes('/nba/scoreboard') && !url.includes('/values')) {
+        return json({ ...board, date, games: [{ ...board.games[0], status: 'live', status_detail: 'Q3 4:12' }] })
+      }
+      if (url.includes('/boxscore')) return json(liveBox)
+      return json({}, 404)
+    }))
+    renderWithProviders(<MyTeamProvider><BoxScores /></MyTeamProvider>, { route: '/box-scores?date=2026-10-25' })
+    const mine = await screen.findByRole('region', { name: 'My players' })
+    const header = within(mine).getByRole('button', { name: /My players/ })
+    expect(header).toHaveAttribute('aria-expanded', 'false')
+    const livePlays = await within(mine).findByRole('button', { name: 'Live plays' })
+    expect(within(mine).queryByText('Austin Reaves makes layup')).not.toBeInTheDocument()
+    await user.click(livePlays)
+    expect(header).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('dialog', { name: 'Live plays' })).not.toBeInTheDocument()
+    expect(within(mine).queryByRole('button', { name: 'Live plays' })).not.toBeInTheDocument()
+    const feed = await within(mine).findByRole('region', { name: 'Live plays' })
+    await within(feed).findByText('makes layup')
+    expect(within(mine).getByRole('heading', { name: 'Playing' })).toBeInTheDocument()
+    const playText = () => within(feed).getAllByRole('listitem').map(item => item.textContent ?? '')
+    expect(playText().some(text => text.includes('makes layup'))).toBe(true)
+    expect(playText().some(text => text.includes('misses jumper'))).toBe(true)
+    expect(playText().some(text => text.includes('shooting foul'))).toBe(true)
+    expect(playText().some(text => text.includes('enters the game for Bench Guy'))).toBe(true)
+    expect(playText().some(text => text.includes('Lauri Markkanen'))).toBe(false)
+    expect(playText()[0]).toContain('Bench Guy makes dunk')
+    expect(playText()[1]).toContain('enters the game for Bench Guy')
+    expect(playText()[2]).toContain('makes layup')
+    expect(playText()[3]).toContain('shooting foul')
+    expect(playText()[4]).toContain('misses jumper')
+    expect(within(feed).queryByRole('button', { name: 'Filters' })).not.toBeInTheDocument()
+    expect(within(feed).queryByRole('checkbox', { name: 'Make' })).not.toBeInTheDocument()
+    await user.click(within(feed).getByRole('button', { name: 'Event type: All types' }))
+    const types = await within(feed).findByRole('group', { name: 'Event type' })
+    expect(within(types).getByRole('checkbox', { name: 'Make' })).toBeChecked()
+    expect(within(types).getByRole('checkbox', { name: 'Miss' })).toBeChecked()
+    expect(within(types).getByRole('checkbox', { name: 'Foul' })).toBeChecked()
+    expect(within(types).getByRole('checkbox', { name: 'Sub' })).toBeChecked()
+    await user.click(within(types).getByRole('checkbox', { name: 'Miss' }))
+    await user.click(within(types).getByRole('checkbox', { name: 'Foul' }))
+    await user.click(within(types).getByRole('checkbox', { name: 'Sub' }))
+    expect(playText().some(text => text.includes('makes layup'))).toBe(true)
+    expect(playText().some(text => text.includes('misses jumper'))).toBe(false)
+    expect(within(feed).getByRole('button', { name: 'Event type: Make' })).toBeInTheDocument()
+    await user.click(within(feed).getByRole('button', { name: 'Game: All games' }))
+    const games = await within(feed).findByRole('group', { name: 'Game' })
+    expect(within(games).getByRole('checkbox', { name: 'LAL @ UTAH' })).toBeChecked()
+    expect(within(games).getByRole('button', { name: 'LAL @ UTAH, 2 players' })).toBeVisible()
+    expect(within(games).queryByRole('checkbox', { name: 'Austin Reaves' })).not.toBeInTheDocument()
+    await user.click(within(games).getByRole('button', { name: 'LAL @ UTAH, 2 players' }))
+    expect(within(games).getByRole('checkbox', { name: 'Austin Reaves' })).toBeChecked()
+    expect(within(games).getByRole('checkbox', { name: 'Bench Guy' })).toBeChecked()
+    await user.click(within(games).getByRole('checkbox', { name: 'Austin Reaves' }))
+    expect(playText().some(text => text.includes('Austin Reaves makes layup'))).toBe(false)
+    expect(playText().some(text => text.includes('Bench Guy makes dunk'))).toBe(true)
+    expect(within(feed).getByRole('button', { name: 'Game: Bench Guy' })).toBeInTheDocument()
+    await user.click(header)
+    expect(header).toHaveAttribute('aria-expanded', 'false')
+    expect(within(mine).queryByRole('region', { name: 'Live plays' })).not.toBeInTheDocument()
+    expect(within(mine).getByRole('button', { name: 'Live plays' })).toBeInTheDocument()
+    await user.click(header)
+    expect(within(mine).getByRole('heading', { name: 'Playing' })).toBeInTheDocument()
+    expect(within(mine).getByRole('region', { name: 'Live plays' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'No spoilers' }))
+    expect(screen.queryByRole('button', { name: 'Live plays' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Live plays' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the my-players play feed on a finished past day', async () => {
+    localStorage.setItem('fw:myTeam.id', '8')
+    const user = userEvent.setup()
+    const finishedBox = {
+      ...box,
+      plays: [
+        { id: '1', period: 4, clock: '5:00', text: 'Austin Reaves misses jumper', team_id: '13', scoring: false, points: 0, away_score: 120, home_score: 110, kind: 'play', athlete_ids: ['1'] },
+        { id: '2', period: 4, clock: '4:12', text: 'Austin Reaves makes layup', team_id: '13', scoring: true, points: 2, away_score: 122, home_score: 110, kind: 'score', athlete_ids: ['1'] },
+        { id: '3', period: 4, clock: '4:00', text: 'Austin Reaves enters the game for Bench Guy', team_id: '13', scoring: false, points: 0, away_score: 122, home_score: 110, kind: 'sub', athlete_ids: ['1', '2'] },
+      ],
+    }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      const date = new URL(url, 'http://localhost').searchParams.get('date')
+      const rosterDay = rosterDayResponse(url, finishedLalRosterDay)
+      if (rosterDay) return rosterDay
+      if (url.includes('/teams')) return json([{ team_id: 8, team_name: "Dor's Injured Team", abbrev: 'DOR' }])
+      if (url.includes('/players/')) return json(seasonList)
+      if (url.includes('/nba/scoreboard/values')) return json({ ...values, date })
+      if (url.includes('/nba/scoreboard') && !url.includes('/values')) return json({ ...board, date })
+      if (url.includes('/boxscore')) return json(finishedBox)
+      return json({}, 404)
+    }))
+    renderWithProviders(<MyTeamProvider><BoxScores /></MyTeamProvider>, { route: '/box-scores?date=2026-10-25' })
+    const mine = await screen.findByRole('region', { name: 'My players' })
+    expect(within(mine).getByRole('button', { name: /My players/ })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(mine).queryByRole('button', { name: 'Live plays' })).not.toBeInTheDocument()
+    const plays = await within(mine).findByRole('button', { name: 'Plays' })
+    await user.click(plays)
+    expect(within(mine).getByRole('button', { name: /My players/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('dialog', { name: 'Plays' })).not.toBeInTheDocument()
+    const feed = await within(mine).findByRole('region', { name: 'Plays' })
+    await within(feed).findByText('makes layup')
+    const playText = () => within(feed).getAllByRole('listitem').map(item => item.textContent ?? '')
+    expect(playText().some(text => text.includes('makes layup'))).toBe(true)
+    expect(playText().some(text => text.includes('misses jumper'))).toBe(true)
+    expect(playText().some(text => text.includes('enters the game for Bench Guy'))).toBe(true)
+    expect(playText()[0]).toContain('enters the game for Bench Guy')
+    expect(playText()[2]).toContain('misses jumper')
+    await user.click(within(mine).getByRole('button', { name: /My players/ }))
+    expect(within(mine).queryByRole('region', { name: 'Plays' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'No spoilers' }))
+    expect(screen.queryByRole('button', { name: 'Plays' })).not.toBeInTheDocument()
+  })
+
   it('moves to the next date', async () => {
     const user = userEvent.setup()
     renderWithProviders(<BoxScores />, { route: '/box-scores?date=2026-10-25' })
