@@ -12,6 +12,12 @@ export function lineupSlotOrder(slot?: string | null): number {
 
 export const isBench = (slot: string) => slot === 'BE' || slot === 'IR'
 
+/** Box score page for a rostered player's NBA game that day. */
+export function rosterDayBoxHref(date: string, gameId?: string | null): string | null {
+  if (!gameId) return null
+  return `/box-scores?date=${date}&game=${encodeURIComponent(gameId)}`
+}
+
 /** Box score landed for this roster day (starters or bench). */
 export function rosterDayPlayerPlayed(player: RosterDayPlayer): boolean {
   // Tonight, a player in a game still on counts once he has checked in.
