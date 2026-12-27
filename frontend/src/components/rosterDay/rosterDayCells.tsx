@@ -90,12 +90,11 @@ export function GameTag({ game, noSpoilers = false, className = '' }: { game?: R
 export function Shooting({
   made,
   attempted,
-  muted,
-}: { made: number; attempted: number; muted: boolean }) {
+}: { made: number; attempted: number }) {
   return (
     <>
       {pct(made, attempted)}
-      <span className={`ml-1.5 text-xs ${muted ? 'text-faint' : 'text-muted'}`}>
+      <span className="ml-1.5 text-xs">
         {made}/{attempted}
       </span>
     </>

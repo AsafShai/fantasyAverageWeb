@@ -111,7 +111,7 @@ function BreakdownHeading({ name, playerId, z, displayZ, nameId, heading = false
   return (
     <div className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
-        <PlayerHeadshot playerId={playerId} size={32} loading="eager" />
+        {playerId ? <PlayerHeadshot playerId={playerId} size={32} loading="eager" /> : null}
         <Name id={nameId} className="min-w-0 truncate text-sm font-semibold text-ink">{name}</Name>
       </div>
       <p className={`shrink-0 text-base font-semibold tabular-nums ${zTone(z)}`}>{displayZ}</p>

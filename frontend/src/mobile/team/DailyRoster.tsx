@@ -231,10 +231,10 @@ export function DailyRoster(p: MobileTeamDetailProps) {
           <GameNote game={pl.game} noSpoilers={noSpoilers} />
         </td>
         {showStats && statCells(pl).map((v, i) => (
-          <td key={i} style={showHeat ? rosterDayHeatStyle(pl, i, true, p.dailyZSource, p.isDarkTheme) : undefined}>{v}</td>
+          <td key={i} className="mr-c" style={showHeat ? rosterDayHeatStyle(pl, i, true, p.dailyZSource, p.isDarkTheme) : undefined}>{v}</td>
         ))}
         {showZ && (
-          <td>
+          <td className="mr-c">
             <GameLogZ
               z={rosterDayPlayerZ(pl, p.dailySeasonPlayers, p.dailyZSource)}
               name={pl.player_name}
@@ -338,8 +338,8 @@ export function DailyRoster(p: MobileTeamDetailProps) {
                 <Th label="POS" className="mr-l" />
                 <Th label="PRO" className="mr-l" />
                 <Th label="OPP" className="mr-l" />
-                {showStats && ['MIN', 'FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'].map((h) => <Th key={h} label={h} />)}
-                {showZ && <Th label="Z" />}
+                {showStats && ['MIN', 'FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS'].map((h) => <Th key={h} label={h} className="mr-c" />)}
+                {showZ && <Th label="Z" className="mr-c" />}
               </tr>
             </thead>
             <tbody>
@@ -358,9 +358,9 @@ export function DailyRoster(p: MobileTeamDetailProps) {
                         totals.three_pm, totals.reb, totals.ast, totals.stl, totals.blk, totals.pts,
                       ]
                     : Array<ReactNode>(9).fill('—')
-                  ).map((v, i) => <td key={i}>{v}</td>)}
+                  ).map((v, i) => <td key={i} className="mr-c">{v}</td>)}
                   {showZ && (
-                    <td>
+                    <td className="mr-c">
                       <RosterDayTotalsZ totals={totals} seasonPlayers={p.dailySeasonPlayers} zSource={p.dailyZSource} />
                     </td>
                   )}
