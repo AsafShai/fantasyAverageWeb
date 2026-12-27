@@ -1,9 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LeagueRankings, RankingStats } from '../../../../types/api';
 import { categoryRanksByTeam, periodRankWindow } from '../periodTeamRanks';
 
 describe('periodRankWindow', () => {
   const today = '2026-12-04';
+
+  // A last-N-days window counts back from the real clock, so hold it on the same day.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${today}T12:00:00`) });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('is null for the full season', () => {
     expect(periodRankWindow('season', null, '2026-10-20', undefined, today)).toBeNull();
