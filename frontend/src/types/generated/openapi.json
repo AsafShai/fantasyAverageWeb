@@ -9950,6 +9950,9 @@
           },
           "game": {
             "$ref": "#/components/schemas/RosterDayGame"
+          },
+          "game_id": {
+            "type": "string"
           }
         },
         "type": "object",

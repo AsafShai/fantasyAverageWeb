@@ -118,6 +118,7 @@ async def test_flag_on_lines_statuses_and_games(monkeypatch):
     final = by_id[11]
     assert final.status == "played" and final.stats.pts == 12
     assert (final.game.status, final.game.team_score, final.game.opp_score, final.game.won) == ("final", 110, 104, True)
+    assert final.game_id == GAME_A
 
     live = by_id[12]
     assert live.status == "live" and live.stats.pts == 7 and live.stats.minutes == 22
@@ -128,9 +129,11 @@ async def test_flag_on_lines_statuses_and_games(monkeypatch):
     assert later.status == "scheduled" and later.stats is None
     assert later.game.status == "scheduled"
     assert later.game.start_time == datetime(2026, 11, 13, 1, 0, tzinfo=timezone.utc)
+    assert later.game_id is not None
 
     assert by_id[14].status == "dnp" and by_id[14].lineup_slot == "BE"
-    assert by_id[15].status == "no_game" and by_id[15].game is None
+    assert by_id[14].game_id == GAME_A
+    assert by_id[15].status == "no_game" and by_id[15].game is None and by_id[15].game_id is None
     assert by_id[16].lineup_slot == "UTIL" and by_id[16].player_name == "P16"
     scoreboard.assert_awaited_once()                     # one shared request for the day
 
@@ -150,11 +153,15 @@ async def test_flag_off_shows_final_results_only(monkeypatch):
     by_id = {p.player_id: p for p in day.players}
     assert day.is_today is False and day.live is None
     assert by_id[11].game.status == "final" and by_id[11].game.won is True
+    assert by_id[11].game_id == GAME_A
     assert by_id[12].game is None                          # live game: no score with the flag off
+    assert by_id[12].game_id == GAME_B                     # the box score link still has the event id
     assert by_id[13].game is None
     body = day.model_dump(mode="json")
     assert "live" not in body
     assert "game" not in next(p for p in body["players"] if p["player_id"] == 12)
+    assert next(p for p in body["players"] if p["player_id"] == 12)["game_id"] == GAME_B
+    assert "game_id" not in next(p for p in body["players"] if p["player_id"] == 15)
     assert {p["player_id"] for p in body["players"]} == {11, 12, 13, 14, 15}   # mRoster, as before
 
 
