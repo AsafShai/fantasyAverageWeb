@@ -209,7 +209,7 @@ describe('Rankings page', () => {
     expect(cells[4].textContent).toBe('100') // 3PM added 0: nothing
     expect(cells.at(-2)!.textContent).toBe('4▼4')
     expect(cells.at(-1)!.textContent).toBe('50+3')
-    expect(screen.getByText(/places moved since last night \(Total: roto points\).*Grey \+n = stat added last night\./)).toBeInTheDocument()
+    expect(screen.getByText(/places moved since last night \(Total: roto points\).*Other \+n = stat added last night\./)).toBeInTheDocument()
   });
 
   it('Standings x Averages shows the places moved per category, with no grey stat added', async () => {
@@ -222,7 +222,7 @@ describe('Rankings page', () => {
     expect(cells[2].textContent).toBe('46.7000%▲2') // FG%: up two places
     expect(cells.at(-2)!.textContent).toBe('8▲2')
     expect(screen.getByText(/places moved since last night/)).toBeInTheDocument()
-    expect(screen.queryByText(/Grey \+n/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Other \+n/)).not.toBeInTheDocument()
   });
 
   it('switching back to Rankings restores category-rank cells', async () => {

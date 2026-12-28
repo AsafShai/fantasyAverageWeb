@@ -187,7 +187,7 @@ function requestUrl(input: RequestInfo | URL): string {
     const cells = within(rowOf('Alpha Squad')).getAllByRole('cell');
     expect(cells[7].textContent).toMatch(/\+118▼1$/); // PTS: added 118, down a place
     expect(cells[2].textContent).not.toMatch(/\+|▲|▼/); // 3PM added 0: nothing
-    expect(screen.getByText(/Grey \+n = stat added last night\./)).toBeInTheDocument();
+    expect(screen.getByText(/Other \+n = stat added last night\./)).toBeInTheDocument();
   });
 
   it('Hide movers removes the deltas; Show movers brings them back', async () => {
