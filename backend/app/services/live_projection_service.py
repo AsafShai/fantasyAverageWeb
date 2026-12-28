@@ -28,7 +28,7 @@ from app.utils.log_once import warn_on_change
 from model_stats_inference.serving.feature_store import FeatureStore
 from model_stats_inference.serving.inference import LiveInference, PredictionRequest, _as_date
 from model_stats_inference.serving.minutes import (
-    ABSENCE_FEATURES, MIN_GAMES, MODEL_PATH, SEASON_WEIGHT, SIGNIFICANT, MinutesModel, MinutesState,
+    ABSENCE_FEATURES, MIN_GAMES, MODEL_PATH, SEASON_WEIGHT, SIGNIFICANT, MinutesModel, MinutesState, replay,
 )
 
 logger = logging.getLogger(__name__)
@@ -347,9 +347,7 @@ async def _load_minutes() -> _Minutes | None:
 
         def _build() -> _Minutes:
             state = MinutesState()
-            for game_date, team_id, season, players, mins, positions, *stats in games:
-                lines = zip(players, mins, positions, zip(*stats, strict=True)) if stats else zip(players, mins, positions)
-                state.add_game(int(team_id), season, game_date, list(lines))
+            replay(state, games)
             return _Minutes(MinutesModel.load(), state)
 
         return await asyncio.to_thread(_build)

@@ -47,7 +47,7 @@ from model_stats_inference.serving.inference import (
     REQUEST_TIME_PREFIX,
     LiveInference,
 )
-from model_stats_inference.serving.minutes import MinutesState, absence_of_played_night
+from model_stats_inference.serving.minutes import MinutesState, absence_of_played_night, replay
 from model_stats_inference.training import config as tconfig
 
 logger = logging.getLogger(__name__)
@@ -1042,9 +1042,7 @@ class ModelNightlyService:
 
             def _replay() -> dict[int, dict[str, float]]:
                 state = MinutesState()
-                for game_date, team_id, season, players, mins, positions, *stats in before:
-                    lines = zip(players, mins, positions, zip(*stats, strict=True)) if stats else zip(players, mins, positions)
-                    state.add_game(int(team_id), season, game_date, list(lines))
+                replay(state, before)
                 frame = night.player_games
                 return absence_of_played_night(
                     state, list(zip(frame["TEAM_ID"].to_list(), frame["PLAYER_ID"].to_list())),

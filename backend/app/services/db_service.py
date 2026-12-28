@@ -1438,8 +1438,10 @@ class DBService:
     async def get_minutes_games(self, since: date) -> list[tuple]:
         """Every team's box score since ``since``, oldest first, as (game_date,
         team_id, season, player ids, minutes, positions, then one list a stat of
-        minutes.VACATED_STATS) of who played: what the default-minutes model
-        replays (model_stats_inference/serving/minutes.py).
+        minutes.VACATED_STATS, then the team's margin: its points less the
+        opponent's, None when the other team's lines are missing) of who played:
+        what the default-minutes model replays
+        (model_stats_inference/serving/minutes.py).
         One row a team game, so a season is ~2,500 rows rather than ~30,000."""
         pool = await self._get_pool()
         if pool is None:
@@ -1451,7 +1453,9 @@ class DBService:
                     SELECT game_date, team_id, season,
                            ARRAY_AGG(player_id) AS players, ARRAY_AGG(min) AS minutes, ARRAY_AGG(position) AS positions,
                            ARRAY_AGG(pts) AS pts, ARRAY_AGG(fga) AS fga, ARRAY_AGG(ast) AS ast,
-                           ARRAY_AGG(reb) AS reb, ARRAY_AGG(fg3a) AS fg3a, ARRAY_AGG(fta) AS fta
+                           ARRAY_AGG(reb) AS reb, ARRAY_AGG(fg3a) AS fg3a, ARRAY_AGG(fta) AS fta,
+                           CASE WHEN COUNT(*) OVER (PARTITION BY game_date, game_id) = 2
+                                THEN 2 * SUM(pts) - SUM(SUM(pts)) OVER (PARTITION BY game_date, game_id) END AS margin
                     FROM fs_player_games
                     WHERE game_date >= $1 AND min > 0
                     GROUP BY game_date, game_id, team_id, season

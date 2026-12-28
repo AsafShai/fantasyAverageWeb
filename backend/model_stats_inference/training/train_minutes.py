@@ -55,6 +55,8 @@ def dataset(p: pd.DataFrame, report: bool = True, absence: bool = False) -> pd.D
     # His appearances in order, to read where he plays next.
     career = {pid: list(zip(g["TEAM_ID"], g["SEASON"])) for pid, g in p.groupby("PLAYER_ID", sort=False)}
     state = MinutesState()
+    points = p.groupby(["GAME_ID", "TEAM_ID"], sort=False)["PTS"].sum()
+    total, sides = points.groupby(level=0).sum(), points.groupby(level=0).size()
     meta, rows = [], []
     for (day, game_id), game in p.groupby(["GAME_DATE", "GAME_ID"], sort=False):
         teams = list(game.groupby("TEAM_ID", sort=False))
@@ -72,8 +74,9 @@ def dataset(p: pd.DataFrame, report: bool = True, absence: bool = False) -> pd.D
                 meta.append((pid, game_id, season, day, team_id, minutes[pid], state.players[pid].games))
                 rows.append(x)
         for team_id, g in teams:
+            margin = 2 * points[(game_id, team_id)] - total[game_id] if sides[game_id] == 2 else None
             state.add_game(team_id, g["SEASON"].iloc[0], day,
-                           list(zip(g["PLAYER_ID"], g["MIN"], g["POSITION"], g[VACATED_STATS].to_numpy(float))))
+                           list(zip(g["PLAYER_ID"], g["MIN"], g["POSITION"], g[VACATED_STATS].to_numpy(float))), margin)
     d = pd.DataFrame(meta, columns=["PLAYER_ID", "GAME_ID", "SEASON", "GAME_DATE", "TEAM_ID", "MIN", "GAMES"])
     return pd.concat([d, pd.DataFrame(np.array(rows), columns=ABSENCE_FEATURES if absence else FEATURES)], axis=1)
 
