@@ -22,7 +22,7 @@ export function livePollMs(live?: LiveBlock | null): number {
   return live?.active && live.games_live > 0 ? LIVE_POLL_MS : 0
 }
 
-export function liveBadgeText(live: LiveBlock, short = false, liveDetail?: 'finished'): string {
+export function liveBadgeText(live: LiveBlock, short = false): string {
   if (liveMoment(live) === 'final') {
     return short ? `${live.games_total} of ${live.games_total}` : `all ${live.games_total} games counted · ESPN official pending`
   }
@@ -30,7 +30,7 @@ export function liveBadgeText(live: LiveBlock, short = false, liveDetail?: 'fini
     return short ? `${live.games_final} of ${live.games_total}` : `${live.games_final} of ${live.games_total} games final`
   }
   if (short) return `${live.games_live} of ${live.games_total}`
-  return `${live.games_live} of ${live.games_total} games in progress${liveDetail === 'finished' ? ' · finished games counted' : ''}`
+  return `${live.games_live} of ${live.games_total} games in progress`
 }
 
 const games = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`

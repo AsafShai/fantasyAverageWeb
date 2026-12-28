@@ -2,7 +2,7 @@ import type { Page, Route } from '@playwright/test'
 import { test, expect, expectNoHorizontalScroll, isMobile } from './support/test'
 import { fixture, mockApi } from './support/mockApi'
 import {
-  heatmap, LIVE_BLOCKS, overTime, rangeRankings, rankChanges, rankings, summary, todayHub, type Moment,
+  LIVE_BLOCKS, overTime, rangeRankings, rankChanges, rankings, summary, todayHub, type Moment,
 } from './support/liveTonightData'
 
 // PR 5: what "tonight" changes on Today (Rank movers switch, Top 5, league
@@ -27,14 +27,6 @@ async function setUp(page: Page, m: Moment) {
     '/rankings': (route: Route) => route.fulfill({
       json: new URL(route.request().url()).searchParams.has('start_date') ? rangeRankings(m, route.request().url()) : rankings(m),
     }),
-    '/analytics/heatmap': (route: Route) => {
-      const url = new URL(route.request().url())
-      const body = heatmap(m) as Record<string, unknown>
-      if (!url.searchParams.has('start_date')) return route.fulfill({ json: body })
-      const ranged = rangeRankings(m, route.request().url()) as Record<string, unknown>
-      const dates = Object.fromEntries(Object.entries(ranged).filter(([k]) => k.startsWith('date_range') || k.startsWith('actual_')))
-      return route.fulfill({ json: { ...body, ...dates, live: ranged.live } })
-    },
     '/league/summary': summary(m, { ...fixture<Record<string, unknown>>('league-summary'), season_start: '2026-10-21' }),
     '/league/today': todayHub(m, fixture<Record<string, unknown>>('today-hub')),
     '/league/rank-changes': rankChanges(m),
@@ -115,15 +107,17 @@ for (const m of NOT_OFFICIAL) {
 
   test(`Heatmap: ${m}`, async ({ page }) => {
     await setUp(page, m)
-    await page.goto(url(page, '/analytics'))
-    await expect(page.getByText('Khachapuri\'s Team').first()).toBeVisible()
-    if (tonight(m)) await expect(page.getByText('+2', { exact: true }).first()).toBeVisible()
-    else await expect(page.getByText('+2', { exact: true })).toHaveCount(0)
+    await page.goto(url(page, '/rankings?view=standings&heat=1'))
+    const cells = page.getByRole('row').filter({ hasText: 'Khachapuri\'s Team' }).getByRole('cell')
+    await expect(cells.last()).toHaveCSS('background-color', /^rgb\(/) // GP is colored too
+    await expect(cells.last()).toContainText(/\+\d/)
     await shot(page, slug('heatmap', m))
-    // Range that ends today, from the quick range.
-    await page.getByRole('button', { name: /Last 7d|last 7 days/ }).click()
-    await page.getByRole('button', { name: 'Apply' }).click()
-    if (tonight(m)) await expect(page.getByTestId('live-range-note').or(page.getByText(/tonight|Tonight is complete/)).first()).toBeVisible()
+    // A range has no movers, but one that reaches tonight still counts tonight's games.
+    await page.goto(url(page, '/rankings?view=standings&heat=1&from=2026-11-06&to=2026-11-13'))
+    await expect(cells.last()).toBeVisible()
+    await expect(page.getByText('▲', { exact: false })).toHaveCount(0)
+    if (tonight(m)) await expect(cells.last()).toContainText(/\+\d/)
+    else await expect(cells.last()).not.toContainText('+')
     await shot(page, slug('heatmap-range', m))
     await expectNoHorizontalScroll(page)
   })

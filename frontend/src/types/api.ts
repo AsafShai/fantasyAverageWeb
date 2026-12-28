@@ -78,7 +78,6 @@ export type LeagueSummary = Schemas['LeagueSummary']
  * - `gp_tonight`: While tonight is live: games counted tonight per team, in `teams` order (GP
  *   "+N").
  */
-export type HeatmapData = Schemas['HeatmapData']
 export type TeamShotStats = Schemas['TeamShotStats']
 export type LeagueShotsData = Schemas['LeagueShotsData']
 

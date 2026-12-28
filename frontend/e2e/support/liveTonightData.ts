@@ -121,18 +121,6 @@ export function summary(m: Moment, base: Record<string, unknown>) {
   return withBlock(m, body)
 }
 
-export function heatmap(m: Moment) {
-  const k = keyOf(m)
-  return withBlock(m, {
-    teams: NAMES.map((_, i) => team(i)),
-    categories: [...CATS, 'GP'],
-    data: V[k].map((v, i) => [...v.map((x, j) => (j < 2 ? x / 100 : x)), P[k][i][0]]),
-    normalized_data: P[k].map(r => [...r.slice(1).map(p => (p - 6.5) / 5.5), 0]),
-    ranks_data: P[k].map(r => [...r.slice(1), 0]),
-    ...(k !== 'official' ? { gp_tonight: P[k].map((r, i) => r[0] - P.official[i][0]) } : {}),
-  })
-}
-
 const DAYS = ['2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09', '2026-11-10', '2026-11-11']
 export function overTime(m: Moment) {
   const k = keyOf(m)

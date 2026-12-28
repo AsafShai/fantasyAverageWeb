@@ -13,8 +13,12 @@ export function mixColors(from: string, to: string, t: number): string {
 
 /** WCAG relative luminance, 0 (black) to 1 (white). */
 export function luminance(hex: string): number {
+  return rgbLuminance(hexToRgb(hex))
+}
+
+function rgbLuminance(rgb: number[]): number {
   const weights = [0.2126, 0.7152, 0.0722]
-  return hexToRgb(hex).reduce((sum, v, i) => {
+  return rgb.reduce((sum, v, i) => {
     const c = v / 255
     return sum + weights[i] * (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4))
   }, 0)
@@ -62,6 +66,16 @@ export const getHeatmapColor = (normalizedValue: number, isDark = false): string
 export function zScoreHeatColor(z: number, cap = 2.5, isDark = false): string {
   const clamped = Math.max(-cap, Math.min(cap, z))
   return getHeatmapColor((clamped + cap) / (2 * cap), isDark)
+}
+
+/** Black and white read equally well on a color of this luminance (WCAG contrast). */
+const EVEN_CONTRAST = 0.179
+
+/** A heatmap cell with small text on it: its color, and black or white, whichever reads better there. */
+export function heatCellStyle(normalizedValue: number, isDark = false): { backgroundColor: string; color: string } {
+  const backgroundColor = getHeatmapColor(normalizedValue, isDark)
+  const rgb = backgroundColor.match(/\d+/g)!.map(Number)
+  return { backgroundColor, color: rgbLuminance(rgb) > EVEN_CONTRAST ? 'black' : 'white' }
 }
 
 export const getTextColor = (normalizedValue: number, isDark = false): string => {

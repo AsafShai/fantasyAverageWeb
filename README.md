@@ -9,7 +9,8 @@ Live: https://fantasyleagueinfo.onrender.com (Render free tier — cold starts a
 - **Dashboard** — league overview and top-team snapshot
 - **Rankings** — sortable roto standings across all 8 categories
 - **Shots** — league-wide FG%/FT% with sortable table
-- **Analytics** — color-coded performance heatmap across all categories
+- **Standings heatmap** — a switch on the Standings page colors every category against the league average
+- **League Analytics** — rankings over time and shooting statistics
 - **Teams** — browse all fantasy teams with ESPN integration
 - **Team Detail** — full roster, per-player stats, minutes tracking
 - **Players** — all rostered players, free agents, and waivers with filters (position, status, stats thresholds)
@@ -38,10 +39,10 @@ League-wide shooting statistics with sortable field goal and free throw percenta
 
 ![Shots](screenshots/shots.png)
 
-### Analytics & Performance Heatmap
-Advanced analytics with color-coded performance indicators across all statistical categories.
+### Standings Heatmap
+A switch on the Standings page colors every category against the league average.
 
-![Analytics](screenshots/analytics.png)
+![Standings heatmap](screenshots/standings-heatmap.png)
 
 ### AI Trade Suggestions
 Intelligent trade recommendations with detailed impact analysis and statistical comparisons.

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useDateRangeFilter } from './useDateRangeFilter'
-import { useUrlState, enumParam, isoDateParam, stringParam } from './useUrlState'
+import { useUrlState, boolParam, enumParam, isoDateParam, stringParam } from './useUrlState'
 import { useLiveQuery } from './useLiveQuery'
 import { useGetRankingsQuery, useGetLeagueSummaryQuery, useGetRankChangesQuery } from '../store/api/fantasyApi'
 import { usePersistedState } from './usePersistedState'
 import type { CustomDateRange, TimePeriod } from '../types/api'
+import { liveMoment } from '../utils/live'
 import { todayIso, getDateNDaysAgo, presetRangeStart } from '../utils/dateRange'
 import { useMyTeam } from '../context/MyTeamContext'
 import { useMobileRedesign } from '../mobile/flag'
@@ -14,6 +15,7 @@ export const RANKINGS_URL_SCHEMA = {
   to: isoDateParam(),
   mode: enumParam(['averages', 'totals'] as const, 'averages'),
   view: enumParam(['standings', 'rankings'] as const, 'rankings'),
+  heat: boolParam(false),
   sort: stringParam('total_points'),
   order: enumParam(['asc', 'desc'] as const, 'desc'),
 }
@@ -30,6 +32,10 @@ export function useRankingsPage() {
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>(urlState.order)
   const [mode, setMode] = useState<'averages' | 'totals'>(urlState.mode)
   const [viewMode, setViewMode] = useState<'standings' | 'rankings'>(urlState.view)
+  // Remembered, and only for Standings: in Rankings a cell is already the place. A link with heat=1 turns it on.
+  const [heatmap, setHeatmap] = usePersistedState('rankings.heatmap', false, urlState.heat || undefined)
+  const heatOn = viewMode === 'standings' && heatmap
+  const [spotlightId, setSpotlightId] = useState<number | null>(null)
   const today = todayIso()
   const { data: summary, isLoading: summaryLoading } = useGetLeagueSummaryQuery()
   const { startDate, endDate, dateError, appliedDates, isDateRangeActive, setStartDate, setEndDate, fillDates, applyDates, clearDates, applyRange } = useDateRangeFilter({ seasonStart: summary?.season_start, today,
@@ -41,10 +47,11 @@ export function useRankingsPage() {
       to: appliedDates.endDate ?? '',
       mode,
       view: viewMode,
+      heat: heatOn,
       sort: sortBy,
       order: sortOrder,
     })
-  }, [setUrlState, appliedDates, mode, viewMode, sortBy, sortOrder])
+  }, [setUrlState, appliedDates, mode, viewMode, heatOn, sortBy, sortOrder])
 
   const { data, error, isLoading } = useLiveQuery(useGetRankingsQuery, appliedDates)
   // Last night's moves belong to the default (season-to-date) view only.
@@ -53,7 +60,9 @@ export function useRankingsPage() {
   const showCards = layout === 'cards'
   const showTable = layout === 'table'
   // While tonight is live these are tonight's moves (decision 7), so they poll with it.
-  const { data: rankChanges } = useLiveQuery(useGetRankChangesQuery, mode, { skip: isDateRangeActive })
+  // The heatmap also needs them for a range that reaches tonight: the games in its GP column.
+  const rangeHasTonight = heatOn && isDateRangeActive && liveMoment(data?.live) !== null
+  const { data: rankChanges } = useLiveQuery(useGetRankChangesQuery, mode, { skip: isDateRangeActive && !rangeHasTonight })
 
   const lastNightDate = summary?.data_date || getDateNDaysAgo(1)
 
@@ -88,7 +97,10 @@ export function useRankingsPage() {
     }
   }
 
+  const toggleSpotlight = (teamId: number) => setSpotlightId(id => (id === teamId ? null : teamId))
+
   return {
+    heatmap, setHeatmap, heatOn, spotlightId: heatOn ? spotlightId : null, toggleSpotlight, rangeHasTonight,
     isMyTeam, myTeamId, mobile, sortBy, sortOrder, setSortOrder, mode, setMode, viewMode, setViewMode, today, summary,
     summaryLoading, startDate, endDate, dateError, appliedDates, isDateRangeActive, setStartDate, setEndDate,
     fillDates, applyDates, clearDates, data, error, isLoading, showMoves, setShowMoves, layout, setLayout, showCards,

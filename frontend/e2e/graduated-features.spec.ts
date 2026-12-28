@@ -13,9 +13,24 @@ test('home is the Today hub', async ({ page }) => {
 test('/shots redirects to the tabbed Analytics page', async ({ page }) => {
   await page.goto('/shots')
   await expect(page).toHaveURL(/\/analytics$/)
-  for (const tab of ['Heatmap', 'Rankings Over Time', 'Shooting Stats']) {
+  for (const tab of ['Rankings Over Time', 'Shooting Stats']) {
     await expect(page.getByRole('button', { name: tab })).toBeVisible()
   }
+})
+
+test('the heatmap moved from Analytics to Standings: old links follow, and the switch is remembered', async ({ page }) => {
+  await page.goto('/analytics?tab=heat')
+  await expect(page).toHaveURL(/\/rankings\?view=standings&heat=1$/)
+  const heatmap = page.getByRole('switch', { name: /heatmap/i })
+  await expect(heatmap).toBeChecked()
+  const cell = page.getByRole('row').filter({ hasText: 'Fantasy One' }).getByRole('cell').last()
+  await expect(cell).toHaveAttribute('style', /background-color/)
+  await page.goto('/rankings?view=standings')
+  await expect(heatmap).toBeChecked()
+  await heatmap.click()
+  await expect(cell).not.toHaveAttribute('style', /background-color/)
+  await page.goto('/rankings?view=standings')
+  await expect(heatmap).not.toBeChecked()
 })
 
 test('Players: slate picker, matchup column and schedule view', async ({ page }) => {

@@ -3,6 +3,8 @@ import { getNavGroups } from './navConfig'
 const OTHER_TITLES: Record<string, string> = {
   '/minigames': 'Minigames',
   '/settings': 'Settings',
+  // Read out before it moves on to the standings.
+  '/heatmap': 'Heatmap',
 }
 
 /** A page's title from its menu entry. Team and player pages put the name in it themselves. */

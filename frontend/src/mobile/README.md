@@ -22,7 +22,7 @@ instead of today's nav; pages that are not converted yet render unchanged inside
   a page stylesheet.
 - **Shared logic** a page's calculations live in one hook used by both sizes, e.g.
   `hooks/usePlayerRows`, `hooks/useRankMovers`, `hooks/useNextGameProjection`,
-  `utils/rosterHealth`, `utils/heatmapOrder`.
+  `utils/rosterHealth`, `utils/standingsHeatmap`.
 - **Shell** `shell/`: logo header (search, dark mode, ⚙ settings, ☰), bottom tab bar,
   ☰ menu sheet with Select my team and the same groups as desktop
   (`components/navConfig.ts` is shared by both), site footer. The menu and the search

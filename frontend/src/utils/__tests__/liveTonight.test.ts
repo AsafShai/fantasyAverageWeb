@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LiveBlock } from '../live'
 import {
-  changedTile, liveRaceNote, liveRangeNote, moversLegend, moversSubtitle, standingsMoversLegend, tonightGpPlus, topTeamsMeta,
+  changedTile, liveRaceNote, liveRangeNote, moversLegend, moversSubtitle, standingsMoversLegend, topTeamsMeta,
   liveRaceSeries, LIVE_KEY_SUFFIX,
 } from '../liveTonight'
 
@@ -55,16 +55,6 @@ describe('topTeamsMeta', () => {
     expect(topTeamsMeta(block())).toBe('pts · change tonight')
     expect(topTeamsMeta(FINAL)).toBe('pts · change tonight')
     expect(topTeamsMeta(IDLE)).toBeNull()
-  })
-})
-
-describe('tonightGpPlus (heatmap GP column)', () => {
-  it('shows +N only while live or final and only when N > 0', () => {
-    expect(tonightGpPlus(block(), 2)).toBe('+2')
-    expect(tonightGpPlus(FINAL, 1)).toBe('+1')
-    expect(tonightGpPlus(block(), 0)).toBeNull()
-    expect(tonightGpPlus(undefined, 2)).toBeNull()
-    expect(tonightGpPlus(IDLE, 2)).toBeNull()
   })
 })
 
