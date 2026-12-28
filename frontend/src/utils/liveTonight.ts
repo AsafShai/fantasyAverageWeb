@@ -34,7 +34,7 @@ export function standingsMoversLegend(live: LiveBlock | null | undefined, totals
   const gp = moment === 'live' ? 'games counted tonight' : moment === 'final' ? 'games played tonight' : 'games played last night'
   const added = moment === 'live' ? 'tonight so far' : moment === 'final' ? 'tonight' : 'last night'
   return `▲/▼ = places moved ${when} (Total: roto points), GP + = ${gp}.`
-    + (totals ? ` Grey +n = stat added ${added}.` : '')
+    + (totals ? ` Other +n = stat added ${added}.` : '')
 }
 
 export type MoversView = 'tonight' | 'yesterday'
