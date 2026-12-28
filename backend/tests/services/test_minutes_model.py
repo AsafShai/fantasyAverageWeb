@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 
 from model_stats_inference.serving.minutes import (
-    ABSENCE_FEATURES, FEATURES, MODEL_PATH, MinutesModel, MinutesState, absence_of_played_night, replay,
+    ABSENCE_FEATURES, FEATURES, MODEL_PATH, MinutesModel, MinutesState, absence_of_played_night, history_start, replay,
 )
 
 TEAM, DAY = 7, date(2026, 11, 1)
@@ -394,3 +394,25 @@ def test_the_database_rows_are_replayed_with_or_without_stats_and_margin():
     assert list(plain.players[STAR].minutes) == [30.0] and plain.players[STAR].margins[0] != plain.players[STAR].margins[0]
     assert full.players[STAR].margins[0] == -12.0 and full.players[STAR].margins[1] != full.players[STAR].margins[1]
     assert len(full.players[STAR].stats) == 2
+
+
+def test_a_short_replay_gives_the_features_of_a_full_one():
+    # The server replays about 400 days and training every season: a player with few
+    # games lately must come out the same, so nothing older than a year is read.
+    night = DAY + timedelta(days=700)
+    games = [(DAY + timedelta(days=d), 40.0) for d in range(0, 40, 2)] + [(night - timedelta(days=d), 20.0) for d in range(30, 0, -2)]
+    full, short = MinutesState(), MinutesState()
+    for day, minutes in games:
+        season = "2025-26" if day < DAY + timedelta(days=300) else "2026-27"
+        full.add_game(TEAM, season, day, [(STAR, minutes, "G")], 3.0)
+        if day >= night - timedelta(days=400):
+            short.add_game(TEAM, season, day, [(STAR, minutes, "G")], 3.0)
+    a = _row(full.night(TEAM, [STAR], [], night, True, "2026-27"), STAR)
+    b = _row(short.night(TEAM, [STAR], [], night, True, "2026-27"), STAR)
+    assert (a["AVG30"], a["MAX30"]) == (b["AVG30"], b["MAX30"]) == (20.0, 20.0)
+
+
+def test_the_replay_starts_before_last_season():
+    assert history_start(date(2026, 12, 28)) == date(2025, 9, 1)     # mid season
+    assert history_start(date(2027, 4, 10)) == date(2025, 9, 1)      # its last weeks
+    assert history_start(date(2026, 10, 20)) == date(2025, 9, 1)     # opening night

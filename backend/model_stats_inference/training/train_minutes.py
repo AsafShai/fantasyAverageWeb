@@ -17,7 +17,7 @@ Seasons: the last is the test, the one before it validation, the rest train.
 compiled twin MIN.trees.npz, the only file the server loads.
 
 How the feature set was chosen, and what was measured and left out:
-research/minutes_model.py.
+research/minutes_model.py, and for the later groups serving/minutes.py.
 """
 
 from __future__ import annotations

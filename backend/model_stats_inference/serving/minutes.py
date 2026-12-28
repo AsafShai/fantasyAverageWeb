@@ -36,9 +36,9 @@ together -0.5% RMSE, and no group of players worse):
   - how his last games went: his minutes in the close ones, how many were
     blowouts, whether the latest went to overtime. A blowout or an overtime
     moves his minutes for one night and says little about the next.
-  - his mean and highest minutes over his last LONG games. Not his career:
-    the server replays about a year of box scores, and training must see what
-    it sees.
+  - his mean and highest minutes over his last USUAL_GAMES games, none older
+    than USUAL_DAYS. Not his career: the server replays last season and this
+    one (history_start), and training must see what it sees.
 Measured and left out: fouls, games in the last week, how regularly he
 plays, his place in the depth chart, and his minutes in earlier games without
 the very teammate who is out.
@@ -47,7 +47,7 @@ the very teammate who is out.
 (ABSENCE_FEATURES, training/absence.py): the minutes the significant teammates
 out leave, and what they produce a game.
 
-Memory: the state keeps some eighty numbers a player and ten small sets a team.
+Memory: the state keeps some hundred and fifty numbers a player and ten small sets a team.
 """
 
 from __future__ import annotations
@@ -66,10 +66,11 @@ SEASON_WEIGHT = 0.4     # the season average's share of the 60/40 default
 MIN_GAMES = 10          # games on record before the model speaks for a player (as the stat models)
 MAX_MINUTES = 48.0
 REST_CAP = 30.0
-LONG = 30               # his appearances "his usual minutes" looks back on
+USUAL_GAMES = 30        # his appearances "his usual minutes" looks back on,
+USUAL_DAYS = 365        # none older than this: the server replays from last season on (history_start)
 CLOSE = 15.0            # a game decided by fewer points says what he plays when it matters
 BLOWOUT = 20.0          # a game decided by this many or more
-REGULATION = 246.0      # a team's minutes above which the game went to overtime
+OVERTIME_FROM = 246.0   # a team's minutes above which the game went to overtime (240 in regulation)
 RETURN_GAMES = 3        # team games missed in a row from which his next game is a return
 RETURN_MEMORY = 8       # his games after a return that still count as coming back
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "minutes" / "MIN.trees.npz"
@@ -81,6 +82,7 @@ PLAYER_FEATURES = [
     "TR_L1_L5", "TR_L3_L10", "TR_L5_SEASON", "TR_L3_TEAM", "SLOPE10", "EWM3",
     # What his last games were like: a blowout or an overtime moves his minutes for one night.
     "L1_AMARGIN", "CLOSE5", "CLOSE10", "BLOW5", "MARGIN5", "OT_L1",
+    # His usual minutes over a longer stretch, and his position.
     "AVG30", "MAX30",
     "IS_C", "IS_G",
 ]
@@ -112,7 +114,7 @@ def position_group(position: str) -> str:
 class _Player:
     minutes: deque = field(default_factory=lambda: deque(maxlen=WINDOW))  # newest last
     margins: deque = field(default_factory=lambda: deque(maxlen=WINDOW))  # his team's margin in those games, NaN when unknown
-    long: deque = field(default_factory=lambda: deque(maxlen=LONG))       # his last LONG minutes
+    usual: deque = field(default_factory=lambda: deque(maxlen=USUAL_GAMES))  # (date, minutes) of his last USUAL_GAMES
     overtime: bool = False                                                # his latest game went to overtime
     last_date: date | None = None
     season: str = ""
@@ -187,7 +189,7 @@ class MinutesState:
         if not played:
             return
         margin = float("nan") if margin is None else float(margin)
-        overtime = sum(line[1] for line in played) > REGULATION
+        overtime = sum(line[1] for line in played) > OVERTIME_FROM
         team = self.teams.setdefault(team_id, _Team())
         if team.season != season:
             team.season, team.games = season, 0
@@ -209,7 +211,7 @@ class MinutesState:
                 team.members.add(pid)
             p.minutes.append(m)
             p.margins.append(margin)
-            p.long.append(m)
+            p.usual.append((game_date, m))
             p.overtime = overtime
             p.season_sum += m
             p.season_n += 1
@@ -350,11 +352,11 @@ class MinutesState:
         nan = float("nan")
         team_avg = p.team_sum / p.team_n if here and p.team_n else float("nan")
         margin = np.array(p.margins, dtype=np.float64)
-        gap = np.abs(margin)
-        last5, gap5 = m[-RECENT:], gap[-RECENT:]
-        close5, close10 = last5[gap5 < CLOSE], m[gap < CLOSE]
+        decided_by = np.abs(margin)
+        last5, decided5 = m[-RECENT:], decided_by[-RECENT:]
+        close5, close10 = last5[decided5 < CLOSE], m[decided_by < CLOSE]
         known5 = margin[-RECENT:][~np.isnan(margin[-RECENT:])]
-        long = np.array(p.long, dtype=np.float64)
+        usual = np.array([x for day, x in p.usual if (game_date - day).days <= USUAL_DAYS], dtype=np.float64)
         values = {
             "BASE": base,
             "L1": l1, "L3": l3, "L5": l5, "L10": l10,
@@ -374,20 +376,30 @@ class MinutesState:
             "EWM3": float((m * _EWM[-m.size:]).sum() / _EWM[-m.size:].sum()),
             # His minutes in the close games among his last, how many were blowouts, and
             # whether the latest was one or went to overtime.
-            "L1_AMARGIN": float(gap[-1]),
+            "L1_AMARGIN": float(decided_by[-1]),
             "CLOSE5": float(close5.mean()) if close5.size else nan,
             "CLOSE10": float(close10.mean()) if close10.size else nan,
-            "BLOW5": float((gap5 >= BLOWOUT).mean()),
+            "BLOW5": float((decided5 >= BLOWOUT).mean()),
             "MARGIN5": float(known5.mean()) if known5.size else nan,
             "OT_L1": float(p.overtime),
-            "AVG30": float(long.mean()), "MAX30": float(long.max()),
+            "AVG30": float(usual.mean()) if usual.size else nan, "MAX30": float(usual.max()) if usual.size else nan,
             "IS_C": float(p.position == "C"), "IS_G": float(p.position == "G"),
         }
         for name, v in values.items():
             row[_IDX[name]] = v
 
 
-def replay(state: MinutesState, games) -> None:
+def history_start(day: date) -> date:
+    """The first day of box scores to replay for a game on ``day``: the summer
+    before last season. A player who has not played yet this season stands on
+    last season's average, so the whole of it is needed: a window that cuts
+    its first games moves his default, and with it whether he counts as
+    significant for his teammates."""
+    season_year = day.year if day.month >= 9 else day.year - 1
+    return date(season_year - 1, 9, 1)
+
+
+def replay(state: MinutesState, games: list[tuple]) -> None:
     """Add the database's box scores (db_service.get_minutes_games) to ``state``:
     rows of (game date, team id, season, player ids, minutes, positions, then
     one list a stat of VACATED_STATS, then the team's margin)."""

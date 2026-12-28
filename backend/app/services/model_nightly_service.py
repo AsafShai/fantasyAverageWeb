@@ -47,14 +47,11 @@ from model_stats_inference.serving.inference import (
     REQUEST_TIME_PREFIX,
     LiveInference,
 )
-from model_stats_inference.serving.minutes import MinutesState, absence_of_played_night, replay
+from model_stats_inference.serving.minutes import MinutesState, absence_of_played_night, history_start, replay
 from model_stats_inference.training import config as tconfig
 
 logger = logging.getLogger(__name__)
 
-# Box scores replayed to know who sat on the night scored: as the live
-# projections replay them (live_projection_service._MINUTES_HISTORY_DAYS).
-_ABSENCE_HISTORY_DAYS = 400
 
 ISRAEL_TZ = ZoneInfo("Asia/Jerusalem")
 CATCHUP_DAYS = 7
@@ -1035,7 +1032,7 @@ class ModelNightlyService:
         (minutes.ABSENCE_FEATURES), from the box scores before the night. Empty,
         so the night is scored as not told, when they cannot be read."""
         try:
-            games = await db.get_minutes_games(night.game_date - timedelta(days=_ABSENCE_HISTORY_DAYS))
+            games = await db.get_minutes_games(history_start(night.game_date))
             before = [g for g in games if g[0] < night.game_date]
             if not before or night.player_games.is_empty():
                 return {}
