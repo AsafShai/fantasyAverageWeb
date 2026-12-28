@@ -71,12 +71,6 @@ describe('averagesNote on a phone', () => {
   })
 })
 
-describe('liveBadgeText for the heatmap', () => {
-  it('says finished games are counted instead of the update time', () => {
-    expect(liveBadgeText(block(), false, 'finished')).toBe('2 of 4 games in progress · finished games counted')
-  })
-})
-
 describe('liveShare footer', () => {
   it('says when a live card is as of and that a final card counted tonight', () => {
     expect(liveShare(block())!.footer).toMatch(/^Live as of \w{3} \w{3} \d+, /)

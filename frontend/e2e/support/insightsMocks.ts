@@ -14,37 +14,6 @@ function rng(seed: number) {
   }
 }
 
-const CATS = ['FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS', 'GP']
-const BASE: Record<string, [number, number]> = {
-  'FG%': [0.43, 0.05], 'FT%': [0.75, 0.08], '3PM': [1.2, 0.8], REB: [4.6, 1.6], AST: [2.6, 1.2],
-  STL: [0.75, 0.3], BLK: [0.5, 0.3], PTS: [12.5, 3], GP: [70, 25],
-}
-
-function ranksFor(values: number[]) {
-  const order = values.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0])
-  const ranks: number[] = []
-  order.forEach(([, i], r) => { ranks[i] = r + 1 })
-  return ranks
-}
-
-export function heatmap() {
-  const r = rng(7)
-  const cols = CATS.map((c) => TEAMS.map(() => BASE[c][0] + BASE[c][1] * r()))
-  const ranks = cols.map(ranksFor)
-  const norm = cols.map((col) => {
-    const lo = Math.min(...col), hi = Math.max(...col)
-    return col.map((v) => (v - lo) / (hi - lo))
-  })
-  return {
-    teams: TEAMS,
-    categories: CATS,
-    data: TEAMS.map((_, t) => CATS.map((c, k) => (c === 'GP' ? Math.round(cols[k][t]) : cols[k][t]))),
-    normalized_data: TEAMS.map((_, t) => CATS.map((_c, k) => norm[k][t])),
-    ranks_data: TEAMS.map((_, t) => CATS.map((_c, k) => ranks[k][t])),
-    data_date: '2026-10-18',
-  }
-}
-
 export function shots() {
   const r = rng(11)
   return {
@@ -116,7 +85,6 @@ export function estimator() {
 }
 
 export const INSIGHTS_API = {
-  '/analytics/heatmap': heatmap(),
   '/league/shots': shots(),
   '/analytics/over-time': overTime(),
   '/estimator/results': estimator(),

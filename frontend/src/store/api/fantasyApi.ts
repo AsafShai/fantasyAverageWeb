@@ -1,5 +1,5 @@
 import { createApi, defaultSerializeQueryArgs, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import type { LeagueRankings, TeamDetail, LeagueSummary, HeatmapData, LeagueShotsData, TeamPlayers, Team, TradeSuggestionsResponse, PaginatedPlayers, TimePeriod, RankingsOverTimeResponse, OverTimeSource, NbaTeamInfo, TeamDepthChart, TeamB2bRestResponse, NbaPlayerBio, NbaPlayerStatsResponse, PlayerMatchup, ProjectionStats, TeamMinutesPlayer, PlayerNextGameProjection, PlayersListResponse, PlayerStoreState, TeamsListResponse, TeamStoreState, DraftReport, MinutesResponse, UsageResponse, RegressionResponse, RegressionMode, ShootingBreakdownResponse, GameLogResponse, ScheduleResponse, TeamGameResult, AdpResponse, AdpIndexResponse, AdpQueryArgs, AdpIndexQueryArgs, AdpMoversResponse, AdpMoversQueryArgs, TodayHub, RecapNight, RankChanges, NightSurprises, PeriodSurprises, PlayerGameLogResponse, PlayerSeasonHistoryResponse, CategoryResponse, RosterDay, NextGames, LineupSlots } from '../../types/api';
+import type { LeagueRankings, TeamDetail, LeagueSummary, LeagueShotsData, TeamPlayers, Team, TradeSuggestionsResponse, PaginatedPlayers, TimePeriod, RankingsOverTimeResponse, OverTimeSource, NbaTeamInfo, TeamDepthChart, TeamB2bRestResponse, NbaPlayerBio, NbaPlayerStatsResponse, PlayerMatchup, ProjectionStats, TeamMinutesPlayer, PlayerNextGameProjection, PlayersListResponse, PlayerStoreState, TeamsListResponse, TeamStoreState, DraftReport, MinutesResponse, UsageResponse, RegressionResponse, RegressionMode, ShootingBreakdownResponse, GameLogResponse, ScheduleResponse, TeamGameResult, AdpResponse, AdpIndexResponse, AdpQueryArgs, AdpIndexQueryArgs, AdpMoversResponse, AdpMoversQueryArgs, TodayHub, RecapNight, RankChanges, NightSurprises, PeriodSurprises, PlayerGameLogResponse, PlayerSeasonHistoryResponse, CategoryResponse, RosterDay, NextGames, LineupSlots } from '../../types/api';
 import { fetchEarly } from '../../boot/earlyRequests';
 import { API_BASE_URL } from '../../config/api';
 import type { InjuryBadgesResponse, InjuryRecord } from '../../types/injury';
@@ -25,7 +25,7 @@ export const fantasyApi = createApi({
     // The page's first requests are already on their way (src/boot).
     fetchFn: (request) => fetchEarly(request as Request),
   }),
-  tagTypes: ['Rankings', 'Team', 'League', 'Heatmap', 'Shots', 'Teams', 'TradeSuggestions', 'Players', 'Estimator', 'MinigameLeaderboard'],
+  tagTypes: ['Rankings', 'Team', 'League', 'Shots', 'Teams', 'TradeSuggestions', 'Players', 'Estimator', 'MinigameLeaderboard'],
   endpoints: (builder) => ({
     getRankings: builder.query<LeagueRankings, { sortBy?: string; order?: string; startDate?: string; endDate?: string; settled?: boolean; playedOnly?: boolean }>({
       query: ({ sortBy, order = 'asc', startDate, endDate, settled, playedOnly } = {}) => ({
@@ -61,13 +61,6 @@ export const fantasyApi = createApi({
       query: () => '/league/summary',
       providesTags: ['League'],
       keepUnusedDataFor: 300,
-    }),
-    getHeatmapData: builder.query<HeatmapData, { startDate?: string; endDate?: string }>({
-      query: ({ startDate, endDate } = {}) => ({
-        url: '/analytics/heatmap',
-        params: { ...(startDate ? { start_date: startDate } : {}), ...(endDate ? { end_date: endDate } : {}) },
-      }),
-      providesTags: ['Heatmap'],
     }),
     // getCategoryRankings: builder.query<any, string>({
     //   query: (category) => `/rankings/category/${category}`,
@@ -422,7 +415,6 @@ export const {
   useGetTeamDetailQuery,
   useGetTeamRosterDayQuery,
   useGetLeagueSummaryQuery,
-  useGetHeatmapDataQuery,
   // useGetCategoryRankingsQuery,
   useGetTodayHubQuery,
   useGetRecapNightQuery,

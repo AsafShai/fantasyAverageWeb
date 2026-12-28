@@ -248,6 +248,27 @@ function requestUrl(input: RequestInfo | URL): string {
     expect(screen.getByRole('button', { name: 'Sort descending' })).toBeInTheDocument();
   });
 
+  it('Standings have a heatmap switch: colored cells in two decimals, a tap spotlights, the name still opens the team', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Rankings />);
+    await screen.findByRole('table');
+    expect(screen.queryByRole('switch', { name: /heatmap/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Standings' }));
+    await user.click(screen.getByRole('switch', { name: /heatmap/i }));
+    const cell = () => within(rowOf('Alpha Squad')).getAllByRole('cell')[0];
+    await waitFor(() => expect(cell().textContent).toBe('46.70%(3) ▲2'));
+    expect(cell().style.backgroundColor).not.toBe('');
+    expect(within(rowOf('Alpha Squad')).getAllByRole('cell').at(-1)!.textContent).toBe('50+3');
+
+    const place = () => screen.getByRole('button', { name: /spotlight Alpha Squad/ });
+    await user.click(cell());
+    expect(place()).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('radio', { name: 'Cards' }));
+    expect(place()).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('115.30').closest('[style]')).toHaveStyle({ backgroundColor: 'rgb(215, 48, 39)' });
+    expect(screen.getByRole('link', { name: 'Alpha Squad' })).toHaveAttribute('href', '/team/1');
+  });
+
   it('team names link to the team page', async () => {
     renderWithProviders(<Rankings />);
     await screen.findByRole('table');

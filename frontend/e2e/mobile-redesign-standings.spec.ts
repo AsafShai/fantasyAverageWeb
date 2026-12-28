@@ -51,6 +51,28 @@ test.describe('phone Standings & Rankings', () => {
     await expectNoHorizontalScroll(page)
   })
 
+  test('heatmap: a switch in Standings colors the cells; a tap spotlights, the name opens the team', async ({ page }) => {
+    const heatmap = page.getByRole('switch', { name: /heatmap/i })
+    await expect(heatmap).toHaveCount(0)
+    await page.getByRole('radio', { name: 'Standings' }).click()
+    await expect(heatmap).not.toBeChecked()
+    await heatmap.click()
+    await expect(page).toHaveURL(/heat=1/)
+    const row = page.getByRole('table').getByRole('row').filter({ hasText: 'Fantasy One' })
+    const gp = row.getByRole('cell').last()
+    await expect(gp).toHaveAttribute('style', /background-color/)
+    await expect(gp).toContainText('+3')
+    await expectNoHorizontalScroll(page)
+    await row.getByRole('cell').first().click()
+    await expect(page.locator('tr.mr-rk-spot')).toHaveCount(1)
+    await expect(page).toHaveURL(/\/rankings/)
+    await page.getByRole('radio', { name: 'Cards' }).click()
+    await expect(page.locator('li.mr-rk-spot')).toHaveCount(1)
+    await expectNoHorizontalScroll(page)
+    await page.getByRole('link', { name: 'Fantasy One' }).click()
+    await expect(page).toHaveURL(/\/team\/1$/)
+  })
+
   test('date range opens inline; a quick range then Apply puts it in the URL', async ({ page }) => {
     await page.getByRole('button', { name: /Date range: Season/ }).click()
     await page.getByRole('button', { name: 'Set date range to last 7 days through today' }).click()

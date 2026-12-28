@@ -114,6 +114,16 @@ test.describe('desktop nav', () => {
     await expect(page).toHaveURL(/\/schedule$/)
     await expect(dialog).toBeHidden()
   })
+
+  test('searching "heatmap" turns it on, from the standings page too', async ({ page }) => {
+    await page.goto('/rankings')
+    await expect(page.getByRole('heading', { name: 'Team Rankings (Averages)' })).toBeVisible()
+    await page.keyboard.press('Control+k')
+    await page.getByRole('dialog').getByPlaceholder(/Search players, teams, pages/).fill('heatmap')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name: 'Team Standings (Averages)' })).toBeVisible()
+    await expect(page.getByRole('switch', { name: /heatmap/i })).toBeChecked()
+  })
 })
 
 test.describe('mobile nav', () => {

@@ -40,7 +40,6 @@ async function withLive(page: Page, live: Live) {
   }
   await mockApi(page, {
     '/rankings': withBlock(fixture<object>('rankings')),
-    '/analytics/heatmap': withBlock(fixture<object>('heatmap')),
     '/league/summary': withBlock({ ...fixture<object>('league-summary'), espn_updated_at: OFFICIAL_AT }),
     '/teams/1': withBlock({
       ...fixture<object>('team-detail'),
@@ -53,7 +52,7 @@ async function withLive(page: Page, live: Live) {
 
 const PAGES = [
   { name: 'Rankings', path: '/rankings' },
-  { name: 'Analytics heatmap', path: '/analytics' },
+  { name: 'Analytics', path: '/analytics' },
   { name: 'Today', path: '/' },
   { name: 'Team page', path: '/team/1' },
 ]

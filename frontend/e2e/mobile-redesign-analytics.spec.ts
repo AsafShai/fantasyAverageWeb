@@ -28,7 +28,7 @@ async function open(page: Page, path: string) {
 test('desktop keeps today\'s League Analytics and Estimator with the flag on', async ({ page }) => {
   test.skip(isMobile(page), 'desktop only')
   await open(page, '/analytics')
-  await expect(page.getByRole('heading', { name: 'Performance Heatmap' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Standings Race' })).toBeVisible()
   await expect(page.locator('.mr-an')).toHaveCount(0)
   await page.goto('/estimator')
   await expect(page.getByRole('heading', { name: 'Season Projections' })).toBeVisible()
@@ -38,32 +38,13 @@ test('desktop keeps today\'s League Analytics and Estimator with the flag on', a
 test.describe('phone League Analytics', () => {
   test.skip(({ page }) => !isMobile(page), 'phone only')
 
-  test('heatmap: date range, heat cells with ranks, sort and spotlight', async ({ page }) => {
-    await open(page, '/analytics')
-    await expect(page.getByRole('radio', { name: 'Heatmap' })).toHaveAttribute('aria-checked', 'true')
-    await expect(page.getByLabel('From')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Apply' })).toBeDisabled()
-    const table = page.getByRole('table', { name: 'Performance Heatmap' })
-    await expect(table.getByRole('rowheader')).toHaveCount(12)
-    await expect(table.locator('tbody tr').first().locator('.mr-an-rank').first()).toHaveText(/^\(\d+\)$/)
-    await expectNoHorizontalScroll(page)
-    await shots(page, 'analytics-heatmap')
-
-    await table.getByRole('button', { name: 'PTS' }).click()
-    await expect(table.getByRole('columnheader', { name: /PTS/ })).toHaveAttribute('aria-sort', 'descending')
-    await table.getByRole('button', { name: 'DORELIT' }).click()
-    await expect(table.locator('tr.mr-an-spot')).toHaveCount(1)
-
-    await page.getByRole('button', { name: 'Set date range to last 7 days through today' }).click()
-    await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible()
-    await page.getByRole('button', { name: 'Apply' }).click()
-    await expect(page.getByRole('heading', { name: /Performance Heatmap – \w+ \d+ - \w+ \d+/ })).toBeVisible()
-  })
-
   test('Rankings Over Time: phone controls, chart, team chips; tab in the URL', async ({ page }) => {
     await open(page, '/analytics')
+    await expect(page.getByRole('radio', { name: 'Rankings Over Time' })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('radio', { name: 'Shooting Stats' }).click()
+    await expect(page).toHaveURL(/tab=shots/)
     await page.getByRole('radio', { name: 'Rankings Over Time' }).click()
-    await expect(page).toHaveURL(/tab=race/)
+    await expect(page).not.toHaveURL(/tab=/)
     for (const g of ['Basis', 'Show']) await expect(page.getByRole('radiogroup', { name: g })).toBeVisible()
     await expect(page.locator('.recharts-surface').first()).toBeVisible()
     await page.getByRole('button', { name: /^Category: Total/ }).click()

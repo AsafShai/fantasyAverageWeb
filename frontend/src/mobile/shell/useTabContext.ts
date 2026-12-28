@@ -31,7 +31,8 @@ export function useBarTabs(tabIds: string[]) {
   const current = currentTabIndex(tabs, pathname, search, ctx)
 
   useEffect(() => {
-    if (current !== -1 || pathname === '/settings') return
+    // /heatmap only leads to the standings; kept, it would be a second entry for the same page.
+    if (current !== -1 || pathname === '/settings' || pathname === '/heatmap') return
     setRecent((prev) => (prev[0] === here ? prev : [here, ...prev].slice(0, 2)))
   }, [current, pathname, here, setRecent])
 

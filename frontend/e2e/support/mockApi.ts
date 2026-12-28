@@ -27,7 +27,6 @@ export const DEFAULT_API: Record<string, () => MockResponse> = {
     return { teams, moves: moves.slice(0, 8) }
   },
   '/rankings': () => fixture('rankings'),
-  '/analytics/heatmap': () => fixture('heatmap'),
   '/players/': () => fixture('players'),
   '/teams/': () => fixture('teams'),
   '/teams/1': () => fixture('team-detail'),

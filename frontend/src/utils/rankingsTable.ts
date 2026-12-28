@@ -1,13 +1,12 @@
-import type { RankingStats } from '../types/api'
+import type { RankingStats, TeamRankChange } from '../types/api'
 
 /** Order and cell text of the standings and rankings table (desktop and phone). */
 
 const PERCENTAGE_CATEGORIES = new Set(['FG%', 'FT%'])
 
-// Matches the heatmap's category-cell formatting (Analytics.tsx) so the same
-// stat reads identically in both places: 4 decimal places, percentages scaled to 0-100.
-const formatAverageValue = (categoryKey: string, val: number) =>
-  PERCENTAGE_CATEGORIES.has(categoryKey) ? (val * 100).toFixed(4) + '%' : val.toFixed(4)
+// Percentages scaled to 0-100.
+const formatAverageValue = (categoryKey: string, val: number, decimals = 4) =>
+  PERCENTAGE_CATEGORIES.has(categoryKey) ? (val * 100).toFixed(decimals) + '%' : val.toFixed(decimals)
 
 export const formatDelta = (n: number) => (n % 1 === 0 ? Math.abs(n).toString() : Math.abs(n).toFixed(1))
 
@@ -18,6 +17,8 @@ export type RankingsCellContext = {
   categoryKeys: string[]
   isStandings: boolean
   mode: 'averages' | 'totals'
+  /** Decimals of an average, 4 unless a narrow cell needs fewer. */
+  decimals?: number
 }
 
 export function getRankingCellDisplay(
@@ -25,7 +26,7 @@ export function getRankingCellDisplay(
   columnKey: string,
   ctx: RankingsCellContext,
 ): string | number | undefined {
-  const { categoryKeys, isStandings, mode } = ctx
+  const { categoryKeys, isStandings, mode, decimals } = ctx
   const isCategoryColumn = categoryKeys.includes(columnKey)
   const value = isCategoryColumn
     ? (isStandings ? team.stats?.[columnKey] : team.category_ranks?.[columnKey])
@@ -37,10 +38,25 @@ export function getRankingCellDisplay(
   // A percentage is the same rate in totals mode, so it keeps the averages
   // formatting instead of collapsing to "0.5".
   if (isCategoryColumn && isStandings && (mode === 'averages' || PERCENTAGE_CATEGORIES.has(columnKey))) {
-    return formatAverageValue(columnKey, value)
+    return formatAverageValue(columnKey, value, decimals)
   }
   if (columnKey === 'gp') return value
   return value % 1 === 0 ? value.toString() : value.toFixed(1)
+}
+
+/**
+ * The small line under a heatmap value: "(11) +118 ▲1" is the team's roto points in the
+ * category, the stat added (Totals) and the places moved. Zero moves say nothing.
+ */
+export function heatNote(team: RankingStats, category: string, move: TeamRankChange | undefined, withStatAdded: boolean): string {
+  const points = team.category_ranks?.[category]
+  const added = withStatAdded ? move?.stat_deltas?.[category] : undefined
+  const places = move?.categories[category]
+  return [
+    points == null ? '' : `(${points})`,
+    added ? formatStatAdded(added) : '',
+    places ? `${places > 0 ? '▲' : '▼'}${formatDelta(places)}` : '',
+  ].filter(Boolean).join(' ')
 }
 
 /** Rows ordered by a column: what the view shows of a category (stat or rank), another number, else the team name. */

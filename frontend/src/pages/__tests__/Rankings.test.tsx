@@ -161,7 +161,7 @@ describe('Rankings page', () => {
     expect(screen.getByRole('button', { name: /^totals$/i })).toBeInTheDocument();
   });
 
-  it('switching to Standings x Averages shows actual values rounded to 4 decimals, like the heatmap', async () => {
+  it('switching to Standings x Averages shows actual values rounded to 4 decimals', async () => {
     const user = userEvent.setup();
     renderWithProviders(<Rankings />);
     await waitFor(() => expect(screen.getByText('Alpha Squad')).toBeInTheDocument());
@@ -289,6 +289,74 @@ describe('Rankings page', () => {
       expect(params.get('end_date')).toBe(params.get('start_date'));
     });
     expect(screen.getByRole('button', { name: 'Last night' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  describe('heatmap', () => {
+    const openStandings = async (route = '/?view=standings') => {
+      const view = renderWithProviders(<Rankings />, { route });
+      const table = await screen.findByRole('table');
+      await waitFor(() => expect(within(table).getByText('Alpha Squad').closest('tr')!.textContent).toContain('▲'));
+      return view;
+    };
+    const rowOf = (name: string) => within(screen.getByRole('table')).getByText(name).closest('tr')!;
+    const heatSwitch = () => screen.getByRole('switch', { name: /heatmap/i });
+
+    it('is a switch in Standings only, off until asked for and then remembered', async () => {
+      const user = userEvent.setup();
+      const { unmount } = await openStandings('/');
+      expect(screen.queryByRole('switch', { name: /heatmap/i })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /^standings$/i }));
+      expect(heatSwitch()).not.toBeChecked();
+      expect(cellsOf(rowOf('Alpha Squad'))[9].style.backgroundColor).toBe('');
+      await user.click(heatSwitch());
+      expect(cellsOf(rowOf('Alpha Squad'))[9].style.backgroundColor).not.toBe('');
+      unmount();
+      await openStandings();
+      expect(heatSwitch()).toBeChecked();
+    });
+
+    it('colors categories and GP against the league, with roto points and moves under the value', async () => {
+      await openStandings('/?view=standings&heat=1');
+      const alpha = cellsOf(rowOf('Alpha Squad')), beta = cellsOf(rowOf('Beta Ballers'));
+      expect(alpha[2].textContent).toBe('46.7000%(3) ▲2');
+      expect(alpha[9].textContent).toBe('115.3000(2)');
+      expect(alpha[9].style.backgroundColor).toBe('rgb(215, 48, 39)'); // fewer points than Beta
+      expect(beta[9].style.backgroundColor).toBe('rgb(34, 197, 94)');
+      expect(alpha.at(-1)!.textContent).toBe('50+3');
+      expect(alpha.at(-1)!.style.backgroundColor).toBe('rgb(255, 255, 255)'); // both played 50
+      expect(alpha.at(-2)!.style.backgroundColor).toBe(''); // Total is not a category
+      expect(screen.getByText(/Colors compare each team with the league average; \(2\) = roto points, 2 is best/)).toBeInTheDocument();
+    });
+
+    it('works on Totals, where the stat added joins the line', async () => {
+      const user = userEvent.setup();
+      await openStandings('/?view=standings&heat=1');
+      await user.click(screen.getByRole('button', { name: /^totals$/i }));
+      await waitFor(() => expect(cellsOf(rowOf('Alpha Squad'))[9].textContent).toBe('4000(1) +118 ▼1'));
+    });
+
+    it('spotlights a team by its row or, from the keyboard, its place; the name still opens the team', async () => {
+      const user = userEvent.setup();
+      await openStandings('/?view=standings&heat=1');
+      const place = () => within(rowOf('Alpha Squad')).getByRole('button', { name: '#1, spotlight Alpha Squad' });
+      expect(place()).toHaveAttribute('aria-pressed', 'false');
+      await user.click(cellsOf(rowOf('Alpha Squad'))[5]);
+      expect(place()).toHaveAttribute('aria-pressed', 'true');
+      await user.click(place());
+      expect(place()).toHaveAttribute('aria-pressed', 'false');
+      await user.click(within(rowOf('Alpha Squad')).getByRole('link'));
+      expect(place()).toHaveAttribute('aria-pressed', 'false');
+      expect(within(rowOf('Alpha Squad')).getByRole('link')).toHaveAttribute('href', '/team/1');
+    });
+
+    it('colors the team cards too', async () => {
+      const user = userEvent.setup();
+      await openStandings('/?view=standings&heat=1');
+      await user.click(screen.getByRole('button', { name: /^team cards$/i }));
+      const card = screen.getByText('Alpha Squad').closest('li')!;
+      expect(within(card).getByText('115.3000').closest('[style]')).toHaveStyle({ backgroundColor: 'rgb(215, 48, 39)' });
+      await user.click(screen.getByRole('button', { name: /^full table$/i }));
+    });
   });
 
   it('a date range shows no moves and no movers button', async () => {

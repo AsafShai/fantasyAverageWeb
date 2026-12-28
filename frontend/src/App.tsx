@@ -62,6 +62,8 @@ function App() {
             <Route path="/" element={<Layout />}>
               <Route index element={<Today />} />
               <Route path="rankings" element={<Rankings />} />
+              {/* The heatmap is a view of the standings. Going through here also opens it from the standings page itself. */}
+              <Route path="heatmap" element={<Navigate to="/rankings?view=standings&heat=1" replace />} />
               <Route path="shots" element={<Navigate to="/analytics" replace />} />
               <Route path="teams" element={<Teams />} />
               <Route path="team/:teamId" element={<TeamDetail />} />
