@@ -128,6 +128,33 @@ describe('PlayerGameLog', () => {
     expect(screen.getByRole('columnheader', { name: 'Fantasy' })).toBeInTheDocument()
   })
 
+  it('shows fouls before plus-minus and marks a game he fouled out of', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (requestUrl(input).includes('/nba-players/3975/games')) {
+          return new Response(
+            JSON.stringify(log([
+              game({ stats: { PF: 6 } }),
+              game({ game_id: '402', game_date: '2026-11-01', opponent: 'BOS', stats: { PF: 5 } }),
+            ])),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response('not found', { status: 404 })
+      }),
+    )
+    renderWithProviders(<PlayerGameLog playerId="3975" />)
+    await screen.findByRole('link', { name: /vs LAL/ })
+    const heads = screen.getAllByRole('columnheader').map((head) => head.textContent)
+    expect(heads.indexOf('PF')).toBe(heads.indexOf('+/−') - 1)
+    expect(screen.getByText('5.5')).toBeInTheDocument()
+    const out = screen.getAllByTitle('Fouled out')
+    expect(out).toHaveLength(1)
+    expect(out[0]).toHaveTextContent('6')
+    expect(out[0].closest('tr')).toHaveTextContent('LAL')
+  })
+
   it('opens the same category breakdown as the box score', async () => {
     const user = userEvent.setup()
     const seasonPlayer = (id: number, pts: number): Player => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerGameLogGame } from '../../types/api'
-import { sortGameLog, toggleGameLogSort, type GameLogSort } from '../playerGameLog'
+import { mean, sortGameLog, toggleGameLogSort, type GameLogSort } from '../playerGameLog'
 
 function game(overrides: Partial<PlayerGameLogGame>): PlayerGameLogGame {
   return {
@@ -48,6 +48,15 @@ describe('sortGameLog', () => {
     expect(ids([newer, older], { key: 'pts', dir: 'desc' })).toEqual(['1', '2'])
     const tied = game({ game_id: '4', game_date: '2026-10-01', pts: 12 })
     expect(ids([tied, newer], { key: 'pts', dir: 'desc' })).toEqual(['2', '4'])
+  })
+
+  it('sorts and averages fouls, keeping a game without a count at the bottom and out of the average', () => {
+    const six = game({ game_id: '5', game_date: '2026-11-01', stats: { PF: 6 } })
+    const none = game({ game_id: '6', game_date: '2026-10-30', stats: { PF: 0 } })
+    expect(ids([noFt, none, six], { key: 'pf', dir: 'desc' })).toEqual(['5', '6', '3'])
+    expect(ids([noFt, six, none], { key: 'pf', dir: 'asc' })).toEqual(['6', '5', '3'])
+    expect(mean([six, none, noFt], 'pf')).toBe('3.0')
+    expect(mean([noFt], 'pf')).toBe('—')
   })
 
   it('sorts shooting by percentage and leaves a line with no attempts at the bottom', () => {

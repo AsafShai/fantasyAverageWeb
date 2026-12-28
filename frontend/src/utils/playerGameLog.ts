@@ -4,7 +4,7 @@ import { gameZ } from '../components/boxScores/slateValues'
 
 // Columns and formatting for a player's game log (profile, phone and desktop).
 
-export const COUNT_COLS: { key: 'minutes' | 'pts' | 'reb' | 'ast' | 'stl' | 'blk' | 'tov' | 'plus_minus'; label: string; strong?: boolean; signed?: boolean }[] = [
+export const COUNT_COLS: { key: 'minutes' | 'pts' | 'reb' | 'ast' | 'stl' | 'blk' | 'tov' | 'pf' | 'plus_minus'; label: string; strong?: boolean; signed?: boolean }[] = [
   { key: 'minutes', label: 'MIN' },
   { key: 'pts', label: 'PTS', strong: true },
   { key: 'reb', label: 'REB' },
@@ -12,6 +12,7 @@ export const COUNT_COLS: { key: 'minutes' | 'pts' | 'reb' | 'ast' | 'stl' | 'blk
   { key: 'stl', label: 'STL' },
   { key: 'blk', label: 'BLK' },
   { key: 'tov', label: 'TO' },
+  { key: 'pf', label: 'PF' },
   { key: 'plus_minus', label: '+/−', signed: true },
 ]
 
@@ -21,7 +22,14 @@ export const SHOT_COLS: { made: 'fgm' | 'fg3m' | 'ftm'; att: 'fga' | 'fg3a' | 'f
   { made: 'ftm', att: 'fta', label: 'FT' },
 ]
 
-export function whole(n: number): string {
+/** A counting column's number for one game. Fouls come from the game's category
+ * numbers, so they are null when the server sent none. */
+export function countValue(game: PlayerGameLogGame, key: (typeof COUNT_COLS)[number]['key']): number | null {
+  return key === 'pf' ? game.stats?.PF ?? null : game[key]
+}
+
+export function whole(n: number | null): string {
+  if (n == null) return '—'
   return Number.isInteger(n) ? String(n) : n.toFixed(1)
 }
 
@@ -53,8 +61,9 @@ export function meanUsage(games: PlayerGameLogGame[]): string {
 }
 
 export function mean(games: PlayerGameLogGame[], key: (typeof COUNT_COLS)[number]['key']): string {
-  if (games.length === 0) return '—'
-  const value = games.reduce((sum, game) => sum + game[key], 0) / games.length
+  const known = games.map((game) => countValue(game, key)).filter((value): value is number => value != null)
+  if (known.length === 0) return '—'
+  const value = known.reduce((sum, n) => sum + n, 0) / known.length
   return key === 'plus_minus' ? signed(Number(value.toFixed(1))) : value.toFixed(1)
 }
 
@@ -138,13 +147,13 @@ function sortValue(game: PlayerGameLogGame, key: GameLogSortKey, zs: Map<string,
   if (key === 'z') return zs.get(game.game_id) ?? null
   if (key === 'usg') return game.usg ?? null
   if (key === 'FG' || key === '3P' || key === 'FT') return shotRate(game, key)
-  if (countKey(key)) return game[key]
+  if (countKey(key)) return countValue(game, key)
   return null
 }
 
 /**
- * Sort a season's games. A missing Z, or a shooting line with no attempts,
- * stays at the bottom either way. Equal values keep the newer game first.
+ * Sort a season's games. A missing Z or foul count, or a shooting line with no
+ * attempts, stays at the bottom either way. Equal values keep the newer game first.
  */
 export function sortGameLog(games: PlayerGameLogGame[], zs: Map<string, number>, sort: GameLogSort): PlayerGameLogGame[] {
   const sign = sort.dir === 'asc' ? 1 : -1
