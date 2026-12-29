@@ -9,7 +9,7 @@ type SortCol
 } from '../components/playerRankings/rankingsTableShared'
 import { rankingRows, sameLockedPlayer, type LockedPlayer } from '../components/playerRankings/rankingLocks'
 import { useMyTeam } from '../context/MyTeamContext'
-import { rankingColumnGroups, setColumnsHidden } from '../components/playerRankings/rankingColumns'
+import { rankingColumnGroups, setColumnsHidden, withShotVolume } from '../components/playerRankings/rankingColumns'
 import { matchesNbaTeam, parseNbaTeams } from '../components/playerRankings/nbaTeams'
 import { normalizePlayerName } from '../utils/playerName'
 import { orderCategories } from '../utils/statOrder'
@@ -88,6 +88,7 @@ export function usePlayerRankingsPage() {
     () => orderCategories(apiCategories?.length ? apiCategories : DEFAULT_CATEGORIES),
     [apiCategories]
   )
+  const rawColumns = useMemo(() => withShotVolume(categories), [categories])
   const reverseCategories = useMemo(
     () => new Set(playersData?.reverse_categories ?? []),
     [playersData?.reverse_categories]
@@ -242,11 +243,12 @@ export function usePlayerRankingsPage() {
   const minutesLabel = displayMode === 'totals' ? 'MIN' : 'MPG'
   const columnGroups = useMemo(() => rankingColumnGroups({
     categories,
+    rawColumns,
     label: cat => CATEGORY_LABELS[cat] ?? cat,
     minutesLabel,
     showGain,
     includeLocks: locksEnabled,
-  }), [categories, minutesLabel, showGain, locksEnabled])
+  }), [categories, rawColumns, minutesLabel, showGain, locksEnabled])
 
   const rawDisplay = (ranked: RankedPlayer, cat: RankingCategory) => {
     const val = getRawValue(ranked.player, cat, displayMode)
@@ -255,7 +257,7 @@ export function usePlayerRankingsPage() {
 
   return {
     period, setPeriod, customRange, setCustomRange, playersData, isLoading, error, teams, myTeamId, isMyTeam,
-    abbrevById, players, categories, calcMode, setCalcMode, displayMode, setDisplayMode, minGp, setMinGp, minMin,
+    abbrevById, players, categories, rawColumns, calcMode, setCalcMode, displayMode, setDisplayMode, minGp, setMinGp, minMin,
     setMinMin, positionsPicked, setPositionsPicked, setNbaTeams, nbaTeams, setFantasyTeam, fantasyTeam,
     pageWeights, displayLimit, setDisplayLimit, lockedPlayers, setLockedPlayers, locksEnabled, setLocksEnabled,
     alwaysShowLocks, setAlwaysShowLocks, lockedOnly, setLockedOnly, toggleLock, setHiddenColumns, hiddenColumnSet,

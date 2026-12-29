@@ -1,9 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useLocation } from 'react-router'
 import { renderWithProviders } from '../../test/helpers'
 import { MyTeamProvider } from '../../context/MyTeamContext'
+import { gameZ } from '../../components/boxScores/slateValues'
+import { signedZ } from '../../components/boxScores/linesOfTheNightFormat'
+import type { Player } from '../../types/api'
 import type { InjuryBadgeInfo } from '../../types/injury'
 import type { WithWithoutTeamSeason } from '../../types/withWithout'
 import WithWithout from '../WithWithout'
@@ -182,5 +185,75 @@ describe('With / Without page', () => {
     expect(screen.getByText('Questionable')).toBeVisible()
     const split = screen.getByRole('region', { name: 'Game split' })
     expect(within(split).getByText('Without').parentElement).toHaveTextContent('2 games')
+  })
+
+  const leaguePlayer = (id: number, pts: number) => ({
+    player_id: id, player_name: `League Player ${id}`, pro_team: 'BOS', positions: ['PG'], team_id: 0, status: 'FREEAGENT',
+    stats: { pts, reb: pts / 4, ast: pts / 5, stl: 9, blk: 5, three_pm: 12, fgm: pts / 2.5, fga: 160, ftm: 30, fta: 40, fg_percentage: pts / 400, ft_percentage: 0.75, minutes: 330, gp: 10 },
+  })
+
+  it('compares only the games of the chosen period', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('fw:withWithout.team', '11')
+    renderPage()
+    expect(await screen.findByRole('button', { name: /Braden Smith.*Missed 3/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Custom/ }))
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-10-23' } })
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-10-26' } })
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(screen.getByText('Oct 23 – Oct 26 · 2 team games')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Braden Smith.*Missed 1/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Tyrese Haliburton.*Missed 1/ }))
+    const split = within(screen.getByRole('region', { name: 'Game split' }))
+    expect(split.getByText('With').parentElement).toHaveTextContent('1 game')
+    expect(split.getByText('Without').parentElement).toHaveTextContent('1 game')
+    // One game without is all the period has, so small samples show from the start.
+    const teammate = within(screen.getByRole('article', { name: 'Andrew Nembhard' }))
+    expect(teammate.getByText('Small sample')).toBeInTheDocument()
+    expect(teammate.getByText('+10.0')).toBeInTheDocument() // 22 without, 12 with
+
+    // Back to the season: the pick stays, and the small-sample filter is on again.
+    await user.click(screen.getByRole('button', { name: /Full Season/ }))
+    expect(split.getByText('Without').parentElement).toHaveTextContent('2 games')
+    expect(screen.queryByRole('article', { name: 'Andrew Nembhard' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove Tyrese Haliburton' })).toBeInTheDocument()
+  })
+
+  it('says so when the period has no games to compare with', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('fw:withWithout.team', '11')
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /Tyrese Haliburton.*Missed 2/ }))
+    await user.click(screen.getByRole('button', { name: /Custom/ }))
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-10-27' } })
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-10-28' } })
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(screen.getByText('No “with” games in this split')).toBeInTheDocument()
+    expect(screen.getByText('A longer period may have some.')).toBeInTheDocument()
+  })
+
+  it('gives every game in the log the Z the box score gives it, and its breakdown', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('fw:withWithout.team', '11')
+    const pool = [leaguePlayer(71, 250), leaguePlayer(72, 150), leaguePlayer(73, 100)]
+    stubApi(pool)
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: /Tyrese Haliburton.*Missed 2/ }))
+    await user.click(screen.getByRole('button', { name: 'Show them' }))
+    await user.click(screen.getByRole('button', { name: 'Show details for Andrew Nembhard' }))
+    await user.click(screen.getByRole('button', { name: 'Game-by-game log' }))
+    const log = within(screen.getByRole('region', { name: 'Andrew Nembhard game log' }))
+    expect(log.getAllByRole('columnheader').slice(0, 3).map(head => head.textContent)).toEqual(['Game', 'Z', 'MIN'])
+
+    const best = season.players[1].lines[1] as number[]
+    const z = gameZ({ ...Object.fromEntries(FIELDS.map((f, i) => [f, best[i]])), 'FG%': 0.5, 'FT%': 1 }, pool as unknown as Player[], season.categories, [])!
+    const button = within(log.getByRole('row', { name: /Oct 24 @ BOS/ })).getByRole('button', { name: /z-score/ })
+    expect(button).toHaveTextContent(signedZ(z))
+    await user.click(button)
+    expect(screen.getByRole('dialog', { name: 'Andrew Nembhard' })).toHaveTextContent('50.0% · 5-10')
+    // The average rows carry the split's Z, as on the card.
+    expect(log.getByRole('row', { name: /Avg without/ })).toHaveTextContent(/Avg without[+-]\d\.\d\d/)
   })
 })

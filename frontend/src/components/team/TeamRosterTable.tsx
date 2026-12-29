@@ -12,7 +12,9 @@ import { SlotPill } from '../rosterDay/rosterDayCells'
 import { WeekDayHeading, WeekOpponent } from '../PlayerWeekColumns'
 
 /** Value columns after the rank, in the order of rosterStatColumns. */
-const VALUE_COLUMNS = ['usg_pct', 'minutes', 'fg_percentage', 'ft_percentage', 'three_pm', 'reb', 'ast', 'stl', 'blk', 'pts', 'gp'] as const
+const VALUE_COLUMNS = [
+  'usg_pct', 'minutes', 'fg_percentage', 'fgm', 'fga', 'ft_percentage', 'ftm', 'fta', 'three_pm', 'reb', 'ast', 'stl', 'blk', 'pts', 'gp',
+] as const
 const isPercentage = (key: string) => key === 'fg_percentage' || key === 'ft_percentage'
 
 /** Desktop roster table of the Team page: Stats and Schedule. Daily is RosterDayView. */

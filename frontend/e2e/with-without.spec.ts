@@ -292,3 +292,57 @@ test('a saved team with no games shows the API empty state', async ({ page }) =>
   await expect(page.getByText('No players on this team have missed a game yet.')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Teammate impact' })).toHaveCount(0)
 })
+
+test('a period narrows the whole comparison, and the game log carries a Z-score', async ({ page }) => {
+  const mobile = isMobile(page)
+  await page.clock.setFixedTime(new Date('2026-10-29T12:00:00-04:00')) // the day after the last game: the picker allows no future dates
+  await page.addInitScript(() => localStorage.setItem('fw:withWithout.team', '11'))
+  await page.route('https://a.espncdn.com/**', route => route.abort())
+  await mockApi(page, {
+    '/players/': { players: [
+      { player_id: 101, player_name: 'Tyrese Haliburton', positions: ['PG'], team_id: 0, stats: rankStats(250) },
+      { player_id: 102, player_name: 'Braden Smith', positions: ['PG'], team_id: 0, stats: rankStats(100) },
+      { player_id: 103, player_name: 'Andrew Nembhard', positions: ['PG', 'SG'], team_id: 0, stats: rankStats(150) },
+    ], total_count: 3, has_more: false, limit: 1200, page: 1, actual_end: '2026-10-28' },
+    '/teams/': [{ ...owner, team_name: owner.name }],
+    '/nba/with-without/teams': { teams: [{ team_id: 11, abbr: 'IND', name: season.name, has_out_today: true }] },
+    '/nba/with-without/11': season,
+  })
+  await page.goto(`/with-without${mobile ? '?ff=mobile' : ''}`)
+  await page.getByRole('button', { name: /Tyrese Haliburton.*Missed 3/ }).click()
+
+  const setup = page.getByRole('region', { name: 'Set up comparison' })
+  const split = page.getByRole('region', { name: 'Game split' })
+  const count = (kind: string) => split.locator(`.ww-cohort[data-tone="${kind}"] strong`)
+  await expect(count('with')).toHaveText('4')
+  await expect(count('without')).toHaveText('3')
+
+  await setup.getByRole('button', { name: /Custom/ }).click()
+  await setup.getByLabel('Start date').fill('2026-10-25')
+  await setup.getByLabel('End date').fill('2026-10-28')
+  await setup.getByRole('button', { name: 'Apply' }).click()
+  await expect(setup.getByText('Oct 25 – Oct 28 · 4 team games')).toBeVisible()
+  await expect(count('with')).toHaveText('2')
+  await expect(count('without')).toHaveText('2')
+  await expectNoHorizontalScroll(page)
+
+  const results = page.getByRole('region', { name: 'Teammate impact' })
+  await results.getByRole('button', { name: 'Table', exact: true }).click()
+  await results.getByRole('button', { name: 'Show details for Andrew Nembhard' }).click()
+  await results.getByRole('button', { name: 'Game-by-game log' }).click()
+  const log = results.getByRole('region', { name: 'Andrew Nembhard game log' })
+  await expect(log.getByRole('columnheader').nth(1)).toHaveText('Z')
+  await expect(log.getByRole('rowheader', { name: /Oct 25/ })).toBeVisible()
+  await expect(log.getByRole('rowheader', { name: /Oct 24/ })).toHaveCount(0)
+  const scores = log.getByRole('button', { name: /z-score/i })
+  await expect(scores).toHaveCount(4)
+  await expect(scores.first()).toHaveText(/^[+-]?\d+\.\d{2}$/)
+  await scores.first().click()
+  await expect(page.getByText('This game vs the league average', { exact: false })).toBeVisible()
+  await expectNoHorizontalScroll(page)
+
+  await page.keyboard.press('Escape')
+  await setup.getByRole('button', { name: /Full Season/ }).click()
+  await expect(count('with')).toHaveText('4')
+  await expect(count('without')).toHaveText('3')
+})

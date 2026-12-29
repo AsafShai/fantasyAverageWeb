@@ -1,11 +1,14 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import InjuryBadge from '../../components/InjuryBadge'
+import TimePeriodSelector from '../../components/TimePeriodSelector'
+import { useMobileRedesign } from '../../mobile/flag'
+import { formatShort } from '../../utils/dateRange'
 import { injuryBadgeFor } from '../../utils/injuryBadges'
 import { normalizePlayerName } from '../../utils/playerName'
 import { MAX_PICKS } from '../../utils/withWithout'
 import { Icon, Portrait, Segmented, TeamMark } from './primitives'
 import type { PickOption, WithWithoutState } from './useWithWithout'
-import { useClickAway } from '../../ui'
+import { PeriodChips, useClickAway } from '../../ui'
 
 function PickerSearch({ label, placeholder, clearLabel, value, onChange, inputRef, controls }: {
   label: string
@@ -157,8 +160,10 @@ function AbsencePicker({ s, onPick }: { s: WithWithoutState; onPick: (id: number
       )}
       {!options.length && <p className="ww-muted ww-option-empty" role="status">{
         s.pickOptions.length ? 'No players match.'
-          : s.season?.games.length === 0 ? 'No game data is available for this team.'
-            : 'No players on this team have missed a game yet.'
+          : !s.teamHasGames ? 'No game data is available for this team.'
+            : s.season?.games.length === 0 ? 'This team has no games in this period.'
+              : s.dates ? 'No players on this team missed a game in this period.'
+                : 'No players on this team have missed a game yet.'
       }</p>}
       {groups.filter(group => group.options.length > 0).map(group => (
         <div className="ww-option-group" key={group.title}>
@@ -172,6 +177,25 @@ function AbsencePicker({ s, onPick }: { s: WithWithoutState; onPick: (id: number
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+function PeriodField({ s }: { s: WithWithoutState }) {
+  const phone = useMobileRedesign()
+  const Picker = phone ? PeriodChips : TimePeriodSelector
+  const games = s.season?.games.length ?? 0
+  return (
+    <div className="ww-field">
+      <span className="ww-label">Period</span>
+      <div className={phone ? 'min-w-0' : 'flex'}>
+        <Picker value={s.period} onChange={s.setPeriod} customRange={s.customRange} onCustomRangeChange={s.setCustomRange} />
+      </div>
+      {s.dates && (
+        <p className="ww-muted ww-auto-note" role="status">
+          {formatShort(s.dates.start)} – {formatShort(s.dates.end)} · {games} team {games === 1 ? 'game' : 'games'}
+        </p>
+      )}
     </div>
   )
 }
@@ -223,6 +247,7 @@ export default function WithWithoutSetup({ s }: { s: WithWithoutState }) {
           </div>
         )}
       </div>
+      {s.season && s.teamHasGames && <PeriodField s={s} />}
       {s.autoNote && <p className="ww-muted ww-auto-note">{s.autoNote}</p>}
       {open && (
         <div id={pickerId}>

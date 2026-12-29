@@ -10,6 +10,8 @@ export interface RankingsColumnInput {
   showGain?: boolean
   displayMode: 'totals' | 'per_game'
   categories: RankingCategory[]
+  /** The stat columns, when there are more than the categories (see withShotVolume). */
+  rawColumns?: RankingCategory[]
   isPunted: (cat: RankingCategory) => boolean
   fantasyAbbrev: (teamId: number) => string
   minutesText: (r: RankedPlayer) => string
@@ -98,7 +100,7 @@ export function buildRankingsMobileColumns(p: RankingsColumnInput): Column<Ranke
     { key: 'team', header: 'TEAM', align: 'left', cell: ({ ranked }) => <span className="mr-meta">{ranked.player.pro_team}</span> },
     { key: 'pos', header: 'POS', align: 'left', cell: ({ ranked }) => <span className="mr-meta">{ranked.player.positions.join(', ')}</span> },
     { key: 'min', header: p.displayMode === 'totals' ? 'MIN' : 'MPG', sortable: true, cell: ({ ranked, noStats }) => noStats ? '—' : p.minutesText(ranked) },
-    ...p.categories.map<Column<RankedRow>>((cat) => ({
+    ...(p.rawColumns ?? p.categories).map<Column<RankedRow>>((cat) => ({
       key: `${cat}_raw`,
       header: <span className={p.isPunted(cat) ? 'mr-pr-punted' : undefined}>{label(cat)}</span>,
       headerLabel: label(cat),

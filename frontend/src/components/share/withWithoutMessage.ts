@@ -17,12 +17,13 @@ export function buildWithWithoutMessage(
   withGames: number,
   withoutGames: number,
   url: string,
+  period?: string,
 ): string {
   const sitting = modeLabel ? `without ${names} (${modeLabel})` : `without ${names}`
   const z = zDelta === null ? 'Z change —' : `Z change ${formatZ(zDelta)}`
   return [
     `*${player}* ${sitting}`,
-    `${z} · ${withGames} with / ${withoutGames} without`,
+    `${z} · ${withGames} with / ${withoutGames} without${period ? ` · ${period}` : ''}`,
     `🔗 ${url}`,
   ].join('\n')
 }

@@ -96,6 +96,14 @@ describe('WithWithoutShareCard', () => {
     expect(screen.getByText('KG')).toBeVisible()
   })
 
+  it('names the period when the split is not the whole season', () => {
+    render(<WithWithoutShareCard row={row} columns={['PTS']} compared={[compared[0]]}
+      modeLabel={null} teamAbbr="UTA" season="2026-27" period="Last 30 days" />)
+    expect(screen.getByText('2026-27 · Last 30 days')).toBeVisible()
+    expect(buildWithWithoutMessage('Keyonte George', 'Markkanen', null, 0.72, 8, 6, 'https://league.example', 'Last 30 days'))
+      .toContain('8 with / 6 without · Last 30 days')
+  })
+
   it('is one look in both themes: no element the dark site repaints', () => {
     const { container } = render(<WithWithoutShareCard row={row} columns={['PTS']} compared={[compared[0]]}
       modeLabel={null} teamAbbr="UTA" season="2026-27" />)

@@ -1,4 +1,6 @@
 import { useId } from 'react'
+import { ZValue } from '../../components/boxScores/panel/playerMarks'
+import { GameLogZ } from '../../components/boxScores/ZScoreBreakdown'
 import type { WithWithoutEntry, WithWithoutGame, WithWithoutTeamSeason } from '../../types/withWithout'
 import { formatStat, gameLogLabel, type TeammateRow } from '../../utils/withWithout'
 import { matchupText, shortDate } from './format'
@@ -116,6 +118,7 @@ export function PlayerGameLog({ s, row }: { s: WithWithoutState; row: TeammateRo
         <thead>
           <tr>
             <th scope="col">Game</th>
+            <th scope="col" title="This game versus the league average, by the category weights in Settings. Open it for each category.">Z</th>
             {s.columns.map(cat => <th scope="col" key={cat}>{gameLogLabel(cat)}</th>)}
           </tr>
         </thead>
@@ -129,14 +132,16 @@ export function PlayerGameLog({ s, row }: { s: WithWithoutState; row: TeammateRo
                   <BoxScoreLink game={g.game} />
                 </div>
               </th>
+              <td className="ww-num"><GameLogZ z={g.z} name={row.player.name} playerId={String(id)} stats={g.stats ?? undefined} source={s.zSource} /></td>
               {g.cells.map((value, i) => <td key={s.columns[i]} className="ww-num">{value}</td>)}
             </tr>
           ))}
         </tbody>
         <tfoot>
-          {([['with', row.withVals], ['without', row.withoutVals]] as const).map(([key, values]) => (
+          {([['with', row.withVals, row.zWith], ['without', row.withoutVals, row.zWithout]] as const).map(([key, values, z]) => (
             <tr key={key}>
               <th scope="row"><Kind kind={key}>Avg {key}</Kind></th>
+              <td className="ww-num">{z === null ? '—' : <ZValue z={z} />}</td>
               {s.columns.map(cat => <td className="ww-num" key={cat}>{formatStat(cat, values[cat])}</td>)}
             </tr>
           ))}
