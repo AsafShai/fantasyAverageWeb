@@ -90,7 +90,7 @@ function RowActions({ s, row, panelId, table = false }: { s: WithWithoutState; r
         <WithWithoutShareButton sheet={table} row={row} evenRow={s.evenRow(row)} weights={s.weights} columns={s.columns}
           compared={s.picked.map(({ player_id, name }) => ({ player_id, name }))}
           modeLabel={withoutModeLabel(s.picked.length, s.mode)} teamAbbr={s.season.abbr}
-          season={s.season.season} position={s.positionLabel(id)} />
+          season={s.season.season} period={s.periodLabel} position={s.positionLabel(id)} />
       )}
     </div>
   )
@@ -225,7 +225,9 @@ function ComparisonTable({ s }: { s: WithWithoutState }) {
 
 export default function WithWithoutResults({ s }: { s: WithWithoutState }) {
   const title = useId()
-  const noWithout = s.split?.counts.without === 0
+  const counts = s.split?.counts
+  const missing = counts?.without === 0 ? 'without' : counts?.with === 0 ? 'with' : null
+  const tryAnySat = missing === 'without' && s.mode === 'all' && s.picked.length > 1
   return (
     <section className="ww-panel ww-results" aria-labelledby={title}>
       <Toolbar s={s} title={title} />
@@ -237,15 +239,16 @@ export default function WithWithoutResults({ s }: { s: WithWithoutState }) {
       )}
       {!s.rows.length ? (
         <div className="ww-empty" role="status">
-          <strong>{noWithout ? 'No “without” games in this split' : 'No teammates match these filters'}</strong>
-          {noWithout && s.picked.length > 1 && <p>Try “{s.picked.length > 2 ? 'Any sat' : 'Either sat'}” or remove a player.</p>}
+          <strong>{missing ? `No “${missing}” games in this split` : 'No teammates match these filters'}</strong>
+          {tryAnySat && <p>Try “{s.picked.length > 2 ? 'Any sat' : 'Either sat'}” or remove a player.</p>}
+          {missing && s.dates && <p>A longer period may have some.</p>}
         </div>
       ) : s.layout === 'table' ? <ComparisonTable s={s} /> : (
         <div className="ww-card-grid">{s.rows.map(row => <PlayerCard s={s} row={row} key={row.player.player_id} />)}</div>
       )}
       <details className="ww-method">
         <summary>How to read these numbers <Icon name="chevron" /></summary>
-        <p>Each row only counts games that teammate played. Z is the Player Rankings score for each split, using per-game stats and your category weights from Settings. FG% and FT% use combined makes over attempts. These splits show a difference, not what caused it.</p>
+        <p>Each row only counts games that teammate played. Z is the Player Rankings score for each split, using per-game stats and your category weights from Settings. It is measured against the full season’s players, whatever the period. FG% and FT% use combined makes over attempts. These splits show a difference, not what caused it.</p>
       </details>
     </section>
   )

@@ -14,6 +14,10 @@ export type RosterStatColumnKey =
   | 'minutes'
   | 'fg_percentage'
   | 'ft_percentage'
+  | 'fgm'
+  | 'fga'
+  | 'ftm'
+  | 'fta'
   | 'three_pm'
   | 'reb'
   | 'ast'
@@ -28,6 +32,10 @@ export const ROSTER_HEATMAP_EXCLUDED: ReadonlySet<RosterStatColumnKey> = new Set
   'minutes',
   'gp',
   'usg_pct',
+  'fgm',
+  'fga',
+  'ftm',
+  'fta',
 ])
 
 export function rosterStatHeatEligible(statKey: RosterStatColumnKey): boolean {

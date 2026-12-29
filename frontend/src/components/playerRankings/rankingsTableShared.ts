@@ -53,6 +53,7 @@ export function rankingTexts(
   categories: RankingCategory[],
   displayMode: 'totals' | 'per_game',
   fantasyAbbrev: (teamId: number) => string,
+  rawColumns: readonly RankingCategory[] = categories,
 ): ((row: RankedRow) => string)[] {
   return [
     r => r.ranked.player.player_name,
@@ -65,10 +66,8 @@ export function rankingTexts(
     r => (r.unscored ? '' : r.ranked.totalZ.toFixed(2)),
     r => formatGain(r.gain ?? null),
     r => formatGain(r.gainZ ?? null, 2),
-    ...categories.flatMap(cat => [
-      (r: RankedRow) => (r.noStats ? '' : rawStatText(r.ranked.player, cat, displayMode)),
-      (r: RankedRow) => (r.unscored ? '' : r.ranked.zScores[cat].toFixed(2)),
-    ]),
+    ...rawColumns.map(cat => (r: RankedRow) => (r.noStats ? '' : rawStatText(r.ranked.player, cat, displayMode))),
+    ...categories.map(cat => (r: RankedRow) => (r.unscored ? '' : r.ranked.zScores[cat].toFixed(2))),
   ]
 }
 

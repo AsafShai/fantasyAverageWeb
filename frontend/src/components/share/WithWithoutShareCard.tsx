@@ -24,6 +24,8 @@ interface WithWithoutShareCardProps {
   modeLabel: string | null
   teamAbbr: string
   season: string
+  /** "Last 30 days", when the split is not the whole season. */
+  period?: string
   position?: string
   /** The category weights behind the row's Z. Undefined: even. */
   weights?: CategoryWeights
@@ -171,7 +173,7 @@ function ChangeCell({ text, z }: { text: string; z?: number }) {
 /** A portrait poster in the Daily Recap's look, large enough to read in a
  * chat on a phone. One look whatever the theme, like the recap. */
 export function WithWithoutShareCard({
-  row, columns, compared, modeLabel, teamAbbr, season, position, weights, fontCss,
+  row, columns, compared, modeLabel, teamAbbr, season, period, position, weights, fontCss,
 }: WithWithoutShareCardProps & { fontCss?: string }) {
   const { player, withGroup, withoutGroup } = row
   const family = familyName(player.name)
@@ -192,7 +194,7 @@ export function WithWithoutShareCard({
       <header className="wwsp-mast">
         <div className="wwsp-brand">
           <strong>With <i>/</i> Without</strong>
-          <span>Fantasy League · {season}</span>
+          <span>{period ? `${season} · ${period}` : `Fantasy League · ${season}`}</span>
         </div>
         <div className="wwsp-identity">
           <h2>
@@ -309,14 +311,14 @@ export function WithWithoutShareButton({ sheet = false, evenRow, weights, ...sho
   const [fontCss, setFontCss] = useState<string | null>()
   const shareWeights = useShareWeights(weights)
   const props = { ...shown, row: shareWeights.on ? shown.row : evenRow, weights: shareWeights.weights }
-  const { row, compared, modeLabel, columns, season, teamAbbr, position } = props
+  const { row, compared, modeLabel, columns, season, period, teamAbbr, position } = props
   const names = compared.map(player => player.name).join(' & ')
   const shareText = buildWithWithoutMessage(
-    row.player.name, names, modeLabel, row.zDelta, row.withGroup.games, row.withoutGroup.games, withWithoutShareUrl(),
+    row.player.name, names, modeLabel, row.zDelta, row.withGroup.games, row.withoutGroup.games, withWithoutShareUrl(), period,
   )
   const contentKey = JSON.stringify([
     row.player.player_id, row.player.name, row.player.owner?.name, compared, modeLabel, columns,
-    season, teamAbbr, position, row.withGroup, row.withoutGroup, row.withVals, row.withoutVals, row.deltas,
+    season, period, teamAbbr, position, row.withGroup, row.withoutGroup, row.withVals, row.withoutVals, row.deltas,
     row.withCategoryZ, row.withoutCategoryZ, row.zWith, row.zWithout, row.zDelta,
   ])
   return (

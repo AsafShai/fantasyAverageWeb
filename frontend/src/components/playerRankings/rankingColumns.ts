@@ -10,15 +10,25 @@ export interface RankingColumnGroup {
 
 export const PLAYER_LOCKS_COLUMN = 'locks'
 
+const SHOT_VOLUME: Record<string, readonly string[]> = { 'FG%': ['FGM', 'FGA'], 'FT%': ['FTM', 'FTA'] }
+
+/** The league's categories with makes and attempts beside each percentage. Those are
+ * shown only: they have no z-score and no weight, so they never move the rank. */
+export function withShotVolume(categories: readonly string[]): string[] {
+  return categories.flatMap(cat => [cat, ...(SHOT_VOLUME[cat] ?? []).filter(stat => !categories.includes(stat))])
+}
+
 /** Every rankings column except the rank and the player name, which always stay. */
 export function rankingColumnGroups(args: {
   categories: readonly string[]
+  /** The stat columns, when there are more than the categories. */
+  rawColumns?: readonly string[]
   label: (category: string) => string
   minutesLabel: string
   showGain: boolean
   includeLocks?: boolean
 }): RankingColumnGroup[] {
-  const { categories, label, minutesLabel, showGain, includeLocks } = args
+  const { categories, rawColumns = categories, label, minutesLabel, showGain, includeLocks } = args
   const rankings: RankingColumnChoice[] = []
   if (showGain) rankings.push({ id: 'gain', label: 'Gain #' })
   rankings.push({ id: 'totalZ', label: 'Z' })
@@ -36,7 +46,7 @@ export function rankingColumnGroups(args: {
         { id: 'gp', label: 'GP' },
       ],
     },
-    { title: 'Stats', columns: categories.map(cat => ({ id: `${cat}_raw`, label: label(cat) })) },
+    { title: 'Stats', columns: rawColumns.map(cat => ({ id: `${cat}_raw`, label: label(cat) })) },
     { title: 'Z-scores', columns: categories.map(cat => ({ id: cat, label: `${label(cat)} z` })) },
   ]
 }

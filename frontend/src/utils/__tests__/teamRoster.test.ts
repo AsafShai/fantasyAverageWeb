@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Player } from '../../types/api'
 import { rosterColumns, rosterStatColumns, rosterTotals, rosterUsage, sortRoster } from '../teamRoster'
+import { rosterStatHeatEligible } from '../teamRosterStatMeta'
 
 const player = (player_id: number, player_name: string, over: Partial<Player> = {}, stats: Partial<Player['stats']> = {}) => ({
   player_id, player_name, pro_team: 'LAL', positions: ['C'], lineup_slot: 'BE', team_id: 1, status: 'ONTEAM', ...over,
@@ -52,6 +53,15 @@ describe('columns', () => {
   it('labels averages and totals apart', () => {
     expect(rosterStatColumns(true).map(c => c.label)).toContain('PPG')
     expect(rosterStatColumns(false).map(c => c.label)).toContain('PTS')
+  })
+  it('puts makes and attempts after their percentage, averaged and sorted like the other stats', () => {
+    expect(rosterStatColumns(true).map(c => c.label).slice(3, 9)).toEqual(['FG%', 'FGM', 'FGA', 'FT%', 'FTM', 'FTA'])
+    expect(rosterTotals(roster, true)).toMatchObject({ fgm: 2.25, fga: 5 }) // (4 + 0.5) / 2 and (8 + 2) / 2
+    expect(ids('fga', 'desc')).toEqual([1, 2])
+  })
+  it('never colors makes and attempts', () => {
+    for (const key of ['fgm', 'fga', 'ftm', 'fta'] as const) expect(rosterStatHeatEligible(key)).toBe(false)
+    expect(rosterStatHeatEligible('fg_percentage')).toBe(true)
   })
   it('swaps the stats for the days in the schedule view', () => {
     const days = [{ date: '2026-10-19', weekday: 'Mon', label: '10/19' }]
