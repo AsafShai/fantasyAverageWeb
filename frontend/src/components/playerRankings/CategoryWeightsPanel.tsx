@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { useSettingsOverlay } from '../useSettingsOverlay'
 import { SlidersIcon } from '../SlidersIcon'
 import { WeightSliders } from './WeightSliders'
 import { WeightRows } from '../../mobile/WeightRows'
@@ -145,6 +146,7 @@ function QuietAction({ phone, onClick, children }: { phone: boolean; onClick: ()
 /** Where a page's weights stand against the site's, with the way back and the small "Save to global". */
 export function PageWeightsStatus({ page, categories }: { page: PageWeights; categories: RankingCategory[] }) {
   const phone = useMobileRedesign()
+  const overlay = useSettingsOverlay()
   const row = useRef<HTMLDivElement>(null)
   // The pressed button goes away with the change it made; keep the keyboard next to it.
   const act = (change: () => void) => {
@@ -178,7 +180,15 @@ export function PageWeightsStatus({ page, categories }: { page: PageWeights; cat
       ) : (
         <>
           <p className={`${text} basis-52`}>Same as your global weights. Move a slider to try something on this page only.</p>
-          <Link to="/settings" className={phone ? 'mr-link min-h-11! shrink-0' : 'inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-link hover:underline sm:min-h-8'}>
+          <Link
+            to="/settings"
+            className={phone ? 'mr-link min-h-11! shrink-0' : 'inline-flex min-h-11 shrink-0 items-center text-xs font-semibold text-link hover:underline sm:min-h-8'}
+            onClick={e => {
+              if (!overlay || phone || e.metaKey || e.ctrlKey || e.shiftKey) return
+              e.preventDefault()
+              overlay.show()
+            }}
+          >
             Open Settings
           </Link>
         </>

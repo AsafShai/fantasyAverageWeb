@@ -77,7 +77,7 @@ The components do most of this. When you write something of your own:
 | Tick box | `Checkbox` | `Checkbox` |
 | Panel | `Card` | `PhoneCard` |
 | Title | `Heading` (`as`, `size`, `brand`) | `.mr-h1` |
-| Window over the page | `Dialog` (`look`, `size`) | `BottomSheet` + `useSheetHistory` |
+| Window over the page | `Dialog` (`look`, `size`; `sidebar` is the right-hand panel) | `BottomSheet` + `useSheetHistory` |
 | Small window next to its button | `Popover` | `BottomSheet` |
 | On/off switch | `SwitchTrack` inside a `role="switch"` button | same |
 | Button that opens your own list | `SelectButton`, with a ✕ `ClearableSelectButton` | `ChipSelect` |

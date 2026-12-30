@@ -36,6 +36,12 @@ describe('desktop kit', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
+  it('a sidebar Dialog leaves the page free to scroll, so the header can stick', () => {
+    const { unmount } = render(<Dialog look="sidebar" label="Settings" onClose={() => {}}>Inside</Dialog>)
+    expect(document.body.style.overflow).toBe('')
+    unmount()
+  })
+
   it('Popover is a named dialog and SwitchTrack is decoration only', () => {
     render(<><Popover aria-label="Pick a day" className="w-72">Days</Popover><button role="switch" aria-checked aria-label="Live"><SwitchTrack on /></button></>)
     expect(screen.getByRole('dialog', { name: 'Pick a day' })).toHaveClass('ui-popover', 'w-72')

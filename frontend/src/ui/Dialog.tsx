@@ -8,8 +8,10 @@ interface DialogProps {
   labelledBy?: string
   label?: string
   /** modal: centred, a sheet on phones. sheet: always slides from the bottom.
-   * page: fills a phone screen, sits near the top on a computer. */
-  look?: 'modal' | 'sheet' | 'page'
+   * page: fills a phone screen, sits near the top on a computer.
+   * sidebar: a panel on the right, under the desktop header; the page behind
+   * still scrolls, so the header stays stuck at the top. */
+  look?: 'modal' | 'sheet' | 'page' | 'sidebar'
   size?: 'sm' | 'md' | 'lg' | 'xl'
   /** Raise it when it opens over another dialog, e.g. `z-[60]`. */
   layerClassName?: string
@@ -26,12 +28,21 @@ export function Dialog({
   onClose, labelledBy, label, look = 'modal', size = 'md', layerClassName = 'z-50', className, initialFocus, children,
 }: DialogProps) {
   const panel = useRef<HTMLDivElement>(null)
-  useDismiss(onClose, panel, { initialFocus })
+  // The sidebar sits under the sticky header: locking body scroll would make
+  // body a scroll container, and the header would scroll away with the page.
+  useDismiss(onClose, panel, { initialFocus, lockScroll: look !== 'sidebar' })
   const sheet = look === 'sheet'
   const modal = look === 'modal'
+  const sidebar = look === 'sidebar'
   return (
     <div
-      className={cx('fixed inset-0 flex bg-scrim', look === 'page' ? 'items-start justify-center md:pt-16' : 'items-end', modal && 'justify-center sm:items-center sm:px-4', layerClassName)}
+      className={cx(
+        'fixed flex bg-scrim',
+        sidebar ? 'inset-x-0 bottom-0 top-14 justify-end' : 'inset-0',
+        !sidebar && (look === 'page' ? 'items-start justify-center md:pt-16' : 'items-end'),
+        modal && 'justify-center sm:items-center sm:px-4',
+        layerClassName,
+      )}
       onClick={onClose}
     >
       <div
