@@ -271,3 +271,24 @@ test('the Daily roster polls every 60 s while games are live', async ({ page }) 
   await page.clock.fastForward(61_000)
   await expect.poll(() => hits).toBeGreaterThan(first)
 })
+
+for (const day of ['today', 'a past night'] as const) {
+  test(`coming back to the tab refreshes the page, with the Daily roster on ${day}`, async ({ page }) => {
+    const moment = day === 'today' ? 'before tip-off' : 'ESPN official'
+    const hits = { team: 0, rosterDay: 0 }
+    await atMoment(page, moment)
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url())
+      if (pathname.endsWith('/api/teams/1')) hits.team += 1
+      if (pathname.endsWith('/api/teams/1/roster-day')) hits.rosterDay += 1
+    })
+    const query = day === 'today' ? '' : '&day=2026-10-01'
+    await page.goto(`/team/1?mode=daily${query}${isMobile(page) ? '&ff=mobile&tab=roster' : ''}`)
+    await expect(row(page, 'Ausar Thompson')).toBeVisible()
+    const first = { ...hits }
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect.poll(() => hits.team).toBeGreaterThan(first.team)
+    if (day === 'today') await expect.poll(() => hits.rosterDay).toBeGreaterThan(first.rosterDay)
+    else expect(hits.rosterDay).toBe(first.rosterDay)
+  })
+}

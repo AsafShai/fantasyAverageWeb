@@ -73,7 +73,7 @@ export function useTeamDetailPage(mobileRedesign: boolean) {
     teamId: teamIdNumber,
     time_period: timePeriod,
     ...(timePeriod === 'custom' && customRange ? { start: customRange.start, end: customRange.end } : {}),
-  })
+  }, { refetchOnFocus: true, refetchOnReconnect: true })
   const { data: leagueSummary } = useGetLeagueSummaryQuery()
   const slotPace = useMemo((): PaceContext | undefined => {
     if (leagueSummary == null) return undefined
@@ -161,6 +161,8 @@ export function useTeamDetailPage(mobileRedesign: boolean) {
   const showDaily = tableMode === 'daily'
   const showStats = tableMode === 'stats'
   const today = easternToday()
+  // A past night never changes, so coming back to the tab does not ask for it again.
+  const rosterDayCanChange = !rosterDate || rosterDate >= today
   const {
     currentData: rosterDay,
     isFetching: rosterDayFetching,
@@ -168,7 +170,7 @@ export function useTeamDetailPage(mobileRedesign: boolean) {
   } = useLiveQuery(
     useGetTeamRosterDayQuery,
     { teamId: teamIdNumber, ...(rosterDate ? { date: rosterDate } : {}) },
-    { skip: !showDaily || !teamIdNumber },
+    { skip: !showDaily || !teamIdNumber, refetchOnFocus: rosterDayCanChange, refetchOnReconnect: rosterDayCanChange },
   )
   // Shared with Box Scores: hides results, scores and live lines in Daily.
   const [spoilerSetting, setNoSpoilers] = usePersistedState('boxScores.noSpoilers', false)

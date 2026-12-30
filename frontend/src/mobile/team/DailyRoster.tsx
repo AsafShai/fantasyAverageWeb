@@ -135,7 +135,7 @@ export function DailyRoster(p: MobileTeamDetailProps) {
   const litId = day && lit?.date === day.date ? lit.id : null
   const injuryBadges = useInjuryBadges(day?.date ?? date)
   const pick = (id: number) => day && setLit((prev) => (prev?.id === id && prev.date === day.date ? null : { date: day.date, id }))
-  const note = day && !fetching ? rosterDayNote(day, undefined, noSpoilers) : fetching ? 'Loading this day…' : ''
+  const note = day ? rosterDayNote(day, undefined, noSpoilers) : fetching ? 'Loading this day…' : ''
 
   const stepper = (
     <div className="mr-row">

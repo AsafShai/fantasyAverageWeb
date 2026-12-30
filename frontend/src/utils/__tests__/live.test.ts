@@ -25,11 +25,22 @@ describe('liveMoment', () => {
 })
 
 describe('livePollMs', () => {
-  it('polls every 60 s only while games are in progress', () => {
+  it('polls every 60 s while games are in progress', () => {
     expect(livePollMs(block())).toBe(60_000)
+  })
+  it('keeps polling every 60 s between games', () => {
+    expect(livePollMs(block({ games_live: 0, games_final: 2 }))).toBe(60_000)
+  })
+  it('polls every 5 min before the first tip-off', () => {
+    expect(livePollMs(block({ active: false, as_of: null, games_live: 0, games_final: 0 }))).toBe(300_000)
+  })
+  it('does not poll once every game is final', () => {
     expect(livePollMs(block({ games_live: 0, games_final: 4 }))).toBe(0)
-    expect(livePollMs(block({ active: false, games_live: 0 }))).toBe(0)
+  })
+  it('does not poll on a day without games, or without a live block', () => {
+    expect(livePollMs(block({ active: false, games_total: 0, games_live: 0, games_final: 0 }))).toBe(0)
     expect(livePollMs(undefined)).toBe(0)
+    expect(livePollMs(null)).toBe(0)
   })
 })
 
