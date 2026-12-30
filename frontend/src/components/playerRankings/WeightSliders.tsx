@@ -16,7 +16,7 @@ export function WeightSliders({ categories, initialWeights, onCommit }: {
 
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:@min-[48rem]:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 @min-[32rem]:grid-cols-2 @min-[32rem]:gap-3 @min-[48rem]:grid-cols-4">
         {categories.map(cat => {
           const label = CATEGORY_LABELS[cat] ?? cat
           const punted = isPunted(cat)

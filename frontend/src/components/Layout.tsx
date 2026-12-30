@@ -2,6 +2,9 @@ import { Link, useLocation } from 'react-router'
 import { Suspense, useState, useEffect, useRef } from 'react'
 import Footer from './Footer'
 import { SettingsLink } from './SettingsLink'
+import { SettingsSidebar } from './SettingsSidebar'
+import { SettingsOverlayProvider } from './settingsOverlay'
+import { useSettingsOverlay } from './useSettingsOverlay'
 import { WeightsStripe } from './WeightsStripe'
 import { MyTeamSelect } from './MyTeamSelect'
 import PageFrame from './PageFrame'
@@ -47,7 +50,7 @@ const SearchButton = ({ onClick }: { onClick: () => void }) => {
       title="Search (Ctrl K)"
       aria-label="Search"
       aria-keyshortcuts="Control+K"
-      className="hidden md:flex items-center gap-2 flex-1 min-w-0 max-w-[10rem] lg:max-w-[14rem] rounded-full border border-line bg-sunken-2 px-3.5 py-1.5 text-faint hover:border-focus hover:bg-surface hover:text-muted"
+      className="hidden md:flex shrink-0 items-center gap-2 min-w-0 max-w-[10rem] lg:max-w-[14rem] rounded-full border border-line bg-sunken-2 px-3.5 py-1.5 text-faint hover:border-focus hover:bg-surface hover:text-muted"
     >
       <SearchIcon />
       <span className="hidden lg:inline flex-1 min-w-0 text-left text-sm truncate">Search…</span>
@@ -103,12 +106,14 @@ const Layout = () => {
 
   return (
     <KeptStateProvider value={kept}>
-      {searchUsed && (
-        <Suspense fallback={null}>
-          <CommandPalette isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
-        </Suspense>
-      )}
-      <NavShell darkMode={darkMode} setDarkMode={setDarkMode} setSearchOpen={setSearchOpen} />
+      <SettingsOverlayProvider>
+        {searchUsed && (
+          <Suspense fallback={null}>
+            <CommandPalette isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+          </Suspense>
+        )}
+        <NavShell darkMode={darkMode} setDarkMode={setDarkMode} setSearchOpen={setSearchOpen} />
+      </SettingsOverlayProvider>
     </KeptStateProvider>
   )
 }
@@ -339,6 +344,7 @@ const MobileNavGroup = ({ group, openKey, setOpenKey, isActive, onNavigate }: Mo
 
 const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
   const location = useLocation()
+  const settings = useSettingsOverlay()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<string | null>(null)
   const [mobileOpenGroup, setMobileOpenGroup] = useState<string | null>(null)
@@ -373,33 +379,38 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
             </Link>
 
             {/* Desktop Navigation */}
-            <div className="hidden md:flex ml-auto items-center gap-0.5 min-w-0 overflow-x-auto">
-              {navGroups.map((group) => (
-                <DesktopNavGroup
-                  key={group.key}
-                  group={group}
-                  openKey={openGroup}
-                  setOpenKey={setOpenGroup}
-                  isActive={isGroupActive(group)}
-                />
-              ))}
+            <div className="hidden md:flex ml-auto min-w-0 items-center overflow-x-auto">
+              <div className="flex items-center gap-0.5 2xl:gap-1">
+                {navGroups.map((group) => (
+                  <DesktopNavGroup
+                    key={group.key}
+                    group={group}
+                    openKey={openGroup}
+                    setOpenKey={setOpenGroup}
+                    isActive={isGroupActive(group)}
+                  />
+                ))}
+              </div>
 
-              <div aria-hidden="true" className="mx-1.5 xl:mx-3 h-6 w-0.5 bg-track-3 dark:bg-mark shrink-0 rounded-full" />
-              <MyTeamSelect />
-              <SearchButton onClick={() => setSearchOpen(true)} />
-              <Button
-                variant="ghost"
-                onClick={() => setDarkMode(d => !d)}
-                className="px-1.5 text-base shrink-0"
-                aria-label="Toggle dark mode"
-                aria-pressed={darkMode}
-                title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              >
-                <span className="text-sm" aria-hidden="true">{darkMode ? '☀️' : '🌙'}</span>
-              </Button>
+              <div aria-hidden="true" className="mx-3 h-6 w-0.5 shrink-0 rounded-full bg-track-3 2xl:mx-4 dark:bg-mark" />
+              <div className="flex shrink-0 items-center gap-2 2xl:gap-3">
+                <MyTeamSelect />
+                <SearchButton onClick={() => setSearchOpen(true)} />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setDarkMode(d => !d)}
+                  className="h-8 w-8 shrink-0 text-base"
+                  aria-label="Toggle dark mode"
+                  aria-pressed={darkMode}
+                  title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                >
+                  <span className="text-sm" aria-hidden="true">{darkMode ? '☀️' : '🌙'}</span>
+                </Button>
+              </div>
             </div>
             {/* Outside the row above, which scrolls when the window is narrow. */}
-            <div className="hidden md:block -ml-1.5 shrink-0">
+            <div className="hidden md:block ml-2 shrink-0 2xl:ml-3">
               <SettingsLink size={18} className={active => `${gearClass(active)} h-8 w-8`} />
             </div>
 
@@ -459,6 +470,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
 
       <main id={MAIN_ID} tabIndex={-1} className="relative z-10 py-8 flex-1 outline-none">
         <PageFrame />
+        {settings?.open && <SettingsSidebar onClose={settings.hide} />}
       </main>
 
       <Footer />

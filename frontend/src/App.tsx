@@ -44,7 +44,7 @@ const PreDraftRankingsPage = lazy(() => import('./pages/draft/PreDraftRankingsPa
 const MockDraftPage = lazy(() => import('./pages/draft/MockDraftPage'))
 const MoversPage = lazy(() => import('./pages/draft/MoversPage'))
 const LeagueActivity = lazy(() => import('./pages/LeagueActivity'))
-const Settings = lazy(() => import('./pages/Settings'))
+const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.SettingsRoute })))
 
 /** The Scatter Map's old address: links to it keep working, team filters included. */
 function ShootingMapRedirect() {

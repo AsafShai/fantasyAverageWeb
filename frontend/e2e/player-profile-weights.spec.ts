@@ -35,7 +35,6 @@ test('desktop weight sliders fit their card, wide or narrow', async ({ page }) =
   test.skip(isMobile(page), 'Desktop grid layout')
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/settings')
-  const panel = page.getByRole('button', { name: /Category weights/ })
   const sliders = page.getByRole('slider', { name: /weight$/ })
   await expect(sliders).toHaveCount(8)
 
@@ -57,14 +56,9 @@ test('desktop weight sliders fit their card, wide or narrow', async ({ page }) =
     return { columnsByRow: [...rows.values()], overflowing }
   })
 
-  await expect.poll(gridLayout).toEqual({ columnsByRow: [4, 4], overflowing: [] })
+  await expect.poll(gridLayout).toEqual({ columnsByRow: [1, 1, 1, 1, 1, 1, 1, 1], overflowing: [] })
   await sliders.last().locator('..').getByRole('button', { name: 'punt' }).click()
-  await expect.poll(gridLayout).toEqual({ columnsByRow: [4, 4], overflowing: [] })
-
-  // A desktop sidebar or split panel can reduce the available width without
-  // crossing the viewport breakpoint.
-  await panel.evaluate(button => { button.closest('section')!.style.maxWidth = '44rem' })
-  await expect.poll(gridLayout).toEqual({ columnsByRow: [2, 2, 2, 2], overflowing: [] })
+  await expect.poll(gridLayout).toEqual({ columnsByRow: [1, 1, 1, 1, 1, 1, 1, 1], overflowing: [] })
 })
 
 test('a punted category comes back by dragging its slider', async ({ page }) => {

@@ -1,11 +1,14 @@
+import { lazy, Suspense } from 'react'
 import { GlobalWeightsPanel } from '../components/playerRankings/CategoryWeightsPanel'
 import { useGlobalWeights } from '../hooks/useCategoryWeights'
 import SettingsPage from '../mobile/settings/SettingsPage'
-import { useMobileRedesign } from '../mobile/flag'
+import { useMobileRedesign, usePhoneViewport } from '../mobile/flag'
 import { useGetAllPlayersQuery } from '../store/api/fantasyApi'
 import { useMyTeam } from '../context/MyTeamContext'
-import { Heading, Select } from '../ui'
+import { Button, CloseIcon, Heading, Select } from '../ui'
 import { DEFAULT_CATEGORIES } from '../utils/playerRankings'
+
+const Today = lazy(() => import('./Today'))
 
 /** The same choice as in the header, for whoever looks for it here. */
 function MyTeamCard() {
@@ -20,7 +23,7 @@ function MyTeamCard() {
         aria-label="My team"
         value={myTeamId ?? ''}
         onChange={e => setMyTeamId(e.target.value === '' ? null : Number(e.target.value))}
-        className="w-64 max-w-full px-2 py-1.5 text-sm text-ink-3"
+        className="w-full px-2 py-1.5 text-sm text-ink-3"
       >
         <option value="">{myTeam ? 'Clear' : 'Select my team'}</option>
         {teams.map(team => <option key={team.team_id} value={team.team_id}>{team.team_name}</option>)}
@@ -30,7 +33,7 @@ function MyTeamCard() {
 }
 
 /** The gear in the header: my team and the category weights; on phones also the tab bar. */
-export default function Settings() {
+export default function Settings({ onClose }: { onClose?: () => void }) {
   const mobileRedesign = useMobileRedesign()
   const [weights, setWeights] = useGlobalWeights()
   // The list every ranking page loads: it says which categories the league scores.
@@ -40,13 +43,30 @@ export default function Settings() {
 
   if (mobileRedesign) return <SettingsPage weightsPanel={panel} />
   return (
-    // As wide as Player Rankings, so its sliders are the same length there and here.
-    <div className="mx-auto max-w-screen-2xl p-4">
-      <Heading as="h1" size="page" className="mb-4 sm:mb-6">Settings</Heading>
+    <div className={onClose ? 'p-3' : 'mx-auto max-w-screen-2xl p-4'}>
+      <div className={`flex items-center justify-between gap-3 ${onClose ? 'mb-3' : 'mb-4 sm:mb-6'}`}>
+        <Heading as="h1" size="page" id="settings-title">Settings</Heading>
+        {onClose && (
+          <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
+            <CloseIcon />
+          </Button>
+        )}
+      </div>
       <div className="space-y-4">
         <MyTeamCard />
         {panel}
       </div>
     </div>
+  )
+}
+
+/** `/settings`: the phone page, or on a computer Today with the sidebar over it. */
+export function SettingsRoute() {
+  const phone = usePhoneViewport()
+  if (phone) return <Settings />
+  return (
+    <Suspense fallback={null}>
+      <Today />
+    </Suspense>
   )
 }

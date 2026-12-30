@@ -15,7 +15,7 @@ export function MyTeamSelect({
   const linkId = myTeam?.team_id ?? expected
 
   return (
-    <div className={`flex min-w-0 items-center gap-1.5 ${fullWidth ? 'w-full px-2 py-2' : 'shrink-0'}`}>
+    <div className={`flex min-w-0 items-center ${fullWidth ? 'w-full gap-1.5 px-2 py-2' : 'shrink-0 gap-2'}`}>
       {linkId != null && (
         <Link
           to={`/team/${linkId}`}

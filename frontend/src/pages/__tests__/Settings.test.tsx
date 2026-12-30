@@ -36,4 +36,14 @@ describe('Settings on desktop', () => {
     await user.click(screen.getByRole('button', { name: 'Reset to even' }))
     expect(saved()['FT%']).toBe(1)
   })
+
+  it('in the sidebar, a click outside asks to close', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const { SettingsSidebar } = await import('../../components/SettingsSidebar')
+    renderWithProviders(<SettingsSidebar onClose={onClose} />)
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument()
+    await user.click(screen.getByRole('dialog', { name: 'Settings' }).parentElement!)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })
