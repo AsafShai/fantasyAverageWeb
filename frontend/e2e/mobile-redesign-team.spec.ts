@@ -138,7 +138,11 @@ test.describe('phone Teams + Team page', () => {
     expect(await views.evaluate(row => row.scrollWidth - row.clientWidth)).toBeLessThanOrEqual(0)
   })
 
-  for (const width of [360, 384, 412]) test(`a status never cuts the name at ${width}px`, async ({ page }) => {
+  for (const width of [360, 384, 412]) for (const font of ['the site font', 'a wider font']) test(`a status never cuts the name at ${width}px, ${font}`, async ({ page }) => {
+    // Until the site's font is in, or when it is blocked, names are drawn in the phone's own.
+    if (font === 'a wider font') await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+      document.head.append(Object.assign(document.createElement('style'), { textContent: '.mr-tm-pname { font-family: "DejaVu Sans", Verdana, monospace !important; }' }))
+    }))
     const day = fixture<{ players: Array<Record<string, unknown>> } & Record<string, unknown>>('team-roster-day')
     const names = ['Ryan Rollins', 'Anthony Edwards', 'Nickeil Alexander-Walker', 'Shai Gilgeous-Alexander', 'Giannis Antetokounmpo', 'Juan Toscano-Anderson']
     const today = { ...day, is_today: true, date: '2026-10-19', last_date: '2026-10-19', players: day.players.map((p, i) => ({ ...p, player_name: names[i], status: 'scheduled', stats: null })) }
