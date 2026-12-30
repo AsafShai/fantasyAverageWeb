@@ -247,7 +247,7 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
         className={desktopItemClass(isActive)}
         title={group.label}
       >
-        <span className="text-sm" aria-hidden="true"><NavIcon icon={group.icon} /></span>
+        <span className="hidden text-sm xl:inline" aria-hidden="true"><NavIcon icon={group.icon} /></span>
         <span>{group.label}</span>
         <span className="hidden lg:inline text-3xs" aria-hidden="true">▾</span>
       </button>
@@ -393,7 +393,7 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
                 ))}
               </div>
 
-              <div aria-hidden="true" className="mx-3 h-6 w-0.5 shrink-0 rounded-full bg-track-3 2xl:mx-4 dark:bg-mark" />
+              <div aria-hidden="true" className="mx-1.5 h-6 w-0.5 shrink-0 rounded-full bg-track-3 2xl:mx-4 min-[940px]:mx-3 dark:bg-mark" />
               <div className="flex shrink-0 items-center gap-2 2xl:gap-3">
                 <MyTeamSelect />
                 <SearchButton onClick={() => setSearchOpen(true)} />

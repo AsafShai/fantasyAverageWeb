@@ -1,6 +1,7 @@
 import { isPlayerOutOnInjuryReport } from '../../playerInjury'
 import { rankForPlayer } from '../ranks'
 import { buildHintPlayerLine } from '../playerReasons'
+import { tonightNote } from '../rosterDayNotes'
 import { rosterPlayerFromDayPlayer } from '../rosterDayPlayer'
 import type { HintPlayerLine, TeamHint, TeamHintsInput } from '../types'
 
@@ -36,7 +37,7 @@ export function detectScheduleHints(input: TeamHintsInput): TeamHint[] {
   const players: HintPlayerLine[] = []
   for (const { p, roster } of ranked) {
     const notes: string[] = []
-    if (p.opponent) notes.push(`Tonight vs ${p.opponent}`)
+    if (p.opponent) notes.push(tonightNote(p))
     players.push(buildHintPlayerLine(roster, input.ranks, injuryMap, notes, input.injurySourceByPlayerName))
     if (players.length >= MAX_PLAYERS) break
   }

@@ -7,8 +7,10 @@ import type { HintPlayerLine, HintPlayerRanks } from '../../utils/teamHints/type
 
 type HintsLayout = 'desktop' | 'mobile'
 
+const isMatchup = (note: string) => /^Tonight (vs|@) /.test(note)
+
 function noteClass(note: string): string {
-  if (note.startsWith('Tonight vs ')) return 'mgr-hint-tail mgr-hint-tail--matchup'
+  if (isMatchup(note)) return 'mgr-hint-tail mgr-hint-tail--matchup'
   if (note.startsWith('Season rank in top') || note.startsWith('Last 15 rank in top')) {
     return 'mgr-hint-tail mgr-hint-tail--up'
   }
@@ -19,12 +21,12 @@ function noteClass(note: string): string {
 }
 
 function compactNote(note: string): string {
-  if (note.startsWith('Tonight vs ')) return note.replace('Tonight vs ', 'vs ')
+  if (isMatchup(note)) return note.replace('Tonight ', '')
   return note.replace(/^Recent form: /, '')
 }
 
 function matchupFromNotes(notes: string[]): string | null {
-  const note = notes.find((n) => n.startsWith('Tonight vs '))
+  const note = notes.find(isMatchup)
   return note ? compactNote(note) : null
 }
 
@@ -73,8 +75,8 @@ export function HintPlayerRow({ player, layout }: { player: HintPlayerLine; layo
   const notes = player.notes ?? []
   const { l15, szn } = ranksFrom(player.ranks ?? {})
 
-  const matchupNotes = notes.filter((n) => n.startsWith('Tonight vs '))
-  const otherNotes = notes.filter((n) => !n.startsWith('Tonight vs '))
+  const matchupNotes = notes.filter(isMatchup)
+  const otherNotes = notes.filter((n) => !isMatchup(n))
   const matchup = matchupFromNotes(notes)
   const hasInjury = player.injuryStatus != null && player.injuryStatus !== ''
 

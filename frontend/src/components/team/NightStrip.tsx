@@ -109,7 +109,7 @@ const Night = memo(function Night({ night, picked, live, onPick }: {
   return (
     <button
       type="button"
-      className={cx('mr-tm-night', night.today && 'mr-today', live && 'mr-live-now', count?.play === 0 && 'mr-none')}
+      className={cx('mr-tm-night', night.today && 'mr-tonight', live && 'mr-live-now', count?.play === 0 && 'mr-none')}
       aria-pressed={picked}
       aria-label={nightLabel(night)}
       tabIndex={picked ? 0 : -1}

@@ -2,16 +2,16 @@ import { useState, type CSSProperties, type MouseEvent, type ReactNode } from 'r
 import type { BoardRow, TeamBoard } from '../../hooks/useTeamBoard'
 import type { TeamDetailPage } from '../../hooks/useTeamDetailPage'
 import type { PlayerMatchup } from '../../types/api'
+import { injuryBadgeTitle } from '../../utils/injuryBadges'
 import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { formatSlateDate } from '../../utils/slateWindow'
-import { STAT_KEYS, STAT_NAME, statLabel, type SortKey, type StatKey } from '../../utils/teamBoard'
+import { splitName, STAT_KEYS, STAT_NAME, statLabel, type SortKey, type StatKey } from '../../utils/teamBoard'
 import { slateVolume } from '../../utils/teamNights'
-import { ariaSort, Checkbox, cx, SortButton, Table } from '../../ui'
-import InjuryBadge from '../InjuryBadge'
+import { ariaSort, Checkbox, cx, InjuryMark, SortButton, Table } from '../../ui'
 import { NbaTeamLogo } from '../NbaTeamSelect'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
-import { BoxScoreLink, DayGame, LiveClock, MatchupButton, MoveTag, NbaCount, NextNights, NextNightsHead, SlotTag, StatText, ZButton } from './boardParts'
+import { BoxScoreLink, DayGame, GameAhead, LiveClock, MoveTag, NbaCount, NextNights, NextNightsHead, SlotTag, StatText, ZButton } from './boardParts'
 
 export interface BoardActions {
   /** Opens the matchup and projection of a player's game. */
@@ -39,10 +39,10 @@ const STAT_WIDTH: Record<'night' | 'period', number[]> = {
 }
 
 function widths(view: TeamDetailPage['view'], days: number): number[] {
-  if (view === 'night') return [4.4, 22, 11, ...STAT_WIDTH.night, 13.2]
-  if (view === 'period') return [4.4, 22, 5.2, 4.2, ...STAT_WIDTH.period, 13.2]
-  if (view === 'ahead') return [4.4, 22.4, 5.4, 5.4, 20, ...Array<number>(days).fill(42 / days)]
-  return [4.4, 22.4, ...Array<number>(days).fill(68 / days), 5.2]
+  if (view === 'night') return [4.4, 19, 12.4, ...STAT_WIDTH.night, 14]
+  if (view === 'period') return [4.4, 19, 5.2, 4.2, ...STAT_WIDTH.period, 14]
+  if (view === 'ahead') return [4.4, 19, 5.4, 5.4, 20, ...Array<number>(days).fill(42 / days)]
+  return [4.4, 19, ...Array<number>(days).fill(68 / days), 5.2]
 }
 
 /** The players table on a computer: as tall as the page, its heading stays under the site's bar. */
@@ -52,6 +52,9 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
   const stats = view === 'night' || view === 'period'
   const days = view === 'schedule' ? board.scheduleDays : view === 'ahead' ? board.nextDays : []
   const cols = widths(view, days.length)
+  // What a narrow window goes without: the next nights beside the numbers, the last two of the week ahead.
+  const nextClass = view === 'period' ? 'mr-tm-wide' : 'mr-tm-roomy'
+  const dayClass = (i: number) => (view === 'ahead' && i >= days.length - 2 ? 'mr-tm-roomy' : undefined)
   const filled = rows.filter(row => row.player).length
 
   const sortable = (key: SortKey, label: string, children: ReactNode, below?: ReactNode, className?: string) => {
@@ -91,11 +94,11 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
   return (
     <Table
       size="own" head="own" aria-label="Players" data-testid="team-board"
-      boxClassName="mr-tm-desk-box" className={cx('mr-tm-desk-table', `mr-view-${view}`, days.length > 14 && 'mr-many')}
+      boxClassName="mr-tm-desk-box" className={cx('mr-tm-desk-table', `mr-view-${view}`, days.length > 7 && 'mr-weeks', days.length > 14 && 'mr-many')}
       style={{ '--rows': filled } as CSSProperties}
     >
       <colgroup>
-        {cols.map((width, i) => <col key={i} style={{ width: `${width}%` }} className={view === 'period' && i === cols.length - 1 ? 'mr-tm-wide' : undefined} />)}
+        {cols.map((width, i) => <col key={i} style={{ width: `${width}%` }} className={stats && i === cols.length - 1 ? nextClass : dayClass(i - (cols.length - days.length))} />)}
       </colgroup>
       <thead>
         <tr>
@@ -112,7 +115,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
           {view === 'period' && sortable('rank', 'league rank', 'Rank')}
           {view === 'period' && sortable('gp', 'games played', 'GP', head.gp != null && <span className="mr-tm-tot">{head.gp}</span>)}
           {stats && STAT_KEYS.map(statHead)}
-          {stats && <th scope="col" className={cx('mr-tm-c-next', view === 'period' && 'mr-tm-wide')}><NextNightsHead days={board.nextDays} /></th>}
+          {stats && <th scope="col" className={cx('mr-tm-c-next', nextClass)}><NextNightsHead days={board.nextDays} /></th>}
           {view === 'ahead' && (
             <>
               {sortable('rank_last_15', 'rank over the last 15 days', 'L15', <span className="mr-tm-th-k">rank</span>)}
@@ -125,12 +128,12 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
               </th>
             </>
           )}
-          {days.map(day => (
-            <th key={day.date} scope="col">
+          {days.map((day, i) => (
+            <th key={day.date} scope="col" className={dayClass(i)}>
               <button type="button" className="mr-tm-th" onClick={() => t.pickNight(day.date)} title={`Open ${formatSlateDate(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}`}>
                 <span className="mr-tm-th-k">{day.weekday} {Number(day.date.slice(8))}</span>
                 <span className="mr-tm-tot">{board.playingOn(day.date)}</span>
-                {view === 'schedule' && <NbaCount count={t.slates.get(day.date) ?? 0} volume={slateVolume(t.slates.get(day.date) ?? 0)} />}
+                {view === 'schedule' && t.gamesReady && <NbaCount count={t.slates.get(day.date) ?? 0} volume={slateVolume(t.slates.get(day.date) ?? 0)} />}
               </button>
             </th>
           ))}
@@ -146,11 +149,13 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
               <tr key={row.key} className="mr-tm-row-empty">
                 <td className="mr-tm-c-slot"><SlotTag slot={row.slot} empty /></td>
                 <th scope="row" className="mr-tm-c-who">Empty</th>
-                <td colSpan={cols.length - (view === 'period' ? 3 : 2)} />
-                {view === 'period' && <td className="mr-tm-wide" />}
+                <td colSpan={cols.length - 2 - (stats ? 1 : view === 'ahead' ? 2 : 0)} />
+                {stats && <td className={nextClass} />}
+                {view === 'ahead' && <td colSpan={2} className="mr-tm-roomy" />}
               </tr>
             )
           }
+          const { first, last } = splitName(player.name)
           const openRow = row.explain && ((event: MouseEvent<HTMLElement>) => {
             if ((event.target as Element).closest('a, button, input, label') || window.getSelection()?.toString()) return
             onZ(row, event.currentTarget)
@@ -174,19 +179,23 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
                 <span className="mr-tm-who">
                   <PlayerHeadshot playerId={player.id} size={34} teamLogo={logo(player.team)} />
                   <span>
-                    <PlayerNameLink name={player.name} playerId={player.id} className="mr-tm-pname" />
-                    <span className="mr-tm-who-sub">
-                      <span>{[player.team, player.positions.join(', ')].filter(Boolean).join(' · ')}</span>
+                    <span className="mr-tm-who-sub">{[first, player.team, player.positions.join(', ')].filter(Boolean).join(' · ')}</span>
+                    <span className="mr-tm-who-last">
+                      <PlayerNameLink name={player.name} playerId={player.id} className={cx('mr-tm-pname', last.length > 14 && 'mr-s')}>
+                        <span className="sr-only">{first} </span>{last}
+                      </PlayerNameLink>
+                      {player.injury && <InjuryMark status={player.injury.status} source={player.injury.source} title={injuryBadgeTitle(player.injury)} />}
                       <MoveTag move={player.move} />
-                      {player.injury && <InjuryBadge info={player.injury} className="px-1.5 py-px text-3xs" />}
                     </span>
                   </span>
                 </span>
               </th>
-              {view === 'night' && <td className="mr-tm-c-game"><NightGameCell row={row} onMatchup={onMatchup} /></td>}
+              {view === 'night' && (row.soon
+                ? <td colSpan={1 + STAT_KEYS.length} className={aheadCell(row)}><AheadGameCell row={row} onMatchup={onMatchup} /></td>
+                : <td className="mr-tm-c-game"><NightGameCell row={row} /></td>)}
               {view === 'period' && <td>{row.rank == null ? <span className="mr-tm-none">–</span> : `#${row.rank}`}</td>}
               {view === 'period' && <td>{row.gp || <span className="mr-tm-none">0</span>}</td>}
-              {stats && !row.cells && <td colSpan={STAT_KEYS.length} className="mr-tm-c-note">{view === 'period' && row.note}</td>}
+              {stats && !row.cells && !row.soon && <td colSpan={STAT_KEYS.length} className="mr-tm-c-note">{view === 'period' && row.note}</td>}
               {stats && row.cells && STAT_KEYS.map(key => (
                 <td key={key}>
                   {key === 'z' ? (
@@ -199,15 +208,15 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
                   )}
                 </td>
               ))}
-              {stats && <td className={cx('mr-tm-c-next', view === 'period' && 'mr-tm-wide')}><NextNights games={games} team={player.team} days={board.nextDays} /></td>}
+              {stats && <td className={cx('mr-tm-c-next', nextClass)}><NextNights games={games} team={player.team} days={board.nextDays} /></td>}
               {view === 'ahead' && (
                 <>
                   <td className="mr-tm-rank-cell">{row.ranks.last_15 == null ? <span className="mr-tm-none">–</span> : `#${row.ranks.last_15}`}</td>
                   <td className="mr-tm-rank-cell">{row.ranks.season == null ? <span className="mr-tm-none">–</span> : `#${row.ranks.season}`}</td>
-                  <td className={cx('mr-tm-c-game', row.game && (row.out ? 'mr-tm-out-cell' : 'mr-tm-plays'))}><AheadGameCell row={row} onMatchup={onMatchup} /></td>
+                  <td className={aheadCell(row)}><AheadGameCell row={row} onMatchup={onMatchup} /></td>
                 </>
               )}
-              {days.map(day => <td key={day.date} className="mr-tm-c-day"><DayGame games={games} team={player.team} date={day.date} /></td>)}
+              {days.map((day, n) => <td key={day.date} className={cx('mr-tm-c-day', dayClass(n))}><DayGame games={games} team={player.team} date={day.date} /></td>)}
               {view === 'schedule' && <td className="mr-tm-rank-cell">{row.games}</td>}
             </tr>
           )
@@ -220,7 +229,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
 const logo = (team: string) => (team && team !== 'FA' ? nbaTeamLogoUrl(team, 64) : null)
 
 /** The player's game that night: opponent, score, and why he has no numbers. */
-function NightGameCell({ row, onMatchup }: { row: BoardRow; onMatchup: BoardActions['onMatchup'] }) {
+function NightGameCell({ row }: { row: BoardRow }) {
   const { game, note, next } = row
   if (!game) {
     return (
@@ -230,32 +239,35 @@ function NightGameCell({ row, onMatchup }: { row: BoardRow; onMatchup: BoardActi
       </span>
     )
   }
-  const reason = note === 'Not started' && game.result ? null : note
+  // Beside the opponent: after the score it would reach the numbers.
+  const [, score, overtime] = /^(.*?)(?: (\d?OT))?$/.exec(game.result) ?? ['', game.result]
   return (
     <span className="mr-tm-game-cell">
       <NbaTeamLogo abbr={game.opponent} size={20} />
       <span>
-        <BoxScoreLink game={game} className="mr-tm-vs">{game.title}{game.b2b && <i className="mr-tm-b2b">B2B</i>}</BoxScoreLink>
-        <span className="mr-tm-game-sub">{[game.result, reason].filter(Boolean).join(' · ')}</span>
+        <BoxScoreLink game={game} className={cx('mr-tm-vs', game.b2b && 'mr-b2b')}>{game.title}{overtime && <i className="mr-tm-ot">{overtime}</i>}</BoxScoreLink>
+        <span className="mr-tm-game-sub">{[score, note].filter(Boolean).join(' · ')}</span>
         {game.clock && <LiveClock clock={game.clock} />}
-        <MatchupButton row={row} onOpen={onMatchup} />
       </span>
     </span>
   )
 }
 
-/** The game of a night still to come. */
+const aheadCell = (row: BoardRow) => cx('mr-tm-c-game mr-tm-tonight-cell', row.soon && (row.out ? 'mr-tm-out-cell' : 'mr-tm-plays'))
+
+/** A game still to come. */
 function AheadGameCell({ row, onMatchup }: { row: BoardRow; onMatchup: BoardActions['onMatchup'] }) {
   const { game } = row
   if (!game) return <span className="mr-tm-no-game">No game</span>
   return (
-    <span className="mr-tm-game-cell">
-      <NbaTeamLogo abbr={game.opponent} size={20} />
-      <span>
-        <span className="mr-tm-vs">{game.title}{game.b2b && <i className="mr-tm-b2b">B2B</i>}</span>
-        <span className="mr-tm-game-sub">{game.result}</span>
+    <GameAhead row={row} onOpen={onMatchup}>
+      <span className="mr-tm-game-cell">
+        <NbaTeamLogo abbr={game.opponent} size={20} />
+        <span>
+          <span className={cx('mr-tm-vs', game.b2b && 'mr-b2b')}>{game.title}</span>
+          <span className="mr-tm-game-sub">{game.result || 'Not started'}</span>
+        </span>
       </span>
-      <MatchupButton row={row} onOpen={onMatchup} />
-    </span>
+    </GameAhead>
   )
 }

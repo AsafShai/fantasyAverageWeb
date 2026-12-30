@@ -60,20 +60,25 @@ export function ZButton({ z, live = false, label, onClick }: {
   )
 }
 
-/** "FG% #21 ›": the category to like most in tonight's opponent, opening the matchup and projection. */
-export function MatchupButton({ row, onOpen }: { row: BoardRow; onOpen: (matchup: PlayerMatchup) => void }) {
-  const { matchup, player } = row
-  if (!matchup || !player) return null
+/**
+ * A game still to come, and the category to like most in that opponent: "BLK #29 ›".
+ * The whole cell opens the matchup and the projection.
+ */
+export function GameAhead({ row, onOpen, children }: { row: BoardRow; onOpen: (matchup: PlayerMatchup) => void; children: ReactNode }) {
+  const { matchup, player, game } = row
+  if (!matchup || !player) return <span className="mr-tm-ahead">{children}</span>
   const [category, rank] = bestCat(matchup.def_ranks)
+  const name = RANK_LABELS[category]
   return (
     <button
       type="button"
-      className={`mr-tm-matchup ${rank >= 21 ? 'mr-up' : rank <= 10 ? 'mr-down' : 'mr-even'}`}
+      className="mr-tm-ahead"
       aria-haspopup="dialog"
-      aria-label={`${player.name} against ${matchup.opponent}: ${RANK_LABELS[category]} defense ranks ${rank} of 30. Show the matchup and projection`}
+      aria-label={`${player.name} against ${[matchup.opponent, game?.result].filter(Boolean).join(', ')}: ${name} defense ranks ${rank} of 30. Show the matchup and projection`}
       onClick={() => onOpen(matchup)}
     >
-      {RANK_LABELS[category]} #{rank} <span aria-hidden="true">›</span>
+      {children}
+      <span className={`mr-tm-matchup ${rank >= 21 ? 'mr-up' : rank <= 10 ? 'mr-down' : 'mr-even'}`}>{name} #{rank} <span aria-hidden="true">›</span></span>
     </button>
   )
 }
@@ -110,6 +115,7 @@ export function DayGame({ games, team, date }: { games: NbaGames; team: string; 
 
 /** The next seven nights as logos only. */
 export function NextNights({ games, team, days }: { games: NbaGames; team: string; days: WeekScheduleDay[] }) {
+  if (games.size === 0) return null
   return (
     <span className="mr-tm-next">
       {days.map(({ date }) => {

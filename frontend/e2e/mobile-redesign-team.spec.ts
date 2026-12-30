@@ -21,6 +21,44 @@ test('desktop: the players on the left, the rest of the team in the right column
   expect(Math.abs(right.y - left.y)).toBeLessThanOrEqual(2)
 })
 
+// 980px is what a phone reports when it asks for the desktop site.
+test('desktop at 980px: the menu fits, and the cards pack under the players', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop only')
+  const detail = fixture<Record<string, unknown>>('team-detail')
+  const slot = { games_used: 11, cap: 82, remaining: 71 }
+  await page.route(url => url.pathname.endsWith('/teams/1'), (route) => route.fulfill({
+    json: { ...detail, slot_usage: { PG: slot, SG: slot, SF: slot, PF: slot, C: slot, G: slot, F: slot, UTIL: { games_used: 31, cap: 246, remaining: 215 } } },
+  }))
+  await page.setViewportSize({ width: 980, height: 900 })
+  await page.goto('/team/1')
+  const box = async (name: string) => (await page.getByRole('region', { name, exact: true }).boundingBox())!
+  await expect(page.getByTestId('team-row').first()).toBeVisible()
+  const [roster, summary, slots, shooting] = [await box('Roster'), await box('Team summary'), await box('Slot usage'), await box('Shooting and averages')]
+  expect(summary.y).toBeGreaterThan(roster.y + roster.height)
+  expect(slots.x).toBeGreaterThan(summary.x + summary.width)
+  expect(Math.abs(slots.y - summary.y)).toBeLessThanOrEqual(1)
+  // Right under the summary, not under the long card beside it.
+  expect(shooting.x).toBeCloseTo(summary.x, 0)
+  expect(shooting.y - (summary.y + summary.height)).toBeLessThanOrEqual(20)
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  expect(await menu.evaluate(nav => [...nav.querySelectorAll('*')].some(el => getComputedStyle(el).overflowX === 'auto' && el.scrollWidth > el.clientWidth + 1))).toBe(false)
+  await expectNoHorizontalScroll(page)
+})
+
+test('the narrowest desktop window: menu and players fit in every view', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop only')
+  await page.addInitScript(() => localStorage.setItem('fw:myTeam.id', '1'))
+  await page.setViewportSize({ width: 768, height: 900 })
+  for (const query of ['', '?day=2026-11-02', '?mode=schedule', '?mode=stats&period=last_15']) {
+    await page.goto(`/team/1${query}`)
+    await expect(page.getByTestId('team-row').first()).toBeVisible()
+    const cut = await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Main"] *, .mr-tm-desk-box')]
+      .filter(el => getComputedStyle(el).overflowX === 'auto' && el.scrollWidth > el.clientWidth + 1).map(el => el.className))
+    expect(cut, query).toEqual([])
+    await expectNoHorizontalScroll(page)
+  }
+})
+
 test('desktop: the heading with the totals stays in view while the players scroll', async ({ page }) => {
   test.skip(isMobile(page), 'desktop only')
   await page.setViewportSize({ width: 1280, height: 500 })
@@ -76,6 +114,49 @@ test.describe('phone Teams + Team page', () => {
     await expectNoHorizontalScroll(page)
     await page.reload()
     await expect(page.getByRole('tab', { name: 'Team Statistics' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  // Each page brings its own styles, and they stay when the next page opens.
+  test('coming from Home, the dates stay one row of equal height', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('.mr-today').first()).toBeVisible()
+    const tabbar = page.getByRole('navigation', { name: 'Main' })
+    await tabbar.getByRole('link', { name: 'Teams' }).click()
+    await page.getByRole('main').getByRole('link', { name: /Fantasy One/ }).first().click()
+    const nights = page.getByTestId('night-strip').getByRole('button')
+    await expect(nights.first()).toBeAttached()
+    const heights = await nights.evaluateAll(all => [...new Set(all.map(night => Math.round(night.getBoundingClientRect().height)))])
+    expect(heights).toHaveLength(1)
+    expect(heights[0]).toBeLessThan(80)
+  })
+
+  for (const width of [360, 384, 412]) test(`every view fits its row at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/team/1')
+    const views = page.getByRole('radiogroup', { name: 'What the table shows' })
+    await expect(views.getByRole('radio', { name: 'Custom' })).toBeInViewport({ ratio: 1 })
+    expect(await views.evaluate(row => row.scrollWidth - row.clientWidth)).toBeLessThanOrEqual(0)
+  })
+
+  for (const width of [360, 384, 412]) for (const font of ['the site font', 'a wider font']) test(`a status never cuts the name at ${width}px, ${font}`, async ({ page }) => {
+    // Until the site's font is in, or when it is blocked, names are drawn in the phone's own.
+    if (font === 'a wider font') await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+      document.head.append(Object.assign(document.createElement('style'), { textContent: '.mr-tm-pname { font-family: "DejaVu Sans", Verdana, monospace !important; }' }))
+    }))
+    const day = fixture<{ players: Array<Record<string, unknown>> } & Record<string, unknown>>('team-roster-day')
+    const names = ['Ryan Rollins', 'Anthony Edwards', 'Nickeil Alexander-Walker', 'Shai Gilgeous-Alexander', 'Giannis Antetokounmpo', 'Juan Toscano-Anderson']
+    const today = { ...day, is_today: true, date: '2026-10-19', last_date: '2026-10-19', players: day.players.map((p, i) => ({ ...p, player_name: names[i], status: 'scheduled', stats: null })) }
+    await page.route(`${API_BASE_URL}/teams/1/roster-day*`, (route) => route.fulfill({ json: today }))
+    await page.route(`${API_BASE_URL}/injuries/badges*`, (route) => route.fulfill({ json: { badges: names.map(player => ({ player, status: 'Day-To-Day', source: 'espn' })) } }))
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/team/1')
+    await expect(page.getByTestId('team-row').getByText('DTD')).toHaveCount(names.length)
+    const cut = await page.getByTestId('team-row').evaluateAll(rows => rows.map(row => {
+      const name = row.querySelector<HTMLElement>('.mr-tm-pname')!
+      const over = name.getBoundingClientRect().right - row.querySelector('th')!.getBoundingClientRect().right
+      return name.scrollWidth > name.clientWidth || over > 0.5 ? name.textContent : null
+    }).filter(Boolean))
+    expect(cut).toEqual([])
   })
 
   test('periods and the schedule live in the URL; a column sorts; players can be left out', async ({ page }) => {
@@ -164,7 +245,7 @@ test.describe('phone Teams + Team page', () => {
     await page.route(`${API_BASE_URL}/matchups/today*`, (route) => route.fulfill({ json: matchups }))
 
     await page.goto('/team/1?tab=roster')
-    await page.getByTestId('team-row').filter({ has: page.getByRole('link', { name: first.player_name, exact: true }) }).getByRole('button', { name: new RegExp(first.opponent) }).click()
+    await page.getByTestId('team-row').filter({ has: page.getByRole('link', { name: first.player_name, exact: true }) }).getByRole('cell').getByRole('button', { name: new RegExp(first.opponent) }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.goBack()
     await expect(page.getByRole('dialog')).toHaveCount(0)

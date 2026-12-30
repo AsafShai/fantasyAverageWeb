@@ -59,7 +59,7 @@ export const fantasyApi = createApi({
     }),
     getTeamRosterNights: builder.query<RosterNights, number>({
       query: teamId => `/teams/${teamId}/roster-nights`,
-      keepUnusedDataFor: 3600,
+      keepUnusedDataFor: 300,
     }),
     getLeagueSummary: builder.query<LeagueSummary, void>({
       query: () => '/league/summary',

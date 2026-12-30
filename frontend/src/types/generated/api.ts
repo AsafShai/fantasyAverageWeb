@@ -116,6 +116,7 @@ export interface paths {
          * Get Team Roster Nights
          * @description For every past night of the season: how many players on the team's roster
          *     that night had an NBA game, and how many of them were on a back-to-back.
+         *     `loading` says that missing nights are being read: ask again in a few seconds.
          */
         get: operations["get_team_roster_nights_api_teams__team_id__roster_nights_get"];
         put?: never;
@@ -2811,6 +2812,7 @@ export interface components {
             dropped: boolean;
             game?: components["schemas"]["RosterDayGame"];
             game_id?: string;
+            is_home?: boolean;
             usg?: number;
         };
         RosterDayStats: {
@@ -2852,6 +2854,8 @@ export interface components {
         RosterNights: {
             team_id: number;
             nights: components["schemas"]["RosterNight"][];
+            /** @default false */
+            loading: boolean;
         };
         ScheduleCalendarDay: {
             date: string;

@@ -18,12 +18,16 @@ export function playsTonight(playerId: number | null | undefined, rosterDay?: Ro
   return Boolean(dayPlayer?.status === 'scheduled' && dayPlayer.opponent)
 }
 
-/** `Tonight vs {OPP}` when the player is scheduled on the current roster day. */
+/** "Tonight vs BOS" at home, "Tonight @ BOS" away. */
+export const tonightNote = (player: Pick<RosterDayPlayer, 'opponent' | 'is_home'>) =>
+  `${player.is_home === false ? 'Tonight @' : 'Tonight vs'} ${player.opponent}`
+
+/** The same, when the player is scheduled on the current roster day. */
 export function tonightGameNoteForPlayer(
   playerId: number | null | undefined,
   rosterDay?: RosterDay | null,
 ): string | null {
   if (!playsTonight(playerId, rosterDay)) return null
   const dayPlayer = rosterDayPlayer(playerId, rosterDay)
-  return dayPlayer?.opponent ? `Tonight vs ${dayPlayer.opponent}` : null
+  return dayPlayer?.opponent ? tonightNote(dayPlayer) : null
 }

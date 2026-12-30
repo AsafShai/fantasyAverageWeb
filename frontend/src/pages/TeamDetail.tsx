@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import ErrorMessage from '../components/ErrorMessage'
 import { TeamSkeleton } from '../components/PageSkeleton'
 import { TeamDesk } from '../components/team/TeamDesk'
@@ -14,8 +15,14 @@ const TeamDetail = () => {
   const t = useTeamDetailPage(phone)
   usePageTitle(t.team?.team.team_name ?? 'Team')
   if (t.isLoading) return phone ? <PhoneTeamSkeleton /> : <TeamSkeleton />
-  if (t.error) return <ErrorMessage message={getErrorMessage(t.error, 'Failed to load team details')} />
-  if (!t.team) return <ErrorMessage message="Team not found" />
+  if (t.error || !t.team) {
+    return (
+      <div className="flex flex-col items-start gap-4 p-4">
+        <Link to="/teams" className="mr-link">‹ Back to Teams</Link>
+        <ErrorMessage message={getErrorMessage(t.error, 'Failed to load team details')} />
+      </div>
+    )
+  }
   return phone ? <MobileTeamDetail t={t} team={t.team} /> : <TeamDesk t={t} team={t.team} />
 }
 

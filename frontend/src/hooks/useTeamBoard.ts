@@ -70,7 +70,9 @@ export interface BoardRow {
   note: string | null
   /** After "No game": "Wed vs NOP". */
   next: string | null
-  /** The night ahead: he is ruled out. */
+  /** His game that night is still to come. */
+  soon: boolean
+  /** He is ruled out of that game. */
   out: boolean
   matchup: PlayerMatchup | null
   ranks: { last_15: number | null; season: number | null }
@@ -93,7 +95,7 @@ export interface BoardHead {
 }
 
 const EMPTY_ROW = {
-  player: null, cells: null, heat: {}, z: null, explain: null, live: false, game: null, note: null, next: null, out: false,
+  player: null, cells: null, heat: {}, z: null, explain: null, live: false, game: null, note: null, next: null, soon: false, out: false,
   matchup: null, ranks: { last_15: null, season: null }, rank: null, gp: 0, games: 0, counted: true, value: () => null,
 } satisfies Partial<BoardRow>
 
@@ -125,7 +127,8 @@ function ruledOut(injury: InjuryBadgeInfo | null, date: string): boolean {
 function nightGame(player: RosterDayPlayer, date: string, games: NbaGames, hidden: boolean): BoardGame | null {
   if (!player.opponent) return null
   const scheduled = gameOn(games, player.pro_team, date)
-  const title = scheduled?.opponent === player.opponent ? versus(scheduled) : `vs ${player.opponent}`
+  const home = player.is_home ?? (scheduled?.opponent === player.opponent ? scheduled.home : null)
+  const title = home === null ? player.opponent : versus({ opponent: player.opponent, home })
   const game = player.game
   const live = game?.status === 'live'
   let result = ''
@@ -147,7 +150,6 @@ function nightGame(player: RosterDayPlayer, date: string, games: NbaGames, hidde
 /** Why a player has no numbers that night. */
 function nightNote(player: RosterDayPlayer, hidden: boolean): string {
   if (player.status === 'no_game' || !player.opponent) return 'No game'
-  if (player.status === 'scheduled') return 'Not started'
   if (hidden) return 'Hidden'
   return player.status === 'live' ? 'Not in yet' : 'Did not play'
 }
@@ -237,12 +239,14 @@ export function useTeamBoard(t: TeamDetailPage) {
     if (!p) return { ...base, ...row, player: null }
     const line = !noSpoilers && rosterDayPlayerPlayed(p) ? p.stats : null
     const live = p.status === 'live'
+    const soon = p.status === 'scheduled' && !!p.opponent
+    const player = who(p)
     const z = line ? rosterDayPlayerZ(p, seasonList?.players, source) : null
     const used = p.usg ?? usage.get(p.player_id) ?? null
     return {
       ...base,
       ...row,
-      player: { ...who(p), move: p.dropped ? 'Dropped' : p.added ? 'Added' : null },
+      player: { ...player, move: p.dropped ? 'Dropped' : p.added ? 'Added' : null },
       cells: line && { ...nightCells(line), usg_pct: { text: used == null ? '–' : used.toFixed(1) } },
       heat: line && heatmap && !live && source
         ? heatStyles(categoryZAgainstPool(gameAsPlayer(rosterDayLineStats(line)), source.pool, 'per_game', source.categories, new Set(source.reverseCategories)), dark)
@@ -252,9 +256,11 @@ export function useTeamBoard(t: TeamDetailPage) {
         ? () => explainGameLine(rosterDayLineStats(line), source.pool, source.categories, source.reverseCategories) : null,
       live: live && !noSpoilers,
       game: nightGame(p, night, games, noSpoilers),
-      note: line ? null : nightNote(p, noSpoilers),
+      note: line || soon ? null : nightNote(p, noSpoilers),
+      soon,
+      out: soon && ruledOut(player.injury, night),
       next: p.opponent ? null : nextAfter(p.pro_team, night),
-      matchup: rosterDay && p.status === 'scheduled' ? rosterDayMatchup(rosterDay, p, matchups) ?? null : null,
+      matchup: rosterDay && soon ? rosterDayMatchup(rosterDay, p, matchups) ?? null : null,
       value: key => (key === 'z' ? z : key === 'usg_pct' ? used : line && nightValue(line, key as StatKey)),
     }
   }
@@ -282,6 +288,7 @@ export function useTeamBoard(t: TeamDetailPage) {
         href: null,
       } : null,
       note: game ? null : 'No game',
+      soon: !!game,
       out,
       matchup: game && matchup?.opponent === game.opponent ? matchup : null,
       ranks,
@@ -332,6 +339,7 @@ export function useTeamBoard(t: TeamDetailPage) {
   /** Undefined while the players are on their way, null when the server has none. */
   const lineupOrder: BoardRow[] | null | undefined =
     nightView ? rosterDay && lineup(rosterDay.players).map(nightRow)
+    : !t.gamesReady && !period ? undefined
     : ahead ? (rosterDay ? lineup<Player | RosterDayPlayer>(rosterDay.players).map(aheadRow) : roster && lineup<Player | RosterDayPlayer>(roster).map(aheadRow))
     : period ? (t.periodReady ? roster && lineup(roster).map(periodRow) : undefined)
     : roster && lineup(roster).map(scheduleRow)
@@ -345,7 +353,7 @@ export function useTeamBoard(t: TeamDetailPage) {
   if (nightView && rosterDay) Object.assign(head, nightHead(rosterDay, noSpoilers, source, seasonList?.players))
   else if (ahead) {
     const starters = (lineupOrder ?? []).filter(row => !row.bench && row.game && !row.out)
-    head.note = `${starters.length} play`
+    if (lineupOrder) head.note = `${starters.length} play`
   } else if (period) {
     const players = (roster ?? []).filter(p => p.has_data !== false && p.stats.gp > 0 && t.isCounted(p.player_name))
     const totals = rosterTotals(players, showAverages)
@@ -369,8 +377,8 @@ export function useTeamBoard(t: TeamDetailPage) {
     canColor: period || (nightView && !noSpoilers),
     scheduleDays,
     nextDays,
-    /** How many of the roster have a game that day. */
-    playingOn: (date: string) => rosterNightCount(teams, games, date).play,
+    /** How many of the roster have a game that day; a dash until the NBA schedule is in. */
+    playingOn: (date: string) => (t.gamesReady ? rosterNightCount(teams, games, date).play : '–'),
     weighted: weights !== undefined,
     weights,
   }

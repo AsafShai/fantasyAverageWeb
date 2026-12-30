@@ -43,7 +43,7 @@ class RosterDayGame(BaseModel):
 
 
 class RosterDayPlayer(OmitWhenNone):
-    omit_when_none: ClassVar[tuple[str, ...]] = ('game', 'game_id', 'usg')
+    omit_when_none: ClassVar[tuple[str, ...]] = ('game', 'game_id', 'is_home', 'usg')
     player_id: int
     player_name: str
     positions: list[str]
@@ -60,6 +60,8 @@ class RosterDayPlayer(OmitWhenNone):
     # ESPN event id of his NBA game that day, when his team plays. Present even
     # when `game` is left out (live scores off, or the game has not tipped).
     game_id: Optional[str] = None
+    # He plays that game at home.
+    is_home: Optional[bool] = None
     # USG% of that game, from the stored box scores. Left out for today and for a
     # night whose box scores are not stored yet.
     usg: Optional[float] = None
@@ -109,3 +111,5 @@ class RosterNights(BaseModel):
     and the schedule. A night whose rosters are not in memory is left out."""
     team_id: int
     nights: list[RosterNight]
+    # The missing nights are being read right now: ask again in a few seconds.
+    loading: bool = False

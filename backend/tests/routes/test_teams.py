@@ -237,7 +237,7 @@ def test_get_team_roster_nights():
     with patch.object(teams_route, "get_roster_nights", return_value=nights) as mocked:
         response = client.get("/api/teams/1/roster-nights")
     assert response.status_code == 200
-    assert response.json() == {"team_id": 1, "nights": [{"date": "2026-11-04", "play": 10, "b2b": 2}]}
+    assert response.json() == {"team_id": 1, "nights": [{"date": "2026-11-04", "play": 10, "b2b": 2}], "loading": False}
     mocked.assert_called_once_with(1)
     assert client.get("/api/teams/0/roster-nights").status_code == 400
     with patch.object(teams_route, "get_roster_nights", side_effect=exceptions.ResourceNotFoundError("no")):

@@ -65,13 +65,37 @@ async def test_only_past_nights_in_memory_are_listed(monkeypatch):
          patch.object(svc.schedule_service, "get_season_start_date", AsyncMock(return_value=SEASON_START)), \
          patch.object(svc.player_box_store, "get_store", AsyncMock(return_value=None)), \
          patch.object(svc, "eastern_today", return_value=date(2026, 10, 23)), \
-         patch.object(svc, "cached_roster", side_effect=held.get):
+         patch.object(svc, "cached_roster", side_effect=held.get), \
+         patch.object(svc, "read_missing_nights", return_value=True) as read:
         result = await svc.get_roster_nights(1)
         with pytest.raises(ResourceNotFoundError):
             await svc.get_roster_nights(9)
     # Oct 22 is not in memory; Oct 23 is today.
     assert [(n.date, n.play, n.b2b) for n in result.nights] == [
         (date(2026, 10, 20), 1, 1), (date(2026, 10, 21), 2, 1)]
+    # The missing one is being read, and the page is told to ask again.
+    assert result.loading is True
+    read.assert_called_once_with(SEASON_START)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("held, asks", [({}, True), ({date(2026, 10, 20): {}}, True),
+                                        ({date(2026, 10, 20): {10: {"team_id": 1, "slot": "PG"}}}, False)])
+async def test_missing_nights_are_read_only_when_there_are_any(monkeypatch, held, asks):
+    provider = MagicMock()
+    provider.get_team_names = AsyncMock(return_value=[{"team_id": 1, "team_name": "A"}])
+    provider.get_pro_team_schedules = AsyncMock(return_value=_schedule({LAL: [1]}))
+    provider.get_players_df = AsyncMock(return_value=pl.DataFrame({"player_id": [10], "Pro Team": ["LAL"]}))
+    monkeypatch.setattr(settings, "season_end", None)
+    with patch.object(svc, "get_data_provider", return_value=provider), \
+         patch.object(svc.schedule_service, "get_season_start_date", AsyncMock(return_value=SEASON_START)), \
+         patch.object(svc.player_box_store, "get_store", AsyncMock(return_value=None)), \
+         patch.object(svc, "eastern_today", return_value=date(2026, 10, 21)), \
+         patch.object(svc, "cached_roster", side_effect=held.get), \
+         patch.object(svc, "read_missing_nights", return_value=True) as read:
+        result = await svc.get_roster_nights(1)
+    assert result.loading is asks
+    assert read.called is asks
 
 
 @pytest.mark.asyncio

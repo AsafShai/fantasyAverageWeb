@@ -86,7 +86,7 @@
 .mr-tm-night b { font-size: 18px; font-weight: 700; line-height: 21px; color: var(--mr-text); }
 .mr-tm-night-b2b { font-size: 10px; line-height: 12px; min-height: 12px; color: var(--ui-caution-strong); }
 .mr-tm-night-n { min-height: 14px; }
-.mr-tm-night.mr-today { width: 62px; background: var(--mr-sunken); }
+.mr-tm-night.mr-tonight { width: 62px; background: var(--mr-sunken); }
 .mr-tm-night.mr-none b, .mr-tm-night.mr-none .mr-tm-night-n { color: var(--mr-faint); }
 .mr-tm-night:hover { background: var(--mr-sunken); }
 .mr-tm-night[aria-pressed="true"] { background: var(--mr-ink); color: var(--mr-on-ink); }
@@ -95,7 +95,7 @@
 .mr-tm-night.mr-live-now::after {
   content: ""; position: absolute; top: 7px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--ui-good-solid);
 }
-:is(.mr-tm-night, .mr-tm-arrow, .mr-tm-chip, .mr-tm-tab, .mr-tm-optbtn, .mr-tm-pback, .mr-tm-totoday, .mr-tm-option, .mr-tm-matchup, .mr-tm-z, .mr-tm-more, .mr-tm-corner-note, .mr-tm-th, .mr-tm-ph, .mr-tm-pname, .mr-tm-vs, .mr-tm-p-game-line, .mr-tm-figs > button):focus-visible {
+:is(.mr-tm-night, .mr-tm-arrow, .mr-tm-chip, .mr-tm-tab, .mr-tm-optbtn, .mr-tm-pback, .mr-tm-totoday, .mr-tm-option, .mr-tm-z, .mr-tm-more, .mr-tm-corner-note, .mr-tm-th, .mr-tm-ph, .mr-tm-pname, .mr-tm-vs, .mr-tm-p-game-line, .mr-tm-figs > button):focus-visible {
   outline: 2px solid var(--mr-primary-2); outline-offset: -1px; border-radius: 6px;
 }
 .mr-tm-totoday {
@@ -134,13 +134,10 @@ button.mr-tm-z { cursor: pointer; text-decoration: underline dotted 1px; text-un
 
 .mr-tm-clock { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; line-height: 15px; color: var(--mr-up); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mr-tm-clock i { width: 7px; height: 7px; border-radius: 50%; background: var(--ui-good-solid); flex-shrink: 0; }
-.mr-tm-matchup {
-  position: relative; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap;
-}
+.mr-tm-matchup { padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, currentColor 15%, transparent); font-size: 12px; font-weight: 700; line-height: 17px; white-space: nowrap; }
 .mr-tm-page .mr-tm-matchup.mr-up { color: var(--mr-up); }
 .mr-tm-page .mr-tm-matchup.mr-down { color: var(--mr-down); }
 .mr-tm-page .mr-tm-matchup.mr-even { color: var(--ui-caution-strong); }
-.mr-tm-matchup:hover { text-decoration: underline; }
 
 .mr-tm-next { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
 .mr-tm-next > span { position: relative; display: flex; align-items: center; justify-content: center; min-height: 28px; }
@@ -222,17 +219,31 @@ button.mr-tm-z { cursor: pointer; text-decoration: underline dotted 1px; text-un
 .mr-tm-corner-note { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted 1px; text-underline-offset: 3px; }
 .mr-tm-who { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .mr-tm-who > span:last-child { min-width: 0; }
-.mr-tm-who .mr-tm-pname { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; line-height: 17px; }
-.mr-tm-who-sub { display: flex; align-items: center; gap: 6px; font-size: 11.5px; line-height: 15px; color: var(--mr-muted); white-space: nowrap; }
+/* A name is never cut: a status that does not fit beside it goes under it. */
+.mr-tm-who-last { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 5px; }
+.mr-tm-who-last .mr-pill { padding: 0 5px; font-size: 10px; line-height: 15px; }
+/* In another font than the site's it can be too long for one line: it takes two. */
+:is(.mr-tm-who, .mr-tm-p-who) .mr-tm-pname { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.mr-tm-who .mr-tm-pname { font-size: 14.5px; line-height: 18px; }
+.mr-tm-desk .mr-tm-who .mr-tm-pname.mr-s { font-size: 13px; letter-spacing: -0.02em; }
+.mr-tm-who-sub { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 14px; color: var(--mr-muted); white-space: nowrap; }
 .mr-tm-move-tag { font-size: 10px; line-height: 14px; }
 .mr-tm-game-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mr-tm-game-cell > span { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .mr-tm-vs { font-size: 14.5px; font-weight: 700; line-height: 17px; color: var(--mr-text); text-decoration: none; white-space: nowrap; }
 a.mr-tm-vs:hover { text-decoration: underline; }
-.mr-tm-b2b { margin-left: 5px; font-style: normal; font-size: 10px; font-weight: 800; color: var(--ui-caution-strong); }
+.mr-tm-ot { margin-left: 4px; font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--mr-text-2); }
+.mr-tm-vs.mr-b2b { box-shadow: 0 2px 0 -0.5px var(--tone-b2b); }
 .mr-tm-game-sub { font-size: 11.5px; line-height: 14px; color: var(--mr-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mr-tm-no-game { display: flex; flex-direction: column; font-size: 13px; line-height: 16px; color: var(--mr-muted); white-space: nowrap; }
-.mr-view-ahead .mr-tm-game-cell > .mr-tm-matchup { margin-left: 4px; font-size: 12.5px; }
+/* The game still to come is one button: the opponent, and what to like in him. */
+.mr-tm-tonight-cell { position: relative; }
+.mr-tm-ahead { display: inline-flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; }
+button.mr-tm-ahead { cursor: pointer; }
+button.mr-tm-ahead::after { content: ""; position: absolute; inset: 0; }
+button.mr-tm-ahead:focus-visible { outline: none; }
+button.mr-tm-ahead:focus-visible::after { outline: 2px solid var(--mr-primary-2); outline-offset: -2px; }
+button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, currentColor 26%, transparent); }
 .mr-tm-desk-table .mr-tm-stat { min-width: 42px; height: 30px; padding: 0 4px; }
 .mr-tm-desk-table .mr-tm-stat.mr-two { min-width: 54px; height: 32px; line-height: 16px; }
 .mr-tm-desk-table .mr-tm-stat .mr-tm-shots { font-size: 11.5px; line-height: 12px; }
@@ -267,7 +278,34 @@ a.mr-tm-vs:hover { text-decoration: underline; }
   }
   .mr-tm-rail > section { flex-shrink: 0; }
 }
-@media (min-width: 1270px) and (max-width: 1559px) { .mr-tm-wide { display: none; } }
+@media (max-width: 1269px) {
+  /* Under the players, in two columns: the long card has one to itself, so none leaves a hole beside it. */
+  .mr-tm-rail:has(> #slot-usage) { grid-template: repeat(3, auto) 1fr / repeat(2, minmax(0, 1fr)); }
+  .mr-tm-rail:has(> #slot-usage) > section { grid-column: 1; }
+  .mr-tm-rail > section#slot-usage { grid-column: 2; grid-row: 1 / -1; }
+}
+/* A small window, or a phone that asks for the desktop site (980px). */
+@media (max-width: 1129px) {
+  .mr-tm-desk .mr-tm-tools { gap: 6px; padding-inline: 8px; }
+  .mr-tm-desk .mr-tm-tools .mr-seg-btn { padding: 0 6px; }
+  .mr-tm-desk .mr-tm-chip { padding: 0 8px; }
+  .mr-tm-desk-table { font-size: 14px; }
+  .mr-tm-desk-table .mr-tm-tot { font-size: 14px; }
+  .mr-tm-desk-table .mr-tm-stat { min-width: 33px; padding: 0 2px; }
+  .mr-tm-desk-table .mr-tm-stat.mr-two { min-width: 46px; }
+  .mr-tm-desk-table .mr-tm-stat .mr-tm-shots { font-size: 10.5px; }
+  .mr-tm-desk-table .mr-tm-z { font-size: 13.5px; }
+  .mr-tm-desk-table .mr-tm-c-game { padding-left: 6px; }
+  .mr-tm-desk :is(.mr-tm-vs, .mr-tm-who .mr-tm-pname) { font-size: 13.5px; }
+  .mr-tm-desk .mr-tm-game-sub { font-size: 11px; }
+  .mr-tm-desk .mr-tm-game-cell { gap: 5px; }
+  .mr-tm-who { gap: 7px; }
+}
+@media (max-width: 1129px), (min-width: 1270px) and (max-width: 1559px) { .mr-tm-wide { display: none; } }
+@media (max-width: 939px) {
+  .mr-tm-roomy { display: none; }
+  .mr-tm-desk-table:not(.mr-weeks) { min-width: 700px; }
+}
 @media (min-width: 1400px) { .mr-tm-cols { grid-template-columns: minmax(0, 1fr) 324px; gap: 16px; } }
 @media (max-width: 1400px) {
   .mr-tm-tools .mr-seg-btn { padding: 0 9px; }
@@ -303,13 +341,15 @@ a.mr-tm-vs:hover { text-decoration: underline; }
 .mr-tm-phone .mr-tm-strip { padding: 5px 12px 5px 0; gap: 4px; }
 .mr-tm-phone .mr-tm-month { gap: 4px; }
 .mr-tm-phone .mr-tm-month-label { width: 38px; font-size: 12.5px; }
-.mr-tm-phone .mr-tm-night.mr-today { width: 66px; }
+.mr-tm-phone .mr-tm-night.mr-tonight { width: 66px; }
 .mr-tm-phone .mr-tm-night[aria-pressed="true"] { background: var(--mr-ink); }
 .mr-tm-phone .mr-tm-night[aria-pressed="true"] { color: var(--mr-on-ink); }
 .mr-tm-phone .mr-tm-night:not([aria-pressed="true"]) { color: var(--mr-muted); }
 .mr-tm-pviews { display: flex; align-items: center; gap: 4px; padding: 0 6px 6px 12px; }
 .mr-tm-pviews .mr-seg { overflow-x: auto; scrollbar-width: none; }
-.mr-tm-pviews .mr-seg-btn { flex: 1 0 auto; min-height: 36px; padding: 0 6px; }
+/* All seven fit from 360px up: they share the width that is left, and the gaps go first. */
+.mr-tm-pviews .mr-seg { gap: 1px; }
+.mr-tm-pviews .mr-seg-btn { flex: 1 0 auto; min-height: 36px; padding: 0 3px; font-size: calc(13 * var(--u)); }
 .mr-tm-optbtn { width: 34px; height: 40px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; }
 .mr-tm-pcap { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px 6px; font-size: 13px; }
 .mr-tm-unsort { padding: 4px 12px; }
@@ -355,21 +395,26 @@ a.mr-tm-vs:hover { text-decoration: underline; }
 .mr-tm-p-face .mr-tm-check { position: relative; z-index: 1; }
 .mr-tm-p-text { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
 .mr-tm-p-first { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: calc(11 * var(--u)); font-weight: 500; line-height: 14px; color: var(--mr-muted); white-space: nowrap; }
-.mr-tm-p-last { display: flex; align-items: center; gap: 4px; max-width: 100%; }
-.mr-tm-p-last:has(.mr-pill) .mr-tm-pname { overflow: hidden; text-overflow: ellipsis; }
+/* A name is never cut: a status that does not fit beside it goes under it. */
+.mr-tm-p-last { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 4px; max-width: 100%; }
 /* The whole player's cell opens him, not only the letters of his name. */
-.mr-tm-p-who .mr-tm-pname { font-size: calc(13.5 * var(--u)); font-weight: 700; line-height: 18px; color: var(--mr-text); white-space: nowrap; letter-spacing: -0.01em; }
+.mr-tm-p-who .mr-tm-pname { font-size: calc(13.5 * var(--u)); font-weight: 700; line-height: 18px; color: var(--mr-text); letter-spacing: -0.01em; }
 .mr-tm-p-who .mr-tm-pname::after { content: ""; position: absolute; inset: 0; }
-.mr-tm-p-who .mr-tm-pname.mr-s { font-size: calc(12 * var(--u)); letter-spacing: -0.03em; }
-.mr-tm-p-who .mr-tm-pname.mr-xs { font-size: calc(11 * var(--u)); letter-spacing: -0.03em; }
+.mr-tm-p-who .mr-tm-pname.mr-s { font-size: calc(11.5 * var(--u)); letter-spacing: -0.035em; }
+.mr-tm-p-who .mr-tm-pname.mr-xs { font-size: calc(10.8 * var(--u)); letter-spacing: -0.04em; }
 .mr-tm-idle .mr-tm-p-who .mr-tm-pname { color: var(--mr-text-2); }
 .mr-tm-p-last .mr-pill { flex-shrink: 0; padding: 0 4px; font-size: 9.5px; line-height: 14px; }
 .mr-tm-p-sub { font-size: calc(11 * var(--u)); line-height: 15px; color: var(--mr-text-2); white-space: nowrap; }
-.mr-tm-p-game-line { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 3px; font-size: calc(10.5 * var(--u)); line-height: 16px; letter-spacing: -0.05em; color: var(--mr-text-2); text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mr-tm-p-game-line { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 3px; font-size: calc(10.3 * var(--u)); line-height: 16px; letter-spacing: -0.05em; color: var(--mr-text-2); text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mr-tm-p-game-line img { width: 11px; height: 11px; }
+/* The opponent is written out: his logo goes where the score needs the room. */
+@media (max-width: 389px) { .mr-tm-p-game-line img { display: none; } }
+/* An overtime score has a line of its own. */
+.mr-tm-p-game-line.mr-tm-long { flex-wrap: wrap; line-height: 14px; }
+.mr-tm-p-game-line.mr-tm-long > span { flex-basis: 100%; }
 .mr-tm-p-game-line b { color: var(--mr-text); }
 .mr-tm-p-game-line b.mr-b2b { box-shadow: 0 2px 0 var(--tone-b2b); }
 .mr-tm-p-text .mr-tm-clock { font-size: calc(11 * var(--u)); }
-.mr-tm-p-text .mr-tm-matchup { font-size: calc(11.5 * var(--u)); line-height: 16px; }
 .mr-tm-p-text .mr-tm-move-tag { padding: 0 5px; font-size: 9.5px; }
 .mr-tm-p-table.mr-t tbody .mr-tm-p-note { text-align: left; font-size: 12.5px; color: var(--mr-muted); }
 .mr-tm-p-note > span { position: sticky; left: calc(166 * var(--u)); padding-left: 12px; }
@@ -383,7 +428,15 @@ a.mr-tm-vs:hover { text-decoration: underline; }
 .mr-tm-p-table.mr-t tbody .mr-tm-plays { background: var(--mr-primary-soft); }
 .mr-tm-p-table.mr-t tbody .mr-tm-out-cell { background: var(--mr-sunken); }
 .mr-tm-p-game { font-size: calc(11 * var(--u)); }
-.mr-tm-p-game .mr-tm-day-on b { font-size: calc(12 * var(--u)); color: var(--mr-text); }
+.mr-tm-p-game .mr-tm-ahead { flex-direction: column; gap: 0; font-size: calc(11 * var(--u)); font-weight: 600; line-height: 14px; color: var(--mr-text-2); white-space: nowrap; }
+.mr-tm-p-game .mr-tm-ahead > b { margin-bottom: 1px; }
+.mr-tm-p-table .mr-tm-ahead > b { display: flex; align-items: center; gap: 3px; font-size: calc(12.5 * var(--u)); line-height: 17px; color: var(--mr-text); }
+.mr-tm-p-table .mr-tm-ahead > b.mr-b2b { box-shadow: 0 2px 0 var(--tone-b2b); }
+.mr-tm-p-game .mr-tm-ahead .mr-tm-matchup { margin-top: 4px; padding: 0 5px; font-size: calc(11.5 * var(--u)); line-height: 17px; }
+/* On a night under way: beside the player, and in view as the numbers slide. */
+.mr-tm-p-table.mr-t tbody .mr-tm-p-soon { text-align: left; }
+.mr-tm-p-soon .mr-tm-ahead { position: sticky; left: calc(166 * var(--u)); margin-left: 12px; font-size: calc(12 * var(--u)); font-weight: 600; color: var(--mr-text-2); white-space: nowrap; }
+.mr-tm-p-soon .mr-tm-ahead > b { font-size: calc(13.5 * var(--u)); }
 .mr-tm-p-table.mr-t tbody .mr-tm-p-empty :is(td, th) { height: 38px; font-size: 13px; }
 .mr-tm-p-table.mr-t tbody .mr-tm-p-sec th { height: 36px; background: var(--mr-table-head); text-align: left; font-size: 13px; font-weight: 500; color: var(--mr-muted); }
 .mr-tm-p-sec span { position: sticky; left: 0; padding-left: 12px; }

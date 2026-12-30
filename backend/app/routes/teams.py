@@ -161,7 +161,8 @@ async def get_team_roster_day(
 @router.get("/{team_id}/roster-nights", response_model=RosterNights)
 async def get_team_roster_nights(team_id: int):
     """For every past night of the season: how many players on the team's roster
-    that night had an NBA game, and how many of them were on a back-to-back."""
+    that night had an NBA game, and how many of them were on a back-to-back.
+    `loading` says that missing nights are being read: ask again in a few seconds."""
     if team_id <= 0:
         raise HTTPException(status_code=400, detail="Team ID must be positive")
     try:

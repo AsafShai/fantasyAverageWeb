@@ -5,7 +5,7 @@ page's date strip.
 Everything comes from memory: who was on the team that night from the past
 nights' rosters (box_score_value_service, read after a restart), his NBA team
 from the season's box scores, the games from ESPN's schedule. A night that is not
-in memory is left out rather than read from ESPN one by one.
+in memory is left out and read in the background, so the page's next request has it.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from app.config import settings
 from app.exceptions import ResourceNotFoundError
 from app.models.roster_day_models import RosterNight, RosterNights
 from app.services import player_box_store, schedule_service
-from app.services.box_score_value_service import cached_roster
+from app.services.box_score_value_service import cached_roster, read_missing_nights
 from app.services.data_provider import get_data_provider
 from app.services.roster_day_service import eastern_today
 from app.utils.constants import PRO_TEAM_MAP
@@ -85,8 +85,10 @@ async def get_roster_nights(team_id: int) -> RosterNights:
         if roster:
             rosters[day] = [pid for pid, owner in roster.items() if owner["team_id"] == team_id]
         day += timedelta(days=1)
+    missing = len(rosters) < (last - season_start).days + 1
+    loading = missing and read_missing_nights(season_start)
     if not rosters:
-        return RosterNights(team_id=team_id, nights=[])
+        return RosterNights(team_id=team_id, nights=[], loading=loading)
 
     periods = game_periods(await provider.get_pro_team_schedules())
     current = await _current_nba_teams(provider)
@@ -98,4 +100,4 @@ async def get_roster_nights(team_id: int) -> RosterNights:
         teams = [nba_team_on(day, rows[pid], current.get(pid)) for pid in players]
         play, b2b = night_counts(teams, (day - season_start).days + 1, periods)
         nights.append(RosterNight(date=day, play=play, b2b=b2b))
-    return RosterNights(team_id=team_id, nights=nights)
+    return RosterNights(team_id=team_id, nights=nights, loading=loading)

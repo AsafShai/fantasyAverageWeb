@@ -119,6 +119,7 @@ async def test_flag_on_lines_statuses_and_games(monkeypatch):
     assert final.status == "played" and final.stats.pts == 12
     assert (final.game.status, final.game.team_score, final.game.opp_score, final.game.won) == ("final", 110, 104, True)
     assert final.game_id == GAME_A
+    assert (final.is_home, by_id[15].is_home) == (True, None)
 
     live = by_id[12]
     assert live.status == "live" and live.stats.pts == 7 and live.stats.minutes == 22
