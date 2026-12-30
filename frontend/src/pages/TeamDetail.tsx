@@ -229,7 +229,7 @@ const TeamDetail = () => {
                 date={t.rosterDate || t.rosterDay?.date || t.today}
                 firstDate={t.rosterDay?.first_date}
                 lastDate={t.rosterDay?.last_date ?? t.today}
-                note={t.rosterDay && !t.rosterDayFetching ? rosterDayNote(t.rosterDay, undefined, t.noSpoilers) : t.rosterDayFetching ? 'Loading this day…' : undefined}
+                note={t.rosterDay ? rosterDayNote(t.rosterDay, undefined, t.noSpoilers) : t.rosterDayFetching ? 'Loading this day…' : undefined}
                 onChange={t.changeRosterDate}
               />
             </>

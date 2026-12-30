@@ -4,6 +4,9 @@ export type { LiveBlock }
 export type LiveMoment = 'live' | 'final'
 
 export const LIVE_POLL_MS = 60_000
+/** Before the first tip-off: slower, because the wait can be a whole day and each
+ *  check makes the backend ask ESPN again (its saved copies are fresh for 30 s). */
+export const WAITING_POLL_MS = 5 * 60_000
 
 /**
  * What the badge says: 'live' while tonight's games are being counted, 'final'
@@ -17,9 +20,20 @@ export function liveMoment(live?: LiveBlock | null): LiveMoment | null {
   return 'live'
 }
 
-/** Poll only while a game is in progress. */
+/**
+ * How often to ask again: every 60 s from the first tip-off until every game is
+ * final (gaps between games included), every 5 min while the day's games have
+ * not started, and never once all are final or when there are none.
+ *
+ * An inactive block with games can also mean the backend is holding the live
+ * numbers back (its standings check failed) rather than waiting for tip-off.
+ * The two look the same here; the slow check is harmless and picks up the
+ * live numbers when they return.
+ */
 export function livePollMs(live?: LiveBlock | null): number {
-  return live?.active && live.games_live > 0 ? LIVE_POLL_MS : 0
+  if (!live) return 0
+  if (!live.active) return live.games_total > 0 ? WAITING_POLL_MS : 0
+  return live.games_live > 0 || live.games_final < live.games_total ? LIVE_POLL_MS : 0
 }
 
 export function liveBadgeText(live: LiveBlock, short = false): string {
