@@ -1,5 +1,5 @@
 import { createApi, defaultSerializeQueryArgs, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import type { LeagueRankings, TeamDetail, LeagueSummary, LeagueShotsData, TeamPlayers, Team, TradeSuggestionsResponse, PaginatedPlayers, TimePeriod, RankingsOverTimeResponse, OverTimeSource, NbaTeamInfo, TeamDepthChart, TeamB2bRestResponse, NbaPlayerBio, NbaPlayerStatsResponse, PlayerMatchup, ProjectionStats, TeamMinutesPlayer, PlayerNextGameProjection, PlayersListResponse, PlayerStoreState, TeamsListResponse, TeamStoreState, DraftReport, MinutesResponse, UsageResponse, RegressionResponse, RegressionMode, ShootingBreakdownResponse, GameLogResponse, ScheduleResponse, TeamGameResult, AdpResponse, AdpIndexResponse, AdpQueryArgs, AdpIndexQueryArgs, AdpMoversResponse, AdpMoversQueryArgs, TodayHub, RecapNight, RankChanges, NightSurprises, PeriodSurprises, PlayerGameLogResponse, PlayerSeasonHistoryResponse, CategoryResponse, RosterDay, NextGames, LineupSlots } from '../../types/api';
+import type { LeagueRankings, TeamDetail, LeagueSummary, LeagueShotsData, TeamPlayers, Team, TradeSuggestionsResponse, PaginatedPlayers, TimePeriod, RankingsOverTimeResponse, OverTimeSource, NbaTeamInfo, TeamDepthChart, TeamB2bRestResponse, NbaPlayerBio, NbaPlayerStatsResponse, PlayerMatchup, ProjectionStats, TeamMinutesPlayer, PlayerNextGameProjection, PlayersListResponse, PlayerStoreState, TeamsListResponse, TeamStoreState, DraftReport, MinutesResponse, UsageResponse, RegressionResponse, RegressionMode, ShootingBreakdownResponse, GameLogResponse, ScheduleResponse, TeamGameResult, AdpResponse, AdpIndexResponse, AdpQueryArgs, AdpIndexQueryArgs, AdpMoversResponse, AdpMoversQueryArgs, TodayHub, RecapNight, RankChanges, NightSurprises, PeriodSurprises, PlayerGameLogResponse, PlayerSeasonHistoryResponse, CategoryResponse, RosterDay, RosterNights, NextGames, LineupSlots } from '../../types/api';
 import { fetchEarly } from '../../boot/earlyRequests';
 import { API_BASE_URL } from '../../config/api';
 import type { InjuryBadgesResponse, InjuryRecord } from '../../types/injury';
@@ -56,6 +56,10 @@ export const fantasyApi = createApi({
       }),
       // Past days never change; today is refetched when the page is revisited.
       keepUnusedDataFor: 300,
+    }),
+    getTeamRosterNights: builder.query<RosterNights, number>({
+      query: teamId => `/teams/${teamId}/roster-nights`,
+      keepUnusedDataFor: 3600,
     }),
     getLeagueSummary: builder.query<LeagueSummary, void>({
       query: () => '/league/summary',
@@ -414,6 +418,7 @@ export const {
   useGetRankingsQuery,
   useGetTeamDetailQuery,
   useGetTeamRosterDayQuery,
+  useGetTeamRosterNightsQuery,
   useGetLeagueSummaryQuery,
   // useGetCategoryRankingsQuery,
   useGetTodayHubQuery,

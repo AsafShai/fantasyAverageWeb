@@ -123,7 +123,7 @@ export function weekGameCount(
 }
 
 export function teamPlaysOnDate(
-  opponents: Map<string, string>,
+  opponents: ReadonlyMap<string, unknown>,
   abbreviation: string,
   date: string,
 ): boolean {
@@ -132,7 +132,7 @@ export function teamPlaysOnDate(
 
 /** Either night of a back-to-back: the team plays on `date` and again the day before or after. */
 export function isBackToBackGameDay(
-  opponents: Map<string, string>,
+  opponents: ReadonlyMap<string, unknown>,
   abbreviation: string,
   date: string,
 ): boolean {

@@ -483,3 +483,7 @@ export type RosterDayMove = Schemas['RosterDayMove']
  * - `live`: Today only, while the backend live flag is on.
  */
 export type RosterDay = Schemas['RosterDay']
+
+// The Team page's night strip: GET /teams/{id}/roster-nights
+/** Past nights only, and only those the backend still has the roster of. */
+export type RosterNights = Schemas['RosterNights']

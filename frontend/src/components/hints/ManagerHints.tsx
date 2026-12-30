@@ -1,10 +1,6 @@
 import { useState } from 'react'
-import { FF_MANAGER_HINTS } from '../../config/featureFlags'
-import { useMyTeam } from '../../context/MyTeamContext'
-import { useTeamHints, type UseTeamHintsOptions } from '../../hooks/useTeamHints'
-import type { PaceContext } from '../../utils/slotProjection'
+import type { useTeamHints } from '../../hooks/useTeamHints'
 import type { TeamHint } from '../../utils/teamHints/types'
-import type { RosterDay, TeamDetail } from '../../types/api'
 import { HintPlayerRow } from './HintPlayerRow'
 import SlotUsageGuidanceBlock from '../SlotUsageGuidanceBlock'
 import { hasSlotUsageGuidance } from '../../utils/slotUsageAnalysis'
@@ -97,74 +93,25 @@ function HintRow({
   )
 }
 
-interface ManagerHintsCardProps extends UseTeamHintsOptions {
-  teamId: number
+/** The hints of a team, most useful first. The window around it brings the title. */
+export function ManagerHints({ hints, teamName, layout = 'desktop' }: {
+  hints: ReturnType<typeof useTeamHints>
   teamName?: string | null
-  className?: string
   layout?: HintsLayout
-  /** Inside mobile Card — hide duplicate section title. */
-  embedded?: boolean
-}
-
-export default function ManagerHintsCard({
-  teamId,
-  teamName,
-  teamDetail,
-  rosterDay,
-  slateDate,
-  slotPace,
-  includeSchedule = true,
-  className = '',
-  layout = 'desktop',
-  embedded = false,
-}: ManagerHintsCardProps) {
-  const { visible, hiddenCount, dismiss, teamName: loadedName, expandAll } = useTeamHints(teamId, {
-    teamDetail,
-    rosterDay,
-    slateDate,
-    slotPace,
-    includeSchedule,
-  })
+}) {
+  const { visible, hiddenCount, dismiss, expandAll } = hints
   const [expanded, setExpanded] = useState(false)
-  const displayName = teamName ?? loadedName ?? 'your team'
   const rows = expanded ? expandAll : visible
 
-  if (expandAll.length === 0) return null
-
-  const sectionClass = [
-    'mgr-hints-section',
-    layout === 'desktop' ? 'mgr-hints-section--desktop' : 'mgr-hints-section--mobile',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ')
-
-  const head = (
-    <div className={`mgr-hints-head ${layout === 'desktop' && !embedded ? 'mgr-hints-head--desktop' : ''}`}>
-      {embedded ? (
-        <div className="flex items-center gap-2">
-          <p className="mgr-hints-sub">
-            for {displayName} · roster, ranks & tonight&apos;s slate
-          </p>
-          <WeightedMark />
-        </div>
-      ) : (
-        <>
-          <div className="flex items-center gap-2">
-            <h2 className="mgr-hints-title">Manager hints</h2>
-            <WeightedMark />
-          </div>
-          <p className="mgr-hints-sub">
-            for {displayName} · roster, ranks & tonight&apos;s slate
-          </p>
-        </>
-      )}
-    </div>
-  )
-
   return (
-    <section className={sectionClass} aria-label="Manager hints">
-      {head}
+    <div className={`mgr-hints-section mgr-hints-section--${layout}`}>
+      <div className="mgr-hints-head">
+        <div className="flex items-center gap-2">
+          <p className="mgr-hints-sub">for {teamName ?? 'your team'} · roster, ranks & tonight&apos;s slate</p>
+          <WeightedMark stripe={false} />
+        </div>
+      </div>
+      {rows.length === 0 && <p className="mgr-hints-sub">No hints right now.</p>}
       <ul className="mgr-hints-list">
         {rows.map((h) => (
           <HintRow key={h.id} hint={h} onDismiss={dismiss} layout={layout} />
@@ -175,38 +122,6 @@ export default function ManagerHintsCard({
           Show {hiddenCount} more
         </Button>
       )}
-    </section>
-  )
-}
-
-/** Team page: only for the user’s own team. */
-export function ManagerHintsTeamSection({
-  teamId,
-  layout = 'desktop',
-  teamDetail,
-  rosterDay,
-  slateDate,
-  slotPace,
-}: {
-  teamId: number
-  layout?: HintsLayout
-  teamDetail?: TeamDetail | null
-  rosterDay?: RosterDay | null
-  slateDate?: string | null
-  slotPace?: PaceContext
-}) {
-  const { myTeamId, myTeam, isMyTeam } = useMyTeam()
-  if (!FF_MANAGER_HINTS || !isMyTeam(teamId)) return null
-  return (
-    <ManagerHintsCard
-      teamId={myTeamId!}
-      teamName={myTeam?.team_name}
-      teamDetail={teamDetail}
-      rosterDay={rosterDay}
-      slateDate={slateDate}
-      slotPace={slotPace}
-      layout={layout}
-      embedded={layout === 'mobile'}
-    />
+    </div>
   )
 }

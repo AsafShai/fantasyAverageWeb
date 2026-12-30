@@ -43,7 +43,7 @@ class RosterDayGame(BaseModel):
 
 
 class RosterDayPlayer(OmitWhenNone):
-    omit_when_none: ClassVar[tuple[str, ...]] = ('game', 'game_id')
+    omit_when_none: ClassVar[tuple[str, ...]] = ('game', 'game_id', 'usg')
     player_id: int
     player_name: str
     positions: list[str]
@@ -60,6 +60,9 @@ class RosterDayPlayer(OmitWhenNone):
     # ESPN event id of his NBA game that day, when his team plays. Present even
     # when `game` is left out (live scores off, or the game has not tipped).
     game_id: Optional[str] = None
+    # USG% of that game, from the stored box scores. Left out for today and for a
+    # night whose box scores are not stored yet.
+    usg: Optional[float] = None
 
 
 class RosterDayMovePlayer(BaseModel):
@@ -91,3 +94,18 @@ class RosterDay(LiveAware):
     last_date: date
     players: list[RosterDayPlayer]
     moves: list[RosterDayMove]
+
+
+class RosterNight(BaseModel):
+    date: date
+    # Players on the roster that night whose NBA team had a game, and how many
+    # of those games were one night of a back-to-back.
+    play: int
+    b2b: int
+
+
+class RosterNights(BaseModel):
+    """Past nights only: today's and later counts follow from the current roster
+    and the schedule. A night whose rosters are not in memory is left out."""
+    team_id: int
+    nights: list[RosterNight]

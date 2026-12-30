@@ -207,6 +207,7 @@ async def test_get_roster_day_builds_the_day_and_caches_without_db():
          patch.object(svc.schedule_service, "get_season_start_date", AsyncMock(return_value=season_start)), \
          patch.object(svc, "eastern_today", return_value=date(2026, 11, 5)), \
          patch.object(svc.box_score_service, "scoreboard_for", AsyncMock(return_value={"games": []})), \
+         patch.object(service, "_usage", AsyncMock(return_value={10: 24.6, 11: 12.0})), \
          patch.object(service, "_get", side_effect=fake_get):
         day = await service.get_roster_day(1, date(2026, 11, 4))
         assert day.scoring_period_id == 16 and day.is_today is False and day.has_games is True
@@ -215,6 +216,8 @@ async def test_get_roster_day_builds_the_day_and_caches_without_db():
         assert by_name["Starter Guy"].status == "played" and by_name["Starter Guy"].opponent == "SAC"
         assert by_name["Starter Guy"].game_id
         assert by_name["Starter Guy"].stats.pts == 21
+        assert by_name["Starter Guy"].usg == 24.6 and by_name["Bench Guy"].usg is None
+        assert "usg" not in by_name["Off Day"].model_dump(mode="json")
         assert by_name["Bench Guy"].status == "dnp" and by_name["Bench Guy"].stats is None
         assert by_name["Off Day"].status == "no_game" and by_name["Off Day"].game_id is None
         assert calls.count("mRoster") == 1

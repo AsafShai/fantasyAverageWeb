@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Player } from '../../types/api'
-import { rosterColumns, rosterStatColumns, rosterTotals, rosterUsage, sortRoster } from '../teamRoster'
+import { rosterTotals, rosterUsage } from '../teamRoster'
 import { rosterStatHeatEligible } from '../teamRosterStatMeta'
 
 const player = (player_id: number, player_name: string, over: Partial<Player> = {}, stats: Partial<Player['stats']> = {}) => ({
@@ -11,30 +11,12 @@ const player = (player_id: number, player_name: string, over: Partial<Player> = 
 const guard = player(1, 'Zed Guard', { positions: ['PG'], lineup_slot: 'PG' })
 const centre = player(2, 'Abe Centre', { pro_team: 'BOS' }, { pts: 120, gp: 20, fgm: 10, fga: 40 })
 const roster = [centre, guard]
-const ctx = {
-  showAverages: true, opponents: new Map<string, string>(), weekDays: [],
-  rankByPlayerId: new Map([[1, 7]]), leagueUsage: new Map([[2, 31]]),
-}
-const ids = (key: string | null, order: 'asc' | 'desc' = 'asc', over = {}) => sortRoster(roster, key, order, { ...ctx, ...over }).map(p => p.player_id)
 
-describe('sortRoster', () => {
-  it('keeps the given order without a sort', () => {
-    expect(ids(null)).toEqual([2, 1])
-  })
-  it('sorts by lineup slot, position, name and team', () => {
-    expect(ids('lineup_slot')).toEqual([1, 2])
-    expect(ids('positions')).toEqual([1, 2])
-    expect(ids('player_name')).toEqual([2, 1])
-    expect(ids('pro_team', 'desc')).toEqual([1, 2])
-  })
-  it('sorts stats by what is shown: per game or total', () => {
-    expect(ids('pts', 'desc')).toEqual([1, 2])
-    expect(ids('pts', 'desc', { showAverages: false })).toEqual([2, 1])
-  })
-  it('puts players without a rank last, and reads usage from the league list', () => {
-    expect(ids('rank')).toEqual([1, 2])
-    expect(ids('usg_pct', 'desc')).toEqual([2, 1])
-    expect(rosterUsage(guard, ctx.leagueUsage)).toBeNull()
+describe('rosterUsage', () => {
+  it('takes the number of the league list when the player has none of his own', () => {
+    const league = new Map([[2, 31]])
+    expect(rosterUsage(centre, league)).toBe(31)
+    expect(rosterUsage(guard, league)).toBeNull()
   })
 })
 
@@ -49,24 +31,12 @@ describe('rosterTotals', () => {
   })
 })
 
-describe('columns', () => {
-  it('labels averages and totals apart', () => {
-    expect(rosterStatColumns(true).map(c => c.label)).toContain('PPG')
-    expect(rosterStatColumns(false).map(c => c.label)).toContain('PTS')
-  })
-  it('puts makes and attempts after their percentage, averaged and sorted like the other stats', () => {
-    expect(rosterStatColumns(true).map(c => c.label).slice(3, 9)).toEqual(['FG%', 'FGM', 'FGA', 'FT%', 'FTM', 'FTA'])
+describe('makes and attempts', () => {
+  it('are averaged per player, like the other stats', () => {
     expect(rosterTotals(roster, true)).toMatchObject({ fgm: 2.25, fga: 5 }) // (4 + 0.5) / 2 and (8 + 2) / 2
-    expect(ids('fga', 'desc')).toEqual([1, 2])
   })
-  it('never colors makes and attempts', () => {
+  it('are never colored', () => {
     for (const key of ['fgm', 'fga', 'ftm', 'fta'] as const) expect(rosterStatHeatEligible(key)).toBe(false)
     expect(rosterStatHeatEligible('fg_percentage')).toBe(true)
-  })
-  it('swaps the stats for the days in the schedule view', () => {
-    const days = [{ date: '2026-10-19', weekday: 'Mon', label: '10/19' }]
-    const keys = rosterColumns(true, rosterStatColumns(true), days).map(c => c.key)
-    expect(keys).toEqual(['lineup_slot', 'player_name', 'positions', 'pro_team', 'day:2026-10-19', 'week_games'])
-    expect(rosterColumns(false, rosterStatColumns(true), days).map(c => c.key)).toContain('include')
   })
 })

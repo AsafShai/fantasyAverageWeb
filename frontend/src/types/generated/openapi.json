@@ -340,6 +340,48 @@
         }
       }
     },
+    "/api/teams/{team_id}/roster-nights": {
+      "get": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Get Team Roster Nights",
+        "description": "For every past night of the season: how many players on the team's roster\nthat night had an NBA game, and how many of them were on a back-to-back.",
+        "operationId": "get_team_roster_nights_api_teams__team_id__roster_nights_get",
+        "parameters": [
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RosterNights"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/league/today": {
       "get": {
         "tags": [
@@ -9953,6 +9995,9 @@
           },
           "game_id": {
             "type": "string"
+          },
+          "usg": {
+            "type": "number"
           }
         },
         "type": "object",
@@ -10035,6 +10080,45 @@
           "pts",
           "to"
         ]
+      },
+      "RosterNight": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "play": {
+            "type": "integer"
+          },
+          "b2b": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "play",
+          "b2b"
+        ]
+      },
+      "RosterNights": {
+        "properties": {
+          "team_id": {
+            "type": "integer"
+          },
+          "nights": {
+            "items": {
+              "$ref": "#/components/schemas/RosterNight"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object",
+        "required": [
+          "team_id",
+          "nights"
+        ],
+        "description": "Past nights only: today's and later counts follow from the current roster\nand the schedule. A night whose rosters are not in memory is left out."
       },
       "ScheduleCalendarDay": {
         "properties": {

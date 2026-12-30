@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router'
 import { Suspense, useState, useEffect, useRef } from 'react'
 import Footer from './Footer'
+import { HintsBell } from './hints/HintsBell'
 import { SettingsLink } from './SettingsLink'
 import { SettingsSidebar } from './SettingsSidebar'
 import { SettingsOverlayProvider } from './settingsOverlay'
@@ -410,7 +411,8 @@ const NavShell = ({ darkMode, setDarkMode, setSearchOpen }: NavShellProps) => {
               </div>
             </div>
             {/* Outside the row above, which scrolls when the window is narrow. */}
-            <div className="hidden md:block ml-2 shrink-0 2xl:ml-3">
+            <div className="hidden md:flex items-center gap-1 ml-2 shrink-0 2xl:ml-3">
+              <HintsBell className={`${gearClass(false)} h-8 w-8`} />
               <SettingsLink size={18} className={active => `${gearClass(active)} h-8 w-8`} />
             </div>
 

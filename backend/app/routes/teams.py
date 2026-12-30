@@ -3,7 +3,8 @@ from app.models import TeamDetail, TeamPlayers, Team, StatTimePeriod
 from app.exceptions import InvalidParameterError, ResourceNotFoundError, DataSourceError
 from app.services.team_service import TeamService
 from app.services.roster_day_service import get_roster_day_service
-from app.models.roster_day_models import RosterDay
+from app.services.roster_nights_service import get_roster_nights
+from app.models.roster_day_models import RosterDay, RosterNights
 from typing import Annotated, List, Optional
 from app.utils.single_flight import served_stale
 from app.utils.utils import latest_client_date
@@ -155,3 +156,20 @@ async def get_team_roster_day(
     except Exception as e:
         logger.exception(f"Error getting roster day for team {team_id} on {day}: {e}")
         raise HTTPException(status_code=500, detail="Failed to retrieve the roster for that day")
+
+
+@router.get("/{team_id}/roster-nights", response_model=RosterNights)
+async def get_team_roster_nights(team_id: int):
+    """For every past night of the season: how many players on the team's roster
+    that night had an NBA game, and how many of them were on a back-to-back."""
+    if team_id <= 0:
+        raise HTTPException(status_code=400, detail="Team ID must be positive")
+    try:
+        return await get_roster_nights(team_id)
+    except ResourceNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except DataSourceError as e:
+        raise HTTPException(status_code=503, detail=str(e))
+    except Exception as e:
+        logger.exception(f"Error getting roster nights for team {team_id}: {e}")
+        raise HTTPException(status_code=500, detail="Failed to retrieve the roster's nights")

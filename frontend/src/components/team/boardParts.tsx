@@ -1,0 +1,147 @@
+import type { MouseEvent, ReactNode } from 'react'
+import { Link } from 'react-router'
+import type { BoardGame, BoardRow } from '../../hooks/useTeamBoard'
+import type { PlayerMatchup } from '../../types/api'
+import { bestCat, RANK_LABELS } from '../../utils/bestCat'
+import { formatSlateDate, isBackToBackGameDay, type WeekScheduleDay } from '../../utils/slateWindow'
+import { zText, zTone, type StatCell } from '../../utils/teamBoard'
+import { gameOn, versus, type NbaGames } from '../../utils/teamNights'
+import { cx } from '../../ui'
+import { NbaTeamLogo } from '../NbaTeamSelect'
+
+/** Pieces of the players table that the desktop and the phone share. */
+
+export function SlotTag({ slot, empty = false }: { slot: string; empty?: boolean }) {
+  return (
+    <span className={cx('mr-tm-slot', empty ? 'mr-empty' : slot === 'IR' ? 'mr-ir' : slot === 'BE' && 'mr-be')} title={slot === 'IR' ? 'Injured reserve' : slot === 'BE' ? 'Bench' : undefined}>
+      {slot}
+    </span>
+  )
+}
+
+/** Added or dropped that night. */
+export function MoveTag({ move }: { move: 'Added' | 'Dropped' | null }) {
+  if (!move) return null
+  return (
+    <span
+      className={`mr-pill mr-square mr-tm-move-tag ${move === 'Added' ? 'mr-pill-added' : 'mr-pill-out'}`}
+      title={move === 'Added' ? 'First day on this roster' : 'Last day on this roster'}
+    >
+      {move}
+    </span>
+  )
+}
+
+export function StatText({ cell }: { cell: StatCell | undefined }) {
+  if (!cell) return <span className="mr-tm-none">–</span>
+  return (
+    <>
+      <span>{cell.text}</span>
+      {cell.sub && <span className="mr-tm-shots">{cell.sub}</span>}
+    </>
+  )
+}
+
+/** A Z that opens the Z of every category. */
+export function ZButton({ z, live = false, label, onClick }: {
+  z: number | null
+  live?: boolean
+  /** Whose Z it is. */
+  label: string
+  onClick?: ((event: MouseEvent<HTMLElement>) => void) | null
+}) {
+  if (z == null) return <span className="mr-tm-none">–</span>
+  const cls = `mr-tm-z ${live ? 'mr-flat' : `mr-${zTone(z)}`}`
+  if (!onClick) return <span className={cls}>{zText(z)}</span>
+  return (
+    <button type="button" className={cls} aria-haspopup="dialog" aria-label={`${label}: Z ${zText(z)}. Show every category`} onClick={onClick}>
+      {zText(z)}
+    </button>
+  )
+}
+
+/** "FG% #21 ›": the category to like most in tonight's opponent, opening the matchup and projection. */
+export function MatchupButton({ row, onOpen }: { row: BoardRow; onOpen: (matchup: PlayerMatchup) => void }) {
+  const { matchup, player } = row
+  if (!matchup || !player) return null
+  const [category, rank] = bestCat(matchup.def_ranks)
+  return (
+    <button
+      type="button"
+      className={`mr-tm-matchup ${rank >= 21 ? 'mr-up' : rank <= 10 ? 'mr-down' : 'mr-even'}`}
+      aria-haspopup="dialog"
+      aria-label={`${player.name} against ${matchup.opponent}: ${RANK_LABELS[category]} defense ranks ${rank} of 30. Show the matchup and projection`}
+      onClick={() => onOpen(matchup)}
+    >
+      {RANK_LABELS[category]} #{rank} <span aria-hidden="true">›</span>
+    </button>
+  )
+}
+
+/** The game's box score, when there is one to open. */
+export function BoxScoreLink({ game, className, children }: { game: BoardGame; className?: string; children: ReactNode }) {
+  if (!game.href) return <span className={className}>{children}</span>
+  return <Link to={game.href} className={className} aria-label={`Box score, ${game.title}`} title="Box score">{children}</Link>
+}
+
+export function LiveClock({ clock }: { clock: string }) {
+  return <span className="mr-tm-clock"><i aria-hidden="true" />{clock}</span>
+}
+
+const dayName = (date: string) => formatSlateDate(date, { weekday: 'long', month: 'short', day: 'numeric' })
+
+/** What a screen reader hears for a day, and the tooltip. */
+function dayText(games: NbaGames, team: string, date: string) {
+  const game = gameOn(games, team, date)
+  return `${dayName(date)}: ${game ? `${versus(game)}${isBackToBackGameDay(games, team, date) ? ', back-to-back' : ''}` : 'no game'}`
+}
+
+/** One day of the schedule: logo and opponent, with an orange line on a back-to-back. */
+export function DayGame({ games, team, date }: { games: NbaGames; team: string; date: string }) {
+  const game = gameOn(games, team, date)
+  if (!game) return <span className="mr-tm-day-off"><i aria-hidden="true" /><span className="sr-only">No game</span></span>
+  return (
+    <span className={cx('mr-tm-day-on', isBackToBackGameDay(games, team, date) && 'mr-b2b')} title={dayText(games, team, date)}>
+      <NbaTeamLogo abbr={game.opponent} size={20} />
+      <span>{versus(game)}</span>
+    </span>
+  )
+}
+
+/** The next seven nights as logos only. */
+export function NextNights({ games, team, days }: { games: NbaGames; team: string; days: WeekScheduleDay[] }) {
+  return (
+    <span className="mr-tm-next">
+      {days.map(({ date }) => {
+        const game = gameOn(games, team, date)
+        return (
+          <span key={date} className={cx(game && isBackToBackGameDay(games, team, date) && 'mr-b2b')} title={dayText(games, team, date)}>
+            {game ? <NbaTeamLogo abbr={game.opponent} size={19} /> : <i aria-hidden="true" />}
+            <span className="sr-only">{dayText(games, team, date)}</span>
+          </span>
+        )
+      })}
+    </span>
+  )
+}
+
+export function NextNightsHead({ days }: { days: WeekScheduleDay[] }) {
+  return (
+    <>
+      <span className="mr-tm-next-title">Next 7 nights <B2bKey /></span>
+      <span className="mr-tm-next" aria-hidden="true">
+        {days.map(day => <span key={day.date}>{day.weekday.slice(0, 1)}</span>)}
+      </span>
+    </>
+  )
+}
+
+export function B2bKey() {
+  return <span className="mr-tm-b2bkey" title="Orange line: back-to-back"><i aria-hidden="true" />b2b</span>
+}
+
+/** "12 NBA", coloured by volume like the Schedule page. */
+export function NbaCount({ count, volume }: { count: number; volume: 'none' | 'low' | 'normal' | 'high' }) {
+  const words = { none: 'no games', low: 'a light night', normal: 'a normal night', high: 'a big night' }[volume]
+  return <span className={`mr-tm-nba mr-${volume}`} title={`${count} NBA games: ${words}`}>{count}<i> NBA</i></span>
+}

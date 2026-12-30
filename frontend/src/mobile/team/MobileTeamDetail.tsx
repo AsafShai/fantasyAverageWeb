@@ -1,152 +1,187 @@
-import { useEffect } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { Link } from 'react-router'
 import DataDateBadge from '../../components/DataDateBadge'
-import { TeamScoreboard } from '../../components/team/TeamScoreboard'
-import { averagesNote, liveSectionNote, startersNote, tonightGp, tonightPoints } from '../../utils/live'
-import { LiveBadgeMobile } from '../../ui/LiveBadgeMobile'
-import { PhoneCard, Segmented } from '../../ui'
-import MobileRoster from './MobileRoster'
-import MobileRosterCoverage from './MobileRosterCoverage'
-import type { MobileTeamDetailProps, TeamTab } from './types'
-import { ManagerHintsTeamSection } from '../../components/hints/ManagerHintsCard'
+import { MatchupExpandPanel } from '../../components/MatchupDisplay'
+import { MyTeamMark } from '../../components/MyTeamMark'
+import { BoardGap, NightFoot, PeriodCoverage } from '../../components/team/BoardStates'
+import { NightStrip } from '../../components/team/NightStrip'
+import { ShootingPart, SlotUsagePart, TeamSummary, TonightPoints } from '../../components/team/TeamRail'
 import TeamTrades from '../../components/team/TeamTrades'
+import { useBoardWindows } from '../../components/team/useBoardWindows'
 import { useTeamTrades } from '../../components/team/useTeamTrades'
+import { ZSheet } from '../../components/team/ZPanel'
+import { TeamShareButton } from '../../components/share/TeamShareButton'
+import { WeightedMark } from '../../components/WeightedMark'
+import { useTeamBoard } from '../../hooks/useTeamBoard'
+import { SCHEDULE_LENGTHS, type TeamDetailPage, type ViewId } from '../../hooks/useTeamDetailPage'
+import type { TeamDetail } from '../../types/api'
+import { formatShort } from '../../utils/dateRange'
+import { averagesNote, liveMoment } from '../../utils/live'
+import { analyzeSlotUsage, hasSlotUsage } from '../../utils/slotUsageAnalysis'
+import { BottomSheet, PhoneCard, Segmented, tabKeys, tabPanelProps, tabProps, useSheetHistory } from '../../ui'
+import { LiveBadgeMobile } from '../../ui/LiveBadgeMobile'
+import { BoardOptions, ColorsKey, CustomDates } from './BoardSheets'
+import { PhoneBoard, PhoneBoardHead } from './PhoneBoard'
+import type { TeamTab } from './types'
+import { useSlide } from './useSlide'
 import './team.css'
 
-const TAB_OPTIONS: { value: TeamTab; label: string }[] = [
-  { value: 'roster', label: 'Roster' },
-  { value: 'slots', label: 'Slots & coverage' },
-  { value: 'trades', label: 'Trades' },
-  { value: 'stats', label: 'Team Statistics' },
+const TABS: Record<TeamTab, string> = { roster: 'Roster', slots: 'Slot usage', trades: 'Trades', stats: 'Team Statistics' }
+
+const VIEWS: { value: ViewId; label: string }[] = [
+  { value: 'night', label: 'Night' },
+  { value: 'schedule', label: 'Schedule' },
+  { value: 'last_7', label: '7d' },
+  { value: 'last_15', label: '15d' },
+  { value: 'last_30', label: '30d' },
+  { value: 'season', label: 'Season' },
+  { value: 'custom', label: 'Custom' },
 ]
 
-const pct3 = (v: number) => (v * 100).toFixed(2) + '%'
+/** The Team page on a phone: the players first, the team's own numbers in tabs beside them. */
+export default function MobileTeamDetail({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
+  const { team_id: id, team_name: name } = team.team
+  const tabsId = useId()
+  const { hasTrades, isLoading, isError } = useTeamTrades(id)
+  const trades = hasTrades && !isError
+  const { tab, setTab } = t
+  const shown = (tab === 'trades' && !trades) || (tab === 'slots' && !hasSlotUsage(team.slot_usage)) ? 'roster' : tab
+  const tabs = (Object.keys(TABS) as TeamTab[]).filter(key => (key !== 'trades' || trades) && (key !== 'slots' || hasSlotUsage(team.slot_usage)))
+  const unbalanced = hasSlotUsage(team.slot_usage) && analyzeSlotUsage(team.slot_usage, t.slotPace ?? { avgPace: null, gameDaysLeft: null }).balance !== null
 
-/**
- * Phone Team page: header card, then Roster, Slots & coverage, Trades
- * (only when this team has any), and Team Statistics last.
- * All state lives in TeamDetail; this only lays it out.
- */
-export default function MobileTeamDetail(p: MobileTeamDetailProps) {
-  const t = p.team
-  const { tab, onTab } = p
-  const pointsTonight = tonightPoints(t.live, t.tonight)
-  const { hasTrades, isLoading, isError } = useTeamTrades(t.team.team_id)
-  const showTrades = hasTrades && !isError
-  const tabs = showTrades ? TAB_OPTIONS : TAB_OPTIONS.filter(option => option.value !== 'trades')
-
+  // A link to Trades of a team that has none lands on the players.
   useEffect(() => {
-    if (!isLoading && !showTrades && tab === 'trades') onTab('roster')
-  }, [isLoading, showTrades, tab, onTab])
+    if (!isLoading && !trades && tab === 'trades') setTab('roster')
+  }, [isLoading, trades, tab, setTab])
 
   return (
-    <div className="mr-root mr-page mr-tm-page" data-testid="mobile-team-page">
-      <TeamScoreboard
-        teamId={t.team.team_id}
-        teamName={t.team.team_name}
-        rank={t.ranking_stats.rank}
-        totalPoints={t.ranking_stats.total_points}
-        gp={t.raw_averages.gp}
-        teamCount={p.teamCount}
-        categories={t.category_ranks}
-        espnUrl={t.espn_url}
-        share={p.share}
-        badge={t.data_date
-          ? <DataDateBadge dataDate={t.data_date} />
-          : <LiveBadgeMobile live={t.live} espnUpdatedAt={p.espnUpdatedAt} note={averagesNote(t.live, 'averages', true)} />}
-        pointsTonight={pointsTonight}
-        pointsDown={(t.tonight?.points ?? 0) < 0}
-        gpTonight={tonightGp(t.live, t.tonight)}
-        playingNote={startersNote(t.live, t.tonight)}
-        liveNote={liveSectionNote(t.live, 'stats')}
-      />
-
-      <ManagerHintsTeamSection teamId={t.team.team_id} layout="desktop" teamDetail={t} slotPace={p.slotPace} />
-
-      <Segmented label="Team page section" options={tabs} value={showTrades || p.tab !== 'trades' ? p.tab : 'roster'} onChange={p.onTab} />
-
-      {p.tab === 'stats' && (
-        <>
-          <PhoneCard title="Team statistics">
-            <div>
-              <div className="mr-kv"><span>Overall rank</span><b>#{t.ranking_stats.rank}</b></div>
-              <div className="mr-kv">
-                <span>Total points</span>
-                <b>
-                  {tonightPoints(t.live, t.tonight) && (
-                    <span className={`mr-delta ${(t.tonight?.points ?? 0) < 0 ? 'mr-delta-down' : 'mr-delta-up'}`}>{tonightPoints(t.live, t.tonight)} </span>
-                  )}
-                  {t.ranking_stats.total_points}
-                </b>
-              </div>
-              <div className="mr-kv">
-                <span>Field goals</span>
-                <b>{t.shot_chart.fgm}/{t.shot_chart.fga} ({pct3(t.shot_chart.fg_percentage)})</b>
-              </div>
-              <div className="mr-kv">
-                <span>Free throws</span>
-                <b>{t.shot_chart.ftm}/{t.shot_chart.fta} ({pct3(t.shot_chart.ft_percentage)})</b>
-              </div>
-              <div className="mr-kv">
-                <span>Total Games Played</span>
-                <b>
-                  {t.raw_averages.gp}
-                  {tonightGp(t.live, t.tonight) && <span className="mr-delta mr-delta-up">{tonightGp(t.live, t.tonight)}</span>}
-                </b>
-              </div>
-            </div>
-          </PhoneCard>
-          <PhoneCard title="Shot chart">
-            <div className="mr-tiles mr-c3">
-              {[
-                ['FGM', t.shot_chart.fgm],
-                ['FGA', t.shot_chart.fga],
-                ['FG%', pct3(t.shot_chart.fg_percentage)],
-                ['FTM', t.shot_chart.ftm],
-                ['FTA', t.shot_chart.fta],
-                ['FT%', pct3(t.shot_chart.ft_percentage)],
-              ].map(([k, v]) => (
-                <div key={k} className="mr-tile">
-                  <span className="mr-tile-k truncate">{k}</span>
-                  <span className="mr-tile-v">{v}</span>
-                </div>
-              ))}
-            </div>
-          </PhoneCard>
-          <PhoneCard title="Per-game averages">
-            <div className="mr-tiles mr-c4">
-              {p.perGameCategories.map((k) => (
-                <div key={k} className="mr-tile" title={p.categoryNames[k] ?? k}>
-                  <span className="mr-tile-k truncate">{k}</span>
-                  <span className="mr-tile-v">{(t.raw_averages.stats?.[k] ?? 0).toFixed(2)}</span>
-                </div>
-              ))}
-            </div>
-          </PhoneCard>
-        </>
-      )}
-
-      {p.tab === 'roster' && <MobileRoster {...p} />}
-
-      {p.tab === 'trades' && showTrades && <TeamTrades teamId={t.team.team_id} />}
-
-      {p.tab === 'slots' && (
-        <>
-          {t.slot_usage && Object.keys(t.slot_usage).length > 0 && (
-            <PhoneCard title="Slot usage">
-              {liveSectionNote(t.live, 'slots') && <span className="mr-meta">{liveSectionNote(t.live, 'slots')}</span>}
-              {p.slotMeta}
-              <div className="mr-tm-slots">{p.slotUsageNode}</div>
-            </PhoneCard>
-          )}
-          <MobileRosterCoverage
-            players={t.players ?? []}
-            horizon={p.horizon}
-            onHorizonChange={p.onHorizon}
-            selectedDate={p.coverageDate}
-            onSelectDate={p.onCoverageDate}
-          />
-        </>
-      )}
+    <div className="mr-root mr-page mr-tm-page mr-tm-phone" data-testid="mobile-team-page">
+      <header className="mr-tm-ptop">
+        <div className="mr-tm-ptop-line">
+          <Link to="/teams" className="mr-tm-pback" aria-label="Back to Teams">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </Link>
+          <h1>{name}</h1>
+          <span className="mr-tm-share"><TeamShareButton teamId={id} teamName={name} teamCount={t.teamCount} sheet /></span>
+        </div>
+        <div className="mr-tm-ptop-line mr-tm-figs">
+          <button type="button" onClick={() => setTab('stats')} title="Open team statistics">
+            <b>#{team.ranking_stats.rank ?? '—'}</b>
+            <TonightPoints team={team} />
+            <span><b>{team.ranking_stats.total_points}</b> pts</span>
+          </button>
+          <MyTeamMark teamId={id} />
+          <span className="mr-tm-figs-end">
+            {team.data_date
+              ? <DataDateBadge dataDate={team.data_date} />
+              : <LiveBadgeMobile live={team.live} espnUpdatedAt={t.leagueSummary?.espn_updated_at} note={averagesNote(team.live, 'averages', true)} />}
+          </span>
+        </div>
+        <div role="tablist" aria-label="Team page section" className="mr-tm-tabs mr-noscroll" onKeyDown={tabKeys}>
+          {tabs.map(key => (
+            <button key={key} type="button" className="mr-tm-tab" {...tabProps(tabsId, key, key === shown)} onClick={() => setTab(key)}>
+              {TABS[key]}
+              {key === 'slots' && unbalanced && <><i className="mr-tm-dot" aria-hidden="true" /><span className="sr-only"> (needs a rebalance)</span></>}
+            </button>
+          ))}
+        </div>
+      </header>
+      <div {...tabPanelProps(tabsId, shown)} className={shown === 'roster' ? undefined : 'mr-tm-ppanel'}>
+        {shown === 'roster' && <PhoneRoster t={t} team={team} />}
+        {shown === 'slots' && <PhoneCard title="Slot usage"><SlotUsagePart t={t} team={team} /></PhoneCard>}
+        {shown === 'trades' && <PhoneCard title="Trades"><TeamTrades teamId={id} /></PhoneCard>}
+        {shown === 'stats' && (
+          <>
+            <PhoneCard title="Team statistics"><TeamSummary t={t} team={team} /></PhoneCard>
+            <PhoneCard title="Shooting and averages"><ShootingPart t={t} team={team} /></PhoneCard>
+          </>
+        )}
+      </div>
     </div>
+  )
+}
+
+function PhoneRoster({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
+  const board = useTeamBoard(t)
+  const windows = useBoardWindows(t, team, board)
+  const zSheet = useSheetHistory('team-z')
+  const matchupSheet = useSheetHistory('team-matchup')
+  const options = useSheetHistory('team-options')
+  const colors = useSheetHistory('team-colors')
+  const dates = useSheetHistory('team-dates')
+  const [picking, setPicking] = useState(false)
+  const period = t.view === 'period'
+  const hasRows = !!board.rows?.some(row => row.player)
+  const { head, body, at, onHeadScroll, onBodyScroll, onMore } = useSlide(`${t.view}|${t.scheduleLength}|${hasRows}`)
+  const openZ: Parameters<typeof PhoneBoardHead>[0]['onZ'] = row => {
+    windows.openZ(row)
+    zSheet.show()
+  }
+  const range = t.viewId === 'custom' ? t.customRange : null
+
+  return (
+    <section className="mr-tm-proster" aria-label="Roster">
+      <h2 className="sr-only">Players</h2>
+      <div className="mr-tm-psticky">
+        <NightStrip
+          months={t.months} night={t.night} tonight={t.tonight} first={t.firstNight} last={t.lastNight}
+          live={liveMoment(team.live) === 'live'} onPick={t.pickNight}
+        />
+        <div className="mr-tm-pviews">
+          <Segmented
+            label="What the table shows" options={VIEWS} value={t.viewId}
+            onChange={view => (view === 'custom' && (!t.customRange || t.viewId === 'custom') ? dates.show() : t.pickView(view))}
+          />
+          <button type="button" className="mr-tm-optbtn" aria-label="View options" aria-haspopup="dialog" onClick={options.show}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>
+          </button>
+        </div>
+        {(range || t.view === 'schedule' || (period && (board.weighted || picking))) && (
+          <div className="mr-tm-pcap">
+            {range && <><b>{formatShort(range.start)} – {formatShort(range.end)}</b><button type="button" className="mr-link" aria-label="Clear custom range" onClick={t.clearRange}>Clear ×</button></>}
+            {period && <WeightedMark />}
+            {period && picking && <button type="button" className="mr-link" onClick={() => setPicking(false)}>Done choosing</button>}
+            {t.view === 'schedule' && (
+              <>
+                <Segmented
+                  label="Days in the schedule" size="sm" className="mr-fit"
+                  options={SCHEDULE_LENGTHS.map(days => ({ value: String(days), label: `${days} days` }))}
+                  value={String(t.scheduleLength)}
+                  onChange={value => t.setScheduleLength(Number(value) as TeamDetailPage['scheduleLength'])}
+                />
+                <button type="button" className="mr-link" aria-pressed={t.sort?.key === 'games'} onClick={() => t.onSort('games')}>
+                  Most games{t.sort?.key === 'games' && <span aria-hidden="true">{t.sort.dir === 'desc' ? ' ▼' : ' ▲'}</span>}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {hasRows && <PhoneBoardHead t={t} board={board} box={head} onScroll={onHeadScroll} at={at} onMore={onMore} onZ={openZ} />}
+      </div>
+      <PeriodCoverage t={t} team={team} />
+      {t.sort && hasRows && <button type="button" className="mr-link mr-tm-unsort" onClick={t.resetSort}>Back to lineup order</button>}
+      {hasRows && board.rows ? (
+        <PhoneBoard
+          t={t} board={board} rows={board.rows} box={body} onScroll={onBodyScroll} lit={windows.lit} picking={picking && period} onZ={openZ}
+          onMatchup={matchup => { windows.openMatchup(matchup); matchupSheet.show() }}
+        />
+      ) : <BoardGap t={t} board={board} />}
+      <NightFoot t={t} lit={windows.lit} onPick={windows.toggleLit} />
+      <div className="mr-tm-pend">
+        <button type="button" className="mr-link" aria-haspopup="dialog" onClick={colors.show}>Colors and statuses</button>
+        <a className="mr-link" href={team.espn_url} target="_blank" rel="noopener noreferrer">Open on ESPN ↗</a>
+      </div>
+
+      <ZSheet open={zSheet.open} detail={windows.z} weights={board.weights} onClose={zSheet.hide} />
+      <BottomSheet
+        open={matchupSheet.open && !!windows.matchup} onClose={matchupSheet.hide}
+        title={windows.matchup ? `${windows.matchup.player_name} · vs ${windows.matchup.opponent}` : 'Matchup'}
+      >
+        {windows.matchup && <MatchupExpandPanel matchup={windows.matchup} integerProjectionToggle layout="card" minutesStepper />}
+      </BottomSheet>
+      <BoardOptions t={t} board={board} open={options.open} onClose={options.hide} picking={picking} onPicking={setPicking} />
+      <CustomDates t={t} open={dates.open} onClose={dates.hide} />
+      <ColorsKey open={colors.open} onClose={colors.hide} />
+    </section>
   )
 }
