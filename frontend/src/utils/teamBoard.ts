@@ -212,3 +212,8 @@ export function zText(z: number): string {
 
 export type ZTone = 'up' | 'flat' | 'down'
 export const zTone = (z: number): ZTone => (z >= 0.5 ? 'up' : z <= -0.5 ? 'down' : 'flat')
+
+export const splitName = (name: string) => {
+  const at = name.indexOf(' ')
+  return at < 0 ? { first: '', last: name } : { first: name.slice(0, at), last: name.slice(at + 1) }
+}

@@ -3,7 +3,7 @@ import type { BoardRow, TeamBoard } from '../../hooks/useTeamBoard'
 import type { TeamDetailPage } from '../../hooks/useTeamDetailPage'
 import type { BoardActions } from '../../components/team/DeskBoard'
 import {
-  BoxScoreLink, DayGame, LiveClock, MatchupButton, MoveTag, NbaCount, NextNights, NextNightsHead, SlotTag, StatText, ZButton,
+  BoxScoreLink, DayGame, GameAhead, LiveClock, MoveTag, NbaCount, NextNights, NextNightsHead, SlotTag, StatText, ZButton,
 } from '../../components/team/boardParts'
 import { NbaTeamLogo } from '../../components/NbaTeamSelect'
 import { PlayerHeadshot } from '../../components/PlayerHeadshot'
@@ -11,7 +11,7 @@ import PlayerNameLink from '../../components/PlayerNameLink'
 import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { injuryBadgeTitle } from '../../utils/injuryBadges'
 import { formatSlateDate } from '../../utils/slateWindow'
-import { STAT_KEYS, STAT_NAME, statLabel, type SortKey } from '../../utils/teamBoard'
+import { splitName, STAT_KEYS, STAT_NAME, statLabel, type SortKey } from '../../utils/teamBoard'
 import { slateVolume } from '../../utils/teamNights'
 import { ariaSort, Checkbox, cx, InjuryMark, PhoneTable, SortButton } from '../../ui'
 import type { SlideAt } from './useSlide'
@@ -33,7 +33,7 @@ const DAY = 37
 function columnWidths(t: TeamDetailPage, board: TeamBoard): number[] {
   if (t.view === 'night') return [...NIGHT, NEXT_7]
   if (t.view === 'period') return [...PERIOD, NEXT_7]
-  if (t.view === 'ahead') return [40, 44, 68, ...board.nextDays.map(() => DAY)]
+  if (t.view === 'ahead') return [40, 44, 74, ...board.nextDays.map(() => DAY)]
   return board.scheduleDays.map(() => DAY)
 }
 
@@ -104,17 +104,12 @@ export function PhoneBoardHead({ t, board, box, onScroll, at, onMore, onZ }: Omi
           <button key={day.date} type="button" className="mr-tm-ph" onClick={() => t.pickNight(day.date)} aria-label={`Open ${formatSlateDate(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}: ${board.playingOn(day.date)} play`}>
             <span className="mr-tm-th-k">{day.weekday} {Number(day.date.slice(8))}</span>
             <span className="mr-tm-tot">{board.playingOn(day.date)}</span>
-            {view === 'schedule' && <NbaCount count={t.slates.get(day.date) ?? 0} volume={slateVolume(t.slates.get(day.date) ?? 0)} />}
+            {view === 'schedule' && t.gamesReady && <NbaCount count={t.slates.get(day.date) ?? 0} volume={slateVolume(t.slates.get(day.date) ?? 0)} />}
           </button>
         ))}
       </div>
     </div>
   )
-}
-
-const splitName = (name: string) => {
-  const at = name.indexOf(' ')
-  return at < 0 ? { first: '', last: name } : { first: name.slice(0, at), last: name.slice(at + 1) }
 }
 
 export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatchup, onZ }: PhoneBoardProps & {
@@ -163,17 +158,18 @@ export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatc
             <span className="mr-tm-p-text">
               <span className="mr-tm-p-first">{first} · {player.positions.join(', ')}</span>
               <span className="mr-tm-p-last">
-                <PlayerNameLink name={player.name} playerId={player.id} className={cx('mr-tm-pname', last.length > 16 ? 'mr-xs' : last.length > 13 && 'mr-s')}>
+                <PlayerNameLink name={player.name} playerId={player.id} className={cx('mr-tm-pname', last.length > 16 ? 'mr-xs' : last.length > 12 && 'mr-s')}>
                   <span className="sr-only">{first} </span>{last}
                 </PlayerNameLink>
                 {player.injury && <InjuryMark status={player.injury.status} source={player.injury.source} title={injuryBadgeTitle(player.injury)} />}
               </span>
-              <PlayerLine row={row} view={view} onMatchup={onMatchup} />
+              <PlayerLine row={row} view={view} />
               <MoveTag move={player.move} />
             </span>
           </span>
         </th>
-        {stats && !row.cells && <td colSpan={STAT_KEYS.length} className="mr-tm-p-note"><span>{row.note}</span></td>}
+        {stats && row.soon && <td colSpan={STAT_KEYS.length} className={cx('mr-tm-p-soon', aheadCell(row))}><PhoneGameAhead row={row} onMatchup={onMatchup} /></td>}
+        {stats && !row.cells && !row.soon && <td colSpan={STAT_KEYS.length} className="mr-tm-p-note"><span>{row.note}</span></td>}
         {stats && row.cells && STAT_KEYS.map(key => (
           <td key={key} className="mr-tm-p-stat">
             {key === 'z'
@@ -186,14 +182,8 @@ export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatc
           <>
             <td className="mr-tm-rank-cell">{row.ranks.last_15 == null ? <span className="mr-tm-none">–</span> : `#${row.ranks.last_15}`}</td>
             <td className="mr-tm-rank-cell">{row.ranks.season == null ? <span className="mr-tm-none">–</span> : `#${row.ranks.season}`}</td>
-            <td className={cx('mr-tm-p-game', row.game && (row.out ? 'mr-tm-out-cell' : 'mr-tm-plays'))}>
-              {row.game ? (
-                <span className={cx('mr-tm-day-on', row.game.b2b && 'mr-b2b')}>
-                  <NbaTeamLogo abbr={row.game.opponent} size={18} />
-                  <b>{row.game.title}</b>
-                  <span>{row.game.result}</span>
-                </span>
-              ) : <span className="mr-tm-none">No game</span>}
+            <td className={cx('mr-tm-p-game', aheadCell(row))}>
+              {row.game ? <PhoneGameAhead row={row} onMatchup={onMatchup} /> : <span className="mr-tm-none">No game</span>}
             </td>
           </>
         )}
@@ -230,22 +220,35 @@ export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatc
   )
 }
 
-/** Under the name: the game that night, a period's rank and games, or the games ahead. */
-function PlayerLine({ row, view, onMatchup }: { row: BoardRow; view: TeamDetailPage['view']; onMatchup: BoardActions['onMatchup'] }) {
+const aheadCell = (row: BoardRow) => cx('mr-tm-tonight-cell', row.soon && (row.out ? 'mr-tm-out-cell' : 'mr-tm-plays'))
+
+/** A game still to come. */
+function PhoneGameAhead({ row, onMatchup }: { row: BoardRow; onMatchup: BoardActions['onMatchup'] }) {
+  const { game } = row
+  if (!game) return null
+  return (
+    <GameAhead row={row} onOpen={onMatchup}>
+      <b className={game.b2b ? 'mr-b2b' : undefined}><NbaTeamLogo abbr={game.opponent} size={15} />{game.title}</b>
+      <span>{game.result || 'Not started'}</span>
+    </GameAhead>
+  )
+}
+
+/** Under the name: the game that night, a period's rank and games, or how many games are ahead. */
+function PlayerLine({ row, view }: { row: BoardRow; view: TeamDetailPage['view'] }) {
   const { game, next } = row
   if (view === 'schedule') return <span className="mr-tm-p-sub">{row.games} {row.games === 1 ? 'game' : 'games'}</span>
   if (view === 'period') return row.gp > 0 ? <span className="mr-tm-p-sub">{row.rank == null ? '' : `#${row.rank} · `}{row.gp} GP</span> : null
-  if (view === 'ahead') return <MatchupButton row={row} onOpen={onMatchup} />
+  if (view === 'ahead' || row.soon) return null
   if (!game) return next ? <span className="mr-tm-p-sub">Next: {next}</span> : null
   return (
     <>
-      <BoxScoreLink game={game} className="mr-tm-p-game-line">
+      <BoxScoreLink game={game} className={cx('mr-tm-p-game-line', game.result.length > 'W 100–100'.length && 'mr-tm-long')}>
         <NbaTeamLogo abbr={game.opponent} size={13} />
         <b className={game.b2b ? 'mr-b2b' : undefined}>{game.title}</b>
         <span>{game.result}</span>
       </BoxScoreLink>
       {game.clock && <LiveClock clock={game.clock} />}
-      <MatchupButton row={row} onOpen={onMatchup} />
     </>
   )
 }

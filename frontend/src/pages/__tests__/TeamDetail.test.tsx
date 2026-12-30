@@ -40,11 +40,15 @@ function jsonResponse(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
+// A player's link: his first name for screen readers, his last name on screen.
+const hasName = (name: string) => (_: string, el: Element | null) => el?.tagName === 'A' && el.textContent === name;
+const findPlayer = (name: string) => screen.findByText(hasName(name));
+
 // The roster table row for a player (the name also appears outside the table).
 async function rosterRow(name: string): Promise<HTMLElement> {
   let row: HTMLElement | undefined;
   await waitFor(() => {
-    row = screen.getAllByText(name)
+    row = screen.getAllByText(hasName(name))
       .map(el => el.closest('tr'))
       .find((tr): tr is HTMLTableRowElement => !!tr && within(tr).queryByRole('checkbox') !== null);
     expect(row).toBeDefined();
@@ -128,29 +132,59 @@ const LIVE_NIGHT = {
   ],
 } as unknown as RosterDay;
 
-function openNight(night: RosterDay, route: string) {
+const COUNTS = () => ({ team_id: 1, nights: [{ date: '2026-11-02', play: 3, b2b: 1 }], loading: false });
+
+const HOME_GAME = (abbreviation: string, opponent_abbreviation: string) => ({
+  abbreviation, games: ['2026-11-02', '2026-11-05'].map(date => ({ date, opponent_abbreviation, is_home: true })),
+});
+const SCHEDULE = {
+  teams: [HOME_GAME('IND', 'ATL'), HOME_GAME('MEM', 'NOP')],
+  calendar_days: [{ date: '2026-11-05', slate_size: 2 }, { date: '2027-04-11', slate_size: 15 }],
+};
+
+function openNight(night: RosterDay, route: string, nights: () => unknown = COUNTS, matchups: unknown[] = [], schedule: () => unknown = () => SCHEDULE) {
   const pool = [player('Pool One', 901, 9), { ...player('Pool Two', 902, 9), stats: { ...player('Pool Two', 902, 9).stats, pts: 100 } }];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = requestUrl(input);
     if (url.includes('/roster-day')) return jsonResponse(night);
-    if (url.includes('/roster-nights')) return jsonResponse({ team_id: 1, nights: [{ date: '2026-11-02', play: 3, b2b: 1 }] });
+    if (url.includes('/roster-nights')) return jsonResponse(nights());
     if (/\/teams\/1\b/.test(url)) return jsonResponse(detail(1, 'Alpha Squad', ['Alpha One']));
     if (url.includes('/players')) return jsonResponse({ players: pool, categories: [], reverse_categories: [], total_count: 2, page: 1, limit: 1200, has_more: false });
-    if (url.includes('/matchups/')) return jsonResponse([]);
-    if (url.includes('/nba/schedule')) return jsonResponse({ teams: [], calendar_days: [] });
+    if (url.includes('/matchups/')) return jsonResponse(matchups);
+    if (url.includes('/nba/schedule')) return jsonResponse(await schedule());
+    if (url.includes('/league/summary')) return jsonResponse({ season_start: '2026-10-20' });
     return jsonResponse({});
   }));
   return renderWithProviders(<Routes><Route path="/team/:teamId" element={<TeamDetail />} /></Routes>, { route });
 }
 
 const names = () => screen.getAllByTestId('team-row').map(row => within(row).getByRole('rowheader').querySelector('a')!.textContent);
-const rowOf = (name: string) => screen.getAllByTestId('team-row').find(row => within(row).queryByText(name))!;
+const rowOf = (name: string) => screen.getAllByTestId('team-row').find(row => within(row).queryByText(hasName(name)))!;
+
+describe('TeamDetail: after a server restart', () => {
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it('asks for the past nights again until their counts are all in', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let asked = 0;
+    openNight(NIGHT, '/team/1?day=2026-11-02', () => {
+      asked += 1;
+      return asked === 1 ? { team_id: 1, nights: [], loading: true } : { team_id: 1, nights: [{ date: '2026-11-02', play: 3, b2b: 1 }], loading: false };
+    });
+    const night = async () => (await screen.findByTestId('night-strip')).querySelector('[aria-pressed="true"]');
+    expect(await night()).not.toHaveTextContent('play');
+    await vi.advanceTimersByTimeAsync(5_500);
+    await waitFor(async () => expect(await night()).toHaveTextContent('3 play'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(asked).toBe(2);
+  });
+});
 
 describe('TeamDetail: a finished night', () => {
   beforeEach(async () => {
     localStorage.clear();
     openNight(NIGHT, '/team/1?day=2026-11-02');
-    await screen.findByText('Jarace Walker', { selector: 'a' });
+    await findPlayer('Jarace Walker');
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -159,7 +193,7 @@ describe('TeamDetail: a finished night', () => {
     const row = rowOf('Jarace Walker');
     expect(row).toHaveTextContent('6/1540.0%');
     expect(row).toHaveTextContent('24.5');
-    expect(row).toHaveTextContent('L 99–101 OT');
+    expect(row).toHaveTextContent('vs ATLOTL 99–101');
     expect(within(row).getByText('Added')).toBeInTheDocument();
     expect(within(row).getByRole('link', { name: 'Box score, vs ATL' })).toHaveAttribute('href', '/box-scores?date=2026-11-02&game=401910007');
     expect(rowOf('Kawhi Leonard')).toHaveTextContent('Did not play');
@@ -219,7 +253,7 @@ describe('TeamDetail: tonight, live', () => {
 
   it('shows lines so far with the score and the clock, uncoloured while a game is on', async () => {
     openNight(LIVE_NIGHT, '/team/1');
-    await screen.findByText('Jarace Walker', { selector: 'a' });
+    await findPlayer('Jarace Walker');
     const row = rowOf('Jarace Walker');
     expect(row).toHaveTextContent('78–71');
     expect(row).toHaveTextContent('Q3 4:12');
@@ -230,14 +264,67 @@ describe('TeamDetail: tonight, live', () => {
     expect(screen.getByRole('columnheader', { name: /PTS/ })).toHaveTextContent('27');
   });
 
+  it('puts what to like in an opponent in the cell of that game, not under the player', async () => {
+    const later = { ...NIGHT.players[2], status: 'scheduled', stats: null, game: { status: 'scheduled', detail: '7:00 PM ET', start_time: '2026-11-06T02:00:00Z', team_score: null, opp_score: null, won: null } };
+    openNight({ ...LIVE_NIGHT, players: [...LIVE_NIGHT.players.slice(0, 2), later] } as unknown as RosterDay, '/team/1', COUNTS,
+      [{ player_name: 'Zach Edey', opponent: 'NOP', game_date: '2026-11-05', is_home: true, def_ranks: { pts: 4, reb: 29, ast: 12 } }]);
+    await findPlayer('Zach Edey');
+    const hint = await within(rowOf('Zach Edey')).findByRole('button', { name: /^Zach Edey against NOP.*REB defense ranks 29 of 30/ });
+    expect(hint.closest('td')).toHaveTextContent(/^vs NOP.*REB #29/);
+    expect(within(rowOf('Zach Edey')).getByRole('rowheader')).not.toHaveTextContent('#29');
+  });
+
   it('no spoilers hides the scores, the clock and the lines', async () => {
     openNight(LIVE_NIGHT, '/team/1');
-    await screen.findByText('Jarace Walker', { selector: 'a' });
+    await findPlayer('Jarace Walker');
     await userEvent.click(screen.getByRole('button', { name: 'No spoilers' }));
     const board = screen.getByTestId('team-board');
     expect(board).toHaveTextContent('vs ATL');
     expect(board).not.toHaveTextContent('78–71');
     expect(board).not.toHaveTextContent('Q3 4:12');
     expect(board).not.toHaveTextContent('6/15');
+  });
+});
+
+describe('TeamDetail: before and outside the data', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.unstubAllGlobals());
+
+  const PLAN = { ...LIVE_NIGHT, live: { ...LIVE, active: false }, players: LIVE_NIGHT.players.map(p => ({ ...p, status: 'scheduled', stats: null, game: null })) } as unknown as RosterDay;
+  it('says nobody has "No game" until the NBA schedule is in', async () => {
+    let arrive: (schedule: unknown) => void = () => {};
+    const schedule = new Promise(resolve => { arrive = resolve; });
+    openNight(PLAN, '/team/1', COUNTS, [], () => schedule);
+    await screen.findByTestId('roster-day-note');
+    expect(screen.queryByText('No game')).toBeNull();
+    expect(document.body).not.toHaveTextContent(/\b0 play/);
+    arrive(SCHEDULE);
+    await findPlayer('Jarace Walker');
+    expect(rowOf('Jarace Walker')).toHaveTextContent('vs ATL');
+    expect(rowOf('Kawhi Leonard')).toHaveTextContent('No game');
+  });
+
+  it.each([
+    ['2027-07-15', 'Sunday, April 11'],
+    ['2026-07-15', 'Tuesday, October 20'],
+  ])('opens the nearest night of the season for %s', async (day, name) => {
+    openNight(NIGHT, `/team/1?day=${day}`, COUNTS, [], () => SCHEDULE);
+    await waitFor(() => expect(within(screen.getByTestId('night-strip')).getByText((_, el) => el?.getAttribute('aria-pressed') === 'true')).toHaveAccessibleName(new RegExp(`^${name}`)));
+  });
+
+  it('names who left after the night, as his "Dropped" mark does', async () => {
+    openNight({ ...NIGHT, moves: [], players: [NIGHT.players[0], { ...NIGHT.players[1], added: false, dropped: true }] } as unknown as RosterDay, '/team/1?day=2026-11-02');
+    const moves = await screen.findByTestId('roster-day-moves');
+    expect(moves).toHaveTextContent('− Jarace Walkerafter this night');
+    expect(moves).not.toHaveTextContent('No adds or drops');
+  });
+
+  it('an unknown team leads back to the teams', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => requestUrl(input).includes('/teams/999')
+      ? new Response(JSON.stringify({ detail: 'Team with ID 999 not found' }), { status: 404, headers: { 'Content-Type': 'application/json' } })
+      : jsonResponse(requestUrl(input).includes('/nba/schedule') ? SCHEDULE : {})));
+    renderWithProviders(<Routes><Route path="/team/:teamId" element={<TeamDetail />} /></Routes>, { route: '/team/999' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Team with ID 999 not found');
+    expect(screen.getByRole('link', { name: /Back to Teams/ })).toHaveAttribute('href', '/teams');
   });
 });

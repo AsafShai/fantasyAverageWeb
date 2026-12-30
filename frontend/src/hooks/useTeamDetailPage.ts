@@ -34,6 +34,8 @@ const TIME_PERIODS: readonly TimePeriod[] = ['season', 'last_7', 'last_15', 'las
 /** What the players table shows: one night, the schedule, or a period's numbers. */
 export type ViewId = 'night' | 'schedule' | 'last_7' | 'last_15' | 'last_30' | 'season' | 'custom'
 
+const NIGHTS_POLL_MS = 5_000
+
 export const SCHEDULE_LENGTHS = [7, 14, 28] as const
 export type ScheduleLength = (typeof SCHEDULE_LENGTHS)[number]
 
@@ -66,7 +68,7 @@ export function useTeamDetailPage(phone: boolean) {
   // '' = today (kept out of the URL so a shared link always opens on the current day).
   const [pickedNight, setPickedNight] = useState<string>(urlState.day)
   const [tab, setTab] = useState<TeamTab>(urlState.tab)
-  const [scheduleLength, setScheduleLength] = useState<ScheduleLength>(phone ? 7 : 14)
+  const [scheduleLength, setScheduleLength] = useState<ScheduleLength>(() => (phone || window.innerWidth < 940 ? 7 : 14))
 
   const isCustom = timePeriod === 'custom' && customRange !== null
   useEffect(() => {
@@ -145,8 +147,14 @@ export function useTeamDetailPage(phone: boolean) {
   }
 
   // ── the strip of nights ──
-  const { data: schedule } = useGetScheduleQuery()
-  const { data: pastNights } = useGetTeamRosterNightsQuery(teamIdNumber, { skip: !teamIdNumber })
+  const { data: schedule, error: scheduleError } = useGetScheduleQuery()
+  // After a server restart the past nights come in over a minute or two: asked again until they are all there.
+  const [nightsPollMs, setNightsPollMs] = useState(0)
+  const { currentData: pastNights } = useGetTeamRosterNightsQuery(
+    teamIdNumber, { skip: !teamIdNumber, pollingInterval: nightsPollMs, skipPollingIfUnfocused: true },
+  )
+  const wantedPollMs = pastNights?.loading ? NIGHTS_POLL_MS : 0
+  if (wantedPollMs !== nightsPollMs) setNightsPollMs(wantedPollMs)
   const games = useMemo(() => (schedule ? nbaGames(schedule) : new Map()), [schedule])
   const slates = useMemo(
     () => new Map((schedule?.calendar_days ?? []).map(day => [day.date, day.slate_size])),
@@ -155,6 +163,12 @@ export function useTeamDetailPage(phone: boolean) {
   const firstNight = rosterDay?.first_date ?? leagueSummary?.season_start ?? addDays(today, -14)
   const lastGameDay = schedule?.calendar_days.at(-1)?.date ?? addDays(today, 14)
   const lastNight = lastGameDay > tonight ? lastGameDay : tonight
+  // A link to a day outside the season opens the season's nearest night.
+  const seasonStart = rosterDay?.first_date ?? leagueSummary?.season_start
+  const nearestNight =
+    schedule && pickedNight > lastNight ? lastNight
+    : seasonStart && pickedNight && pickedNight < seasonStart ? seasonStart : pickedNight
+  if (nearestNight !== pickedNight) setPickedNight(nearestNight === tonight ? '' : nearestNight)
   const rosterTeams = useMemo(() => (team?.players ?? []).map(p => p.pro_team).join(','), [team?.players])
   const months = useMemo(() => {
     const past = new Map<string, NightCount>((pastNights?.nights ?? []).map(n => [n.date, n]))
@@ -226,6 +240,9 @@ export function useTeamDetailPage(phone: boolean) {
     lastNight,
     months,
     games,
+    /** Who plays when is known: until then nobody can be said to have no game. */
+    gamesReady: schedule !== undefined,
+    gamesError: schedule ? undefined : scheduleError,
     slates,
     rosterDay,
     rosterDayFetching,

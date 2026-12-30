@@ -10,6 +10,11 @@ export interface UrlParam<T> {
 export type UrlSchema<V> = { [K in keyof V]: UrlParam<V[K]> };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A day of the calendar: not 2026-02-31, which `Date` reads as March 3. */
+const isCalendarDay = (raw: string) => {
+  const time = ISO_DATE.test(raw) ? Date.parse(`${raw}T00:00:00Z`) : NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(raw);
+};
 
 export function stringParam(defaultValue = ''): UrlParam<string> {
   return { parse: (raw) => raw, serialize: (value) => value, default: defaultValue };
@@ -67,7 +72,7 @@ export function intParam(defaultValue: number, allowed?: readonly number[]): Url
 
 export function isoDateParam(defaultValue = ''): UrlParam<string> {
   return {
-    parse: (raw) => (ISO_DATE.test(raw) ? raw : undefined),
+    parse: (raw) => (isCalendarDay(raw) ? raw : undefined),
     serialize: (value) => value,
     default: defaultValue,
   };

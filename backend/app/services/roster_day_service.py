@@ -633,6 +633,7 @@ class RosterDayService:
                 dropped=pid in dropped,
                 game=game_info,
                 game_id=game[0] if game is not None else None,
+                is_home=game[2] if game is not None else None,
                 usg=usage.get(pid) if status == "played" else None,
             ))
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineupHintsDayActive, playsTonight } from '../rosterDayNotes'
+import { lineupHintsDayActive, playsTonight, tonightGameNoteForPlayer } from '../rosterDayNotes'
 import { minimalRosterDay } from './fixtures'
 
 const rosterDay = minimalRosterDay([
@@ -34,5 +34,10 @@ describe('rosterDayNotes', () => {
     expect(lineupHintsDayActive(rosterDay)).toBe(true)
     expect(playsTonight(1, rosterDay)).toBe(true)
     expect(playsTonight(2, rosterDay)).toBe(false)
+  })
+  it('says where the game is', () => {
+    const at = (is_home?: boolean) => tonightGameNoteForPlayer(1, { ...rosterDay, players: [{ ...rosterDay.players[0], is_home }] })
+    expect(at(true)).toBe('Tonight vs BOS')
+    expect(at(false)).toBe('Tonight @ BOS')
   })
 })

@@ -105,6 +105,7 @@ export function ColorsKey({ open, onClose }: SheetProps) {
           Heatmap: red is below the league average, green is above it
         </li>
         <li><span className="mr-tm-key-line" aria-hidden="true" /> Orange line: half of a back-to-back</li>
+        <li><span className="mr-tm-ahead"><span className="mr-tm-matchup mr-up">3PM #25 ›</span></span> The opponent's weakest defense and its rank out of 30. Tap the game for the matchup and projection</li>
         <li><span className="mr-tm-clock"><i aria-hidden="true" /></span> Green dot: the game is on now</li>
         <li><span className="mr-tm-key-pair"><SlotTag slot="PG" /><SlotTag slot="BE" /><SlotTag slot="IR" /></span> Starting slot, bench, injured reserve</li>
         <li><span className="mr-tm-key-pair"><InjuryMark status="Out" /><InjuryMark status="Doubtful" /><InjuryMark status="Questionable" /><InjuryMark status="Probable" /></span> Out, doubtful, questionable, probable: the NBA injury report</li>

@@ -346,7 +346,7 @@
           "Teams"
         ],
         "summary": "Get Team Roster Nights",
-        "description": "For every past night of the season: how many players on the team's roster\nthat night had an NBA game, and how many of them were on a back-to-back.",
+        "description": "For every past night of the season: how many players on the team's roster\nthat night had an NBA game, and how many of them were on a back-to-back.\n`loading` says that missing nights are being read: ask again in a few seconds.",
         "operationId": "get_team_roster_nights_api_teams__team_id__roster_nights_get",
         "parameters": [
           {
@@ -9996,6 +9996,9 @@
           "game_id": {
             "type": "string"
           },
+          "is_home": {
+            "type": "boolean"
+          },
           "usg": {
             "type": "number"
           }
@@ -10111,12 +10114,17 @@
               "$ref": "#/components/schemas/RosterNight"
             },
             "type": "array"
+          },
+          "loading": {
+            "type": "boolean",
+            "default": false
           }
         },
         "type": "object",
         "required": [
           "team_id",
-          "nights"
+          "nights",
+          "loading"
         ],
         "description": "Past nights only: today's and later counts follow from the current roster\nand the schedule. A night whose rosters are not in memory is left out."
       },
