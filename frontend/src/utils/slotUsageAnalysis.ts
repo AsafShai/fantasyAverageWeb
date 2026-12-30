@@ -155,6 +155,9 @@ function chipsLine(label: string, chips: SlotGuidanceChip[], sign: '−' | '+'):
   return `${label}: ${items}`
 }
 
+/** Whether ESPN sent any slot numbers for the team. */
+export const hasSlotUsage = (usage: Record<string, SlotUsage> | null | undefined): usage is Record<string, SlotUsage> => !!usage && Object.keys(usage).length > 0
+
 export function hasSlotUsageGuidance(plan: SlotUsageGuidancePlan): boolean {
   return plan.fillFirst.length > 0 || plan.avoidIfPossible.length > 0
 }

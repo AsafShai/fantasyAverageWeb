@@ -14,6 +14,7 @@ import { MAIN_ID, SkipLink } from '../../components/SkipLink'
 import { useTabPrefs } from './tabPrefs'
 import { useBarTabs } from './useTabContext'
 import { NavIcon } from '../../components/NavIcon'
+import { HintsBell } from '../../components/hints/HintsBell'
 import { SettingsLink } from '../../components/SettingsLink'
 import { WeightsStripe } from '../../components/WeightsStripe'
 
@@ -108,6 +109,7 @@ function MobileHeader({ darkMode, onToggleDark, onSearch, onMenu, menuOpen }: Mo
           <path d="M14 14l4 4" />
         </svg>
       </button>
+      <HintsBell phone className="mr-hdr-btn" />
       <button
         type="button"
         className="mr-hdr-btn"

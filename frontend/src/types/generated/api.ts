@@ -105,6 +105,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teams/{team_id}/roster-nights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Team Roster Nights
+         * @description For every past night of the season: how many players on the team's roster
+         *     that night had an NBA game, and how many of them were on a back-to-back.
+         */
+        get: operations["get_team_roster_nights_api_teams__team_id__roster_nights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/league/today": {
         parameters: {
             query?: never;
@@ -2790,6 +2811,7 @@ export interface components {
             dropped: boolean;
             game?: components["schemas"]["RosterDayGame"];
             game_id?: string;
+            usg?: number;
         };
         RosterDayStats: {
             /** @default 0 */
@@ -2816,6 +2838,20 @@ export interface components {
             pts: number;
             /** @default 0 */
             to: number;
+        };
+        RosterNight: {
+            /** Format: date */
+            date: string;
+            play: number;
+            b2b: number;
+        };
+        /**
+         * @description Past nights only: today's and later counts follow from the current roster
+         *     and the schedule. A night whose rosters are not in memory is left out.
+         */
+        RosterNights: {
+            team_id: number;
+            nights: components["schemas"]["RosterNight"][];
         };
         ScheduleCalendarDay: {
             date: string;
@@ -3657,6 +3693,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RosterDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_team_roster_nights_api_teams__team_id__roster_nights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterNights"];
                 };
             };
             /** @description Validation Error */

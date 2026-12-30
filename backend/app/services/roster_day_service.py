@@ -37,12 +37,13 @@ from app.models.live import LiveBlock
 from app.models.roster_day_models import (
     RosterDay, RosterDayGame, RosterDayMove, RosterDayMovePlayer, RosterDayPlayer, RosterDayStats,
 )
-from app.services import box_score_service, freshness, schedule_service
+from app.services import box_score_service, freshness, player_box_store, schedule_service
 from app.services import live_overlay as lo
 from app.services import live_overlay_service
 from app.services.data_provider import get_data_provider
 from app.services.db_service import DBService
 from app.services.league_activity_service import parse_schedule
+from app.services.trend_service import _usg_values
 from app.utils import data_generation
 from app.utils.constants import LINEUP_SLOT_MAP, POSITION_MAP, PRO_TEAM_MAP
 from app.utils.single_flight import serve_saved
@@ -451,8 +452,6 @@ class RosterDayService:
         fetched = await asyncio.gather(*(self._period_moves(p, live=p >= open_from or p in unreadable) for p in missing))
         return stored + [tx for part in fetched for tx in part]
 
-    # -- the day ------------------------------------------------------------
-
     # -- games (scoreboard) ------------------------------------------------
 
     async def _scoreboard_games(
@@ -483,6 +482,19 @@ class RosterDayService:
             if card.get("status") == "final":
                 self._final_games[game_id] = card
         return out
+
+    async def _usage(self, day: date) -> dict[int, float]:
+        """{player_id: USG%} of the games stored for ``day``; {} when they
+        cannot be read (the roster then just has no usage)."""
+        try:
+            games = await player_box_store.usage_components(player_box_store.current_season(), day, day, self._db)
+            if games.is_empty():
+                return {}
+            return {int(pid): round(float(usg), 1)
+                    for pid, usg in zip(games["player_id"].to_list(), _usg_values(games))}
+        except Exception as e:
+            logger.warning(f"Roster day: usage for {day} unavailable: {type(e).__name__}: {e}")
+            return {}
 
     # -- the day ------------------------------------------------------------
 
@@ -584,6 +596,7 @@ class RosterDayService:
             day, {g: t for g, t, _ in player_games.values()}, live_today, now_ms,
         ) if player_games else {}
         finals = provider.live.known_final(period) if live_today else frozenset()
+        usage = {} if is_today else await self._usage(day)
 
         players = []
         for pid, name, positions, pro_team_id, slot, stats in roster:
@@ -620,6 +633,7 @@ class RosterDayService:
                 dropped=pid in dropped,
                 game=game_info,
                 game_id=game[0] if game is not None else None,
+                usg=usage.get(pid) if status == "played" else None,
             ))
 
         has_games = bool(opponents)

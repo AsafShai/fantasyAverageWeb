@@ -24,7 +24,6 @@ const TITLE = '/(?:^|\\s)text-(?:sm|base|lg|xl|\\dxl)(?:\\s|$)/'
 /** Colours that mean data (positions, streaks, chart series), one file per set. New ones: name the file *.tones.ts. */
 const PALETTES = [
   'src/utils/adp.ts',
-  'src/utils/rosterScheduleTone.ts',
   'src/components/draft/positionColors.ts',
   'src/components/slotBalanceStyles.ts',
   'src/components/boomOrBust/marks.ts',

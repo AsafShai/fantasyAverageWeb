@@ -128,11 +128,11 @@ test('Rankings explains what averages and totals count while live (desktop heade
   }
 })
 
-test('team page subtitles carry a short live status', async ({ page }) => {
-  test.skip(isMobile(page), 'desktop sections; the phone page has its own cards')
+test('team page cards say what a live night adds', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop cards; the phone has them in tabs')
   await withLive(page, MOMENTS['games live'])
   await page.goto('/team/1')
-  await expect(page.getByText(/live, finished games counted/)).toBeVisible()
+  await expect(page.getByText(/^Averages count finished games only/)).toBeVisible()
   await expect(page.getByText(/includes 2 games in progress/)).toBeVisible()
 })
 
