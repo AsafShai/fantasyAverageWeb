@@ -159,7 +159,7 @@ function nightNote(player: RosterDayPlayer, hidden: boolean): string {
 
 /** The players table of the Team page: its rows, the team's line in the heading, and the days to the right. */
 export function useTeamBoard(t: TeamDetailPage) {
-  const { team, view, night, rosterDay, games, noSpoilers, isTonight, tonight, showAverages, heatmap, sort } = t
+  const { team, view, night, rosterDay, games, noSpoilers, isTonight, today, tonight, showAverages, heatmap, sort } = t
   const dark = useIsDarkTheme()
   const weights = useFollowedWeights()
   const nightView = view === 'night'
@@ -212,8 +212,8 @@ export function useTeamBoard(t: TeamDetailPage) {
   // ── the days to the right ──
   // The schedule starts at the picked night, never in the past.
   const scheduleDays = useMemo(
-    () => weekScheduleDays(night > tonight ? night : tonight, t.scheduleLength),
-    [night, tonight, t.scheduleLength],
+    () => weekScheduleDays(night > today ? night : today, t.scheduleLength),
+    [night, today, t.scheduleLength],
   )
   // "Next 7 nights": tonight counts until its games start.
   const tonightIsOn = liveMoment(team?.live) !== null || (isTonight && nightView && !!rosterDay)

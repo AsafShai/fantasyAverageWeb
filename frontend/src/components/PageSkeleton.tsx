@@ -64,7 +64,7 @@ export function TeamSkeleton() {
   return (
     <Loading className="-mt-5 flex min-h-screen flex-col gap-2.5 px-6">
       <Skeleton className="my-2 h-6 w-72" />
-      <div className="grid items-start gap-3 min-[1270px]:grid-cols-[minmax(0,1fr)_300px] min-[1400px]:grid-cols-[minmax(0,1fr)_324px] min-[1400px]:gap-4">
+      <div className="grid items-start gap-3 min-[1280px]:grid-cols-[minmax(0,1fr)_300px] min-[1400px]:grid-cols-[minmax(0,1fr)_324px] min-[1400px]:gap-4">
         <Card look="outlined" className={`p-3 ${panel}`}>
           <Skeleton className="h-[70px] w-full" />
           <Skeleton className="mt-2 h-10 w-3/4" />
