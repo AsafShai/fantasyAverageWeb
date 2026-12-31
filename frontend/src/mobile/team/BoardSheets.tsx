@@ -104,6 +104,7 @@ export function ColorsKey({ open, onClose }: SheetProps) {
           </span>
           Heatmap: red is below the league average, green is above it
         </li>
+        <li><span className="mr-tm-punted" aria-hidden="true"><b>FT%</b></span> Faded column: a category you punt. It does not count in the Z</li>
         <li><span className="mr-tm-key-line" aria-hidden="true" /> Orange line: half of a back-to-back</li>
         <li><span className="mr-tm-ahead"><span className="mr-tm-matchup mr-up">3PM #25 ›</span></span> The opponent's weakest defense and its rank out of 30. Tap the game for the matchup and projection</li>
         <li><span className="mr-tm-clock"><i aria-hidden="true" /></span> Green dot: the game is on now</li>
@@ -112,7 +113,7 @@ export function ColorsKey({ open, onClose }: SheetProps) {
         <li><span className="mr-tm-key-pair"><SlotTag slot="PG" /><SlotTag slot="BE" /><SlotTag slot="IR" /></span> Starting slot, bench, injured reserve</li>
         <li><span className="mr-tm-key-pair"><InjuryMark status="Out" /><InjuryMark status="Doubtful" /><InjuryMark status="Questionable" /><InjuryMark status="Probable" /></span> Out, doubtful, questionable, probable: the NBA injury report</li>
         <li><InjuryMark status="Day-To-Day" source="espn" /> Tagged ESPN: ESPN's status, when his team has no NBA report that day</li>
-        <li><span className="mr-tm-key-pair"><NbaCount count={11} volume="high" /><NbaCount count={7} volume="normal" /><NbaCount count={3} volume="low" /></span> NBA games in the schedule: 10 or more, 6 to 9, 5 or fewer</li>
+        <li><span className="mr-tm-key-pair"><NbaCount count={11} volume="high" /><NbaCount count={7} volume="normal" /><NbaCount count={3} volume="low" /></span> NBA games that day: 10 or more, 6 to 9, 5 or fewer</li>
       </ul>
     </BottomSheet>
   )

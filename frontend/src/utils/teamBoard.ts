@@ -9,9 +9,9 @@ import { rosterStatHeatStyle } from './teamRosterStatMeta'
 
 /**
  * night: one night that has been played or is on. ahead: a night still to come.
- * period: 7, 15, 30 days, the season, or picked dates. schedule: the days ahead.
+ * period: 7, 15, 30 days, the season, or picked dates.
  */
-export type BoardView = 'night' | 'ahead' | 'period' | 'schedule'
+export type BoardView = 'night' | 'ahead' | 'period'
 
 // ── columns ─────────────────────────────────────────────────────────────
 
@@ -39,14 +39,18 @@ const STAT_CATEGORY: Partial<Record<StatKey, string>> = {
   fg_percentage: 'FG%', ft_percentage: 'FT%', three_pm: '3PM', reb: 'REB', ast: 'AST', stl: 'STL', blk: 'BLK', pts: 'PTS',
 }
 
+/** The columns of the categories with weight 0: they do not count in the Z. */
+export function puntedStats(weights: Readonly<Record<string, number>> | undefined): ReadonlySet<StatKey> {
+  return new Set(STAT_KEYS.filter(key => weights?.[STAT_CATEGORY[key] ?? ''] === 0))
+}
+
 /** Sorting keys besides the stats; `lineup_slot` is ESPN's lineup order, the way the page opens. */
-export type SortKey = StatKey | 'lineup_slot' | 'rank' | 'gp' | 'rank_last_15' | 'rank_season' | 'games'
+export type SortKey = StatKey | 'lineup_slot' | 'rank' | 'gp' | 'rank_last_15' | 'rank_season'
 
 const VIEW_SORTS: Record<BoardView, readonly string[]> = {
   night: STAT_KEYS,
   ahead: ['rank_last_15', 'rank_season'],
   period: ['rank', 'gp', ...STAT_KEYS],
-  schedule: ['games'],
 }
 
 export interface BoardSort {
@@ -54,10 +58,9 @@ export interface BoardSort {
   dir: 'asc' | 'desc'
 }
 
-/** The sort a view can really do; null is lineup order. Links from before the redesign named some columns differently. */
+/** The sort a view can really do; null is lineup order. */
 export function boardSort(view: BoardView, key: string | null, dir: 'asc' | 'desc'): BoardSort | null {
-  const known = key === 'week_games' ? 'games' : key
-  return known && VIEW_SORTS[view].includes(known) ? { key: known as SortKey, dir } : null
+  return key && VIEW_SORTS[view].includes(key) ? { key: key as SortKey, dir } : null
 }
 
 /** A rank is best when it is low; everything else starts from the most. */

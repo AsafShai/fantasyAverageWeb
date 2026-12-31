@@ -10,13 +10,30 @@ test.beforeEach(({ page }) => test.skip(isMobile(page), 'desktop only'))
 test('the narrowest desktop window: menu and players fit in every view', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('fw:myTeam.id', '1'))
   await page.setViewportSize({ width: 768, height: 900 })
-  for (const query of ['', '?day=2026-11-02', '?mode=schedule', '?mode=stats&period=last_15']) {
+  for (const query of ['', '?day=2026-11-02', '?day=2026-10-21', '?mode=stats&period=last_15']) {
     await page.goto(`/team/1${query}`)
     await expect(page.getByTestId('team-row').first()).toBeVisible()
     const cut = await page.evaluate(() => [...document.querySelectorAll('nav[aria-label="Main"] *, .mr-tm-desk-box')]
       .filter(el => getComputedStyle(el).overflowX === 'auto' && el.scrollWidth > el.clientWidth + 1).map(el => el.className))
     expect(cut, query).toEqual([])
     await expectNoHorizontalScroll(page)
+  }
+})
+
+test('two weeks after a night to come fit in every width', async ({ page }) => {
+  await page.goto('/team/1?day=2026-10-21')
+  await page.getByRole('radio', { name: 'Next 14' }).click()
+  await expect(page.locator('.mr-tm-desk-table thead th')).toHaveCount(6 + 14)
+  for (const width of [768, 967, 968, 1130, 1279, 1280, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect.poll(() => crowded(page), { message: `${width}px` }).toEqual([])
+    // Nothing in a cell reaches past it.
+    const cut = await page.locator('.mr-tm-desk-table :is(.mr-tm-games, .mr-tm-tonight-cell, .mr-tm-rank-cell)').evaluateAll(all => all.filter((cell) => {
+      const range = document.createRange()
+      range.selectNodeContents(cell)
+      return range.getBoundingClientRect().right > cell.getBoundingClientRect().right + 0.5
+    }).map(cell => cell.textContent))
+    expect(cut, `${width}px`).toEqual([])
   }
 })
 

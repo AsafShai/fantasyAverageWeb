@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTeamBoard } from '../../hooks/useTeamBoard'
-import { SCHEDULE_LENGTHS, type TeamDetailPage, type ViewId } from '../../hooks/useTeamDetailPage'
+import { DAYS_AHEAD, type TeamDetailPage, type ViewId } from '../../hooks/useTeamDetailPage'
 import { ensureMobileFonts } from '../../mobile/fonts'
 import type { TeamDetail } from '../../types/api'
 import { formatShort } from '../../utils/dateRange'
@@ -13,7 +13,7 @@ import LiveBadge from '../live/LiveBadge'
 import { MatchupExpandPanel } from '../MatchupDisplay'
 import { MyTeamMark } from '../MyTeamMark'
 import { TeamShareButton } from '../share/TeamShareButton'
-import { WeightedMark } from '../WeightedMark'
+import { FollowsWeights } from '../WeightsStripe'
 import { B2bKey } from './boardParts'
 import { BoardGap, NightFoot, PeriodCoverage } from './BoardStates'
 import { DeskBoard } from './DeskBoard'
@@ -60,6 +60,7 @@ export function TeamDesk({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
 
   return (
     <div className="mr-root mr-page mr-tm-page mr-tm-desk">
+      <FollowsWeights />
       <header className="mr-tm-top">
         <Link to="/teams" className="mr-link">‹ Back to Teams</Link>
         <h1 className="mr-tm-title">{name}<MyTeamMark teamId={id} /></h1>
@@ -98,17 +99,17 @@ export function TeamDesk({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
                   {formatShort(t.customRange.start)} – {formatShort(t.customRange.end)} <span aria-hidden="true">×</span>
                 </button>
               )}
-              {period && <WeightedMark />}
               {/* One group: when the row is full they all move to a second line, never one of them alone. */}
               <div className="mr-tm-tools-end">
-                {t.view === 'ahead' && <><B2bKey /><VolumeKey /></>}
                 {t.view === 'ahead' && (
                   <>
+                    <B2bKey />
+                    <VolumeKey />
                     <Segmented
                       label="Days ahead" className="mr-fit"
-                      options={SCHEDULE_LENGTHS.map(days => ({ value: String(days), label: `Next ${days}` }))}
-                      value={String(t.scheduleLength)}
-                      onChange={value => t.setScheduleLength(Number(value) as TeamDetailPage['scheduleLength'])}
+                      options={DAYS_AHEAD.map(days => ({ value: String(days), label: `Next ${days}` }))}
+                      value={String(t.daysAhead)}
+                      onChange={value => t.setDaysAhead(Number(value) as TeamDetailPage['daysAhead'])}
                     />
                   </>
                 )}
@@ -161,7 +162,7 @@ export function TeamDesk({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
   )
 }
 
-export function VolumeKey() {
+function VolumeKey() {
   return (
     <p className="mr-tm-volkey" aria-label="NBA games that day: 10 or more is high volume, 5 or fewer is low">
       <span className="mr-tm-nba mr-high">10+<i> NBA</i></span> high

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Player, RosterDayStats } from '../../types/api'
-import { boardSort, lineupRows, nextSort, nightCells, playerPeriodCells, sortBoard, STAT_KEYS, weightedZ, zText, zTone } from '../teamBoard'
+import { boardSort, lineupRows, nextSort, nightCells, playerPeriodCells, puntedStats, sortBoard, STAT_KEYS, weightedZ, zText, zTone } from '../teamBoard'
 
 const line = { minutes: 31, fgm: 6, fga: 15, ftm: 0, fta: 0, three_pm: 1, reb: 7, ast: 3, stl: 1, blk: 1, pts: 13, to: 2 } as RosterDayStats
 
@@ -49,8 +49,15 @@ describe('teamBoard', () => {
     expect(nextSort({ key: 'pts', dir: 'desc' }, 'pts')).toEqual({ key: 'pts', dir: 'asc' })
     expect(nextSort(null, 'rank')).toEqual({ key: 'rank', dir: 'asc' })
     expect(boardSort('night', 'lineup_slot', 'asc')).toBeNull()
-    expect(boardSort('night', 'games', 'desc')).toBeNull()
+    expect(boardSort('ahead', 'games', 'desc')).toBeNull()
     expect(sortBoard([3, null, 9], n => n, 'desc')).toEqual([9, 3, null])
     expect(sortBoard([3, null, 9], n => n, 'asc')).toEqual([3, 9, null])
+  })
+})
+
+describe('puntedStats', () => {
+  it('is the columns of the categories with weight 0, not of the ones that only changed', () => {
+    expect([...puntedStats({ 'FT%': 0, BLK: 0, AST: 1.3, STL: 0.1 })]).toEqual(['ft_percentage', 'blk'])
+    expect(puntedStats(undefined).size).toBe(0)
   })
 })

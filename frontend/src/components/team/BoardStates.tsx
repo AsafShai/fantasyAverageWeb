@@ -13,7 +13,7 @@ export function BoardGap({ t, board }: { t: TeamDetailPage; board: TeamBoard }) 
   if (t.viewId === 'night' && t.rosterDayError && !t.rosterDayFetching && !t.rosterDay) {
     return <ErrorMessage message={getErrorMessage(t.rosterDayError, 'Failed to load the roster for this night')} />
   }
-  if (t.gamesError && board.rows === undefined && (t.view === 'ahead' || t.view === 'schedule')) {
+  if (t.gamesError && board.rows === undefined && t.view === 'ahead') {
     return <ErrorMessage message={getErrorMessage(t.gamesError, 'Failed to load the NBA schedule')} />
   }
   if (board.rows === undefined) {

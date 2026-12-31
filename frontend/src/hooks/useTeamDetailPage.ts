@@ -31,13 +31,13 @@ export const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
 
 const TIME_PERIODS: readonly TimePeriod[] = ['season', 'last_7', 'last_15', 'last_30', 'custom']
 
-/** What the players table shows: one night, the schedule, or a period's numbers. */
-export type ViewId = 'night' | 'schedule' | 'last_7' | 'last_15' | 'last_30' | 'season' | 'custom'
+/** What the players table shows: one night, or a period's numbers. */
+export type ViewId = 'night' | 'last_7' | 'last_15' | 'last_30' | 'season' | 'custom'
 
 const NIGHTS_POLL_MS = 5_000
 
-export const SCHEDULE_LENGTHS = [7, 14] as const
-export type ScheduleLength = (typeof SCHEDULE_LENGTHS)[number]
+export const DAYS_AHEAD = [7, 14] as const
+export type DaysAhead = (typeof DAYS_AHEAD)[number]
 
 const TEAM_DETAIL_URL_SCHEMA = {
   period: enumParam<TimePeriod>(TIME_PERIODS, 'season'),
@@ -46,7 +46,7 @@ const TEAM_DETAIL_URL_SCHEMA = {
   // Default: ESPN's lineup order (PG, SG, SF, PF, C, G, F, UTIL, BE, IR).
   sort: stringParam('lineup_slot'),
   order: enumParam(['asc', 'desc'] as const, 'asc'),
-  mode: enumParam(['daily', 'stats', 'schedule'] as const, 'daily'),
+  mode: enumParam(['daily', 'stats'] as const, 'daily'),
   // The night shown; empty = today.
   day: isoDateParam(),
   // The phone's tab; a computer shows every section at once.
@@ -68,7 +68,7 @@ export function useTeamDetailPage(phone: boolean) {
   // '' = today (kept out of the URL so a shared link always opens on the current day).
   const [pickedNight, setPickedNight] = useState<string>(urlState.day)
   const [tab, setTab] = useState<TeamTab>(urlState.tab)
-  const [scheduleLength, setScheduleLength] = useState<ScheduleLength>(7)
+  const [daysAhead, setDaysAhead] = useState<DaysAhead>(7)
 
   const isCustom = timePeriod === 'custom' && customRange !== null
   useEffect(() => {
@@ -129,10 +129,9 @@ export function useTeamDetailPage(phone: boolean) {
     !rosterDay.is_today || liveRosterMoment(rosterDay) !== null || rosterDay.players.some(p => p.status !== 'scheduled' && p.status !== 'no_game')
   )
   const view: BoardView =
-    mode === 'schedule' ? 'schedule'
-    : mode === 'stats' ? 'period'
+    mode === 'stats' ? 'period'
     : nightIsAhead || (rosterDay && !tonightStarted) ? 'ahead' : 'night'
-  const viewId: ViewId = mode === 'daily' ? 'night' : mode === 'schedule' ? 'schedule' : (timePeriod as ViewId)
+  const viewId: ViewId = mode === 'daily' ? 'night' : (timePeriod as ViewId)
 
   const pickNight = useCallback((date: string) => {
     setMode('daily')
@@ -140,7 +139,6 @@ export function useTeamDetailPage(phone: boolean) {
   }, [tonight])
   const pickView = (id: ViewId) => {
     if (id === 'night') setMode('daily')
-    else if (id === 'schedule') setMode('schedule')
     else {
       setMode('stats')
       setTimePeriod(id)
@@ -259,8 +257,8 @@ export function useTeamDetailPage(phone: boolean) {
       setSortKey('lineup_slot')
       setSortDir('asc')
     },
-    scheduleLength,
-    setScheduleLength,
+    daysAhead,
+    setDaysAhead,
     showAverages,
     setShowAverages,
     heatmap,

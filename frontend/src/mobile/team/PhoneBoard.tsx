@@ -31,8 +31,7 @@ const DAY = 37
 function columnWidths(t: TeamDetailPage, board: TeamBoard): number[] {
   if (t.view === 'night') return [...NIGHT, NEXT_7]
   if (t.view === 'period') return [...PERIOD, NEXT_7]
-  if (t.view === 'ahead') return [40, 44, 74, ...board.nextDays.map(() => DAY)]
-  return board.scheduleDays.map(() => DAY)
+  return [40, 44, 74, ...board.nextDays.map(() => DAY)]
 }
 
 /** Both strips are as wide as their columns, or as the screen when that is more. */
@@ -56,16 +55,16 @@ export function PhoneBoardHead({ t, board, box, onScroll, at, onMore, onZ }: Omi
 }) {
   const { view, sort, onSort } = t
   const { head } = board
-  const sortable = (key: SortKey, label: string, children: ReactNode, below?: ReactNode) => {
+  const sortable = (key: SortKey, label: string, children: ReactNode, below?: ReactNode, off = false) => {
     const dir = sort?.key === key ? sort.dir : null
     return (
-      <SortButton key={key} dir={dir} className="mr-tm-ph" aria-label={`Sort by ${label}`} onClick={() => onSort(key)}>
+      <SortButton key={key} dir={dir} className={cx('mr-tm-ph', off && 'mr-tm-punted')} aria-label={`Sort by ${label}${off ? ', punted' : ''}`} onClick={() => onSort(key)}>
         <span className="mr-tm-th-k">{children}{dir && (dir === 'desc' ? '▼' : '▲')}</span>
         {below}
       </SortButton>
     )
   }
-  const days = view === 'schedule' ? board.scheduleDays : view === 'ahead' ? board.nextDays : []
+  const days = view === 'ahead' ? board.nextDays : []
   const stats = view === 'night' || view === 'period'
   return (
     <div className="mr-tm-ph-scroll mr-noscroll" ref={box} onScroll={onScroll} role="group" aria-label="Sort the players">
@@ -86,7 +85,7 @@ export function PhoneBoardHead({ t, board, box, onScroll, at, onMore, onZ }: Omi
             {sortable('z', STAT_NAME.z, 'Z')}
             {head.z != null && <span className="mr-tm-tot"><ZButton z={head.z} label={head.title} onClick={head.explain && (event => onZ('team', event.currentTarget))} /></span>}
           </div>
-        ) : sortable(key, STAT_NAME[key], statLabel(key, view), head.cells?.[key] && <span className="mr-tm-tot"><StatText cell={head.cells[key]} /></span>)))}
+        ) : sortable(key, STAT_NAME[key], statLabel(key, view), head.cells?.[key] && <span className="mr-tm-tot"><StatText cell={head.cells[key]} /></span>, board.punted.has(key))))}
         {stats && <div className="mr-tm-ph mr-tm-c-next"><NextNightsHead days={board.nextDays} /></div>}
         {view === 'ahead' && (
           <>
@@ -118,7 +117,7 @@ export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatc
 }) {
   const { view, sort, games } = t
   const widths = columnWidths(t, board)
-  const days = view === 'schedule' ? board.scheduleDays : view === 'ahead' ? board.nextDays : []
+  const days = view === 'ahead' ? board.nextDays : []
   const stats = view === 'night' || view === 'period'
   const benchAt = sort ? -1 : rows.findIndex(row => row.bench)
   const groups = benchAt > 0 ? [rows.slice(0, benchAt), rows.slice(benchAt)] : [rows]
@@ -170,7 +169,7 @@ export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatc
         {stats && row.soon && <td colSpan={STAT_KEYS.length} className={cx('mr-tm-p-soon', aheadCell(row))}><PhoneGameAhead row={row} onMatchup={onMatchup} /></td>}
         {stats && !row.cells && !row.soon && <td colSpan={STAT_KEYS.length} className="mr-tm-p-note"><span>{row.note}</span></td>}
         {stats && row.cells && STAT_KEYS.map(key => (
-          <td key={key} className="mr-tm-p-stat">
+          <td key={key} className={cx('mr-tm-p-stat', board.punted.has(key) && 'mr-tm-punted')}>
             {key === 'z'
               ? <ZButton z={row.z} label={player.name} onClick={row.explain && (event => onZ(row, event.currentTarget))} />
               : <StatValue row={row} stat={key} night={t.night} />}
@@ -233,11 +232,10 @@ function PhoneGameAhead({ row, onMatchup }: { row: BoardRow; onMatchup: BoardAct
   )
 }
 
-/** Under the name: the game that night, a period's rank and games, or how many games are ahead. */
+/** Under the name: the game that night, a period's rank and games, or how many games are ahead (`days`: after the picked night). */
 function PlayerLine({ row, view, days }: { days: number; row: BoardRow; view: TeamDetailPage['view'] }) {
   const { game, next } = row
   if (view === 'ahead') return <span className="mr-tm-p-sub">{row.games} {row.games === 1 ? 'game' : 'games'} in {days + 1} days</span>
-  if (view === 'schedule') return <span className="mr-tm-p-sub">{row.games} {row.games === 1 ? 'game' : 'games'}</span>
   if (view === 'period') return row.gp > 0 ? <span className="mr-tm-p-sub">{row.rank == null ? '' : `#${row.rank} · `}{row.gp} GP</span> : null
   if (row.soon) return null
   if (!game) return next ? <span className="mr-tm-p-sub">Next: {next}</span> : null

@@ -12,9 +12,9 @@ import { useTeamTrades } from '../../components/team/useTeamTrades'
 import { ZSheet } from '../../components/team/ZPanel'
 import { TeamShareButton } from '../../components/share/TeamShareButton'
 import { B2bKey } from '../../components/team/boardParts'
-import { WeightedMark } from '../../components/WeightedMark'
+import { FollowsWeights } from '../../components/WeightsStripe'
 import { useTeamBoard } from '../../hooks/useTeamBoard'
-import { SCHEDULE_LENGTHS, type TeamDetailPage, type ViewId } from '../../hooks/useTeamDetailPage'
+import { DAYS_AHEAD, type TeamDetailPage, type ViewId } from '../../hooks/useTeamDetailPage'
 import type { TeamDetail } from '../../types/api'
 import { formatShort } from '../../utils/dateRange'
 import { averagesNote, liveMoment } from '../../utils/live'
@@ -113,7 +113,7 @@ function PhoneRoster({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
   const [picking, setPicking] = useState(false)
   const period = t.view === 'period'
   const hasRows = !!board.rows?.some(row => row.player)
-  const { head, body, at, onHeadScroll, onBodyScroll, onMore } = useSlide(`${t.view}|${t.scheduleLength}|${hasRows}`)
+  const { head, body, at, onHeadScroll, onBodyScroll, onMore } = useSlide(`${t.view}|${t.daysAhead}|${hasRows}`)
   const openZ: Parameters<typeof PhoneBoardHead>[0]['onZ'] = row => {
     windows.openZ(row)
     zSheet.show()
@@ -122,6 +122,7 @@ function PhoneRoster({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
 
   return (
     <section className="mr-tm-proster" aria-label="Roster">
+      <FollowsWeights />
       <h2 className="sr-only">Players</h2>
       <div className="mr-tm-psticky">
         <NightStrip
@@ -137,18 +138,17 @@ function PhoneRoster({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>
           </button>
         </div>
-        {(range || t.view === 'ahead' || (period && (board.weighted || picking))) && (
+        {(range || t.view === 'ahead' || (period && picking)) && (
           <div className="mr-tm-pcap">
             {range && <><b>{formatShort(range.start)} – {formatShort(range.end)}</b><button type="button" className="mr-link" aria-label="Clear custom range" onClick={t.clearRange}>Clear ×</button></>}
-            {period && <WeightedMark />}
             {period && picking && <button type="button" className="mr-link" onClick={() => setPicking(false)}>Done choosing</button>}
             {t.view === 'ahead' && (
               <>
                 <Segmented
-                  label="Days in the schedule" size="sm" className="mr-fit"
-                  options={SCHEDULE_LENGTHS.map(days => ({ value: String(days), label: `Next ${days}` }))}
-                  value={String(t.scheduleLength)}
-                  onChange={value => t.setScheduleLength(Number(value) as TeamDetailPage['scheduleLength'])}
+                  label="Days ahead" size="sm" className="mr-fit"
+                  options={DAYS_AHEAD.map(days => ({ value: String(days), label: `Next ${days}` }))}
+                  value={String(t.daysAhead)}
+                  onChange={value => t.setDaysAhead(Number(value) as TeamDetailPage['daysAhead'])}
                 />
                 <B2bKey />
               </>
