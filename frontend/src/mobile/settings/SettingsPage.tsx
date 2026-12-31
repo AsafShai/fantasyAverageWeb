@@ -3,6 +3,7 @@ import { PhoneCard, Chip, ChipRow, Checkbox, PhoneNotice } from '../../ui'
 import { useMyTeam } from '../../context/MyTeamContext'
 import { useTabPrefs } from '../shell/tabPrefs'
 import { CATALOG, GROUP_ORDER, MAX_TABS, MIN_TABS, PRESETS, getTab, type TabDef } from '../shell/tabs'
+import { startPageGroups, useStartPage } from '../../utils/startPage'
 
 /*
  * Phone settings (the ⚙ in the header): my team, the category weights and the
@@ -38,6 +39,9 @@ function Arrow({ up }: { up: boolean }) {
 export default function SettingsPage({ weightsPanel }: { weightsPanel?: ReactNode }) {
   const { teams, myTeam, myTeamId, setMyTeamId } = useMyTeam()
   const { tabs: ids, labels, setTabs, setLabels, reset } = useTabPrefs()
+  const { id: startPage, setId: setStartPage } = useStartPage()
+  const startGroups = startPageGroups('Home')
+  const startLabel = startGroups.flatMap(group => group.items).find(item => item.id === startPage)?.label ?? 'Home'
 
   const inBar = useMemo(() => ids.map(getTab).filter((t): t is TabDef => t !== undefined), [ids])
   const full = inBar.length >= MAX_TABS
@@ -74,6 +78,27 @@ export default function SettingsPage({ weightsPanel }: { weightsPanel?: ReactNod
               <option key={team.team_id} value={team.team_id}>
                 {team.team_name}
               </option>
+            ))}
+          </select>
+        </label>
+      </PhoneCard>
+
+      <PhoneCard title="First page" id="first-page">
+        <p className="mr-meta leading-[1.45]">Shown when you open the site. Any page listed here, even if it is not in the tab bar.</p>
+        <label className="mr-select mr-native-select mr-wide">
+          <span className="mr-select-label">{startLabel}</span>
+          <span className="mr-caret" aria-hidden="true">▾</span>
+          <select
+            aria-label="First page"
+            value={startPage}
+            onChange={(e) => setStartPage(e.target.value)}
+          >
+            {startGroups.map(({ group, items }) => (
+              <optgroup key={group} label={group}>
+                {items.map((item) => (
+                  <option key={item.id} value={item.id}>{item.label}</option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>

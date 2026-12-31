@@ -78,6 +78,18 @@ test.describe('phone settings', () => {
     await expect(tabbar.getByRole('link', { name: 'Home' })).toHaveCount(0)
   })
 
+  test('the first page can be one that is not in the tab bar', async ({ page }) => {
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await page.getByRole('combobox', { name: 'First page' }).selectOption('injuries')
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Injuries' })).toHaveCount(0)
+    await page.evaluate(() => sessionStorage.removeItem('fw:startPage.opened'))
+    await page.goto('/?ff=mobile')
+    await expect(page).toHaveURL(/\/injuries/)
+    await expect(page.getByRole('heading', { level: 1, name: /Injur/ })).toBeVisible()
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }).click()
+    await expect(page).toHaveURL(/\/(\?ff=mobile)?$/)
+  })
+
   test('labels off gives a shorter icon-only bar; reset restores today\'s tabs', async ({ page }) => {
     await page.getByRole('link', { name: 'Settings' }).click()
     const tabbar = page.getByRole('navigation', { name: 'Main' })
@@ -101,6 +113,7 @@ test('desktop: the gear in the header opens Settings, with my team and the categ
   await expect(sidebar).toBeVisible()
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible()
   await expect(sidebar.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await expect(sidebar.getByRole('combobox', { name: 'First page' })).toHaveValue('home')
   const sidebarBox = (await sidebar.boundingBox())!
   const pageWidth = page.viewportSize()!.width
   expect(sidebarBox.width / pageWidth).toBeGreaterThan(0.2)
@@ -128,6 +141,17 @@ test('desktop: the gear in the header opens Settings, with my team and the categ
   const panel = (await sidebar.boundingBox())!
   await page.mouse.click(Math.max(8, panel.x - 24), panel.y + 40)
   await expect(sidebar).toHaveCount(0)
+})
+
+test('desktop: opening the site uses the first page chosen in Settings', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop only')
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('combobox', { name: 'First page' }).selectOption('injuries')
+  await page.evaluate(() => sessionStorage.removeItem('fw:startPage.opened'))
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/injuries$/)
+  await expect(page.getByRole('heading', { level: 1, name: /Injur/ })).toBeVisible()
 })
 
 test('Player Rankings keeps its weights to itself until they are saved to global', async ({ page }) => {

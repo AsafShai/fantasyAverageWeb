@@ -7,6 +7,7 @@ import { useGetAllPlayersQuery } from '../store/api/fantasyApi'
 import { useMyTeam } from '../context/MyTeamContext'
 import { Button, CloseIcon, Heading, Select } from '../ui'
 import { DEFAULT_CATEGORIES } from '../utils/playerRankings'
+import { startPageGroups, useStartPage } from '../utils/startPage'
 
 const Today = lazy(() => import('./Today'))
 
@@ -32,7 +33,32 @@ function MyTeamCard() {
   )
 }
 
-/** The gear in the header: my team and the category weights; on phones also the tab bar. */
+/** First page of a visit: any Settings page, including ones left out of the phone tab bar. */
+function StartPageCard() {
+  const { id, setId } = useStartPage()
+  return (
+    <section aria-label="First page" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 shadow-sm">
+      <div>
+        <Heading as="h2" size="small">First page</Heading>
+        <p className="mt-0.5 text-xs text-muted">Shown when you open the site.</p>
+      </div>
+      <Select
+        aria-label="First page"
+        value={id}
+        onChange={e => setId(e.target.value)}
+        className="w-full px-2 py-1.5 text-sm text-ink-3"
+      >
+        {startPageGroups('Today').map(({ group, items }) => (
+          <optgroup key={group} label={group}>
+            {items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </optgroup>
+        ))}
+      </Select>
+    </section>
+  )
+}
+
+/** The gear in the header: my team, the first page, and the category weights; on phones also the tab bar. */
 export default function Settings({ onClose }: { onClose?: () => void }) {
   const mobileRedesign = useMobileRedesign()
   const [weights, setWeights] = useGlobalWeights()
@@ -54,6 +80,7 @@ export default function Settings({ onClose }: { onClose?: () => void }) {
       </div>
       <div className="space-y-4">
         <MyTeamCard />
+        <StartPageCard />
         {panel}
       </div>
     </div>
