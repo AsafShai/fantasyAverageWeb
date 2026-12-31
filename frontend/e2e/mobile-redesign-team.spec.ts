@@ -233,14 +233,15 @@ test.describe('phone Teams + Team page', () => {
     await page.getByRole('checkbox', { name: /Bench Guy/ }).uncheck()
     await expect(page.getByText('1 player', { exact: true })).toBeVisible()
 
-    await views.getByRole('radio', { name: 'Schedule' }).click()
-    await expect(page).toHaveURL(/mode=schedule/)
-    await expect(board.locator('thead th')).toHaveCount(8)
-    await page.getByRole('radio', { name: '14 days' }).click()
-    await expect(board.locator('thead th')).toHaveCount(15)
+    // A night to come: the player, two ranks and his game, then the days after it.
+    await expect(views.getByRole('radio', { name: 'Schedule' })).toHaveCount(0)
+    await page.goto('/team/1?day=2026-10-21')
+    await expect(board.locator('thead th')).toHaveCount(4 + 7)
+    await expect(board.getByTestId('team-row').first()).toContainText('games in 8 days')
+    await page.getByRole('radio', { name: 'Next 14' }).click()
+    await expect(board.locator('thead th')).toHaveCount(4 + 14)
+    await expect(board.getByTestId('team-row').first()).toContainText('games in 15 days')
     await expectNoHorizontalScroll(page)
-    await page.reload()
-    await expect(views.getByRole('radio', { name: 'Schedule' })).toHaveAttribute('aria-checked', 'true')
   })
 
   for (const width of [360, 375, 390, 430]) test(`numbers keep their size and slide under a fixed player at ${width}px`, async ({ page }) => {
@@ -275,8 +276,11 @@ test.describe('phone Teams + Team page', () => {
 
   test('changed weights are in the stripe, and leave the views their whole row', async ({ page }) => {
     await page.evaluate(() => localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0 })))
-    await page.goto('/team/1?mode=stats')
-    await expect(page.getByTestId('weights-stripe')).toContainText('PTS punt')
+    for (const query of ['', '?day=2026-10-21', '?mode=stats']) {
+      await page.goto(`/team/1${query}`)
+      await expect(page.getByTestId('weights-stripe')).toContainText('PTS punt')
+    }
+    await expect(page.getByRole('button', { name: 'Sort by points, punted' })).toBeAttached()
     const views = page.getByRole('radiogroup', { name: 'What the table shows' })
     expect((await views.boundingBox())!.width).toBeGreaterThan(300)
     await expectNoHorizontalScroll(page)

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -216,6 +216,21 @@ describe('TeamDetail: a finished night', () => {
     expect(pts().getAttribute('style') ?? '').not.toMatch(/background-color/);
   });
 
+  it('fades a punted column, without colour, and only a punted one', async () => {
+    cleanup();
+    localStorage.setItem('fw:playerRankings.weights', JSON.stringify({ PTS: 0, REB: 1.5 }));
+    openNight(NIGHT, '/team/1?day=2026-11-02');
+    await findPlayer('Jarace Walker');
+    const pts = within(rowOf('Jarace Walker')).getByText('15').closest('td')!;
+    const reb = within(rowOf('Jarace Walker')).getByText('7').closest('td')!;
+    await waitFor(() => expect(within(rowOf('Jarace Walker')).getByRole('button', { name: /^Jarace Walker: Z/ })).toBeInTheDocument());
+    expect(pts).toHaveClass('mr-tm-punted');
+    expect(pts.firstElementChild!.getAttribute('style') ?? '').not.toMatch(/background-color/);
+    expect(reb).not.toHaveClass('mr-tm-punted');
+    expect(screen.getByRole('columnheader', { name: /PTS.*punted/ })).toHaveClass('mr-tm-punted');
+    expect(screen.queryByRole('columnheader', { name: /REB.*punted/ })).toBeNull();
+  });
+
   it('opens the Z of every category on a click on it or on the row, not on hover', async () => {
     const z = await within(rowOf('Jarace Walker')).findByRole('button', { name: /Z .*Jarace Walker|Jarace Walker.*Z/i });
     fireEvent.mouseEnter(z);
@@ -386,6 +401,33 @@ describe('TeamDetail: before and outside the data', () => {
   });
 
   const PLAN = { ...LIVE_NIGHT, live: { ...LIVE, active: false }, players: LIVE_NIGHT.players.map(p => ({ ...p, status: 'scheduled', stats: null, game: null })) } as unknown as RosterDay;
+  it('shows the days after a night to come: 7 or 14, with the NBA games of each and his total', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T12:00:00-05:00') });
+    openNight(PLAN, '/team/1');
+    await findPlayer('Jarace Walker');
+    const heads = () => within(screen.getByTestId('team-board')).getAllByRole('columnheader').length;
+    await waitFor(() => expect(screen.getByRole('columnheader', { name: /Nov 5/ })).toHaveTextContent('2 NBA'));
+    const seven = heads();
+    expect(screen.getByRole('columnheader', { name: /^Games/ })).toHaveTextContent('8 days');
+    expect(within(rowOf('Jarace Walker')).getAllByRole('cell').at(-1)).toHaveTextContent(/^1$/);
+    await userEvent.click(screen.getByRole('radio', { name: 'Next 14' }));
+    expect(heads()).toBe(seven + 7);
+    expect(screen.getByRole('columnheader', { name: /^Games/ })).toHaveTextContent('15 days');
+  });
+
+  it('has no days switch once the games of the night have started', async () => {
+    openNight(LIVE_NIGHT, '/team/1');
+    await findPlayer('Jarace Walker');
+    expect(screen.queryByRole('radio', { name: 'Next 14' })).toBeNull();
+  });
+
+  it('an old link to the schedule opens the night', async () => {
+    openNight(PLAN, '/team/1?mode=schedule');
+    await findPlayer('Jarace Walker');
+    expect(screen.getByRole('radio', { name: 'This night' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByRole('radio', { name: 'Schedule' })).toBeNull();
+  });
+
   it('says nobody has "No game" until the NBA schedule is in', async () => {
     let arrive: (schedule: unknown) => void = () => {};
     const schedule = new Promise(resolve => { arrive = resolve; });

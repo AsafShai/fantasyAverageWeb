@@ -130,6 +130,8 @@ button.mr-tm-z { cursor: pointer; text-decoration: underline dotted 1px; text-un
 .mr-tm-page .mr-tm-z.mr-down { color: var(--mr-down); }
 .mr-tm-tot { display: block; font-weight: 700; color: var(--mr-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .mr-tm-th-k { white-space: nowrap; }
+/* A category with weight 0. */
+.mr-tm-punted > * { opacity: 0.45; }
 /* A number that changed while the game is on. */
 .mr-tm-flash { --flash: color-mix(in srgb, var(--mr-primary) 55%, transparent); animation: mr-tm-flash 1.8s ease-out; border-radius: 5px; }
 .mr-tm-key-new { padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--mr-primary) 55%, transparent); color: var(--mr-text); font-weight: 600; }
@@ -259,12 +261,25 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
 .mr-tm-desk-table .mr-tm-stat .mr-tm-shots { font-size: 11.5px; line-height: 12px; }
 .mr-tm-desk-table .mr-tm-z { font-size: 15px; }
 .mr-tm-rank-cell { font-weight: 600; font-variant-numeric: tabular-nums; }
-.mr-tm-desk-table.mr-many .mr-tm-day-on > span { display: none; }
-.mr-tm-desk-table.mr-many :is(.mr-tm-th-k, .mr-tm-tot) { font-size: 10px; }
-.mr-tm-desk-table.mr-many .mr-tm-th-k { white-space: normal; line-height: 11px; }
-.mr-tm-desk-table.mr-many .mr-tm-nba { padding: 0 3px; }
-.mr-tm-desk-table.mr-many .mr-tm-nba i { display: none; }
-.mr-view-schedule .mr-tm-tot { font-size: 14px; line-height: 15px; }
+
+/* Two weeks beside the night: tighter days, and the matchup under the opponent in place of the tip time. */
+.mr-tm-games { line-height: 14px; }
+.mr-tm-desk-table.mr-two-weeks thead button .mr-tm-th-k { font-size: 10px; letter-spacing: -0.04em; line-height: 11px; }
+.mr-tm-desk-table.mr-two-weeks thead button .mr-tm-nba { padding: 0 4px; }
+.mr-tm-desk-table.mr-two-weeks thead button .mr-tm-nba i { display: none; }
+.mr-tm-desk-table.mr-two-weeks .mr-tm-day-on > span { font-size: 9.5px; letter-spacing: -0.03em; }
+.mr-tm-desk-table.mr-two-weeks .mr-tm-who-sub { overflow: hidden; max-width: 118px; text-overflow: ellipsis; white-space: nowrap; }
+.mr-tm-desk-table.mr-two-weeks .mr-tm-rank-cell { font-size: 13px; }
+.mr-tm-desk-table.mr-two-weeks .mr-tm-tonight-cell .mr-tm-ahead { flex-direction: column; align-items: flex-start; gap: 0; }
+.mr-tm-desk-table.mr-two-weeks .mr-tm-tonight-cell .mr-tm-game-sub { display: none; }
+@media (max-width: 1439px) {
+  .mr-tm-desk-table.mr-two-weeks .mr-tm-day-on > span { display: none; }
+  .mr-tm-desk-table.mr-two-weeks .mr-tm-who-sub { max-width: 84px; }
+  .mr-tm-desk-table.mr-two-weeks .mr-tm-games .mr-tm-th-k { font-size: 9.5px; letter-spacing: -0.03em; }
+  .mr-tm-desk-table.mr-two-weeks .mr-tm-rank-cell { font-size: 12px; letter-spacing: -0.03em; }
+  /* The weekday over the date, in every column alike. */
+  .mr-tm-desk-table.mr-two-weeks thead button .mr-tm-th-k { display: block; width: min-content; margin: 0 auto; white-space: normal; }
+}
 
 .mr-tm-rail { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); align-items: start; }
 .mr-tm-rail > section { display: flex; flex-direction: column; gap: 8px; }
@@ -315,8 +330,16 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
 @media (max-width: 1129px), (min-width: 1280px) and (max-width: 1559px) { .mr-tm-wide { display: none; } }
 @media (max-width: 967px) {
   .mr-tm-roomy { display: none; }
+  .mr-view-ahead .mr-tm-tonight-cell .mr-tm-ahead { flex-direction: column; align-items: flex-start; gap: 0; }
+  .mr-view-ahead .mr-tm-tonight-cell .mr-tm-game-sub { display: none; }
+  /* Two weeks leave no room for a photo beside the name. */
+  .mr-tm-desk-table.mr-two-weeks .mr-tm-c-who .mr-tm-who > :first-child { display: none; }
+  .mr-tm-desk-table.mr-two-weeks tbody .mr-tm-c-who { padding-left: 9px; }
+  .mr-tm-desk-table.mr-two-weeks .mr-tm-pname { font-size: 13px; letter-spacing: -0.02em; }
+  .mr-tm-desk-table.mr-two-weeks .mr-tm-rank-cell { font-size: 11px; }
+  .mr-tm-desk-table.mr-two-weeks .mr-tm-games .mr-tm-th-k { font-size: 9px; }
   .mr-tm-desk.mr-page { padding-inline: 12px; }
-  .mr-tm-desk-table:not(.mr-weeks) { min-width: 700px; }
+  .mr-tm-desk-table { min-width: 700px; }
   /* Totals are long ("61/131", "12087", "2447/5276"): smaller here, or they run into each other. */
   .mr-tm-desk-table:is(.mr-view-night, .mr-view-period) .mr-tm-tot { font-size: 12px; }
   .mr-tm-desk-table.mr-view-period .mr-tm-tot .mr-tm-shots { font-size: 9.3px; letter-spacing: -0.04em; }
@@ -393,7 +416,7 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
 .mr-tm-ph .mr-tm-nba i { font-size: 0; }
 .mr-tm-ph.mr-tm-tonight-col b { font-size: calc(13.5 * var(--u)); }
 .mr-tm-ph.mr-tm-c-next { padding: 0 8px; }
-:is(.mr-view-schedule, .mr-view-ahead) .mr-tm-ph .mr-tm-th-k { font-size: calc(9.6 * var(--u)); letter-spacing: -0.04em; }
+.mr-view-ahead .mr-tm-ph .mr-tm-th-k { font-size: calc(9.6 * var(--u)); letter-spacing: -0.04em; }
 .mr-tm-ph-who {
   position: sticky; left: 0; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 0 4px; padding: 0 4px 0 12px;
   background: var(--mr-table-head); box-shadow: 1px 0 0 var(--mr-border); font-size: 11px; line-height: 15px; color: var(--mr-muted);

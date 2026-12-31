@@ -39,8 +39,8 @@ const STAT_WIDTH: Record<'night' | 'period', number[]> = {
 function widths(view: TeamDetailPage['view'], days: number): number[] {
   if (view === 'night') return [4.4, 19, 12.4, ...STAT_WIDTH.night, 14]
   if (view === 'period') return [4.4, 18.2, 4.9, 3.9, ...STAT_WIDTH.period, 14]
-  if (view === 'ahead') return [4.4, 19, 5.4, 5.4, 20, ...Array<number>(days).fill(42 / days)]
-  return [4.4, 19, ...Array<number>(days).fill(68 / days), 5.2]
+  if (days > 7) return [4, 15.3, 4, 4, 13.3, ...Array<number>(days).fill(53.6 / days), 5.8]
+  return [4.4, 19, 5.2, 5.2, 19.5, ...Array<number>(days).fill(41 / days), 5.7]
 }
 
 /** The players table on a computer: as tall as the page, its heading stays under the site's bar. */
@@ -48,20 +48,20 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
   const { view, sort, onSort, games } = t
   const { head } = board
   const stats = view === 'night' || view === 'period'
-  const days = view === 'schedule' ? board.scheduleDays : view === 'ahead' ? board.nextDays : []
+  const days = view === 'ahead' ? board.nextDays : []
   const cols = widths(view, days.length)
   // What a narrow window goes without: the next nights beside the numbers, the last two of the week ahead.
   const nextClass = view === 'period' ? 'mr-tm-wide' : 'mr-tm-roomy'
-  const dayClass = (i: number) => (view === 'ahead' && i >= days.length - 2 ? 'mr-tm-roomy' : undefined)
   const filled = rows.filter(row => row.player).length
 
-  const sortable = (key: SortKey, label: string, children: ReactNode, below?: ReactNode, className?: string) => {
+  const sortable = (key: SortKey, label: string, children: ReactNode, below?: ReactNode, off = false) => {
     const dir = sort?.key === key ? sort.dir : null
     return (
-      <th key={key} scope="col" aria-sort={ariaSort(dir)} className={className}>
-        <SortButton dir={dir} className="mr-tm-th" title={`Sort by ${label}`} onClick={() => onSort(key)}>
+      <th key={key} scope="col" aria-sort={ariaSort(dir)} className={cx(off && 'mr-tm-punted')}>
+        <SortButton dir={dir} className="mr-tm-th" title={off ? `Sort by ${label}. Punted: it does not count in the Z` : `Sort by ${label}`} onClick={() => onSort(key)}>
           <span className="mr-tm-th-k">{children}{dir && <span aria-hidden="true">{dir === 'desc' ? ' ▼' : ' ▲'}</span>}</span>
           {below}
+          {off && <span className="sr-only">punted</span>}
         </SortButton>
       </th>
     )
@@ -70,7 +70,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
   const statHead = (key: StatKey) => {
     if (key !== 'z') {
       const total = head.cells?.[key]
-      return sortable(key, STAT_NAME[key], statLabel(key, view), total && <span className="mr-tm-tot"><StatText cell={total} /></span>)
+      return sortable(key, STAT_NAME[key], statLabel(key, view), total && <span className="mr-tm-tot"><StatText cell={total} /></span>, board.punted.has(key))
     }
     const dir = sort?.key === 'z' ? sort.dir : null
     return (
@@ -92,11 +92,11 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
   return (
     <Table
       size="own" head="own" aria-label="Players" data-testid="team-board"
-      boxClassName="mr-tm-desk-box" className={cx('mr-tm-desk-table', `mr-view-${view}`, days.length > 7 && 'mr-weeks', days.length > 14 && 'mr-many')}
+      boxClassName="mr-tm-desk-box" className={cx('mr-tm-desk-table', `mr-view-${view}`, days.length > 7 && 'mr-two-weeks')}
       style={{ '--rows': filled } as CSSProperties}
     >
       <colgroup>
-        {cols.map((width, i) => <col key={i} style={{ width: `${width}%` }} className={stats && i === cols.length - 1 ? nextClass : dayClass(i - (cols.length - days.length))} />)}
+        {cols.map((width, i) => <col key={i} style={{ width: `${width}%` }} className={stats && i === cols.length - 1 ? nextClass : undefined} />)}
       </colgroup>
       <thead>
         <tr>
@@ -121,21 +121,21 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
               <th scope="col" className="mr-tm-c-game mr-tm-tonight-col">
                 <span className="mr-tm-corner">
                   <span className="mr-tm-th-k">{formatSlateDate(t.night, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-                  <b>{board.playingOn(t.night)} play</b>
+                  <b>{board.playingOn(t.night)} play {t.gamesReady && <NbaCount count={t.slates.get(t.night) ?? 0} volume={slateVolume(t.slates.get(t.night) ?? 0)} />}</b>
                 </span>
               </th>
             </>
           )}
-          {days.map((day, i) => (
-            <th key={day.date} scope="col" className={dayClass(i)}>
+          {days.map(day => (
+            <th key={day.date} scope="col">
               <button type="button" className="mr-tm-th" onClick={() => t.pickNight(day.date)} title={`Open ${formatSlateDate(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}`}>
                 <span className="mr-tm-th-k">{day.weekday} {Number(day.date.slice(8))}</span>
                 <span className="mr-tm-tot">{board.playingOn(day.date)}</span>
-                {view === 'schedule' && t.gamesReady && <NbaCount count={t.slates.get(day.date) ?? 0} volume={slateVolume(t.slates.get(day.date) ?? 0)} />}
+                {t.gamesReady && <NbaCount count={t.slates.get(day.date) ?? 0} volume={slateVolume(t.slates.get(day.date) ?? 0)} />}
               </button>
             </th>
           ))}
-          {view === 'schedule' && sortable('games', `games in these ${days.length} days`, 'Games')}
+          {view === 'ahead' && <th scope="col" className="mr-tm-games" title="Games on this night and the ones after it"><span className="mr-tm-th-k">Games</span><br /><span className="mr-tm-th-k">{days.length + 1} days</span></th>}
         </tr>
       </thead>
       <tbody>
@@ -147,9 +147,8 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
               <tr key={row.key} className="mr-tm-row-empty">
                 <td className="mr-tm-c-slot"><SlotTag slot={row.slot} empty /></td>
                 <th scope="row" className="mr-tm-c-who">Empty</th>
-                <td colSpan={cols.length - 2 - (stats ? 1 : view === 'ahead' ? 2 : 0)} />
+                <td colSpan={cols.length - 2 - (stats ? 1 : 0)} />
                 {stats && <td className={nextClass} />}
-                {view === 'ahead' && <td colSpan={2} className="mr-tm-roomy" />}
               </tr>
             )
           }
@@ -196,7 +195,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
               {view === 'period' && <td>{row.gp || <span className="mr-tm-none">0</span>}</td>}
               {stats && !row.cells && !row.soon && <td colSpan={STAT_KEYS.length} className="mr-tm-c-note">{view === 'period' && row.note}</td>}
               {stats && row.cells && STAT_KEYS.map(key => (
-                <td key={key}>
+                <td key={key} className={cx(board.punted.has(key) && 'mr-tm-punted')}>
                   {key === 'z' ? (
                     <ZButton
                       z={row.z} label={player.name}
@@ -215,8 +214,8 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
                   <td className={aheadCell(row)}><AheadGameCell row={row} onMatchup={onMatchup} /></td>
                 </>
               )}
-              {days.map((day, n) => <td key={day.date} className={cx('mr-tm-c-day', dayClass(n))}><DayGame games={games} team={player.team} date={day.date} /></td>)}
-              {view === 'schedule' && <td className="mr-tm-rank-cell">{row.games}</td>}
+              {days.map(day => <td key={day.date} className="mr-tm-c-day"><DayGame games={games} team={player.team} date={day.date} /></td>)}
+              {view === 'ahead' && <td className="mr-tm-rank-cell">{row.games}</td>}
             </tr>
           )
         })}

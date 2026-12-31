@@ -51,17 +51,13 @@ test('Players: slate picker, matchup column and schedule view', async ({ page })
 const view = (page: Page, desktop: string, phone = desktop) =>
   page.getByRole('radiogroup', { name: 'What the table shows' }).getByRole('radio', { name: isMobile(page) ? phone : desktop, exact: true })
 
-test('Team page: periods and the schedule are one click from the night', async ({ page }) => {
+test('Team page: a period is one click from the night', async ({ page }) => {
   await page.goto(isMobile(page) ? '/team/1?ff=mobile' : '/team/1')
   const board = page.getByTestId('team-board')
   await view(page, 'Season').click()
   await expect(page).toHaveURL(/mode=stats/)
   await expect(board.getByRole('columnheader', { name: /FG%|Field goals/ })).toHaveCount(1)
   await expect(board.getByRole('columnheader', { name: /USG%|Usage/ })).toHaveCount(1)
-  await view(page, 'Schedule').click()
-  await expect(page).toHaveURL(/mode=schedule/)
-  await expect(board.getByRole('columnheader', { name: /FG%|Field goals/ })).toHaveCount(0)
-  await expect(board.getByTestId('team-row').first()).toBeVisible()
   await view(page, 'This night', 'Night').click()
   await expect(page).not.toHaveURL(/mode=/)
 })

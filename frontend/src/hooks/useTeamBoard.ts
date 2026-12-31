@@ -18,7 +18,7 @@ import { explainRosterDayTotals, rosterDayHasLine, rosterDayLineStats, rosterDay
 import { addDays, formatSlateDate, isBackToBackGameDay, weekScheduleDays } from '../utils/slateWindow'
 import { orderCategories } from '../utils/statOrder'
 import {
-  heatStyles, lineupRows, nightCells, nightValue, periodValue, playerPeriodCells, sortBoard, teamPeriodCells, weightedZ,
+  heatStyles, lineupRows, nightCells, nightValue, periodValue, playerPeriodCells, puntedStats, sortBoard, teamPeriodCells, weightedZ,
   type SlotRow, type StatCells, type StatKey, STAT_KEYS,
 } from '../utils/teamBoard'
 import { rosterTotals, rosterUsage } from '../utils/teamRoster'
@@ -80,7 +80,7 @@ export interface BoardRow {
   ranks: { last_15: number | null; season: number | null }
   rank: number | null
   gp: number
-  /** Games in the schedule's days. */
+  /** A night to come: his games on it and in the days after it. */
   games: number
   counted: boolean
   value: (key: string) => number | null
@@ -149,6 +149,10 @@ function nightGame(player: RosterDayPlayer, date: string, games: NbaGames, hidde
   }
 }
 
+/** No colour in a punted column: a green number there would praise what does not count. */
+const withoutPunts = (heat: BoardRow['heat'], punted: ReadonlySet<StatKey>): BoardRow['heat'] =>
+  Object.fromEntries(Object.entries(heat).filter(([key]) => !punted.has(key as StatKey)))
+
 /** Why a player has no numbers that night. */
 function nightNote(player: RosterDayPlayer, hidden: boolean): string {
   if (player.status === 'no_game' || !player.opponent) return 'No game'
@@ -159,9 +163,10 @@ function nightNote(player: RosterDayPlayer, hidden: boolean): string {
 
 /** The players table of the Team page: its rows, the team's line in the heading, and the days to the right. */
 export function useTeamBoard(t: TeamDetailPage) {
-  const { team, view, night, rosterDay, games, noSpoilers, isTonight, today, tonight, showAverages, heatmap, sort } = t
+  const { team, view, night, rosterDay, games, noSpoilers, isTonight, tonight, showAverages, heatmap, sort } = t
   const dark = useIsDarkTheme()
   const weights = useFollowedWeights()
+  const punted = useMemo(() => puntedStats(weights), [weights])
   const nightView = view === 'night'
   const ahead = view === 'ahead'
   const period = view === 'period'
@@ -210,16 +215,11 @@ export function useTeamBoard(t: TeamDetailPage) {
   const matchups = useMemo(() => new Map((matchupRows ?? []).map(m => [m.player_name, m])), [matchupRows])
 
   // ── the days to the right ──
-  // The schedule starts at the picked night, never in the past.
-  const scheduleDays = useMemo(
-    () => weekScheduleDays(night > today ? night : today, t.scheduleLength),
-    [night, today, t.scheduleLength],
-  )
   // "Next 7 nights": tonight counts until its games start.
   const tonightIsOn = liveMoment(team?.live) !== null || (isTonight && nightView && !!rosterDay)
   const nextDays = useMemo(
-    () => weekScheduleDays(ahead ? addDays(night, 1) : tonightIsOn ? addDays(tonight, 1) : tonight, 7),
-    [ahead, night, tonight, tonightIsOn],
+    () => weekScheduleDays(ahead ? addDays(night, 1) : tonightIsOn ? addDays(tonight, 1) : tonight, ahead ? t.daysAhead : 7),
+    [ahead, night, tonight, tonightIsOn, t.daysAhead],
   )
 
   // ── rows ──
@@ -257,7 +257,7 @@ export function useTeamBoard(t: TeamDetailPage) {
       player: { ...player, move: p.dropped ? 'Dropped' : p.added ? 'Added' : null },
       cells: line && { ...nightCells(line), usg_pct: { text: used == null ? '–' : used.toFixed(1) } },
       heat: line && heatmap && !live && source
-        ? heatStyles(categoryZAgainstPool(gameAsPlayer(rosterDayLineStats(line)), source.pool, 'per_game', source.categories, new Set(source.reverseCategories)), dark)
+        ? withoutPunts(heatStyles(categoryZAgainstPool(gameAsPlayer(rosterDayLineStats(line)), source.pool, 'per_game', source.categories, new Set(source.reverseCategories)), dark), punted)
         : {},
       z,
       explain: line && source && z != null
@@ -301,6 +301,7 @@ export function useTeamBoard(t: TeamDetailPage) {
       out,
       matchup: game && matchup?.opponent === game.opponent ? matchup : null,
       ranks,
+      games: gamesBetween(games, p.pro_team, [{ date: night }, ...nextDays]),
       value: key => (key === 'rank_last_15' ? ranks.last_15 : key === 'rank_season' ? ranks.season : null),
     }
   }
@@ -321,7 +322,7 @@ export function useTeamBoard(t: TeamDetailPage) {
       cells: played ? { ...playerPeriodCells(p, showAverages), usg_pct: { text: used == null ? '–' : used.toFixed(1) } } : null,
       heat: played && heatmap && zs
         ? Object.fromEntries(STAT_KEYS.flatMap(key => {
-          const style = key !== 'z' && rosterStatHeatEligible(key) ? rosterStatHeatStyle(zs[key], dark) : undefined
+          const style = key !== 'z' && !punted.has(key) && rosterStatHeatEligible(key) ? rosterStatHeatStyle(zs[key], dark) : undefined
           return style ? [[key, style]] : []
         }))
         : {},
@@ -335,13 +336,6 @@ export function useTeamBoard(t: TeamDetailPage) {
     }
   }
 
-  const scheduleRow = (row: SlotRow<Player>): BoardRow => {
-    const p = row.player
-    if (!p) return { ...base, ...row, player: null }
-    const inDays = gamesBetween(games, p.pro_team, scheduleDays)
-    return { ...base, ...row, player: who(p), games: inDays, value: key => (key === 'games' ? inDays : null) }
-  }
-
   const roster = team?.players ?? null
   const lineup = <P extends { player_id?: number | null; player_name: string; lineup_slot?: string | null }>(players: readonly P[]) =>
     lineupRows(players, p => String(p.player_id ?? p.player_name))
@@ -350,8 +344,7 @@ export function useTeamBoard(t: TeamDetailPage) {
     nightView ? rosterDay && lineup(rosterDay.players).map(nightRow)
     : !t.gamesReady && !period ? undefined
     : ahead ? (rosterDay ? lineup<Player | RosterDayPlayer>(rosterDay.players).map(aheadRow) : roster && lineup<Player | RosterDayPlayer>(roster).map(aheadRow))
-    : period ? (t.periodReady ? roster && lineup(roster).map(periodRow) : undefined)
-    : roster && lineup(roster).map(scheduleRow)
+    : t.periodReady ? roster && lineup(roster).map(periodRow) : undefined
 
   const canFilterPlayed = nightView && !!rosterDay && rosterDayCanFilterPlayed(rosterDay, noSpoilers)
   const listed = canFilterPlayed && t.onlyPlayed ? lineupOrder?.filter(row => row.cells) : lineupOrder
@@ -373,9 +366,6 @@ export function useTeamBoard(t: TeamDetailPage) {
       head.z = weightedZ(players.map(p => ({ z: meta.totalZ(p.player_id ?? -1), gp: p.stats.gp })))
       head.gp = totals.gp
     }
-  } else if (view === 'schedule') {
-    head.title = 'Players'
-    head.note = 'with a game'
   }
 
   const teams = (ahead && rosterDay ? rosterDay.players : roster ?? []).map(p => p.pro_team)
@@ -384,11 +374,11 @@ export function useTeamBoard(t: TeamDetailPage) {
     head,
     canFilterPlayed,
     canColor: period || (nightView && !noSpoilers),
-    scheduleDays,
     nextDays,
     /** How many of the roster have a game that day; a dash until the NBA schedule is in. */
     playingOn: (date: string) => (t.gamesReady ? rosterNightCount(teams, games, date).play : '–'),
-    weighted: weights !== undefined,
+    /** Columns that do not count in the Z. */
+    punted,
     weights,
   }
 }
