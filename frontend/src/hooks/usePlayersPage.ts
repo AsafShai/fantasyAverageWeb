@@ -37,10 +37,11 @@ export function usePlayersPage() {
     true,
     urlKeys.has('avg') ? urlState.avg : undefined,
   )
-  const [timePeriod, setTimePeriod] = useState<TimePeriod>(urlState.period)
   const [customRange, setCustomRange] = useState<CustomDateRange | null>(() =>
     urlState.from && urlState.to ? { start: urlState.from, end: urlState.to } : null
   )
+  // A link to picked dates that names none opens the season: the server refuses a custom period without dates.
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>(urlState.period === 'custom' && !customRange ? 'season' : urlState.period)
   const [integerMode, setIntegerMode] = usePersistedState('players.integerMode', true)
   const [tableMode, setTableMode] = useState<PlayerTableMode>('stats')
   const [scheduleHorizon, setScheduleHorizon] = useState<ScheduleHorizon>(7)
