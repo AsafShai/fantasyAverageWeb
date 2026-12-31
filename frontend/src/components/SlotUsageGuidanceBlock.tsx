@@ -102,7 +102,7 @@ export default function SlotUsageGuidanceBlock({
         </div>
       )}
 
-      {hasSlotUsageGuidance(plan) && (
+      {plan.avoidIfPossible.length > 0 && (
         <p className={disclaimerClass}>Unless must-start or heavy game nights.</p>
       )}
 

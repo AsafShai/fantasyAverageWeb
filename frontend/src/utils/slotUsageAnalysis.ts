@@ -288,7 +288,7 @@ export function slotUsageHintBody(analysis: SlotUsageAnalysis): string {
   const avoid = chipsLine('Too many', analysis.guidance.avoidIfPossible, '+')
   if (fill) lines.push(fill)
   if (avoid) lines.push(avoid)
-  if (fill || avoid) lines.push('Unless must-start or heavy game nights.')
+  if (avoid) lines.push('Unless must-start or heavy game nights.')
   return lines.length > 0 ? lines.join('\n') : 'Review slot usage vs NBA pace.'
 }
 
