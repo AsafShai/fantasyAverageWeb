@@ -20,7 +20,34 @@ test('the narrowest desktop window: menu and players fit in every view', async (
   }
 })
 
-test('two weeks after a night to come fit in every width', async ({ page }) => {
+test('a long last name is never broken inside a word', async ({ page }) => {
+  const names = ['Victor Wembanyama', 'Giannis Antetokounmpo', 'Nickeil Alexander-Walker', 'Isaiah Hartenstein']
+  const team = fixture<{ players: object[] }>('team-detail')
+  const night = fixture<{ players: { stats: object | null }[] }>('team-roster-day')
+  const named = (player: object) => names.map((player_name, i) => ({ ...player, player_name, player_id: i + 1 }))
+  await page.route(url => url.pathname.endsWith('/teams/1'), route => route.fulfill({ json: { ...team, players: named(team.players[0]) } }))
+  await page.route(url => url.pathname.endsWith('/teams/1/roster-day'), route => route.fulfill({ json: { ...night, players: named(night.players.find(p => p.stats)!) } }))
+  for (const [query, days] of [['', ''], ['?mode=stats', ''], ['?day=2026-10-21', 'Next 7'], ['?day=2026-10-21', 'Next 14']]) {
+    await page.goto(`/team/1${query}`)
+    if (days) await page.getByRole('radio', { name: days }).click()
+    await expect(page.locator('.mr-tm-desk .mr-tm-pname')).toHaveCount(names.length)
+    for (const width of [768, 967, 968, 1130, 1279, 1280, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 800 })
+      const broken = await page.locator('.mr-tm-desk .mr-tm-pname').evaluateAll(all => all.flatMap((name) => {
+        const text = name.lastChild!
+        return [...text.textContent!.matchAll(/[^\s-]+-?/g)].filter((word) => {
+          const range = document.createRange()
+          range.setStart(text, word.index)
+          range.setEnd(text, word.index + word[0].length)
+          return new Set([...range.getClientRects()].map(line => Math.round(line.top))).size > 1
+        }).map(word => word[0])
+      }))
+      expect(broken, `${width}px ${query} ${days}`).toEqual([])
+    }
+  }
+})
+
+for (const days of [7, 14]) test(`${days} days after a night to come fit in every width`, async ({ page }) => {
   const team = fixture<{ players: { stats: Record<string, number> }[] } & Record<string, unknown>>('team-detail')
   // Ranks of three digits, side by side.
   const player = { ...team.players[0], player_id: 150, player_name: "De'Anthony Alexander-Walker" }
@@ -28,8 +55,8 @@ test('two weeks after a night to come fit in every width', async ({ page }) => {
   await page.route(url => url.pathname.endsWith('/teams/1'), route => route.fulfill({ json: { ...team, players: [player] } }))
   await page.route(url => /\/players\/?$/.test(url.pathname), route => route.fulfill({ json: { players: league, total_count: 150, page: 1, limit: 1200, has_more: false } }))
   await page.goto('/team/1?day=2026-10-21')
-  await page.getByRole('radio', { name: 'Next 14' }).click()
-  await expect(page.locator('.mr-tm-desk-table thead th')).toHaveCount(6 + 14)
+  await page.getByRole('radio', { name: `Next ${days}` }).click()
+  await expect(page.locator('.mr-tm-desk-table thead th')).toHaveCount(6 + days)
   await expect(page.locator('.mr-tm-rank-cell').first()).toHaveText('#150')
   for (const width of [768, 967, 968, 1130, 1279, 1280, 1366, 1440]) {
     await page.setViewportSize({ width, height: 800 })

@@ -40,8 +40,11 @@ function widths(view: TeamDetailPage['view'], days: number): number[] {
   if (view === 'night') return [4.4, 19, 12.4, ...STAT_WIDTH.night, 14]
   if (view === 'period') return [4.4, 18.2, 4.9, 3.9, ...STAT_WIDTH.period, 14]
   if (days > 7) return [4, 15, 4.6, 4.6, 12.4, ...Array<number>(days).fill(53.6 / days), 5.8]
-  return [4.4, 19, 5.2, 5.2, 19.5, ...Array<number>(days).fill(41 / days), 5.7]
+  return [4.4, 19, 5.6, 5.6, 18.7, ...Array<number>(days).fill(41 / days), 5.7]
 }
+
+/** A name breaks between words and after a hyphen; one long word (Wembanyama) has to fit whole. */
+const longestWord = (name: string) => Math.max(...name.split(/[\s-]/).map(word => word.length))
 
 /** The players table on a computer: as tall as the page, its heading stays under the site's bar. */
 export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: DeskBoardProps) {
@@ -174,11 +177,11 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
               </td>
               <th scope="row" className="mr-tm-c-who">
                 <span className="mr-tm-who">
-                  <PlayerPhoto row={row} size={34} />
+                  <PlayerPhoto row={row} size={days.length > 7 ? 26 : 34} />
                   <span>
                     <span className="mr-tm-who-sub">{[first, player.team, player.positions.join(',\u00a0')].filter(Boolean).join(' · ')}</span>
                     <span className="mr-tm-who-last">
-                      <PlayerNameLink name={player.name} playerId={player.id} className={cx('mr-tm-pname', last.length > 14 && 'mr-s')}>
+                      <PlayerNameLink name={player.name} playerId={player.id} className={cx('mr-tm-pname', last.length > 14 && 'mr-s', longestWord(last) > 9 && 'mr-long-word')}>
                         <span className="sr-only">{first} </span>{last}
                       </PlayerNameLink>
                       {player.injury && <InjuryMark status={player.injury.status} source={player.injury.source} title={injuryBadgeTitle(player.injury)} returnDate={player.injury.return_date} player={player.name} />}
