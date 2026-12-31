@@ -39,6 +39,22 @@ describe('SlotUsageTable', () => {
     expect(guidance).toHaveTextContent('−6')
     expect(guidance).toHaveTextContent('SF')
     expect(guidance).toHaveTextContent('+6')
+    expect(guidance).toHaveTextContent('Unless must-start or heavy game nights.')
+  })
+
+  it('keeps the must-start note off a Fill-only plan', () => {
+    render(
+      <SlotUsageTable
+        slotUsage={{
+          PG: { games_used: 44, cap: 82, remaining: 38 },
+          SF: { games_used: 50, cap: 82, remaining: 32 },
+        }}
+        pace={{ avgPace: 50, gameDaysLeft: 40, gameDaysElapsed: 40 }}
+      />,
+    )
+    expect(screen.getByText('Fill')).toBeInTheDocument()
+    expect(screen.queryByText('Too many')).toBeNull()
+    expect(screen.queryByText('Unless must-start or heavy game nights.')).toBeNull()
   })
 
   it('says how far each slot is from the NBA pace, in words', () => {
