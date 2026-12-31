@@ -340,6 +340,48 @@
         }
       }
     },
+    "/api/teams/{team_id}/roster-nights": {
+      "get": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Get Team Roster Nights",
+        "description": "For every past night of the season: how many players on the team's roster\nthat night had an NBA game, and how many of them were on a back-to-back.\n`loading` says that missing nights are being read: ask again in a few seconds.",
+        "operationId": "get_team_roster_nights_api_teams__team_id__roster_nights_get",
+        "parameters": [
+          {
+            "name": "team_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RosterNights"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/league/today": {
       "get": {
         "tags": [
@@ -983,7 +1025,7 @@
           "Injuries"
         ],
         "summary": "Get Injury Badges",
-        "description": "Every player's injury badge for one day: the NBA report's status when his\nteam has submitted it for that day's game, otherwise ESPN's status (marked\nsource=\"espn\"). Days before today have no badges.",
+        "description": "Every player's injury badge for one day: the NBA report's status when his\nteam has submitted it for that day's game, otherwise ESPN's status (marked\nsource=\"espn\"). Days before today have no badges, except last night's report\nuntil 09:00 ET: its late games are still on after midnight.",
         "operationId": "get_injury_badges_api_injuries_badges_get",
         "parameters": [
           {
@@ -4738,6 +4780,16 @@
           "home": {
             "$ref": "#/components/schemas/BoxTeamSide"
           },
+          "odds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameOdds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "counts": {
             "type": "boolean"
           }
@@ -4752,6 +4804,7 @@
           "venue",
           "away",
           "home",
+          "odds",
           "counts"
         ]
       },
@@ -5729,6 +5782,36 @@
           "baseline_seasons",
           "games"
         ]
+      },
+      "GameOdds": {
+        "properties": {
+          "home_spread": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "home_spread",
+          "total"
+        ],
+        "description": "The betting lines before tip-off. Either is None when the sportsbook has none."
       },
       "HTTPValidationError": {
         "properties": {
@@ -9953,6 +10036,16 @@
           },
           "game_id": {
             "type": "string"
+          },
+          "is_home": {
+            "type": "boolean"
+          },
+          "usg": {
+            "type": "number"
+          },
+          "on_court": {
+            "type": "boolean",
+            "const": true
           }
         },
         "type": "object",
@@ -10035,6 +10128,50 @@
           "pts",
           "to"
         ]
+      },
+      "RosterNight": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "play": {
+            "type": "integer"
+          },
+          "b2b": {
+            "type": "integer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "play",
+          "b2b"
+        ]
+      },
+      "RosterNights": {
+        "properties": {
+          "team_id": {
+            "type": "integer"
+          },
+          "nights": {
+            "items": {
+              "$ref": "#/components/schemas/RosterNight"
+            },
+            "type": "array"
+          },
+          "loading": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "team_id",
+          "nights",
+          "loading"
+        ],
+        "description": "Past nights only: today's and later counts follow from the current roster\nand the schedule. A night whose rosters are not in memory is left out."
       },
       "ScheduleCalendarDay": {
         "properties": {

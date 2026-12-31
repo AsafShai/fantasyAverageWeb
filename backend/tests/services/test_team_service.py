@@ -92,6 +92,24 @@ class TestTeamService:
         )
     
     @pytest.mark.asyncio
+    async def test_shooting_totals_count_finished_games_like_the_averages(
+        self, team_service, sample_totals_df, sample_averages_df, sample_rankings_df, team_service_players_df,
+    ):
+        provider = team_service.data_provider
+        finished = sample_totals_df.with_columns(pl.col("FGM") - 5)
+        provider.get_live_state = AsyncMock(return_value=MagicMock(active=False))
+        provider.get_all_dataframes.return_value = (sample_totals_df, sample_averages_df, sample_rankings_df)
+        provider.get_totals_df.return_value = finished
+        provider.get_players_df.return_value = team_service_players_df
+        provider.get_slot_usage.return_value = {}
+        provider.get_lineup_slots.return_value = {}
+        provider.cached_totals_raw = MagicMock(return_value={})
+        with patch("app.services.team_service.with_live", lambda response, _state: response):
+            await team_service.get_team_detail(1)
+        provider.get_totals_df.assert_awaited_once_with(live=True, settled=True)
+        assert team_service.response_builder.build_team_detail_response.call_args.args[1] is finished
+
+    @pytest.mark.asyncio
     async def test_get_team_detail_custom_without_dates_raises(self, team_service):
         """custom time_period requires start/end even though routes/teams.py
         doesn't collect them yet — defensive guard for the shared service call."""

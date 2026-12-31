@@ -1,35 +1,22 @@
-import { useFollowedWeights } from './useCategoryWeights'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
-import { rosterColumns, rosterStatColumns, rosterTotals, rosterUsage, sortRoster } from '../utils/teamRoster'
-import { useState, useMemo, useEffect } from 'react'
-import { usePersistedState } from '../hooks/usePersistedState'
-import { useUrlState, enumParam, isoDateParam, stringParam } from '../hooks/useUrlState'
-import { useGetAllPlayersQuery, useGetTeamDetailQuery, useGetLeagueSummaryQuery, useGetMatchupsTodayQuery, useGetScheduleQuery, useGetTeamRosterDayQuery } from '../store/api/fantasyApi'
-import type { TimePeriod, PlayerMatchup, CustomDateRange, Player } from '../types/api'
-import { useLiveQuery } from '../hooks/useLiveQuery'
-import { liveSectionNote, slotTonightNote, startersNote, tonightGp, tonightPoints } from '../utils/live'
-import type { PaceContext } from '../utils/slotProjection'
-import { useInjuryBadges } from '../hooks/useInjuryBadges'
-import { orderCategories } from '../utils/statOrder'
-import { type PlayerTableMode } from '../components/PlayerWeekColumns'
-import { type ScheduleHorizon } from '../components/scheduleHorizons'
-import { lineupSlotOrder, rosterDayCanFilterPlayed, rosterDayNote } from '../utils/rosterDay'
-import { easternToday, formatSlateDate, opponentsByTeamDate, weekOpponent, weekScheduleDays } from '../utils/slateWindow'
-import { useIsDarkTheme } from '../hooks/useIsDarkTheme'
 import { TEAM_TABS, type TeamTab } from '../mobile/team/types'
-import { DEFAULT_CATEGORIES, seasonReferencePool } from '../utils/playerRankings'
-import type { ZScoreSource } from '../components/boxScores/ZScoreBreakdown'
 import {
-buildTeamRosterStatMeta,
-playerUsgPct,
-rosterStatHeatEligible,
-rosterStatHeatStyle,
-type RosterStatColumnKey,
-} from '../utils/teamRosterStatMeta'
-import '../mobile/team/team.css'
+  useGetLeagueSummaryQuery, useGetScheduleQuery, useGetTeamDetailQuery, useGetTeamRosterDayQuery, useGetTeamRosterNightsQuery,
+} from '../store/api/fantasyApi'
+import type { CustomDateRange, TimePeriod } from '../types/api'
+import { slotTonightNote } from '../utils/live'
+import { liveRosterMoment } from '../utils/rosterDay'
+import { addDays, easternToday, nbaSlateToday } from '../utils/slateWindow'
+import type { PaceContext } from '../utils/slotProjection'
+import { orderCategories } from '../utils/statOrder'
+import { boardSort, nextSort, type BoardView, type SortKey } from '../utils/teamBoard'
+import { nbaGames, rosterNightCount, stripMonths, type NightCount } from '../utils/teamNights'
+import { useLiveQuery } from './useLiveQuery'
+import { usePersistedState } from './usePersistedState'
+import { enumParam, isoDateParam, stringParam, useUrlState } from './useUrlState'
 
-// FG%/FT% are shown in the Shot Chart Stats block instead (fixed shooting
-// stats, unrelated to the league's configured scoring categories).
+// FG%/FT% have their own lines in "Shooting and averages".
 const PERCENTAGE_CATEGORIES = new Set(['FG%', 'FT%'])
 
 export const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
@@ -44,62 +31,45 @@ export const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
 
 const TIME_PERIODS: readonly TimePeriod[] = ['season', 'last_7', 'last_15', 'last_30', 'custom']
 
+/** What the players table shows: one night, or a period's numbers. */
+export type ViewId = 'night' | 'last_7' | 'last_15' | 'last_30' | 'season' | 'custom'
+
+const NIGHTS_POLL_MS = 5_000
+
+export const DAYS_AHEAD = [7, 14] as const
+export type DaysAhead = (typeof DAYS_AHEAD)[number]
+
 const TEAM_DETAIL_URL_SCHEMA = {
   period: enumParam<TimePeriod>(TIME_PERIODS, 'season'),
   from: isoDateParam(),
   to: isoDateParam(),
-  // Default to ESPN lineup order (PG, SG, SF, PF, C, G, F, UTIL, BE, IR).
+  // Default: ESPN's lineup order (PG, SG, SF, PF, C, G, F, UTIL, BE, IR).
   sort: stringParam('lineup_slot'),
   order: enumParam(['asc', 'desc'] as const, 'asc'),
-  // Roster table mode; Daily (roster by day) is the default.
-  mode: enumParam<PlayerTableMode>(['daily', 'stats', 'schedule'], 'daily'),
-  // Daily mode's day; empty = today.
+  mode: enumParam(['daily', 'stats'] as const, 'daily'),
+  // The night shown; empty = today.
   day: isoDateParam(),
-  // Phone layout's tab (mobile redesign); desktop shows every section at once.
+  // The phone's tab; a computer shows every section at once.
   tab: enumParam<TeamTab>(TEAM_TABS, 'roster'),
 }
 
-/** State, address, data and roster rows of the Team page, for the desktop and the phone layout. */
-export function useTeamDetailPage(mobileRedesign: boolean) {
+/** The Team page's address, choices and data, for the desktop and the phone layout. Its players table: `useTeamBoard`. */
+export function useTeamDetailPage(phone: boolean) {
   const { teamId } = useParams<{ teamId: string }>()
   const teamIdNumber = teamId ? parseInt(teamId, 10) : 0
-  const isDarkTheme = useIsDarkTheme()
   const [urlState, setUrlState] = useUrlState(TEAM_DETAIL_URL_SCHEMA)
-  const [timePeriod, setTimePeriod] = useState<TimePeriod>(urlState.period)
   const [customRange, setCustomRange] = useState<CustomDateRange | null>(() =>
     urlState.from && urlState.to ? { start: urlState.from, end: urlState.to } : null
   )
-  const { data: team_detail, error, isLoading } = useLiveQuery(useGetTeamDetailQuery, {
-    teamId: teamIdNumber,
-    time_period: timePeriod,
-    ...(timePeriod === 'custom' && customRange ? { start: customRange.start, end: customRange.end } : {}),
-  })
-  const { data: leagueSummary } = useGetLeagueSummaryQuery()
-  const slotPace = useMemo((): PaceContext | undefined => {
-    if (leagueSummary == null) return undefined
-    return {
-      avgPace: leagueSummary.nba_avg_pace,
-      gameDaysLeft: leagueSummary.nba_game_days_left,
-      gameDaysElapsed: leagueSummary.nba_game_days_elapsed,
-    }
-  }, [leagueSummary])
-
-  useEffect(() => {
-    if (timePeriod !== 'custom' || !customRange || !team_detail?.players) return
-    const excluded = team_detail.players.filter(p => p.has_data === false)
-    if (excluded.length > 0) {
-      console.warn(
-        `${excluded.length} players excluded (no data for ${customRange.start}–${customRange.end}):`,
-        excluded.map(p => p.player_name)
-      )
-    }
-  }, [timePeriod, customRange, team_detail])
-  const [sortBy, setSortBy] = useState<string | null>(urlState.sort || null)
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>(urlState.order)
-  const [tableMode, setTableMode] = useState<PlayerTableMode>(urlState.mode)
+  // A link to picked dates that names none opens the season: the server refuses a custom period without dates.
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>(urlState.period === 'custom' && !customRange ? 'season' : urlState.period)
+  const [sortKey, setSortKey] = useState<string>(urlState.sort)
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>(urlState.order)
+  const [mode, setMode] = useState(urlState.mode)
   // '' = today (kept out of the URL so a shared link always opens on the current day).
-  const [rosterDate, setRosterDate] = useState<string>(urlState.day)
-  const [mobileTab, setMobileTab] = useState<TeamTab>(urlState.tab)
+  const [pickedNight, setPickedNight] = useState<string>(urlState.day)
+  const [tab, setTab] = useState<TeamTab>(urlState.tab)
+  const [daysAhead, setDaysAhead] = useState<DaysAhead>(7)
 
   const isCustom = timePeriod === 'custom' && customRange !== null
   useEffect(() => {
@@ -107,352 +77,197 @@ export function useTeamDetailPage(mobileRedesign: boolean) {
       period: timePeriod,
       from: isCustom ? customRange.start : '',
       to: isCustom ? customRange.end : '',
-      sort: sortBy ?? '',
-      order: sortOrder,
-      mode: tableMode,
-      day: tableMode === 'daily' ? rosterDate : '',
-      tab: mobileRedesign ? mobileTab : 'roster',
+      sort: sortKey,
+      order: sortDir,
+      mode,
+      day: mode === 'daily' ? pickedNight : '',
+      tab: phone ? tab : 'roster',
     })
-  }, [setUrlState, timePeriod, isCustom, customRange, sortBy, sortOrder, tableMode, rosterDate, mobileRedesign, mobileTab])
-  const [showAverages, setShowAverages] = usePersistedState('teamDetail.showAverages', true)
-  const [statHeatmap, setStatHeatmap] = usePersistedState('teamDetail.statHeatmap', false)
-  const { data: leaguePlayersData } = useGetAllPlayersQuery(
-    {
-      page: 1,
-      limit: 1200,
-      time_period: timePeriod,
-      ...(timePeriod === 'custom' && customRange ? { start: customRange.start, end: customRange.end } : {}),
-    },
-    { skip: tableMode !== 'stats' },
-  )
-  const rosterCategories = useMemo(
-    () => orderCategories(leaguePlayersData?.categories?.length ? leaguePlayersData.categories : DEFAULT_CATEGORIES),
-    [leaguePlayersData?.categories],
-  )
-  const rosterReverseCategories = useMemo(
-    () => new Set(leaguePlayersData?.reverse_categories ?? []),
-    [leaguePlayersData?.reverse_categories],
-  )
-  const weights = useFollowedWeights()
-  const rosterStatMeta = useMemo(
-    () => buildTeamRosterStatMeta(
-      leaguePlayersData?.players ?? [],
-      rosterCategories,
-      rosterReverseCategories,
-      showAverages ? 'per_game' : 'totals',
-      weights,
-    ),
-    [leaguePlayersData?.players, rosterCategories, rosterReverseCategories, showAverages, weights],
-  )
-  const usgFromLeague = useMemo(() => {
-    const map = new Map<number, number>()
-    for (const p of leaguePlayersData?.players ?? []) {
-      const usg = playerUsgPct(p)
-      if (p.player_id != null && usg != null) map.set(p.player_id, usg)
-    }
-    return map
-  }, [leaguePlayersData?.players])
-  const [rosterDayOnlyPlayed, setRosterDayOnlyPlayed] = usePersistedState('teamDetail.rosterDayOnlyPlayed', false)
-  const [scheduleHorizon, setScheduleHorizon] = useState<ScheduleHorizon>(7)
-  const [coverageDate, setCoverageDate] = useState<string | null>(null)
-  /** Which day is "in focus" in Schedule roster mode (who plays / column emphasis). */
-  const [scheduleFocusDate, setScheduleFocusDate] = useState<string | null>(null)
-  const showSchedule = tableMode === 'schedule'
-  const showDaily = tableMode === 'daily'
-  const showStats = tableMode === 'stats'
-  const today = easternToday()
+  }, [setUrlState, timePeriod, isCustom, customRange, sortKey, sortDir, mode, pickedNight, phone, tab])
+
+  // ── the team ──
   const {
-    currentData: rosterDay,
-    isFetching: rosterDayFetching,
-    error: rosterDayError,
+    data: team, error, isLoading, currentData: periodTeam,
+  } = useLiveQuery(useGetTeamDetailQuery, {
+    teamId: teamIdNumber,
+    time_period: timePeriod,
+    ...(isCustom ? { start: customRange.start, end: customRange.end } : {}),
+  }, { refetchOnFocus: true, refetchOnReconnect: true })
+  const { data: leagueSummary } = useGetLeagueSummaryQuery()
+  const slotPace = useMemo((): PaceContext | undefined => leagueSummary && {
+    avgPace: leagueSummary.nba_avg_pace,
+    gameDaysLeft: leagueSummary.nba_game_days_left,
+    gameDaysElapsed: leagueSummary.nba_game_days_elapsed,
+  }, [leagueSummary])
+
+  // ── the night ──
+  const today = easternToday()
+  // The server says which night "tonight" is: past midnight ET it is still last night's, for a few hours.
+  const slate = team?.live?.slate_date ?? today
+  // A night still to come has no roster of its own: it shows today's.
+  const nightIsAhead = pickedNight > slate
+  // Past midnight the new day may or may not be ahead: the team's answer tells.
+  const nightUnknown = pickedNight === today && !team && nbaSlateToday() < today
+  // A past night never changes, so coming back to the tab does not ask for it again.
+  const nightCanChange = !pickedNight || pickedNight >= slate
+  const {
+    currentData: rosterDay, isFetching: rosterDayFetching, error: rosterDayError,
   } = useLiveQuery(
     useGetTeamRosterDayQuery,
-    { teamId: teamIdNumber, ...(rosterDate ? { date: rosterDate } : {}) },
-    { skip: !showDaily || !teamIdNumber },
+    { teamId: teamIdNumber, ...(pickedNight ? { date: pickedNight } : {}) },
+    { skip: mode !== 'daily' || !teamIdNumber || nightIsAhead || nightUnknown, refetchOnFocus: nightCanChange, refetchOnReconnect: nightCanChange },
   )
-  // Shared with Box Scores: hides results, scores and live lines in Daily.
+  const tonight = rosterDay?.last_date ?? slate
+  const night = pickedNight || rosterDay?.date || slate
+  const isTonight = rosterDay ? rosterDay.is_today : !pickedNight
+
+  // Shared with Box Scores: hides tonight's results, scores and live lines. A past night is over, so it always shows them.
   const [spoilerSetting, setNoSpoilers] = usePersistedState('boxScores.noSpoilers', false)
-  // No spoilers only matters for today: a past day is already over, so it always shows results.
-  const rosterIsToday = rosterDay ? rosterDay.is_today : !rosterDate
-  const noSpoilers = spoilerSetting && rosterIsToday
-  const rosterPlayedFilter = Boolean(rosterDay && rosterDayCanFilterPlayed(rosterDay, noSpoilers))
-  // Past-day Daily Z and heatmap use the season pool, like the box score and game log.
-  const dailyPast = showDaily && !rosterIsToday
-  const { data: dailySeasonData } = useGetAllPlayersQuery(
-    { page: 1, limit: 1200, time_period: 'season' },
-    { skip: !dailyPast },
+  const noSpoilers = spoilerSetting && isTonight && !nightIsAhead
+
+  // Before the first tip-off tonight is a night to plan, like the ones after it.
+  const tonightStarted = !!rosterDay && (
+    !rosterDay.is_today || liveRosterMoment(rosterDay) !== null || rosterDay.players.some(p => p.status !== 'scheduled' && p.status !== 'no_game')
   )
-  const dailySeasonPlayers = dailySeasonData?.players
-  const dailyZSource = useMemo<ZScoreSource | undefined>(() => {
-    if (!dailyPast || !dailySeasonPlayers?.length) return undefined
-    const categories = dailySeasonData?.categories?.length ? dailySeasonData.categories : DEFAULT_CATEGORIES
-    const reverseCategories = dailySeasonData?.reverse_categories ?? []
-    const pool = seasonReferencePool(dailySeasonPlayers, categories, new Set(reverseCategories))
-    if (pool.length === 0) return undefined
-    return { pool, categories, reverseCategories, weights }
-  }, [dailyPast, dailySeasonPlayers, dailySeasonData?.categories, dailySeasonData?.reverse_categories, weights])
-  const changeRosterDate = (date: string) => setRosterDate(date >= (rosterDay?.last_date ?? today) ? '' : date)
-  const { data: schedule } = useGetScheduleQuery()
-  const weekDays = useMemo(() => weekScheduleDays(easternToday(), scheduleHorizon), [scheduleHorizon])
-  useEffect(() => {
-    if (!showSchedule) return
-    const dates = weekDays.map(d => d.date)
-    if (dates.length === 0) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing; syncs state to a changed input, refactor separately
-    setScheduleFocusDate(prev => {
-      if (prev && dates.includes(prev)) return prev
-      if (coverageDate && dates.includes(coverageDate)) return coverageDate
-      return dates[0]
-    })
-  }, [showSchedule, scheduleHorizon, weekDays, coverageDate])
-  const scheduleSpotlightDate = scheduleFocusDate ?? weekDays[0]?.date ?? null
-  const opponents = useMemo(
-    () => (schedule ? opponentsByTeamDate(schedule) : new Map<string, string>()),
+  const view: BoardView =
+    mode === 'stats' ? 'period'
+    : nightIsAhead || (rosterDay && !tonightStarted) ? 'ahead' : 'night'
+  const viewId: ViewId = mode === 'daily' ? 'night' : (timePeriod as ViewId)
+
+  const pickNight = useCallback((date: string) => {
+    setMode('daily')
+    setPickedNight(date === tonight ? '' : date)
+  }, [tonight])
+  const pickView = (id: ViewId) => {
+    if (id === 'night') setMode('daily')
+    else {
+      setMode('stats')
+      setTimePeriod(id)
+    }
+    setSortKey('lineup_slot')
+    setSortDir('asc')
+  }
+
+  // ── the strip of nights ──
+  const { data: schedule, error: scheduleError } = useGetScheduleQuery()
+  // After a server restart the past nights come in over a minute or two: asked again until they are all there.
+  const [nightsPollMs, setNightsPollMs] = useState(0)
+  const { currentData: pastNights } = useGetTeamRosterNightsQuery(
+    teamIdNumber, { skip: !teamIdNumber, pollingInterval: nightsPollMs, skipPollingIfUnfocused: true },
+  )
+  const wantedPollMs = pastNights?.loading ? NIGHTS_POLL_MS : 0
+  if (wantedPollMs !== nightsPollMs) setNightsPollMs(wantedPollMs)
+  const games = useMemo(() => (schedule ? nbaGames(schedule) : new Map()), [schedule])
+  const slates = useMemo(
+    () => new Map((schedule?.calendar_days ?? []).map(day => [day.date, day.slate_size])),
     [schedule],
   )
-  const [includedPlayers, setIncludedPlayers] = useState<Set<string> | null>(null)
-  const coverageSlate = showStats && coverageDate ? coverageDate.replaceAll('-', '') : undefined
-  const { data: liveMatchups = [] } = useGetMatchupsTodayQuery(undefined, { skip: !!coverageSlate })
-  const { currentData: datedMatchups } = useGetMatchupsTodayQuery(coverageSlate, {
-    skip: !coverageSlate,
-  })
-  const datedMatchupReady = datedMatchups !== undefined
-  // Injury badges for the day the stats table shows (today when none is picked):
-  // NBA report when the player's team has submitted it, else ESPN's status.
-  const injuryBadges = useInjuryBadges(coverageSlate ? coverageDate : null)
-  const matchupMap = useMemo(() => {
-    const matchupRows = coverageSlate && datedMatchupReady ? datedMatchups ?? [] : liveMatchups
-    return new Map(matchupRows.map((m: PlayerMatchup) => [m.player_name, m]))
-  }, [coverageSlate, datedMatchupReady, datedMatchups, liveMatchups])
-  // The route keeps this page mounted when it moves to another team (the header's
-  // My team link, back/forward), so the roster selection resets with the team:
-  // a set of the previous roster's names would leave every new player unchecked.
-  const [rosterTeamId, setRosterTeamId] = useState(teamIdNumber)
-  if (rosterTeamId !== teamIdNumber) {
-    setRosterTeamId(teamIdNumber)
-    setIncludedPlayers(null)
-  }
-  const handleSort = (column: string) => {
-    if (sortBy === column) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
-    } else {
-      setSortBy(column)
-      setSortOrder('asc')
-    }
+  const firstNight = rosterDay?.first_date ?? leagueSummary?.season_start ?? addDays(today, -14)
+  const lastGameDay = schedule?.calendar_days.at(-1)?.date ?? addDays(today, 14)
+  const lastNight = lastGameDay > tonight ? lastGameDay : tonight
+  // A link to a day outside the season opens the season's nearest night.
+  const seasonStart = rosterDay?.first_date ?? leagueSummary?.season_start
+  const nearestNight =
+    schedule && pickedNight > lastNight ? lastNight
+    : seasonStart && pickedNight && pickedNight < seasonStart ? seasonStart : pickedNight
+  if (nearestNight !== pickedNight) setPickedNight(nearestNight === tonight ? '' : nearestNight)
+  const rosterTeams = useMemo(() => (team?.players ?? []).map(p => p.pro_team).join(','), [team?.players])
+  const months = useMemo(() => {
+    const past = new Map<string, NightCount>((pastNights?.nights ?? []).map(n => [n.date, n]))
+    const teams = rosterTeams ? rosterTeams.split(',') : []
+    return stripMonths(firstNight, lastNight, tonight, date =>
+      date < tonight ? past.get(date) ?? null
+      : games.size > 0 && teams.length > 0 ? rosterNightCount(teams, games, date) : null)
+  }, [pastNights, rosterTeams, games, firstNight, lastNight, tonight])
+
+  // ── sorting ──
+  const sort = boardSort(view, sortKey, sortDir)
+  const onSort = (key: SortKey) => {
+    const next = nextSort(sort, key)
+    setSortKey(next.key)
+    setSortDir(next.dir)
   }
 
-  const isPlayerIncluded = (playerName: string) =>
-    includedPlayers === null || includedPlayers.has(playerName)
-
-  const visiblePlayers = useMemo(
-    () => team_detail?.players?.filter(p => p.has_data !== false) ?? [],
-    [team_detail]
-  )
-
-  const playersForAverage = useMemo(
-    () =>
-      visiblePlayers.filter(
-        p => (includedPlayers === null || includedPlayers.has(p.player_name)) && p.stats.gp > 0,
-      ),
-    [visiblePlayers, includedPlayers],
-  )
-
-  const scheduleSpotlightRows = useMemo(() => {
-    const rosterPlayers = team_detail?.players ?? []
-    if (!showSchedule || !scheduleSpotlightDate || rosterPlayers.length === 0) return []
-    return [...rosterPlayers]
-      .filter(p => !!weekOpponent(opponents, p.pro_team, scheduleSpotlightDate))
-      .sort((a, b) => lineupSlotOrder(a.lineup_slot) - lineupSlotOrder(b.lineup_slot))
-  }, [showSchedule, scheduleSpotlightDate, team_detail, opponents])
-
-  const scheduleSummaryHeading = scheduleSpotlightDate
-    ? `${formatSlateDate(scheduleSpotlightDate, { weekday: 'long', month: 'short', day: 'numeric' })}`
-    : ''
-
-  const togglePlayerInclusion = (playerName: string) => {
-    setIncludedPlayers(prev => {
-      const allNames = visiblePlayers.map(p => p.player_name)
-      const currentIncluded = prev === null ? new Set(allNames) : new Set(prev)
-      if (currentIncluded.has(playerName)) {
-        currentIncluded.delete(playerName)
-      } else {
-        currentIncluded.add(playerName)
-      }
-      return currentIncluded.size === allNames.length ? null : currentIncluded
-    })
+  // ── choices ──
+  const [showAverages, setShowAverages] = usePersistedState('teamDetail.showAverages', true)
+  const [heatmap, setHeatmap] = usePersistedState('teamDetail.heatmap', true)
+  const [onlyPlayed, setOnlyPlayed] = usePersistedState('teamDetail.rosterDayOnlyPlayed', false)
+  /** Who counts in a period's team line; null = everyone. The route keeps the page mounted from team to team, so the names go with the team. */
+  const [counted, setCounted] = useState<{ teamId: number; names: ReadonlySet<string> } | null>(null)
+  const countedNames = counted?.teamId === teamIdNumber ? counted.names : null
+  const countable = useMemo(() => (team?.players ?? []).filter(p => p.has_data !== false), [team?.players])
+  const toggleCounted = (name: string) => {
+    const names = new Set(countedNames ?? countable.map(p => p.player_name))
+    if (!names.delete(name)) names.add(name)
+    setCounted(names.size === countable.length ? null : { teamId: teamIdNumber, names })
   }
-
-  const toggleAllPlayers = () => {
-    if (!visiblePlayers.length) return
-    const allIncluded = includedPlayers === null || includedPlayers.size === visiblePlayers.length
-    setIncludedPlayers(allIncluded ? new Set() : null)
-  }
-
-  const formatNumber = (num: number) => num.toFixed(2)
-
-  const rosterStatCellStyle = (player: Player, statKey: RosterStatColumnKey) => {
-    if (!showStats || !statHeatmap || !rosterStatHeatEligible(statKey) || player.player_id == null) return undefined
-    const z = rosterStatMeta.zByPlayerId.get(player.player_id)?.[statKey]
-    return rosterStatHeatStyle(z, isDarkTheme)
-  }
-
-  const formatUsg = (player: Player) => {
-    const usg = rosterUsage(player, usgFromLeague)
-    return usg == null ? '—' : `${usg.toFixed(1)}%`
-  }
-
-  const formatStat = (value: number, gp: number, isPercentage: boolean = false) => {
-    if (isPercentage) {
-      return formatNumber(value * 100) + '%'
-    }
-    if (showAverages) {
-      return gp > 0 ? formatNumber(value / gp) : '0.0'
-    }
-    return formatNumber(value)
-  }
-
-  const teamAverage = useMemo(() => rosterTotals(playersForAverage, showAverages), [playersForAverage, showAverages])
-
-  // This league's actual scoring categories, in order, excluding percentages
-  // (shown separately in Shot Chart Stats) — sourced from the API response
-  // rather than a hardcoded list.
-  const perGameCategories = orderCategories(Object.keys(team_detail?.category_ranks ?? {})
-    .filter(key => !PERCENTAGE_CATEGORIES.has(key)))
-
-  const statColumns = rosterStatColumns(showAverages)
-  const columns = rosterColumns(showSchedule, statColumns, weekDays)
-  const sortedPlayers = sortRoster(team_detail?.players ?? [], sortBy, sortOrder, {
-    showAverages, opponents, weekDays, rankByPlayerId: rosterStatMeta.rankByPlayerId, leagueUsage: usgFromLeague,
-  })
-
-  /** ESPN lineup order (same as default URL schema). */
-  const resetStatsSort = () => {
-    setSortBy('lineup_slot')
-    setSortOrder('asc')
-  }
-
-  const showStatsSortReset =
-    showStats && !(sortBy === 'lineup_slot' && sortOrder === 'asc')
-
-  const periodLabel = (() => {
-    switch (timePeriod) {
-      case 'last_7': return 'Last 7'
-      case 'last_15': return 'Last 15'
-      case 'last_30': return 'Last 30'
-      case 'custom': return 'Custom'
-      case 'season':
-      default: return 'Season'
-    }
-  })()
-  const statsLive = liveSectionNote(team_detail?.live, 'stats')
-  const rosterSubtitle =
-    tableMode === 'daily'
-      ? rosterDay
-        ? rosterDayNote(rosterDay, undefined, noSpoilers)
-        : rosterDayFetching
-          ? 'Loading day…'
-          : 'Daily roster'
-      : tableMode === 'stats'
-        ? `${periodLabel} · ${showAverages ? 'Per game' : 'Totals'}`
-        : `Next ${scheduleHorizon} days`
-
-  const slotsLive = liveSectionNote(team_detail?.live, 'slots')
-  const gpTonight = tonightGp(team_detail?.live, team_detail?.tonight)
-  const pointsTonight = tonightPoints(team_detail?.live, team_detail?.tonight)
-  const playingNote = startersNote(team_detail?.live, team_detail?.tonight)
-  const slotTonight = (slot: string) => slotTonightNote(team_detail?.live, team_detail?.tonight, slot)
-  const slotUsageBase =
-    typeof leagueSummary?.nba_game_days_left === 'number'
-      ? `${leagueSummary.nba_game_days_left} game days left${typeof leagueSummary?.nba_avg_pace === 'number' ? ` · NBA pace ${leagueSummary.nba_avg_pace.toFixed(1)}` : ''}`
-      : undefined
-  const slotUsageSubtitle = slotsLive ? [slotUsageBase, slotsLive].filter(Boolean).join(' · ') : slotUsageBase
-  const teamCount = leagueSummary?.total_teams ?? Math.max(...Object.values(team_detail?.category_ranks ?? {}), 1)
 
   return {
+    phone,
     teamIdNumber,
-    team_detail,
+    team,
     error,
     isLoading,
     leagueSummary,
     slotPace,
+    teamCount: leagueSummary?.total_teams ?? Math.max(...Object.values(team?.category_ranks ?? {}), 1),
+    /** This league's scoring categories without the percentages, in the site's order. */
+    perGameCategories: orderCategories(Object.keys(team?.category_ranks ?? {}).filter(key => !PERCENTAGE_CATEGORIES.has(key))),
+    slotTonight: (slot: string) => slotTonightNote(team?.live, team?.tonight, slot),
+    tab,
+    setTab,
+
+    view,
+    viewId,
+    pickView,
     timePeriod,
-    setTimePeriod,
     customRange,
-    setCustomRange,
-    sortBy,
-    sortOrder,
-    handleSort,
-    tableMode,
-    setTableMode,
-    rosterDate,
-    mobileTab,
-    setMobileTab,
-    showAverages,
-    setShowAverages,
-    statHeatmap,
-    setStatHeatmap,
-    rosterStatMeta,
-    isDarkTheme,
-    dailySeasonPlayers,
-    dailyZSource,
-    rosterDayOnlyPlayed,
-    setRosterDayOnlyPlayed,
-    scheduleHorizon,
-    setScheduleHorizon,
-    showSchedule,
-    showDaily,
-    showStats,
+    pickRange: (range: CustomDateRange) => {
+      setCustomRange(range)
+      pickView('custom')
+    },
+    clearRange: () => {
+      setCustomRange(null)
+      pickView('season')
+    },
+    /** The period's own numbers are here (not the last period's, still on screen while they load). */
+    periodReady: periodTeam !== undefined,
+
     today,
+    tonight,
+    night,
+    isTonight,
+    pickNight,
+    firstNight,
+    lastNight,
+    months,
+    games,
+    /** Who plays when is known: until then nobody can be said to have no game. */
+    gamesReady: schedule !== undefined,
+    gamesError: schedule ? undefined : scheduleError,
+    slates,
     rosterDay,
     rosterDayFetching,
     rosterDayError,
-    setNoSpoilers,
-    rosterIsToday,
     noSpoilers,
-    rosterPlayedFilter,
-    changeRosterDate,
-    weekDays,
-    scheduleSpotlightDate,
-    setScheduleFocusDate,
-    opponents,
-    injuryBadges,
-    matchupMap,
-    isPlayerIncluded,
-    visiblePlayers,
-    playersForAverage,
-    scheduleSpotlightRows,
-    scheduleSummaryHeading,
-    togglePlayerInclusion,
-    toggleAllPlayers,
-    rosterStatCellStyle,
-    formatUsg,
-    formatStat,
-    formatNumber,
-    teamAverage,
-    perGameCategories,
-    statColumns,
-    columns,
-    sortedPlayers,
-    resetStatsSort,
-    showStatsSortReset,
-    statsLive,
-    rosterSubtitle,
-    gpTonight,
-    pointsTonight,
-    playingNote,
-    slotTonight,
-    slotUsageSubtitle,
-    teamCount,
-    periodLabel,
-    allIncluded: includedPlayers === null || includedPlayers.size === visiblePlayers.length,
-    includedCount: includedPlayers === null ? visiblePlayers.length : includedPlayers.size,
-    /** A day was picked in Roster coverage: its matchups and injuries show, and the schedule jumps to it. */
-    pickCoverageDate: (date: string | null) => {
-      setCoverageDate(date)
-      setScheduleFocusDate(date)
+    setNoSpoilers,
+
+    sort,
+    onSort,
+    resetSort: () => {
+      setSortKey('lineup_slot')
+      setSortDir('asc')
     },
-    coverageDate: showSchedule ? scheduleSpotlightDate : coverageDate,
-    matchupsPending: !!coverageSlate && !datedMatchupReady,
+    daysAhead,
+    setDaysAhead,
+    showAverages,
+    setShowAverages,
+    heatmap,
+    setHeatmap,
+    onlyPlayed,
+    setOnlyPlayed,
+    isCounted: (name: string) => countedNames === null || countedNames.has(name),
+    toggleCounted,
   }
 }
 

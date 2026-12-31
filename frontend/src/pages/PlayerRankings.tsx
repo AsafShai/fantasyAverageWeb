@@ -25,7 +25,7 @@ import { ALL_POSITIONS, usePlayerRankingsPage } from '../hooks/usePlayerRankings
 export default function PlayerRankings() {
   const {
     period, setPeriod, customRange, setCustomRange, playersData, isLoading, error, teams, myTeamId, isMyTeam,
-    abbrevById, players, categories, calcMode, setCalcMode, displayMode, setDisplayMode, minGp, setMinGp, minMin,
+    abbrevById, players, categories, rawColumns, calcMode, setCalcMode, displayMode, setDisplayMode, minGp, setMinGp, minMin,
     setMinMin, positionsPicked, setPositionsPicked, setNbaTeams, nbaTeams, setFantasyTeam, fantasyTeam,
     pageWeights, displayLimit, setDisplayLimit, lockedPlayers, setLockedPlayers, locksEnabled, setLocksEnabled,
     alwaysShowLocks, setAlwaysShowLocks, lockedOnly, setLockedOnly, toggleLock, setHiddenColumns, hiddenColumnSet,
@@ -111,6 +111,7 @@ export default function PlayerRankings() {
         myTeamId={myTeamId}
         isMyTeam={isMyTeam}
         categories={categories}
+        rawColumns={rawColumns}
         weightsPanel={weightsPanel}
         playersLoaded={players.length}
         onReset={handleReset}
@@ -271,6 +272,7 @@ export default function PlayerRankings() {
             <RankingsTable
               rows={sortedPlayers}
               categories={categories}
+              rawColumns={rawColumns}
               sortCol={sortCol}
               sortAsc={sortAsc}
               onSort={handleSort}

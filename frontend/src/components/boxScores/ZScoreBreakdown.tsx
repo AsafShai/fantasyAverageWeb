@@ -7,6 +7,7 @@ import { orderCategories } from '../../utils/statOrder'
 import type { CategoryWeights } from '../../utils/categoryWeights'
 import { explainGameLine } from './slateValues'
 import { signedZ } from './linesOfTheNightFormat'
+import { placePopover } from './placePopover'
 import { PlayerHeadshot } from '../PlayerHeadshot'
 import type { Player } from '../../types/api'
 import { ZBar } from '../ZBar'
@@ -99,7 +100,7 @@ export function ZBreakdownBody({ explanation, live, columns, weights, about }: {
   )
 }
 
-function BreakdownHeading({ name, playerId, z, displayZ, nameId, heading = false }: {
+export function BreakdownHeading({ name, playerId, z, displayZ, nameId, heading = false }: {
   name: string
   playerId?: string
   z: number
@@ -129,23 +130,6 @@ export function GameLogZ({ z, name, playerId, stats, source }: {
 }) {
   if (z == null || !stats || !source) return <span className="text-faint">—</span>
   return <ZScoreButton z={z} name={name} playerId={playerId} stats={stats} source={source} />
-}
-
-function placePopover(anchor: HTMLElement, popover: HTMLElement) {
-  const box = anchor.getBoundingClientRect()
-  const width = popover.offsetWidth
-  const height = popover.offsetHeight
-  const margin = 8
-  let left = box.left
-  if (left + width > window.innerWidth - margin) left = window.innerWidth - width - margin
-  if (left < margin) left = margin
-  const below = box.bottom + margin
-  const above = box.top - margin - height
-  const top = below + height <= window.innerHeight - margin ? below
-    : above >= margin ? above
-    : Math.max(margin, window.innerHeight - height - margin)
-  popover.style.left = `${left}px`
-  popover.style.top = `${top}px`
 }
 
 /**

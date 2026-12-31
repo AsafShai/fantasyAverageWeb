@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { InjuryBadgeInfo } from '../../types/injury'
-import { buildInjuryBadgeMap, injuryBadgeFor, injuryBadgeSourceLine, isNbaFreeAgent, sortEspnBadges } from '../injuryBadges'
+import { buildInjuryBadgeMap, espnReturnBody, injuryBadgeFor, injuryBadgeSourceLine, isEspnReturnStatus, isNbaFreeAgent, sortEspnBadges } from '../injuryBadges'
 
 const badge = (partial: Partial<InjuryBadgeInfo>): InjuryBadgeInfo => ({
   player: 'Kawhi Leonard', team: 'TOR', status: 'Out', source: 'espn', injury: '', ...partial,
@@ -20,6 +20,19 @@ describe('injury badges', () => {
       source: 'report', matchup: 'BOS@NYK', report_time: '2026-12-11T19:15+00:00',
     }))
     expect(line).toBe('NBA report 2:15 PM ET · BOS@NYK')
+  })
+
+  it('treats ESPN Out and Day-To-Day as statuses with a return day', () => {
+    expect(isEspnReturnStatus('Out', 'espn')).toBe(true)
+    expect(isEspnReturnStatus('Day-To-Day', 'espn')).toBe(true)
+    expect(isEspnReturnStatus('DAY_TO_DAY', 'espn')).toBe(true)
+    expect(isEspnReturnStatus('Suspended', 'espn')).toBe(false)
+    expect(isEspnReturnStatus('Out', 'report')).toBe(false)
+    expect(espnReturnBody('2026-01-02', { today: '2025-12-31' })).toBe('Expected back Jan 2nd (in 2 days)')
+    expect(espnReturnBody('2026-01-02', { today: '2026-01-01' })).toBe('Expected back Jan 2nd (in 1 day)')
+    expect(espnReturnBody('2026-01-02', { today: '2026-01-02' })).toBe('Expected back Jan 2nd (today)')
+    expect(espnReturnBody('2026-01-02', { today: '2025-12-31', nextGameDate: '2026-01-02' })).toBe('Expected back Jan 2nd (next game)')
+    expect(espnReturnBody(null)).toBe('ESPN has not listed a return date')
   })
 
   it('says why ESPN was used', () => {

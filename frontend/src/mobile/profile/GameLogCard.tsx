@@ -7,6 +7,7 @@ import LoadingSpinner from '../../components/LoadingSpinner'
 import ErrorMessage from '../../components/ErrorMessage'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { ZValue, FantasyTeamTag } from '../../components/boxScores/panel/playerMarks'
+import { GameLogFouls } from '../../components/GameLogFouls'
 import { GameLogZ } from '../../components/boxScores/ZScoreBreakdown'
 import {
   COUNT_COLS,
@@ -64,6 +65,7 @@ export default function GameLogCard({ playerId, playerName }: { playerId: string
       sortable: true,
       cell: (r) => {
         if (r.kind === 'avg') return <b>{mean(shown, col.key)}</b>
+        if (col.key === 'pf') return <GameLogFouls game={r.game} />
         const v = r.game[col.key]
         if (col.signed) return <span className={v > 0 ? 'mr-pp-win' : v < 0 ? 'mr-pp-loss' : ''}>{signed(v)}</span>
         return col.strong ? <b>{whole(v)}</b> : whole(v)

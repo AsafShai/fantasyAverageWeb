@@ -18,6 +18,19 @@ test.describe('desktop nav', () => {
     await expect(page.getByRole('heading', { level: 1, name: /Trends/ })).toBeVisible()
   })
 
+  test('the tools to the right of the divider have room between them', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/')
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    const team = (await nav.getByRole('combobox', { name: 'My team' }).boundingBox())!
+    const search = (await nav.getByRole('button', { name: 'Search' }).boundingBox())!
+    const dark = (await nav.getByRole('button', { name: 'Toggle dark mode' }).boundingBox())!
+    const gear = (await nav.getByRole('link', { name: 'Settings' }).boundingBox())!
+    expect(search.x - (team.x + team.width)).toBeGreaterThanOrEqual(8)
+    expect(dark.x - (search.x + search.width)).toBeGreaterThanOrEqual(8)
+    expect(gear.x - (dark.x + dark.width)).toBeGreaterThanOrEqual(8)
+  })
+
   test('clicking a group that hover just opened keeps it open', async ({ page }) => {
     await page.goto('/')
     const button = page.getByRole('navigation').getByRole('button', { name: /Insights/ })
@@ -113,6 +126,16 @@ test.describe('desktop nav', () => {
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/schedule$/)
     await expect(dialog).toBeHidden()
+  })
+
+  test('searching "heatmap" turns it on, from the standings page too', async ({ page }) => {
+    await page.goto('/rankings')
+    await expect(page.getByRole('heading', { name: 'Team Rankings (Averages)' })).toBeVisible()
+    await page.keyboard.press('Control+k')
+    await page.getByRole('dialog').getByPlaceholder(/Search players, teams, pages/).fill('heatmap')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name: 'Team Standings (Averages)' })).toBeVisible()
+    await expect(page.getByRole('switch', { name: /heatmap/i })).toBeChecked()
   })
 })
 

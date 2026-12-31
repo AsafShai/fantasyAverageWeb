@@ -4,6 +4,9 @@ export type { LiveBlock }
 export type LiveMoment = 'live' | 'final'
 
 export const LIVE_POLL_MS = 60_000
+/** Before the first tip-off: slower, because the wait can be a whole day and each
+ *  check makes the backend ask ESPN again (its saved copies are fresh for 30 s). */
+export const WAITING_POLL_MS = 5 * 60_000
 
 /**
  * What the badge says: 'live' while tonight's games are being counted, 'final'
@@ -17,12 +20,23 @@ export function liveMoment(live?: LiveBlock | null): LiveMoment | null {
   return 'live'
 }
 
-/** Poll only while a game is in progress. */
+/**
+ * How often to ask again: every 60 s from the first tip-off until every game is
+ * final (gaps between games included), every 5 min while the day's games have
+ * not started, and never once all are final or when there are none.
+ *
+ * An inactive block with games can also mean the backend is holding the live
+ * numbers back (its standings check failed) rather than waiting for tip-off.
+ * The two look the same here; the slow check is harmless and picks up the
+ * live numbers when they return.
+ */
 export function livePollMs(live?: LiveBlock | null): number {
-  return live?.active && live.games_live > 0 ? LIVE_POLL_MS : 0
+  if (!live) return 0
+  if (!live.active) return live.games_total > 0 ? WAITING_POLL_MS : 0
+  return live.games_live > 0 || live.games_final < live.games_total ? LIVE_POLL_MS : 0
 }
 
-export function liveBadgeText(live: LiveBlock, short = false, liveDetail?: 'finished'): string {
+export function liveBadgeText(live: LiveBlock, short = false): string {
   if (liveMoment(live) === 'final') {
     return short ? `${live.games_total} of ${live.games_total}` : `all ${live.games_total} games counted · ESPN official pending`
   }
@@ -30,7 +44,7 @@ export function liveBadgeText(live: LiveBlock, short = false, liveDetail?: 'fini
     return short ? `${live.games_final} of ${live.games_total}` : `${live.games_final} of ${live.games_total} games final`
   }
   if (short) return `${live.games_live} of ${live.games_total}`
-  return `${live.games_live} of ${live.games_total} games in progress${liveDetail === 'finished' ? ' · finished games counted' : ''}`
+  return `${live.games_live} of ${live.games_total} games in progress`
 }
 
 const games = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`
@@ -74,12 +88,28 @@ export function liveShare(live?: LiveBlock | null): LiveShare | null {
   }
 }
 
-/** Short live status for a team-page section subtitle; null when the data is official. */
-export function liveSectionNote(live: LiveBlock | undefined | null, section: 'stats' | 'slots'): string | null {
+const TONIGHT_COUNTED = 'includes tonight, ESPN official pending'
+
+/** Under a team's averages: which games they count. Only its own starters' games, not the whole league's; null when the data is official. */
+export function teamAveragesNote(live: LiveBlock | undefined | null, tonight: TeamTonight | undefined | null): string | null {
   const moment = liveMoment(live)
-  if (!live || !moment) return null
-  if (moment === 'final') return 'includes tonight, ESPN official pending'
-  return section === 'stats' ? 'live, finished games counted' : `includes ${games(live.games_live)} in progress`
+  if (!moment) return null
+  if (moment === 'final') return TONIGHT_COUNTED
+  const n = tonight?.starters_live ?? 0
+  if (n <= 0) return 'live, finished games counted'
+  return n === 1
+    ? 'Averages count finished games only. 1 starter is playing now; that game is added when it goes final.'
+    : `Averages count finished games only. ${n} starters are playing now; their games are added when they go final.`
+}
+
+/** Under a team's slot usage: what it already counts tonight; null when that is nothing, or official. */
+export function slotUsageNote(live: LiveBlock | undefined | null, tonight: TeamTonight | undefined | null): string | null {
+  const moment = liveMoment(live)
+  if (!moment) return null
+  if (moment === 'final') return TONIGHT_COUNTED
+  const n = tonight?.starters_live ?? 0
+  if (n > 0) return `includes ${n} ${n === 1 ? 'starter' : 'starters'} playing now`
+  return Object.values(tonight?.slots ?? {}).some(added => added > 0) ? 'includes tonight’s finished games' : null
 }
 
 // --- Team page: what tonight changed (TeamDetail.tonight) -------------------

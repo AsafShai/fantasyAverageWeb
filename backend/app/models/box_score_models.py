@@ -31,6 +31,12 @@ class BoxTeamSide(BaseModel):
     winner: bool
 
 
+class GameOdds(BaseModel):
+    """The betting lines before tip-off. Either is None when the sportsbook has none."""
+    home_spread: Optional[float]  # -7.5: the home team is favored by 7.5
+    total: Optional[float]
+
+
 class BoxScoreGame(BaseModel):
     game_id: str
     status: GameStatus
@@ -40,6 +46,7 @@ class BoxScoreGame(BaseModel):
     venue: str
     away: BoxTeamSide
     home: BoxTeamSide
+    odds: Optional[GameOdds]  # only before tip-off
     # False for the NBA Cup final (and All-Star games): not in fantasy scoring.
     counts: bool
 

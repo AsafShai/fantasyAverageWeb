@@ -228,3 +228,17 @@ def test_get_team_roster_day_passes_the_date():
     assert response.status_code == 200
     assert response.json()["scoring_period_id"] == 16
     mocked.assert_called_once_with(1, date(2026, 11, 4))
+
+
+def test_get_team_roster_nights():
+    from app import exceptions
+    from app.models.roster_day_models import RosterNight, RosterNights
+    nights = RosterNights(team_id=1, nights=[RosterNight(date=date(2026, 11, 4), play=10, b2b=2)])
+    with patch.object(teams_route, "get_roster_nights", return_value=nights) as mocked:
+        response = client.get("/api/teams/1/roster-nights")
+    assert response.status_code == 200
+    assert response.json() == {"team_id": 1, "nights": [{"date": "2026-11-04", "play": 10, "b2b": 2}], "loading": False}
+    mocked.assert_called_once_with(1)
+    assert client.get("/api/teams/0/roster-nights").status_code == 400
+    with patch.object(teams_route, "get_roster_nights", side_effect=exceptions.ResourceNotFoundError("no")):
+        assert client.get("/api/teams/99/roster-nights").status_code == 404

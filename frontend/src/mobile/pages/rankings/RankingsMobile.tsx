@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { LiveBlock, RankingStats, TeamRankChange } from '../../../types/api'
 import DataDateBadge from '../../../components/DataDateBadge'
 import { MyTeamMark } from '../../../components/MyTeamMark'
 import { LiveBadgeMobile } from '../../../ui/LiveBadgeMobile'
-import { PhoneButton, Chip, ChipRow, DataTable, Delta, Segmented, SelectSheet, type Column, PhoneNotice } from '../../../ui'
+import { HeatValue } from '../../../components/rankings/HeatValue'
+import { heatNote } from '../../../utils/rankingsTable'
+import { PhoneButton, Chip, ChipRow, DataTable, Delta, RowButton, Segmented, SelectSheet, type Column, PhoneNotice } from '../../../ui'
 import './rankings.css'
 
 export type RankingsView = 'standings' | 'rankings'
@@ -21,7 +23,9 @@ type SortDir = 'asc' | 'desc'
  * toggle, the two summary tiles, and either a table with "#rank team" pinned
  * or one card per team. Both views show last night's rank, Total and GP moves
  * and each category's ▲/▼ (places moved in it in Standings, where cells are
- * raw stats); Totals standings add the grey stat added ("+118").
+ * raw stats); Totals standings add the grey stat added ("+118"). Standings
+ * also have the heatmap: cells colored against the league average, and a tap
+ * on a row spotlights the team instead of opening it (its name still does).
  */
 export interface RankingsMobileProps {
   title: string
@@ -66,6 +70,14 @@ export interface RankingsMobileProps {
   categoryKeys: string[]
   movesByTeam: Map<number, TeamRankChange>
   cellDisplay: (team: RankingStats, key: string) => string | number | undefined
+  /** The heatmap switch; only Standings have one. */
+  heatSwitch: ReactNode
+  /** Color of a category or `gp` cell; undefined while the heatmap is off. */
+  heatStyle?: (teamId: number, key: string) => CSSProperties | undefined
+  /** Games added beside a GP; null when there is nothing to show. */
+  gpAddedOf: (teamId: number) => number | null
+  spotlightId: number | null
+  onSpotlight: (teamId: number) => void
   sortBy: string
   sortOrder: SortDir
   onSort: (column: string) => void
@@ -95,7 +107,20 @@ export function RankingsMobile(p: RankingsMobileProps) {
       </>
     )
   }
-  const openTeam = (t: RankingStats) => navigate(`/team/${t.team.team_id}`)
+  const { heatStyle } = p
+  const onRow = (t: RankingStats) => (heatStyle ? p.onSpotlight(t.team.team_id) : navigate(`/team/${t.team.team_id}`))
+  // The name opens the team, so for a screen reader the place is what spotlights the row.
+  const place = (t: RankingStats, i: number) => {
+    const text = `#${t.rank || i + 1}`
+    return heatStyle ? (
+      <RowButton aria-pressed={p.spotlightId === t.team.team_id} aria-label={`${text}, spotlight ${t.team.team_name}`} onClick={() => p.onSpotlight(t.team.team_id)}>
+        {text}
+      </RowButton>
+    ) : text
+  }
+  const heatCell = (t: RankingStats, k: string) => (
+    <HeatValue value={p.cellDisplay(t, k)} note={heatNote(t, k, moveOf(t.team.team_id), statAdded)} />
+  )
   // When moves are on screen every number gets a fixed-width slot for its
   // ▲/▼, so values (and ranks) stay in a straight column with or without one.
   const slots = p.movesByTeam.size > 0
@@ -152,7 +177,7 @@ export function RankingsMobile(p: RankingsMobileProps) {
       pinned: true,
       cell: (t, i) => (
         <span className="mr-rk-pin">
-          <span className="mr-rk-rank">#{t.rank || i + 1}</span>
+          <span className="mr-rk-rank">{place(t, i)}</span>
           {slots && (
             <span className="mr-rk-dslot mr-rk-rank-slot">
               <Delta value={moveOf(t.team.team_id)?.rank_delta} kind="total" />
@@ -162,14 +187,22 @@ export function RankingsMobile(p: RankingsMobileProps) {
         </span>
       ),
     },
-    ...p.categoryKeys.map<Column<RankingStats>>((k) => ({
-      key: k,
-      header: k,
-      sortable: true,
-      cell: (t) => (
-withDelta(p.cellDisplay(t, k), categoryDelta(t.team.team_id, k))
-      ),
-    })),
+    ...p.categoryKeys.map<Column<RankingStats>>((k) => (heatStyle
+      ? {
+          key: k,
+          header: k,
+          sortable: true,
+          align: 'center',
+          className: 'mr-rk-heat',
+          cellStyle: (t) => heatStyle(t.team.team_id, k),
+          cell: (t) => heatCell(t, k),
+        }
+      : {
+          key: k,
+          header: k,
+          sortable: true,
+          cell: (t) => withDelta(p.cellDisplay(t, k), categoryDelta(t.team.team_id, k)),
+        })),
     {
       key: 'total_points',
       header: 'TOTAL',
@@ -185,10 +218,20 @@ withDelta(p.cellDisplay(t, k), categoryDelta(t.team.team_id, k))
       key: 'gp',
       header: 'GP',
       sortable: true,
-      className: 'mr-rk-gp',
-      cell: (t) => (
-withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta} kind="gp" />)
-      ),
+      ...(heatStyle
+        ? {
+            align: 'center',
+            className: 'mr-rk-heat mr-rk-heat-gp',
+            cellStyle: (t) => heatStyle(t.team.team_id, 'gp'),
+            cell: (t) => {
+              const added = p.gpAddedOf(t.team.team_id)
+              return <HeatValue value={p.cellDisplay(t, 'gp')} note={added ? `+${added}` : ''} />
+            },
+          }
+        : {
+            className: 'mr-rk-gp',
+            cell: (t) => withDelta(p.cellDisplay(t, 'gp'), <Delta value={p.gpAddedOf(t.team.team_id)} kind="gp" />),
+          }),
     },
   ]
 
@@ -323,6 +366,8 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
         </div>
       </div>
 
+      <div className={p.heatSwitch ? 'mr-rk-heatbox' : 'contents'}>
+      {p.heatSwitch && <div className="mr-rk-heatbar">{p.heatSwitch}</div>}
       {p.layout === 'table' ? (
         <DataTable
           caption={p.title}
@@ -332,8 +377,9 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
           sort={{ key: p.sortBy, dir: p.sortOrder }}
           onSortChange={(s) => p.onSort(s.key)}
           isHighlighted={(t) => p.isMyTeam(t.team.team_id)}
-          onRowClick={openTeam}
-          className={`mr-rk-table ${slots ? 'mr-rk-slots' : ''} ${slots && statAdded ? 'mr-rk-stat-slots' : ''}`.trim()}
+          onRowClick={onRow}
+          rowClassName={(t) => (p.spotlightId === t.team.team_id ? 'mr-rk-spot' : undefined)}
+          className={`mr-rk-table ${slots ? 'mr-rk-slots' : ''} ${slots && statAdded && !heatStyle ? 'mr-rk-stat-slots' : ''}`.trim()}
         />
       ) : (
         <>
@@ -352,11 +398,12 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
             {p.rankings.map((t, i) => {
               const m = moveOf(t.team.team_id)
               const my = p.isMyTeam(t.team.team_id)
+              const gpAdded = p.gpAddedOf(t.team.team_id)
               return (
-                <li key={t.team.team_id} className={`mr-card mr-rk-card ${my ? 'mr-rk-me' : ''}`.trim()} onClick={() => openTeam(t)}>
+                <li key={t.team.team_id} className={`mr-card mr-rk-card ${my ? 'mr-rk-me' : ''} ${p.spotlightId === t.team.team_id ? 'mr-rk-spot' : ''}`.trim()} onClick={() => onRow(t)}>
                   <div className="mr-rk-card-head">
                     <span className="mr-h2 mr-rk-card-name">
-                      <span>#{t.rank || i + 1}</span>
+                      <span>{place(t, i)}</span>
                       {m && <Delta value={m.rank_delta} />}
                       <span aria-hidden="true">&nbsp;·&nbsp;</span>
                       {teamLink(t, 'mr-rk-name')}
@@ -370,11 +417,16 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
                     <span className="mr-rk-tot">
                       <span className="mr-tile-k">GP</span>
                       <b>{p.cellDisplay(t, 'gp')}</b>
-                      {m && <span className="mr-rk-tot-d"><Delta value={m.gp_delta} kind="gp" /></span>}
+                      {(m || gpAdded !== null) && <span className="mr-rk-tot-d"><Delta value={gpAdded} kind="gp" /></span>}
                     </span>
                   </div>
-                  <div className="mr-rk-cgrid">
-                    {p.categoryKeys.map((k) => (
+                  <div className={heatStyle ? 'mr-rk-hgrid' : 'mr-rk-cgrid'}>
+                    {p.categoryKeys.map((k) => heatStyle ? (
+                      <div key={k} className="mr-rk-hg" style={heatStyle(t.team.team_id, k)}>
+                        <span>{k}</span>
+                        {heatCell(t, k)}
+                      </div>
+                    ) : (
                       <div key={k} className="mr-rk-cg">
                         <span className="mr-tile-k">{k}</span>
                         {isStandings && slots
@@ -395,6 +447,7 @@ withDelta(p.cellDisplay(t, 'gp'), <Delta value={moveOf(t.team.team_id)?.gp_delta
           </ul>
         </>
       )}
+      </div>
     </div>
   )
 }

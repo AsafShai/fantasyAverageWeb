@@ -731,11 +731,16 @@ test('the page follows the weights from Settings, and the poster stays even unti
 
   // The stripe is the way to change them, and the gear the way back.
   await stripe.click()
-  await expect(page).toHaveURL(/\/settings$/)
+  if (isMobile(page)) await expect(page).toHaveURL(/\/settings$/)
+  else {
+    await expect(page).toHaveURL(/\/fantasy-night/)
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  }
   await expect(page.getByRole('button', { name: /^Category weights/ })).toContainText('PTS punt')
-  await expect(stripe).toHaveCount(0)
+  if (isMobile(page)) await expect(stripe).toHaveCount(0)
   await page.getByRole('link', { name: 'Close Settings' }).click()
   await expect(page).toHaveURL(/\/fantasy-night/)
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCount(0)
   await expect(stripe).toBeVisible()
 })
 

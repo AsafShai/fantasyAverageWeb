@@ -1,7 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { renderWithProviders } from '../../test/helpers'
+import { espnReturnBody } from '../../utils/injuryBadges'
+import { easternToday } from '../../utils/slateWindow'
 import { Chip, ChipSelect, Delta, MinutesStepper, MoveKindPill, Segmented, SlotPill, StatusPill } from '..'
 
 describe('Segmented', () => {
@@ -64,6 +67,16 @@ describe('Pills', () => {
       'mr-pill-out', 'mr-pill-doubt', 'mr-pill-quest', 'mr-pill-prob', 'mr-pill-avail', 'mr-pill-quest', 'mr-pill-bench',
     ])
     expect(pills.map((p) => p.textContent)).toEqual(['Out', 'Doubtful', 'Questionable', 'Probable', 'Available', 'Day-to-day', 'Something new'])
+  })
+
+  it('opens the ESPN return date from an Out pill', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<StatusPill status="Out" source="espn" player="Kawhi Leonard" returnDate="2027-01-02" />)
+    await user.click(screen.getByRole('button', { name: 'Out (ESPN status), return date' }))
+    await waitFor(() => {
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Kawhi Leonard')
+      expect(screen.getByRole('tooltip')).toHaveTextContent(espnReturnBody('2027-01-02', { today: easternToday() }))
+    })
   })
 
   it('slot pills: starters green, BE as Bench grey, IR orange', () => {

@@ -23,13 +23,15 @@ export function MovesStrip({ day, highlight, onPick }: { day: RosterDay; highlig
         {sign} {player.name}
       </span>
     )
+  // Still in the lineup this night, gone from the next one.
+  const leaving = day.players.filter(player => player.dropped)
   return (
     // One line per move: time, who came in, who went out (and a note only for a
     // waiver claim, a trade, or a move made after the previous day's lock).
     <div className="mr-tm-moves" data-testid="roster-day-moves">
       <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-6">
         <span className="text-xs font-medium text-muted uppercase tracking-wider">Moves</span>
-        {day.moves.length === 0 && <span className="text-sm text-muted">No adds or drops this day</span>}
+        {day.moves.length + leaving.length === 0 && <span className="text-sm text-muted">No adds or drops this day</span>}
         {day.moves.map(move => {
           const note = moveNote(move, day.date)
           return (
@@ -41,6 +43,12 @@ export function MovesStrip({ day, highlight, onPick }: { day: RosterDay; highlig
             </span>
           )
         })}
+        {leaving.length > 0 && (
+          <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
+            {leaving.map(player => name({ player_id: player.player_id, name: player.player_name, on_roster: true }, '−', 'text-danger'))}
+            <span className="text-xs text-muted">after this night</span>
+          </span>
+        )}
       </div>
     </div>
   )

@@ -1,15 +1,8 @@
-import type { CSSProperties } from 'react'
 import type { Player, RosterDayPlayer, RosterDayStats } from '../types/api'
 import type { StarterTotals } from './rosterDay'
 import type { ZScoreSource } from '../components/boxScores/ZScoreBreakdown'
-import { explainGameLine, gameAsPlayer, gameZ } from '../components/boxScores/slateValues'
-import { categoryZAgainstPool, type ScoreExplanation } from './playerRankings'
-import { rosterStatHeatStyle } from './teamRosterStatMeta'
-
-/** Daily stat columns, in table order. MIN stays plain when heatmap is on. */
-export const DAILY_HEAT_CATEGORY: (string | null)[] = [
-  null, 'FG%', 'FT%', '3PM', 'REB', 'AST', 'STL', 'BLK', 'PTS',
-]
+import { explainGameLine, gameZ } from '../components/boxScores/slateValues'
+import type { ScoreExplanation } from './playerRankings'
 
 export const rosterDayHasLine = (player: RosterDayPlayer) =>
   (player.status === 'played' || player.status === 'live') && !!player.stats
@@ -80,34 +73,4 @@ export function rosterDayPlayerZ(
 ): number | null {
   if (!source || !seasonPlayers?.length || !rosterDayHasLine(player) || !player.stats) return null
   return gameZ(rosterDayLineStats(player.stats), seasonPlayers, source.categories, source.reverseCategories, source.weights)
-}
-
-/** Category z of one Daily stat column for this game, for heatmap colour. */
-export function rosterDayColumnZ(
-  player: RosterDayPlayer,
-  columnIndex: number,
-  source: ZScoreSource | undefined,
-): number | undefined {
-  const category = DAILY_HEAT_CATEGORY[columnIndex]
-  if (!category || !source || !rosterDayHasLine(player) || !player.stats) return undefined
-  if (!source.categories.includes(category)) return undefined
-  const catZ = categoryZAgainstPool(
-    gameAsPlayer(rosterDayLineStats(player.stats)),
-    source.pool,
-    'per_game',
-    source.categories,
-    new Set(source.reverseCategories),
-  )
-  return catZ[category]
-}
-
-export function rosterDayHeatStyle(
-  player: RosterDayPlayer,
-  columnIndex: number,
-  heatmap: boolean,
-  source: ZScoreSource | undefined,
-  isDark: boolean,
-): CSSProperties | undefined {
-  if (!heatmap) return undefined
-  return rosterStatHeatStyle(rosterDayColumnZ(player, columnIndex, source), isDark)
 }

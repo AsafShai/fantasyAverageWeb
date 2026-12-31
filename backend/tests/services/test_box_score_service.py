@@ -153,6 +153,44 @@ def test_scoreboard_orders_away_first_and_hides_scheduled_scores():
     assert live["counts"] is True and scheduled["counts"] is True
 
 
+def _odds_board(odds, state="pre"):
+    payload = {"events": [{
+        "id": "401910232",
+        "date": "2027-01-01T01:00Z",
+        "status": {"type": {"state": state, "shortDetail": "8:00 PM EST"}},
+        "competitions": [{
+            "odds": odds,
+            "competitors": [
+                _team("13", "LAL", "Los Angeles Lakers", "Lakers", "away"),
+                _team("3", "NO", "New Orleans Pelicans", "Pelicans", "home"),
+            ],
+        }],
+    }]}
+    return parse_scoreboard(payload, date(2026, 12, 31))["games"][0]["odds"]
+
+
+def _book(**lines):
+    return {"details": "LAL -12.5", "spread": 12.5, "overUnder": 226.5, **lines}
+
+
+def test_scoreboard_has_the_lines_before_tip():
+    assert _odds_board([_book()]) == {"home_spread": 12.5, "total": 226.5}
+
+
+@pytest.mark.parametrize("state", ["in", "post"])
+def test_scoreboard_drops_the_lines_once_a_game_starts(state):
+    assert _odds_board([_book()], state) is None
+
+
+def test_scoreboard_keeps_one_line_when_the_other_is_not_up():
+    assert _odds_board([None, _book(overUnder=None)]) == {"home_spread": 12.5, "total": None}
+
+
+@pytest.mark.parametrize("odds", [None, [], [None], [{"provider": {"id": "100"}}]])
+def test_scoreboard_without_lines_has_no_odds(odds):
+    assert _odds_board(odds) is None
+
+
 def test_scoreboard_flags_the_nba_cup_final_as_not_counting():
     payload = {"events": [{
         "id": "401909456",
@@ -400,6 +438,51 @@ async def test_the_scoreboard_and_a_box_come_from_the_mirror_when_espn_refuses_t
         "site.web.api.espn.com/apis/site/v2/sports/basketball/nba/summary",
     ]
     svc.clear_box_score_cache()
+
+
+# --- an older copy of the scoreboard ---------------------------------------------
+
+def _board_event(away, home, state="in", detail="9:47 - 2nd"):
+    return {
+        "id": "100", "date": "2026-12-31T00:00Z",
+        "status": {"type": {"state": state, "completed": state == "post", "shortDetail": detail}},
+        "competitions": [{"competitors": [
+            _team("3", "NOP", "New Orleans Pelicans", "Pelicans", "away", str(away)),
+            _team("8", "DET", "Detroit Pistons", "Pistons", "home", str(home)),
+        ]}],
+    }
+
+
+@pytest.mark.asyncio
+async def test_an_older_scoreboard_does_not_take_a_live_score_back(monkeypatch):
+    from app.services import box_score_service as svc
+
+    answers = [
+        _board_event(32, 34),
+        _board_event(23, 31, detail="End of 1st"),              # an older copy, once
+        _board_event(35, 34, detail="9:12 - 2nd"),
+        _board_event(33, 34, detail="9:05 - 2nd"),              # points taken off ...
+        _board_event(33, 34, detail="8:50 - 2nd"),              # ... and still off: a correction
+        _board_event(101, 99, "post", "Final"),
+        _board_event(99, 99, detail="0:04 - 4th"),              # over is over
+    ]
+
+    async def espn(_url, _params):
+        return {"events": [answers.pop(0)]}
+
+    svc.clear_box_score_cache()
+    monkeypatch.setattr(svc, "_get_json", espn)
+    monkeypatch.setattr(svc, "_scoreboard_limits", lambda *_: (0.0, 0.0))
+    seen = []
+    while answers:
+        game = (await svc.scoreboard_for(date(2026, 12, 30)))["games"][0]
+        seen.append((game["away"]["score"], game["home"]["score"], game["status_detail"]))
+    svc.clear_box_score_cache()
+
+    assert seen == [
+        (32, 34, "9:47 - 2nd"), (32, 34, "9:47 - 2nd"), (35, 34, "9:12 - 2nd"), (35, 34, "9:12 - 2nd"),
+        (33, 34, "8:50 - 2nd"), (101, 99, "Final"), (101, 99, "Final"),
+    ]
 
 
 # --- the current night ----------------------------------------------------------

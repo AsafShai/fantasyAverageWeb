@@ -105,6 +105,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teams/{team_id}/roster-nights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Team Roster Nights
+         * @description For every past night of the season: how many players on the team's roster
+         *     that night had an NBA game, and how many of them were on a back-to-back.
+         *     `loading` says that missing nights are being read: ask again in a few seconds.
+         */
+        get: operations["get_team_roster_nights_api_teams__team_id__roster_nights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/league/today": {
         parameters: {
             query?: never;
@@ -402,7 +424,8 @@ export interface paths {
          * Get Injury Badges
          * @description Every player's injury badge for one day: the NBA report's status when his
          *     team has submitted it for that day's game, otherwise ESPN's status (marked
-         *     source="espn"). Days before today have no badges.
+         *     source="espn"). Days before today have no badges, except last night's report
+         *     until 09:00 ET: its late games are still on after midnight.
          */
         get: operations["get_injury_badges_api_injuries_badges_get"];
         put?: never;
@@ -1634,6 +1657,7 @@ export interface components {
             venue: string;
             away: components["schemas"]["BoxTeamSide"];
             home: components["schemas"]["BoxTeamSide"];
+            odds: components["schemas"]["GameOdds"] | null;
             counts: boolean;
         };
         BoxScoreboard: {
@@ -1863,6 +1887,11 @@ export interface components {
             league_usg: number | null;
             baseline_seasons: number;
             games: components["schemas"]["GameLogEntry"][];
+        };
+        /** @description The betting lines before tip-off. Either is None when the sportsbook has none. */
+        GameOdds: {
+            home_spread: number | null;
+            total: number | null;
         };
         HTTPValidationError: {
             detail?: components["schemas"]["ValidationError"][];
@@ -2790,6 +2819,10 @@ export interface components {
             dropped: boolean;
             game?: components["schemas"]["RosterDayGame"];
             game_id?: string;
+            is_home?: boolean;
+            usg?: number;
+            /** @constant */
+            on_court?: true;
         };
         RosterDayStats: {
             /** @default 0 */
@@ -2816,6 +2849,22 @@ export interface components {
             pts: number;
             /** @default 0 */
             to: number;
+        };
+        RosterNight: {
+            /** Format: date */
+            date: string;
+            play: number;
+            b2b: number;
+        };
+        /**
+         * @description Past nights only: today's and later counts follow from the current roster
+         *     and the schedule. A night whose rosters are not in memory is left out.
+         */
+        RosterNights: {
+            team_id: number;
+            nights: components["schemas"]["RosterNight"][];
+            /** @default false */
+            loading: boolean;
         };
         ScheduleCalendarDay: {
             date: string;
@@ -3657,6 +3706,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RosterDay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_team_roster_nights_api_teams__team_id__roster_nights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RosterNights"];
                 };
             };
             /** @description Validation Error */

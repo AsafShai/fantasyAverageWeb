@@ -278,6 +278,14 @@ class SeasonBoxStore:
             return pl.DataFrame()
         return _as_floats(rows).select([pl.col(src).alias(out) for out, src in _USAGE_COLS])
 
+    def nba_teams(self, player_id: int) -> list[tuple[date, int]]:
+        """[(game_date, team_id)] of his box-score rows, oldest first: which NBA
+        team he was on, night by night."""
+        span = self._index.get(int(player_id))
+        if span is None:
+            return []
+        return self.players.slice(*span).select("game_date", "team_id").sort("game_date").rows()
+
     def team_minutes(self, team_id: int, dates: list[date]) -> list[dict]:
         """DBService.fetch_team_player_b2b_minutes from memory: every row of the
         team on those dates, DNPs (0 minutes) included. Unordered, like the SQL."""

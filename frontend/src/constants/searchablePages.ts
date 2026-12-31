@@ -23,6 +23,7 @@ export interface SearchablePage {
 export const SEARCHABLE_PAGES: SearchablePage[] = [
   { label: 'Today', path: '/', icon: '📊', group: 'League' },
   { label: 'Standings & Rankings', path: '/rankings', icon: '🏆', group: 'League' },
+  { label: 'Heatmap', path: '/heatmap', icon: '🌡️', group: 'League' },
   { label: 'Teams', path: '/teams', icon: '👥', group: 'League' },
   ...(FF_LEAGUE_ACTIVITY ? [{ label: 'Activity', path: '/activity', icon: '🔁', group: 'League' }] : []),
   ...(FF_DRAFT_REPORT

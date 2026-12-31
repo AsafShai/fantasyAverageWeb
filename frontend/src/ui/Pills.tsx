@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { EspnReturnTip } from '../components/EspnReturnTip'
+import { isEspnReturnStatus } from '../utils/injuryBadges'
 import { statusKey } from './statusKey'
 
 /** Injury status, as ESPN reports it. */
@@ -18,14 +20,35 @@ const STATUS: Record<string, { cls: string; label: string }> = {
 }
 
 /** Out red · Doubtful orange · Questionable amber · Probable blue · Available green. */
-export function StatusPill({ status, source, title, children }: { status: InjuryStatus; source?: 'report' | 'espn'; title?: string; children?: ReactNode }) {
+export function StatusPill({
+  status,
+  source,
+  title,
+  returnDate,
+  player,
+  children,
+}: {
+  status: InjuryStatus
+  source?: 'report' | 'espn'
+  title?: string
+  returnDate?: string | null
+  player?: string | null
+  children?: ReactNode
+}) {
   const s = STATUS[statusKey(status)] ?? { cls: 'mr-pill-bench', label: status }
   // ESPN's status (the NBA report doesn't cover him that day): hollow, tagged "ESPN".
   const espn = source === 'espn'
-  return (
-    <span className={`mr-pill ${s.cls}${espn ? ' mr-pill-espn' : ''}`} title={title} role={espn ? 'img' : undefined} aria-label={espn ? `${s.label} (ESPN status)` : undefined}>
+  const showHint = isEspnReturnStatus(status, source)
+  const pill = (
+    <span className={`mr-pill ${s.cls}${espn ? ' mr-pill-espn' : ''}`} title={showHint ? undefined : title} role={espn ? 'img' : undefined} aria-label={espn ? `${s.label} (ESPN status)` : undefined}>
       {children ?? s.label}
     </span>
+  )
+  if (!showHint) return pill
+  return (
+    <EspnReturnTip status={status} source={source} returnDate={returnDate} player={player}>
+      {pill}
+    </EspnReturnTip>
   )
 }
 

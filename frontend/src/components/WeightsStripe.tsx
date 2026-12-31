@@ -4,6 +4,7 @@ import { useCountWeights, useWeightsInUse } from '../hooks/useWeightsInUse'
 import { weightSummary } from '../utils/categoryWeights'
 import { orderCategories } from '../utils/statOrder'
 import { SlidersIcon } from './SlidersIcon'
+import { useSettingsOverlay } from './useSettingsOverlay'
 
 /**
  * Under the header of both layouts: the weights that are not at 1, on every page
@@ -13,11 +14,17 @@ import { SlidersIcon } from './SlidersIcon'
 export function WeightsStripe() {
   const weights = useFollowedWeights()
   const inUse = useWeightsInUse()
+  const overlay = useSettingsOverlay()
   if (!weights || !inUse) return null
   return (
     <Link
       to="/settings"
       data-testid="weights-stripe"
+      onClick={e => {
+        if (!overlay || e.metaKey || e.ctrlKey || e.shiftKey) return
+        e.preventDefault()
+        overlay.show()
+      }}
       className="flex min-h-11 items-center justify-center gap-2 border-b border-line-amber bg-chip-amber px-3.5 py-1.5 text-compact text-on-chip-amber hover:bg-line-amber focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus sm:min-h-9"
     >
       <SlidersIcon className="h-4 w-4 shrink-0" />

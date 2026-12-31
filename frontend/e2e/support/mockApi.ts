@@ -27,11 +27,11 @@ export const DEFAULT_API: Record<string, () => MockResponse> = {
     return { teams, moves: moves.slice(0, 8) }
   },
   '/rankings': () => fixture('rankings'),
-  '/analytics/heatmap': () => fixture('heatmap'),
   '/players/': () => fixture('players'),
   '/teams/': () => fixture('teams'),
   '/teams/1': () => fixture('team-detail'),
   '/teams/1/roster-day': () => fixture('team-roster-day'),
+  '/teams/1/roster-nights': () => ({ team_id: 1, nights: [{ date: '2026-11-01', play: 4, b2b: 1 }, { date: '2026-11-02', play: 6, b2b: 0 }], loading: false }),
   '/nba/schedule': () => fixture('schedule'),
   '/matchups/upcoming-dates': () => fixture('upcoming-dates'),
   '/matchups/current-slate-date': () => fixture('current-slate-date'),

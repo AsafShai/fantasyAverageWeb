@@ -1,21 +1,22 @@
 import { useState } from 'react'
-import { playerHeadshotUrl } from '../utils/nbaImages'
+import { DARK_LOGO_EDGE, playerHeadshotUrl } from '../utils/nbaImages'
 
 function TeamBadge({ src, size }: { src: string; size: number }) {
   const [failed, setFailed] = useState(false)
   if (failed) return null
   return (
-    <img
-      src={src}
-      alt=""
-      width={size}
-      height={size}
-      loading="eager"
-      decoding="async"
-      className="absolute bottom-0 right-0 rounded-full bg-surface object-contain p-px ring-1 ring-surface"
-      style={{ width: size, height: size }}
-      onError={() => setFailed(true)}
-    />
+    <span className="absolute bottom-0 right-0 rounded-full bg-surface p-px ring-1 ring-surface" style={{ width: size, height: size }}>
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        loading="eager"
+        decoding="async"
+        className={`h-full w-full object-contain ${DARK_LOGO_EDGE}`}
+        onError={() => setFailed(true)}
+      />
+    </span>
   )
 }
 

@@ -22,6 +22,8 @@ import { ariaSort, MemoRow, RowGap, SortButton, Table, useRowWindow } from '../.
 export interface RankingsTableProps {
   rows: RankedRow[]
   categories: RankingCategory[]
+  /** The stat columns, when there are more than the categories (see withShotVolume). */
+  rawColumns?: RankingCategory[]
   sortCol: SortCol
   sortAsc: boolean
   onSort: (col: SortCol) => void
@@ -45,6 +47,7 @@ const rowKeyOf = (row: RankedRow) => (row.isAverage ? 'avg' : playerRankKey(row.
 export function RankingsTable({
   rows,
   categories,
+  rawColumns = categories,
   sortCol,
   sortAsc,
   onSort,
@@ -60,12 +63,12 @@ export function RankingsTable({
 }: RankingsTableProps) {
   const minutesLabel = displayMode === 'totals' ? 'MIN' : 'MPG'
   const columnCount = 2 + (showGain ? ['gain', 'gainZ'] : []).concat('totalZ', 'fantasy', 'team', 'pos', 'min', 'gp').filter(columnShown).length
-    + categories.filter(cat => columnShown(`${cat}_raw`)).length + categories.filter(cat => columnShown(cat)).length
+    + rawColumns.filter(cat => columnShown(`${cat}_raw`)).length + categories.filter(cat => columnShown(cat)).length
 
-  const texts = useMemo(() => rankingTexts(categories, displayMode, fantasyAbbrev), [categories, displayMode, fantasyAbbrev])
+  const texts = useMemo(() => rankingTexts(categories, displayMode, fantasyAbbrev, rawColumns), [categories, displayMode, fantasyAbbrev, rawColumns])
   const view = useRowWindow(rows, { rowKey: rowKeyOf, texts })
   // Everything a row shows besides its player.
-  const shown = [categories, showGain, displayMode, isPunted, columnShown, fantasyAbbrev, isMyTeam, onRemove, onToggleLock, nameNote]
+  const shown = [categories, rawColumns, showGain, displayMode, isPunted, columnShown, fantasyAbbrev, isMyTeam, onRemove, onToggleLock, nameNote]
   const row = ({ ranked, rank, gain, gainZ, isAverage, noStats, unscored, locked }: RankedRow, extra?: object) => (
     <tr
       {...extra}
@@ -125,7 +128,7 @@ export function RankingsTable({
       {columnShown('min') && (
         <td className="text-right text-ink-3 text-xs sm:text-sm">{!noStats && ranked.player.stats.gp > 0 ? fmt(minutesValue(ranked, displayMode), displayMode === 'totals' ? 0 : 1) : '—'}</td>
       )}
-      {categories.filter(cat => columnShown(`${cat}_raw`)).map(cat => (
+      {rawColumns.filter(cat => columnShown(`${cat}_raw`)).map(cat => (
         <td key={`raw-${cat}`} className="text-right text-ink-3 text-xs sm:text-sm">
           {noStats ? '—' : rawStatText(ranked.player, cat, displayMode)}
         </td>
@@ -168,7 +171,7 @@ export function RankingsTable({
           {columnShown('min') && (
             <Th col="min" label={minutesLabel} sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} />
           )}
-          {categories.filter(cat => columnShown(`${cat}_raw`)).map(cat => (
+          {rawColumns.filter(cat => columnShown(`${cat}_raw`)).map(cat => (
             <Th key={`raw-${cat}`} col={`${cat}_raw` as SortCol} label={CATEGORY_LABELS[cat] ?? cat} sortCol={sortCol} sortAsc={sortAsc} onSort={onSort} punted={isPunted(cat)} />
           ))}
           {columnShown('gp') && (

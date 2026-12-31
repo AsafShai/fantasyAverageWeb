@@ -64,17 +64,15 @@ export function PhoneRankingsSkeleton() {
 
 export function PhoneTeamSkeleton() {
   return (
-    <Loading className={PAGE}>
-      <PhoneCard className="h-[230px]">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="mt-4 h-6 w-44" />
-        <Skeleton className="mt-2 h-7 w-36" />
-        <Skeleton className="mt-6 h-11 w-full" />
-      </PhoneCard>
-      <Skeleton className={SEGMENT} />
-      <Skeleton className={SEGMENT} />
+    <Loading className="mr-root mr-page min-h-screen">
+      <div className="flex h-[108px] flex-col gap-2">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-7 w-full" />
+      </div>
+      <Skeleton className="h-[73px] w-full" />
       <Skeleton className={`${CONTROL} w-full`} />
-      <PhoneCard><SkeletonRows count={10} row="h-12" /></PhoneCard>
+      <SkeletonRows count={11} row="h-14" />
     </Loading>
   )
 }

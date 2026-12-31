@@ -83,6 +83,22 @@ def test_scoreboard(espn, test_client):
     assert "next_tip" in check(path, test_client.get(path).content)
 
 
+def test_scoreboard_lines_before_tip(espn, test_client):
+    event = {
+        "id": "200", "date": "2026-10-25T23:00Z", "status": {"type": {"state": "pre"}},
+        "competitions": [{
+            "odds": [box_fixtures._book()],
+            "competitors": [
+                box_fixtures._team("8", "DET", "Detroit Pistons", "Pistons", "home"),
+                box_fixtures._team("16", "MIN", "Minnesota Timberwolves", "Timberwolves", "away"),
+            ],
+        }],
+    }
+    with patch.object(box_score_service, "_get_json", AsyncMock(return_value={"events": [event]})):
+        payload = check("/api/nba/scoreboard", test_client.get(f"/api/nba/scoreboard?date={NIGHT}").content)
+    assert payload["games"][0]["odds"]["total"] == 226.5
+
+
 def test_boxscore(espn, test_client):
     payload = check("/api/nba/games/{game_id}/boxscore", test_client.get("/api/nba/games/100/boxscore").content)
     assert payload["away"]["starters"] and payload["home"]["totals"]

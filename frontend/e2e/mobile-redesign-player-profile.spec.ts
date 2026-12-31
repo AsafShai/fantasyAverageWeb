@@ -123,10 +123,11 @@ test.describe('phone player profile', () => {
     // game log: AVG row with record, every column
     const log = page.getByRole('region', { name: 'Game log' })
     await expect(log.getByText('2026-27 · 8 games')).toBeVisible()
-    for (const k of ['DATE', 'OPP', 'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'FG', '3P', 'FT', 'TO', 'Plus-minus'])
+    for (const k of ['DATE', 'OPP', 'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'FG', '3P', 'FT', 'TO', 'PF', 'Plus-minus'])
       await expect(log.getByRole('columnheader', { name: k, exact: true })).toHaveCount(1)
     await expect(log.getByRole('row').nth(1)).toContainText('AVG')
     await expect(log.getByRole('row').nth(1)).toContainText('4–4')
+    await expect(log.getByTitle('Fouled out')).toHaveText('6')
     await expect(log.getByRole('link', { name: /@ OKC/ }).first()).toHaveAttribute('href', /\/box-scores\?date=2026-11-04&game=400/)
 
     await expectNoHorizontalScroll(page)

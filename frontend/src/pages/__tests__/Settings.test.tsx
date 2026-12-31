@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
 import Settings from '../Settings'
+import { resetStartPageCache, START_PAGE_KEY } from '../../utils/startPage'
 
 const saved = () => JSON.parse(localStorage.getItem('fw:playerRankings.weights') ?? 'null')
 
 describe('Settings on desktop', () => {
   beforeEach(() => {
     localStorage.clear()
+    resetStartPageCache()
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ players: [], total_count: 0, page: 1, limit: 1200, has_more: false, categories: ['FG%', 'FT%', 'AST', 'PTS'] })))
   })
   afterEach(() => vi.unstubAllGlobals())
@@ -35,5 +37,25 @@ describe('Settings on desktop', () => {
     await user.click(head)
     await user.click(screen.getByRole('button', { name: 'Reset to even' }))
     expect(saved()['FT%']).toBe(1)
+  })
+
+  it('saves the first page, including one that is not a default tab', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Settings />)
+    const first = screen.getByRole('combobox', { name: 'First page' })
+    expect(first).toHaveValue('home')
+    expect(screen.getByRole('option', { name: 'Injuries' })).toBeInTheDocument()
+    await user.selectOptions(first, 'injuries')
+    expect(JSON.parse(localStorage.getItem(START_PAGE_KEY) ?? 'null')).toBe('injuries')
+  })
+
+  it('in the sidebar, a click outside asks to close', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const { SettingsSidebar } = await import('../../components/SettingsSidebar')
+    renderWithProviders(<SettingsSidebar onClose={onClose} />)
+    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument()
+    await user.click(screen.getByRole('dialog', { name: 'Settings' }).parentElement!)
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

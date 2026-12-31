@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { test, expect, isMobile, expectNoHorizontalScroll } from './support/test'
 
 // Features that used to sit behind removed feature flags (FF_TODAY_HUB,
@@ -13,9 +14,24 @@ test('home is the Today hub', async ({ page }) => {
 test('/shots redirects to the tabbed Analytics page', async ({ page }) => {
   await page.goto('/shots')
   await expect(page).toHaveURL(/\/analytics$/)
-  for (const tab of ['Heatmap', 'Rankings Over Time', 'Shooting Stats']) {
+  for (const tab of ['Rankings Over Time', 'Shooting Stats']) {
     await expect(page.getByRole('button', { name: tab })).toBeVisible()
   }
+})
+
+test('the heatmap moved from Analytics to Standings: old links follow, and the switch is remembered', async ({ page }) => {
+  await page.goto('/analytics?tab=heat')
+  await expect(page).toHaveURL(/\/rankings\?view=standings&heat=1$/)
+  const heatmap = page.getByRole('switch', { name: /heatmap/i })
+  await expect(heatmap).toBeChecked()
+  const cell = page.getByRole('row').filter({ hasText: 'Fantasy One' }).getByRole('cell').last()
+  await expect(cell).toHaveAttribute('style', /background-color/)
+  await page.goto('/rankings?view=standings')
+  await expect(heatmap).toBeChecked()
+  await heatmap.click()
+  await expect(cell).not.toHaveAttribute('style', /background-color/)
+  await page.goto('/rankings?view=standings')
+  await expect(heatmap).not.toBeChecked()
 })
 
 test('Players: slate picker, matchup column and schedule view', async ({ page }) => {
@@ -31,55 +47,44 @@ test('Players: slate picker, matchup column and schedule view', async ({ page })
   await expect(page.locator('th', { hasText: 'Games' })).toBeVisible()
 })
 
-test('Team page: roster coverage, stats period controls and schedule toggle', async ({ page }) => {
-  await page.goto('/team/1')
-  await expect(page.getByRole('heading', { name: 'Roster coverage' })).toBeVisible()
-  // Daily is the default; the season stats table is one click away.
-  await page.getByRole('button', { name: 'Stats', exact: true }).click()
+/** The view buttons over the players: short names on a phone. */
+const view = (page: Page, desktop: string, phone = desktop) =>
+  page.getByRole('radiogroup', { name: 'What the table shows' }).getByRole('radio', { name: isMobile(page) ? phone : desktop, exact: true })
+
+test('Team page: a period is one click from the night', async ({ page }) => {
+  await page.goto(isMobile(page) ? '/team/1?ff=mobile' : '/team/1')
+  const board = page.getByTestId('team-board')
+  await view(page, 'Season').click()
   await expect(page).toHaveURL(/mode=stats/)
-  await expect(page.locator('th', { hasText: 'Matchup' })).toHaveCount(0)
-  await expect(page.locator('th', { hasText: 'FG%' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Schedule', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Custom' })).toBeVisible()
+  await expect(board.getByRole('columnheader', { name: /FG%|Field goals/ })).toHaveCount(1)
+  await expect(board.getByRole('columnheader', { name: /USG%|Usage/ })).toHaveCount(1)
+  await view(page, 'This night', 'Night').click()
+  await expect(page).not.toHaveURL(/mode=/)
 })
 
-test('Team page: Daily roster by day is the default', async ({ page }) => {
+test('Team page: opens on the night, with its players, lines and moves', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-05T12:00:00-05:00'))
   const days: string[] = []
   page.on('request', (request) => {
     const url = new URL(request.url())
     if (url.pathname.endsWith('/teams/1/roster-day')) days.push(url.searchParams.get('date') ?? 'today')
   })
-  await page.goto('/team/1')
-  await expect(page.getByRole('button', { name: 'Daily', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('roster-day-note').first()).toHaveText('Lineup at lock · 7:00 PM ET')
+  await page.goto(isMobile(page) ? '/team/1?ff=mobile' : '/team/1')
+  await expect(view(page, 'This night', 'Night')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('roster-day-note')).toHaveText('Lineup at lock · 7:00 PM ET')
 
-  const desktop = !isMobile(page)
-  const walkerRow = desktop
-    ? page.getByTestId('roster-day-row').filter({ hasText: 'Jarace Walker' })
-    : page.getByRole('listitem').filter({ hasText: 'Jarace Walker' })
-  const walkerHighlight = desktop
-    ? walkerRow
-    : walkerRow.locator(':scope > div').first()
-
-  if (desktop) {
-    const table = page.getByTestId('roster-day-table')
-    await expect(table).toBeVisible()
-    await expect(table.locator('th', { hasText: 'FG%' })).toBeVisible()
-  } else {
-    await expect(page.getByTestId('roster-day-table')).toBeHidden()
-  }
-  await expect(walkerRow.getByText('Added')).toBeVisible()
-  await expect(walkerRow.getByText('Dropped')).toBeVisible()
-  await expect(walkerRow.getByText('6/15')).toBeVisible()
+  const walker = page.getByTestId('team-row').filter({ hasText: 'Walker' }).filter({ hasText: 'Jarace' })
+  await expect(walker).toContainText('6/15')
+  await expect(walker.getByText('Dropped')).toBeVisible()
 
   const moves = page.getByTestId('roster-day-moves')
   await expect(moves.getByText('+ Egor Demin')).toBeVisible()
   await moves.getByRole('button', { name: '+ Jarace Walker' }).click()
-  await expect(walkerHighlight).toHaveClass(/bg-(selected|tint-blue)/)
+  await expect(walker).toHaveClass(/mr-tm-lit/)
 
-  await page.getByRole('button', { name: 'Previous day' }).click()
+  await page.getByTestId('night-strip').getByRole('button', { name: /^Sunday, November 1: 4 players have a game, 1 on a back-to-back/ }).click()
   await expect(page).toHaveURL(/day=2026-11-01/)
-  expect(days).toContain('2026-11-01')
+  await expect.poll(() => days).toContain('2026-11-01')
   await expectNoHorizontalScroll(page)
 })
 

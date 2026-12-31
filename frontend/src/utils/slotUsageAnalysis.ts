@@ -155,6 +155,9 @@ function chipsLine(label: string, chips: SlotGuidanceChip[], sign: '−' | '+'):
   return `${label}: ${items}`
 }
 
+/** Whether ESPN sent any slot numbers for the team. */
+export const hasSlotUsage = (usage: Record<string, SlotUsage> | null | undefined): usage is Record<string, SlotUsage> => !!usage && Object.keys(usage).length > 0
+
 export function hasSlotUsageGuidance(plan: SlotUsageGuidancePlan): boolean {
   return plan.fillFirst.length > 0 || plan.avoidIfPossible.length > 0
 }
@@ -285,7 +288,7 @@ export function slotUsageHintBody(analysis: SlotUsageAnalysis): string {
   const avoid = chipsLine('Too many', analysis.guidance.avoidIfPossible, '+')
   if (fill) lines.push(fill)
   if (avoid) lines.push(avoid)
-  if (fill || avoid) lines.push('Unless must-start or heavy game nights.')
+  if (avoid) lines.push('Unless must-start or heavy game nights.')
   return lines.length > 0 ? lines.join('\n') : 'Review slot usage vs NBA pace.'
 }
 

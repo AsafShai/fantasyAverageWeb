@@ -17,7 +17,7 @@ const live = { active: true, period: 24, as_of: '2026-11-13T01:42:00Z', games_to
 
 const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } })
 
-function stub(withLive: boolean, calls: string[] = []) {
+function stub(withLive: boolean, calls: string[] = [], moves: unknown[] = []) {
   vi.stubGlobal('fetch', vi.fn(async (input: Request) => {
     const url = input.url
     calls.push(url)
@@ -27,7 +27,7 @@ function stub(withLive: boolean, calls: string[] = []) {
         categories: [...cats, 'TOTAL_POINTS'], last_updated: '2026-11-13', ...(withLive ? { live } : {}),
       })
     }
-    if (url.includes('rank-changes')) return json({ previous_period: 1, latest_period: 2, teams: [] })
+    if (url.includes('rank-changes')) return json({ previous_period: 1, latest_period: 2, teams: moves, ...(withLive ? { live } : {}) })
     if (url.includes('/league/summary')) return json({ nba_avg_pace: 100, nba_game_days_left: 30, season_start: '2025-10-01', espn_updated_at: '2026-11-12T08:15:00Z' })
     if (url.includes('current-slate-date')) return json('2026-11-12')
     if (url.includes('scoreboard')) return json({ date: '2026-11-12', games: [] })
@@ -67,5 +67,22 @@ describe.each([['desktop', false], ['mobile', true]])('Rankings live badge (%s)'
       await userEvent.click(screen.getByRole('button', { name: /^totals$/i }))
       expect(screen.getByText('Totals include the 2 games still in progress.')).toBeInTheDocument()
     }
+  })
+
+  it('the heatmap shows the games added tonight on a range that reaches tonight, and only then', async () => {
+    const route = '/?view=standings&heat=1&from=2026-11-06&to=2026-11-13'
+    const moves = [{ team_id: 1, team_name: 'Alpha Squad', rank_delta: 1, total_delta: 2, gp_delta: 3, categories: { PTS: 2 } }]
+    const calls: string[] = []
+    stub(false, calls, moves)
+    const { unmount } = renderWithProviders(<Rankings />, { route })
+    await screen.findByText('Alpha Squad')
+    expect(screen.queryByText('+3')).toBeNull()
+    expect(calls.some(u => u.includes('rank-changes'))).toBe(false)
+    unmount()
+
+    stub(true, calls, moves)
+    renderWithProviders(<Rankings />, { route })
+    expect(await screen.findByText('+3')).toBeInTheDocument()
+    expect(screen.queryByText(/▲/)).toBeNull() // movers stay a season thing
   })
 })

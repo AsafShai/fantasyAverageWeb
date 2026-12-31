@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeSlotUsage, paceBarLevel, projectedShortBarLevel } from '../slotUsageAnalysis'
+import { analyzeSlotUsage, paceBarLevel, projectedShortBarLevel, slotUsageHintBody } from '../slotUsageAnalysis'
 import { SLOT_NAMES } from '../slotProjection'
 import type { SlotUsage } from '../../types/api'
 
@@ -51,6 +51,17 @@ describe('analyzeSlotUsage', () => {
     const result = analyzeSlotUsage(slot_usage, midSeason)
     expect(result.guidance.fillFirst).toHaveLength(0)
     expect(result.guidance.avoidIfPossible).toHaveLength(0)
+  })
+
+  it('adds the must-start note only when a slot is too far ahead of pace', () => {
+    const both = analyzeSlotUsage({ PG: usage(44), SF: usage(56) }, midSeason)
+    expect(slotUsageHintBody(both)).toContain('Too many')
+    expect(slotUsageHintBody(both)).toContain('Unless must-start or heavy game nights.')
+
+    const fillOnly = analyzeSlotUsage({ PG: usage(44), SF: usage(50) }, midSeason)
+    expect(fillOnly.guidance.fillFirst.length).toBeGreaterThan(0)
+    expect(fillOnly.guidance.avoidIfPossible).toHaveLength(0)
+    expect(slotUsageHintBody(fillOnly)).not.toContain('Unless must-start or heavy game nights.')
   })
 
   it('skips balance alert when spread is 3 games or less', () => {

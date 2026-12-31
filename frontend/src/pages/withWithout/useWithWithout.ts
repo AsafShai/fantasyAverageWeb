@@ -11,11 +11,17 @@ import { orderCategories } from '../../utils/statOrder'
 import { getErrorMessage } from '../../utils/errorMessage'
 import { buildInjuryBadgeMap, injuryBadgeFor } from '../../utils/injuryBadges'
 import { normalizePlayerName } from '../../utils/playerName'
-import type { Player } from '../../types/api'
+import { formatShort } from '../../utils/dateRange'
+import { matchesPositionFilter, seasonReferencePool } from '../../utils/playerRankings'
+import { POSITIONS } from '../../utils/playerList'
+import { gameZ } from '../../components/boxScores/slateValues'
+import type { ZScoreSource } from '../../components/boxScores/ZScoreBreakdown'
+import type { CustomDateRange, Player, TimePeriod } from '../../types/api'
 import type { InjuryBadgeInfo } from '../../types/injury'
 import type { WithWithoutGame, WithWithoutPlayer, WithWithoutTeam } from '../../types/withWithout'
 import {
-  MAX_PICKS, SMALL_SAMPLE, buildZContext, gameLogCell, joinNames, missedGames, nbaAbbr, splitGames, teammateRows,
+  MAX_PICKS, SMALL_SAMPLE, buildZContext, entryStats, gameLogCell, joinNames, missedGames, nbaAbbr, periodDates, seasonWithin,
+  splitGames, teammatePositions, teammateRows,
   type GameKind, type MatchMode, type TeammateRow,
 } from '../../utils/withWithout'
 
@@ -58,6 +64,9 @@ export interface LogGame {
   /** He was on the team but didn't play. */
   dnp: boolean
   cells: string[]
+  /** This game's numbers and its Z, as the box score gives them; null when he didn't play. */
+  stats: Record<string, number> | null
+  z: number | null
 }
 
 export interface GameLog {
@@ -65,9 +74,10 @@ export interface GameLog {
   games: LogGame[]
 }
 
+const PERIOD_LABELS: Partial<Record<TimePeriod, string>> = { last_7: 'Last 7 days', last_15: 'Last 15 days', last_30: 'Last 30 days' }
 const ZERO_STATS = { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, fg_percentage: 0, ft_percentage: 0, three_pm: 0, minutes: 0, gp: 0 }
 const PICK_STATUS_ORDER = ['Out', 'Doubtful', 'Questionable', 'Probable']
-const ESPN_POSITIONS = new Set(['PG', 'SG', 'SF', 'PF', 'C'])
+const ESPN_POSITIONS = new Set<string>(POSITIONS)
 
 function pickStatusPriority(status?: string) {
   const index = PICK_STATUS_ORDER.indexOf(status ?? '')
@@ -86,9 +96,14 @@ export function useWithWithout() {
   const [userPicks, setUserPicks] = useState<number[] | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [mode, setMode] = useState<MatchMode>('all')
+  const [period, setPeriod] = useState<TimePeriod>('season')
+  const [customRange, setCustomRange] = useState<CustomDateRange | null>(null)
   const [faOnly, setFaOnlyState] = useState(false)
   const [mineOnly, setMineOnlyState] = useState(false)
-  const [minGames, setMinGames] = useState(true)
+  /** Empty = every position. Only the Teammate impact rows use this. */
+  const [positions, setPositions] = useState<string[]>([])
+  /** Hide small samples: as you set it; null = not touched yet. */
+  const [userMinGames, setMinGames] = useState<boolean | null>(null)
   const [cellMode, setCellMode] = useState<CellMode>('delta')
   const [layout, setLayout] = useState<ResultLayout>('cards')
   const [sort, setSort] = useState<SortKey>('zd')
@@ -131,7 +146,11 @@ export function useWithWithout() {
   const team = nbaTeams.find(t => t.team_id === teamId) ?? null
 
   const seasonQuery = useGetWithWithoutTeamQuery(teamId ?? 0, { skip: teamId == null })
-  const season = seasonQuery.data?.team_id === teamId ? seasonQuery.data : undefined
+  const fullSeason = seasonQuery.data?.team_id === teamId ? seasonQuery.data : undefined
+  const lastNight = playersQuery.data?.actual_end ?? fullSeason?.games.at(-1)?.date ?? null
+  const dates = useMemo(() => periodDates(period, customRange, lastNight), [period, customRange, lastNight])
+  /** The team's season, cut to the chosen period. */
+  const season = useMemo(() => fullSeason && seasonWithin(fullSeason, dates), [fullSeason, dates])
   const { data: injuryReport } = useGetInjuryBadgesQuery({ includeAvailable: true }, {
     skip: teamId == null,
     pollingInterval: 5 * 60 * 1000,
@@ -154,9 +173,16 @@ export function useWithWithout() {
 
   const weights = useFollowedWeights()
   const zContext = useMemo(() => {
-    if (!leaguePlayers || !season) return null
-    return buildZContext(leaguePlayers, season.categories, season.reverse_categories, weights)
-  }, [leaguePlayers, season, weights])
+    if (!leaguePlayers || !fullSeason) return null
+    return buildZContext(leaguePlayers, fullSeason.categories, fullSeason.reverse_categories, weights)
+  }, [leaguePlayers, fullSeason, weights])
+  // A single game is scored like the box score and the player page's game log do it.
+  const zSource = useMemo<ZScoreSource | undefined>(() => {
+    if (!leaguePlayers || !fullSeason) return undefined
+    const { categories, reverse_categories: reverseCategories } = fullSeason
+    const pool = seasonReferencePool(leaguePlayers, categories, new Set(reverseCategories))
+    return pool.length > 0 ? { pool, categories, reverseCategories, weights } : undefined
+  }, [leaguePlayers, fullSeason, weights])
 
   const pickedIds = useMemo(() => userPicks ?? [], [userPicks])
   // Says why the page opened on this team; gone once you pick a team or a player.
@@ -165,11 +191,11 @@ export function useWithWithout() {
     : null
 
   const columns = useMemo(() => {
-    if (!season) return []
-    const usage = season.line_fields.includes('USG%') ? ['USG%'] : []
-    return ['MIN', ...usage, ...orderCategories(season.categories)]
-  }, [season])
-  const reverse = useMemo(() => new Set(season?.reverse_categories ?? []), [season])
+    if (!fullSeason) return []
+    const usage = fullSeason.line_fields.includes('USG%') ? ['USG%'] : []
+    return ['MIN', ...usage, ...orderCategories(fullSeason.categories)]
+  }, [fullSeason])
+  const reverse = useMemo(() => new Set(fullSeason?.reverse_categories ?? []), [fullSeason])
 
   const picked = useMemo(
     () => (season ? pickedIds.map(id => season.players.find(p => p.player_id === id)).filter((p): p is WithWithoutPlayer => !!p) : []),
@@ -227,8 +253,24 @@ export function useWithWithout() {
     return new Map(teammateRows(season, pickedIds, split.kinds, columns, even).map(row => [row.player.player_id, row]))
   }, [weights, leaguePlayers, season, split, pickedIds, columns])
 
+  // On from the start, but in a period too short for anyone to reach it, it would hide every row.
+  const minGames = userMinGames ?? !(dates && split && split.counts.without < SMALL_SAMPLE)
+
+  const playersById = useMemo(() => {
+    const map = new Map<number, Player>()
+    for (const p of leaguePlayers ?? []) if (p.player_id != null) map.set(p.player_id, p)
+    return map
+  }, [leaguePlayers])
+
   const { rows, hiddenSmall } = useMemo(() => {
     let out = allRows
+    if (positions.length) {
+      out = out.filter(r => matchesPositionFilter(
+        teammatePositions(r.player, playersById.get(r.player.player_id)?.positions),
+        null,
+        positions,
+      ))
+    }
     if (faOnly) out = out.filter(r => r.player.owner === null)
     if (mineOnly) out = out.filter(r => myTeamId != null && r.player.owner?.team_id === myTeamId)
     const small = out.filter(r => r.small).length
@@ -249,7 +291,7 @@ export function useWithWithout() {
       sorted.sort((a, b) => key(b) - key(a))
     }
     return { rows: sorted, hiddenSmall: minGames ? small : 0 }
-  }, [allRows, faOnly, mineOnly, minGames, sort, cellMode, reverse, myTeamId])
+  }, [allRows, positions, playersById, faOnly, mineOnly, minGames, sort, cellMode, reverse, myTeamId])
 
   const toggleIn = (list: number[], id: number) => (list.includes(id) ? list.filter(x => x !== id) : [...list, id])
 
@@ -280,11 +322,15 @@ export function useWithWithout() {
     if (season && split) {
       row.player.lines.forEach((e, i) => {
         if (e === null) return
+        const line = Array.isArray(e) ? e : null
+        const stats = line && entryStats(line, season.line_fields, season.categories)
         games.push({
           game: season.games[i],
           kind: split.kinds[i],
-          dnp: e === 0,
-          cells: columns.map(c => (Array.isArray(e) ? gameLogCell(e, season.line_fields, c) : '—')),
+          dnp: line === null,
+          cells: columns.map(c => (line ? gameLogCell(line, season.line_fields, c) : '—')),
+          stats,
+          z: stats && gameZ(stats, leaguePlayers ?? [], season.categories, season.reverse_categories, weights),
         })
       })
     }
@@ -296,12 +342,6 @@ export function useWithWithout() {
       games: games.filter(g => filter === 'all' || (!g.dnp && g.kind === filter)),
     }
   }
-
-  const playersById = useMemo(() => {
-    const map = new Map<number, Player>()
-    for (const p of leaguePlayers ?? []) if (p.player_id != null) map.set(p.player_id, p)
-    return map
-  }, [leaguePlayers])
 
   /** Trade Analyzer with him filled in, opened the way the player page does. */
   const openTrade = (player: WithWithoutPlayer) => {
@@ -337,6 +377,16 @@ export function useWithWithout() {
     pickTeam,
     autoNote,
     season,
+    period,
+    setPeriod,
+    customRange,
+    setCustomRange,
+    /** The days compared; null for the whole season. */
+    dates,
+    periodLabel: period === 'custom' && customRange
+      ? `${formatShort(customRange.start)} – ${formatShort(customRange.end)}` : PERIOD_LABELS[period],
+    /** The team has games this season, whatever the period. */
+    teamHasGames: !!fullSeason?.games.length,
     columns,
     reverse,
     picked,
@@ -359,10 +409,13 @@ export function useWithWithout() {
     hiddenSmall,
     smallSample: SMALL_SAMPLE,
     zReady: zContext !== null,
+    zSource,
     faOnly,
     setFaOnly: (on: boolean) => { setFaOnlyState(on); if (on) setMineOnlyState(false) },
     mineOnly,
     setMineOnly: (on: boolean) => { setMineOnlyState(on); if (on) setFaOnlyState(false) },
+    positions,
+    setPositions,
     minGames,
     setMinGames,
     cellMode,

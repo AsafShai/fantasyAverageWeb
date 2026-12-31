@@ -88,7 +88,7 @@ function B2bRestRow({
               playerId={playerId}
               className="b2b-rest-mobile-name-link text-link-strong hover:underline"
             />
-            {injuryStatus ? injuryBadge(injuryStatus, mobile, injurySource) : null}
+            {injuryStatus ? injuryBadge(injuryStatus, mobile, injurySource, playerName) : null}
           </div>
           <B2bFrac satOnce={satOnce} participated={participated} />
         </div>
@@ -105,7 +105,7 @@ function B2bRestRow({
           playerId={playerId}
           className="b2b-rest-player-link text-link-strong hover:underline font-medium"
         />
-        {injuryStatus ? injuryBadge(injuryStatus, mobile, injurySource) : null}
+        {injuryStatus ? injuryBadge(injuryStatus, mobile, injurySource, playerName) : null}
       </div>
       <B2bFrac satOnce={satOnce} participated={participated} />
       {track}

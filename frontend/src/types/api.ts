@@ -78,7 +78,6 @@ export type LeagueSummary = Schemas['LeagueSummary']
  * - `gp_tonight`: While tonight is live: games counted tonight per team, in `teams` order (GP
  *   "+N").
  */
-export type HeatmapData = Schemas['HeatmapData']
 export type TeamShotStats = Schemas['TeamShotStats']
 export type LeagueShotsData = Schemas['LeagueShotsData']
 
@@ -484,3 +483,7 @@ export type RosterDayMove = Schemas['RosterDayMove']
  * - `live`: Today only, while the backend live flag is on.
  */
 export type RosterDay = Schemas['RosterDay']
+
+// The Team page's night strip: GET /teams/{id}/roster-nights
+/** Past nights only, and only those the backend still has the roster of. */
+export type RosterNights = Schemas['RosterNights']

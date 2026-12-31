@@ -1,7 +1,8 @@
 import type { CategoryWeights } from './categoryWeights'
-import type { Player } from '../types/api'
+import type { CustomDateRange, Player, TimePeriod } from '../types/api'
 import type { WithWithoutEntry, WithWithoutPlayer, WithWithoutTeamSeason } from '../types/withWithout'
 import { categoryZAgainstPool, computePlayerRankings, effectiveRankingWeights, partitionByDataAvailability, type RankingCategory } from './playerRankings'
+import { addDays } from './slateWindow'
 
 /** How a team game is used: picked players all played, (all/any) sat, or neither. */
 export type GameKind = 'with' | 'without' | 'unused'
@@ -10,6 +11,42 @@ export type MatchMode = 'all' | 'any'
 export const MAX_PICKS = 3
 /** Under this many "without" games a row is tagged "small". */
 export const SMALL_SAMPLE = 3
+const ESPN_POSITIONS = new Set(['PG', 'SG', 'SF', 'PF', 'C'])
+
+/** ESPN spots for a teammate: league positions when we have them, else the season `pos`. */
+export function teammatePositions(player: WithWithoutPlayer, leaguePositions?: string[]): string[] {
+  const fromLeague = (leaguePositions ?? []).filter(position => ESPN_POSITIONS.has(position))
+  if (fromLeague.length) return fromLeague
+  const tokens = player.pos.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
+  const out: string[] = []
+  for (const token of tokens) {
+    if (ESPN_POSITIONS.has(token)) out.push(token)
+    else if (token === 'G') out.push('PG', 'SG')
+    else if (token === 'F') out.push('SF', 'PF')
+  }
+  return [...new Set(out)]
+}
+
+const PERIOD_DAYS: Partial<Record<TimePeriod, number>> = { last_7: 7, last_15: 15, last_30: 30 }
+
+/** The days a period covers, both ends included; null is the whole season. "Last N days"
+ * ends on the league's last night with games, as on Player Rankings and the Team page. */
+export function periodDates(period: TimePeriod, custom: CustomDateRange | null, lastNight: string | null): CustomDateRange | null {
+  if (period === 'custom') return custom
+  const days = PERIOD_DAYS[period]
+  return days && lastNight ? { start: addDays(lastNight, 1 - days), end: lastNight } : null
+}
+
+/** The season cut to the games of those days: every split and average then covers only them. */
+export function seasonWithin(season: WithWithoutTeamSeason, dates: CustomDateRange | null): WithWithoutTeamSeason {
+  if (!dates) return season
+  const kept = season.games.flatMap((game, i) => (game.date >= dates.start && game.date <= dates.end ? [i] : []))
+  return {
+    ...season,
+    games: kept.map(i => season.games[i]),
+    players: season.players.map(player => ({ ...player, lines: kept.map(i => player.lines[i]) })),
+  }
+}
 
 const played = (e: WithWithoutEntry): e is number[] => Array.isArray(e)
 
@@ -209,6 +246,14 @@ export function entryValue(entry: number[], fields: string[], cat: string): numb
   }
   const i = fields.indexOf(ALIASES[cat] ?? cat)
   return i === -1 ? null : entry[i]
+}
+
+/** A played game keyed by category code, the dict the box score reads its Z from. */
+export function entryStats(entry: number[], fields: string[], categories: string[]): Record<string, number> {
+  return {
+    ...Object.fromEntries(fields.map((field, i) => [field, entry[i] ?? 0])),
+    ...Object.fromEntries(categories.map(cat => [cat, entryValue(entry, fields, cat) ?? 0])),
+  }
 }
 
 export function formatStat(cat: string, v: number | null): string {

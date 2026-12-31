@@ -2,10 +2,9 @@ import type { Page } from '@playwright/test'
 import { test, expect, expectNoHorizontalScroll, isMobile } from './support/test'
 import { fixture, mockApi } from './support/mockApi'
 
-// The team page on a live night (PR 4): the Daily roster with games in
-// progress, each player's game (result always, score and clock while live),
-// "N starters are playing now", "+N live" on slot rows and "+N tonight" next
-// to GP and points. Every moment of the day is a different `live` block plus
+// The team page on a live night: the players with games in progress, each
+// player's game (result always, score and clock while live), "N starters are
+// playing now", "+N live" on slot rows and "+N tonight" next to GP and points. Every moment of the day is a different `live` block plus
 // the roster day and team `tonight` the backend sends with it.
 
 test.use({ timezoneId: 'America/New_York' })
@@ -40,11 +39,11 @@ const game = (status: Phase | 'scheduled', tip: number, mine?: number, theirs?: 
 })
 
 // One player per row: slot, name, positions, pro team, opponent, then per moment.
-interface Row { slot: string; name: string; pos: string[]; pro: string; opp: string | null; tip?: number; final?: ReturnType<typeof line> | 'dnp'; live?: ReturnType<typeof line>; result?: [number, number]; score?: [number, number]; clock?: string; finalByLive?: boolean }
+interface Row { slot: string; name: string; pos: string[]; pro: string; opp: string | null; tip?: number; final?: ReturnType<typeof line> | 'dnp'; live?: ReturnType<typeof line>; result?: [number, number]; score?: [number, number]; clock?: string; finalByLive?: boolean; onCourt?: true }
 const ROWS: Row[] = [
   { slot: 'PG', name: 'Ryan Rollins', pos: ['PG', 'SG'], pro: 'MIL', opp: null },
   { slot: 'SG', name: "De'Anthony Melton", pos: ['PG', 'SG'], pro: 'GSW', opp: null },
-  { slot: 'SF', name: 'Ausar Thompson', pos: ['SF', 'PF'], pro: 'DET', opp: 'WAS', tip: 23, final: line(31, 5, 11, 2, 4, 0, 8, 4, 3, 1, 12), live: line(22, 3, 8, 1, 2, 0, 5, 3, 2, 1, 7), result: [112, 104], score: [78, 71], clock: 'Q3 4:12' },
+  { slot: 'SF', name: 'Ausar Thompson', pos: ['SF', 'PF'], pro: 'DET', opp: 'WAS', tip: 23, final: line(31, 5, 11, 2, 4, 0, 8, 4, 3, 1, 12), live: line(22, 3, 8, 1, 2, 0, 5, 3, 2, 1, 7), result: [112, 104], score: [78, 71], clock: 'Q3 4:12', onCourt: true },
   { slot: 'PF', name: 'Tari Eason', pos: ['SF', 'PF'], pro: 'HOU', opp: null },
   { slot: 'C', name: 'Zach Edey', pos: ['C'], pro: 'MEM', opp: null },
   { slot: 'G', name: 'Dyson Daniels', pos: ['PG', 'SG'], pro: 'ATL', opp: null },
@@ -73,7 +72,7 @@ function rosterDay(moment: Moment) {
       return { ...base, status: 'scheduled', stats: null, ...(flagOn ? { game: game('pre', r.tip) } : {}) }
     }
     if (phase === 'live') {
-      return { ...base, status: 'live', stats: r.live, game: game('live', r.tip, r.score?.[0], r.score?.[1], r.clock) }
+      return { ...base, status: 'live', stats: r.live, on_court: r.onCourt, game: game('live', r.tip, r.score?.[0], r.score?.[1], r.clock) }
     }
     const final = game('final', r.tip, r.result?.[0], r.result?.[1], 'Final')
     return r.final === 'dnp'
@@ -112,148 +111,154 @@ async function atMoment(page: Page, moment: Moment) {
   })
 }
 
-/** Scrolls the first visible element with this test id to the top of the viewport. */
-async function toTop(page: Page, testId: string) {
-  await page.getByTestId(testId).locator('visible=true').first().evaluate((el) => {
-    const y = el.getBoundingClientRect().top + window.scrollY - 180
-    window.scrollTo(0, Math.max(0, y))
-  })
-}
-
 async function shot(page: Page, name: string) {
   const dir = process.env.LIVE_SHOTS
   if (dir) await page.screenshot({ path: `${dir}/${isMobile(page) ? 'mobile' : 'desktop'}-${name}.png`, fullPage: false })
 }
 
 const slug = (s: string) => s.replace(/\W+/g, '-').toLowerCase()
-const row = (page: Page, name: string) => page.getByTestId('roster-day-row').filter({ hasText: name }).locator('visible=true').first()
+const row = (page: Page, name: string) => page.getByTestId('team-row').filter({ has: page.getByRole('link', { name, exact: true }) })
+const teamPage = (page: Page, query = '') => `/team/1?${isMobile(page) ? 'ff=mobile&' : ''}${query}`
+/** The starters' points, in the heading over the table. */
+const totalPoints = (page: Page) => (isMobile(page)
+  ? page.getByRole('button', { name: 'Sort by points' })
+  : page.getByRole('columnheader', { name: /PTS/ }))
+/** "No spoilers" and "Played only": beside the views on a computer, in the options on a phone. */
+async function choose(page: Page, desktop: string, phone: RegExp) {
+  if (!isMobile(page)) return page.getByRole('button', { name: desktop }).click()
+  await page.getByRole('button', { name: 'View options' }).click()
+  await page.getByRole('switch', { name: phone }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+test('team page: an update during the games lights up what changed, and brings usage with it', async ({ page }) => {
+  await page.clock.install({ time: new Date(AS_OF) })
+  await atMoment(page, 'games live')
+  const before = rosterDay('games live')
+  const day = (reb: number, usg: number) => ({ ...before, players: before.players.map(p => (p.player_name === 'Ausar Thompson' && 'stats' in p && p.stats ? { ...p, usg, stats: { ...p.stats, reb } } : p)) })
+  let now = day(5, 18.5)
+  await page.route(/\/teams\/1\/roster-day/, route => route.fulfill({ json: now }))
+  await page.goto(teamPage(page))
+  const ausar = row(page, 'Ausar Thompson')
+  await expect(ausar).toContainText('18.5')
+  await expect(page.locator('.mr-tm-flash')).toHaveCount(0)
+  now = day(6, 21.4)
+  await page.clock.fastForward(61_000)
+  await expect(ausar).toContainText('21.4')
+  await expect(page.locator('.mr-tm-flash')).toHaveText(['6'])
+})
 
 for (const moment of Object.keys(LIVE_BLOCKS) as Moment[]) {
-  test(`team page Daily roster: ${moment}`, async ({ page }) => {
+  test(`team page: ${moment}`, async ({ page }) => {
     await atMoment(page, moment)
-    const day = moment === 'ESPN official' ? '&day=2026-10-19' : ''
     const mobile = isMobile(page)
+    const tab = async (name: RegExp) => { if (mobile) await page.getByRole('tab', { name }).click() }
+    await page.goto(teamPage(page, moment === 'ESPN official' ? 'day=2026-10-19' : ''))
 
-    // Team statistics: deltas and the starters note.
-    await page.goto(`/team/1?mode=daily${day}${mobile ? '&ff=mobile' : ''}`)
-    const note = page.getByTestId('starters-playing-note').locator('visible=true')
-    if (moment === 'games live') {
-      await expect(note.first()).toHaveText(/^2 starters are playing now\. Averages and ranks below update when their game goes final/)
-    } else {
-      await expect(note).toHaveCount(0)
-    }
-    if (moment === 'all final, ESPN pending') {
-      await expect(page.getByText('+2 tonight').locator('visible=true').first()).toBeVisible()
-      await expect(page.getByText('▼3 tonight').locator('visible=true').first()).toBeVisible()
-    } else {
-      await expect(page.getByText(/tonight$/).locator('visible=true')).toHaveCount(0)
-    }
-    await shot(page, `team-stats-${slug(moment)}`)
-
-    // Slot usage: "+1 live" while live, "+1 tonight" once final.
-    if (mobile) await page.getByRole('radio', { name: 'Slots & coverage' }).click()
-    else await page.locator('#slot-usage').scrollIntoViewIfNeeded()
-    const marks = page.getByTestId('slot-tonight').locator('visible=true')
-    if (moment === 'games live') await expect(marks).toHaveText(['+1 live', '+1 live'])
-    else if (moment === 'all final, ESPN pending') await expect(marks).toHaveText(['+1 tonight', '+1 tonight'])
-    else await expect(marks).toHaveCount(0)
-    await shot(page, `team-slots-${slug(moment)}`)
-
-    // The Daily roster.
-    if (mobile) await page.getByRole('radio', { name: 'Roster' }).click()
-    else await page.getByTestId('roster-day-moves').scrollIntoViewIfNeeded()
-    const noteText = page.getByTestId('roster-day-note').locator('visible=true').first()
+    // The players.
+    const note = page.getByTestId('roster-day-note')
     const ausar = row(page, 'Ausar Thompson')
     const kawhi = row(page, 'Kawhi Leonard')
     switch (moment) {
       case 'before tip-off':
-        await expect(noteText).toHaveText('Live · locks 7:00 PM ET')
-        await expect(ausar).toContainText('7:00 PM')
+        await expect(note).toHaveText('Live · locks 7:00 PM ET')
+        await expect(ausar).toContainText('Ausar')
+        await expect(page.getByTestId('team-board').getByRole('columnheader', { name: /points/i })).toHaveCount(0)
         break
       case 'games live':
-        await expect(noteText).toHaveText('Live · 2 starters playing now')
-        await expect(ausar).toContainText('LIVE')
-        await expect(ausar).toContainText('78–71 · Q3 4:12')
+        await expect(note).toHaveText('Live · 2 starters playing now')
+        await expect(ausar).toContainText('78–71')
+        await expect(ausar).toContainText('Q3 4:12')
+        await expect(ausar.getByTitle('On the court now')).toBeVisible()
+        await expect(page.getByTestId('team-row').getByTitle('On the court now')).toHaveCount(1)
         await expect(kawhi).toContainText('L 104–110')
-        await expect(page.getByTestId('roster-day-totals').locator('visible=true').first()).toContainText('Today, so far')
+        // 7 and 4 so far: starters only.
+        await expect(totalPoints(page)).toContainText('11')
         break
       case 'all final, ESPN pending':
-        await expect(noteText).toHaveText('Final · ESPN official pending')
+        await expect(note).toHaveText('Final · ESPN official pending')
         await expect(ausar).toContainText('W 112–104')
-        await expect(page.getByTestId('roster-day-totals').locator('visible=true').first()).toContainText('(Today)')
+        await expect(totalPoints(page)).toContainText('21')
         break
       case 'ESPN official':
-        await expect(noteText).toHaveText(/^Lineup at lock/)
+        await expect(note).toHaveText(/^Lineup at lock/)
         await expect(ausar).toContainText('W 112–104')
         break
       case 'flag off':
-        // Today without a live block: the page as before, plus results of finished games.
-        await expect(noteText).toHaveText(/^Live · locks/)
-        await expect(ausar).not.toContainText('LIVE')
+        // Today without a live block: results of finished games only.
+        await expect(note).toHaveText(/^Live · locks/)
+        await expect(ausar).not.toContainText('78–71')
         await expect(kawhi).toContainText('L 104–110')
-        await expect(page.getByTestId('roster-day-totals').locator('visible=true')).toHaveCount(0)
         break
     }
-    await toTop(page, 'roster-day-note')
+    await expectNoHorizontalScroll(page)
     await shot(page, `team-roster-${slug(moment)}`)
+
+    // Team statistics: deltas and the starters note.
+    await tab(/Team Statistics/)
+    const playing = page.getByTestId('starters-playing-note')
+    if (moment === 'games live') await expect(playing).toHaveText(/^2 starters are playing now\. Averages and ranks below update when their game goes final/)
+    else await expect(playing).toHaveCount(0)
+    if (moment === 'all final, ESPN pending') {
+      await expect(page.getByText('+2 tonight')).toBeVisible()
+      await expect(page.getByText('▼3 tonight').first()).toBeVisible()
+    } else {
+      await expect(page.getByText(/tonight$/)).toHaveCount(0)
+    }
+    await shot(page, `team-stats-${slug(moment)}`)
+
+    // Slot usage: "+1 live" while live, "+1 tonight" once final.
+    await tab(/Slot usage/)
+    const marks = page.getByTestId('slot-tonight')
+    if (moment === 'games live') await expect(marks).toHaveText(['+1 live', '+1 live'])
+    else if (moment === 'all final, ESPN pending') await expect(marks).toHaveText(['+1 tonight', '+1 tonight'])
+    else await expect(marks).toHaveCount(0)
+    await shot(page, `team-slots-${slug(moment)}`)
     await expectNoHorizontalScroll(page)
   })
 }
 
-test('the Daily spoiler toggle: same setting as Box Scores, opponents only when on', async ({ page }) => {
+test('No spoilers: same setting as Box Scores, opponents only when on', async ({ page }) => {
   await atMoment(page, 'games live')
-  const mobile = isMobile(page)
-  await page.goto(`/team/1?mode=daily${mobile ? '&ff=mobile&tab=roster' : ''}`)
+  await page.goto(teamPage(page))
   const ausar = row(page, 'Ausar Thompson')
-  await expect(ausar).toContainText('78–71 · Q3 4:12')
-  await toTop(page, 'roster-day-note')
-  await shot(page, 'team-roster-spoilers-shown')
-
-  const toggle = page.getByRole(mobile ? 'radio' : 'button', { name: /No spoilers/ }).locator('visible=true').first()
-  await toggle.click()
+  await expect(ausar).toContainText('78–71')
+  await choose(page, 'No spoilers', /No spoilers/)
   await expect(ausar).not.toContainText('78–71')
-  await expect(ausar).not.toContainText('LIVE')
+  await expect(ausar).not.toContainText('Q3 4:12')
   await expect(row(page, 'Kawhi Leonard')).not.toContainText('L 104–110')
   await expect(ausar).toContainText('WAS')
-  await expect(page.getByTestId('roster-day-note').locator('visible=true').first()).toHaveText(/^Live · lock/)
-  await expect(page.getByTestId('roster-day-totals').locator('visible=true')).toHaveCount(0)
-  await toTop(page, 'roster-day-note')
-  if (process.env.LIVE_SHOTS) await page.waitForTimeout(400)   // let the switch finish its colour transition
+  await expect(page.getByTestId('roster-day-note')).toHaveText(/^Live · lock/)
   await shot(page, 'team-roster-no-spoilers')
-
   // The setting is the Box Scores one.
   expect(await page.evaluate(() => localStorage.getItem('fw:boxScores.noSpoilers'))).toBe('true')
   await expectNoHorizontalScroll(page)
 })
 
-test('the morning after: Played only on tonight\'s roster once its games are counted', async ({ page }) => {
+test("the morning after: only tonight's players who played, once its games are counted", async ({ page }) => {
   await atMoment(page, 'all final, ESPN pending')
-  const mobile = isMobile(page)
-  await page.goto(`/team/1?mode=daily${mobile ? '&ff=mobile&tab=roster' : ''}`)
+  await page.goto(teamPage(page))
   await expect(row(page, 'Ausar Thompson')).toContainText('W 112–104')
   await expect(row(page, 'Kawhi Leonard')).toBeVisible()
-  await page.getByRole('button', { name: 'Played only' }).locator('visible=true').first().click()
+  await choose(page, 'Played only', /Only players who played/)
   await expect(row(page, 'Ausar Thompson')).toBeVisible()
-  await expect(page.getByTestId('roster-day-row').filter({ hasText: 'Kawhi Leonard' }).locator('visible=true')).toHaveCount(0)
-  await expect(page.getByTestId('roster-day-row').filter({ hasText: 'Ryan Rollins' }).locator('visible=true')).toHaveCount(0)
-  await toTop(page, 'roster-day-note')
-  await shot(page, 'team-roster-played-only-tonight')
+  await expect(row(page, 'Kawhi Leonard')).toHaveCount(0)
+  await expect(row(page, 'Ryan Rollins')).toHaveCount(0)
   await expectNoHorizontalScroll(page)
 })
 
-test('a past day has no spoiler toggle and always shows its results', async ({ page }) => {
+test('a past night has no spoiler switch and always shows its results', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('fw:boxScores.noSpoilers', 'true'))
   await atMoment(page, 'ESPN official')
-  const mobile = isMobile(page)
-  await page.goto(`/team/1?mode=daily&day=2026-10-19${mobile ? '&ff=mobile&tab=roster' : ''}`)
+  await page.goto(teamPage(page, 'day=2026-10-19'))
   await expect(row(page, 'Ausar Thompson')).toContainText('W 112–104')
-  await expect(page.getByRole(mobile ? 'radio' : 'button', { name: /No spoilers/ }).locator('visible=true')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Played only' }).locator('visible=true').first()).toBeVisible()
-  await toTop(page, 'roster-day-note')
-  await shot(page, 'team-roster-past-day')
+  if (isMobile(page)) await page.getByRole('button', { name: 'View options' }).click()
+  await expect(page.getByText('No spoilers')).toHaveCount(0)
+  await expect(page.getByText(isMobile(page) ? 'Only players who played' : 'Played only')).toBeVisible()
 })
 
-test('the Daily roster polls every 60 s while games are live', async ({ page }) => {
+test('the players poll every 60 s while games are live', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-10-19T22:00:00-04:00') })
   let hits = 0
   await atMoment(page, 'games live')
@@ -261,8 +266,8 @@ test('the Daily roster polls every 60 s while games are live', async ({ page }) 
     hits += 1
     await route.fulfill({ json: rosterDay('games live') })
   })
-  await page.goto(`/team/1?mode=daily${isMobile(page) ? '&ff=mobile&tab=roster' : ''}`)
-  await expect(row(page, 'Ausar Thompson')).toContainText('LIVE')
+  await page.goto(teamPage(page))
+  await expect(row(page, 'Ausar Thompson')).toContainText('Q3 4:12')
   const first = hits
   // The 60 s timer starts once the first response has set the interval, which
   // can land just after the first jump; two minutes always cover a poll.
@@ -271,3 +276,23 @@ test('the Daily roster polls every 60 s while games are live', async ({ page }) 
   await page.clock.fastForward(61_000)
   await expect.poll(() => hits).toBeGreaterThan(first)
 })
+
+for (const day of ['today', 'a past night'] as const) {
+  test(`coming back to the tab refreshes the page, with the players of ${day}`, async ({ page }) => {
+    const moment = day === 'today' ? 'before tip-off' : 'ESPN official'
+    const hits = { team: 0, rosterDay: 0 }
+    await atMoment(page, moment)
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url())
+      if (pathname.endsWith('/api/teams/1')) hits.team += 1
+      if (pathname.endsWith('/api/teams/1/roster-day')) hits.rosterDay += 1
+    })
+    await page.goto(teamPage(page, day === 'today' ? '' : 'day=2026-10-01'))
+    await expect(row(page, 'Ausar Thompson')).toBeVisible()
+    const first = { ...hits }
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect.poll(() => hits.team).toBeGreaterThan(first.team)
+    if (day === 'today') await expect.poll(() => hits.rosterDay).toBeGreaterThan(first.rosterDay)
+    else expect(hits.rosterDay).toBe(first.rosterDay)
+  })
+}

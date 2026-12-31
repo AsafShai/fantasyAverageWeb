@@ -3,7 +3,8 @@ import type { Player } from '../../types/api'
 import type { WithWithoutEntry, WithWithoutPlayer, WithWithoutTeamSeason } from '../../types/withWithout'
 import { categoryZAgainstPool, scoreAgainstPool } from '../playerRankings'
 import {
-  buildZContext, formatDelta, formatGameStat, formatStat, groupAsPlayer, groupLine, joinNames, missedGames, perGame, splitGames, teammateRows,
+  buildZContext, entryStats, formatDelta, formatGameStat, formatStat, groupAsPlayer, groupLine, joinNames, missedGames, perGame,
+  periodDates, seasonWithin, splitGames, teammatePositions, teammateRows,
 } from '../withWithout'
 
 const FIELDS = ['MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FGM', 'FGA', 'FTM', 'FTA', 'TO', '3PA', 'OREB', 'DREB', 'PF']
@@ -49,6 +50,38 @@ describe('splitGames', () => {
   it('leaves out games before a picked player joined the team', () => {
     const traded = player(3, 'Late Arrival', [null, null, g(10), 0, g(10), 0, g(10), 0])
     expect(splitGames(season([traded]), [traded], 'all').slice(0, 3)).toEqual(['unused', 'unused', 'with'])
+  })
+})
+
+describe('periods', () => {
+  const custom = { start: '2026-10-22', end: '2026-10-24' }
+
+  it('ends "last N days" on the last night with games, both days included', () => {
+    expect(periodDates('last_7', null, '2026-12-28')).toEqual({ start: '2026-12-22', end: '2026-12-28' })
+    expect(periodDates('last_30', null, '2026-12-28')).toEqual({ start: '2026-11-29', end: '2026-12-28' })
+    expect(periodDates('custom', custom, '2026-12-28')).toEqual(custom)
+    expect(periodDates('season', custom, '2026-12-28')).toBeNull()
+    expect(periodDates('last_7', null, null)).toBeNull()
+  })
+
+  it('keeps each game with its own line, so the split and the missed games follow', () => {
+    const cut = seasonWithin(season([star]), custom) // games 2, 3 and 4: played, played, sat
+    expect(cut.games.map(game => game.game_id)).toEqual(['g2', 'g3', 'g4'])
+    expect(splitGames(cut, cut.players, 'all')).toEqual(['with', 'with', 'without'])
+    expect(missedGames(cut.players[0])).toEqual({ missed: 1, onTeam: 3 })
+  })
+
+  it('leaves the whole season as it is', () => {
+    const s = season([star])
+    expect(seasonWithin(s, null)).toBe(s)
+  })
+})
+
+describe('entryStats', () => {
+  it('gives a game by category code, percentages from its own shots', () => {
+    const stats = entryStats(g(20, 6, 15), FIELDS, CATS)
+    expect(stats).toMatchObject({ MIN: 30, PTS: 20, FGM: 6, FGA: 15, 'FG%': 0.4, 'FT%': 1 })
+    expect(entryStats([30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], FIELDS, CATS)['FG%']).toBe(0)
   })
 })
 
@@ -153,5 +186,13 @@ describe('helpers', () => {
   it('joins last names', () => {
     expect(joinNames(['Joel Embiid'], '&')).toBe('Embiid')
     expect(joinNames(['Joel Embiid', 'Paul George', 'Tyrese Maxey'], 'or')).toBe('Embiid, George or Maxey')
+  })
+
+  it('reads ESPN positions from the league list, then from the season pos', () => {
+    const guard = player(2, 'Andrew Nembhard', [])
+    expect(teammatePositions(guard, ['PG', 'SG'])).toEqual(['PG', 'SG'])
+    expect(teammatePositions({ ...guard, pos: 'G' })).toEqual(['PG', 'SG'])
+    expect(teammatePositions({ ...guard, pos: 'F' })).toEqual(['SF', 'PF'])
+    expect(teammatePositions({ ...guard, pos: 'C' })).toEqual(['C'])
   })
 })

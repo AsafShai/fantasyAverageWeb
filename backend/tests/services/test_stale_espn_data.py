@@ -119,7 +119,8 @@ async def test_last_updated_says_when_stale_standings_were_read(provider, clock)
 
 def board(status, start="2026-12-25T00:00Z"):
     return {"date": TODAY.isoformat(), "games": [
-        {"game_id": "1", "status": status, "start_time": start, "counts": True}]}
+        {"game_id": "1", "status": status, "start_time": start, "counts": True,
+         "away": {"score": None if status == "scheduled" else 50}, "home": {"score": None if status == "scheduled" else 52}}]}
 
 
 @pytest.fixture
@@ -319,6 +320,25 @@ async def test_warming_reads_every_past_night_once_and_gives_up_when_espn_is_dow
     monkeypatch.setattr(values, "fantasy_roster_for", read)
     assert await values.warm_roster_nights(TODAY - timedelta(days=50)) == 0
     assert read.await_count == 3
+
+
+@pytest.mark.asyncio
+async def test_a_page_missing_past_nights_has_them_read_once_in_the_background(espn, clock, monkeypatch):
+    monkeypatch.setattr(values, "_WARM_PAUSE_S", 0)
+    read = AsyncMock(return_value={1: {"team_id": 1, "slot": "PG"}})
+    monkeypatch.setattr(values, "fantasy_roster_for", read)
+    first = TODAY - timedelta(days=3)
+    # Two visitors at once: one round of reading.
+    assert values.read_missing_nights(first) and values.read_missing_nights(first)
+    await drain()
+    assert read.await_count == 3
+    assert all(values.cached_roster(TODAY - timedelta(days=n)) for n in (1, 2, 3))
+    # Whatever is still missing is not asked for again until a while later.
+    assert not values.read_missing_nights(TODAY - timedelta(days=4))
+    clock["s"] += 6 * 60
+    assert values.read_missing_nights(TODAY - timedelta(days=4))
+    await drain()
+    assert read.await_count == 4
 
 
 def test_players_of_one_team_and_slot_share_one_owner(monkeypatch):

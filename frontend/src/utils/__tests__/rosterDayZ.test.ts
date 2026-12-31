@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Player, RosterDayPlayer } from '../../types/api'
 import { seasonReferencePool } from '../playerRankings'
-import { explainRosterDayTotals, rosterDayColumnZ, rosterDayLineStats, rosterDayPlayerZ, rosterDayTotalsAverageStats, rosterDayTotalsZ } from '../rosterDayZ'
+import { explainRosterDayTotals, rosterDayLineStats, rosterDayPlayerZ, rosterDayTotalsAverageStats, rosterDayTotalsZ } from '../rosterDayZ'
 import { starterTotals } from '../rosterDay'
 import type { ZScoreSource } from '../../components/boxScores/ZScoreBreakdown'
 
@@ -66,12 +66,5 @@ describe('rosterDayZ', () => {
     expect(fg?.made).toBe(20)
     expect(fg?.attempts).toBe(36)
     expect(fg?.poolMean).toBeCloseTo(0.5)
-  })
-
-  it('gives a category z for heatmap columns and none for MIN', () => {
-    const season = [seasonPlayer('A', 20), seasonPlayer('B', 10)]
-    const source = sourceOf(season)
-    expect(rosterDayColumnZ(player(), 0, source)).toBeUndefined()
-    expect(rosterDayColumnZ(player(), 8, source)).toEqual(expect.any(Number))
   })
 })

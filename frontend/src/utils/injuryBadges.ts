@@ -51,6 +51,48 @@ function shortDay(iso: string): string {
   return `${Number(month)}/${Number(day)}`
 }
 
+/** ESPN Out and Day-To-Day: the statuses that carry a projected return day. */
+export function isEspnReturnStatus(status: string | null | undefined, source?: string | null): boolean {
+  if (source !== 'espn' || !status) return false
+  const key = status.trim().toUpperCase().replace(/[\s-]+/g, '_')
+  return key === 'OUT' || key === 'DAY_TO_DAY'
+}
+
+function ordinalDay(n: number): string {
+  const tens = n % 100
+  return `${n}${tens >= 11 && tens <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
+}
+
+/** "2026-01-02" -> "Jan 2nd". */
+export function formatReturnDay(iso: string): string {
+  const [year, month, day] = iso.split('-').map(Number)
+  const monthName = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(year, month - 1, day)))
+  return `${monthName} ${ordinalDay(day)}`
+}
+
+function daysBetween(from: string, to: string): number {
+  const start = Date.parse(`${from}T00:00:00Z`)
+  const end = Date.parse(`${to}T00:00:00Z`)
+  return Math.round((end - start) / 86_400_000)
+}
+
+/** Hint body for an ESPN Out / Day-To-Day badge. */
+export function espnReturnBody(
+  returnDate?: string | null,
+  opts?: { today?: string; nextGameDate?: string | null },
+): string {
+  if (!returnDate) return 'ESPN has not listed a return date'
+  const day = formatReturnDay(returnDate)
+  if (opts?.nextGameDate && opts.nextGameDate === returnDate) return `Expected back ${day} (next game)`
+  if (!opts?.today) return `Expected back ${day}`
+  const days = daysBetween(opts.today, returnDate)
+  if (days < 0) return `Expected back ${day}`
+  if (days === 0) return `Expected back ${day} (today)`
+  if (days === 1) return `Expected back ${day} (in 1 day)`
+  return `Expected back ${day} (in ${days} days)`
+}
+
 /** Tooltip text: the source line plus the injury, when the report gives one. */
 export function injuryBadgeTitle(info: InjuryBadgeInfo): string {
   const line = injuryBadgeSourceLine(info)

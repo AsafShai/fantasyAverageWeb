@@ -139,12 +139,6 @@ export function gameLabel(game: RosterDayGame, opts: { timeZone?: string } = {})
   return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: opts.timeZone }).format(new Date(game.start_time))
 }
 
-/** The day in the starters total: "Today, so far" while games are on. */
-export function startersDayLabel(day: RosterDay, noSpoilers = false): string {
-  if (!day.is_today) return dayLabel(day.date)
-  return liveRosterMoment(day, noSpoilers) === 'live' ? 'Today, so far' : 'Today'
-}
-
 /**
  * Today's matchup for a roster row, or undefined. The matchups feed is the
  * upcoming slate, which moves to the next game day once today's games are all

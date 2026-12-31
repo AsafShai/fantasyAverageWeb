@@ -107,7 +107,8 @@ export function WeekDayHeading({ day }: { day: WeekScheduleDay }) {
   )
 }
 
+/** `opponent`: "vs BOS" or "@ BOS". */
 export function WeekOpponent({ opponent }: { opponent: string | undefined }) {
   if (!opponent) return null
-  return <span className="mq-opp">vs {opponent}</span>
+  return <span className="mq-opp">{opponent}</span>
 }

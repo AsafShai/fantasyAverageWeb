@@ -54,7 +54,7 @@ function processLabel(iso: string | null): string | null {
   return left > 0 ? `Processes ${clock} · ${formatCountdown(left)}` : `Processes ${clock}`
 }
 
-/** Completed and pending trades for one fantasy team, in the team page's card style. */
+/** Completed and pending trades for one fantasy team. */
 export function TeamTrades({ teamId }: { teamId: number }) {
   const { data, isLoading, isError, pending, completed, hasTrades } = useTeamTrades(teamId)
   const [showPending, setShowPending] = useState(true)
@@ -63,14 +63,11 @@ export function TeamTrades({ teamId }: { teamId: number }) {
   if (isLoading || isError || !hasTrades) return null
 
   return (
-    <section className="mr-tm-panel mr-tm-trades" aria-label="Trades">
+    <div className="mr-tm-trades">
       <div className="mr-tm-panel-head">
-        <div>
-          <h2>Trades</h2>
-          <p className="mr-meta">
-            {`${pending.length > 0 ? `${pending.length} pending · ` : ''}${completed.length} completed`}
-          </p>
-        </div>
+        <p className="mr-meta">
+          {`${pending.length > 0 ? `${pending.length} pending · ` : ''}${completed.length} completed`}
+        </p>
         <div className="mr-tm-trade-actions">
           {pending.length > 0 && (
             <div className="mr-tm-pending-switch">
@@ -85,9 +82,6 @@ export function TeamTrades({ teamId }: { teamId: number }) {
         </div>
       </div>
 
-      {isError && <p className="mr-meta">Trades could not be loaded.</p>}
-
-      <div className="mr-tm-trade-scroll">
       {showPending && pending.length > 0 && (
         <ul className="mr-tm-pending-list">
           {pending.map(trade => {
@@ -115,10 +109,6 @@ export function TeamTrades({ teamId }: { teamId: number }) {
         </ul>
       )}
 
-      {completed.length === 0 && !isLoading && !isError && pending.length === 0 && (
-        <p className="mr-meta">No trades yet this season.</p>
-      )}
-
       {completed.length > 0 && (
         <ul className="mr-tm-trade-list">
           {completed.map(trade => {
@@ -140,8 +130,7 @@ export function TeamTrades({ teamId }: { teamId: number }) {
           })}
         </ul>
       )}
-      </div>
-    </section>
+    </div>
   )
 }
 

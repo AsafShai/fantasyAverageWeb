@@ -55,6 +55,7 @@ export interface PlayerRankingsMobileProps {
   myTeamId: number | null
   isMyTeam: (teamId: number) => boolean
   categories: RankingCategory[]
+  rawColumns: RankingCategory[]
   weightsPanel: ReactNode
   playersLoaded: number
   onReset: () => void
@@ -85,6 +86,7 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
     showGain: p.showGain,
     displayMode: p.displayMode,
     categories: p.categories,
+    rawColumns: p.rawColumns,
     isPunted: p.isPunted,
     fantasyAbbrev: p.fantasyAbbrev,
     minutesText: p.minutesText,
@@ -93,8 +95,8 @@ export default function PlayerRankingsMobile(p: PlayerRankingsMobileProps) {
     onToggleLock: p.onToggleLock,
   })
 
-  const { categories, displayMode, fantasyAbbrev } = p
-  const texts = useMemo(() => rankingTexts(categories, displayMode, fantasyAbbrev), [categories, displayMode, fantasyAbbrev])
+  const { categories, rawColumns, displayMode, fantasyAbbrev } = p
+  const texts = useMemo(() => rankingTexts(categories, displayMode, fantasyAbbrev, rawColumns), [categories, displayMode, fantasyAbbrev, rawColumns])
 
   return (
     <div className="mr-page mr-pr">

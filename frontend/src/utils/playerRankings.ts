@@ -31,6 +31,10 @@ const FIXED_FIELD_KEY: Partial<Record<string, keyof PlayerStats>> = {
   STL: 'stl',
   BLK: 'blk',
   PTS: 'pts',
+  FGM: 'fgm',
+  FGA: 'fga',
+  FTM: 'ftm',
+  FTA: 'fta',
 }
 
 export const CATEGORY_LABELS: Record<string, string> = {

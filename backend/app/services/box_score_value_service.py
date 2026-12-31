@@ -25,7 +25,7 @@ from app.services.box_score_service import (
 )
 from app.services.data_provider import get_data_provider
 from app.services.surprise_service import NOT_STARTED_SLOTS, fantasy_roster_for
-from app.utils import ttl_dict
+from app.utils import background_tasks, ttl_dict
 from app.utils.constants import RANKING_CATEGORIES
 from app.utils.single_flight import Saved, note_stale, serve_saved
 
@@ -59,6 +59,7 @@ _MAX_ROSTER_NIGHTS = 200
 def clear_box_score_value_cache() -> None:
     _cache.clear()
     _roster_cache.clear()
+    _Warming.running, _Warming.ended_at = False, None
     _inflight.clear()
 
 
@@ -202,21 +203,53 @@ _WARM_PAUSE_S = 1.0
 _WARM_GIVE_UP_AFTER = 3
 
 
+# How long a visitor's request leaves ESPN alone after a round of reading ended
+# with nights still missing.
+_WARM_AGAIN_AFTER_S = 5 * MINUTE
+
+
+class _Warming:
+    running = False
+    ended_at: float | None = None
+
+
 async def warm_roster_nights(first_day: date) -> int:
     """Read every past night's rosters after a restart, newest first and one
     at a time, so the first game log does not wait for one ESPN call per game.
-    Stops when ESPN keeps failing. Returns how many nights are held."""
+    Stops when ESPN keeps failing. One round at a time. Returns how many nights
+    are held."""
+    if _Warming.running:
+        return 0
+    _Warming.running = True
     held = empty = 0
-    day = _eastern_today() - timedelta(days=1)
-    while day >= first_day and held < _MAX_ROSTER_NIGHTS - 1 and empty < _WARM_GIVE_UP_AFTER:
-        if await _roster_on(day):
-            held, empty = held + 1, 0
-        else:
-            empty += 1
-        day -= timedelta(days=1)
-        await asyncio.sleep(_WARM_PAUSE_S)
+    try:
+        day = _eastern_today() - timedelta(days=1)
+        while day >= first_day and held < _MAX_ROSTER_NIGHTS - 1 and empty < _WARM_GIVE_UP_AFTER:
+            in_memory = bool(cached_roster(day))
+            if await _roster_on(day):
+                held, empty = held + 1, 0
+            else:
+                empty += 1
+            day -= timedelta(days=1)
+            if not in_memory:
+                await asyncio.sleep(_WARM_PAUSE_S)
+    finally:
+        _Warming.running = False
+        _Warming.ended_at = time.monotonic()
     logger.info(f"Fantasy rosters of {held} past nights read")
     return held
+
+
+def read_missing_nights(first_day: date) -> bool:
+    """A page needs past nights that are not in memory (the startup round is
+    not done, or is off): read them in the background. True while they are being
+    read, so the page knows to ask again."""
+    if _Warming.running:
+        return True
+    if _Warming.ended_at is not None and time.monotonic() - _Warming.ended_at < _WARM_AGAIN_AFTER_S:
+        return False
+    background_tasks.spawn(warm_roster_nights(first_day), name="fantasy-roster-nights")
+    return True
 
 
 def _started(slot: str | None) -> bool | None:

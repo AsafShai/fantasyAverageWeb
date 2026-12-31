@@ -80,7 +80,9 @@ class TeamService:
         live_state = await self.data_provider.get_live_state(include_finals=True)
         live = live_state is not None
         if live:
-            totals_df, averages_df, rankings_df = await self.data_provider.get_all_dataframes(live=True)
+            _, averages_df, rankings_df = await self.data_provider.get_all_dataframes(live=True)
+            # The shooting totals stand beside the averages, so they count the same games: finished ones.
+            totals_df = await self.data_provider.get_totals_df(live=True, settled=True)
         else:
             totals_df, averages_df, rankings_df = await self.data_provider.get_all_dataframes()
 

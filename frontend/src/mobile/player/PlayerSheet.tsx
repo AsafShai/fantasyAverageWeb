@@ -210,7 +210,7 @@ function PlayerSheetBody({ playerId, sheet }: { playerId: string; sheet: ReturnT
           <PlayerHeadshot playerId={playerId} size={52} />
           <div className="mr-ps-who">
             <h2 className="mr-h1">{name}</h2>
-            {injury && <StatusPill status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />}
+            {injury && <StatusPill status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} returnDate={injury.return_date} player={name} />}
             {sub && <span className="mr-meta">{sub}</span>}
           </div>
         </div>

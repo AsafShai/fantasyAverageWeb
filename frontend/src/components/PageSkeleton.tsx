@@ -60,22 +60,19 @@ export function RankingsSkeleton() {
 }
 
 export function TeamSkeleton() {
-  const panel = 'rounded-xl border border-line-card p-3.5'
+  const panel = 'rounded-[14px]'
   return (
-    <Loading className="flex min-h-screen flex-col gap-3.5 px-7 py-2">
-      <Card look="outlined" className={`h-[245px] ${panel}`}>
-        <Skeleton className="mt-2 h-4 w-24" />
-        <Skeleton className="mt-6 h-6 w-56" />
-        <Skeleton className="mt-4 h-7 w-40" />
-        <Skeleton className="mt-10 h-14 w-full" />
-      </Card>
-      <div className="grid gap-3 min-[900px]:grid-cols-2">
-        {[0, 1].map(i => (
-          <Card key={i} look="outlined" className={panel}>
-            <Skeleton className="h-4 w-44" />
-            <SkeletonRows count={11} row="h-[30px]" className="mt-5" />
-          </Card>
-        ))}
+    <Loading className="-mt-5 flex min-h-screen flex-col gap-2.5 px-6">
+      <Skeleton className="my-2 h-6 w-72" />
+      <div className="grid items-start gap-3 min-[1280px]:grid-cols-[minmax(0,1fr)_300px] min-[1400px]:grid-cols-[minmax(0,1fr)_324px] min-[1400px]:gap-4">
+        <Card look="outlined" className={`p-3 ${panel}`}>
+          <Skeleton className="h-[70px] w-full" />
+          <Skeleton className="mt-2 h-10 w-3/4" />
+          <SkeletonRows count={14} row="h-10" className="mt-4" />
+        </Card>
+        <div className="flex flex-col gap-2.5">
+          {['h-[125px]', 'h-[360px]', 'h-[150px]'].map(height => <Card key={height} look="outlined" className={`p-3 ${panel} ${height}`}><Skeleton className="h-5 w-32" /></Card>)}
+        </div>
       </div>
     </Loading>
   )

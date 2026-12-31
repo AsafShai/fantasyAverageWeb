@@ -6,6 +6,8 @@ import { minutesNote } from '../hooks/useNextGameProjection';
 import { whoIsOut, whoIsOutKey } from '../hooks/useAdjustableProjection';
 import { coherentInts } from '../utils/coherentRound';
 import { bestCat, RANK_LABELS } from '../utils/bestCat';
+import { easternToday } from '../utils/slateWindow';
+import { versus } from '../utils/teamNights';
 import { MinutesStepper } from '../ui/MinutesStepper';
 import './MatchupDisplay.css';
 import { Toggle } from '../ui'
@@ -70,7 +72,7 @@ export function MatchupCell({
 
   return (
     <button className="mq-cell" onClick={onToggle}>
-      <span className="mq-opp">vs {matchup.opponent}</span>
+      <span className="mq-opp">{versus({ opponent: matchup.opponent, home: matchup.is_home })}</span>
       <BestCatBadge ranks={matchup.def_ranks} playerStats={playerStats} />
       <span className="mq-chevron">{isExpanded ? '▲' : '▼'}</span>
     </button>
@@ -141,6 +143,7 @@ export function MatchupExpandPanel({
     setStats(proj?.stats ?? null);
   }
   useEffect(() => () => clearTimeout(timer.current), [slateKey]);
+  const later = !!matchup.game_date && matchup.game_date > easternToday();
   const projActive = !!proj && proj.status !== 'red' && !!stats;
   // Why the default is 0, or moved: he, or a significant teammate, is taken as out.
   const note = projActive ? minutesNote(proj) : null;
@@ -181,10 +184,10 @@ export function MatchupExpandPanel({
     <div className={rootClass}>
       <p className={layout === 'card' ? 'mq-expand-label mq-expand-label--card' : 'mq-expand-label'}>
         <span className="block font-medium text-ink-3">
-          vs {matchup.opponent}
+          {versus({ opponent: matchup.opponent, home: matchup.is_home })}
         </span>
         <span className="mt-1 block text-2xs leading-snug text-muted">
-          Defense ranks (30 teams){projActive ? ' · projection for tonight' : ''}.{' '}
+          Defense ranks (30 teams){projActive ? ` · projection for ${later ? 'that night' : 'tonight'}` : ''}.{' '}
           <span className="text-success">Green ≥ 21</span> weaker defense;{' '}
           <span className="text-danger">Red ≤ 10</span> stronger.
         </span>
@@ -239,7 +242,7 @@ export function MatchupExpandPanel({
           )}
           <div className="mq-strip-label mq-strip-label-row">
             <ConfidenceDot status={proj!.status} reason={proj!.reason} />
-            <span>TONIGHT&apos;S PROJECTION</span>
+            <span>{later ? 'PROJECTION' : 'TONIGHT\u2019S PROJECTION'}</span>
           </div>
           <div className={layout === 'card' ? 'mq-strip mq-strip--card' : 'mq-strip'}>
             {rankKeys(matchup.def_ranks).map(key => (

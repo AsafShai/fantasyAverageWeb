@@ -16,6 +16,13 @@ export function moversLegend(live?: LiveBlock | null): string {
   return '▲/▼ = change since last night, GP + = games played last night.'
 }
 
+/** What the heatmap's colors, its number in brackets and a pressed row mean. */
+export function heatmapLegend(teams: number, phone = false): string {
+  return phone
+    ? `Colors = vs league average; (${teams}) = most roto points. Tap a row to spotlight it.`
+    : `Colors compare each team with the league average; (${teams}) = roto points, ${teams} is best. Click a row to spotlight it.`
+}
+
 /**
  * What the moves mean in the Standings view, where cells are raw stats: a
  * category's ▲/▼ is places moved in it (one roto point = one place), Total's
@@ -27,7 +34,7 @@ export function standingsMoversLegend(live: LiveBlock | null | undefined, totals
   const gp = moment === 'live' ? 'games counted tonight' : moment === 'final' ? 'games played tonight' : 'games played last night'
   const added = moment === 'live' ? 'tonight so far' : moment === 'final' ? 'tonight' : 'last night'
   return `▲/▼ = places moved ${when} (Total: roto points), GP + = ${gp}.`
-    + (totals ? ` Grey +n = stat added ${added}.` : '')
+    + (totals ? ` Other +n = stat added ${added}.` : '')
 }
 
 export type MoversView = 'tonight' | 'yesterday'
@@ -45,12 +52,6 @@ export function moversSubtitle(live: LiveBlock | undefined | null, view: MoversV
 /** Top 5 Teams' subtitle while its deltas mean tonight; null otherwise. */
 export function topTeamsMeta(live?: LiveBlock | null): string | null {
   return liveMoment(live) ? 'pts · change tonight' : null
-}
-
-/** "+N" beside a heatmap GP value: games counted tonight. */
-export function tonightGpPlus(live: LiveBlock | undefined | null, n: number | undefined): string | null {
-  if (!liveMoment(live) || !n || n <= 0) return null
-  return `+${n}`
 }
 
 /** A Today league-averages tile whose shown value moved tonight (green outline on the canvas). */

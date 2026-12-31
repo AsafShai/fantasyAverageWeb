@@ -271,7 +271,7 @@ html:has(.mr-shell), html:has(.mr-shell) body { overflow-x: clip; }
   width: 14px; height: 14px; border-radius: 999px; flex-shrink: 0;
   background: linear-gradient(135deg, var(--mr-brand-from), var(--mr-brand-to));
 }
-.mr-brand { font-weight: 700; font-size: 16px; white-space: nowrap; }
+.mr-brand { min-width: 0; font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Text in the brand colours: the logo, a player's name, and page titles */
 .mr-gradient-text { background: var(--mr-gradient-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .mr-page-title {
@@ -287,6 +287,11 @@ html:has(.mr-shell), html:has(.mr-shell) body { overflow-x: clip; }
   outline: 2px solid var(--mr-primary-2); outline-offset: 1px;
 }
 .mr-hdr-emoji { font-size: 17px; line-height: 1; }
+/* Five buttons and the name. index.html copies this. */
+@media (max-width: 389px) {
+  .mr-hdr-btn { width: 38px; }
+  .mr-brand { font-size: 15px; }
+}
 
 .mr-tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
@@ -314,6 +319,15 @@ button.mr-tab { border: none; background: none; padding: 0; cursor: pointer; fon
 .mr-tab[aria-current="page"] { color: var(--mr-primary); }
 .mr-tab[aria-current="page"] .mr-tab-pill { background: var(--mr-primary-soft); }
 .mr-tab[aria-current="page"] .mr-tab-label { font-weight: 700; }
+
+/* A phone on its side is about 340px high: the bar is one line, names beside the icons. index.html copies the height. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .mr-shell { --mr-tabbar-h: 44px !important; }
+  .mr-tabbar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .mr-tab { flex-direction: row; gap: 5px; }
+  .mr-tab-pill { width: 38px; height: 28px; flex-shrink: 0; }
+  .mr-tab-dot { right: 2px; }
+}
 
 .mr-sheet.mr-sunken-sheet { padding-left: 14px; padding-right: 14px; }
 /* ☰ menu: floats under the header over the page, accordion groups. */

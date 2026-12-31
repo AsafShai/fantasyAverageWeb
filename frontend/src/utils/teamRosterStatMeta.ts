@@ -6,14 +6,21 @@ import {
   categoryZAgainstPool,
   computePlayerRankings,
   effectiveRankingWeights,
+  explainScoreAgainstPool,
   partitionByDataAvailability,
+  scoreAgainstPool,
   type RankingCategory,
+  type ScoreExplanation,
 } from './playerRankings'
 
 export type RosterStatColumnKey =
   | 'minutes'
   | 'fg_percentage'
   | 'ft_percentage'
+  | 'fgm'
+  | 'fga'
+  | 'ftm'
+  | 'fta'
   | 'three_pm'
   | 'reb'
   | 'ast'
@@ -28,6 +35,10 @@ export const ROSTER_HEATMAP_EXCLUDED: ReadonlySet<RosterStatColumnKey> = new Set
   'minutes',
   'gp',
   'usg_pct',
+  'fgm',
+  'fga',
+  'ftm',
+  'fta',
 ])
 
 export function rosterStatHeatEligible(statKey: RosterStatColumnKey): boolean {
@@ -37,6 +48,10 @@ export function rosterStatHeatEligible(statKey: RosterStatColumnKey): boolean {
 export interface TeamRosterStatMeta {
   rankByPlayerId: Map<number, number | null>
   zByPlayerId: Map<number, Partial<Record<RosterStatColumnKey, number>>>
+  /** The player's Z over all categories, the number his rank comes from. */
+  totalZ: (playerId: number) => number | null
+  /** The categories behind that Z, each before its weight. */
+  explain: (playerId: number) => ScoreExplanation | null
 }
 
 export function playerUsgPct(player: Player): number | null {
@@ -83,6 +98,9 @@ const CATEGORY_BY_STAT: Partial<Record<RosterStatColumnKey, RankingCategory>> = 
   pts: 'PTS',
 }
 
+/** A category without a weight counts as it is. */
+const EVEN_WEIGHTS = {}
+
 const SIMPLE_Z_STATS: RosterStatColumnKey[] = ['minutes', 'gp', 'usg_pct']
 
 /**
@@ -113,6 +131,12 @@ export function buildTeamRosterStatMeta(
     const id = row.player.player_id
     if (id != null && row.player.stats.gp > 0) rankIndex.set(id, i + 1)
   })
+
+  const played = new Map(available.flatMap(p => (p.player_id != null && p.stats.gp > 0 ? [[p.player_id, p] as const] : [])))
+  const scored = <T>(playerId: number, score: (player: Player) => T): T | null => {
+    const player = played.get(playerId)
+    return player && referencePool.length > 0 ? score(player) : null
+  }
 
   const categoryScorer = referencePool.length > 0
     ? (player: Player) => categoryZAgainstPool(player, referencePool, calcMode, categories, reverseCategories)
@@ -152,7 +176,13 @@ export function buildTeamRosterStatMeta(
     zByPlayerId.set(id, zScores)
   }
 
-  return { rankByPlayerId, zByPlayerId }
+  return {
+    rankByPlayerId,
+    zByPlayerId,
+    totalZ: id => scored(id, player => scoreAgainstPool(player, referencePool, calcMode, weights, categories, reverseCategories)),
+    explain: id => scored(id, player =>
+      explainScoreAgainstPool(player, referencePool, calcMode, EVEN_WEIGHTS, categories, reverseCategories)),
+  }
 }
 
 export function rosterStatHeatStyle(

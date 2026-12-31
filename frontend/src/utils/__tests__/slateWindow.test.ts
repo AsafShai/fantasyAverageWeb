@@ -62,12 +62,12 @@ describe('opponentsByTeamDate', () => {
     team('LAL', [game({ date: '2026-10-19', opponent_abbreviation: 'DEN', is_home: false })]),
   ]))
 
-  it('returns the opponent abbreviation for a home game', () => {
-    expect(weekOpponent(opponents, 'BOS', '2026-10-18')).toBe('NYK')
+  it('says vs for a home game', () => {
+    expect(weekOpponent(opponents, 'BOS', '2026-10-18')).toBe('vs NYK')
   })
 
-  it('returns the opponent abbreviation for an away game', () => {
-    expect(weekOpponent(opponents, 'LAL', '2026-10-19')).toBe('DEN')
+  it('says @ for an away game', () => {
+    expect(weekOpponent(opponents, 'LAL', '2026-10-19')).toBe('@ DEN')
   })
 
   it('is blank when that team has no game that day', () => {

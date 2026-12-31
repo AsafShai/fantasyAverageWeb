@@ -21,6 +21,9 @@ const GAMES: G[] = [
   ['2026-10-22', 'PHI', false, 106, 114, 35, 32, 10, 3, 2, 1, 5, 8, 15, 4, 9, 12, 14, -10],
 ]
 
+// Personal fouls in each of those games. He fouled out of the second.
+const FOULS = [3, 6, 2, 4, 1, 5, 3, 2]
+
 const sum = (i: number) => GAMES.reduce((a, g) => a + (g[i] as number), 0)
 
 function line(div: number) {
@@ -104,6 +107,11 @@ export async function mockProfileApis(page: Page, opts: { gameDate?: string } = 
             game_id: `40${i}`, season: '2026-27', game_date: g[0], opponent: g[1], is_home: g[2], team_pts: g[3], opp_pts: g[4],
             minutes: g[5], usg: 25.4, pts: g[6], reb: g[7], ast: g[8], stl: g[9], blk: g[10], tov: g[11],
             fgm: g[12], fga: g[13], fg3m: g[14], fg3a: g[15], ftm: g[16], fta: g[17], plus_minus: g[18],
+            stats: {
+              MIN: g[5], PTS: g[6], REB: g[7], AST: g[8], STL: g[9], BLK: g[10], TO: g[11], PF: FOULS[i],
+              FGM: g[12], FGA: g[13], '3PM': g[14], '3PA': g[15], FTM: g[16], FTA: g[17],
+              'FG%': g[12] / g[13], '3P%': g[14] / g[15], 'FT%': g[16] / g[17],
+            },
           })),
         },
       })

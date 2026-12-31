@@ -4,12 +4,14 @@ import { useSectionOpen } from '../hooks/useSectionOpen'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import type { PlayerGameLogGame } from '../types/api'
+import { GameLogFouls } from './GameLogFouls'
 import { ZValue, FantasyTeamTag } from './boxScores/panel/playerMarks'
 import { GameLogZ } from './boxScores/ZScoreBreakdown'
 import {
   COUNT_COLS,
   GAME_LOG_SORT_DEFAULT,
   SHOT_COLS,
+  countValue,
   gameLineStats,
   logDate,
   mean,
@@ -213,7 +215,7 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
                   </td>
                   {COUNT_COLS.slice(0, 1).map((col) => (
                     <td key={col.label} className={`${cell} border-t border-line-soft ${col.strong ? 'font-semibold text-ink' : ''}`}>
-                      {whole(game[col.key])}
+                      {whole(countValue(game, col.key))}
                     </td>
                   ))}
                   <td className={`${cell} border-t border-line-soft`}>
@@ -221,7 +223,7 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
                   </td>
                   {COUNT_COLS.slice(1, 6).map((col) => (
                     <td key={col.label} className={`${cell} border-t border-line-soft ${col.strong ? 'font-semibold text-ink' : ''}`}>
-                      {whole(game[col.key])}
+                      {whole(countValue(game, col.key))}
                     </td>
                   ))}
                   {SHOT_COLS.map((col) => (
@@ -234,9 +236,11 @@ export default function PlayerGameLog({ playerId, playerName }: { playerId: stri
                       key={col.label}
                       className={`${cell} border-t border-line-soft`}
                     >
-                      {col.signed
-                        ? <span className={signedTone(game[col.key])}>{signed(game[col.key])}</span>
-                        : whole(game[col.key])}
+                      {col.key === 'pf'
+                        ? <GameLogFouls game={game} />
+                        : col.signed
+                          ? <span className={signedTone(game[col.key])}>{signed(game[col.key])}</span>
+                          : whole(game[col.key])}
                     </td>
                   ))}
                   <td className={`${cell} border-t border-line-soft text-left`}>

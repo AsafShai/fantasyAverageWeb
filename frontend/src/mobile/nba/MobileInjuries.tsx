@@ -253,7 +253,7 @@ export default function MobileInjuries(props: MobileInjuriesProps) {
                         <b>{b.player}</b> <span className="mr-meta">{b.team_name || b.team || 'FA'}</span>
                       </span>
                     </span>
-                    <StatusPill status={b.status} source="espn" title={injuryBadgeTitle(b)} />
+                    <StatusPill status={b.status} source="espn" title={injuryBadgeTitle(b)} returnDate={b.return_date} player={b.player} />
                   </li>
                 ))}
               </ul>

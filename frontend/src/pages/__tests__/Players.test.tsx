@@ -142,6 +142,14 @@ describe('Players page', () => {
     expect(screen.getByRole('columnheader', { name: /^PTS/i })).toBeInTheDocument();
   });
 
+  it('a link to picked dates without the dates opens the season', async () => {
+    renderWithProviders(<Players />, { route: '/players?period=custom' });
+    expect((await screen.findAllByText('Alpha Star')).length).toBeGreaterThan(0);
+    const asked = vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input)).filter(url => url.includes('/players/?'));
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.every(url => url.includes('time_period=season'))).toBe(true);
+  });
+
   it('applies filters from the URL query string', async () => {
     renderWithProviders(<Players />, { route: '/players?pos=C&period=last_7' });
     await waitFor(() => expect(screen.getByText('Bench Guy')).toBeInTheDocument());
