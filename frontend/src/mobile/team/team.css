@@ -272,6 +272,7 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
 .mr-tm-desk-table.mr-two-weeks .mr-tm-rank-cell { font-size: 13px; }
 .mr-tm-desk-table.mr-two-weeks .mr-tm-tonight-cell .mr-tm-ahead { flex-direction: column; align-items: flex-start; gap: 0; }
 .mr-tm-desk-table.mr-two-weeks .mr-tm-tonight-cell .mr-tm-game-sub { display: none; }
+.mr-tm-desk .mr-two-weeks .mr-tm-who .mr-tm-pname.mr-long-word { font-size: 12px; letter-spacing: -0.04em; }
 @media (max-width: 1439px) {
   .mr-tm-desk-table.mr-two-weeks .mr-tm-day-on > span { display: none; }
   .mr-tm-desk-table.mr-two-weeks .mr-tm-games .mr-tm-th-k { font-size: 9.5px; letter-spacing: -0.03em; }
@@ -329,6 +330,9 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
 @media (max-width: 1129px), (min-width: 1280px) and (max-width: 1559px) { .mr-tm-wide { display: none; } }
 @media (max-width: 967px) {
   .mr-tm-roomy { display: none; }
+  .mr-tm-desk .mr-tm-who .mr-tm-pname.mr-long-word { font-size: 12px; letter-spacing: -0.04em; }
+  .mr-tm-desk-table .mr-tm-rank-cell { font-size: 12px; letter-spacing: -0.03em; }
+  .mr-tm-desk-table.mr-view-ahead:not(.mr-two-weeks) thead .mr-tm-th-k { font-size: 10px; letter-spacing: -0.03em; }
   .mr-view-ahead .mr-tm-tonight-cell .mr-tm-ahead { flex-direction: column; align-items: flex-start; gap: 0; }
   .mr-view-ahead .mr-tm-tonight-cell .mr-tm-game-sub { display: none; }
   /* Two weeks leave no room for a photo beside the name. */
