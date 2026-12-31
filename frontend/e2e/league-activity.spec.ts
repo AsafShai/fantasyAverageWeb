@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, isMobile, expectNoHorizontalScroll } from './support/test'
 import { fixture } from './support/mockApi'
@@ -98,6 +99,30 @@ test('Trades: GP per side, leaving a player out, per-game and the open spot', as
   await page.getByRole('button', { name: 'Reset' }).click()
   await expect(gp.nth(1)).toHaveText('18')
   await expectNoHorizontalScroll(page)
+})
+
+test('Trades: Share makes the trade report poster, with the viewer\'s Count choices', async ({ page }) => {
+  await page.goto(`/activity?tab=trades&trade=${MAR17}`)
+  await expect(page.getByRole('heading', { name: 'ASAF ⇄ DOR' })).toBeVisible()
+  // Left out before sharing: the poster is the trade as this viewer counts it.
+  await page.locator(`#count-${MAR17}-${COLLINS}`).click()
+
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Share as image' })
+  // Also when a player photo cannot be loaded: he gets his initials and the image is made again.
+  await expect(dialog.getByRole('button', { name: 'Download PNG' })).toBeEnabled({ timeout: 20_000 })
+  await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeVisible()
+  await expectNoHorizontalScroll(page)
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', { name: 'Download PNG' }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/^trade-report-asaf-dor-.*\.png$/)
+  const bytes = readFileSync((await download.path())!)
+  expect(bytes.subarray(1, 4).toString()).toBe('PNG')
+  // A poster like the Daily Recap: 1400px with a 12px margin each side, at 2x.
+  expect(bytes.readUInt32BE(16)).toBe((1400 + 24) * 2)
 })
 
 test('Trades: picking a trade brings its detail into view', async ({ page }) => {

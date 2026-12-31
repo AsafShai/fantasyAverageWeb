@@ -25,6 +25,7 @@ import InfoTip from '../InfoTip'
 import ActivityPlayerLink from './ActivityPlayerLink'
 import TransactionBadge from './TransactionBadge'
 import TransactionPackage from './TransactionPackage'
+import { TradeReportShareButton } from './TradeReportShareButton'
 import { Pill, SideDot, StatModeToggle, ValueChips } from './shared'
 import { SIDE_BAR, SIDE_PANEL } from './side.tones'
 import { VALUE_EXPLAINER, VALUE_LEGEND, rankTone, signedZ, valueTitle } from './stintValue'
@@ -150,6 +151,15 @@ const TradeDetail = ({
                 Tree for {teamAbbrev(teams, teamId)}
               </Button>
             ))}
+            <TradeReportShareButton
+              key={trade.id}
+              trade={trade}
+              trades={trades}
+              teams={teams}
+              categories={categories}
+              seasonOver={seasonOver}
+              overrides={overrides}
+            />
           </div>
         </div>
 

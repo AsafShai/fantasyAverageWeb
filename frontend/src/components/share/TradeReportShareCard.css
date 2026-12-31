@@ -1,0 +1,86 @@
+/* Trade report poster: the Daily Recap's look on one trade. Tokens, type, the
+   duel band, the move cards, the panels and their rows all come from
+   DailyRecapShareCard.css (share-card--recap); these rules only fit them to
+   two sides of a trade, neither of which is the night's worst. */
+
+/* The right side is the other team, not a bad night: no red on its figure or title. */
+.share-card--trade .drc-half--worst .drc-total { color: var(--drc-paper); }
+.share-card--trade .drc-half--worst > .drc-kicker { color: var(--drc-brand-hi); }
+
+/* No ESPN photo: his initials hold the place, on the same footprint. */
+.trp-mark {
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(11, 17, 32, 0.4); color: var(--drc-paper);
+  font-family: var(--drc-display); font-size: 26px; line-height: 1; letter-spacing: 0.04em;
+}
+.drc-panel .trp-mark { background: var(--drc-strip); color: var(--drc-mute); }
+
+/* A player the viewer left out of the totals stays on the poster, dimmed. */
+.trp-out { opacity: 0.6; }
+
+/* No number to show: a short quiet dash in place of the figure. */
+.drc-total .trp-none { display: inline-block; font-size: 56px; line-height: 96px; opacity: 0.55; }
+.trp-panel .drc-score span.trp-none, .trp-panel .drc-score span .trp-none { font-size: 28px; line-height: 60px; color: var(--drc-mute); }
+
+/* Six or more a side: smaller tiles, six to a row on the narrower side (580px). */
+.drc-starters.trp-many { gap: 10px 8px; }
+.drc-starters.trp-many li { width: 88px; }
+.drc-starters.trp-many .drc-avatar { width: 72px; height: 54px; }
+.drc-starters.trp-many .drc-starter-name { font-size: 16px; }
+.drc-starters.trp-many .drc-z { font-size: 19px; }
+.drc-starters.trp-many .trp-mark { font-size: 22px; }
+
+/* What each side got: one panel across the poster. The first side's part of
+   each bar is the brand's blue, the second's its purple, as the masthead runs. */
+.trp-block { padding: 24px 44px 0; }
+.trp-versus { padding-bottom: 14px; }
+.trp-versus-note { font-size: 17px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--drc-mute); white-space: nowrap; }
+.trp-vs-row { display: grid; grid-template-columns: 84px 300px minmax(0, 1fr) 300px; column-gap: 20px; align-items: center; height: 46px; border-top: 1px solid var(--drc-line); white-space: nowrap; }
+.trp-vs-row > b { font-size: 19px; font-weight: 700; letter-spacing: 0.1em; color: var(--drc-mute); }
+.trp-vs-row strong { font-family: var(--drc-display); font-weight: 400; font-size: 30px; line-height: 1; }
+.trp-vs-row small { font-size: 19px; font-weight: 600; color: var(--drc-mute); }
+/* Total, z and value each keep a column of their own, mirrored either side
+   of the bar, so all three line up down the panel. */
+.trp-vs-a, .trp-vs-b { display: grid; align-items: center; column-gap: 14px; }
+.trp-vs-a { grid-template-columns: minmax(0, 1fr) 68px 92px; text-align: right; }
+.trp-vs-b { grid-template-columns: 92px 68px minmax(0, 1fr); text-align: left; }
+.trp-vs-bar { display: flex; gap: 4px; height: 16px; }
+.trp-vs-bar i { display: block; height: 100%; background: var(--drc-brand-hi); }
+.trp-vs-bar i + i { background: #a78bfa; }
+/* A category's z for the side, beside its number. */
+.trp-vs-z { width: 68px; padding: 4px 6px 3px; box-sizing: border-box; text-align: center; font-style: normal; font-family: var(--drc-display); font-size: 19px; line-height: 1; letter-spacing: 0.02em; }
+/* The side ahead in a category stays lit; the other's number and bar step back. */
+.trp-vs-row--lead0 .trp-vs-b strong, .trp-vs-row--lead1 .trp-vs-a strong { color: var(--drc-mute); }
+.trp-vs-row--lead0 .trp-vs-bar i + i, .trp-vs-row--lead1 .trp-vs-bar i:first-child { opacity: 0.32; }
+.trp-vs-head { height: 40px; border-top: 0; background: var(--drc-strip); margin: 0 -20px; padding: 0 20px; }
+.trp-vs-head b { font-family: var(--drc-display); font-weight: 400; font-size: 24px; letter-spacing: 0.02em; }
+.trp-vs-head b.trp-vs-a, .trp-vs-head b.trp-vs-b { display: block; }
+.trp-vs-head b.trp-vs-a { color: var(--drc-brand-hi); }
+.trp-vs-head b.trp-vs-b { color: #a78bfa; }
+.trp-vs-head + .trp-vs-row { border-top: 0; }
+
+/* Player rows: no place number, and the first sits right under the title. */
+.trp-row-top { grid-template-columns: 84px minmax(0, 1fr) auto; }
+.trp-panel .drc-panel-head + .drc-row { border-top: 0; padding-top: 0; }
+/* Rows keep their own height, so a lone player sits under the title and the
+   room left over is the pinstripes'. */
+.trp-panel .drc-row { flex: 0 0 auto; }
+/* A sliver of stripes would read as a glitch: they start a little way down, so
+   room shorter than that stays plain. */
+.trp-fill { flex: 1; min-height: 0; margin: 0 -20px -8px; overflow: hidden; display: flex; flex-direction: column; }
+.trp-fill i { flex: 1; margin-top: 32px; background: repeating-linear-gradient(115deg, var(--drc-panel) 0, var(--drc-panel) 18px, var(--drc-strip) 18px, var(--drc-strip) 21px); }
+/* His rank over those dates is the headline of the row; the z beside it, a size down. */
+.trp-scores { display: flex; align-items: flex-end; gap: 18px; flex-shrink: 0; }
+/* Fixed widths, so the ranks and the z's line up down the panel. */
+.trp-scores .drc-score { width: 132px; }
+.trp-scores .trp-score-z { width: 104px; box-sizing: border-box; }
+.trp-panel .drc-score b { letter-spacing: 0.1em; }
+.trp-panel .drc-score span { font-size: 60px; color: var(--drc-paper); }
+.trp-panel .drc-score span.drc-up { color: var(--drc-up); }
+.trp-panel .drc-score span.drc-down { color: var(--drc-down-fill); }
+.trp-panel .trp-score-z { padding-left: 18px; border-left: 2px solid var(--drc-line); }
+.trp-panel .trp-score-z span { font-size: 36px; line-height: 60px; }
+
+.trp-pills { display: flex; flex-wrap: wrap; gap: 6px 8px; padding-left: 96px; }
+.trp-pill--traded { color: #93c5fd; border-color: #2563eb; }
+.trp-pill--traded i { border: 0; background: var(--drc-brand-hi); }

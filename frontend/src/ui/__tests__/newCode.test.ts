@@ -29,6 +29,7 @@ const OWN_STYLES: Record<string, string> = {
   'components/share/ShareCard.css': 'a share card, drawn as a picture at a fixed size',
   'components/share/ShootingShareCard.css': 'a share card, drawn as a picture at a fixed size',
   'components/share/TeamDossierShareCard.css': 'a share card, drawn as a picture at a fixed size',
+  'components/share/TradeReportShareCard.css': 'a share card, drawn as a picture at a fixed size',
   'components/share/WithWithoutShareCard.css': 'a share card, drawn as a picture at a fixed size',
   'components/shootingMap/shootingMap.css': 'colours and cursor the chart engine reads',
   'components/teamB2bRest.css': 'back-to-back squares, tips and lines drawn by hand',
