@@ -421,6 +421,13 @@ describe('TeamDetail: before and outside the data', () => {
     expect(screen.queryByRole('radio', { name: 'Next 14' })).toBeNull();
   });
 
+  it('a link to picked dates without the dates opens the season', async () => {
+    openNight(NIGHT, '/team/1?mode=stats&period=custom');
+    await findPlayer('Alpha One');
+    expect(screen.getByRole('radio', { name: 'Season' })).toHaveAttribute('aria-checked', 'true');
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input)).filter(url => url.includes('period=custom'))).toEqual([]);
+  });
+
   it('an old link to the schedule opens the night', async () => {
     openNight(PLAN, '/team/1?mode=schedule');
     await findPlayer('Jarace Walker');

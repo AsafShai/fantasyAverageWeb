@@ -58,10 +58,11 @@ export function useTeamDetailPage(phone: boolean) {
   const { teamId } = useParams<{ teamId: string }>()
   const teamIdNumber = teamId ? parseInt(teamId, 10) : 0
   const [urlState, setUrlState] = useUrlState(TEAM_DETAIL_URL_SCHEMA)
-  const [timePeriod, setTimePeriod] = useState<TimePeriod>(urlState.period)
   const [customRange, setCustomRange] = useState<CustomDateRange | null>(() =>
     urlState.from && urlState.to ? { start: urlState.from, end: urlState.to } : null
   )
+  // A link to picked dates that names none opens the season: the server refuses a custom period without dates.
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>(urlState.period === 'custom' && !customRange ? 'season' : urlState.period)
   const [sortKey, setSortKey] = useState<string>(urlState.sort)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>(urlState.order)
   const [mode, setMode] = useState(urlState.mode)

@@ -39,7 +39,7 @@ const STAT_WIDTH: Record<'night' | 'period', number[]> = {
 function widths(view: TeamDetailPage['view'], days: number): number[] {
   if (view === 'night') return [4.4, 19, 12.4, ...STAT_WIDTH.night, 14]
   if (view === 'period') return [4.4, 18.2, 4.9, 3.9, ...STAT_WIDTH.period, 14]
-  if (days > 7) return [4, 15.3, 4, 4, 13.3, ...Array<number>(days).fill(53.6 / days), 5.8]
+  if (days > 7) return [4, 15, 4.6, 4.6, 12.4, ...Array<number>(days).fill(53.6 / days), 5.8]
   return [4.4, 19, 5.2, 5.2, 19.5, ...Array<number>(days).fill(41 / days), 5.7]
 }
 

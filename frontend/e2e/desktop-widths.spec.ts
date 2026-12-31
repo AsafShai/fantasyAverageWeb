@@ -21,9 +21,16 @@ test('the narrowest desktop window: menu and players fit in every view', async (
 })
 
 test('two weeks after a night to come fit in every width', async ({ page }) => {
+  const team = fixture<{ players: { stats: Record<string, number> }[] } & Record<string, unknown>>('team-detail')
+  // Ranks of three digits, side by side.
+  const player = { ...team.players[0], player_id: 150, player_name: "De'Anthony Alexander-Walker" }
+  const league = Array.from({ length: 150 }, (_, i) => ({ ...player, player_id: i + 1, player_name: `Player ${i}`, stats: { ...player.stats, pts: 1000 - i } }))
+  await page.route(url => url.pathname.endsWith('/teams/1'), route => route.fulfill({ json: { ...team, players: [player] } }))
+  await page.route(url => /\/players\/?$/.test(url.pathname), route => route.fulfill({ json: { players: league, total_count: 150, page: 1, limit: 1200, has_more: false } }))
   await page.goto('/team/1?day=2026-10-21')
   await page.getByRole('radio', { name: 'Next 14' }).click()
   await expect(page.locator('.mr-tm-desk-table thead th')).toHaveCount(6 + 14)
+  await expect(page.locator('.mr-tm-rank-cell').first()).toHaveText('#150')
   for (const width of [768, 967, 968, 1130, 1279, 1280, 1366, 1440]) {
     await page.setViewportSize({ width, height: 800 })
     await expect.poll(() => crowded(page), { message: `${width}px` }).toEqual([])
@@ -34,6 +41,14 @@ test('two weeks after a night to come fit in every width', async ({ page }) => {
       return range.getBoundingClientRect().right > cell.getBoundingClientRect().right + 0.5
     }).map(cell => cell.textContent))
     expect(cut, `${width}px`).toEqual([])
+    // The two ranks stand apart, and his positions are written out.
+    const [last15, season] = await page.locator('.mr-tm-desk-table tbody .mr-tm-rank-cell').evaluateAll(all => all.slice(0, 2).map((cell) => {
+      const range = document.createRange()
+      range.selectNodeContents(cell)
+      return range.getBoundingClientRect()
+    }))
+    expect(season.left - last15.right, `${width}px`).toBeGreaterThanOrEqual(5)
+    expect(await page.locator('.mr-tm-who-sub').first().evaluate(el => getComputedStyle(el).textOverflow !== 'ellipsis' && el.scrollWidth <= el.clientWidth + 1), `${width}px`).toBe(true)
   }
 })
 
