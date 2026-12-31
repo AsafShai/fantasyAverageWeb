@@ -159,7 +159,7 @@ export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatc
                 <PlayerNameLink name={player.name} playerId={player.id} className={cx('mr-tm-pname', last.length > 16 ? 'mr-xs' : last.length > 12 && 'mr-s')}>
                   <span className="sr-only">{first} </span>{last}
                 </PlayerNameLink>
-                {player.injury && <InjuryMark status={player.injury.status} source={player.injury.source} title={injuryBadgeTitle(player.injury)} />}
+                {player.injury && <InjuryMark status={player.injury.status} source={player.injury.source} title={injuryBadgeTitle(player.injury)} returnDate={player.injury.return_date} player={player.name} />}
               </span>
               <PlayerLine row={row} view={view} days={days.length} />
               <MoveTag move={player.move} />

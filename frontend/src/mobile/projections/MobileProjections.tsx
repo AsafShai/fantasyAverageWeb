@@ -304,10 +304,10 @@ function LineupList({ lineup, player, playerIds, scope, onScope, sort, onSort, o
       <ul key={sort} aria-label="Teammates" className="flex max-h-[12.5rem] shrink-0 flex-col overflow-y-auto overscroll-contain">
         {lineup.players.length === 0 && <li className="mr-meta py-2">No other {lineup.team} player gets significant minutes.</li>}
         {lineup.players.map((pl) => (
-          <li key={pl.name} className="flex min-h-11 shrink-0 items-center gap-2 border-t border-mr-divider py-1 [&>.mr-pill]:shrink-0">
+          <li key={pl.name} className="flex min-h-11 shrink-0 items-center gap-2 border-t border-mr-divider py-1 [&>.mr-pill]:shrink-0 [&>[data-tip]]:shrink-0">
             <PlayerHeadshot playerId={playerIds.get(pl.name)} size={28} loading="eager" className={pl.plays ? '' : 'opacity-50 grayscale'} />
             <span className="min-w-0 flex-1 truncate text-sm/normal font-semibold text-mr-text">{pl.name}</span>
-            {pl.status && <StatusPill status={pl.status} source={pl.source ?? undefined}>{pl.status}</StatusPill>}
+            {pl.status && <StatusPill status={pl.status} source={pl.source ?? undefined} player={pl.name}>{pl.status}</StatusPill>}
             {pl.plays !== pl.reportedPlays && <span className="shrink-0 text-2xs font-bold text-mr-primary">Edited</span>}
             <span className="mr-meta shrink-0 tabular-nums">{Math.round(pl.minutes)} min</span>
             <PhoneButton
@@ -361,9 +361,9 @@ function ProjectionCard({ matchup, integerMode, resetKey, playerId, lineup, edit
     <div className="flex min-w-0 items-center gap-2.5">
       <PlayerHeadshot playerId={playerId} size={44} fallback={initials} />
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-1.5 [&>.mr-pill]:shrink-0 [&>.mr-pill]:text-3xs/[1.4]!">
+        <div className="flex min-w-0 items-center gap-1.5 [&>.mr-pill]:shrink-0 [&>[data-tip]]:shrink-0 [&_.mr-pill]:text-3xs/[1.4]!">
           <PlayerNameLink name={matchup.player_name} playerId={playerId} className="min-w-0 truncate font-mr-num text-base/normal font-bold text-mr-primary no-underline" />
-          {injury && <StatusPill status={injury} source={matchup.injury_source ?? undefined} title={injuryBadgeTitle(badgeFromStatus(matchup.player_name, injury, matchup.injury_source, matchup)!)}>{injury}</StatusPill>}
+          {injury && <StatusPill status={injury} source={matchup.injury_source ?? undefined} title={injuryBadgeTitle(badgeFromStatus(matchup.player_name, injury, matchup.injury_source, matchup)!)} returnDate={matchup.injury_return} player={matchup.player_name}>{injury}</StatusPill>}
         </div>
         <p className="mt-1 flex items-center gap-1 text-xs text-mr-muted">
           <NbaTeamLogo abbr={matchup.pro_team} size={14} />

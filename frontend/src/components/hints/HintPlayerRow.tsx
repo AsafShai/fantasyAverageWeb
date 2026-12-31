@@ -102,7 +102,7 @@ export function HintPlayerRow({ player, layout }: { player: HintPlayerLine; layo
               />
               {hasInjury ? (
                 mobile ? (
-                  <InjuryMark status={player.injuryStatus} source={player.injurySource ?? undefined} />
+                  <InjuryMark status={player.injuryStatus} source={player.injurySource ?? undefined} player={player.name} />
                 ) : (
                   <InjuryBadge info={badgeFromStatus(player.name, player.injuryStatus, player.injurySource)} />
                 )

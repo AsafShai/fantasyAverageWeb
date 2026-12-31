@@ -14,6 +14,8 @@ export interface LineupPlayer {
   status: string | null
   /** Where the status comes from: the NBA report, or ESPN when his team has none today. */
   source: 'report' | 'espn' | null
+  /** ESPN's expected return day, when the slate has one. */
+  returnDate?: string | null
   /** His plain default minutes when he plays. */
   minutes: number
 }
@@ -159,6 +161,7 @@ export function useLineups(matchups: PlayerMatchup[], enabled: boolean, onStale?
         reportedPlays: !p.counted_out,
         status: slateStatus(m),
         source: m.injury_source ?? null,
+        returnDate: m.injury_return ?? null,
         minutes: p.base_minutes ?? p.default_minutes,
       })
     }

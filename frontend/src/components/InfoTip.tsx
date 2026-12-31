@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { announce, useClickAway } from '../ui'
 
@@ -10,6 +10,10 @@ interface InfoTipProps {
   /** What the button shows in place of the ⓘ, and says in place of "Explain: title". */
   children?: ReactNode
   label?: string
+  /** Keep the small bubble next to the trigger on a phone, instead of the bottom sheet. */
+  anchor?: boolean
+  /** Size the bubble to its text so the body stays on one line. */
+  fit?: boolean
 }
 
 const POPOVER_WIDTH = 200
@@ -20,43 +24,56 @@ function isNarrow() {
   return window.innerWidth < NARROW_BREAKPOINT
 }
 
-export default function InfoTip({ title, body, formula, className = '', children, label = `Explain: ${title}` }: InfoTipProps) {
+export default function InfoTip({ title, body, formula, className = '', children, label = `Explain: ${title}`, anchor = false, fit = false }: InfoTipProps) {
   const [open, setOpen] = useState(false)
   const [pinned, setPinned] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0 })
   const [narrow, setNarrow] = useState(false)
   const tipId = useId()
   const triggerRef = useRef<HTMLSpanElement>(null)
+  const tipRef = useRef<HTMLDivElement>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const place = () => {
-    setNarrow(isNarrow())
+  const place = useCallback(() => {
+    const sheet = isNarrow() && !anchor
+    setNarrow(sheet)
     const rect = triggerRef.current?.getBoundingClientRect()
-    if (!rect) return
+    if (!rect || sheet) return
+    const maxWidth = window.innerWidth - MARGIN * 2
+    const width = fit
+      ? Math.min(tipRef.current?.offsetWidth ?? POPOVER_WIDTH, maxWidth)
+      : Math.min(POPOVER_WIDTH, maxWidth)
     const left = Math.min(
-      Math.max(MARGIN, rect.right - POPOVER_WIDTH),
-      window.innerWidth - POPOVER_WIDTH - MARGIN
+      Math.max(MARGIN, rect.right - width),
+      window.innerWidth - width - MARGIN
     )
-    setPos({ top: rect.bottom + 6, left })
-  }
+    const height = tipRef.current?.offsetHeight ?? 72
+    const below = rect.bottom + 6
+    const top = below + height > window.innerHeight - MARGIN
+      ? Math.max(MARGIN, rect.top - height - 6)
+      : below
+    setPos({ top, left })
+  }, [anchor, fit])
 
   const close = () => {
     setOpen(false)
     setPinned(false)
   }
-  useClickAway(triggerRef, close, { open })
+  useClickAway([triggerRef, tipRef], close, { open })
   useEffect(() => {
     if (!open) return
     // Positions the popover from the trigger's measured DOM rect.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     place()
+    const frame = requestAnimationFrame(place)
     window.addEventListener('scroll', place, true)
     window.addEventListener('resize', place)
     return () => {
+      cancelAnimationFrame(frame)
       window.removeEventListener('scroll', place, true)
       window.removeEventListener('resize', place)
     }
-  }, [open])
+  }, [open, place])
 
   useEffect(() => () => {
     if (closeTimer.current) clearTimeout(closeTimer.current)
@@ -122,9 +139,16 @@ export default function InfoTip({ title, body, formula, className = '', children
             />
           )}
           <div
+            ref={tipRef}
             id={tipId}
             role="tooltip"
-            style={narrow ? undefined : { top: pos.top, left: pos.left, width: POPOVER_WIDTH }}
+            style={narrow ? undefined : {
+              top: pos.top,
+              left: pos.left,
+              ...(fit
+                ? { width: 'max-content', maxWidth: typeof window === 'undefined' ? undefined : window.innerWidth - MARGIN * 2 }
+                : { width: Math.min(POPOVER_WIDTH, typeof window === 'undefined' ? POPOVER_WIDTH : window.innerWidth - MARGIN * 2) }),
+            }}
             onMouseEnter={() => { if (closeTimer.current) clearTimeout(closeTimer.current) }}
             onMouseLeave={handleMouseLeave}
             className={`normal-case font-normal z-[101] rounded-lg border border-line
@@ -144,7 +168,7 @@ export default function InfoTip({ title, body, formula, className = '', children
               </button>
             )}
             <div className="text-xs font-semibold text-ink mb-0.5">{title}</div>
-            <div className="text-2xs leading-snug text-ink-4">{body}</div>
+            <div className={`text-2xs leading-snug text-ink-4${fit ? ' whitespace-nowrap' : ''}`}>{body}</div>
             {formula && (
               <div className="text-3xs font-mono text-faint mt-1">{formula}</div>
             )}

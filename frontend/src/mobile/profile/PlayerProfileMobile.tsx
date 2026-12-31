@@ -111,7 +111,7 @@ export default function PlayerProfileMobile() {
             {' · '}
             {fantasyEntry?.positions?.length ? fantasyEntry.positions.join('/') : bio.position}
           </span>
-          {injury && <StatusPill status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />}
+          {injury && <StatusPill status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} returnDate={injury.return_date} player={bio.display_name} />}
           {fantasyEntry &&
             (fantasyEntry.status === 'ONTEAM' && fantasyEntry.fantasy_team_name ? (
               <Link to={`/team/${fantasyEntry.team_id}`} className="mr-pp-badge mr-pp-owner">

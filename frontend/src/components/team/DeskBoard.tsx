@@ -181,7 +181,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
                       <PlayerNameLink name={player.name} playerId={player.id} className={cx('mr-tm-pname', last.length > 14 && 'mr-s')}>
                         <span className="sr-only">{first} </span>{last}
                       </PlayerNameLink>
-                      {player.injury && <InjuryMark status={player.injury.status} source={player.injury.source} title={injuryBadgeTitle(player.injury)} />}
+                      {player.injury && <InjuryMark status={player.injury.status} source={player.injury.source} title={injuryBadgeTitle(player.injury)} returnDate={player.injury.return_date} player={player.name} />}
                       <MoveTag move={player.move} />
                       {row.onCourt && <OnCourt />}
                     </span>
