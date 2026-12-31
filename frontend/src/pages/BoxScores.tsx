@@ -260,6 +260,7 @@ export default function BoxScores() {
         <BoxScorePanel
           key={boxReady.game_id}
           game={boxReady}
+          boardGame={selected}
           hideScores={noSpoilers}
           revealed={revealed.includes(boxReady.game_id)}
           onToggleReveal={() => toggleReveal(boxReady.game_id)}

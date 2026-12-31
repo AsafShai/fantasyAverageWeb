@@ -6,6 +6,13 @@ export type GameStatus = Schemas['GameBoxScore']['status']
 export type BoxTeamSide = Schemas['BoxTeamSide']
 
 /**
+ * The betting lines before tip-off. Either is null when the sportsbook has none.
+ * - `home_spread`: -7.5 when the home team is favored by 7.5.
+ */
+export type GameOdds = Schemas['GameOdds']
+
+/**
+ * - `odds`: Only before tip-off.
  * - `counts`: False for the NBA Cup final (and All-Star games): not in fantasy scoring.
  */
 export type BoxScoreGame = Schemas['BoxScoreGame']

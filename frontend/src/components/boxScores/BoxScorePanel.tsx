@@ -1,11 +1,12 @@
 import { useId, useState } from 'react'
-import type { GameBoxScore, FantasyNightContext, BoxTeamBox } from '../../types/boxScore'
+import type { BoxScoreGame, GameBoxScore, FantasyNightContext, BoxTeamBox } from '../../types/boxScore'
 import { TeamMark, ScoreFigure } from './panel/playerMarks'
 import { type PlayerValues } from './panel/boxLine'
 import type { PregamePlayer } from './pregameRoster'
 import type { ZScoreSource } from './ZScoreBreakdown'
 import { gameClockLabel, localClock } from './tipTime'
 import { Card, Button, Tray, Toggle, tabKeys, tabProps, tabPanelProps } from '../../ui'
+import { GameLines } from './panel/GameLines'
 import { Linescore } from './panel/Linescore'
 import { PregameRosters } from './panel/PregameRosters'
 import { PlayerTable } from './panel/PlayerTable'
@@ -15,6 +16,7 @@ import './boxScoreSections.css'
 
 export default function BoxScorePanel({
   game,
+  boardGame,
   hideScores,
   revealed = false,
   onToggleReveal,
@@ -27,6 +29,8 @@ export default function BoxScorePanel({
   zSource,
 }: {
   game: GameBoxScore
+  /** This game on the scoreboard, which has the betting lines. */
+  boardGame?: BoxScoreGame
   hideScores: boolean
   revealed?: boolean
   onToggleReveal?: () => void
@@ -67,6 +71,7 @@ export default function BoxScorePanel({
         <TeamHeader team={game.home} hide={hide} align="right" />
       </div>
       {meta && <p className="mt-3 text-center text-2xs text-faint">{meta}</p>}
+      {boardGame && game.status === 'scheduled' && <GameLines game={boardGame} />}
       {spoilable && onToggleReveal && (
         <div className="mt-3 flex justify-center">
           <Button variant="plain" size="bare"
