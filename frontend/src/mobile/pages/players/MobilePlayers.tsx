@@ -16,6 +16,7 @@ import PlayerNameLink from '../../../components/PlayerNameLink'
 import { useMyTeam } from '../../../context/MyTeamContext'
 import { fantasyTeamOptionLabel, leadWithMyTeam } from '../../../myTeam/display'
 import { weekGameCount, weekOpponent } from '../../../utils/slateWindow'
+import { versus } from '../../../utils/teamNights'
 import { FF_PAST_SLATES } from '../../../config/featureFlags'
 import {
   ActiveFilterChips,
@@ -82,7 +83,7 @@ export default function MobilePlayers(p: PlayersPage) {
       (pl) => playerTeamLabel(pl, teamMap),
     ]
     if (showSchedule) {
-      list.push(...weekDays.map((day) => (pl: Player) => `vs ${weekOpponent(opponents, pl.pro_team, day.date) ?? ''}`))
+      list.push(...weekDays.map((day) => (pl: Player) => weekOpponent(opponents, pl.pro_team, day.date) ?? ''))
     } else {
       const keys = ['minutes', 'fg_percentage', 'ft_percentage', 'three_pm', 'reb', 'ast', 'stl', 'blk', 'pts', 'gp'] as const
       list.push(...keys.map((key) => (pl: Player) => {
@@ -93,7 +94,7 @@ export default function MobilePlayers(p: PlayersPage) {
         const matchup = matchupMap.get(pl.player_name)
         if (!matchup) return ''
         const [cat, rank] = bestCat(matchup.def_ranks, pl.stats)
-        return `vs ${matchup.opponent} ${RANK_LABELS[cat]} #${rank}`
+        return `${versus({ opponent: matchup.opponent, home: matchup.is_home })} ${RANK_LABELS[cat]} #${rank}`
       })
     }
     return list

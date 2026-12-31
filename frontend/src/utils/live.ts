@@ -88,12 +88,28 @@ export function liveShare(live?: LiveBlock | null): LiveShare | null {
   }
 }
 
-/** Short live status for a team-page section subtitle; null when the data is official. */
-export function liveSectionNote(live: LiveBlock | undefined | null, section: 'stats' | 'slots'): string | null {
+const TONIGHT_COUNTED = 'includes tonight, ESPN official pending'
+
+/** Under a team's averages: which games they count. Only its own starters' games, not the whole league's; null when the data is official. */
+export function teamAveragesNote(live: LiveBlock | undefined | null, tonight: TeamTonight | undefined | null): string | null {
   const moment = liveMoment(live)
-  if (!live || !moment) return null
-  if (moment === 'final') return 'includes tonight, ESPN official pending'
-  return section === 'stats' ? 'live, finished games counted' : `includes ${games(live.games_live)} in progress`
+  if (!moment) return null
+  if (moment === 'final') return TONIGHT_COUNTED
+  const n = tonight?.starters_live ?? 0
+  if (n <= 0) return 'live, finished games counted'
+  return n === 1
+    ? 'Averages count finished games only. 1 starter is playing now; that game is added when it goes final.'
+    : `Averages count finished games only. ${n} starters are playing now; their games are added when they go final.`
+}
+
+/** Under a team's slot usage: what it already counts tonight; null when that is nothing, or official. */
+export function slotUsageNote(live: LiveBlock | undefined | null, tonight: TeamTonight | undefined | null): string | null {
+  const moment = liveMoment(live)
+  if (!moment) return null
+  if (moment === 'final') return TONIGHT_COUNTED
+  const n = tonight?.starters_live ?? 0
+  if (n > 0) return `includes ${n} ${n === 1 ? 'starter' : 'starters'} playing now`
+  return Object.values(tonight?.slots ?? {}).some(added => added > 0) ? 'includes tonight’s finished games' : null
 }
 
 // --- Team page: what tonight changed (TeamDetail.tonight) -------------------

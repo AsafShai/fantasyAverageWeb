@@ -3,7 +3,7 @@ import type { TeamDetailPage } from '../../hooks/useTeamDetailPage'
 import { CATEGORY_DISPLAY_NAMES } from '../../hooks/useTeamDetailPage'
 import { useGetRankChangesQuery } from '../../store/api/fantasyApi'
 import type { TeamDetail } from '../../types/api'
-import { averagesNote, liveSectionNote, startersNote, tonightGp, tonightPoints } from '../../utils/live'
+import { slotUsageNote, startersNote, teamAveragesNote, tonightGp, tonightPoints } from '../../utils/live'
 import { orderCategories } from '../../utils/statOrder'
 import SlotUsageTable from '../SlotUsageTable'
 import TeamTrades from './TeamTrades'
@@ -92,7 +92,7 @@ export function TeamSummary({ t, team }: TeamPart) {
 }
 
 export function SlotUsagePart({ t, team }: TeamPart) {
-  const note = liveSectionNote(team.live, 'slots')
+  const note = slotUsageNote(team.live, team.tonight)
   return (
     <>
       <SlotUsageTable slotUsage={team.slot_usage} pace={t.slotPace} tonightNote={t.slotTonight} />
@@ -105,7 +105,7 @@ const percent = (value: number) => `${(value * 100).toFixed(2)}%`
 
 export function ShootingPart({ t, team }: TeamPart) {
   const { shot_chart: shots } = team
-  const note = averagesNote(team.live, 'averages', t.phone) ?? liveSectionNote(team.live, 'stats')
+  const note = teamAveragesNote(team.live, team.tonight)
   return (
     <>
       <dl className="mr-tm-shooting">

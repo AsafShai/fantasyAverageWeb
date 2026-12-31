@@ -641,6 +641,16 @@ def today_et() -> date:
     return datetime.now(NY_TZ).date()
 
 
+# The last games of a night end after midnight ET. The pages keep showing that
+# night until 09:00 ET, and until then its report still answers for it.
+_NIGHT_ENDS = timedelta(hours=9)
+
+
+def night_et() -> date:
+    """The NBA night that is on or just over: yesterday until 09:00 ET."""
+    return (datetime.now(NY_TZ) - _NIGHT_ENDS).date()
+
+
 def _store_report_dates(report: InjuryReport, report_time: str | None) -> None:
     from app.utils.name_matching import normalize_player_name
 
@@ -657,7 +667,7 @@ def _store_report_dates(report: InjuryReport, report_time: str | None) -> None:
             submitted=set(report.submitted_by_date.get(game_date, ())),
             records=records,
         )
-    cutoff = today_et().isoformat()
+    cutoff = (today_et() - timedelta(days=1)).isoformat()  # last night's late games may still be on
     for key in [k for k in _reports_by_date if k < cutoff]:
         del _reports_by_date[key]
 
@@ -721,6 +731,8 @@ def build_injury_badges(
     3. Otherwise (report not submitted yet, or no report for that day or the
        next game): ESPN's injuryStatus, marked source="espn".
     4. A day before today: no badges; neither source says what his status was.
+       (Last night, while its late games are on, still has its report: see
+       injury_badges_from_frame.)
 
     players: (name, ESPN pro-team abbreviation, ESPN injuryStatus) for every
     player ESPN knows.
@@ -805,9 +817,10 @@ async def injury_badges(
     ESPN players frame; otherwise it is read here (cached by DataProvider). If
     ESPN is unavailable the report's statuses still apply."""
     day = day or today_et()
-    if day < today_et():
+    over = day < today_et()
+    if over and day < night_et():
         return []
-    if players_df is None:
+    if players_df is None and not over:
         try:
             from app.services.data_provider import DataProvider
 
@@ -835,10 +848,17 @@ def injury_badges_from_frame(
     """injury_badges for a caller that already holds the ESPN players frame and
     cannot await (it reads only memory). espn_fallback=False keeps the NBA
     report's statuses only: a team without a report for the day has none."""
+    today = today_et()
+    if day < today:
+        if day < night_et():
+            return []
+        # Past midnight, and the late games are on: the night's own report, and
+        # nothing else. ESPN's statuses are already about the next day.
+        return build_injury_badges(day, day, date_report(day), [], include_available=include_available)
     players = espn_players(players_df) if espn_fallback else []
     upcoming = [_reports_by_date[k] for k in sorted(_reports_by_date) if k > day.isoformat()]
     return build_injury_badges(
-        day, today_et(), date_report(day), players, upcoming, include_available=include_available,
+        day, today, date_report(day), players, upcoming, include_available=include_available,
     )
 
 

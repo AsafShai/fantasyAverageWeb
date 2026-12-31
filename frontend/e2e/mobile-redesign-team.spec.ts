@@ -72,10 +72,30 @@ test('a link to a night months ahead opens with that night in view', async ({ pa
     await new Promise(done => setTimeout(done, 800))
     await route.fulfill({ json: { ...schedule, calendar_days: [...schedule.calendar_days, { date: '2027-04-11', slate_size: 15 }] } })
   })
-  await page.goto('/team/1?day=2027-04-09')
+  // The season's last night is the last one in the strip, where the Today button lies over the dates.
+  await page.goto('/team/1?day=2027-04-11')
   const picked = page.getByTestId('night-strip').getByRole('button', { pressed: true })
-  await expect(picked).toHaveAccessibleName(/April 9/)
+  await expect(picked).toHaveAccessibleName(/April 11/)
   await expect(picked).toBeInViewport({ ratio: 1 })
+  const today = page.locator('.mr-tm-strip-box').getByRole('button', { name: 'Today', exact: true })
+  const [day, over] = [(await picked.boundingBox())!, (await today.boundingBox())!]
+  expect(day.x + day.width).toBeLessThanOrEqual(over.x + 6)
+})
+
+test('desktop: no option button is left alone on a second line', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop only')
+  for (const width of [768, 1130, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const query of ['', '?mode=stats&period=season', '?mode=stats&period=season&sort=pts&order=desc']) {
+      await page.goto(`/team/1${query}`)
+      await expect(page.getByTestId('team-row').first()).toBeVisible()
+      const views = (await page.getByRole('radiogroup', { name: 'What the table shows' }).boundingBox())!
+      const middles = await page.locator('.mr-tm-tools-end > *').evaluateAll(all => all.map(el => { const box = el.getBoundingClientRect(); return Math.round((box.top + box.bottom) / 2) }))
+      expect(Math.max(...middles) - Math.min(...middles), `${width}px ${query}`).toBeLessThanOrEqual(2)
+      // With room to spare they share the line with the views, sorted or not.
+      if (width >= 1440) expect(Math.abs(middles[0] - (views.y + views.height / 2)), `${width}px ${query}`).toBeLessThanOrEqual(2)
+    }
+  }
 })
 
 test('desktop: the menu fits at every width once a team is chosen', async ({ page }) => {

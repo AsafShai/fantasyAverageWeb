@@ -424,7 +424,8 @@ export interface paths {
          * Get Injury Badges
          * @description Every player's injury badge for one day: the NBA report's status when his
          *     team has submitted it for that day's game, otherwise ESPN's status (marked
-         *     source="espn"). Days before today have no badges.
+         *     source="espn"). Days before today have no badges, except last night's report
+         *     until 09:00 ET: its late games are still on after midnight.
          */
         get: operations["get_injury_badges_api_injuries_badges_get"];
         put?: never;

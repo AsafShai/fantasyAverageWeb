@@ -26,7 +26,7 @@ import { buildTeamRosterStatMeta, playerUsgPct, rosterStatHeatEligible, rosterSt
 import { gameOn, gamesBetween, nextGameAfter, rosterNightCount, versus, type NbaGames } from '../utils/teamNights'
 import { liveMoment } from '../utils/live'
 import { useFollowedWeights } from './useCategoryWeights'
-import { useInjuryBadges } from './useInjuryBadges'
+import { useInjuries } from './useInjuryBadges'
 import { useIsDarkTheme } from './useIsDarkTheme'
 import type { TeamDetailPage } from './useTeamDetailPage'
 
@@ -183,7 +183,7 @@ export function useTeamBoard(t: TeamDetailPage) {
   // The stored box lines carry usage; tonight's come from the box scores until they are stored.
   const noUsage = nightLines && !rosterDay?.players.some(p => p.usg != null)
   const slate = useGetBoxSlateValuesQuery(night, { skip: !noUsage }).currentData
-  const injuries = useInjuryBadges(view === 'night' || ahead ? night : null)
+  const { badges: injuries, loading: injuriesLoading } = useInjuries(view === 'night' || ahead ? night : null)
 
   const source = useMemo(() => zSource(seasonList, weights), [seasonList, weights])
   const last15Ranks = useMemo(() => valueRanks(last15List, weights), [last15List, weights])
@@ -246,8 +246,10 @@ export function useTeamBoard(t: TeamDetailPage) {
     const player = who(p)
     const z = line ? rosterDayPlayerZ(p, seasonList?.players, source) : null
     const used = p.usg ?? usage.get(p.player_id) ?? null
-    // His team plays and he will not: no clock running beside him.
-    const sitsOut = live && !line && !p.on_court && !noSpoilers && ruledOut(player.injury, night)
+    // His team plays and he has not: no clock running beside him if he is out, or until it is known that he is not.
+    const waits = live && !line && !p.on_court && !noSpoilers
+    const sitsOut = waits && ruledOut(player.injury, night)
+    const unsure = waits && injuriesLoading
     const game = nightGame(p, night, games, noSpoilers)
     return {
       ...base,
@@ -262,8 +264,8 @@ export function useTeamBoard(t: TeamDetailPage) {
         ? () => explainGameLine(rosterDayLineStats(line), source.pool, source.categories, source.reverseCategories) : null,
       live: live && !noSpoilers,
       onCourt: !!p.on_court && !noSpoilers,
-      game: game && sitsOut ? { ...game, clock: null } : game,
-      note: line || soon ? null : sitsOut ? 'Out' : nightNote(p, noSpoilers),
+      game: game && (sitsOut || unsure) ? { ...game, clock: null } : game,
+      note: line || soon || unsure ? null : sitsOut ? 'Out' : nightNote(p, noSpoilers),
       soon,
       out: soon && ruledOut(player.injury, night),
       next: p.opponent ? null : nextAfter(p.pro_team, night),

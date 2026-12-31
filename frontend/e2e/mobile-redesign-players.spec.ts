@@ -95,4 +95,14 @@ test.describe('phone Players page', () => {
     await expect(table.getByRole('columnheader', { name: 'Games' })).toBeVisible()
     await expect(table.getByRole('columnheader', { name: 'Fantasy team' })).toBeVisible()
   })
+
+  test('Schedule mode writes @ for a game on the road', async ({ page }) => {
+    // Alpha Star's Lakers: BOS at home on Oct 21, at BOS on Oct 23.
+    await page.clock.setFixedTime(new Date('2026-10-21T18:00:00Z'))
+    await page.reload()
+    await page.getByRole('radio', { name: 'Schedule' }).click()
+    const row = page.getByRole('table', { name: 'Players' }).getByRole('row').filter({ hasText: 'Alpha Star' })
+    await expect(row).toContainText('vs BOS')
+    await expect(row).toContainText('@ BOS')
+  })
 })

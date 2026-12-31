@@ -8,6 +8,7 @@ import { injuryBadgeFor } from '../../utils/injuryBadges'
 import { playerTeamLabel, shownStat } from '../../utils/playerList'
 import { waiverClear } from '../../utils/waiverClear'
 import { weekGameCount, weekOpponent } from '../../utils/slateWindow'
+import { versus } from '../../utils/teamNights'
 import InjuryBadge from '../InjuryBadge'
 import { MatchupCell, MatchupExpandRow } from '../MatchupDisplay'
 import PlayerNameLink from '../PlayerNameLink'
@@ -60,14 +61,14 @@ export function PlayersTable({
       },
     ]
     if (showSchedule) {
-      list.push(...weekDays.map(day => (p: Player) => `vs ${weekOpponent(opponents, p.pro_team, day.date) ?? ''}`))
+      list.push(...weekDays.map(day => (p: Player) => weekOpponent(opponents, p.pro_team, day.date) ?? ''))
     } else {
       list.push(...STATS.map(([key]) => (p: Player) => (p.has_data === false ? '' : String(formatStat(p, key, showAverages)))))
       list.push(p => {
         const matchup = matchupMap.get(p.player_name)
         if (!matchup) return ''
         const [cat, rank] = bestCat(matchup.def_ranks, p.stats)
-        return `vs ${matchup.opponent} ${RANK_LABELS[cat]} #${rank}`
+        return `${versus({ opponent: matchup.opponent, home: matchup.is_home })} ${RANK_LABELS[cat]} #${rank}`
       })
     }
     return list

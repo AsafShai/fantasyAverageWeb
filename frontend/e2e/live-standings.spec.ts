@@ -131,9 +131,15 @@ test('Rankings explains what averages and totals count while live (desktop heade
 test('team page cards say what a live night adds', async ({ page }) => {
   test.skip(isMobile(page), 'desktop cards; the phone has them in tabs')
   await withLive(page, MOMENTS['games live'])
+  // Two NBA games are on, and one of this team's starters is playing: the cards count him, not the league.
+  await page.route('**/api/teams/1*', route => route.fulfill({ json: {
+    ...fixture<object>('team-detail'), data_date: undefined, live: MOMENTS['games live'],
+    slot_usage: { PG: { games_used: 12, cap: 82, remaining: 70 } },
+    tonight: { gp: 0, points: 0, slots: { PG: 1 }, starters_live: 1 },
+  } }))
   await page.goto('/team/1')
-  await expect(page.getByText(/^Averages count finished games only/)).toBeVisible()
-  await expect(page.getByText(/includes 2 games in progress/)).toBeVisible()
+  await expect(page.getByText('Averages count finished games only. 1 starter is playing now; that game is added when it goes final.')).toBeVisible()
+  await expect(page.getByText('includes 1 starter playing now')).toBeVisible()
 })
 
 test('polls every 60 s only while games are live, not when all are final', async ({ page }) => {

@@ -72,7 +72,7 @@ export function MatchupCell({
 
   return (
     <button className="mq-cell" onClick={onToggle}>
-      <span className="mq-opp">vs {matchup.opponent}</span>
+      <span className="mq-opp">{versus({ opponent: matchup.opponent, home: matchup.is_home })}</span>
       <BestCatBadge ranks={matchup.def_ranks} playerStats={playerStats} />
       <span className="mq-chevron">{isExpanded ? '▲' : '▼'}</span>
     </button>

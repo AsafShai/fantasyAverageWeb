@@ -68,7 +68,7 @@ export function NightStrip({ months, night, tonight, first, last, live, onPick, 
     <div className="mr-tm-nights">
       {arrows && <Arrow way="before" disabled={night <= first} onClick={() => onPick(addDays(night, -1))} />}
       <div className="mr-tm-strip-box">
-        <div ref={strip} className="mr-tm-strip mr-noscroll" role="group" aria-label="Pick a night" onKeyDown={onKeyDown} data-testid="night-strip">
+        <div ref={strip} className={cx('mr-tm-strip mr-noscroll', night !== tonight && 'mr-has-today')} role="group" aria-label="Pick a night" onKeyDown={onKeyDown} data-testid="night-strip">
           {months.map(month => (
             <div key={month.key} className="mr-tm-month" role="group" aria-label={month.name}>
               <label className="mr-tm-month-label" title={`${month.name}: jump to a date`}>

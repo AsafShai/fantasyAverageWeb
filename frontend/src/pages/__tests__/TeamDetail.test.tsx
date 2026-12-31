@@ -144,7 +144,7 @@ const SCHEDULE = {
   calendar_days: [{ date: '2026-11-05', slate_size: 2 }, { date: '2027-04-11', slate_size: 15 }],
 };
 
-function openNight(night: RosterDay, route: string, nights: () => unknown = COUNTS, matchups: unknown[] = [], schedule: () => unknown = () => SCHEDULE, badges: unknown[] = []) {
+function openNight(night: RosterDay, route: string, nights: () => unknown = COUNTS, matchups: unknown[] = [], schedule: () => unknown = () => SCHEDULE, badges: unknown[] | Promise<unknown[]> = []) {
   const pool = [player('Pool One', 901, 9), { ...player('Pool Two', 902, 9), stats: { ...player('Pool Two', 902, 9).stats, pts: 100 } }];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = requestUrl(input);
@@ -155,7 +155,7 @@ function openNight(night: RosterDay, route: string, nights: () => unknown = COUN
     if (url.includes('/matchups/')) return jsonResponse(matchups);
     if (url.includes('/nba/schedule')) return jsonResponse(await schedule());
     if (url.includes('/league/summary')) return jsonResponse({ season_start: '2026-10-20' });
-    if (url.includes('/injuries/badges')) return jsonResponse({ badges });
+    if (url.includes('/injuries/badges')) return jsonResponse({ badges: await badges });
     return jsonResponse({});
   }));
   return renderWithProviders(<Routes><Route path="/team/:teamId" element={<TeamDetail />} /></Routes>, { route });
@@ -282,15 +282,17 @@ describe('TeamDetail: tonight, live', () => {
     expect(screen.queryByTitle('On the court now')).toBeNull();
   });
 
-  it('says Out, with no clock running, for a player who is out of a game that is on', async () => {
-    // Injury reports are for today and later, so the test is on that night.
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${LIVE_NIGHT.date}T22:00:00-05:00`) });
+  // Injury reports are for today and later, so the test is on that night. Its late games end after midnight.
+  it.each([['before', '2026-11-05T22:00:00-05:00'], ['after', '2026-11-06T00:40:00-05:00']])('says Out, with no clock running, for a player who is out of a game that is on (%s midnight)', async (when, now) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
     const [jarace] = LIVE_NIGHT.players;
     const sub = { ...jarace, lineup_slot: 'BE', stats: null };
     openNight({ ...LIVE_NIGHT, players: [jarace, { ...sub, player_name: 'Zach Edey', player_id: 5 }, { ...sub, player_name: 'Paul Reed', player_id: 6 }, { ...jarace, player_name: 'Ryan Rollins', player_id: 7 }] } as unknown as RosterDay,
       '/team/1', COUNTS, [], () => SCHEDULE, ['Zach Edey', 'Ryan Rollins'].map(name => ({ player: name, status: 'Out', source: 'nba' })));
     await findPlayer('Zach Edey');
     await waitFor(() => expect(within(rowOf('Zach Edey')).getByText(/ · Out$/)).toBeInTheDocument());
+    const asked = vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input as RequestInfo)).filter(url => url.includes('/injuries/badges'));
+    expect(asked.some(url => url.includes(`date=${LIVE_NIGHT.date}`))).toBe(when === 'after');
     const clock = jarace.game!.detail!;
     expect(rowOf('Zach Edey')).not.toHaveTextContent(clock);
     expect(rowOf('Paul Reed')).toHaveTextContent('Not in yet');
@@ -299,6 +301,26 @@ describe('TeamDetail: tonight, live', () => {
     expect(rowOf('Ryan Rollins')).toHaveTextContent(clock);
     await userEvent.click(screen.getByRole('button', { name: 'No spoilers' }));
     expect(rowOf('Zach Edey')).toHaveTextContent('Hidden');
+  });
+
+  it('does not say Not in yet before it knows who is out', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T22:00:00-05:00') });
+    const [jarace] = LIVE_NIGHT.players;
+    let answer!: (badges: unknown[]) => void;
+    openNight({ ...LIVE_NIGHT, players: [jarace, { ...jarace, stats: null, player_name: 'Zach Edey', player_id: 5 }, { ...jarace, stats: null, player_name: 'Paul Reed', player_id: 6 }] } as unknown as RosterDay,
+      '/team/1', COUNTS, [], () => SCHEDULE, new Promise(done => { answer = done }));
+    await findPlayer('Zach Edey');
+    const clock = jarace.game!.detail!;
+    for (const name of ['Zach Edey', 'Paul Reed']) {
+      expect(rowOf(name)).toHaveTextContent('78');
+      expect(rowOf(name)).not.toHaveTextContent('Not in yet');
+      expect(rowOf(name)).not.toHaveTextContent(clock);
+    }
+    answer([{ player: 'Zach Edey', status: 'Out', source: 'nba' }]);
+    await waitFor(() => expect(rowOf('Paul Reed')).toHaveTextContent('Not in yet'));
+    expect(rowOf('Paul Reed')).toHaveTextContent(clock);
+    expect(rowOf('Zach Edey')).toHaveTextContent('Out');
+    expect(rowOf('Zach Edey')).not.toHaveTextContent(clock);
   });
 
   it('colours Z by the rule of the whole site while games are on, with the heatmap off too', async () => {

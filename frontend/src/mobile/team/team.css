@@ -67,6 +67,8 @@
 .mr-tm-arrow:disabled { opacity: 0.3; cursor: default; }
 .mr-tm-strip-box { position: relative; flex: 1; min-width: 0; }
 .mr-tm-strip { position: relative; display: flex; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; }
+/* The Today button lies over the right end: room to scroll the season's last dates out from under it. */
+.mr-tm-strip.mr-has-today::after { content: ""; flex: 0 0 62px; }
 .mr-tm-month { display: flex; flex: 0 0 auto; gap: 2px; }
 .mr-tm-month-label {
   position: sticky; left: 0; z-index: 2; flex: 0 0 auto; width: 44px;
@@ -195,6 +197,7 @@ button.mr-tm-z { cursor: pointer; text-decoration: underline dotted 1px; text-un
 .mr-tm-roster-top { position: relative; z-index: 6; background: var(--mr-card); border-radius: 14px 14px 0 0; }
 .mr-tm-roster-top .mr-tm-nights { padding: 7px 8px 4px; }
 .mr-tm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 10px 8px; }
+.mr-tm-tools-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: inherit; margin-left: auto; }
 .mr-tm-tools .mr-seg-btn { min-height: 32px; padding: 0 12px; }
 
 .mr-tm-desk-table { width: 100%; min-width: 900px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 15.5px; }
@@ -315,9 +318,14 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
   .mr-tm-desk-table:not(.mr-weeks) { min-width: 700px; }
 }
 @media (min-width: 1400px) { .mr-tm-cols { grid-template-columns: minmax(0, 1fr) 324px; gap: 16px; } }
-@media (max-width: 1400px) {
-  .mr-tm-tools .mr-seg-btn { padding: 0 9px; }
-  .mr-tm-chip { padding: 0 9px; }
+/* The views and the options share one line, "Lineup order" included. */
+@media (min-width: 1130px) and (max-width: 1500px) {
+  .mr-tm-desk .mr-tm-tools .mr-seg-btn { padding: 0 9px; }
+  .mr-tm-desk .mr-tm-chip { padding: 0 9px; }
+}
+@media (min-width: 1130px) and (max-width: 1400px) {
+  .mr-tm-desk .mr-tm-tools { gap: 6px; }
+  .mr-tm-desk .mr-tm-tools .mr-seg-btn { padding: 0 7px; }
 }
 
 /* ── phone: every width in the table counts in 412ths of the screen ── */
