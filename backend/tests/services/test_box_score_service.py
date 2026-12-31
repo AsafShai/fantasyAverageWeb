@@ -153,6 +153,44 @@ def test_scoreboard_orders_away_first_and_hides_scheduled_scores():
     assert live["counts"] is True and scheduled["counts"] is True
 
 
+def _odds_board(odds, state="pre"):
+    payload = {"events": [{
+        "id": "401910232",
+        "date": "2027-01-01T01:00Z",
+        "status": {"type": {"state": state, "shortDetail": "8:00 PM EST"}},
+        "competitions": [{
+            "odds": odds,
+            "competitors": [
+                _team("13", "LAL", "Los Angeles Lakers", "Lakers", "away"),
+                _team("3", "NO", "New Orleans Pelicans", "Pelicans", "home"),
+            ],
+        }],
+    }]}
+    return parse_scoreboard(payload, date(2026, 12, 31))["games"][0]["odds"]
+
+
+def _book(**lines):
+    return {"details": "LAL -12.5", "spread": 12.5, "overUnder": 226.5, **lines}
+
+
+def test_scoreboard_has_the_lines_before_tip():
+    assert _odds_board([_book()]) == {"home_spread": 12.5, "total": 226.5}
+
+
+@pytest.mark.parametrize("state", ["in", "post"])
+def test_scoreboard_drops_the_lines_once_a_game_starts(state):
+    assert _odds_board([_book()], state) is None
+
+
+def test_scoreboard_keeps_one_line_when_the_other_is_not_up():
+    assert _odds_board([None, _book(overUnder=None)]) == {"home_spread": 12.5, "total": None}
+
+
+@pytest.mark.parametrize("odds", [None, [], [None], [{"provider": {"id": "100"}}]])
+def test_scoreboard_without_lines_has_no_odds(odds):
+    assert _odds_board(odds) is None
+
+
 def test_scoreboard_flags_the_nba_cup_final_as_not_counting():
     payload = {"events": [{
         "id": "401909456",

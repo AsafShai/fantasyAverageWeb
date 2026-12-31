@@ -1657,6 +1657,7 @@ export interface components {
             venue: string;
             away: components["schemas"]["BoxTeamSide"];
             home: components["schemas"]["BoxTeamSide"];
+            odds: components["schemas"]["GameOdds"] | null;
             counts: boolean;
         };
         BoxScoreboard: {
@@ -1886,6 +1887,11 @@ export interface components {
             league_usg: number | null;
             baseline_seasons: number;
             games: components["schemas"]["GameLogEntry"][];
+        };
+        /** @description The betting lines before tip-off. Either is None when the sportsbook has none. */
+        GameOdds: {
+            home_spread: number | null;
+            total: number | null;
         };
         HTTPValidationError: {
             detail?: components["schemas"]["ValidationError"][];

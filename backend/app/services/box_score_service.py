@@ -62,7 +62,7 @@ _MAX_FAILURES = 64
 # So a live payload is refreshed behind the visitor after 30 s, and never
 # served once it is a minute old. A finished night's board hardly changes, but
 # ESPN corrects the stats in a finished box, at times long after the game.
-# Before the first tip nothing on a board or box moves.
+# Before the first tip only the betting lines on a board move, and slowly.
 _LIVE = (30.0, 60.0)          # (fresh, maximum age) in seconds
 _FINAL = (6 * 60 * 60.0, 24 * 60 * 60.0)
 _FINAL_BOX = (5 * 60.0, 30 * 60.0)
@@ -422,11 +422,28 @@ def _game_card(event: dict) -> dict | None:
         "venue": str((competition.get("venue") or {}).get("fullName") or ""),
         "away": away,
         "home": home,
+        "odds": _odds(competition) if status == "scheduled" else None,
         # False for the NBA Cup final (and All-Star games): shown like any
         # game, but outside regular-season stats and ESPN fantasy scoring.
         # False for a postponed game too: its makeup is its own game.
         "counts": not called_off and not is_excluded_by_notes(competition),
     }
+
+
+def _odds(competition: dict) -> dict | None:
+    """The first sportsbook's current lines, or None when there are none yet."""
+    book = next((book for book in competition.get("odds") or [] if book), {})
+    spread, total = _line(book.get("spread")), _line(book.get("overUnder"))
+    if spread is None and total is None:
+        return None
+    return {"home_spread": spread, "total": total}
+
+
+def _line(raw) -> float | None:
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
 
 
 def _away_home(competitors: list) -> tuple[dict | None, dict | None]:

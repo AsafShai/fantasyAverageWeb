@@ -4780,6 +4780,16 @@
           "home": {
             "$ref": "#/components/schemas/BoxTeamSide"
           },
+          "odds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameOdds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "counts": {
             "type": "boolean"
           }
@@ -4794,6 +4804,7 @@
           "venue",
           "away",
           "home",
+          "odds",
           "counts"
         ]
       },
@@ -5771,6 +5782,36 @@
           "baseline_seasons",
           "games"
         ]
+      },
+      "GameOdds": {
+        "properties": {
+          "home_spread": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "home_spread",
+          "total"
+        ],
+        "description": "The betting lines before tip-off. Either is None when the sportsbook has none."
       },
       "HTTPValidationError": {
         "properties": {

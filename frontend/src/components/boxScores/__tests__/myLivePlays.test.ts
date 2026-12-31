@@ -56,6 +56,7 @@ function appearance(playerId: string, name: string, game: GameBoxScore): MyAppea
     isHome: false,
     game: {
       counts: true,
+      odds: null,
       game_id: game.game_id,
       status: game.status,
       status_detail: game.status_detail,

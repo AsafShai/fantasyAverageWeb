@@ -638,6 +638,36 @@ describe('BoxScores', () => {
     expect(screen.queryByRole('tablist', { name: 'Team' })).not.toBeInTheDocument()
   })
 
+  it('shows the spread and total in the open game, only before tip', async () => {
+    const user = userEvent.setup()
+    const upcoming = {
+      ...board.games[0], game_id: '200', status: 'scheduled', status_detail: '7:00 PM EDT', start_time: '2099-01-01T00:00:00Z',
+      away: { ...board.games[0].away, score: null, winner: false },
+      home: { ...board.games[0].home, score: null, winner: false },
+      odds: { home_spread: 7.5, total: 226.5 },
+    }
+    const blank = { linescores: [], starters: [], bench: [], did_not_play: [], totals: box.home.totals, shooting: box.home.shooting }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = requestUrl(input)
+      const date = new URL(url, 'http://localhost').searchParams.get('date')
+      if (url.includes('/nba/scoreboard/values')) return json({ ...emptySlateValues, date })
+      if (url.includes('/nba/scoreboard')) return json({ date, games: [{ ...board.games[0], odds: null }, upcoming] })
+      if (url.includes('/games/200/boxscore')) {
+        return json({ ...upcoming, odds: undefined, periods: [], away: { ...upcoming.away, ...blank }, home: { ...upcoming.home, ...blank } })
+      }
+      if (url.includes('/boxscore')) return json(box)
+      if (url.includes('/players')) return json(seasonList)
+      return json({}, 404)
+    }))
+    renderWithProviders(<BoxScores />, { route: '/box-scores?date=2026-10-25' })
+    await user.click(await screen.findByRole('button', { name: /^(?!Final).*LAL at UTAH/ }))
+    expect(await screen.findByRole('group', { name: 'Betting lines' })).toHaveTextContent('Spread LAL -7.5Total 226.5')
+
+    await user.click(screen.getByRole('button', { name: /LAL 129/ }))
+    await screen.findByRole('tablist', { name: 'Team' })
+    expect(screen.queryByRole('group', { name: 'Betting lines' })).not.toBeInTheDocument()
+  })
+
   it('counts my players on each card and highlights them before tip and in the box', async () => {
     localStorage.setItem('fw:myTeam.id', '8')
     const user = userEvent.setup()

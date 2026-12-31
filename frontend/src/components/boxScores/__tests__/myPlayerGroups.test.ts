@@ -8,6 +8,7 @@ function slateValue(stats: Record<string, number>): SlatePlayerValue {
 
 const lakers: BoxScoreGame = {
   counts: true,
+  odds: null,
   game_id: '1',
   status: 'scheduled',
   status_detail: '7:00 PM EDT',
