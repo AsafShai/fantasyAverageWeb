@@ -7,6 +7,7 @@ import { PlayerGameLog } from './WithWithoutGames'
 import { zText } from './format'
 import { Delta, Icon, Kind, Portrait, Segmented, ZChange } from './primitives'
 import { Z_SORTS, type WithWithoutState } from './useWithWithout'
+import { POSITIONS } from '../../utils/playerList'
 import { Table } from '../../ui'
 
 function Toolbar({ s, title }: { s: WithWithoutState; title: string }) {
@@ -48,6 +49,14 @@ function Toolbar({ s, title }: { s: WithWithoutState; title: string }) {
         <button type="button" className="ww-action" aria-pressed={s.faOnly} onClick={() => s.setFaOnly(!s.faOnly)}>Free agents</button>
         {s.myTeamId != null && <button type="button" className="ww-action" aria-pressed={s.mineOnly} onClick={() => s.setMineOnly(!s.mineOnly)}>My team</button>}
         <button type="button" className="ww-action" aria-pressed={s.minGames} onClick={() => s.setMinGames(!s.minGames)}>{s.smallSample}+ games without</button>
+        <div className="ww-filter-row" role="group" aria-label="Position">
+          {POSITIONS.map(pos => (
+            <button key={pos} type="button" className="ww-action" aria-pressed={s.positions.includes(pos)}
+              onClick={() => s.setPositions(s.positions.includes(pos) ? s.positions.filter(p => p !== pos) : [...s.positions, pos])}>
+              {pos}
+            </button>
+          ))}
+        </div>
         {!s.zReady && <span className="ww-muted ww-z-status">Loading Player Rankings for Z…</span>}
       </div>
     </div>

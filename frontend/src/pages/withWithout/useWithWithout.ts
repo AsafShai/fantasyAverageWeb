@@ -12,7 +12,8 @@ import { getErrorMessage } from '../../utils/errorMessage'
 import { buildInjuryBadgeMap, injuryBadgeFor } from '../../utils/injuryBadges'
 import { normalizePlayerName } from '../../utils/playerName'
 import { formatShort } from '../../utils/dateRange'
-import { seasonReferencePool } from '../../utils/playerRankings'
+import { matchesPositionFilter, seasonReferencePool } from '../../utils/playerRankings'
+import { POSITIONS } from '../../utils/playerList'
 import { gameZ } from '../../components/boxScores/slateValues'
 import type { ZScoreSource } from '../../components/boxScores/ZScoreBreakdown'
 import type { CustomDateRange, Player, TimePeriod } from '../../types/api'
@@ -20,7 +21,7 @@ import type { InjuryBadgeInfo } from '../../types/injury'
 import type { WithWithoutGame, WithWithoutPlayer, WithWithoutTeam } from '../../types/withWithout'
 import {
   MAX_PICKS, SMALL_SAMPLE, buildZContext, entryStats, gameLogCell, joinNames, missedGames, nbaAbbr, periodDates, seasonWithin,
-  splitGames, teammateRows,
+  splitGames, teammatePositions, teammateRows,
   type GameKind, type MatchMode, type TeammateRow,
 } from '../../utils/withWithout'
 
@@ -76,7 +77,7 @@ export interface GameLog {
 const PERIOD_LABELS: Partial<Record<TimePeriod, string>> = { last_7: 'Last 7 days', last_15: 'Last 15 days', last_30: 'Last 30 days' }
 const ZERO_STATS = { pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, fg_percentage: 0, ft_percentage: 0, three_pm: 0, minutes: 0, gp: 0 }
 const PICK_STATUS_ORDER = ['Out', 'Doubtful', 'Questionable', 'Probable']
-const ESPN_POSITIONS = new Set(['PG', 'SG', 'SF', 'PF', 'C'])
+const ESPN_POSITIONS = new Set<string>(POSITIONS)
 
 function pickStatusPriority(status?: string) {
   const index = PICK_STATUS_ORDER.indexOf(status ?? '')
@@ -99,6 +100,8 @@ export function useWithWithout() {
   const [customRange, setCustomRange] = useState<CustomDateRange | null>(null)
   const [faOnly, setFaOnlyState] = useState(false)
   const [mineOnly, setMineOnlyState] = useState(false)
+  /** Empty = every position. Only the Teammate impact rows use this. */
+  const [positions, setPositions] = useState<string[]>([])
   /** Hide small samples: as you set it; null = not touched yet. */
   const [userMinGames, setMinGames] = useState<boolean | null>(null)
   const [cellMode, setCellMode] = useState<CellMode>('delta')
@@ -253,8 +256,21 @@ export function useWithWithout() {
   // On from the start, but in a period too short for anyone to reach it, it would hide every row.
   const minGames = userMinGames ?? !(dates && split && split.counts.without < SMALL_SAMPLE)
 
+  const playersById = useMemo(() => {
+    const map = new Map<number, Player>()
+    for (const p of leaguePlayers ?? []) if (p.player_id != null) map.set(p.player_id, p)
+    return map
+  }, [leaguePlayers])
+
   const { rows, hiddenSmall } = useMemo(() => {
     let out = allRows
+    if (positions.length) {
+      out = out.filter(r => matchesPositionFilter(
+        teammatePositions(r.player, playersById.get(r.player.player_id)?.positions),
+        null,
+        positions,
+      ))
+    }
     if (faOnly) out = out.filter(r => r.player.owner === null)
     if (mineOnly) out = out.filter(r => myTeamId != null && r.player.owner?.team_id === myTeamId)
     const small = out.filter(r => r.small).length
@@ -275,7 +291,7 @@ export function useWithWithout() {
       sorted.sort((a, b) => key(b) - key(a))
     }
     return { rows: sorted, hiddenSmall: minGames ? small : 0 }
-  }, [allRows, faOnly, mineOnly, minGames, sort, cellMode, reverse, myTeamId])
+  }, [allRows, positions, playersById, faOnly, mineOnly, minGames, sort, cellMode, reverse, myTeamId])
 
   const toggleIn = (list: number[], id: number) => (list.includes(id) ? list.filter(x => x !== id) : [...list, id])
 
@@ -326,12 +342,6 @@ export function useWithWithout() {
       games: games.filter(g => filter === 'all' || (!g.dnp && g.kind === filter)),
     }
   }
-
-  const playersById = useMemo(() => {
-    const map = new Map<number, Player>()
-    for (const p of leaguePlayers ?? []) if (p.player_id != null) map.set(p.player_id, p)
-    return map
-  }, [leaguePlayers])
 
   /** Trade Analyzer with him filled in, opened the way the player page does. */
   const openTrade = (player: WithWithoutPlayer) => {
@@ -404,6 +414,8 @@ export function useWithWithout() {
     setFaOnly: (on: boolean) => { setFaOnlyState(on); if (on) setMineOnlyState(false) },
     mineOnly,
     setMineOnly: (on: boolean) => { setMineOnlyState(on); if (on) setFaOnlyState(false) },
+    positions,
+    setPositions,
     minGames,
     setMinGames,
     cellMode,
