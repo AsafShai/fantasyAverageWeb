@@ -101,7 +101,7 @@ export function LineupDialog({ lineup, player, playerIds, scope, onScope, sort, 
             <PlayerHeadshot playerId={playerIds?.get(p.name)} size={32} loading="eager" className={p.plays ? '' : 'opacity-50 grayscale'} />
             <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-ink">
               <span className="truncate">{p.name}</span>
-              <span className="shrink-0"><InjuryBadge info={badgeFromStatus(p.name, p.status, p.source)} /></span>
+              <span className="shrink-0"><InjuryBadge info={badgeFromStatus(p.name, p.status, p.source, { injury_return: p.returnDate })} /></span>
             </span>
             {p.plays !== p.reportedPlays && <span className="rounded-full bg-chip-blue px-1.5 py-0.5 text-2xs font-semibold text-on-chip-blue">Edited</span>}
             <span className="text-xs tabular-nums text-muted">{Math.round(p.minutes)} min</span>

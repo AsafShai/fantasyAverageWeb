@@ -125,7 +125,7 @@ function StarRow({ star, top, period, mobile }: { star: BenchedStar; top: number
         <div className="flex flex-wrap items-center gap-x-[.4375rem] gap-y-[.1875rem]">
           <PlayerNameLink name={player.player_name} playerId={player.player_id} className="text-sm/[1.3] font-[650] text-ink hover:text-link-strong hover:underline" />
           {injury && (mobile
-            ? <InjuryMark status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />
+            ? <InjuryMark status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} returnDate={injury.return_date} player={player.player_name} />
             : <InjuryBadge info={injury} />)}
         </div>
         <div className={NOTE}>{player.pro_team} · {player.positions.join('/')} · {opponentLabel(game)}{time && ` ${time}`}</div>

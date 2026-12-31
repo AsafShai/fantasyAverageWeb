@@ -112,7 +112,7 @@ export function ColorsKey({ open, onClose }: SheetProps) {
         <li><span className="mr-tm-key-new" aria-hidden="true">8</span> A number that lights up just changed. The page updates by itself every minute</li>
         <li><span className="mr-tm-key-pair"><SlotTag slot="PG" /><SlotTag slot="BE" /><SlotTag slot="IR" /></span> Starting slot, bench, injured reserve</li>
         <li><span className="mr-tm-key-pair"><InjuryMark status="Out" /><InjuryMark status="Doubtful" /><InjuryMark status="Questionable" /><InjuryMark status="Probable" /></span> Out, doubtful, questionable, probable: the NBA injury report</li>
-        <li><InjuryMark status="Day-To-Day" source="espn" /> Tagged ESPN: ESPN's status, when his team has no NBA report that day</li>
+        <li><InjuryMark status="Day-To-Day" source="espn" hint={false} /> Tagged ESPN: ESPN's status, when his team has no NBA report that day</li>
         <li><span className="mr-tm-key-pair"><NbaCount count={11} volume="high" /><NbaCount count={7} volume="normal" /><NbaCount count={3} volume="low" /></span> NBA games that day: 10 or more, 6 to 9, 5 or fewer</li>
       </ul>
     </BottomSheet>

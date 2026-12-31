@@ -159,8 +159,8 @@ export default function MobilePlayers(p: PlayersPage) {
         <>
           <PlayerNameLink name={pl.player_name} playerId={pl.player_id} className="block truncate text-mr-text no-underline" />
           {(status || clear) && (
-            <span className="mt-0.5 flex flex-wrap gap-1 leading-none [&>.mr-pill]:text-3xs/[1.4]!">
-              {injury && <StatusPill status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} />}
+            <span className="mt-0.5 flex flex-wrap gap-1 leading-none [&_.mr-pill]:text-3xs/[1.4]!">
+              {injury && <StatusPill status={injury.status} source={injury.source} title={injuryBadgeTitle(injury)} returnDate={injury.return_date} player={pl.player_name} />}
               {clear && (
                 <span className={`mr-pill ${clear.soon ? 'mr-pill-quest' : 'mr-pill-bench'}`} title={clear.full}>
                   Clears {clear.when}

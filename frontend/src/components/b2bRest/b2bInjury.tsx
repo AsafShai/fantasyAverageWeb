@@ -12,13 +12,13 @@ const DESKTOP_INJURY_STYLES: Record<string, string> = {
   Probable: 'bg-chip-blue text-on-chip-blue',
 }
 
-export function injuryBadge(status: string, mobile: boolean, source?: 'report' | 'espn' | null) {
+export function injuryBadge(status: string, mobile: boolean, source?: 'report' | 'espn' | null, player = '') {
   const key = statusKey(status)
   if (key === 'ACTIVE' || key === 'AVAILABLE') return null
   if (source === 'espn') {
     return (
       <span className={`inline-flex shrink-0${mobile ? ' b2b-rest-mobile-injury' : ''}`}>
-        <InjuryBadge info={badgeFromStatus('', status, 'espn')} />
+        <InjuryBadge info={badgeFromStatus(player, status, 'espn')} />
       </span>
     )
   }
