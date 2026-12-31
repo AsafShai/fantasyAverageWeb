@@ -177,7 +177,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
                 <span className="mr-tm-who">
                   <PlayerPhoto row={row} size={34} />
                   <span>
-                    <span className="mr-tm-who-sub">{[first, player.team, player.positions.join(', ')].filter(Boolean).join(' · ')}</span>
+                    <span className="mr-tm-who-sub">{[first, player.team, player.positions.join(',\u00a0')].filter(Boolean).join(' · ')}</span>
                     <span className="mr-tm-who-last">
                       <PlayerNameLink name={player.name} playerId={player.id} className={cx('mr-tm-pname', last.length > 14 && 'mr-s')}>
                         <span className="sr-only">{first} </span>{last}

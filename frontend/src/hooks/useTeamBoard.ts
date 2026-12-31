@@ -246,6 +246,9 @@ export function useTeamBoard(t: TeamDetailPage) {
     const player = who(p)
     const z = line ? rosterDayPlayerZ(p, seasonList?.players, source) : null
     const used = p.usg ?? usage.get(p.player_id) ?? null
+    // His team plays and he will not: no clock running beside him.
+    const sitsOut = live && !line && !p.on_court && !noSpoilers && ruledOut(player.injury, night)
+    const game = nightGame(p, night, games, noSpoilers)
     return {
       ...base,
       ...row,
@@ -259,8 +262,8 @@ export function useTeamBoard(t: TeamDetailPage) {
         ? () => explainGameLine(rosterDayLineStats(line), source.pool, source.categories, source.reverseCategories) : null,
       live: live && !noSpoilers,
       onCourt: !!p.on_court && !noSpoilers,
-      game: nightGame(p, night, games, noSpoilers),
-      note: line || soon ? null : nightNote(p, noSpoilers),
+      game: game && sitsOut ? { ...game, clock: null } : game,
+      note: line || soon ? null : sitsOut ? 'Out' : nightNote(p, noSpoilers),
       soon,
       out: soon && ruledOut(player.injury, night),
       next: p.opponent ? null : nextAfter(p.pro_team, night),

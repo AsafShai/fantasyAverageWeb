@@ -65,6 +65,45 @@ test('the narrowest desktop window: menu and players fit in every view', async (
   }
 })
 
+test('a link to a night months ahead opens with that night in view', async ({ page }) => {
+  // The end of the season is known only after the page is drawn.
+  const schedule = fixture<{ calendar_days: unknown[] } & Record<string, unknown>>('schedule')
+  await page.route(`${API_BASE_URL}/nba/schedule*`, async (route) => {
+    await new Promise(done => setTimeout(done, 800))
+    await route.fulfill({ json: { ...schedule, calendar_days: [...schedule.calendar_days, { date: '2027-04-11', slate_size: 15 }] } })
+  })
+  await page.goto('/team/1?day=2027-04-09')
+  const picked = page.getByTestId('night-strip').getByRole('button', { pressed: true })
+  await expect(picked).toHaveAccessibleName(/April 9/)
+  await expect(picked).toBeInViewport({ ratio: 1 })
+})
+
+test('desktop: the menu fits at every width once a team is chosen', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop only')
+  await page.addInitScript(() => localStorage.setItem('fw:myTeam.id', '1'))
+  await page.goto('/team/1')
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  await expect(menu.getByRole('link', { name: /my team/i })).toBeVisible()
+  for (const width of [768, 860, 939, 940, 1024, 1080, 1130, 1179, 1180, 1279, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await menu.evaluate(nav => [...nav.querySelectorAll('*')]
+      .filter(el => getComputedStyle(el).overflowX === 'auto' && el.scrollWidth > el.clientWidth).map(el => `${el.clientWidth} of ${el.scrollWidth}`)), `${width}px`).toEqual([])
+  }
+})
+
+test('desktop: the column on the right moves with the page to its end, and nothing in it is cut', async ({ page }) => {
+  test.skip(isMobile(page), 'desktop only')
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await page.goto('/team/1')
+  await expect(page.getByTestId('team-row').first()).toBeVisible()
+  const rail = page.getByRole('complementary', { name: 'Team numbers' })
+  const summary = rail.getByRole('region', { name: 'Team summary' })
+  await expect(summary).toBeInViewport()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(rail.getByRole('region', { name: 'Shooting and averages' })).toBeInViewport({ ratio: 1 })
+  expect(await rail.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+})
+
 test('desktop: the heading with the totals stays in view while the players scroll', async ({ page }) => {
   test.skip(isMobile(page), 'desktop only')
   await page.setViewportSize({ width: 1280, height: 500 })
@@ -275,12 +314,15 @@ test.describe('phone Teams + Team page', () => {
       players: day.players.map(p => (p.player_name === first.player_name ? { ...p, status: 'scheduled', stats: null } : p)),
     }
     await page.route(`${API_BASE_URL}/teams/1/roster-day*`, (route) => route.fulfill({ json: today }))
-    const matchups = fixture<Array<Record<string, unknown>>>('matchups').map((m, i) => (i === 0 ? { ...m, player_name: first.player_name, opponent: first.opponent, game_date: today.date } : m))
+    const matchups = fixture<Array<Record<string, unknown>>>('matchups').map((m, i) => (i === 0 ? { ...m, player_name: first.player_name, opponent: first.opponent, is_home: false, game_date: today.date } : m))
     await page.route(`${API_BASE_URL}/matchups/today*`, (route) => route.fulfill({ json: matchups }))
 
     await page.goto('/team/1?tab=roster')
     await page.getByTestId('team-row').filter({ has: page.getByRole('link', { name: first.player_name, exact: true }) }).getByRole('cell').getByRole('button', { name: new RegExp(first.opponent) }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
+    // An away game, in the title and inside.
+    await expect(page.getByRole('dialog').getByText(`@ ${first.opponent}`)).toHaveCount(2)
+    await expect(page.getByRole('dialog').getByText(`vs ${first.opponent}`)).toHaveCount(0)
     await page.goBack()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page).toHaveURL(/\/team\/1$/)
