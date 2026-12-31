@@ -1,5 +1,11 @@
 import { test, expect, isMobile, expectNoHorizontalScroll } from './support/test'
 import { API_BASE_URL, fixture } from './support/mockApi'
+import type { Page } from '@playwright/test'
+
+/** Until the site's font is in, or when it is blocked, the page is drawn in the phone's own, which can be wider. */
+const widerFont = (page: Page) => page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+  document.head.append(Object.assign(document.createElement('style'), { textContent: '.mr-tm-p-who * { font-family: "DejaVu Sans", Verdana, monospace !important; }' }))
+}))
 
 // Step 4 of the mobile redesign: Teams list + Team page on a phone.
 
@@ -139,10 +145,7 @@ test.describe('phone Teams + Team page', () => {
   })
 
   for (const width of [360, 384, 412]) for (const font of ['the site font', 'a wider font']) test(`a status never cuts the name at ${width}px, ${font}`, async ({ page }) => {
-    // Until the site's font is in, or when it is blocked, names are drawn in the phone's own.
-    if (font === 'a wider font') await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
-      document.head.append(Object.assign(document.createElement('style'), { textContent: '.mr-tm-pname { font-family: "DejaVu Sans", Verdana, monospace !important; }' }))
-    }))
+    if (font === 'a wider font') await widerFont(page)
     const day = fixture<{ players: Array<Record<string, unknown>> } & Record<string, unknown>>('team-roster-day')
     const names = ['Ryan Rollins', 'Anthony Edwards', 'Nickeil Alexander-Walker', 'Shai Gilgeous-Alexander', 'Giannis Antetokounmpo', 'Juan Toscano-Anderson']
     const today = { ...day, is_today: true, date: '2026-10-19', last_date: '2026-10-19', players: day.players.map((p, i) => ({ ...p, player_name: names[i], status: 'scheduled', stats: null })) }
@@ -174,7 +177,8 @@ test.describe('phone Teams + Team page', () => {
     await expectNoHorizontalScroll(page)
   })
 
-  for (const width of [360, 412]) test(`the on-court mark and a late clock fit at ${width}px`, async ({ page }) => {
+  for (const width of [360, 412]) for (const font of ['the site font', 'a wider font']) test(`the on-court mark and a late clock fit at ${width}px, ${font}`, async ({ page }) => {
+    if (font === 'a wider font') await widerFont(page)
     const day = fixture<{ players: Array<Record<string, unknown>> } & Record<string, unknown>>('team-roster-day')
     const live = { active: true, period: 24, as_of: '2026-10-20T01:42:00Z', games_total: 4, games_live: 4, games_final: 0, official_updated_at: null }
     const game = { status: 'live', detail: '12:00 - 2OT', start_time: '2026-10-19T23:00:00Z', team_score: 112, opp_score: 104, won: null }
