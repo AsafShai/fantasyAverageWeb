@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
@@ -82,6 +83,8 @@ MOVE_TYPES = {"FREEAGENT": "free_agent", "WAIVER": "waiver", "TRADE_ACCEPT": "tr
 ITEM_TYPES = ("ADD", "DROP", "TRADE")
 
 LIVE_TTL_S = 5 * 60           # today's roster / moves
+BOXES_WAIT_S = 2.0            # the longest tonight's roster waits for box scores
+_BREAK = re.compile(r"half|end\b", re.IGNORECASE)   # "Halftime", "End of 1st"
 # A game is not asked about before it could have ended (as live_overlay).
 FINAL_CHECK_AFTER_TIP_MS = lo.FINAL_CHECK_AFTER_TIP_MS
 RESPONSE_TTL_PAST_S = freshness.ROSTER_PAST.fresh_s
@@ -324,6 +327,7 @@ class RosterDayService:
         self._client: Optional[httpx.AsyncClient] = None
         # Live (today) and no-DB fallback data, both trimmed rows only.
         self._rosters = _TTLCache(MEMORY_PERIODS)
+        self._reading_boxes: set[asyncio.Task] = set()   # kept, or a slow one could be collected
         self._moves = _TTLCache(MEMORY_PERIODS)
         self._responses = _TTLCache(RESPONSE_CACHE_SIZE)
         # Saved past data as read from the database (see STORED_CACHE_SIZE).
@@ -483,6 +487,43 @@ class RosterDayService:
                 self._final_games[game_id] = card
         return out
 
+    async def _tonights_boxes(self, game_ids: set[str]) -> tuple[set[int], dict[int, float]]:
+        """(who is on the floor right now, {player_id: USG% so far}) in tonight's
+        games, from the box scores the Box Scores page keeps (at most one ESPN
+        request per live game each 30 s, whoever asks). A box that fails or is
+        slow is left out: the roster does not wait for it, and the next poll
+        finds it saved."""
+        async def read(game_id: str) -> dict:
+            try:
+                return await box_score_service.boxscore_for(game_id)
+            except Exception as e:
+                logger.warning(f"Roster day: box score {game_id} unavailable: {type(e).__name__}: {e}")
+                return {}
+
+        if not game_ids:
+            return set(), {}
+        asked = {asyncio.create_task(read(game_id)) for game_id in game_ids}
+        self._reading_boxes |= asked
+        for task in asked:
+            task.add_done_callback(self._reading_boxes.discard)
+        done, _ = await asyncio.wait(asked, timeout=BOXES_WAIT_S)
+        on_court: set[int] = set()
+        usage: dict[int, float] = {}
+        for box in filter(None, (task.result() for task in done)):
+            # In a break ESPN still lists the last five.
+            playing = box["status"] == "live" and not _BREAK.search(str(box.get("status_detail") or ""))
+            for line in (line for side in ("away", "home") for line in box[side]["starters"] + box[side]["bench"]):
+                if not line["player_id"].isdigit():
+                    continue
+                pid = int(line["player_id"])
+                if playing and line["on_court"]:
+                    on_court.add(pid)
+                try:
+                    usage[pid] = float(str(line.get("usg") or "").rstrip("%"))
+                except ValueError:
+                    pass
+        return on_court, usage
+
     async def _usage(self, day: date) -> dict[int, float]:
         """{player_id: USG%} of the games stored for ``day``; {} when they
         cannot be read (the roster then just has no usage)."""
@@ -596,7 +637,11 @@ class RosterDayService:
             day, {g: t for g, t, _ in player_games.values()}, live_today, now_ms,
         ) if player_games else {}
         finals = provider.live.known_final(period) if live_today else frozenset()
-        usage = {} if is_today else await self._usage(day)
+        on_court: set[int] = set()
+        if live_today:
+            on_court, usage = await self._tonights_boxes({g for g, card in cards.items() if card.get("status") in ("live", "final")})
+        else:
+            usage = {} if is_today else await self._usage(day)
 
         players = []
         for pid, name, positions, pro_team_id, slot, stats in roster:
@@ -634,7 +679,8 @@ class RosterDayService:
                 game=game_info,
                 game_id=game[0] if game is not None else None,
                 is_home=game[2] if game is not None else None,
-                usg=usage.get(pid) if status == "played" else None,
+                usg=usage.get(pid) if status in ("played", "live") else None,
+                on_court=True if status == "live" and pid in on_court else None,
             ))
 
         has_games = bool(opponents)

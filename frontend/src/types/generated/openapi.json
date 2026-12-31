@@ -10001,6 +10001,10 @@
           },
           "usg": {
             "type": "number"
+          },
+          "on_court": {
+            "type": "boolean",
+            "const": true
           }
         },
         "type": "object",

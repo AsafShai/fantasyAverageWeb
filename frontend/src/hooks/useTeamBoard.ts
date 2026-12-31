@@ -63,8 +63,10 @@ export interface BoardRow {
   heat: Partial<Record<StatKey, CSSProperties>>
   z: number | null
   explain: (() => ScoreExplanation | null) | null
-  /** His game is on: the numbers are so far, and not coloured yet. */
+  /** His game is on: the numbers are so far, and the heatmap waits for the end. */
   live: boolean
+  /** He is on the floor right now. */
+  onCourt: boolean
   game: BoardGame | null
   /** Instead of numbers: "Did not play". */
   note: string | null
@@ -96,7 +98,7 @@ export interface BoardHead {
 
 const EMPTY_ROW = {
   player: null, cells: null, heat: {}, z: null, explain: null, live: false, game: null, note: null, next: null, soon: false, out: false,
-  matchup: null, ranks: { last_15: null, season: null }, rank: null, gp: 0, games: 0, counted: true, value: () => null,
+  onCourt: false, matchup: null, ranks: { last_15: null, season: null }, rank: null, gp: 0, games: 0, counted: true, value: () => null,
 } satisfies Partial<BoardRow>
 
 const ALL_PLAYERS = { page: 1, limit: 1200 } as const
@@ -151,6 +153,7 @@ function nightGame(player: RosterDayPlayer, date: string, games: NbaGames, hidde
 function nightNote(player: RosterDayPlayer, hidden: boolean): string {
   if (player.status === 'no_game' || !player.opponent) return 'No game'
   if (hidden) return 'Hidden'
+  if (player.on_court) return 'No stats yet'
   return player.status === 'live' ? 'Not in yet' : 'Did not play'
 }
 
@@ -255,6 +258,7 @@ export function useTeamBoard(t: TeamDetailPage) {
       explain: line && source && z != null
         ? () => explainGameLine(rosterDayLineStats(line), source.pool, source.categories, source.reverseCategories) : null,
       live: live && !noSpoilers,
+      onCourt: !!p.on_court && !noSpoilers,
       game: nightGame(p, night, games, noSpoilers),
       note: line || soon ? null : nightNote(p, noSpoilers),
       soon,

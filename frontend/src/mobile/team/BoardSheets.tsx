@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import DateRangePicker from '../../components/DateRangePicker'
-import { NbaCount, SlotTag } from '../../components/team/boardParts'
+import { NbaCount, OnCourt, SlotTag } from '../../components/team/boardParts'
 import type { TeamBoard } from '../../hooks/useTeamBoard'
 import type { TeamDetailPage } from '../../hooks/useTeamDetailPage'
 import { zScoreHeatColor } from '../../utils/colorUtils'
@@ -107,6 +107,8 @@ export function ColorsKey({ open, onClose }: SheetProps) {
         <li><span className="mr-tm-key-line" aria-hidden="true" /> Orange line: half of a back-to-back</li>
         <li><span className="mr-tm-ahead"><span className="mr-tm-matchup mr-up">3PM #25 ›</span></span> The opponent's weakest defense and its rank out of 30. Tap the game for the matchup and projection</li>
         <li><span className="mr-tm-clock"><i aria-hidden="true" /></span> Green dot: the game is on now</li>
+        <li><OnCourt /> and a blue ring around the photo: he is on the court right now</li>
+        <li><span className="mr-tm-key-new" aria-hidden="true">8</span> A number that lights up just changed. The page updates by itself every minute</li>
         <li><span className="mr-tm-key-pair"><SlotTag slot="PG" /><SlotTag slot="BE" /><SlotTag slot="IR" /></span> Starting slot, bench, injured reserve</li>
         <li><span className="mr-tm-key-pair"><InjuryMark status="Out" /><InjuryMark status="Doubtful" /><InjuryMark status="Questionable" /><InjuryMark status="Probable" /></span> Out, doubtful, questionable, probable: the NBA injury report</li>
         <li><InjuryMark status="Day-To-Day" source="espn" /> Tagged ESPN: ESPN's status, when his team has no NBA report that day</li>

@@ -1,5 +1,11 @@
 import { test, expect, isMobile, expectNoHorizontalScroll } from './support/test'
 import { API_BASE_URL, fixture } from './support/mockApi'
+import type { Page } from '@playwright/test'
+
+/** Until the site's font is in, or when it is blocked, the page is drawn in the phone's own, which can be wider. */
+const widerFont = (page: Page) => page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+  document.head.append(Object.assign(document.createElement('style'), { textContent: '.mr-tm-p-who * { font-family: "DejaVu Sans", Verdana, monospace !important; }' }))
+}))
 
 // Step 4 of the mobile redesign: Teams list + Team page on a phone.
 
@@ -139,10 +145,7 @@ test.describe('phone Teams + Team page', () => {
   })
 
   for (const width of [360, 384, 412]) for (const font of ['the site font', 'a wider font']) test(`a status never cuts the name at ${width}px, ${font}`, async ({ page }) => {
-    // Until the site's font is in, or when it is blocked, names are drawn in the phone's own.
-    if (font === 'a wider font') await page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
-      document.head.append(Object.assign(document.createElement('style'), { textContent: '.mr-tm-pname { font-family: "DejaVu Sans", Verdana, monospace !important; }' }))
-    }))
+    if (font === 'a wider font') await widerFont(page)
     const day = fixture<{ players: Array<Record<string, unknown>> } & Record<string, unknown>>('team-roster-day')
     const names = ['Ryan Rollins', 'Anthony Edwards', 'Nickeil Alexander-Walker', 'Shai Gilgeous-Alexander', 'Giannis Antetokounmpo', 'Juan Toscano-Anderson']
     const today = { ...day, is_today: true, date: '2026-10-19', last_date: '2026-10-19', players: day.players.map((p, i) => ({ ...p, player_name: names[i], status: 'scheduled', stats: null })) }
@@ -157,6 +160,37 @@ test.describe('phone Teams + Team page', () => {
       return name.scrollWidth > name.clientWidth || over > 0.5 ? name.textContent : null
     }).filter(Boolean))
     expect(cut).toEqual([])
+  })
+
+  test('on its side only the headings stay, and the players get the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 721, height: 340 })
+    await page.goto('/team/1')
+    const rows = page.getByTestId('team-row')
+    await expect(rows.first()).toBeAttached()
+    const strip = page.getByRole('group', { name: 'Sort the players' })
+    await rows.first().evaluate(row => window.scrollTo(0, row.getBoundingClientRect().top + window.scrollY - 40))
+    await expect.poll(async () => Math.round((await strip.boundingBox())!.y)).toBe(0)
+    const [head, bar] = [(await strip.boundingBox())!, (await page.locator('.mr-tabbar').boundingBox())!]
+    expect(bar.height).toBeLessThanOrEqual(45)
+    // At least three players of a live night, the tallest rows.
+    expect(bar.y - head.height).toBeGreaterThan(3 * 72)
+    await expectNoHorizontalScroll(page)
+  })
+
+  for (const width of [360, 412]) for (const font of ['the site font', 'a wider font']) test(`the on-court mark and a late clock fit at ${width}px, ${font}`, async ({ page }) => {
+    if (font === 'a wider font') await widerFont(page)
+    const day = fixture<{ players: Array<Record<string, unknown>> } & Record<string, unknown>>('team-roster-day')
+    const live = { active: true, period: 24, as_of: '2026-10-20T01:42:00Z', games_total: 4, games_live: 4, games_final: 0, official_updated_at: null }
+    const game = { status: 'live', detail: '12:00 - 2OT', start_time: '2026-10-19T23:00:00Z', team_score: 112, opp_score: 104, won: null }
+    await page.route(`${API_BASE_URL}/teams/1/roster-day*`, (route) => route.fulfill({ json: {
+      ...day, is_today: true, live, date: '2026-10-19', last_date: '2026-10-19',
+      players: day.players.map(p => ({ ...p, opponent: 'NOP', status: 'live', game, on_court: true })),
+    } }))
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/team/1')
+    const now = page.getByTestId('team-row').locator('.mr-tm-now')
+    await expect(now.first()).toHaveText('On the court12:00 - 2OT')
+    expect(await now.evaluateAll(all => all.filter(el => el.getBoundingClientRect().right > el.closest('th')!.getBoundingClientRect().right).length)).toBe(0)
   })
 
   test('periods and the schedule live in the URL; a column sorts; players can be left out', async ({ page }) => {
