@@ -11,6 +11,21 @@ export type MatchMode = 'all' | 'any'
 export const MAX_PICKS = 3
 /** Under this many "without" games a row is tagged "small". */
 export const SMALL_SAMPLE = 3
+const ESPN_POSITIONS = new Set(['PG', 'SG', 'SF', 'PF', 'C'])
+
+/** ESPN spots for a teammate: league positions when we have them, else the season `pos`. */
+export function teammatePositions(player: WithWithoutPlayer, leaguePositions?: string[]): string[] {
+  const fromLeague = (leaguePositions ?? []).filter(position => ESPN_POSITIONS.has(position))
+  if (fromLeague.length) return fromLeague
+  const tokens = player.pos.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
+  const out: string[] = []
+  for (const token of tokens) {
+    if (ESPN_POSITIONS.has(token)) out.push(token)
+    else if (token === 'G') out.push('PG', 'SG')
+    else if (token === 'F') out.push('SF', 'PF')
+  }
+  return [...new Set(out)]
+}
 
 const PERIOD_DAYS: Partial<Record<TimePeriod, number>> = { last_7: 7, last_15: 15, last_30: 30 }
 

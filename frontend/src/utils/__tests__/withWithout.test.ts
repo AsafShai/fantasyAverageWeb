@@ -4,7 +4,7 @@ import type { WithWithoutEntry, WithWithoutPlayer, WithWithoutTeamSeason } from 
 import { categoryZAgainstPool, scoreAgainstPool } from '../playerRankings'
 import {
   buildZContext, entryStats, formatDelta, formatGameStat, formatStat, groupAsPlayer, groupLine, joinNames, missedGames, perGame,
-  periodDates, seasonWithin, splitGames, teammateRows,
+  periodDates, seasonWithin, splitGames, teammatePositions, teammateRows,
 } from '../withWithout'
 
 const FIELDS = ['MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'FGM', 'FGA', 'FTM', 'FTA', 'TO', '3PA', 'OREB', 'DREB', 'PF']
@@ -186,5 +186,13 @@ describe('helpers', () => {
   it('joins last names', () => {
     expect(joinNames(['Joel Embiid'], '&')).toBe('Embiid')
     expect(joinNames(['Joel Embiid', 'Paul George', 'Tyrese Maxey'], 'or')).toBe('Embiid, George or Maxey')
+  })
+
+  it('reads ESPN positions from the league list, then from the season pos', () => {
+    const guard = player(2, 'Andrew Nembhard', [])
+    expect(teammatePositions(guard, ['PG', 'SG'])).toEqual(['PG', 'SG'])
+    expect(teammatePositions({ ...guard, pos: 'G' })).toEqual(['PG', 'SG'])
+    expect(teammatePositions({ ...guard, pos: 'F' })).toEqual(['SF', 'PF'])
+    expect(teammatePositions({ ...guard, pos: 'C' })).toEqual(['C'])
   })
 })
