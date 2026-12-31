@@ -256,4 +256,38 @@ describe('With / Without page', () => {
     // The average rows carry the split's Z, as on the card.
     expect(log.getByRole('row', { name: /Avg without/ })).toHaveTextContent(/Avg without[+-]\d\.\d\d/)
   })
+
+  it('filters teammate impact by position and leaves the absence picker alone', async () => {
+    const user = userEvent.setup()
+    const stats = { pts: 120, reb: 40, ast: 20, stl: 8, blk: 6, three_pm: 10, fgm: 50, fga: 110, ftm: 20, fta: 24, fg_percentage: 0.45, ft_percentage: 0.83, minutes: 280, gp: 10 }
+    const center = {
+      player_id: 4, name: 'Myles Turner', pos: 'C', two_way: false, approx: false, out_today: null, owner: null,
+      lines: [g(30, 14), g(28, 12), g(31, 16), g(29, 11)],
+    }
+    stubApi([
+      { player_id: 2, player_name: 'Andrew Nembhard', pro_team: 'IND', positions: ['PG'], team_id: 0, status: 'FREEAGENT', stats },
+      { player_id: 4, player_name: 'Myles Turner', pro_team: 'IND', positions: ['C'], team_id: 0, status: 'FREEAGENT', stats },
+    ], undefined, { ...season, players: [...season.players, center] })
+    localStorage.setItem('fw:withWithout.team', '11')
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: /Tyrese Haliburton.*Missed 2/ }))
+    await user.click(screen.getByRole('button', { name: 'Show them' }))
+    expect(screen.getByRole('article', { name: 'Andrew Nembhard' })).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Myles Turner' })).toBeInTheDocument()
+
+    const results = screen.getByRole('region', { name: 'Teammate impact' })
+    const positions = within(results).getByRole('group', { name: 'Position' })
+    await user.click(within(positions).getByRole('button', { name: 'C' }))
+    expect(screen.queryByRole('article', { name: 'Andrew Nembhard' })).not.toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Myles Turner' })).toBeInTheDocument()
+    expect(within(results).getByRole('status')).toHaveTextContent('1 teammate')
+
+    await user.click(within(positions).getByRole('button', { name: 'PG' }))
+    expect(screen.getByRole('article', { name: 'Andrew Nembhard' })).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Myles Turner' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add player' }))
+    expect(screen.getByRole('button', { name: /Braden Smith.*Missed 3/ })).toBeInTheDocument()
+  })
 })
