@@ -264,7 +264,7 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
 
 /* Two weeks beside the night: tighter days, and the matchup under the opponent in place of the tip time. */
 .mr-tm-games { line-height: 14px; }
-.mr-tm-desk-table.mr-two-weeks thead button .mr-tm-th-k { font-size: 10px; line-height: 11px; }
+.mr-tm-desk-table.mr-two-weeks thead button .mr-tm-th-k { font-size: 10px; letter-spacing: -0.04em; line-height: 11px; }
 .mr-tm-desk-table.mr-two-weeks thead button .mr-tm-nba { padding: 0 4px; }
 .mr-tm-desk-table.mr-two-weeks thead button .mr-tm-nba i { display: none; }
 .mr-tm-desk-table.mr-two-weeks .mr-tm-day-on > span { font-size: 9.5px; letter-spacing: -0.03em; }
@@ -272,7 +272,7 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
 .mr-tm-desk-table.mr-two-weeks .mr-tm-rank-cell { font-size: 13px; }
 .mr-tm-desk-table.mr-two-weeks .mr-tm-tonight-cell .mr-tm-ahead { flex-direction: column; align-items: flex-start; gap: 0; }
 .mr-tm-desk-table.mr-two-weeks .mr-tm-tonight-cell .mr-tm-game-sub { display: none; }
-@media (max-width: 1365px) {
+@media (max-width: 1439px) {
   .mr-tm-desk-table.mr-two-weeks .mr-tm-day-on > span { display: none; }
   .mr-tm-desk-table.mr-two-weeks .mr-tm-who-sub { max-width: 84px; }
   .mr-tm-desk-table.mr-two-weeks .mr-tm-games .mr-tm-th-k { font-size: 9.5px; letter-spacing: -0.03em; }
