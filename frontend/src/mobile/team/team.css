@@ -233,7 +233,7 @@ button.mr-tm-z { cursor: pointer; text-decoration: underline dotted 1px; text-un
 :is(.mr-tm-who, .mr-tm-p-who) .mr-tm-pname { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .mr-tm-who .mr-tm-pname { font-size: 14.5px; line-height: 18px; }
 .mr-tm-desk .mr-tm-who .mr-tm-pname.mr-s { font-size: 13px; letter-spacing: -0.02em; }
-.mr-tm-who-sub { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; line-height: 14px; color: var(--mr-muted); white-space: nowrap; }
+.mr-tm-who-sub { display: block; font-size: 11.5px; line-height: 14px; color: var(--mr-muted); overflow-wrap: anywhere; }
 .mr-tm-move-tag { font-size: 10px; line-height: 14px; }
 .mr-tm-game-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .mr-tm-game-cell > span { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
@@ -280,8 +280,9 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
 @media (min-width: 1270px) {
   .mr-tm-cols { grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
   .mr-tm-rail {
-    display: flex; flex-direction: column; gap: 10px; align-items: stretch;
-    position: sticky; top: 64px; max-height: calc(100vh - 72px); overflow: hidden auto; border-radius: 14px;
+    display: flex; flex-direction: column; gap: 10px; align-items: stretch; align-self: start;
+    /* Taller than the window it moves with the page until its end is in view, and stays there. */
+    position: sticky; top: min(64px, calc(100vh - var(--rail, 0px) - 8px));
   }
   .mr-tm-rail > section { flex-shrink: 0; }
 }

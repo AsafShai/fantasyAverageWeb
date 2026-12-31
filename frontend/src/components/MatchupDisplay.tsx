@@ -7,6 +7,7 @@ import { whoIsOut, whoIsOutKey } from '../hooks/useAdjustableProjection';
 import { coherentInts } from '../utils/coherentRound';
 import { bestCat, RANK_LABELS } from '../utils/bestCat';
 import { easternToday } from '../utils/slateWindow';
+import { versus } from '../utils/teamNights';
 import { MinutesStepper } from '../ui/MinutesStepper';
 import './MatchupDisplay.css';
 import { Toggle } from '../ui'
@@ -183,7 +184,7 @@ export function MatchupExpandPanel({
     <div className={rootClass}>
       <p className={layout === 'card' ? 'mq-expand-label mq-expand-label--card' : 'mq-expand-label'}>
         <span className="block font-medium text-ink-3">
-          vs {matchup.opponent}
+          {versus({ opponent: matchup.opponent, home: matchup.is_home })}
         </span>
         <span className="mt-1 block text-2xs leading-snug text-muted">
           Defense ranks (30 teams){projActive ? ` · projection for ${later ? 'that night' : 'tonight'}` : ''}.{' '}

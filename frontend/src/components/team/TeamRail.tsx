@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import type { TeamDetailPage } from '../../hooks/useTeamDetailPage'
 import { CATEGORY_DISPLAY_NAMES } from '../../hooks/useTeamDetailPage'
 import { useGetRankChangesQuery } from '../../store/api/fantasyApi'
@@ -8,6 +8,7 @@ import { orderCategories } from '../../utils/statOrder'
 import SlotUsageTable from '../SlotUsageTable'
 import TeamTrades from './TeamTrades'
 import { hasSlotUsage } from '../../utils/slotUsageAnalysis'
+import { useBoxHeight } from './useBoxHeight'
 import { useTeamTrades } from './useTeamTrades'
 
 /** The team's own numbers: the right column on a computer, the other tabs on a phone. */
@@ -143,8 +144,9 @@ function RailCard({ title, open: startsOpen = true, children }: { title: string;
 
 export function TeamRail({ t, team }: TeamPart) {
   const { hasTrades, isLoading, isError } = useTeamTrades(team.team.team_id)
+  const [rail, height] = useBoxHeight<HTMLElement>()
   return (
-    <aside className="mr-tm-rail mr-noscroll" aria-label="Team numbers">
+    <aside ref={rail} className="mr-tm-rail" aria-label="Team numbers" style={{ '--rail': `${height}px` } as CSSProperties}>
       <section className="mr-tm-panel" aria-label="Team summary"><TeamSummary t={t} team={team} /></section>
       {hasSlotUsage(team.slot_usage) && (
         <section className="mr-tm-panel" id="slot-usage" aria-label="Slot usage">

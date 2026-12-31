@@ -36,8 +36,9 @@ export function NightStrip({ months, night, tonight, first, last, live, onPick, 
   const strip = useRef<HTMLDivElement>(null)
   const shown = useRef<string | null>(null)
   const firstDrawn = months[0]?.nights[0]?.date
+  const drawn = months.some(month => month.nights.some(item => item.date === night))
 
-  // The picked night is always in view: at once when the page opens or earlier months arrive, gliding after a step.
+  // The picked night is always in view: at once when the page opens or more months arrive, gliding after a step.
   useLayoutEffect(() => {
     const box = strip.current
     const picked = box?.querySelector<HTMLElement>('[aria-pressed="true"]')
@@ -47,7 +48,7 @@ export function NightStrip({ months, night, tonight, first, last, live, onPick, 
     if (shown.current === null || shown.current === night || calm) box.scrollLeft = left
     else box.scrollTo?.({ left, behavior: 'smooth' })
     shown.current = night
-  }, [night, firstDrawn])
+  }, [night, firstDrawn, drawn])
 
   const byKey = useRef(false)
   useEffect(() => {

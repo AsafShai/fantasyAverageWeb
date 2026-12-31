@@ -18,6 +18,7 @@ import type { TeamDetail } from '../../types/api'
 import { formatShort } from '../../utils/dateRange'
 import { averagesNote, liveMoment } from '../../utils/live'
 import { analyzeSlotUsage, hasSlotUsage } from '../../utils/slotUsageAnalysis'
+import { versus } from '../../utils/teamNights'
 import { BottomSheet, PhoneCard, Segmented, tabKeys, tabPanelProps, tabProps, useSheetHistory } from '../../ui'
 import { LiveBadgeMobile } from '../../ui/LiveBadgeMobile'
 import { BoardOptions, ColorsKey, CustomDates } from './BoardSheets'
@@ -175,7 +176,7 @@ function PhoneRoster({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
       <ZSheet open={zSheet.open} detail={windows.z} weights={board.weights} onClose={zSheet.hide} />
       <BottomSheet
         open={matchupSheet.open && !!windows.matchup} onClose={matchupSheet.hide}
-        title={windows.matchup ? `${windows.matchup.player_name} · vs ${windows.matchup.opponent}` : 'Matchup'}
+        title={windows.matchup ? `${windows.matchup.player_name} · ${versus({ opponent: windows.matchup.opponent, home: windows.matchup.is_home })}` : 'Matchup'}
       >
         {windows.matchup && <MatchupExpandPanel matchup={windows.matchup} integerProjectionToggle layout="card" minutesStepper />}
       </BottomSheet>

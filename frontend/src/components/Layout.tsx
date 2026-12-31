@@ -51,10 +51,10 @@ const SearchButton = ({ onClick }: { onClick: () => void }) => {
       title="Search (Ctrl K)"
       aria-label="Search"
       aria-keyshortcuts="Control+K"
-      className="hidden md:flex shrink-0 items-center gap-2 min-w-0 max-w-[10rem] lg:max-w-[14rem] rounded-full border border-line bg-sunken-2 px-3.5 py-1.5 text-faint hover:border-focus hover:bg-surface hover:text-muted"
+      className="hidden md:flex shrink-0 items-center gap-2 min-w-0 max-w-[10rem] min-[1180px]:max-w-[14rem] rounded-full border border-line bg-sunken-2 px-3.5 py-1.5 text-faint hover:border-focus hover:bg-surface hover:text-muted"
     >
       <SearchIcon />
-      <span className="hidden lg:inline flex-1 min-w-0 text-left text-sm truncate">Search…</span>
+      <span className="hidden min-[1180px]:inline flex-1 min-w-0 text-left text-sm truncate">Search…</span>
       <kbd className="hidden xl:inline rounded border border-line-strong bg-surface px-1.5 py-0.5 text-3xs font-medium text-faint">
         Ctrl K
       </kbd>
@@ -126,7 +126,7 @@ interface NavShellProps {
 }
 
 const desktopItemClass = (active: boolean) =>
-  `inline-flex items-center gap-0.5 lg:gap-1 px-1.5 lg:px-2 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-all duration-200 ${
+  `inline-flex items-center gap-0.5 min-[1180px]:gap-1 px-1.5 min-[1180px]:px-2 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-all duration-200 ${
     active
       ? 'bg-chip-blue text-link-strong shadow-sm'
       : 'text-ink-4 hover:text-link hover:bg-row-blue'
@@ -249,7 +249,7 @@ const DesktopNavGroup = ({ group, openKey, setOpenKey, isActive }: DesktopNavGro
       >
         <span className="hidden text-sm xl:inline" aria-hidden="true"><NavIcon icon={group.icon} /></span>
         <span>{group.label}</span>
-        <span className="hidden lg:inline text-3xs" aria-hidden="true">▾</span>
+        <span className="hidden min-[1180px]:inline text-3xs" aria-hidden="true">▾</span>
       </button>
       {isOpen && menuPos && (
         // Outer shell includes a top padding bridge so hover stays active while

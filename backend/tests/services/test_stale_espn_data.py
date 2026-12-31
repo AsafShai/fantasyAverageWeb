@@ -119,7 +119,8 @@ async def test_last_updated_says_when_stale_standings_were_read(provider, clock)
 
 def board(status, start="2026-12-25T00:00Z"):
     return {"date": TODAY.isoformat(), "games": [
-        {"game_id": "1", "status": status, "start_time": start, "counts": True}]}
+        {"game_id": "1", "status": status, "start_time": start, "counts": True,
+         "away": {"score": None if status == "scheduled" else 50}, "home": {"score": None if status == "scheduled" else 52}}]}
 
 
 @pytest.fixture

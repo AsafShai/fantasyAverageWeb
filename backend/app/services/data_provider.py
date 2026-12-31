@@ -72,6 +72,8 @@ class DataProvider:
             self.live = LiveOverlayService()
             self._live_frame_memo: dict = {}
             self._schedule_games_memo: Optional[tuple] = None
+            # The last standings answer was older than the one in memory, and left out.
+            self._older_totals_ignored = False
             # Create httpx client with connection pooling
             self._client = httpx.AsyncClient(
                 timeout=httpx.Timeout(30.0, connect=10.0),
@@ -194,6 +196,16 @@ class DataProvider:
 
                 response.raise_for_status()
                 api_data = response.json()
+                # ESPN's servers do not all update at once, and one can answer with an
+                # older copy: live numbers would go back for a minute. Once is ignored;
+                # the same twice in a row is a correction.
+                older = cache.get('data') is not None and lo.is_older(api_data, cache.get('raw'))
+                if older and not self._older_totals_ignored:
+                    self._older_totals_ignored = True
+                    self.logger.info("ESPN standings: ignored an answer older than the one in memory")
+                    cache['espn_checked_at'] = time.monotonic()
+                    return cache['data']
+                self._older_totals_ignored = False
                 # Cache raw payload before the stats transform, which can fail on its
                 # own (e.g. preseason: teams exist but carry no valuesByStat yet) —
                 # get_team_names_df() still needs team identity from this same fetch.

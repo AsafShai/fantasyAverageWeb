@@ -81,6 +81,7 @@ class BoxScoreNotFound(Exception):
 def clear_box_score_cache() -> None:
     _cache.clear()
     _failures.clear()
+    _older_ignored.clear()
 
 
 def _http() -> httpx.AsyncClient:
@@ -205,14 +206,42 @@ def _box_limits(parsed: dict) -> tuple[float, float]:
     return 10 * 60.0, 60 * 60.0
 
 
+_STAGES = ("scheduled", "live", "final")
+_older_ignored: set[str] = set()
+
+
+def _went_back(now: dict, before: dict) -> bool:
+    """The same game at an earlier moment: not started again, or with fewer points."""
+    def moment(game: dict) -> tuple[int, int]:
+        return _STAGES.index(game["status"]), (game["away"]["score"] or 0) + (game["home"]["score"] or 0)
+    return now["counts"] and moment(now) < moment(before)
+
+
+def _newer_board(key: str, board: dict) -> dict:
+    """``board``, or the saved one when ESPN answered with an older copy (its
+    servers do not all update at once): a live score would go back for a minute.
+    Once is ignored; the same twice in a row is a correction."""
+    hit = _cache.get(key)
+    saved = hit[1][1] if hit is not None else None
+    before = {game["game_id"]: game for game in saved["games"]} if saved else {}
+    older = any(game["game_id"] in before and _went_back(game, before[game["game_id"]]) for game in board["games"])
+    if older and key not in _older_ignored:
+        _older_ignored.add(key)
+        logger.info(f"ESPN scoreboard {key}: ignored an answer older than the saved one")
+        return saved
+    _older_ignored.discard(key)
+    return board
+
+
 async def scoreboard_for(day: date, max_age_s: float | None = None) -> dict:
     """One day's games. ``max_age_s`` accepts an older saved board than usual."""
     async def load() -> dict:
         payload = await _get_json(SCOREBOARD_URL, {"dates": day.strftime("%Y%m%d"), "limit": "100"})
-        return parse_scoreboard(payload, day)
+        return _newer_board(key, parse_scoreboard(payload, day))
 
+    key = f"sb:{day.isoformat()}"
     return await _saved_or_fetch(
-        f"sb:{day.isoformat()}", lambda board: _scoreboard_limits(board, day), load, max_age_s)
+        key, lambda board: _scoreboard_limits(board, day), load, max_age_s)
 
 
 # A game once final stays final, so asking only "which games are over?" can use

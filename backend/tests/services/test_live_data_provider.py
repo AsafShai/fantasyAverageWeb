@@ -474,3 +474,45 @@ async def test_live_memo_hit_keeps_the_stored_last_updated_so_etags_can_match(pr
     await provider.memo_response("rankings", (), build)
     official_again = await provider.memo_response("rankings", (), build)
     assert official_again.last_updated != "built"
+
+
+# --- an older copy from ESPN --------------------------------------------------
+
+def _at(minutes_a, minutes_b, pts=10.0, period=24):
+    """The night at a moment: minutes of the two players, points of the first."""
+    return _payload(period=period, standings_updated=UPDATED_AFTER_23, entries_by_team={1: [
+        _entry(11, 0, _line(GAME_A, period, {**LINE_10PTS, "0": pts, "40": minutes_a})),
+        _entry(12, 1, _line(GAME_B, period, {**LINE_20PTS, "40": minutes_b})),
+    ]})
+
+
+@pytest.mark.asyncio
+async def test_an_older_answer_from_espn_does_not_take_live_numbers_back(provider, flag_on):
+    provider.espn.payload = _at(11.0, 20.0, pts=12.0)
+    newest = _pts(await provider.get_totals_df(live=True))
+
+    provider.espn.payload = _at(9.0, 20.0, pts=8.0)
+    assert _pts(await provider.get_totals_df(live=True)) == newest
+    # The next answer is newer again, and one more old copy later is ignored too.
+    provider.espn.payload = _at(12.0, 21.0, pts=14.0)
+    assert _pts(await provider.get_totals_df(live=True)) == newest + 2
+    provider.espn.payload = _at(9.0, 20.0, pts=8.0)
+    assert _pts(await provider.get_totals_df(live=True)) == newest + 2
+
+
+@pytest.mark.asyncio
+async def test_a_correction_from_espn_is_taken_the_second_time(provider, flag_on):
+    provider.espn.payload = _at(11.0, 20.0, pts=12.0)
+    before = _pts(await provider.get_totals_df(live=True))
+    provider.espn.payload = _at(9.0, 20.0, pts=10.0)
+    assert _pts(await provider.get_totals_df(live=True)) == before
+    assert _pts(await provider.get_totals_df(live=True)) == before - 2
+
+
+@pytest.mark.asyncio
+async def test_a_new_night_starts_from_zero_minutes(provider, flag_off):
+    provider.espn.payload = _at(30.0, 31.0)
+    await provider.get_totals_df()
+    provider.espn.payload = _at(0.0, 0.0, period=25)
+    await provider.get_totals_df()
+    assert provider.cached_totals_raw()["scoringPeriodId"] == 25

@@ -39,6 +39,9 @@ FINAL_CHECK_AFTER_TIP_MS = 105 * 60 * 1000
 _ID_COLUMNS = ('team_id', 'team_name')
 
 
+MINUTES_STAT_ID = '40'
+
+
 def _summable(category: str) -> bool:
     """A quotient (FG%, PPG...) or an unsupported formula cannot be summed
     across lines; it is rebuilt from its summed sources instead."""
@@ -337,6 +340,32 @@ class TonightPlayer:
         """He has checked in (GP is 1 as soon as he has minutes)."""
         line = self.line or {}
         return bool(line.get('42') or line.get('40'))
+
+
+def _minutes_tonight(raw: dict) -> dict[int, float]:
+    """{player_id: minutes so far} of every rostered player with a line in the
+    payload's own period."""
+    period = int(raw.get('scoringPeriodId') or 0)
+    schedule = raw.get('schedule') or []
+    out: dict[int, float] = {}
+    for team in (schedule[0].get('teams') if schedule else None) or []:
+        for entry in (team.get('rosterForCurrentScoringPeriod') or {}).get('entries') or []:
+            line = _tonight_line((entry.get('playerPoolEntry') or {}).get('player') or {}, period)
+            minutes = ((line or {}).get('stats') or {}).get(MINUTES_STAT_ID)
+            if minutes is not None and entry.get('playerId') is not None:
+                out[int(entry['playerId'])] = float(minutes)
+    return out
+
+
+def is_older(new: dict, held: Optional[dict]) -> bool:
+    """Whether ESPN answered with an older copy than the one held: minutes only
+    grow during a night, so the players in both have fewer of them in total. One
+    player's corrected minutes look the same while nobody else plays."""
+    if not held or new.get('scoringPeriodId') != held.get('scoringPeriodId'):
+        return False
+    before, now = _minutes_tonight(held), _minutes_tonight(new)
+    both = before.keys() & now.keys()
+    return sum(now[p] for p in both) < sum(before[p] for p in both)
 
 
 def tonight_players(raw: Optional[dict], team_id: int) -> list[TonightPlayer]:

@@ -20,6 +20,7 @@ import { DeskBoard } from './DeskBoard'
 import { NightStrip } from './NightStrip'
 import { TeamRail } from './TeamRail'
 import { useBoardWindows } from './useBoardWindows'
+import { useBoxHeight } from './useBoxHeight'
 import { ZPopover } from './ZPanel'
 
 const VIEWS: { value: ViewId; label: string }[] = [
@@ -44,19 +45,11 @@ export function TeamDesk({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
   const [picking, setPicking] = useState(false)
   const [pickingDates, setPickingDates] = useState(false)
   const views = useRef<HTMLDivElement>(null)
-  const top = useRef<HTMLDivElement>(null)
-  const [topHeight, setTopHeight] = useState(0)
+  // The table's heading sticks right under the dates and the controls, however many lines those take.
+  const [top, topHeight] = useBoxHeight<HTMLDivElement>()
   useClickAway(views, () => setPickingDates(false), { open: pickingDates })
   // The table's font; the rest of the desktop site keeps its own.
   useLayoutEffect(() => ensureMobileFonts(), [])
-  // The table's heading sticks right under the dates and the controls, however many lines those take.
-  useLayoutEffect(() => {
-    const box = top.current
-    if (!box || typeof ResizeObserver === 'undefined') return
-    const watch = new ResizeObserver(() => setTopHeight(box.offsetHeight))
-    watch.observe(box)
-    return () => watch.disconnect()
-  }, [])
 
   const { team_id: id, team_name: name } = team.team
   const pickView = (view: ViewId) => {
