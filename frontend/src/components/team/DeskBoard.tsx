@@ -32,13 +32,13 @@ const ROW_OF = 'tr'
 
 /** Shares of the table's width, one list per view. */
 const STAT_WIDTH: Record<'night' | 'period', number[]> = {
-  night: [5.3, 3.7, 4.4, 5.6, 5.6, 4.2, 4.2, 4.2, 4.2, 4.2, 4.2],
-  period: [5.4, 4.7, 4.7, 6.2, 6.2, 4.6, 4.6, 4.6, 4.6, 4.6, 4.8],
+  night: [5.3, 3.7, 4.4, 5.9, 5.7, 4.2, 4.2, 4.2, 4.2, 4.2, 4.2],
+  period: [5.4, 5.3, 4.7, 6.6, 6.6, 4.6, 4.6, 4.6, 4.6, 4.6, 4.8],
 }
 
 function widths(view: TeamDetailPage['view'], days: number): number[] {
   if (view === 'night') return [4.4, 19, 12.4, ...STAT_WIDTH.night, 14]
-  if (view === 'period') return [4.4, 19, 5.2, 4.2, ...STAT_WIDTH.period, 14]
+  if (view === 'period') return [4.4, 18.2, 4.9, 3.9, ...STAT_WIDTH.period, 14]
   if (view === 'ahead') return [4.4, 19, 5.4, 5.4, 20, ...Array<number>(days).fill(42 / days)]
   return [4.4, 19, ...Array<number>(days).fill(68 / days), 5.2]
 }

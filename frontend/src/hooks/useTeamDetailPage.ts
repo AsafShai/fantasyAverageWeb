@@ -7,7 +7,7 @@ import {
 import type { CustomDateRange, TimePeriod } from '../types/api'
 import { slotTonightNote } from '../utils/live'
 import { liveRosterMoment } from '../utils/rosterDay'
-import { addDays, easternToday } from '../utils/slateWindow'
+import { addDays, easternToday, nbaSlateToday } from '../utils/slateWindow'
 import type { PaceContext } from '../utils/slotProjection'
 import { orderCategories } from '../utils/statOrder'
 import { boardSort, nextSort, type BoardView, type SortKey } from '../utils/teamBoard'
@@ -68,7 +68,7 @@ export function useTeamDetailPage(phone: boolean) {
   // '' = today (kept out of the URL so a shared link always opens on the current day).
   const [pickedNight, setPickedNight] = useState<string>(urlState.day)
   const [tab, setTab] = useState<TeamTab>(urlState.tab)
-  const [scheduleLength, setScheduleLength] = useState<ScheduleLength>(() => (phone || window.innerWidth < 940 ? 7 : 14))
+  const [scheduleLength, setScheduleLength] = useState<ScheduleLength>(() => (phone || window.innerWidth < 968 ? 7 : 14))
 
   const isCustom = timePeriod === 'custom' && customRange !== null
   useEffect(() => {
@@ -101,20 +101,23 @@ export function useTeamDetailPage(phone: boolean) {
 
   // ── the night ──
   const today = easternToday()
+  // The server says which night "tonight" is: past midnight ET it is still last night's, for a few hours.
+  const slate = team?.live?.slate_date ?? today
   // A night still to come has no roster of its own: it shows today's.
-  const nightIsAhead = pickedNight > today
+  const nightIsAhead = pickedNight > slate
+  // Past midnight the new day may or may not be ahead: the team's answer tells.
+  const nightUnknown = pickedNight === today && !team && nbaSlateToday() < today
   // A past night never changes, so coming back to the tab does not ask for it again.
-  const nightCanChange = !pickedNight || pickedNight >= today
+  const nightCanChange = !pickedNight || pickedNight >= slate
   const {
     currentData: rosterDay, isFetching: rosterDayFetching, error: rosterDayError,
   } = useLiveQuery(
     useGetTeamRosterDayQuery,
     { teamId: teamIdNumber, ...(pickedNight ? { date: pickedNight } : {}) },
-    { skip: mode !== 'daily' || !teamIdNumber || nightIsAhead, refetchOnFocus: nightCanChange, refetchOnReconnect: nightCanChange },
+    { skip: mode !== 'daily' || !teamIdNumber || nightIsAhead || nightUnknown, refetchOnFocus: nightCanChange, refetchOnReconnect: nightCanChange },
   )
-  // The server says which day "today" is; it can still be last night's after midnight.
-  const tonight = rosterDay?.last_date ?? today
-  const night = pickedNight || rosterDay?.date || today
+  const tonight = rosterDay?.last_date ?? slate
+  const night = pickedNight || rosterDay?.date || slate
   const isTonight = rosterDay ? rosterDay.is_today : !pickedNight
 
   // Shared with Box Scores: hides tonight's results, scores and live lines. A past night is over, so it always shows them.

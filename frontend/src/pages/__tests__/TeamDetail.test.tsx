@@ -150,7 +150,7 @@ function openNight(night: RosterDay, route: string, nights: () => unknown = COUN
     const url = requestUrl(input);
     if (url.includes('/roster-day')) return jsonResponse(night);
     if (url.includes('/roster-nights')) return jsonResponse(nights());
-    if (/\/teams\/1\b/.test(url)) return jsonResponse(detail(1, 'Alpha Squad', ['Alpha One']));
+    if (/\/teams\/1\b/.test(url)) return jsonResponse({ ...detail(1, 'Alpha Squad', ['Alpha One']), live: night.live });
     if (url.includes('/players')) return jsonResponse({ players: pool, categories: [], reverse_categories: [], total_count: 2, page: 1, limit: 1200, has_more: false });
     if (url.includes('/matchups/')) return jsonResponse(matchups);
     if (url.includes('/nba/schedule')) return jsonResponse(await schedule());
@@ -380,7 +380,10 @@ describe('TeamDetail: tonight, live', () => {
 
 describe('TeamDetail: before and outside the data', () => {
   beforeEach(() => localStorage.clear());
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   const PLAN = { ...LIVE_NIGHT, live: { ...LIVE, active: false }, players: LIVE_NIGHT.players.map(p => ({ ...p, status: 'scheduled', stats: null, game: null })) } as unknown as RosterDay;
   it('says nobody has "No game" until the NBA schedule is in', async () => {
@@ -402,6 +405,16 @@ describe('TeamDetail: before and outside the data', () => {
   ])('opens the nearest night of the season for %s', async (day, name) => {
     openNight(NIGHT, `/team/1?day=${day}`, COUNTS, [], () => SCHEDULE);
     await waitFor(() => expect(within(screen.getByTestId('night-strip')).getByText((_, el) => el?.getAttribute('aria-pressed') === 'true')).toHaveAccessibleName(new RegExp(`^${name}`)));
+  });
+
+  // The server still counts Nov 5: it has no roster of Nov 6 yet, and refuses to be asked for it.
+  it.each(['', '?mode=stats&period=season', '?mode=schedule', '?day=2026-11-06', '?day=2026-11-20'])('past midnight Eastern "Today" is still last night, on /team/1%s', async (query) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-06T01:00:00-05:00') });
+    openNight({ ...LIVE_NIGHT, live: { ...LIVE, slate_date: '2026-11-05' } } as unknown as RosterDay, `/team/1${query}`);
+    await screen.findAllByTestId('team-row');
+    const strip = within(screen.getByTestId('night-strip'));
+    await waitFor(() => expect(strip.getByText('Today').closest('button')).toHaveAccessibleName(/November 5/));
+    expect(vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input)).filter(url => url.includes('roster-day?date='))).toEqual([]);
   });
 
   it('names who left after the night, as his "Dropped" mark does', async () => {

@@ -280,7 +280,7 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
   .mr-tm-roster-top { position: sticky; top: 56px; }
   .mr-tm-desk-table thead th { position: sticky; top: calc(56px + var(--rh, 130px)); z-index: 5; }
 }
-@media (min-width: 1270px) {
+@media (min-width: 1280px) {
   .mr-tm-cols { grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
   .mr-tm-rail {
     display: flex; flex-direction: column; gap: 10px; align-items: stretch; align-self: start;
@@ -289,7 +289,7 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
   }
   .mr-tm-rail > section { flex-shrink: 0; }
 }
-@media (max-width: 1269px) {
+@media (max-width: 1279px) {
   /* Under the players, in two columns: the long card has one to itself, so none leaves a hole beside it. */
   .mr-tm-rail:has(> #slot-usage) { grid-template: repeat(3, auto) 1fr / repeat(2, minmax(0, 1fr)); }
   .mr-tm-rail:has(> #slot-usage) > section { grid-column: 1; }
@@ -312,10 +312,14 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
   .mr-tm-desk .mr-tm-game-cell { gap: 5px; }
   .mr-tm-who { gap: 7px; }
 }
-@media (max-width: 1129px), (min-width: 1270px) and (max-width: 1559px) { .mr-tm-wide { display: none; } }
-@media (max-width: 939px) {
+@media (max-width: 1129px), (min-width: 1280px) and (max-width: 1559px) { .mr-tm-wide { display: none; } }
+@media (max-width: 967px) {
   .mr-tm-roomy { display: none; }
+  .mr-tm-desk.mr-page { padding-inline: 12px; }
   .mr-tm-desk-table:not(.mr-weeks) { min-width: 700px; }
+  /* Totals are long ("61/131", "12087", "2447/5276"): smaller here, or they run into each other. */
+  .mr-tm-desk-table:is(.mr-view-night, .mr-view-period) .mr-tm-tot { font-size: 12px; }
+  .mr-tm-desk-table.mr-view-period .mr-tm-tot .mr-tm-shots { font-size: 9.3px; letter-spacing: -0.04em; }
 }
 @media (min-width: 1400px) { .mr-tm-cols { grid-template-columns: minmax(0, 1fr) 324px; gap: 16px; } }
 /* The views and the options share one line, "Lineup order" included. */
@@ -324,8 +328,10 @@ button.mr-tm-ahead:hover .mr-tm-matchup { background: color-mix(in srgb, current
   .mr-tm-desk .mr-tm-chip { padding: 0 9px; }
 }
 @media (min-width: 1130px) and (max-width: 1400px) {
-  .mr-tm-desk .mr-tm-tools { gap: 6px; }
-  .mr-tm-desk .mr-tm-tools .mr-seg-btn { padding: 0 7px; }
+  .mr-tm-desk .mr-tm-tools { gap: 5px; }
+  .mr-tm-desk .mr-tm-tools .mr-seg-btn { padding: 0 5px; }
+  .mr-tm-desk .mr-tm-chip { padding: 0 7px; }
+  .mr-tm-desk-table.mr-view-night .mr-tm-tot { font-size: 14px; }
 }
 
 /* ── phone: every width in the table counts in 412ths of the screen ── */
