@@ -8,6 +8,7 @@ import { createTestStore } from '../../../test/helpers'
 import SettingsPage from '../../settings/SettingsPage'
 import MobileShell from '../MobileShell'
 import { DEFAULT_PREFS, resetTabPrefsCache, sanitizePrefs, TAB_PREFS_KEY } from '../tabPrefs'
+import { resetStartPageCache, START_PAGE_KEY } from '../../../utils/startPage'
 
 function Where() {
   const loc = useLocation()
@@ -45,6 +46,7 @@ const barNames = () =>
 beforeEach(() => {
   localStorage.clear()
   resetTabPrefsCache()
+  resetStartPageCache()
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('[]', { headers: { 'Content-Type': 'application/json' } }))))
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -142,6 +144,16 @@ describe('Settings page', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Show tab labels' }))
     expect(within(bar()).queryByText('Box Scores')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(barNames()).toEqual(['Home', 'Standings', 'Teams', 'Player Ranks', 'Trade'])
+  })
+
+  it('lets the first page be a page that is not in the bar', async () => {
+    renderShell('/settings')
+    const first = screen.getByRole('combobox', { name: 'First page' })
+    expect(first).toHaveValue('home')
+    expect(screen.getByRole('option', { name: 'Injuries' })).toBeInTheDocument()
+    await userEvent.selectOptions(first, 'injuries')
+    expect(JSON.parse(localStorage.getItem(START_PAGE_KEY) ?? 'null')).toBe('injuries')
     expect(barNames()).toEqual(['Home', 'Standings', 'Teams', 'Player Ranks', 'Trade'])
   })
 
