@@ -23,6 +23,9 @@ export function nbaTeamLogoUrl(abbr: string, size?: number): string {
   return size ? `https://a.espncdn.com/combiner/i?img=${path}&w=${size}&h=${size}` : `https://a.espncdn.com${path}`
 }
 
+/** A thin light edge, so a dark logo (NOP, PHL, UTA) can be seen on a dark page. */
+export const DARK_LOGO_EDGE = 'dark:[filter:drop-shadow(0_0_.7px_#fff)_drop-shadow(0_0_.7px_#ffffffb0)]'
+
 /** Small ESPN headshot for list rows, by ESPN athlete id. */
 export function playerHeadshotUrl(playerId: string | number): string {
   return toListHeadshotUrl(`https://a.espncdn.com/i/headshots/nba/players/full/${playerId}.png`)!

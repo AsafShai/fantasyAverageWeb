@@ -111,6 +111,39 @@ describe('useLiveQuery', () => {
     expect(request).toHaveBeenCalledTimes(2)
   })
 
+  it('coming back to a page asks again at once when the kept answer is old', async () => {
+    const { server, request, open, pass } = setup()
+    server.live = live
+    const first = open('today')
+    await pass(100)
+    first.unmount()
+    // Away for 20 s: the kept answer is good, and the timer goes on from here.
+    await pass(20_000)
+    const second = open('today')
+    await pass(100)
+    expect(request).toHaveBeenCalledTimes(1)
+    second.unmount()
+    await pass(20_000)
+    const third = open('today')
+    expect(third.result.current).toMatchObject({ currentData: { live } })
+    await pass(100)
+    expect(request).toHaveBeenCalledTimes(2)
+    await pass(MINUTE)
+    expect(request).toHaveBeenCalledTimes(3)
+  })
+
+  it.each([['a past night', '2026-11-01', live], ['a night that is over', 'today', allFinal]])('coming back to %s asks nothing', async (_name, day, block) => {
+    const { server, request, open, pass } = setup()
+    server.live = block
+    const first = open(day)
+    await pass(100)
+    first.unmount()
+    await pass(50_000)
+    open(day)
+    await pass(100)
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
   it('makes no request for a skipped query, on coming back either', async () => {
     const { server, request, open, pass, returnToTab } = setup()
     server.live = live

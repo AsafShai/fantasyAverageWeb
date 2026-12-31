@@ -1025,7 +1025,7 @@
           "Injuries"
         ],
         "summary": "Get Injury Badges",
-        "description": "Every player's injury badge for one day: the NBA report's status when his\nteam has submitted it for that day's game, otherwise ESPN's status (marked\nsource=\"espn\"). Days before today have no badges.",
+        "description": "Every player's injury badge for one day: the NBA report's status when his\nteam has submitted it for that day's game, otherwise ESPN's status (marked\nsource=\"espn\"). Days before today have no badges, except last night's report\nuntil 09:00 ET: its late games are still on after midnight.",
         "operationId": "get_injury_badges_api_injuries_badges_get",
         "parameters": [
           {

@@ -108,20 +108,28 @@ describe('liveShare', () => {
   })
 })
 
-import { liveSectionNote } from '../live'
+import { slotUsageNote, teamAveragesNote } from '../live'
 
-describe('liveSectionNote', () => {
-  it('says what team statistics count while live and when final', () => {
-    expect(liveSectionNote(block(), 'stats')).toBe('live, finished games counted')
-    expect(liveSectionNote(block({ games_live: 0, games_final: 4 }), 'stats')).toBe('includes tonight, ESPN official pending')
+describe('what the cards of a team count tonight', () => {
+  // Two NBA games are on in the whole league; how many of them are this team's is in `tonight`.
+  const tonight = (starters_live: number, slots: Record<string, number> = {}) => ({ gp: 0, points: 0, slots, starters_live })
+  const over = block({ games_live: 0, games_final: 4 })
+
+  it('slot usage counts the team\'s own starters, not every game in the league', () => {
+    expect(slotUsageNote(block(), tonight(1))).toBe('includes 1 starter playing now')
+    expect(slotUsageNote(block(), tonight(3))).toBe('includes 3 starters playing now')
+    expect(slotUsageNote(block(), tonight(0, { PG: 1 }))).toBe('includes tonight’s finished games')
+    expect(slotUsageNote(block(), tonight(0))).toBeNull()
+    expect(slotUsageNote(over, tonight(0))).toBe('includes tonight, ESPN official pending')
   })
-  it('says slot usage includes games in progress', () => {
-    expect(liveSectionNote(block(), 'slots')).toBe('includes 2 games in progress')
-    expect(liveSectionNote(block({ games_live: 1 }), 'slots')).toBe('includes 1 game in progress')
-    expect(liveSectionNote(block({ games_live: 0, games_final: 4 }), 'slots')).toBe('includes tonight, ESPN official pending')
+  it('averages say which of the team\'s own games are still to be added', () => {
+    expect(teamAveragesNote(block(), tonight(1))).toBe('Averages count finished games only. 1 starter is playing now; that game is added when it goes final.')
+    expect(teamAveragesNote(block(), tonight(2))).toBe('Averages count finished games only. 2 starters are playing now; their games are added when they go final.')
+    expect(teamAveragesNote(block(), tonight(0))).toBe('live, finished games counted')
+    expect(teamAveragesNote(over, tonight(0))).toBe('includes tonight, ESPN official pending')
   })
   it('is null when not live', () => {
-    expect(liveSectionNote(undefined, 'stats')).toBeNull()
-    expect(liveSectionNote(block({ active: false }), 'slots')).toBeNull()
+    expect(teamAveragesNote(undefined, undefined)).toBeNull()
+    expect(slotUsageNote(block({ active: false }), tonight(2))).toBeNull()
   })
 })

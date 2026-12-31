@@ -924,11 +924,66 @@ class TestReportsByDate:
         assert inj.date_report(date(2026, 12, 11)).submitted == {"Boston Celtics"}
         assert inj.date_report(date(2026, 12, 12)).teams_playing == {"Toronto Raptors"}
 
-    def test_past_dates_are_pruned(self, monkeypatch):
-        monkeypatch.setattr(inj, "_reports_by_date", {"2026-12-10": inj.DateReport(None, set(), set(), {})})
+    def test_past_dates_are_pruned_except_last_night(self, monkeypatch):
+        empty = inj.DateReport(None, set(), set(), {})
+        monkeypatch.setattr(inj, "_reports_by_date", {"2026-12-09": empty, "2026-12-10": empty})
         monkeypatch.setattr(inj, "today_et", lambda: date(2026, 12, 11))
         inj._store_report_dates(inj.InjuryReport([]), None)
-        assert inj.date_report(date(2026, 12, 10)) is None
+        assert inj.date_report(date(2026, 12, 9)) is None
+        assert inj.date_report(date(2026, 12, 10)) is empty
+
+
+class TestAfterMidnight:
+    """The late games of Dec 10 are still on when it is Dec 11 in New York."""
+
+    NIGHT = date(2026, 12, 10)
+
+    @pytest.fixture(autouse=True)
+    def _reports(self, monkeypatch):
+        from app.utils.name_matching import normalize_player_name
+
+        def report(player, team):
+            return inj.DateReport("t", {team}, {team}, {normalize_player_name(player): _rec(team=team, player=player, status="Out")})
+
+        monkeypatch.setattr(inj, "_reports_by_date", {
+            "2026-12-09": report("Night Before", "Golden State Warriors"),
+            "2026-12-10": report("Late Star", "Golden State Warriors"),
+            "2026-12-11": report("Next Night", "Boston Celtics"),
+        })
+
+    @staticmethod
+    def _at(monkeypatch, hour):
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 11, hour, 40, tzinfo=inj.NY_TZ)
+
+        monkeypatch.setattr(inj, "datetime", Clock)
+
+    def test_last_nights_report_answers_until_the_night_is_over(self, monkeypatch):
+        import polars as pl
+        # ESPN's statuses are about the coming day, so they are not used for last night.
+        players = pl.DataFrame({"Name": ["Someone Else"], "Pro Team": ["SAS"], "injury_status": ["OUT"]})
+        self._at(monkeypatch, 0)
+        assert [(b.player, b.status) for b in inj.injury_badges_from_frame(self.NIGHT, players)] == [("Late Star", "Out")]
+        assert {b.player for b in inj.injury_badges_from_frame(date(2026, 12, 11), players)} == {"Next Night", "Someone Else"}
+        assert inj.injury_badges_from_frame(date(2026, 12, 9), players) == []
+        self._at(monkeypatch, 9)
+        assert inj.injury_badges_from_frame(self.NIGHT, players) == []
+
+    @pytest.mark.asyncio
+    async def test_no_espn_request_for_last_night(self, monkeypatch):
+        from unittest.mock import AsyncMock
+        from app.services.data_provider import DataProvider
+
+        espn = AsyncMock()
+        monkeypatch.setattr(DataProvider(), "get_players_df", espn)
+        monkeypatch.setattr(inj, "espn_return_dates", AsyncMock(return_value=None))
+        self._at(monkeypatch, 1)
+        assert [b.player for b in await inj.injury_badges(self.NIGHT)] == ["Late Star"]
+        espn.assert_not_awaited()
+        self._at(monkeypatch, 9)
+        assert await inj.injury_badges(self.NIGHT) == []
 
 
 class TestDeploy:

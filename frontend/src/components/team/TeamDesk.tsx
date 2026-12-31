@@ -100,34 +100,36 @@ export function TeamDesk({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
                 </button>
               )}
               {period && <WeightedMark />}
-              <span className="flex-1" />
-              {(t.view === 'ahead' || t.view === 'schedule') && <B2bKey />}
-              {t.view === 'schedule' && (
-                <>
-                  <VolumeKey />
-                  <Segmented
-                    label="Days in the schedule" className="mr-fit"
-                    options={SCHEDULE_LENGTHS.map(days => ({ value: String(days), label: `${days} days` }))}
-                    value={String(t.scheduleLength)}
-                    onChange={value => t.setScheduleLength(Number(value) as TeamDetailPage['scheduleLength'])}
-                  />
-                </>
-              )}
-              {t.sort && <button type="button" className="mr-link" onClick={t.resetSort}>Lineup order</button>}
-              {t.viewId === 'night' && t.isTonight && <Chip on={t.noSpoilers} onClick={() => t.setNoSpoilers(!t.noSpoilers)}>No spoilers</Chip>}
-              {board.canFilterPlayed && <Chip on={t.onlyPlayed} onClick={() => t.setOnlyPlayed(!t.onlyPlayed)} title="Only players with a stat line">Played only</Chip>}
-              {period && (
-                <>
-                  <Segmented
-                    label="Numbers" className="mr-fit"
-                    options={[{ value: 'game', label: 'Per game' }, { value: 'total', label: 'Totals' }]}
-                    value={t.showAverages ? 'game' : 'total'}
-                    onChange={value => t.setShowAverages(value === 'game')}
-                  />
-                  <Chip on={picking} onClick={() => setPicking(!picking)} title="Choose who counts in the team's numbers">Who counts</Chip>
-                </>
-              )}
-              {board.canColor && <Chip on={t.heatmap} onClick={() => t.setHeatmap(!t.heatmap)} title="Color every number by its Z score">Heatmap</Chip>}
+              {/* One group: when the row is full they all move to a second line, never one of them alone. */}
+              <div className="mr-tm-tools-end">
+                {(t.view === 'ahead' || t.view === 'schedule') && <B2bKey />}
+                {t.view === 'schedule' && (
+                  <>
+                    <VolumeKey />
+                    <Segmented
+                      label="Days in the schedule" className="mr-fit"
+                      options={SCHEDULE_LENGTHS.map(days => ({ value: String(days), label: `${days} days` }))}
+                      value={String(t.scheduleLength)}
+                      onChange={value => t.setScheduleLength(Number(value) as TeamDetailPage['scheduleLength'])}
+                    />
+                  </>
+                )}
+                {t.sort && <button type="button" className="mr-link" onClick={t.resetSort}>Lineup order</button>}
+                {t.viewId === 'night' && t.isTonight && <Chip on={t.noSpoilers} onClick={() => t.setNoSpoilers(!t.noSpoilers)}>No spoilers</Chip>}
+                {board.canFilterPlayed && <Chip on={t.onlyPlayed} onClick={() => t.setOnlyPlayed(!t.onlyPlayed)} title="Only players with a stat line">Played only</Chip>}
+                {period && (
+                  <>
+                    <Segmented
+                      label="Numbers" className="mr-fit"
+                      options={[{ value: 'game', label: 'Per game' }, { value: 'total', label: 'Totals' }]}
+                      value={t.showAverages ? 'game' : 'total'}
+                      onChange={value => t.setShowAverages(value === 'game')}
+                    />
+                    <Chip on={picking} onClick={() => setPicking(!picking)} title="Choose who counts in the team's numbers">Who counts</Chip>
+                  </>
+                )}
+                {board.canColor && <Chip on={t.heatmap} onClick={() => t.setHeatmap(!t.heatmap)} title="Color every number by its Z score">Heatmap</Chip>}
+              </div>
             </div>
           </div>
           <PeriodCoverage t={t} team={team} />

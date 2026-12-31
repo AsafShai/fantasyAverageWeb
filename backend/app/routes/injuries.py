@@ -26,7 +26,8 @@ async def get_injury_badges(
 ):
     """Every player's injury badge for one day: the NBA report's status when his
     team has submitted it for that day's game, otherwise ESPN's status (marked
-    source="espn"). Days before today have no badges."""
+    source="espn"). Days before today have no badges, except last night's report
+    until 09:00 ET: its late games are still on after midnight."""
     today = injury_service.today_et()
     if date is None:
         day = today
@@ -35,7 +36,7 @@ async def get_injury_badges(
             day = date_cls.fromisoformat(date)
         except ValueError:
             raise HTTPException(status_code=400, detail="date must be YYYY-MM-DD")
-    badges = await injury_service.injury_badges(day, include_available=include_available) if day >= today else []
+    badges = await injury_service.injury_badges(day, include_available=include_available)
     return InjuryBadgesResponse(date=day.isoformat(), badges=badges)
 
 

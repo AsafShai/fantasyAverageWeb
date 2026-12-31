@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { NbaTeamInfo } from '../types/api'
-import { nbaTeamLogoUrl } from '../utils/nbaImages'
+import { DARK_LOGO_EDGE, nbaTeamLogoUrl } from '../utils/nbaImages'
 import { Button, useClickAway } from '../ui'
 
 /** Team logo that hides itself if ESPN has no file for the code. */
@@ -16,7 +16,7 @@ export function NbaTeamLogo({ abbr, size = 24 }: { abbr: string; size?: number }
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="shrink-0 object-contain"
+      className={`shrink-0 object-contain ${DARK_LOGO_EDGE}`}
       style={{ width: size, height: size }}
     />
   )

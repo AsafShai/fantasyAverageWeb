@@ -93,11 +93,12 @@ export function weekScheduleDays(today: string = easternToday(), length: number 
   })
 }
 
+/** Every NBA game as the pages write it, by `TEAM|date`: "vs BOS" at home, "@ BOS" away. */
 export function opponentsByTeamDate(schedule: ScheduleResponse): Map<string, string> {
   const opponents = new Map<string, string>()
   for (const team of schedule.teams) {
     for (const game of team.games) {
-      opponents.set(`${team.abbreviation}|${game.date}`, game.opponent_abbreviation)
+      opponents.set(`${team.abbreviation}|${game.date}`, `${game.is_home ? 'vs' : '@'} ${game.opponent_abbreviation}`)
     }
   }
   return opponents
