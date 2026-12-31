@@ -2814,6 +2814,8 @@ export interface components {
             game_id?: string;
             is_home?: boolean;
             usg?: number;
+            /** @constant */
+            on_court?: true;
         };
         RosterDayStats: {
             /** @default 0 */

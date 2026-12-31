@@ -1,6 +1,7 @@
 """The team page's Daily roster on a live night (plan section 7 step 3) and
 the game result on every player line (Asaf, 2026-11-13: final results always,
 live scores and clocks only with LIVE_STANDINGS_ENABLED on)."""
+import asyncio
 import json
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -66,6 +67,16 @@ BOARD = {"games": [
 ]}
 
 
+def _floor(pid, on_court, usg="18.5%"):
+    return {"player_id": str(pid), "on_court": on_court, "usg": usg}
+
+
+def _box(detail="Q3 4:12", status="live"):
+    return {"game_id": GAME_B, "status": status, "status_detail": detail,
+            "away": {"starters": [_floor(12, True)], "bench": [_floor(99, False, "")]},
+            "home": {"starters": [_floor(98, True)], "bench": []}}
+
+
 def _provider(live_state):
     provider = MagicMock()
     provider.get_team_names = AsyncMock(return_value=[{"team_id": 1, "team_name": "A"}])
@@ -77,7 +88,7 @@ def _provider(live_state):
     return provider
 
 
-async def _day(monkeypatch, *, flag, now_ms, live_state=None, day=None):
+async def _day(monkeypatch, *, flag, now_ms, live_state=None, day=None, boxscore=None):
     monkeypatch.setattr(settings, "live_standings_enabled", flag)
     service = svc.RosterDayService()
     service._db = _FakeDB()
@@ -91,6 +102,7 @@ async def _day(monkeypatch, *, flag, now_ms, live_state=None, day=None):
          patch.object(svc.schedule_service, "get_season_start_date", AsyncMock(return_value=SEASON_START)), \
          patch.object(svc, "eastern_today", return_value=date(2026, 11, 13)), \
          patch.object(svc.box_score_service, "scoreboard_for", scoreboard), \
+         patch.object(svc.box_score_service, "boxscore_for", boxscore or AsyncMock(return_value=_box())), \
          patch.object(live_overlay_service, "_now_ms", lambda: now_ms), \
          patch.object(service, "_get", side_effect=fake_get):
         result = await service.get_roster_day(1, day)
@@ -137,6 +149,42 @@ async def test_flag_on_lines_statuses_and_games(monkeypatch):
     assert by_id[15].status == "no_game" and by_id[15].game is None and by_id[15].game_id is None
     assert by_id[16].lineup_slot == "UTIL" and by_id[16].player_name == "P16"
     scoreboard.assert_awaited_once()                     # one shared request for the day
+
+
+async def _on_court(monkeypatch, boxscore):
+    day, _, _ = await _day(monkeypatch, flag=True, now_ms=TIP + 30 * MIN, live_state=LIVE, boxscore=boxscore)
+    return {p.player_id for p in day.players if p.on_court}, day
+
+
+@pytest.mark.asyncio
+async def test_a_player_on_the_floor_is_marked(monkeypatch):
+    boxscore = AsyncMock(return_value=_box())
+    marked, day = await _on_court(monkeypatch, boxscore)
+    assert marked == {12}
+    body = {p["player_id"]: p for p in day.model_dump(mode="json")["players"]}
+    assert body[12]["on_court"] is True and "on_court" not in body[11]
+    # Usage so far comes with it; nobody without a line has any.
+    assert body[12]["usg"] == 18.5 and "usg" not in body[13]
+    assert {call.args[0] for call in boxscore.await_args_list} == {GAME_A, GAME_B}   # not the games to come
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("box", [_box("Halftime"), _box("End of 1st"), _box("Final", status="final")])
+async def test_nobody_is_on_the_floor_in_a_break_or_after_the_game(monkeypatch, box):
+    assert (await _on_court(monkeypatch, AsyncMock(return_value=box)))[0] == set()
+
+
+@pytest.mark.asyncio
+async def test_the_roster_comes_without_the_mark_when_the_box_fails_or_is_slow(monkeypatch):
+    marked, day = await _on_court(monkeypatch, AsyncMock(side_effect=RuntimeError("down")))
+    assert marked == set() and len(day.players) == 6
+
+    async def slow(_game_id):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(svc, "BOXES_WAIT_S", 0.01)
+    marked, day = await asyncio.wait_for(_on_court(monkeypatch, slow), 2)
+    assert marked == set() and len(day.players) == 6
 
 
 @pytest.mark.asyncio

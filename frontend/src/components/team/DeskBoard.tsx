@@ -3,15 +3,13 @@ import type { BoardRow, TeamBoard } from '../../hooks/useTeamBoard'
 import type { TeamDetailPage } from '../../hooks/useTeamDetailPage'
 import type { PlayerMatchup } from '../../types/api'
 import { injuryBadgeTitle } from '../../utils/injuryBadges'
-import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { formatSlateDate } from '../../utils/slateWindow'
 import { splitName, STAT_KEYS, STAT_NAME, statLabel, type SortKey, type StatKey } from '../../utils/teamBoard'
 import { slateVolume } from '../../utils/teamNights'
 import { ariaSort, Checkbox, cx, InjuryMark, SortButton, Table } from '../../ui'
 import { NbaTeamLogo } from '../NbaTeamSelect'
-import { PlayerHeadshot } from '../PlayerHeadshot'
 import PlayerNameLink from '../PlayerNameLink'
-import { BoxScoreLink, DayGame, GameAhead, LiveClock, MoveTag, NbaCount, NextNights, NextNightsHead, SlotTag, StatText, ZButton } from './boardParts'
+import { BoxScoreLink, DayGame, GameAhead, LiveClock, MoveTag, NbaCount, NextNights, NextNightsHead, OnCourt, PlayerPhoto, SlotTag, StatText, StatValue, ZButton } from './boardParts'
 
 export interface BoardActions {
   /** Opens the matchup and projection of a player's game. */
@@ -82,7 +80,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
         </SortButton>
         {head.z != null && (
           <span className="mr-tm-tot">
-            <ZButton z={head.z} live={head.live} label={head.title} onClick={head.explain && (() => openTeam())} />
+            <ZButton z={head.z} label={head.title} onClick={head.explain && (() => openTeam())} />
           </span>
         )}
       </th>
@@ -166,7 +164,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
               data-testid="team-row"
               className={cx(
                 bench && 'mr-tm-first-bench', openRow && 'mr-tm-opens', !row.counted && 'mr-tm-skipped',
-                lit !== null && player.id === lit && 'mr-tm-lit', (row.note || row.out) && 'mr-tm-idle',
+                lit !== null && player.id === lit && 'mr-tm-lit', ((row.note && !row.onCourt) || row.out) && 'mr-tm-idle',
               )}
               onClick={openRow ?? undefined}
             >
@@ -177,7 +175,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
               </td>
               <th scope="row" className="mr-tm-c-who">
                 <span className="mr-tm-who">
-                  <PlayerHeadshot playerId={player.id} size={34} teamLogo={logo(player.team)} />
+                  <PlayerPhoto row={row} size={34} />
                   <span>
                     <span className="mr-tm-who-sub">{[first, player.team, player.positions.join(', ')].filter(Boolean).join(' · ')}</span>
                     <span className="mr-tm-who-last">
@@ -186,6 +184,7 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
                       </PlayerNameLink>
                       {player.injury && <InjuryMark status={player.injury.status} source={player.injury.source} title={injuryBadgeTitle(player.injury)} />}
                       <MoveTag move={player.move} />
+                      {row.onCourt && <OnCourt />}
                     </span>
                   </span>
                 </span>
@@ -200,11 +199,11 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
                 <td key={key}>
                   {key === 'z' ? (
                     <ZButton
-                      z={row.z} live={row.live} label={player.name}
+                      z={row.z} label={player.name}
                       onClick={row.explain && (event => onZ(row, event.currentTarget.closest<HTMLElement>(ROW_OF) ?? event.currentTarget))}
                     />
                   ) : (
-                    <span className={cx('mr-tm-stat', row.live && 'mr-soft', row.cells?.[key]?.sub && 'mr-two')} style={row.heat[key]}><StatText cell={row.cells?.[key]} /></span>
+                    <StatValue row={row} stat={key} night={t.night} />
                   )}
                 </td>
               ))}
@@ -226,7 +225,6 @@ export function DeskBoard({ t, board, rows, lit, picking, onMatchup, onZ }: Desk
   )
 }
 
-const logo = (team: string) => (team && team !== 'FA' ? nbaTeamLogoUrl(team, 64) : null)
 
 /** The player's game that night: opponent, score, and why he has no numbers. */
 function NightGameCell({ row }: { row: BoardRow }) {

@@ -3,12 +3,10 @@ import type { BoardRow, TeamBoard } from '../../hooks/useTeamBoard'
 import type { TeamDetailPage } from '../../hooks/useTeamDetailPage'
 import type { BoardActions } from '../../components/team/DeskBoard'
 import {
-  BoxScoreLink, DayGame, GameAhead, LiveClock, MoveTag, NbaCount, NextNights, NextNightsHead, SlotTag, StatText, ZButton,
+  BoxScoreLink, DayGame, GameAhead, LiveClock, MoveTag, NbaCount, NextNights, NextNightsHead, OnCourt, PlayerPhoto, SlotTag, StatText, StatValue, ZButton,
 } from '../../components/team/boardParts'
 import { NbaTeamLogo } from '../../components/NbaTeamSelect'
-import { PlayerHeadshot } from '../../components/PlayerHeadshot'
 import PlayerNameLink from '../../components/PlayerNameLink'
-import { nbaTeamLogoUrl } from '../../utils/nbaImages'
 import { injuryBadgeTitle } from '../../utils/injuryBadges'
 import { formatSlateDate } from '../../utils/slateWindow'
 import { splitName, STAT_KEYS, STAT_NAME, statLabel, type SortKey } from '../../utils/teamBoard'
@@ -86,7 +84,7 @@ export function PhoneBoardHead({ t, board, box, onScroll, at, onMore, onZ }: Omi
         {stats && STAT_KEYS.map(key => (key === 'z' ? (
           <div key="z" className="mr-tm-ph">
             {sortable('z', STAT_NAME.z, 'Z')}
-            {head.z != null && <span className="mr-tm-tot"><ZButton z={head.z} live={head.live} label={head.title} onClick={head.explain && (event => onZ('team', event.currentTarget))} /></span>}
+            {head.z != null && <span className="mr-tm-tot"><ZButton z={head.z} label={head.title} onClick={head.explain && (event => onZ('team', event.currentTarget))} /></span>}
           </div>
         ) : sortable(key, STAT_NAME[key], statLabel(key, view), head.cells?.[key] && <span className="mr-tm-tot"><StatText cell={head.cells[key]} /></span>)))}
         {stats && <div className="mr-tm-ph mr-tm-c-next"><NextNightsHead days={board.nextDays} /></div>}
@@ -146,11 +144,11 @@ export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatc
       else event.currentTarget.querySelector<HTMLElement>('.mr-tm-pname')?.click()
     }
     return (
-      <tr key={row.key} data-testid="team-row" onClick={onTap} className={cx((row.note || row.out) && 'mr-tm-idle', !row.counted && 'mr-tm-skipped', lit !== null && player.id === lit && 'mr-tm-lit')}>
+      <tr key={row.key} data-testid="team-row" onClick={onTap} className={cx(((row.note && !row.onCourt) || row.out) && 'mr-tm-idle', !row.counted && 'mr-tm-skipped', lit !== null && player.id === lit && 'mr-tm-lit')}>
         <th scope="row" className="mr-tm-p-who">
           <span className="mr-tm-p-in">
             <span className="mr-tm-p-face">
-              <PlayerHeadshot playerId={player.id} size={33} teamLogo={player.team && player.team !== 'FA' ? nbaTeamLogoUrl(player.team, 64) : null} />
+              <PlayerPhoto row={row} size={33} />
               {picking
                 ? <Checkbox className="mr-tm-check" checked={row.counted} disabled={!row.cells} aria-label={`Count ${player.name} in the team's numbers`} onChange={() => t.toggleCounted(player.name)} />
                 : <SlotTag slot={row.slot} />}
@@ -173,8 +171,8 @@ export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatc
         {stats && row.cells && STAT_KEYS.map(key => (
           <td key={key} className="mr-tm-p-stat">
             {key === 'z'
-              ? <ZButton z={row.z} live={row.live} label={player.name} onClick={row.explain && (event => onZ(row, event.currentTarget))} />
-              : <span className={cx('mr-tm-stat', row.live && 'mr-soft', row.cells?.[key]?.sub && 'mr-two')} style={row.heat[key]}><StatText cell={row.cells?.[key]} /></span>}
+              ? <ZButton z={row.z} label={player.name} onClick={row.explain && (event => onZ(row, event.currentTarget))} />
+              : <StatValue row={row} stat={key} night={t.night} />}
           </td>
         ))}
         {stats && <td className="mr-tm-c-next"><NextNights games={games} team={player.team} days={board.nextDays} /></td>}
@@ -248,7 +246,12 @@ function PlayerLine({ row, view }: { row: BoardRow; view: TeamDetailPage['view']
         <b className={game.b2b ? 'mr-b2b' : undefined}>{game.title}</b>
         <span>{game.result}</span>
       </BoxScoreLink>
-      {game.clock && <LiveClock clock={game.clock} />}
+      {(game.clock || row.onCourt) && (
+        <span className="mr-tm-now">
+          {row.onCourt && <OnCourt short />}
+          {game.clock && <LiveClock clock={game.clock} dot={!row.onCourt} />}
+        </span>
+      )}
     </>
   )
 }

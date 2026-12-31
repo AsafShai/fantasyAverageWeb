@@ -43,7 +43,7 @@ class RosterDayGame(BaseModel):
 
 
 class RosterDayPlayer(OmitWhenNone):
-    omit_when_none: ClassVar[tuple[str, ...]] = ('game', 'game_id', 'is_home', 'usg')
+    omit_when_none: ClassVar[tuple[str, ...]] = ('game', 'game_id', 'is_home', 'usg', 'on_court')
     player_id: int
     player_name: str
     positions: list[str]
@@ -62,9 +62,12 @@ class RosterDayPlayer(OmitWhenNone):
     game_id: Optional[str] = None
     # He plays that game at home.
     is_home: Optional[bool] = None
-    # USG% of that game, from the stored box scores. Left out for today and for a
-    # night whose box scores are not stored yet.
+    # USG% of that game, so far while it is on. Left out while its box score is
+    # not known, and on a past night whose box scores are not stored yet.
     usg: Optional[float] = None
+    # He is on the floor right now. Left out when he is not, in the breaks
+    # between periods, and while it is not known.
+    on_court: Optional[Literal[True]] = None
 
 
 class RosterDayMovePlayer(BaseModel):

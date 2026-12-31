@@ -39,11 +39,11 @@ const game = (status: Phase | 'scheduled', tip: number, mine?: number, theirs?: 
 })
 
 // One player per row: slot, name, positions, pro team, opponent, then per moment.
-interface Row { slot: string; name: string; pos: string[]; pro: string; opp: string | null; tip?: number; final?: ReturnType<typeof line> | 'dnp'; live?: ReturnType<typeof line>; result?: [number, number]; score?: [number, number]; clock?: string; finalByLive?: boolean }
+interface Row { slot: string; name: string; pos: string[]; pro: string; opp: string | null; tip?: number; final?: ReturnType<typeof line> | 'dnp'; live?: ReturnType<typeof line>; result?: [number, number]; score?: [number, number]; clock?: string; finalByLive?: boolean; onCourt?: true }
 const ROWS: Row[] = [
   { slot: 'PG', name: 'Ryan Rollins', pos: ['PG', 'SG'], pro: 'MIL', opp: null },
   { slot: 'SG', name: "De'Anthony Melton", pos: ['PG', 'SG'], pro: 'GSW', opp: null },
-  { slot: 'SF', name: 'Ausar Thompson', pos: ['SF', 'PF'], pro: 'DET', opp: 'WAS', tip: 23, final: line(31, 5, 11, 2, 4, 0, 8, 4, 3, 1, 12), live: line(22, 3, 8, 1, 2, 0, 5, 3, 2, 1, 7), result: [112, 104], score: [78, 71], clock: 'Q3 4:12' },
+  { slot: 'SF', name: 'Ausar Thompson', pos: ['SF', 'PF'], pro: 'DET', opp: 'WAS', tip: 23, final: line(31, 5, 11, 2, 4, 0, 8, 4, 3, 1, 12), live: line(22, 3, 8, 1, 2, 0, 5, 3, 2, 1, 7), result: [112, 104], score: [78, 71], clock: 'Q3 4:12', onCourt: true },
   { slot: 'PF', name: 'Tari Eason', pos: ['SF', 'PF'], pro: 'HOU', opp: null },
   { slot: 'C', name: 'Zach Edey', pos: ['C'], pro: 'MEM', opp: null },
   { slot: 'G', name: 'Dyson Daniels', pos: ['PG', 'SG'], pro: 'ATL', opp: null },
@@ -72,7 +72,7 @@ function rosterDay(moment: Moment) {
       return { ...base, status: 'scheduled', stats: null, ...(flagOn ? { game: game('pre', r.tip) } : {}) }
     }
     if (phase === 'live') {
-      return { ...base, status: 'live', stats: r.live, game: game('live', r.tip, r.score?.[0], r.score?.[1], r.clock) }
+      return { ...base, status: 'live', stats: r.live, on_court: r.onCourt, game: game('live', r.tip, r.score?.[0], r.score?.[1], r.clock) }
     }
     const final = game('final', r.tip, r.result?.[0], r.result?.[1], 'Final')
     return r.final === 'dnp'
@@ -132,6 +132,23 @@ async function choose(page: Page, desktop: string, phone: RegExp) {
   await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
+test('team page: an update during the games lights up what changed, and brings usage with it', async ({ page }) => {
+  await page.clock.install({ time: new Date(AS_OF) })
+  await atMoment(page, 'games live')
+  const before = rosterDay('games live')
+  const day = (reb: number, usg: number) => ({ ...before, players: before.players.map(p => (p.player_name === 'Ausar Thompson' && 'stats' in p && p.stats ? { ...p, usg, stats: { ...p.stats, reb } } : p)) })
+  let now = day(5, 18.5)
+  await page.route(/\/teams\/1\/roster-day/, route => route.fulfill({ json: now }))
+  await page.goto(teamPage(page))
+  const ausar = row(page, 'Ausar Thompson')
+  await expect(ausar).toContainText('18.5')
+  await expect(page.locator('.mr-tm-flash')).toHaveCount(0)
+  now = day(6, 21.4)
+  await page.clock.fastForward(61_000)
+  await expect(ausar).toContainText('21.4')
+  await expect(page.locator('.mr-tm-flash')).toHaveText(['6'])
+})
+
 for (const moment of Object.keys(LIVE_BLOCKS) as Moment[]) {
   test(`team page: ${moment}`, async ({ page }) => {
     await atMoment(page, moment)
@@ -153,6 +170,8 @@ for (const moment of Object.keys(LIVE_BLOCKS) as Moment[]) {
         await expect(note).toHaveText('Live · 2 starters playing now')
         await expect(ausar).toContainText('78–71')
         await expect(ausar).toContainText('Q3 4:12')
+        await expect(ausar.getByTitle('On the court now')).toBeVisible()
+        await expect(page.getByTestId('team-row').getByTitle('On the court now')).toHaveCount(1)
         await expect(kawhi).toContainText('L 104–110')
         // 7 and 4 so far: starters only.
         await expect(totalPoints(page)).toContainText('11')

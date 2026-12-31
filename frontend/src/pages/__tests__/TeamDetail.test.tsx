@@ -1,9 +1,11 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Player, RosterDay, TeamDetail as TeamDetailData } from '../../types/api';
 import { renderWithProviders } from '../../test/helpers';
+import { StatValue, ZButton } from '../../components/team/boardParts';
+import type { BoardRow } from '../../hooks/useTeamBoard';
 import TeamDetail from '../TeamDetail';
 
 function player(name: string, id: number, teamId: number): Player {
@@ -262,6 +264,54 @@ describe('TeamDetail: tonight, live', () => {
     expect(within(row).getByText('15').parentElement!.getAttribute('style') ?? '').not.toMatch(/background-color/);
     // 15 so far + 12 final.
     expect(screen.getByRole('columnheader', { name: /PTS/ })).toHaveTextContent('27');
+  });
+
+  it('marks a player only while he is on the court, also before his first stats, and not with No spoilers', async () => {
+    const [jarace, ausar] = LIVE_NIGHT.players;
+    const sub = { ...jarace, player_name: 'Zach Edey', player_id: 5, lineup_slot: 'C', stats: null };
+    openNight({ ...LIVE_NIGHT, players: [{ ...jarace, on_court: true }, ausar, { ...sub, on_court: true }, { ...sub, player_name: 'Paul Reed', player_id: 6, lineup_slot: 'PF' }] } as unknown as RosterDay, '/team/1');
+    await findPlayer('Jarace Walker');
+    const header = (name: string) => within(rowOf(name)).getByRole('rowheader');
+    expect(header('Jarace Walker')).toHaveTextContent('On court');
+    expect(header('Zach Edey')).toHaveTextContent('On court');
+    expect(rowOf('Zach Edey')).toHaveTextContent('No stats yet');
+    expect(rowOf('Paul Reed')).toHaveTextContent('Not in yet');
+    expect(screen.getAllByTitle('On the court now')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('button', { name: 'No spoilers' }));
+    expect(screen.queryByTitle('On the court now')).toBeNull();
+  });
+
+  it('colours Z by the rule of the whole site while games are on, with the heatmap off too', async () => {
+    openNight(LIVE_NIGHT, '/team/1');
+    await findPlayer('Jarace Walker');
+    await userEvent.click(screen.getByRole('button', { name: 'Heatmap' }));
+    const zs = [screen.getByRole('button', { name: /^Jarace Walker: Z/ }), screen.getByRole('button', { name: /^Starters: Z/ })];
+    for (const z of zs) {
+      const value = Number(z.textContent!.replace('−', '-'));
+      expect(z).toHaveClass(value >= 0.5 ? 'mr-up' : value <= -0.5 ? 'mr-down' : 'mr-flat');
+    }
+    const { container } = render(<>{[0.5, 0.47, -0.44, -0.52].map(z => <ZButton key={z} z={z} label="Z" />)}</>);
+    expect([...container.children].map(el => el.className.split(' ').at(-1))).toEqual(['mr-up', 'mr-flat', 'mr-flat', 'mr-down']);
+  });
+
+  it('lights up a number that an update changed, only while his game is on, and not for another night', () => {
+    const row = (reb: string, live = true) => ({ live, heat: {}, cells: { reb: { text: reb }, usg_pct: { text: reb } } }) as unknown as BoardRow;
+    const cell = (reb: string, live = true, night = '2026-11-05', stat: 'reb' | 'usg_pct' = 'reb') => <StatValue row={row(reb, live)} stat={stat} night={night} />;
+    const { container, rerender } = render(cell('4'));
+    const lit = () => container.querySelector('.mr-tm-flash')?.textContent ?? null;
+    expect(lit()).toBeNull();
+    rerender(cell('5'));
+    expect(lit()).toBe('5');
+    const first = container.querySelector('.mr-tm-flash');
+    rerender(cell('6'));
+    expect(lit()).toBe('6');
+    expect(container.querySelector('.mr-tm-flash')).not.toBe(first); // a new light, not the end of the last one
+    rerender(cell('9', true, '2026-11-04'));
+    expect(lit()).toBeNull();
+    rerender(cell('10', false, '2026-11-04'));
+    expect(lit()).toBeNull();
+    rerender(cell('20', true, '2026-11-04', 'usg_pct'));
+    expect(lit()).toBeNull();
   });
 
   it('puts what to like in an opponent in the cell of that game, not under the player', async () => {
