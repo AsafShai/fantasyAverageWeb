@@ -218,8 +218,8 @@ export function useTeamBoard(t: TeamDetailPage) {
   // "Next 7 nights": tonight counts until its games start.
   const tonightIsOn = liveMoment(team?.live) !== null || (isTonight && nightView && !!rosterDay)
   const nextDays = useMemo(
-    () => weekScheduleDays(ahead ? addDays(night, 1) : tonightIsOn ? addDays(tonight, 1) : tonight, 7),
-    [ahead, night, tonight, tonightIsOn],
+    () => weekScheduleDays(ahead ? addDays(night, 1) : tonightIsOn ? addDays(tonight, 1) : tonight, ahead ? t.scheduleLength : 7),
+    [ahead, night, tonight, tonightIsOn, t.scheduleLength],
   )
 
   // ── rows ──
@@ -301,6 +301,7 @@ export function useTeamBoard(t: TeamDetailPage) {
       out,
       matchup: game && matchup?.opponent === game.opponent ? matchup : null,
       ranks,
+      games: gamesBetween(games, p.pro_team, [{ date: night }, ...nextDays] as typeof nextDays),
       value: key => (key === 'rank_last_15' ? ranks.last_15 : key === 'rank_season' ? ranks.season : null),
     }
   }

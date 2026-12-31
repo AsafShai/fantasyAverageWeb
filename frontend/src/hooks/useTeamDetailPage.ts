@@ -36,7 +36,7 @@ export type ViewId = 'night' | 'schedule' | 'last_7' | 'last_15' | 'last_30' | '
 
 const NIGHTS_POLL_MS = 5_000
 
-export const SCHEDULE_LENGTHS = [7, 14, 28] as const
+export const SCHEDULE_LENGTHS = [7, 14] as const
 export type ScheduleLength = (typeof SCHEDULE_LENGTHS)[number]
 
 const TEAM_DETAIL_URL_SCHEMA = {
@@ -68,7 +68,7 @@ export function useTeamDetailPage(phone: boolean) {
   // '' = today (kept out of the URL so a shared link always opens on the current day).
   const [pickedNight, setPickedNight] = useState<string>(urlState.day)
   const [tab, setTab] = useState<TeamTab>(urlState.tab)
-  const [scheduleLength, setScheduleLength] = useState<ScheduleLength>(() => (phone || window.innerWidth < 968 ? 7 : 14))
+  const [scheduleLength, setScheduleLength] = useState<ScheduleLength>(7)
 
   const isCustom = timePeriod === 'custom' && customRange !== null
   useEffect(() => {

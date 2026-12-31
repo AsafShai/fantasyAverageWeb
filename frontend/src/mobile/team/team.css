@@ -564,3 +564,19 @@ button.mr-tm-option { cursor: pointer; }
   .mr-tm-desk .mr-tm-roster-top { position: static; }
   .mr-tm-desk .mr-tm-desk-table thead th { top: 56px; }
 }
+
+/* Two weeks beside the night: tighter days, and the matchup under the opponent. */
+.mr-tm-games8 { text-align: center; line-height: 14px; }
+.mr-tm-desk-table.mr-14 thead button .mr-tm-th-k { white-space: normal; font-size: 10px; line-height: 11px; }
+.mr-tm-desk-table.mr-14 .mr-tm-nba { padding: 0 4px; }
+.mr-tm-desk-table.mr-14 thead button .mr-tm-nba i { display: none; }
+.mr-tm-desk-table.mr-14 .mr-tm-day-on > span { font-size: 9.5px; letter-spacing: -0.03em; }
+.mr-tm-desk-table.mr-14 .mr-tm-who-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 118px; }
+.mr-tm-desk-table.mr-14 .mr-tm-rank-cell { font-size: 13px; }
+.mr-tm-desk-table.mr-14 .mr-tm-ahead { flex-direction: column; align-items: flex-start; gap: 0; }
+.mr-tm-desk-table.mr-14 .mr-tm-tonight-cell .mr-tm-game-sub { display: none; }
+.mr-tm-desk-table.mr-14 .mr-tm-tonight-cell .mr-tm-game-cell { font-size: 13px; }
+@media (max-width: 1279px) {
+  .mr-tm-desk-table.mr-14 .mr-tm-day-on > span { display: none; }
+  .mr-tm-desk-table.mr-14 .mr-tm-who-sub { max-width: 84px; }
+}

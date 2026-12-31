@@ -11,6 +11,7 @@ import { useBoardWindows } from '../../components/team/useBoardWindows'
 import { useTeamTrades } from '../../components/team/useTeamTrades'
 import { ZSheet } from '../../components/team/ZPanel'
 import { TeamShareButton } from '../../components/share/TeamShareButton'
+import { B2bKey } from '../../components/team/boardParts'
 import { WeightedMark } from '../../components/WeightedMark'
 import { useTeamBoard } from '../../hooks/useTeamBoard'
 import { SCHEDULE_LENGTHS, type TeamDetailPage, type ViewId } from '../../hooks/useTeamDetailPage'
@@ -31,7 +32,6 @@ const TABS: Record<TeamTab, string> = { roster: 'Roster', slots: 'Slot usage', t
 
 const VIEWS: { value: ViewId; label: string }[] = [
   { value: 'night', label: 'Night' },
-  { value: 'schedule', label: 'Schedule' },
   { value: 'last_7', label: '7d' },
   { value: 'last_15', label: '15d' },
   { value: 'last_30', label: '30d' },
@@ -137,22 +137,20 @@ function PhoneRoster({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" /></svg>
           </button>
         </div>
-        {(range || t.view === 'schedule' || (period && (board.weighted || picking))) && (
+        {(range || t.view === 'ahead' || (period && (board.weighted || picking))) && (
           <div className="mr-tm-pcap">
             {range && <><b>{formatShort(range.start)} – {formatShort(range.end)}</b><button type="button" className="mr-link" aria-label="Clear custom range" onClick={t.clearRange}>Clear ×</button></>}
             {period && <WeightedMark />}
             {period && picking && <button type="button" className="mr-link" onClick={() => setPicking(false)}>Done choosing</button>}
-            {t.view === 'schedule' && (
+            {t.view === 'ahead' && (
               <>
                 <Segmented
                   label="Days in the schedule" size="sm" className="mr-fit"
-                  options={SCHEDULE_LENGTHS.map(days => ({ value: String(days), label: `${days} days` }))}
+                  options={SCHEDULE_LENGTHS.map(days => ({ value: String(days), label: `Next ${days}` }))}
                   value={String(t.scheduleLength)}
                   onChange={value => t.setScheduleLength(Number(value) as TeamDetailPage['scheduleLength'])}
                 />
-                <button type="button" className="mr-link" aria-pressed={t.sort?.key === 'games'} onClick={() => t.onSort('games')}>
-                  Most games{t.sort?.key === 'games' && <span aria-hidden="true">{t.sort.dir === 'desc' ? ' ▼' : ' ▲'}</span>}
-                </button>
+                <B2bKey />
               </>
             )}
           </div>

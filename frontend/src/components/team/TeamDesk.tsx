@@ -25,7 +25,6 @@ import { ZPopover } from './ZPanel'
 
 const VIEWS: { value: ViewId; label: string }[] = [
   { value: 'night', label: 'This night' },
-  { value: 'schedule', label: 'Schedule' },
   { value: 'last_7', label: '7 days' },
   { value: 'last_15', label: '15 days' },
   { value: 'last_30', label: '30 days' },
@@ -102,13 +101,12 @@ export function TeamDesk({ t, team }: { t: TeamDetailPage; team: TeamDetail }) {
               {period && <WeightedMark />}
               {/* One group: when the row is full they all move to a second line, never one of them alone. */}
               <div className="mr-tm-tools-end">
-                {(t.view === 'ahead' || t.view === 'schedule') && <B2bKey />}
-                {t.view === 'schedule' && (
+                {t.view === 'ahead' && <><B2bKey /><VolumeKey /></>}
+                {t.view === 'ahead' && (
                   <>
-                    <VolumeKey />
                     <Segmented
-                      label="Days in the schedule" className="mr-fit"
-                      options={SCHEDULE_LENGTHS.map(days => ({ value: String(days), label: `${days} days` }))}
+                      label="Days ahead" className="mr-fit"
+                      options={SCHEDULE_LENGTHS.map(days => ({ value: String(days), label: `Next ${days}` }))}
                       value={String(t.scheduleLength)}
                       onChange={value => t.setScheduleLength(Number(value) as TeamDetailPage['scheduleLength'])}
                     />

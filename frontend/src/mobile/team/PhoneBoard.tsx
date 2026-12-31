@@ -95,6 +95,7 @@ export function PhoneBoardHead({ t, board, box, onScroll, at, onMore, onZ }: Omi
             <div className="mr-tm-ph mr-tm-tonight-col">
               <span className="mr-tm-th-k">{formatSlateDate(t.night, { weekday: 'short' })} {Number(t.night.slice(8))}</span>
               <b>{board.playingOn(t.night)} play</b>
+              {t.gamesReady && <NbaCount count={t.slates.get(t.night) ?? 0} volume={slateVolume(t.slates.get(t.night) ?? 0)} />}
             </div>
           </>
         )}
@@ -102,7 +103,7 @@ export function PhoneBoardHead({ t, board, box, onScroll, at, onMore, onZ }: Omi
           <button key={day.date} type="button" className="mr-tm-ph" onClick={() => t.pickNight(day.date)} aria-label={`Open ${formatSlateDate(day.date, { weekday: 'long', month: 'long', day: 'numeric' })}: ${board.playingOn(day.date)} play`}>
             <span className="mr-tm-th-k">{day.weekday} {Number(day.date.slice(8))}</span>
             <span className="mr-tm-tot">{board.playingOn(day.date)}</span>
-            {view === 'schedule' && t.gamesReady && <NbaCount count={t.slates.get(day.date) ?? 0} volume={slateVolume(t.slates.get(day.date) ?? 0)} />}
+            {t.gamesReady && <NbaCount count={t.slates.get(day.date) ?? 0} volume={slateVolume(t.slates.get(day.date) ?? 0)} />}
           </button>
         ))}
       </div>
@@ -161,7 +162,7 @@ export function PhoneBoard({ t, board, rows, box, onScroll, lit, picking, onMatc
                 </PlayerNameLink>
                 {player.injury && <InjuryMark status={player.injury.status} source={player.injury.source} title={injuryBadgeTitle(player.injury)} />}
               </span>
-              <PlayerLine row={row} view={view} />
+              <PlayerLine row={row} view={view} days={days.length} />
               <MoveTag move={player.move} />
             </span>
           </span>
@@ -233,11 +234,12 @@ function PhoneGameAhead({ row, onMatchup }: { row: BoardRow; onMatchup: BoardAct
 }
 
 /** Under the name: the game that night, a period's rank and games, or how many games are ahead. */
-function PlayerLine({ row, view }: { row: BoardRow; view: TeamDetailPage['view'] }) {
+function PlayerLine({ row, view, days }: { days: number; row: BoardRow; view: TeamDetailPage['view'] }) {
   const { game, next } = row
+  if (view === 'ahead') return <span className="mr-tm-p-sub">{row.games} {row.games === 1 ? 'game' : 'games'} in {days + 1} days</span>
   if (view === 'schedule') return <span className="mr-tm-p-sub">{row.games} {row.games === 1 ? 'game' : 'games'}</span>
   if (view === 'period') return row.gp > 0 ? <span className="mr-tm-p-sub">{row.rank == null ? '' : `#${row.rank} · `}{row.gp} GP</span> : null
-  if (view === 'ahead' || row.soon) return null
+  if (row.soon) return null
   if (!game) return next ? <span className="mr-tm-p-sub">Next: {next}</span> : null
   return (
     <>
