@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 import logging
 from zoneinfo import ZoneInfo
 
@@ -28,7 +28,7 @@ from app.utils.log_once import warn_on_change
 from model_stats_inference.serving.feature_store import FeatureStore
 from model_stats_inference.serving.inference import LiveInference, PredictionRequest, _as_date
 from model_stats_inference.serving.minutes import (
-    ABSENCE_FEATURES, MIN_GAMES, MODEL_PATH, SEASON_WEIGHT, SIGNIFICANT, MinutesModel, MinutesState,
+    ABSENCE_FEATURES, MIN_GAMES, MODEL_PATH, SEASON_WEIGHT, SIGNIFICANT, MinutesModel, MinutesState, history_start, replay,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,9 +45,6 @@ _STALE_DAYS = 10
 # entries cover the default view plus one date picked in the slate picker.
 _SLATE_PROJECTIONS_MAX = 2
 
-# Box scores the minutes model replays: this season, and enough of the last
-# for a player's ten latest games on opening night.
-_MINUTES_HISTORY_DAYS = 400
 # After a failed load (database down at warm-up) it is tried again this often,
 # so one blip does not leave the defaults on 60/40 until the next nightly.
 _MINUTES_RETRY_S = 600
@@ -340,16 +337,14 @@ async def _load_minutes() -> _Minutes | None:
         if not MODEL_PATH.exists():
             logger.warning(f"No minutes model at {MODEL_PATH}, defaults stay 60/40")
             return None
-        games = await DBService().get_minutes_games(_today() - timedelta(days=_MINUTES_HISTORY_DAYS))
+        games = await DBService().get_minutes_games(history_start(_today()))
         if not games:
             logger.warning("No box scores for the minutes model (database unavailable or empty), defaults stay 60/40")
             return None
 
         def _build() -> _Minutes:
             state = MinutesState()
-            for game_date, team_id, season, players, mins, positions, *stats in games:
-                lines = zip(players, mins, positions, zip(*stats, strict=True)) if stats else zip(players, mins, positions)
-                state.add_game(int(team_id), season, game_date, list(lines))
+            replay(state, games)
             return _Minutes(MinutesModel.load(), state)
 
         return await asyncio.to_thread(_build)

@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 
 from model_stats_inference.serving.minutes import (
-    ABSENCE_FEATURES, FEATURES, MODEL_PATH, MinutesModel, MinutesState, absence_of_played_night,
+    ABSENCE_FEATURES, FEATURES, MODEL_PATH, MinutesModel, MinutesState, absence_of_played_night, history_start, replay,
 )
 
 TEAM, DAY = 7, date(2026, 11, 1)
@@ -350,3 +350,69 @@ def test_a_played_night_tells_the_stat_models_who_really_sat():
     assert told[6]["OUT_N"] == 1.0
     # A new season: last season's absentee is not counted as sitting.
     assert absence_of_played_night(state, lines, DAY + timedelta(days=300), "2027-28")[6]["OUT_N"] == 0.0
+
+
+def test_his_last_games_are_read_with_how_they_went():
+    # Five games: a blowout win in which he sat early, three close ones, then an overtime.
+    state = MinutesState()
+    games = [(20.0, 30.0, 240.0), (34.0, 4.0, 240.0), (36.0, -6.0, 240.0), (35.0, 10.0, 240.0), (42.0, 2.0, 265.0)]
+    for g, (mine, margin, team_minutes) in enumerate(games):
+        state.add_game(TEAM, "2026-27", DAY + timedelta(days=2 * g), [(STAR, mine, "G"), (OTHER, team_minutes - mine, "F")], margin)
+    row = _row(state.night(TEAM, [STAR, OTHER], [], DAY + timedelta(days=10), True, "2026-27"), STAR)
+    assert (row["L1_AMARGIN"], row["OT_L1"], row["BLOW5"]) == (2.0, 1.0, 0.2)
+    assert row["CLOSE5"] == row["CLOSE10"] == (34.0 + 36.0 + 35.0 + 42.0) / 4      # the blowout is left out
+    assert row["MARGIN5"] == 8.0
+    assert (row["AVG30"], row["MAX30"]) == (33.4, 42.0)
+
+
+def test_a_game_with_no_margin_on_record_is_neither_close_nor_a_blowout():
+    row = _row(_night(_state(), [STAR, STARTER, BENCH, OTHER], []), STAR)
+    for name in ("L1_AMARGIN", "CLOSE5", "CLOSE10", "MARGIN5"):
+        assert row[name] != row[name]
+    assert (row["BLOW5"], row["OT_L1"]) == (0.0, 0.0)
+
+
+def test_a_centre_is_told_apart_when_a_centre_is_out():
+    state = MinutesState()
+    for g in range(6):
+        state.add_game(TEAM, "2026-27", DAY + timedelta(days=2 * g), [(1, 32.0, "C"), (2, 14.0, "C"), (3, 30.0, "G"), (4, 20.0, "PG")])
+    night = state.night(TEAM, [2, 3, 4], [1], DAY + timedelta(days=12), True, "2026-27")
+    backup, guard = _row(night, 2), _row(night, 3)
+    assert (backup["IS_C"], backup["IS_G"], guard["IS_C"], guard["IS_G"]) == (1.0, 0.0, 0.0, 1.0)
+    assert (backup["C_OUT_POS"], backup["C_D_OUT_POS"]) == (32.0, 32.0)
+    assert (guard["C_OUT_POS"], guard["C_D_OUT_POS"], guard["C_D_AVAIL_POS"]) == (0.0, 0.0, 0.0)
+    back = _row(state.night(TEAM, [1, 2, 3, 4], [], DAY + timedelta(days=12), True, "2026-27"), 2)
+    assert (back["C_OUT_POS"], back["C_D_AVAIL_POS"]) == (0.0, 0.0)
+
+
+def test_the_database_rows_are_replayed_with_or_without_stats_and_margin():
+    day = DAY
+    plain, full = MinutesState(), MinutesState()
+    replay(plain, [(day, TEAM, "2026-27", [STAR], [30.0], ["G"])])
+    replay(full, [(day, TEAM, "2026-27", [STAR], [30.0], ["G"], [20], [15], [5], [4], [6], [3], -12)])
+    replay(full, [(day + timedelta(days=2), TEAM, "2026-27", [STAR], [32.0], ["G"], [20], [15], [5], [4], [6], [3], None)])
+    assert list(plain.players[STAR].minutes) == [30.0] and plain.players[STAR].margins[0] != plain.players[STAR].margins[0]
+    assert full.players[STAR].margins[0] == -12.0 and full.players[STAR].margins[1] != full.players[STAR].margins[1]
+    assert len(full.players[STAR].stats) == 2
+
+
+def test_a_short_replay_gives_the_features_of_a_full_one():
+    # The server replays about 400 days and training every season: a player with few
+    # games lately must come out the same, so nothing older than a year is read.
+    night = DAY + timedelta(days=700)
+    games = [(DAY + timedelta(days=d), 40.0) for d in range(0, 40, 2)] + [(night - timedelta(days=d), 20.0) for d in range(30, 0, -2)]
+    full, short = MinutesState(), MinutesState()
+    for day, minutes in games:
+        season = "2025-26" if day < DAY + timedelta(days=300) else "2026-27"
+        full.add_game(TEAM, season, day, [(STAR, minutes, "G")], 3.0)
+        if day >= night - timedelta(days=400):
+            short.add_game(TEAM, season, day, [(STAR, minutes, "G")], 3.0)
+    a = _row(full.night(TEAM, [STAR], [], night, True, "2026-27"), STAR)
+    b = _row(short.night(TEAM, [STAR], [], night, True, "2026-27"), STAR)
+    assert (a["AVG30"], a["MAX30"]) == (b["AVG30"], b["MAX30"]) == (20.0, 20.0)
+
+
+def test_the_replay_starts_before_last_season():
+    assert history_start(date(2026, 12, 28)) == date(2025, 9, 1)     # mid season
+    assert history_start(date(2027, 4, 10)) == date(2025, 9, 1)      # its last weeks
+    assert history_start(date(2026, 10, 20)) == date(2025, 9, 1)     # opening night
