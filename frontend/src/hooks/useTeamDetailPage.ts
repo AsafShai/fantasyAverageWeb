@@ -7,7 +7,7 @@ import {
 import type { CustomDateRange, TimePeriod } from '../types/api'
 import { slotTonightNote } from '../utils/live'
 import { liveRosterMoment } from '../utils/rosterDay'
-import { addDays, easternToday, nbaSlateToday } from '../utils/slateWindow'
+import { addDays, easternToday, teamOpeningNight } from '../utils/slateWindow'
 import type { PaceContext } from '../utils/slotProjection'
 import { orderCategories } from '../utils/statOrder'
 import { boardSort, nextSort, type BoardView, type SortKey } from '../utils/teamBoard'
@@ -47,7 +47,7 @@ const TEAM_DETAIL_URL_SCHEMA = {
   sort: stringParam('lineup_slot'),
   order: enumParam(['asc', 'desc'] as const, 'asc'),
   mode: enumParam(['daily', 'stats'] as const, 'daily'),
-  // The night shown; empty = today.
+  // The night shown; empty = the night the page opens on.
   day: isoDateParam(),
   // The phone's tab; a computer shows every section at once.
   tab: enumParam<TeamTab>(TEAM_TABS, 'roster'),
@@ -66,7 +66,7 @@ export function useTeamDetailPage(phone: boolean) {
   const [sortKey, setSortKey] = useState<string>(urlState.sort)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>(urlState.order)
   const [mode, setMode] = useState(urlState.mode)
-  // '' = today (kept out of the URL so a shared link always opens on the current day).
+  // '' = the night the page opens on (kept out of the URL so a shared link always opens on the current one).
   const [pickedNight, setPickedNight] = useState<string>(urlState.day)
   const [tab, setTab] = useState<TeamTab>(urlState.tab)
   const [daysAhead, setDaysAhead] = useState<DaysAhead>(7)
@@ -104,22 +104,28 @@ export function useTeamDetailPage(phone: boolean) {
   const today = easternToday()
   // The server says which night "tonight" is: past midnight ET it is still last night's, for a few hours.
   const slate = team?.live?.slate_date ?? today
+  const seasonStart = leagueSummary?.season_start
+  // Until 16:00 in Israel the page opens on last night, also once the server has moved on to the new day. '' = the server's night.
+  const lastNightPlayed = teamOpeningNight()
+  const openingNight = lastNightPlayed && lastNightPlayed <= slate && !(seasonStart && lastNightPlayed < seasonStart) ? lastNightPlayed : ''
   // A night still to come has no roster of its own: it shows today's.
   const nightIsAhead = pickedNight > slate
   // Past midnight the new day may or may not be ahead: the team's answer tells.
-  const nightUnknown = pickedNight === today && !team && nbaSlateToday() < today
+  const nightUnknown = pickedNight === today && !team && lastNightPlayed !== ''
+  const askedNight = pickedNight || openingNight
   // A past night never changes, so coming back to the tab does not ask for it again.
-  const nightCanChange = !pickedNight || pickedNight >= slate
+  const nightCanChange = !askedNight || askedNight >= slate
   const {
     currentData: rosterDay, isFetching: rosterDayFetching, error: rosterDayError,
   } = useLiveQuery(
     useGetTeamRosterDayQuery,
-    { teamId: teamIdNumber, ...(pickedNight ? { date: pickedNight } : {}) },
+    { teamId: teamIdNumber, ...(askedNight ? { date: askedNight } : {}) },
     { skip: mode !== 'daily' || !teamIdNumber || nightIsAhead || nightUnknown, refetchOnFocus: nightCanChange, refetchOnReconnect: nightCanChange },
   )
   const tonight = rosterDay?.last_date ?? slate
-  const night = pickedNight || rosterDay?.date || slate
-  const isTonight = rosterDay ? rosterDay.is_today : !pickedNight
+  const night = pickedNight || rosterDay?.date || openingNight || slate
+  const defaultNight = openingNight || tonight
+  const isTonight = rosterDay ? rosterDay.is_today : night === tonight
 
   // Shared with Box Scores: hides tonight's results, scores and live lines. A past night is over, so it always shows them.
   const [spoilerSetting, setNoSpoilers] = usePersistedState('boxScores.noSpoilers', false)
@@ -136,8 +142,8 @@ export function useTeamDetailPage(phone: boolean) {
 
   const pickNight = useCallback((date: string) => {
     setMode('daily')
-    setPickedNight(date === tonight ? '' : date)
-  }, [tonight])
+    setPickedNight(date === defaultNight ? '' : date)
+  }, [defaultNight])
   const pickView = (id: ViewId) => {
     if (id === 'night') setMode('daily')
     else {
@@ -162,15 +168,15 @@ export function useTeamDetailPage(phone: boolean) {
     () => new Map((schedule?.calendar_days ?? []).map(day => [day.date, day.slate_size])),
     [schedule],
   )
-  const firstNight = rosterDay?.first_date ?? leagueSummary?.season_start ?? addDays(today, -14)
+  const firstNight = rosterDay?.first_date ?? seasonStart ?? addDays(today, -14)
   const lastGameDay = schedule?.calendar_days.at(-1)?.date ?? addDays(today, 14)
   const lastNight = lastGameDay > tonight ? lastGameDay : tonight
   // A link to a day outside the season opens the season's nearest night.
-  const seasonStart = rosterDay?.first_date ?? leagueSummary?.season_start
+  const firstOfSeason = rosterDay?.first_date ?? seasonStart
   const nearestNight =
     schedule && pickedNight > lastNight ? lastNight
-    : seasonStart && pickedNight && pickedNight < seasonStart ? seasonStart : pickedNight
-  if (nearestNight !== pickedNight) setPickedNight(nearestNight === tonight ? '' : nearestNight)
+    : firstOfSeason && pickedNight && pickedNight < firstOfSeason ? firstOfSeason : pickedNight
+  if (nearestNight !== pickedNight) setPickedNight(nearestNight === defaultNight ? '' : nearestNight)
   const rosterTeams = useMemo(() => (team?.players ?? []).map(p => p.pro_team).join(','), [team?.players])
   const months = useMemo(() => {
     const past = new Map<string, NightCount>((pastNights?.nights ?? []).map(n => [n.date, n]))
@@ -192,14 +198,13 @@ export function useTeamDetailPage(phone: boolean) {
   const [showAverages, setShowAverages] = usePersistedState('teamDetail.showAverages', true)
   const [heatmap, setHeatmap] = usePersistedState('teamDetail.heatmap', true)
   const [onlyPlayed, setOnlyPlayed] = usePersistedState('teamDetail.rosterDayOnlyPlayed', false)
-  /** Who counts in a period's team line; null = everyone. The route keeps the page mounted from team to team, so the names go with the team. */
-  const [counted, setCounted] = useState<{ teamId: number; names: ReadonlySet<string> } | null>(null)
-  const countedNames = counted?.teamId === teamIdNumber ? counted.names : null
+  /** Who counts in a period's team line; null = everyone. */
+  const [counted, setCounted] = useState<ReadonlySet<string> | null>(null)
   const countable = useMemo(() => (team?.players ?? []).filter(p => p.has_data !== false), [team?.players])
   const toggleCounted = (name: string) => {
-    const names = new Set(countedNames ?? countable.map(p => p.player_name))
+    const names = new Set(counted ?? countable.map(p => p.player_name))
     if (!names.delete(name)) names.add(name)
-    setCounted(names.size === countable.length ? null : { teamId: teamIdNumber, names })
+    setCounted(names.size === countable.length ? null : names)
   }
 
   return {
@@ -266,7 +271,7 @@ export function useTeamDetailPage(phone: boolean) {
     setHeatmap,
     onlyPlayed,
     setOnlyPlayed,
-    isCounted: (name: string) => countedNames === null || countedNames.has(name),
+    isCounted: (name: string) => counted === null || counted.has(name),
     toggleCounted,
   }
 }

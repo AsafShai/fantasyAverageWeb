@@ -71,12 +71,14 @@
 .mr-tm-strip.mr-has-today::after { content: ""; flex: 0 0 62px; }
 .mr-tm-month { display: flex; flex: 0 0 auto; gap: 2px; }
 .mr-tm-month-label {
-  position: sticky; left: 0; z-index: 2; flex: 0 0 auto; width: 44px;
+  position: sticky; left: 0; z-index: 2; flex: 0 0 auto; width: 44px; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: var(--mr-card); box-shadow: 6px 0 6px -4px var(--mr-card); font-size: 13px; line-height: 15px; cursor: pointer;
 }
 .mr-tm-month-label i { font-style: normal; font-size: 9px; line-height: 10px; color: var(--mr-muted); }
+/* iOS Safari gives a date field a width of its own: over the next dates, it would take their taps. */
 .mr-tm-month-label input {
+  -webkit-appearance: none; appearance: none; display: block; min-width: 0;
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer;
 }
 .mr-tm-month-label:has(:focus-visible) { outline: 2px solid var(--mr-primary-2); outline-offset: -2px; border-radius: 8px; }

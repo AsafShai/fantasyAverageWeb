@@ -1,10 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchEarly, requestsFor, startEarlyRequests } from '../earlyRequests'
 
 const API = 'http://localhost:8000/api'
 
 describe('requestsFor', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-05T12:00:00-05:00') }) })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('asks for last night on the Team page until 09:00 in New York', () => {
+    vi.setSystemTime(new Date('2026-11-05T08:59:00-05:00'))
+    expect(requestsFor('/team/7', '')).toContain('/teams/7/roster-day?date=2026-11-04')
+    vi.setSystemTime(new Date('2026-11-05T09:00:00-05:00'))
+    expect(requestsFor('/team/7', '')).toContain('/teams/7/roster-day')
+  })
+
   it('starts what the page shows first, then the team list of the header', () => {
     expect(requestsFor('/', '')).toEqual(['/league/summary', '/rankings?order=asc', '/league/today', '/teams/'])
     expect(requestsFor('/team/7/', '')).toEqual(['/teams/7?time_period=season', '/league/summary', '/teams/7/roster-day', '/teams/'])
