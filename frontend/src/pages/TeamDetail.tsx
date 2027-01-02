@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link, useParams } from 'react-router'
 import ErrorMessage from '../components/ErrorMessage'
 import { TeamSkeleton } from '../components/PageSkeleton'
 import { TeamDesk } from '../components/team/TeamDesk'
@@ -10,7 +10,7 @@ import MobileTeamDetail from '../mobile/team/MobileTeamDetail'
 import { getErrorMessage } from '../utils/errorMessage'
 import '../mobile/team/team.css'
 
-const TeamDetail = () => {
+const TeamPage = () => {
   const phone = useMobileRedesign()
   const t = useTeamDetailPage(phone)
   usePageTitle(t.team?.team.team_name ?? 'Team')
@@ -24,6 +24,12 @@ const TeamDetail = () => {
     )
   }
   return phone ? <MobileTeamDetail t={t} team={t.team} /> : <TeamDesk t={t} team={t.team} />
+}
+
+/** Another team starts from scratch: tonight, the first tab, everyone counted. */
+const TeamDetail = () => {
+  const { teamId } = useParams()
+  return <TeamPage key={teamId} />
 }
 
 export default TeamDetail

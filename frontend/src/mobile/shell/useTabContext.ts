@@ -4,10 +4,10 @@ import { useMyTeam } from '../../context/MyTeamContext'
 import { usePersistedState } from '../../hooks/usePersistedState'
 import { currentTabIndex, getTab, type TabContext, type TabDef } from './tabs'
 
-/** A page worth coming back to: its address without the player sheet's `?player=`. */
+/** A page worth coming back to: its address without the player sheet (`?player=`), the picked night and the open tab, which start fresh. */
 function recentKey(pathname: string, search: string): string {
   const params = new URLSearchParams(search)
-  params.delete('player')
+  for (const key of ['player', 'day', 'tab']) params.delete(key)
   const rest = params.toString()
   return rest ? `${pathname}?${rest}` : pathname
 }

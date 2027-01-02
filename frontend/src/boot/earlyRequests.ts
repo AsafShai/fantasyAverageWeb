@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../config/api'
-import { nbaSlateToday } from '../utils/slateWindow'
+import { nbaSlateToday, teamOpeningNight } from '../utils/slateWindow'
 
 /*
  * The requests a page cannot show anything without, started by the inline boot
@@ -38,10 +38,11 @@ function pageRequests(path: string, params: URLSearchParams, has: (...keys: stri
   if (path === '/rankings') return has('from', 'to') ? ['/league/summary'] : ['/rankings?order=asc', '/league/summary']
   if (path === '/players') return has('period') ? [] : [SEASON_PLAYERS]
   if (path.startsWith('/team/') && id) {
+    const night = teamOpeningNight()
     return [
       ...(has('period') ? [] : [`/teams/${Number(id)}?time_period=season`]),
       '/league/summary',
-      ...(has('mode', 'day') ? [] : [`/teams/${Number(id)}/roster-day`]),
+      ...(has('mode', 'day') ? [] : [`/teams/${Number(id)}/roster-day${night && `?date=${night}`}`]),
     ]
   }
   if (path.startsWith('/player/') && id) return [`/nba-players/${id}`, `/nba-players/${id}/stats?time_period=season`]
