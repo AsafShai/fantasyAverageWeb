@@ -98,6 +98,8 @@ describe('TeamDetail', () => {
     expect(within(alphaRow).getByRole('checkbox')).not.toBeChecked();
 
     await user.click(screen.getByText('to team 2'));
+    await findPlayer('Beta One');
+    await user.click(screen.getByRole('button', { name: 'Who counts' }));
     const betaRow = await rosterRow('Beta One');
     await waitFor(() => expect(within(betaRow).getByRole('checkbox')).toBeChecked());
     const betaTwoRow = await rosterRow('Beta Two');
@@ -463,7 +465,74 @@ describe('TeamDetail: before and outside the data', () => {
     await screen.findAllByTestId('team-row');
     const strip = within(screen.getByTestId('night-strip'));
     await waitFor(() => expect(strip.getByText('Today').closest('button')).toHaveAccessibleName(/November 5/));
-    expect(vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input)).filter(url => url.includes('roster-day?date='))).toEqual([]);
+    const refused = vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input)).filter(url => url.includes('roster-day?date=') && !url.endsWith('=2026-11-05'));
+    expect(refused).toEqual([]);
+  });
+
+  describe('the night it opens on', () => {
+    const asked = () => vi.mocked(fetch).mock.calls.map(([input]) => requestUrl(input)).filter(url => url.includes('/roster-day')).map(url => new URL(url).searchParams.get('date') ?? 'server');
+    const pressed = () => screen.getByTestId('night-strip').querySelector('[aria-pressed="true"]');
+    const open = (now: string, route = '/team/1', slate = '2026-11-05') => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(now) });
+      openNight(PLAN, route);
+      // The server has moved on to `slate` and answers for the night it is asked for.
+      const answer = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (input) => {
+        const url = requestUrl(input as RequestInfo);
+        const live = { ...LIVE, active: false, slate_date: slate };
+        if (/\/teams\/[12]\?/.test(url)) return jsonResponse({ ...detail(1, 'Alpha Squad', ['Alpha One']), live });
+        if (!url.includes('/roster-day')) return answer(input);
+        const date = new URL(url).searchParams.get('date') ?? slate;
+        return jsonResponse({ ...(date === slate ? PLAN : NIGHT), live, date, is_today: date === slate, last_date: slate });
+      });
+    };
+
+    it('is last night until 16:00 in Israel, and "Today" stays the new day', async () => {
+      open('2026-11-05T08:59:00-05:00');
+      await findPlayer('Jarace Walker');
+      await waitFor(() => expect(pressed()).toHaveAccessibleName(/^Wednesday, November 4/));
+      expect(asked()).toEqual(['2026-11-04']);
+      const strip = within(screen.getByTestId('night-strip'));
+      await userEvent.click(strip.getByText('Today').closest('button')!);
+      await waitFor(() => expect(pressed()).toHaveAccessibleName(/^Today, Thursday, November 5/));
+      expect(asked()).toEqual(['2026-11-04', '2026-11-05']);
+      await userEvent.click(strip.getByRole('button', { name: /^Wednesday, November 4/ }));
+      await waitFor(() => expect(pressed()).toHaveAccessibleName(/^Wednesday, November 4/));
+      expect(asked()).toEqual(['2026-11-04', '2026-11-05']);
+    });
+
+    it('is the new day from 16:00', async () => {
+      open('2026-11-05T09:00:00-05:00');
+      await findPlayer('Jarace Walker');
+      await waitFor(() => expect(pressed()).toHaveAccessibleName(/^Today, Thursday, November 5/));
+      expect(asked()).toEqual(['server']);
+    });
+
+    it('asks once while the server is still on last night too', async () => {
+      open('2026-11-06T01:00:00-05:00');
+      await findPlayer('Jarace Walker');
+      await waitFor(() => expect(pressed()).toHaveAccessibleName(/^Today, Thursday, November 5/));
+      expect(asked()).toEqual(['2026-11-05']);
+    });
+
+    it('is not a day before the season', async () => {
+      open('2026-10-20T08:00:00-04:00', '/team/1', '2026-10-20');
+      await waitFor(() => expect(asked().at(-1)).toBe('server'));
+      await waitFor(() => expect(pressed()).toHaveAccessibleName(/^Today, Tuesday, October 20/));
+    });
+
+    it('starts over on another team; a link to a night opens it', async () => {
+      open('2026-11-05T12:00:00-05:00');
+      cleanup();
+      renderWithProviders(
+        <><Link to="/team/2">to team 2</Link><Routes><Route path="/team/:teamId" element={<TeamDetail />} /></Routes></>,
+        { route: '/team/1?day=2026-11-02' },
+      );
+      await findPlayer('Jarace Walker');
+      await waitFor(() => expect(pressed()).toHaveAccessibleName(/^Monday, November 2/));
+      await userEvent.click(screen.getByText('to team 2'));
+      await waitFor(() => expect(pressed()).toHaveAccessibleName(/^Today, Thursday, November 5/));
+    });
   });
 
   it('names who left after the night, as his "Dropped" mark does', async () => {

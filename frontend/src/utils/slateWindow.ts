@@ -55,6 +55,13 @@ export function nbaSlateToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(shifted)
 }
 
+/** The night the Team page opens on when it is not the server's own: from midnight
+ *  ET until the 09:00 rollover, last night. '' = the server's night. */
+export function teamOpeningNight(): string {
+  const night = nbaSlateToday()
+  return night < easternToday() ? night : ''
+}
+
 export function firstScheduleDay(days: ScheduleCalendarDay[]): string {
   const today = easternToday()
   return days.find(day => day.date >= today)?.date ?? days[0]?.date ?? ''

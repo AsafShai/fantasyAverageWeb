@@ -105,6 +105,20 @@ describe('tab bar from saved settings', () => {
     await userEvent.click(within(bar()).getByRole('link', { name: 'Recent' }))
     expect(screen.getByTestId('where')).toHaveTextContent('/injuries')
   })
+
+  it('Recent opens a team without the night and the tab picked last time', async () => {
+    localStorage.setItem(TAB_PREFS_KEY, JSON.stringify({ tabs: ['home', 'recent', 'standings'], labels: true }))
+    renderShell('/team/3?day=2026-11-01&tab=stats&mode=stats')
+    await userEvent.click(within(bar()).getByRole('link', { name: 'Home' }))
+    expect(within(bar()).getByRole('link', { name: 'Recent' })).toHaveAttribute('href', '/team/3?mode=stats')
+  })
+
+  it('Recent opens any other page on the tab it was left on', async () => {
+    localStorage.setItem(TAB_PREFS_KEY, JSON.stringify({ tabs: ['home', 'recent', 'standings'], labels: true }))
+    renderShell('/player/5?tab=shooting')
+    await userEvent.click(within(bar()).getByRole('link', { name: 'Home' }))
+    expect(within(bar()).getByRole('link', { name: 'Recent' })).toHaveAttribute('href', '/player/5?tab=shooting')
+  })
 })
 
 describe('Settings page', () => {
